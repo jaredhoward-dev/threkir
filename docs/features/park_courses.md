@@ -215,6 +215,11 @@ Every run is scored on the server (decisions § 2392):
   the next; a run already scored once is only read again when its stored extent
   (`run_track_extents`) can reach the segment. A second call while one is queued
   returns the same job.
+- **Fix rate on long courses.** What the matcher needs from a sparser fix
+  rate (start and finish boxes, and a track fix inside each checkpoint's 35 m
+  circle) and the battery options for a long-course recording mode are
+  researched, not yet measured, in
+  [long_course_recording.md](long_course_recording.md) (issue #1446).
 
 ## Why no time
 
