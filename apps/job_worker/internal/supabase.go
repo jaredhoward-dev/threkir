@@ -2218,17 +2218,6 @@ type exportTableSpec struct {
 	sel    string // select clause; "*" to include every column
 }
 
-// exportPersonalDataSpecs is the SINGLE SOURCE OF TRUTH for which
-// personal-data tables the Art 20 export fetches one-row-per-table.
-// `uid` must already be url.QueryEscape'd by the caller (the filter
-// strings are appended to the URL verbatim, not through url.Values).
-//
-// personal_data_export_guard_test.go parses every migration for tables
-// carrying a `user_id` column and asserts each one appears here (or in
-// an explicit exclusion list) — so adding a new personal-data table to
-// the schema fails the build until it is wired into this list or
-// consciously excluded. Keep the shape in lockstep with the TS twin in
-// apps/web/.../backup_spec.test.ts.
 // exportDirectMessagesReceivedSelect is the received side of direct_messages:
 // what the recipient was shown, plus their own read_at. It keeps
 // original_body (the text as first sent, decisions § 2373) and leaves out
@@ -2246,6 +2235,17 @@ const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,creat
 // EVENT_ORDERS_AS_HOST_SELECT in export-data/backup_spec.ts.
 const exportEventOrdersAsHostSelect = "id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at"
 
+// exportPersonalDataSpecs is the SINGLE SOURCE OF TRUTH for which
+// personal-data tables the Art 20 export fetches one-row-per-table.
+// `uid` must already be url.QueryEscape'd by the caller (the filter
+// strings are appended to the URL verbatim, not through url.Values).
+//
+// personal_data_export_guard_test.go parses every migration for tables
+// carrying a `user_id` column and asserts each one appears here (or in
+// an explicit exclusion list) — so adding a new personal-data table to
+// the schema fails the build until it is wired into this list or
+// consciously excluded. Keep the shape in lockstep with the TS twin in
+// apps/web/.../backup_spec.test.ts.
 func exportPersonalDataSpecs(uid string) []exportTableSpec {
 	uidEq := "user_id=eq." + uid
 	return []exportTableSpec{
