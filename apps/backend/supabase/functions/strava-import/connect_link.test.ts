@@ -52,10 +52,12 @@ Deno.test('a reconnect to a different athlete revokes the old grant', () => {
 });
 
 Deno.test('a reconnect to the same athlete keeps the grant the new tokens ride on', () => {
+	assert(mayDeauthorizePreviousGrant('me', prev({ externalId: 'same' }), 'other', ok('me')), 'positive control');
 	assert(!mayDeauthorizePreviousGrant('me', prev({ externalId: 'same' }), 'same', ok('me')));
 });
 
 Deno.test('the old grant stays when someone else holds it, the lookup failed, or there is nothing to revoke', () => {
+	assert(mayDeauthorizePreviousGrant('me', prev(), 'new-athlete', ok('me')), 'positive control');
 	assert(!mayDeauthorizePreviousGrant('me', prev(), 'new-athlete', ok('me', 'other')));
 	assert(!mayDeauthorizePreviousGrant('me', prev(), 'new-athlete', failed));
 	assert(!mayDeauthorizePreviousGrant('me', null, 'new-athlete', ok()));
