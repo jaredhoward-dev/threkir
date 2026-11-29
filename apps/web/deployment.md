@@ -394,8 +394,8 @@ The SNS topic forks to email (oncall) and PagerDuty if/when set up. For pre-laun
 | Secrets Manager | $0.40/secret/mo × ~3 secrets (Anthropic, Sentry, Sentry DSN) | $1.20 |
 | Anthropic API | Coach usage at launch | ~$15 |
 | Sentry | Free tier (5k errors/month) | $0 |
-| AWS WAF v2 | Web ACL $5 + 2 rules $2 (coach + generate-route) + ~$0.60/M requests | ~$7 |
-| **Subtotal — launch** | | **~$26–32** |
+| AWS WAF v2 | Web ACL $5 + 6 rules $6 (coach, generate-route, osrm-proxy, share, og, recap-share) + ~$0.60/M requests | ~$11 |
+| **Subtotal — launch** | | **~$30–36** |
 
 **Egress is the variable that grows with users.** 1k users × 5 sessions/month × ~300 KB each ≈ 1.5 GB — far below the free tier. Once we're past 1 TB/month (≈ 3M sessions depending on cache hit rate), CloudFront billing kicks in at ~$0.085/GB.
 

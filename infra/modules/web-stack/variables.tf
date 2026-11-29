@@ -177,6 +177,17 @@ variable "waf_osrm_proxy_rate_limit" {
   default     = 600
 }
 
+variable "waf_share_rate_limit" {
+  description = "Per-IP rate limit applied separately to /share/*, /og/* and /recap/share/* requests across a 5-minute rolling window (one rule per prefix). Each request reaches a share Lambda (anon Supabase queries; /og also renders a PNG with resvg), and a flood from one IP would take every reserved-concurrency slot and throttle real link unfurls (Slack, iMessage, WhatsApp, search crawlers). An unfurl fetches one page and one card, and a crawler from one IP stays far under 2 requests a second, so 600 leaves both untouched while blocking a scripted flood. AWS WAF's minimum is 10. Only applies when waf_enabled is true."
+  type        = number
+  default     = 600
+
+  validation {
+    condition     = var.waf_share_rate_limit >= 10
+    error_message = "AWS WAF rate-based rules accept a limit of 10 or more."
+  }
+}
+
 variable "kms_decrypt_principal_arn" {
   description = "Optional principal ARN that needs kms:Decrypt on the env's secrets KMS key (e.g. the GitHub OIDC deploy role). Empty string omits — deploys must then decrypt sops files out-of-band."
   type        = string

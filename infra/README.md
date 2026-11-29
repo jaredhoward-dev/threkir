@@ -127,7 +127,15 @@ under the first:
 
 - every WAF rate-limit scope-down matching `uri_path` carries a `URL_DECODE`
   text transformation and no `LOWERCASE`, and no rate-based rule is left with no
-  readable scope-down at all ([§ 1023](../docs/architecture/decisions.md));
+  readable scope-down at all ([§ 1023](../docs/architecture/decisions.md)).
+  The web ACL carries six rate-based rules, all per IP over a 5-minute window:
+  `/api/coach` (`waf_rate_limit`), `/api/routes/generate`
+  (`waf_generate_route_rate_limit`), `/api/routes/osrm`
+  (`waf_osrm_proxy_rate_limit`), and one rule each for `/share/`, `/og/` and
+  `/recap/share/` sharing `waf_share_rate_limit` (default 600, AWS minimum 10).
+  The share rules keep one IP from taking every share-Lambda concurrency slot
+  away from real link unfurls; the suite also fails when a CloudFront
+  behaviour on those paths sits under no rule's prefix;
 - every routing-engine URL the module takes — derived as a `_url` string input
   defaulting to `""` — is declared and wired in **every** env root, so preview
   can be configured the way prod can ([§ 1024](../docs/architecture/decisions.md)).
