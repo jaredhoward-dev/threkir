@@ -16,6 +16,8 @@ import {
 	buildBackupSpecs,
 	isSafeStoragePath,
 	orderForTable,
+	DIRECT_MESSAGES_RECEIVED_SELECT,
+	EVENT_ORDERS_AS_HOST_SELECT,
 	orphanStorageEntries,
 	PROFILE_SELECT,
 	shapeExportRoute,
@@ -424,8 +426,8 @@ Deno.test('group messages export only as the subject\'s own sent messages (D5)',
 Deno.test('the sent-messages export leaves out the recipient\'s read_at', () => {
 	// read_at is the recipient's own read time, withheld from the sender by a
 	// column grant (20271113000001); an export must not hand it back. seen_at is
-	// what the recipient chose to share. The received side is the subject's own
-	// read_at and keeps every column.
+	// what the recipient chose to share. The received side carries the
+	// subject's own read_at.
 	const specs = buildBackupSpecs(TEST_UID);
 	const sent = specs.find((s) => s.entry === 'direct_messages_sent.json');
 	const received = specs.find((s) => s.entry === 'direct_messages_received.json');
@@ -435,7 +437,7 @@ Deno.test('the sent-messages export leaves out the recipient\'s read_at', () => 
 	assertEquals(cols.includes('read_at'), false);
 	assertEquals(cols.includes('seen_at'), true);
 	assertEquals(cols.includes('body'), true);
-	assertEquals(received.select, '*');
+	assertEquals(received.select.split(',').includes('read_at'), true);
 });
 
 Deno.test('an edited message exports its edit time and the text as first sent', () => {
@@ -775,13 +777,75 @@ Deno.test('shapeExportRoute keeps required columns, drops nulls and user_id', ()
 });
 
 Deno.test('isSafeStoragePath rejects traversal and absolute paths', () => {
-	assertEquals(isSafeStoragePath(`${TEST_UID}/photo-1.jpg`), true);
-	assertEquals(isSafeStoragePath(''), false);
-	assertEquals(isSafeStoragePath('/etc/passwd'), false);
-	assertEquals(isSafeStoragePath('a/../b.jpg'), false);
-	assertEquals(isSafeStoragePath('a//b.jpg'), false);
-	assertEquals(isSafeStoragePath('a/./b.jpg'), false);
-	assertEquals(isSafeStoragePath('a\\b.jpg'), false);
+	assertEquals(isSafeStoragePath(`${TEST_UID}/photo-1.jpg`, TEST_UID), true);
+	assertEquals(isSafeStoragePath('', TEST_UID), false);
+	assertEquals(isSafeStoragePath('/etc/passwd', TEST_UID), false);
+	assertEquals(isSafeStoragePath(`${TEST_UID}/../b.jpg`, TEST_UID), false);
+	assertEquals(isSafeStoragePath(`${TEST_UID}//b.jpg`, TEST_UID), false);
+	assertEquals(isSafeStoragePath(`${TEST_UID}/./b.jpg`, TEST_UID), false);
+	assertEquals(isSafeStoragePath(`${TEST_UID}/a\\b.jpg`, TEST_UID), false);
+});
+
+Deno.test('isSafeStoragePath only admits keys inside the caller\'s own folder', () => {
+	// Defence in depth beside the owner-prefix CHECKs (20260622_001): a row
+	// whose constraint was dropped or never validated must not hand the
+	// service-role downloader another user's object.
+	const other = '00000000-0000-0000-0000-000000000def';
+	assertEquals(isSafeStoragePath(`${TEST_UID}/a/b.jpg`, TEST_UID), true);
+	assertEquals(isSafeStoragePath(`${other}/photo-1.jpg`, TEST_UID), false);
+	// A uid that is a prefix of another uid's folder name is not a match.
+	assertEquals(isSafeStoragePath(`${TEST_UID}0/photo-1.jpg`, TEST_UID), false);
+	// The folder itself is not an object.
+	assertEquals(isSafeStoragePath(`${TEST_UID}/`, TEST_UID), false);
+	assertEquals(isSafeStoragePath(TEST_UID, TEST_UID), false);
+	// No owner, or an owner that is itself a path, admits nothing.
+	assertEquals(isSafeStoragePath('photo-1.jpg', ''), false);
+	assertEquals(isSafeStoragePath('/photo-1.jpg', ''), false);
+	assertEquals(isSafeStoragePath(`${TEST_UID}/x/photo-1.jpg`, `${TEST_UID}/x`), false);
+});
+
+Deno.test('received messages ship what the recipient was shown, not moderation or third-party internals', () => {
+	// Every direct_messages column a migration adds: 20261026_001 (base),
+	// 20270619_001 route_id, 20271021000003 unsent_at + deleted_partner_key,
+	// 20271105000010 conversation_id, 20271113000001 seen_at, 20271114000210
+	// edited_at + original_body, 20271210001215 kind + coach_message_id,
+	// 20271213121604 image_id, 20271216000003 is_group.
+	const all = [
+		'id', 'sender_id', 'recipient_id', 'body', 'created_at', 'read_at', 'route_id',
+		'unsent_at', 'deleted_partner_key', 'conversation_id', 'seen_at', 'edited_at',
+		'original_body', 'kind', 'coach_message_id', 'image_id', 'is_group',
+	];
+	// original_body: the sender's pre-edit text, granted to no client, kept
+	// so a report can snapshot it. coach_message_id: the sender's private
+	// coach_messages row. deleted_partner_key: null whenever recipient_id is set.
+	const withheld = ['original_body', 'coach_message_id', 'deleted_partner_key'];
+	const received = buildBackupSpecs(TEST_UID).find((s) => s.entry === 'direct_messages_received.json');
+	assertExists(received);
+	assertEquals(received.select, DIRECT_MESSAGES_RECEIVED_SELECT);
+	assertEquals(
+		received.select.split(',').sort(),
+		all.filter((c) => !withheld.includes(c)).sort(),
+	);
+});
+
+Deno.test('event orders as host leave out the buyer and the payment internals (Art 15(4))', () => {
+	// event_orders columns: 20261229_001 + refund_initiated_at (20270303_001).
+	const all = [
+		'id', 'event_id', 'instance_start', 'buyer_user_id', 'host_user_id',
+		'stripe_checkout_session_id', 'stripe_payment_intent_id', 'amount_cents', 'currency',
+		'platform_fee_cents', 'status', 'created_at', 'paid_at', 'refunded_at', 'reserved_until',
+		'refund_initiated_at',
+	];
+	const withheld = ['buyer_user_id', 'stripe_checkout_session_id', 'stripe_payment_intent_id', 'reserved_until'];
+	const specs = buildBackupSpecs(TEST_UID);
+	const asHost = specs.find((s) => s.entry === 'event_orders_as_host.json');
+	const asBuyer = specs.find((s) => s.entry === 'event_orders_as_buyer.json');
+	assertExists(asHost);
+	assertExists(asBuyer);
+	assertEquals(asHost.select, EVENT_ORDERS_AS_HOST_SELECT);
+	assertEquals(asHost.select.split(',').sort(), all.filter((c) => !withheld.includes(c)).sort());
+	// The buyer's own order, payment references included, is theirs in full.
+	assertEquals(asBuyer.select, '*');
 });
 
 Deno.test('buildBackupManifest matches the run-app-backup v1 shape', () => {

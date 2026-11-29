@@ -488,7 +488,7 @@ async function writeBackupZip(
 				budget,
 				label: spec.entry.replace(/\.json$/, ''),
 				shape: spec.redact,
-				keep: keepFromSpec(spec, gearIds, photoPaths),
+				keep: keepFromSpec(spec, userId, gearIds, photoPaths),
 			}),
 		async (spec, section) => {
 			if (section.opened) await zip.add(spec.entry, section.body);
@@ -758,6 +758,7 @@ async function writeBackupZip(
 /// Everything else is copied straight through and retained nowhere.
 function keepFromSpec(
 	spec: BackupTableSpec,
+	userId: string,
 	gearIds: string[],
 	photoPaths: string[],
 ): ((row: Record<string, unknown>) => void) | undefined {
@@ -770,7 +771,7 @@ function keepFromSpec(
 	if (spec.entry === 'run_photos.json') {
 		return (row) => {
 			const sp = row.storage_path;
-			if (typeof sp === 'string' && isSafeStoragePath(sp)) photoPaths.push(sp);
+			if (typeof sp === 'string' && isSafeStoragePath(sp, userId)) photoPaths.push(sp);
 		};
 	}
 	return undefined;

@@ -127,7 +127,7 @@ Deno.test('the track and hr path-shape assertions still gate the downloader', ()
 	// feeding an unconstrained string to the service-role downloader.
 	assert(SRC.includes('canonicalTrackUrl(r)'), 'track_url path shape is no longer asserted');
 	assert(SRC.includes('canonicalHrUrl(r)'), 'hr_series_url path shape is no longer asserted');
-	assert(SRC.includes('isSafeStoragePath(sp)'), 'photo path shape is no longer asserted');
+	assert(SRC.includes('isSafeStoragePath(sp, userId)'), 'photo path shape is no longer asserted');
 });
 
 Deno.test('the artifact lands in the exports bucket, not runs', () => {
