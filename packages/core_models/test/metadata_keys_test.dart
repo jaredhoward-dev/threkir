@@ -36,6 +36,7 @@ void main() {
       expect(MetadataKeys.sessionAdherence, 'session_adherence');
       expect(MetadataKeys.smoothedSidecarSha256, 'smoothed_sidecar_sha256');
       expect(MetadataKeys.serverUpdatedAt, 'server_updated_at');
+      expect(MetadataKeys.importProvenance, 'import_provenance');
     });
 
     test('every value is unique snake_case', () {
@@ -67,6 +68,7 @@ void main() {
         MetadataKeys.hrSeriesUrl,
         MetadataKeys.importedAt,
         MetadataKeys.importedFrom,
+        MetadataKeys.importProvenance,
         MetadataKeys.indoor,
         MetadataKeys.indoorEstimated,
         MetadataKeys.inProgress,
