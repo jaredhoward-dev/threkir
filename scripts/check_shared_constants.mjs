@@ -234,7 +234,11 @@ export const BOARD_READERS = [
 	'recompute_challenge_completion',
 ];
 
-const ON_FOOT_RULE_CALL = /private\.(?:is_on_foot_activity|run_counts_on_boards)\s*\(/i;
+// Every reader must ask `private.run_counts_on_boards`, not the bare
+// activity-type allowlist: the run-level rule also holds the import
+// provenance (manual, trainer and flagged imports count nowhere, decisions
+// § 2623), which `is_on_foot_activity(activity_type)` alone never sees.
+const ON_FOOT_RULE_CALL = /private\.run_counts_on_boards\s*\(/i;
 
 /** @param {Ctx} ctx @returns {Site[]} */
 function onFootRuleSites(ctx) {
@@ -270,7 +274,7 @@ function onFootBoardReaderSites(ctx) {
 		return {
 			key: 'on-foot',
 			where: `${name}() in ${live?.file ?? '(no live definition)'}`,
-			values: calls ? rule : ['<does not call private.is_on_foot_activity / run_counts_on_boards>'],
+			values: calls ? rule : ['<does not call private.run_counts_on_boards>'],
 		};
 	});
 }

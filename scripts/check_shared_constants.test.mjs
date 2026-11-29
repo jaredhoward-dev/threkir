@@ -641,6 +641,19 @@ test('on-foot entry: a board reader recreated without the rule is caught by name
 	assert.match(errors[0], /challenge_leaderboard\(\) in 20280109000001_rewrite\.sql/);
 });
 
+test('on-foot entry: a reader asking only the activity-type allowlist is caught (it misses provenance)', () => {
+	// decisions § 2623: manual, trainer and flagged imports are refused inside
+	// run_counts_on_boards, so a reader that filters on is_on_foot_activity
+	// alone would rank them again.
+	const dir = onFootFixture({
+		'20280109000003_bare.sql':
+			'create or replace function achievement_tiers_met() returns int language sql as $$ select 1 from global_segment_efforts e join runs r on r.id = e.run_id and private.is_on_foot_activity(r.activity_type); $$;',
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /achievement_tiers_met\(\) in 20280109000003_bare\.sql/);
+});
+
 test('on-foot entry: an activity type nobody classified is caught', () => {
 	const dir = onFootFixture({
 		'20280109000002_widen.sql':
