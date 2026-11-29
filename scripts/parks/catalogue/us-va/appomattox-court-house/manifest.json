@@ -1,0 +1,473 @@
+{
+  "park": {
+    "slug": "appomattox-court-house",
+    "name": "Appomattox Court House National Historical Park",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "apco",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/apco/planyourvisit/hiking-trails.htm",
+    "osm_boundary": "relation/9169506"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-29",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "appomattox-court-house-5k",
+      "name": "Appomattox Court House, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4956.6,
+      "lead_in_m": 76,
+      "start_line_from_lead_in_start_m": 54.3,
+      "start_finish": {
+        "lat": 37.376296,
+        "lng": -78.794145
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/19805343,way/19806517,way/19835463,way/19836157,way/19836943,way/186242267,way/186242270,way/186242272,way/186242274,way/186242277,way/187339989,way/187339995,way/187339996,way/751689240,way/751689241,way/752839038,way/809725343,way/1007397549",
+      "source_checked_at": "2026-11-29",
+      "geojson": "appomattox-court-house-5k.geojson",
+      "elevation_m": 64,
+      "checkpoints": [
+        {
+          "lat": 37.383898,
+          "lng": -78.790982
+        },
+        {
+          "lat": 37.381285,
+          "lng": -78.798794
+        },
+        {
+          "lat": 37.376208,
+          "lng": -78.80404
+        }
+      ],
+      "waypoint_count": 131,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the visitor lot by the historic village and walk to Bocock Lane on the village's south side; the start line is a short way along the lane from where it meets the village path.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Bocock Lane"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 22
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Prince Edward Court House Road",
+            "at_m": 98
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Stage Road Trail",
+            "at_m": 273
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 749
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sweeney Trail",
+            "at_m": 846
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 846
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 710,
+            "at_m": 1490
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 1531
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1531
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Stage Road Trail",
+            "at_m": 1638
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Tibbs Trail",
+            "at_m": 1686
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1686
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Richmond-Lynchburg Stage Road",
+            "at_m": 3650
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Back Lane",
+            "at_m": 4192
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4462
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4574
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4634
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4682
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Richmond-Lynchburg Stage Road",
+            "at_m": 4733
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bocock Lane",
+            "at_m": 4859
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "appomattox-court-house-10k",
+      "name": "Appomattox Court House, 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4956.6,
+      "lead_in_m": 76,
+      "start_line_from_lead_in_start_m": 32.6,
+      "start_finish": {
+        "lat": 37.376101,
+        "lng": -78.794139
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/19805343,way/19806517,way/19835463,way/19836157,way/19836943,way/186242267,way/186242270,way/186242272,way/186242274,way/186242277,way/187339989,way/187339995,way/187339996,way/751689240,way/751689241,way/752839038,way/809725343,way/1007397549",
+      "source_checked_at": "2026-11-29",
+      "geojson": "appomattox-court-house-10k.geojson",
+      "elevation_m": 129,
+      "checkpoints": [
+        {
+          "lat": 37.383164,
+          "lng": -78.789664
+        },
+        {
+          "lat": 37.381761,
+          "lng": -78.802504
+        },
+        {
+          "lat": 37.377169,
+          "lng": -78.798486
+        },
+        {
+          "lat": 37.381185,
+          "lng": -78.790049
+        },
+        {
+          "lat": 37.380711,
+          "lng": -78.795147
+        },
+        {
+          "lat": 37.376482,
+          "lng": -78.804781
+        }
+      ],
+      "waypoint_count": 260,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the visitor lot by the historic village and walk to Bocock Lane on the village's south side; the start line is a short way along the lane from where it meets the village path.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Bocock Lane"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 43
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Prince Edward Court House Road",
+            "at_m": 119
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Stage Road Trail",
+            "at_m": 295
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 771
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sweeney Trail",
+            "at_m": 868
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 868
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 710,
+            "at_m": 1511
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 1553
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1553
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Stage Road Trail",
+            "at_m": 1660
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Tibbs Trail",
+            "at_m": 1708
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1708
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Richmond-Lynchburg Stage Road",
+            "at_m": 3671
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Back Lane",
+            "at_m": 4214
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4483
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4596
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4655
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4704
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Richmond-Lynchburg Stage Road",
+            "at_m": 4755
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bocock Lane",
+            "at_m": 4881
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5000
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 5286
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
