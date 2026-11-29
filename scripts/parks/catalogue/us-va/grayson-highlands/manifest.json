@@ -1,0 +1,413 @@
+{
+  "park": {
+    "slug": "grayson-highlands",
+    "name": "Grayson Highlands State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/grayson-highlands",
+    "osm_boundary": "way/543702535"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-29",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "grayson-highlands-5k",
+      "name": "Grayson Highlands State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4674.4,
+      "lead_in_m": 171.8,
+      "start_line_from_lead_in_start_m": 9,
+      "start_finish": {
+        "lat": 36.636045,
+        "lng": -81.505933
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20259582,way/20262193,way/219476824,way/331187331,way/463257934,way/543702545,way/647487079,way/647487086,way/647487090",
+      "source_checked_at": "2026-11-29",
+      "geojson": "grayson-highlands-5k.geojson",
+      "elevation_m": 203,
+      "checkpoints": [
+        {
+          "lat": 36.635167,
+          "lng": -81.509866
+        },
+        {
+          "lat": 36.632819,
+          "lng": -81.518762
+        },
+        {
+          "lat": 36.633031,
+          "lng": -81.513873
+        }
+      ],
+      "waypoint_count": 215,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Massie Gap lot and walk onto the Appalachian Spur Trail; the start line is on it, a few hundred metres from the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Appalachain Spur Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horse Trail East",
+            "at_m": 163
+          },
+          {
+            "kind": "climb",
+            "gain_m": 65,
+            "length_m": 650,
+            "at_m": 163
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horse Trail North",
+            "at_m": 362
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 362
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rhododendron Trail",
+            "at_m": 802
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horse Trail East",
+            "at_m": 1351
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cabin Creek Trail",
+            "at_m": 1830
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1830
+          },
+          {
+            "kind": "climb",
+            "gain_m": 96,
+            "length_m": 1190,
+            "at_m": 2468
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 420,
+            "at_m": 3813
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4260
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Massie Gap Trail",
+            "at_m": 4379
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachain Spur Trail",
+            "at_m": 4712
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4712
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 290,
+            "at_m": 4719
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "grayson-highlands-10k",
+      "name": "Grayson Highlands State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4674.4,
+      "lead_in_m": 331.5,
+      "start_line_from_lead_in_start_m": 5.9,
+      "start_finish": {
+        "lat": 36.637497,
+        "lng": -81.505982
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20259582,way/20262193,way/219476824,way/331187331,way/463257934,way/543702545,way/647487079,way/647487086,way/647487090",
+      "source_checked_at": "2026-11-29",
+      "geojson": "grayson-highlands-10k.geojson",
+      "elevation_m": 409,
+      "checkpoints": [
+        {
+          "lat": 36.635081,
+          "lng": -81.509726
+        },
+        {
+          "lat": 36.634347,
+          "lng": -81.519612
+        },
+        {
+          "lat": 36.63408,
+          "lng": -81.510111
+        },
+        {
+          "lat": 36.636892,
+          "lng": -81.508476
+        },
+        {
+          "lat": 36.631649,
+          "lng": -81.517302
+        },
+        {
+          "lat": 36.632994,
+          "lng": -81.514043
+        }
+      ],
+      "waypoint_count": 418,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Massie Gap lot and walk onto the Appalachian Spur Trail; the start line is on it, a few hundred metres from the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Appalachain Spur Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horse Trail East",
+            "at_m": 326
+          },
+          {
+            "kind": "climb",
+            "gain_m": 65,
+            "length_m": 650,
+            "at_m": 326
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horse Trail North",
+            "at_m": 525
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 525
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rhododendron Trail",
+            "at_m": 964
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horse Trail East",
+            "at_m": 1513
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cabin Creek Trail",
+            "at_m": 1992
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1992
+          },
+          {
+            "kind": "climb",
+            "gain_m": 96,
+            "length_m": 1190,
+            "at_m": 2631
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 420,
+            "at_m": 3976
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4423
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Massie Gap Trail",
+            "at_m": 4541
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachain Spur Trail",
+            "at_m": 4875
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4875
+          },
+          {
+            "kind": "climb",
+            "gain_m": 69,
+            "length_m": 770,
+            "at_m": 4881
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Horse Trail East",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 450,
+            "at_m": 9556
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
