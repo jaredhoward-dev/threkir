@@ -26,7 +26,7 @@ func TestExportPersonalDataSpecs_CounterpartySectionsWithholdInternals(t *testin
 				"unsent_at", "deleted_partner_key", "conversation_id", "seen_at", "edited_at",
 				"original_body", "kind", "coach_message_id", "image_id", "is_group",
 			},
-			withheld: []string{"original_body", "coach_message_id", "deleted_partner_key"},
+			withheld: []string{"coach_message_id", "deleted_partner_key"},
 		},
 		{
 			// 20261229_001 + refund_initiated_at (20270303_001).

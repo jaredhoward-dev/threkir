@@ -51,13 +51,13 @@ export const DIRECT_MESSAGES_SENT_SELECT =
 
 /**
  * The received side: what the recipient was shown, plus their own read_at.
- * Leaves out original_body (the sender's pre-edit text, kept for moderation
- * and granted to no client), coach_message_id (the sender's private
+ * Keeps original_body (the text as first sent, which the recipient was shown
+ * before any edit; decisions § 2373). Leaves out coach_message_id (the sender's private
  * coach_messages row, opaque to the recipient) and deleted_partner_key
  * (always null here: it is set only when the recipient is gone).
  */
 export const DIRECT_MESSAGES_RECEIVED_SELECT =
-	'id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,kind,image_id,is_group';
+	'id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,original_body,kind,image_id,is_group';
 
 /**
  * Orders for the subject's events, as the payee: amounts, fees, status and

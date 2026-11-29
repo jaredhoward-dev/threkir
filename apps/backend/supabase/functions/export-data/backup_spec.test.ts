@@ -815,10 +815,9 @@ Deno.test('received messages ship what the recipient was shown, not moderation o
 		'unsent_at', 'deleted_partner_key', 'conversation_id', 'seen_at', 'edited_at',
 		'original_body', 'kind', 'coach_message_id', 'image_id', 'is_group',
 	];
-	// original_body: the sender's pre-edit text, granted to no client, kept
-	// so a report can snapshot it. coach_message_id: the sender's private
+	// original_body stays (decisions § 2373). coach_message_id: the sender's private
 	// coach_messages row. deleted_partner_key: null whenever recipient_id is set.
-	const withheld = ['original_body', 'coach_message_id', 'deleted_partner_key'];
+	const withheld = ['coach_message_id', 'deleted_partner_key'];
 	const received = buildBackupSpecs(TEST_UID).find((s) => s.entry === 'direct_messages_received.json');
 	assertExists(received);
 	assertEquals(received.select, DIRECT_MESSAGES_RECEIVED_SELECT);

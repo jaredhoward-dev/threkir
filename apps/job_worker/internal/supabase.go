@@ -2224,13 +2224,13 @@ type exportTableSpec struct {
 // consciously excluded. Keep the shape in lockstep with the TS twin in
 // apps/web/.../backup_spec.test.ts.
 // exportDirectMessagesReceivedSelect is the received side of direct_messages:
-// what the recipient was shown, plus their own read_at. It leaves out
-// original_body (the sender's pre-edit text, kept for moderation and granted
-// to no client), coach_message_id (the sender's private coach_messages row,
+// what the recipient was shown, plus their own read_at. It keeps
+// original_body (the text as first sent, decisions § 2373) and leaves out
+// coach_message_id (the sender's private coach_messages row,
 // opaque to the recipient) and deleted_partner_key (always null here: it is
 // set only when the recipient is gone). Twin of
 // DIRECT_MESSAGES_RECEIVED_SELECT in export-data/backup_spec.ts.
-const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,kind,image_id,is_group"
+const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,original_body,kind,image_id,is_group"
 
 // exportEventOrdersAsHostSelect is the host leg of event_orders: amounts,
 // fees, status and times of orders for the subject's events. It leaves out
