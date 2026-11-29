@@ -2799,6 +2799,8 @@
   "prefsDimScreenWhileRecordingSubtitle": "ラン中にマップを暗くしてバッテリーを節約します。統計情報は引き続き見やすく表示されます。",
   "prefsAdvancedGps": "高度なGPS",
   "prefsAdvancedGpsSubtitle": "より詳細なトラックを記録します。距離は変わりません。",
+  "prefsLongCourseSparseFixes": "長いコースでGPSを節約",
+  "prefsLongCourseSparseFixesSubtitle": "試験的な機能です（Androidのみ）。公園コースの計測中、チェックポイントの間は5秒ごと、その付近では毎秒GPS位置を取得します。バッテリーの節約効果はまだ測定されていません。",
   "prefsShowRawTrack": "生のGPSトラックを表示",
   "prefsShowRawTrackSubtitle": "補正済みのトラックがある場合でも、未補正の記録ラインをランマップに描画します",
   "prefsShowCalories": "カロリー推定を表示",

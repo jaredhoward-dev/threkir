@@ -1,10 +1,23 @@
 # Long-course recording modes: research
 
-Research for [issue #1446](https://github.com/jaredhoward-dev/threkir/issues/1446), box "Research long-course recording modes (sparse fixes, GNSS duty cycling, screen and map cost) on Android and iOS". No app code changes with it. The next two boxes depend on it: measuring 1 s against sparser fixes on a real phone, then building a long-course mode.
+Research for [issue #1446](https://github.com/jaredhoward-dev/threkir/issues/1446), box "Research long-course recording modes (sparse fixes, GNSS duty cycling, screen and map cost) on Android and iOS". The third box, a long-course mode, is now built as option C on the Android phone, behind a setting that is off by default ([§ What is built](#what-is-built), [decisions § 2625](../architecture/decisions.md)); the second box, measuring 1 s against sparser fixes on a real phone, is still open, so nothing here or in the app claims a saving.
 
 Every external claim links its source; all sources were read on 2026-11-29. Paragraphs marked **Inference** are this doc's reasoning, not something a source states. Repo facts cite the file they were read from. Nothing here has been measured on a device.
 
-**Contents:** [What the app records today](#what-the-app-records-today) · [What course timing needs from the fixes](#what-course-timing-needs-from-the-fixes) · [Where the power goes](#where-the-power-goes) · [Platform levers](#platform-levers) · [Options for a long-course mode](#options-for-a-long-course-mode) · [What competitors document](#what-competitors-document) · [Recommendation](#recommendation) · [Measurement plan for box 2](#measurement-plan-for-box-2) · [Sources](#sources)
+**Contents:** [What is built](#what-is-built) · [What the app records today](#what-the-app-records-today) · [What course timing needs from the fixes](#what-course-timing-needs-from-the-fixes) · [Where the power goes](#where-the-power-goes) · [Platform levers](#platform-levers) · [Options for a long-course mode](#options-for-a-long-course-mode) · [What competitors document](#what-competitors-document) · [Recommendation](#recommendation) · [Measurement plan for box 2](#measurement-plan-for-box-2) · [Sources](#sources)
+
+## What is built
+
+Option C below, on the Android phone only, built 2026-11-29 ([run_recording.md § Long-course mode](run_recording.md#long-course-mode-1446)):
+
+- **Setting.** "Sparse GPS on long courses" (`long_course_sparse_fixes`, device-local, default off). The default stays off until box 2 measures a saving.
+- **Rate.** While a park course is being timed and the runner is on it, the satellite receiver stream is asked for a fix every **5 s** when the runner is more than **300 m** beyond the reach of the start line, the finish line and every checkpoint, and every second otherwise (50 m of hysteresis to go back to sparse). The decision is the pure `longCourseRate` in `apps/mobile_android/lib/long_course_rate.dart`. Checkpoints are included, as the checkpoint-geometry inference below says they must be.
+- **The bound, stated.** The rate is decided on each fix, so the runner can travel one sparse interval T before the switching fix, then wait L for the reopened receiver's first 1 s fix. Nothing is missed when N ≥ v_max · (T + L). v_max = 10 m/s (the estimator's speed cap; world-record marathon pace is about 5.9 m/s), T = 5 s, and L ≤ 13 s because a receiver silent past the 12 s stale window hands the run to the fused stream, which stays at 1 s. That needs 180 m; N = 300 m. **Inference:** the receiver's reopen latency itself is unmeasured; the fused fallback is what bounds it.
+- **Why 5 s and not 10 s.** This doc's recommendation, plus the run screen's GPS-lost banner at 10 s (two sparse fixes). The recorder refuses an interval over 5 s.
+- **Software windows.** The recorder's stale window scales to three requested intervals (at least 12 s), the estimator is told the sparse interval (one new stretch at the first sparse request, not one per switch), and the live pace window seals at the stretch's gap. Moving time and the "Stopped" chip already compare fix timestamps; there is no live auto-pause.
+- **Fallback.** Any failure in the mode puts the receiver back to 1 s; the recording never depends on it.
+
+Still research, not built: options A, B, D, E, F and G; the Wear OS and Apple Watch recorders; iOS (no interval to set). **Open question for box 2:** the fused stream stays at 1 s `PRIORITY_HIGH_ACCURACY` beside the sparse receiver, because reopening it would drop the foreground service. If that request keeps the GNSS engine at 1 Hz on its own, the built mode saves only receiver deliveries, and option D (a lower fused priority while the receiver holds the run) is what would make it save anything. Arm 3 against arm 2 in the plan below answers it, provided arm 3 runs as built (fused left at 1 s); if it shows no saving, arm 5 shows whether option D would. The built mode can serve as arm 3's interval override.
 
 ## What the app records today
 
@@ -18,7 +31,7 @@ Every external claim links its source; all sources were read on 2026-11-29. Para
 The software side matters for any sparser mode:
 
 - The distance estimator's gap and fresh-fix windows scale with the expected fix interval (`GpsDistanceEstimator(expectedIntervalS:)`, `packages/run_recorder/lib/src/gps_distance_estimator.dart`), so a longer interval can be told to it.
-- The source arbiter's 12 s "receiver is silent" limit is a constant (`_gnssStaleAfter`, `packages/run_recorder/lib/src/run_recorder.dart`). **Inference:** at a 15 s interval every receiver fix would arrive "stale" and hand the run to fused; the limit has to scale with the interval too.
+- The source arbiter's 12 s "receiver is silent" limit was a constant (`_gnssStaleAfter`, `packages/run_recorder/lib/src/run_recorder.dart`). **Inference:** at a 15 s interval every receiver fix would arrive "stale" and hand the run to fused; the limit has to scale with the interval too. Since the long-course mode it is three requested receiver intervals, at least 12 s ([§ What is built](#what-is-built)).
 - The battery cost of 1 s against 5 s fixes has never been measured on a device ([§ Stream configuration](run_recording.md#stream-configuration), #1090 item 0), and neither has `bestForNavigation` against `best` on either Apple device (comment in `WorkoutManager.swift`).
 
 ## What course timing needs from the fixes

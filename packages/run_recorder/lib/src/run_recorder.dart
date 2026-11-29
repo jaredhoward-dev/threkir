@@ -392,8 +392,14 @@ class RunRecorder {
   // The receiver takes the run back after this many consecutive fixes, each
   // within the same window of the last, so a receiver flickering under
   // canopy doesn't interleave two sources fix by fix.
-  static const Duration _gnssStaleAfter = Duration(seconds: 12);
+  static const Duration _gnssStaleFloor = Duration(seconds: 12);
   static const int _gnssRetakeFixes = 3;
+  // Three requested intervals, so a receiver asked for a sparse interval
+  // (long-course mode, #1446) can miss two fixes before fused takes the run.
+  Duration get _gnssStaleAfter {
+    final scaled = _receiverInterval * 3;
+    return scaled > _gnssStaleFloor ? scaled : _gnssStaleFloor;
+  }
   // A phone with no usable receiver errors on every open; the fused stream
   // is already recording, so the receiver is retried slowly rather than on
   // every retry tick.
@@ -404,6 +410,21 @@ class RunRecorder {
   // update interval, so the phone recorded one fix every 5 s. iOS has no
   // interval knob; CoreLocation delivers ~1 Hz at this accuracy.
   static const Duration _fixInterval = Duration(seconds: 1);
+
+  /// The longest receiver interval [setReceiverFixInterval] accepts. Every
+  /// window downstream was sized around 1 s fixes and holds at 5 s: the run
+  /// screen's GPS-lost banner (10 s, two missed fixes), the estimator's gap
+  /// window (scaled by the interval it is told) and the stale window above.
+  static const Duration maxReceiverFixInterval = Duration(seconds: 5);
+
+  // What the receiver stream is opened at: [_fixInterval] unless the run
+  // screen's long-course mode asked for less (#1446).
+  Duration _receiverInterval = _fixInterval;
+  // The longest interval asked for this session. Receiver stretches tell the
+  // estimator this one, so the estimator windows only ever widen once per run
+  // rather than restarting a stretch (and losing a hop of distance) at every
+  // switch between full rate and sparse.
+  Duration _receiverIntervalCeiling = _fixInterval;
 
   /// Latest heart-rate sample, in BPM. Stamped onto each new [Waypoint]
   /// when constructed so the saved track carries per-point BPM and the
@@ -757,7 +778,7 @@ class RunRecorder {
     if (last != null && now.difference(last) < _gnssReopenInterval) return;
     _gnssLastOpenAt = now;
     try {
-      _gnssSub = open(_fixInterval).listen(
+      _gnssSub = open(_receiverInterval).listen(
         _onGnssPosition,
         onError: (Object e, StackTrace st) {
           debugPrint('RunRecorder: GNSS stream error — $e');
@@ -772,7 +793,57 @@ class RunRecorder {
     }
   }
 
+  /// Whether [setReceiverFixInterval] can do anything: Android, with the
+  /// satellite receiver's own stream. iOS has no interval to set.
+  bool get hasReceiverStream => _gnssPositions != null;
+
+  /// The interval the receiver stream is currently asked for.
+  Duration get receiverFixInterval => _receiverInterval;
+
+  /// Asks the satellite receiver for a fix every [interval], clamped to
+  /// [_fixInterval]..[maxReceiverFixInterval], by reopening its stream. The
+  /// platform stream is never touched: it carries the foreground service and
+  /// stays at 1 s as the fallback, so a reopened receiver that stays silent
+  /// hands the run to fused after the stale window, as any silent receiver
+  /// does. A no-op without a receiver stream. Never throws: a failure to
+  /// reopen leaves the run on the platform stream and the retry loop
+  /// reopening the receiver.
+  void setReceiverFixInterval(Duration interval) {
+    if (_disposed || _gnssPositions == null) return;
+    final next = interval < _fixInterval
+        ? _fixInterval
+        : (interval > maxReceiverFixInterval
+            ? maxReceiverFixInterval
+            : interval);
+    if (next == _receiverInterval) return;
+    _receiverInterval = next;
+    if (next > _receiverIntervalCeiling) {
+      _receiverIntervalCeiling = next;
+      final hadFixes = _gnssFixesRecorded + _platformFixesRecorded > 0;
+      if (_onGnss && _recording && !_paused && hadFixes) {
+        _finishEstimatorSegment();
+        _startEstimatorSegment();
+      }
+    }
+    try {
+      _gnssSub?.cancel();
+    } catch (e) {
+      debugPrint('RunRecorder: GNSS stream cancel failed — $e');
+    }
+    _gnssSub = null;
+    if (!_prepared) return;
+    _gnssLastOpenAt = null;
+    _openGnssStream();
+  }
+
   void _resetSourceArbitration() {
+    if (_receiverInterval != _fixInterval) {
+      // A new session opens the receiver at full rate again.
+      _gnssSub?.cancel();
+      _gnssSub = null;
+    }
+    _receiverInterval = _fixInterval;
+    _receiverIntervalCeiling = _fixInterval;
     _lastGnssArrival = null;
     _gnssStreak = 0;
     _onGnss = false;
@@ -1472,8 +1543,14 @@ class RunRecorder {
     _newEstimator();
   }
 
+  // The fused stream always delivers at [_fixInterval]; only a receiver
+  // stretch can see the long-course interval.
+  double get _expectedIntervalS =>
+      (_onGnss ? _receiverIntervalCeiling : _fixInterval).inMilliseconds /
+      1000;
+
   void _newEstimator() {
-    final expectedIntervalS = _fixInterval.inMilliseconds / 1000;
+    final expectedIntervalS = _expectedIntervalS;
     _estimator = GpsDistanceEstimator(
       maxSpeedMps: _maxSpeedMps,
       expectedIntervalS: expectedIntervalS,
@@ -1496,9 +1573,10 @@ class RunRecorder {
   // The estimator re-anchors across a fix interval longer than this, crediting
   // only a lower bound for it (its chord, or the steps), so the pace window
   // must not span it either. Mirrors the estimator's own scaling of
-  // [GpsDistanceEstimator.gapS].
-  static final double _estimatorGapS = GpsDistanceEstimator.gapS *
-      max(1.0, _fixInterval.inMilliseconds / 1000);
+  // [GpsDistanceEstimator.gapS], by the interval the current stretch was told.
+  double get _estimatorGapS =>
+      GpsDistanceEstimator.gapS *
+      max(1.0, _stretch?.expectedIntervalS ?? _expectedIntervalS);
 
   void _sealPaceWindow() {
     _paceSamples.clear();

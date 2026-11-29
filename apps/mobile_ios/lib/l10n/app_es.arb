@@ -2799,6 +2799,8 @@
   "prefsDimScreenWhileRecordingSubtitle": "Oscurece el mapa durante una carrera para ahorrar batería. Las estadísticas siguen siendo legibles.",
   "prefsAdvancedGps": "GPS avanzado",
   "prefsAdvancedGpsSubtitle": "Registra una traza más detallada. La distancia no cambia.",
+  "prefsLongCourseSparseFixes": "GPS ahorrador en recorridos largos",
+  "prefsLongCourseSparseFixesSubtitle": "Experimental, solo Android. Mientras se cronometra un recorrido del parque, una posición GPS cada 5 s entre los puntos de control y cada segundo cerca de ellos. El ahorro de batería aún no se ha medido.",
   "prefsShowRawTrack": "Mostrar la traza GPS sin procesar",
   "prefsShowRawTrackSubtitle": "Dibuja la línea grabada sin ajustar en el mapa de la carrera, aunque exista una traza ya corregida",
   "prefsShowCalories": "Mostrar estimaciones de calorías",

@@ -2799,6 +2799,8 @@
   "prefsDimScreenWhileRecordingSubtitle": "Dunkelt die Karte während eines Laufs ab, um Akku zu sparen. Die Werte bleiben lesbar.",
   "prefsAdvancedGps": "Erweitertes GPS",
   "prefsAdvancedGpsSubtitle": "Zeichnet einen detaillierteren Track auf. Die Distanz bleibt gleich.",
+  "prefsLongCourseSparseFixes": "Sparsames GPS auf langen Strecken",
+  "prefsLongCourseSparseFixesSubtitle": "Experimentell, nur Android. Während eine Parkstrecke gezeitet wird, alle 5 s eine GPS-Position zwischen den Kontrollpunkten und in ihrer Nähe jede Sekunde. Die Akkuersparnis ist noch nicht gemessen.",
   "prefsShowRawTrack": "Rohen GPS-Track anzeigen",
   "prefsShowRawTrackSubtitle": "Die ungeglättete aufgezeichnete Linie auf der Laufkarte anzeigen, auch wenn ein bereinigter, abgeglichener Track vorliegt",
   "prefsShowCalories": "Kalorienschätzungen anzeigen",

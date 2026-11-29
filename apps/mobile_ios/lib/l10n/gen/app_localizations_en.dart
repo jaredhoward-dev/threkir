@@ -10711,6 +10711,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Records a more detailed track line. Distance is unchanged.';
 
   @override
+  String get prefsLongCourseSparseFixes => 'Sparse GPS on long courses';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, Android only. While a park course is timed, a GPS fix every 5 s between checkpoints and every second near them. The battery saving has not been measured yet.';
+
+  @override
   String get prefsShowRawTrack => 'Show raw GPS track';
 
   @override
