@@ -987,8 +987,11 @@ func TestStreamExportPersonalDataTables_IncludesCriticalCommsTables(t *testing.T
 	if !strings.Contains(convQ, "request_state") || !strings.Contains(convQ, "requested_at") {
 		t.Errorf("conversation_participants select must carry request_state and requested_at; got %q", convQ)
 	}
-	if !strings.Contains(dmRecvQ, "select=%2A") && !strings.Contains(dmRecvQ, "select=*") {
-		t.Errorf("direct_messages (received) select must keep every column, the subject's own read_at included; got %q", dmRecvQ)
+	if !strings.Contains(dmRecvQ, "read_at") {
+		t.Errorf("direct_messages (received) select must carry the subject's own read_at; got %q", dmRecvQ)
+	}
+	if strings.Contains(dmRecvQ, "original_body") || strings.Contains(dmRecvQ, "coach_message_id") {
+		t.Errorf("direct_messages (received) select must leave out the sender's original_body and coach_message_id; got %q", dmRecvQ)
 	}
 	// invite_token is a redeemable credential — it must never be in the
 	// coach_athletes select projection.

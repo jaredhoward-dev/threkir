@@ -49,6 +49,25 @@ export function orderForTable(table: string): string {
 export const DIRECT_MESSAGES_SENT_SELECT =
 	'id,sender_id,recipient_id,body,created_at,seen_at,route_id,unsent_at,deleted_partner_key,conversation_id,edited_at,original_body,kind,coach_message_id,image_id,is_group';
 
+/**
+ * The received side: what the recipient was shown, plus their own read_at.
+ * Leaves out original_body (the sender's pre-edit text, kept for moderation
+ * and granted to no client), coach_message_id (the sender's private
+ * coach_messages row, opaque to the recipient) and deleted_partner_key
+ * (always null here: it is set only when the recipient is gone).
+ */
+export const DIRECT_MESSAGES_RECEIVED_SELECT =
+	'id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,kind,image_id,is_group';
+
+/**
+ * Orders for the subject's events, as the payee: amounts, fees, status and
+ * times. Leaves out the buyer's identity (buyer_user_id), the buyer's Stripe
+ * Checkout Session and PaymentIntent ids, and reserved_until (the internal
+ * capacity-hold timer). The buyer gets all of those in their own export.
+ */
+export const EVENT_ORDERS_AS_HOST_SELECT =
+	'id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at';
+
 /// Build the full table-spec list. Pure — only takes the caller's
 /// user id. Mirrors the Go worker's `FetchExportPersonalDataTables`
 /// shape so the EF rollback path is functionally equivalent. See
@@ -253,7 +272,10 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// time, withheld from the sender by a column grant (20271113000001).
 		// seen_at is what the recipient chose to share. edited_at and
 		// original_body (the text before an edit, 20271114000210) are the
-		// subject's own words, so they ship on both sides.
+		// subject's own words on the sent side. The received side ships what the
+		// recipient was shown plus their own read_at, and not original_body:
+		// it is moderation-only and granted to no client, so the recipient may
+		// never have seen it (see DIRECT_MESSAGES_RECEIVED_SELECT).
 		// Group messages (20271216000003, decisions § 2461) ship on the sent
 		// side only: a group message has no recipient, so the received filter
 		// never matches one, and other members' group messages are their data,
@@ -268,7 +290,7 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			entry: 'direct_messages_received.json',
 			table: 'direct_messages',
 			filter: `recipient_id=eq.${uid}`,
-			select: '*',
+			select: DIRECT_MESSAGES_RECEIVED_SELECT,
 		},
 		// direct_message_reactions — the reactions the subject put on
 		// messages (migration 20271213121602). Only their own: the partner's
@@ -599,8 +621,10 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// event_orders — the subject's paid-registration ledger, both legs:
 		// orders placed as buyer (buyer_user_id) and orders for their events as
 		// host (host_user_id). The financial record of a transaction the subject
-		// was party to is their own Art 15/20 data. The Stripe id columns are
-		// references (not secret keys), so `*` leaks no credential.
+		// was party to is their own Art 15/20 data. The buyer leg ships every
+		// column: the Stripe ids are references to the buyer's own payment, not
+		// secret keys. The host leg leaves out the buyer's identity and payment
+		// internals (EVENT_ORDERS_AS_HOST_SELECT, Art 15(4)).
 		{
 			entry: 'event_orders_as_buyer.json',
 			table: 'event_orders',
@@ -611,7 +635,7 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			entry: 'event_orders_as_host.json',
 			table: 'event_orders',
 			filter: `host_user_id=eq.${uid}`,
-			select: '*',
+			select: EVENT_ORDERS_AS_HOST_SELECT,
 		},
 		// event_pricing — the price sheets the subject set as host (migration
 		// 20261229_001). event_pricing has no owner column; the host link is
@@ -715,9 +739,15 @@ export function avatarCandidatePaths(userId: string): string[] {
 
 /// Reject any Storage path a malformed row could use to feed a
 /// traversal into the service-role downloader's URL or the zip entry
-/// name. Mirrors the Go builder's path.Clean + prefix checks.
-export function isSafeStoragePath(p: string): boolean {
+/// name, or to reach outside the subject's own `{ownerId}/` folder.
+/// The owner-prefix CHECKs (run_photos_storage_path_shape, 20260622_001)
+/// already hold the second; this is defence in depth, so a dropped or
+/// NOT VALID constraint can't put another user's object in the archive.
+/// Mirrors the Go builder's isSafeStoragePath + ownsStoragePath.
+export function isSafeStoragePath(p: string, ownerId: string): boolean {
+	if (ownerId === '' || ownerId.includes('/')) return false;
 	if (p === '' || p.startsWith('/') || p.includes('..') || p.includes('\\')) return false;
+	if (!p.startsWith(`${ownerId}/`) || p.length === ownerId.length + 1) return false;
 	return p.split('/').every((seg) => seg !== '' && seg !== '.');
 }
 
@@ -746,7 +776,7 @@ export function orphanStorageEntries(input: {
 		if (input.bucket === 'runs' && rel.startsWith('exports/')) continue;
 		if (input.bucket === 'dm-images' && rel.includes('/')) continue;
 		if (input.archived.has(key)) continue;
-		if (!isSafeStoragePath(key)) continue;
+		if (!isSafeStoragePath(key, input.userId)) continue;
 		out.push({ key, entry: `storage/${input.bucket}/${rel}` });
 	}
 	return out;

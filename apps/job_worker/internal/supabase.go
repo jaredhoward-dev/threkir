@@ -2223,6 +2223,23 @@ type exportTableSpec struct {
 // the schema fails the build until it is wired into this list or
 // consciously excluded. Keep the shape in lockstep with the TS twin in
 // apps/web/.../backup_spec.test.ts.
+// exportDirectMessagesReceivedSelect is the received side of direct_messages:
+// what the recipient was shown, plus their own read_at. It leaves out
+// original_body (the sender's pre-edit text, kept for moderation and granted
+// to no client), coach_message_id (the sender's private coach_messages row,
+// opaque to the recipient) and deleted_partner_key (always null here: it is
+// set only when the recipient is gone). Twin of
+// DIRECT_MESSAGES_RECEIVED_SELECT in export-data/backup_spec.ts.
+const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,kind,image_id,is_group"
+
+// exportEventOrdersAsHostSelect is the host leg of event_orders: amounts,
+// fees, status and times of orders for the subject's events. It leaves out
+// the buyer's identity (buyer_user_id), the buyer's Stripe Checkout Session
+// and PaymentIntent ids, and reserved_until (the internal capacity-hold
+// timer); the buyer gets those in their own export. Twin of
+// EVENT_ORDERS_AS_HOST_SELECT in export-data/backup_spec.ts.
+const exportEventOrdersAsHostSelect = "id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at"
+
 func exportPersonalDataSpecs(uid string) []exportTableSpec {
 	uidEq := "user_id=eq." + uid
 	return []exportTableSpec{
@@ -2449,9 +2466,12 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			filter: "sender_id=eq." + uid,
 			sel:    "id,sender_id,recipient_id,body,created_at,seen_at,route_id,unsent_at,deleted_partner_key,conversation_id,edited_at,original_body,kind,coach_message_id,image_id,is_group",
 		},
+		// The received side ships what the recipient was shown plus their own
+		// read_at (exportDirectMessagesReceivedSelect), not the sender's
+		// moderation-only original_body or private coach_message_id.
 		{
 			name: "direct_messages_received.json", table: schema.TableDirectMessages,
-			filter: "recipient_id=eq." + uid, sel: "*",
+			filter: "recipient_id=eq." + uid, sel: exportDirectMessagesReceivedSelect,
 		},
 		// direct_message_reactions — the reactions the subject put on
 		// messages (migration 20271213121602). Only their own: the partner's
@@ -2750,15 +2770,17 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// transaction the subject was party to — amounts, currency, fees,
 		// status, timestamps — is their own data under Art 15/20. Keyed by
 		// buyer_user_id / host_user_id (NOT user_id), so the guard's user_id
-		// scan can't flag it — wired in explicitly. The Stripe id columns are
-		// references (not secret keys), so `*` leaks no credential.
+		// scan can't flag it — wired in explicitly. The buyer leg ships every
+		// column: the Stripe ids are references to the buyer's own payment, not
+		// secret keys. The host leg leaves out the buyer's identity and payment
+		// internals (exportEventOrdersAsHostSelect, Art 15(4)).
 		{
 			name: "event_orders_as_buyer.json", table: schema.TableEventOrders,
 			filter: "buyer_user_id=eq." + uid, sel: "*",
 		},
 		{
 			name: "event_orders_as_host.json", table: schema.TableEventOrders,
-			filter: "host_user_id=eq." + uid, sel: "*",
+			filter: "host_user_id=eq." + uid, sel: exportEventOrdersAsHostSelect,
 		},
 		// event_pricing — the price sheets the subject set as the host of their
 		// events (migration 20261229_001). event_pricing has no owner column of
