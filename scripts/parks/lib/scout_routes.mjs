@@ -201,7 +201,7 @@ export function spurFrom(net, nodes, blocked, m) {
 		for (const eid of net.adj.get(u) ?? []) {
 			if (blocked.has(eid) || eid === via) continue;
 			const reach = du + net.edges[eid].m;
-			if (reach >= m && (best === null || reach < best.reach || (reach === best.reach && eid < best.edge))) best = { reach, node: u, edge: eid };
+			if (reach >= m - LENGTH_EPSILON_M && (best === null || reach < best.reach || (reach === best.reach && eid < best.edge))) best = { reach, node: u, edge: eid };
 		}
 	}
 	if (best === null) return null;
@@ -212,7 +212,7 @@ export function spurFrom(net, nodes, blocked, m) {
 	for (const eid of [...edges, best.edge]) {
 		walked.push(eid);
 		run += net.edges[eid].m;
-		if (run >= m) break;
+		if (run >= m - LENGTH_EPSILON_M) break;
 	}
 	return { edges: walked, m, from: root };
 }
