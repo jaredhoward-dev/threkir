@@ -296,6 +296,28 @@ test.describe('/routes/[id]/roadbook', () => {
 		}).toPass();
 	});
 
+	test('the Even button selects Even from a link with no model (issue #1486)', async ({ page }) => {
+		routeId = await seedRoute();
+		// No `model` param: the page opens on its Effort default.
+		await page.goto(`/routes/${routeId}/roadbook?goal=3600`);
+		const effort = page.getByRole('button', { name: 'Effort', exact: true });
+		const even = page.getByRole('button', { name: 'Even', exact: true });
+		await expect(effort).toHaveAttribute('aria-pressed', 'true');
+
+		const gateArrival = page.locator('.rb-table tbody tr').nth(2).locator('td.num').nth(2);
+		const effortText = (await gateArrival.textContent())?.trim();
+
+		// Even used to clear the param, which reads back as Effort.
+		await even.click();
+		await expect(page).toHaveURL(/model=even/);
+		await expect(even).toHaveAttribute('aria-pressed', 'true');
+		await expect(effort).toHaveAttribute('aria-pressed', 'false');
+		await expect(async () => {
+			const evenText = (await gateArrival.textContent())?.trim();
+			expect(evenText).not.toBe(effortText);
+		}).toPass();
+	});
+
 	test('owner saves projected arrivals as marker targets, preserving existing meta', async ({ page }) => {
 		routeId = await seedRoute();
 		await page.goto(`/routes/${routeId}/roadbook?goal=3600&model=even`);
