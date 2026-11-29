@@ -252,3 +252,13 @@ export function accountDeletionReceiptJobPayload(
 		},
 	};
 }
+
+// Whether a finished delete attempt gives its rate-limit slot back. Only a
+// server-side failure does: a transient Vault / Storage / auth error is not
+// the caller's doing, and with a 3/hour budget three of them would otherwise
+// lock the user out of erasure for an hour. A 4xx (bad request, a 429 that
+// spent nothing) or a success keeps the slot, so the budget still bounds a
+// stolen JWT hammering the endpoint.
+export function refundsDeleteAttempt(status: number): boolean {
+  return status >= 500 && status <= 599;
+}

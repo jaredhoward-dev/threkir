@@ -49,6 +49,14 @@ export interface RateLimitClient {
     fn: 'check_rate_limit_tiered',
     args: RpcSpec<'check_rate_limit_tiered'>['Args'],
   ): RpcResult<'check_rate_limit_tiered'>;
+  rpc(
+    fn: 'spend_rate_limit_slot',
+    args: RpcSpec<'spend_rate_limit_slot'>['Args'],
+  ): RpcResult<'spend_rate_limit_slot'>;
+  rpc(
+    fn: 'refund_rate_limit_slot',
+    args: RpcSpec<'refund_rate_limit_slot'>['Args'],
+  ): RpcResult<'refund_rate_limit_slot'>;
 }
 
 export interface RateLimitOpts {
@@ -116,8 +124,11 @@ export async function checkRateLimit(
 
   const row = data[0] as { allowed: boolean; retry_after_seconds: number };
   if (row.allowed) return null;
+  return deniedResponse(bucket, row.retry_after_seconds);
+}
 
-  const retryAfter = Math.max(1, row.retry_after_seconds | 0);
+function deniedResponse(bucket: string, retryAfterSeconds: number): Response {
+  const retryAfter = Math.max(1, retryAfterSeconds | 0);
   return new Response(
     JSON.stringify({
       error: 'rate_limit_exceeded',
@@ -132,6 +143,82 @@ export async function checkRateLimit(
       },
     },
   );
+}
+
+export interface RateLimitSpend {
+  /// The 429 / 503 to return as-is, or null when the call may proceed.
+  denied: Response | null;
+  /// The refund ticket for an allowed spend; null on a deny or when the
+  /// RPC answered without one.
+  spendId: string | null;
+}
+
+/// `checkRateLimit` for a handler that may have to give the slot back: the
+/// same counter, the same 429 / fail-posture responses, plus the ticket
+/// `spend_rate_limit_slot` (migration 20270827000001) returns for an allowed
+/// spend. Keep the ticket server-side and hand it to `refundRateLimitSlot`
+/// when the attempt ended in a server-side failure the caller did not cause.
+/// A bare per-bucket decrement is not offered: an EF holding only the
+/// caller's JWT could then be bypassed by the caller resetting their own
+/// bucket through PostgREST, while a ticket they were never given refunds
+/// nothing.
+export async function spendRateLimitSlot(
+  supabase: RateLimitClient,
+  userId: string,
+  bucket: string,
+  max: number,
+  windowSeconds: number,
+  opts: RateLimitOpts = {},
+): Promise<RateLimitSpend> {
+  const { data, error } = await supabase.rpc('spend_rate_limit_slot', {
+    p_user_id: userId,
+    p_bucket: bucket,
+    p_max: max,
+    p_window_seconds: windowSeconds,
+  });
+
+  if (error || !Array.isArray(data) || data.length === 0) {
+    return { denied: rpcErrorResponse(bucket, error, opts.failClosed === true), spendId: null };
+  }
+
+  const row = data[0] as { allowed: boolean; retry_after_seconds: number; spend_id: unknown };
+  if (!row.allowed) {
+    return { denied: deniedResponse(bucket, row.retry_after_seconds), spendId: null };
+  }
+  return { denied: null, spendId: typeof row.spend_id === 'string' ? row.spend_id : null };
+}
+
+/// Give back a slot taken by `spendRateLimitSlot`. Fail-soft: the caller is
+/// already on its unhappy path, so a refund failure is logged and swallowed
+/// rather than replacing the original error. Resolves true only when the
+/// server consumed the ticket; a null ticket, an unknown or already-consumed
+/// one (including a row some other step deleted) is false.
+export async function refundRateLimitSlot(
+  supabase: RateLimitClient,
+  userId: string,
+  bucket: string,
+  spendId: string | null,
+  reason: string,
+): Promise<boolean> {
+  if (!spendId) return false;
+  try {
+    const { data, error } = await supabase.rpc('refund_rate_limit_slot', {
+      p_user_id: userId,
+      p_bucket: bucket,
+      p_spend_id: spendId,
+    });
+    if (error) {
+      console.warn('refund_rate_limit_slot RPC failed:', { reason, ...supabaseErrorFields(error) });
+      return false;
+    }
+    return data === true;
+  } catch (e) {
+    console.warn('refund_rate_limit_slot threw:', {
+      reason,
+      message: e instanceof Error ? e.message : String(e),
+    });
+    return false;
+  }
 }
 
 /// The header the deployment's own edge sets, and the ONLY one trusted
