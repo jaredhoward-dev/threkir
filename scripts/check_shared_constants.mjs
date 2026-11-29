@@ -230,6 +230,8 @@ export const BOARD_READERS = [
 	'enqueue_park_course_month_notices',
 	'global_segment_effort_ranks',
 	'achievement_tiers_met',
+	'challenge_leaderboard',
+	'recompute_challenge_completion',
 ];
 
 const ON_FOOT_RULE_CALL = /private\.(?:is_on_foot_activity|run_counts_on_boards)\s*\(/i;

@@ -328,7 +328,8 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
 
 - **On foot only** (issue #1455, decisions § 2617, migration
   `20280108051455`). Every board, the season record, the course's runners
-  this month, the month-close notice, the effort ranks and the park badges
+  this month, the month-close notice, the effort ranks, the park badges and
+  a `park_courses` challenge's count and badge (migration `20280108061455`)
   count an effort only when its run is `run`, `walk`, `hike` or `stroller`
   (`private.is_on_foot_activity`, applied per effort by
   `private.run_counts_on_boards`). A ride keeps its effort and its time in
