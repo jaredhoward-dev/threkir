@@ -74,6 +74,17 @@ class Waypoint {
   @JsonKey(includeIfNull: false, toJson: _trueOrNull, fromJson: _isTrue)
   final bool segmentStart;
 
+  /// The platform said this fix came from a mock or simulated location
+  /// source: Android `Location.isMock()` (via geolocator's `isMocked` on the
+  /// phone, `Location.isMock` on Wear OS) or Apple's
+  /// `CLLocation.sourceInformation.isSimulatedBySoftware` (iOS 15+, watchOS).
+  /// Kept so the server can refuse a catalogue effort timed over a spoofed
+  /// fix (issue #1455; `docs/features/run_recording.md` § Mock-location flag).
+  /// Serialised only when true, so every honest and every older track is
+  /// unchanged on disk and reads as unmocked.
+  @JsonKey(includeIfNull: false, toJson: _trueOrNull, fromJson: _isTrue)
+  final bool mocked;
+
   const Waypoint({
     required this.lat,
     required this.lng,
@@ -90,6 +101,7 @@ class Waypoint {
     this.cumulativeDistanceMetres,
     this.offTrack = false,
     this.segmentStart = false,
+    this.mocked = false,
   });
 
   /// Whether the stored track carries a usable smoothed position for this
@@ -124,6 +136,7 @@ class Waypoint {
         cumulativeDistanceMetres: cumulativeDistanceMetres,
         offTrack: offTrack,
         segmentStart: segmentStart,
+        mocked: mocked,
       );
 
   /// This fix with its cumulative credited distance set (or cleared).
@@ -144,6 +157,7 @@ class Waypoint {
         cumulativeDistanceMetres: cumulativeDistanceMetres,
         offTrack: offTrack,
         segmentStart: segmentStart,
+        mocked: mocked,
       );
 
   /// This fix marked off the track line (or back on it).
@@ -163,6 +177,7 @@ class Waypoint {
         cumulativeDistanceMetres: cumulativeDistanceMetres,
         offTrack: offTrack,
         segmentStart: segmentStart,
+        mocked: mocked,
       );
 
   static Object? _trueOrNull(bool v) => v ? true : null;
@@ -233,6 +248,7 @@ List<Waypoint> finiteWaypoints(List<Waypoint> track) {
           cumulativeDistanceMetres: _finiteOrNull(w.cumulativeDistanceMetres),
           offTrack: w.offTrack,
           segmentStart: w.segmentStart,
+          mocked: w.mocked,
         ),
   ];
 }

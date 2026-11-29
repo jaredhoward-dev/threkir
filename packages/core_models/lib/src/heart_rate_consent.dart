@@ -72,6 +72,7 @@ Waypoint _withoutBpm(Waypoint w) => Waypoint(
       cumulativeDistanceMetres: w.cumulativeDistanceMetres,
       offTrack: w.offTrack,
       segmentStart: w.segmentStart,
+      mocked: w.mocked,
     );
 
 /// A gzipped stored track with every point's `bpm` removed, or [bytes]

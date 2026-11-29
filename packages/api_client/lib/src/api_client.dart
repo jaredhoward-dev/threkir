@@ -2418,6 +2418,7 @@ class ApiClient {
           'distM': w.cumulativeDistanceMetres,
         if (w.offTrack) 'offTrack': true,
         if (w.segmentStart) 'segmentStart': true,
+        if (w.mocked) 'mocked': true,
       };
 
   static Waypoint _waypointFromJson(Map<String, dynamic> m) => Waypoint(
@@ -2436,6 +2437,7 @@ class ApiClient {
         cumulativeDistanceMetres: (m['distM'] as num?)?.toDouble(),
         offTrack: m['offTrack'] == true,
         segmentStart: m['segmentStart'] == true,
+        mocked: m['mocked'] == true,
       );
 
   /// Auto-link helper: ask the DB which of the user's saved routes

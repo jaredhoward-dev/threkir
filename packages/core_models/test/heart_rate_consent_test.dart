@@ -50,13 +50,20 @@ void main() {
 
     test('per-point bpm goes and every other point field stays', () {
       final r = run(track: [
-        Waypoint(lat: 1, lng: 2, elevationMetres: 30, timestamp: t0, bpm: 140),
+        Waypoint(
+            lat: 1,
+            lng: 2,
+            elevationMetres: 30,
+            timestamp: t0,
+            bpm: 140,
+            mocked: true),
         Waypoint(lat: 1.1, lng: 2.1, timestamp: t0, segmentStart: true),
       ]);
       final out = runWithoutHeartRate(r);
       expect(out.track.map((w) => w.bpm), [null, null]);
       expect(out.track.first.elevationMetres, 30);
       expect(out.track.first.timestamp, t0);
+      expect(out.track.first.mocked, isTrue);
       expect(out.track.last.segmentStart, isTrue);
     });
 
