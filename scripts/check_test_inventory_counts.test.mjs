@@ -32,7 +32,9 @@ import {
 	SCOPE_ANCHOR,
 	MIN_INDEXED_SUITES,
 	INVENTORY,
+	ROUND_RECORDS,
 	loadFile,
+	sectionsBelowDivider,
 } from './check_test_inventory_counts.mjs';
 
 test('counterFor uses the recompute command the document prescribes, per kind', () => {
@@ -117,7 +119,7 @@ test('expander resolves an exact path, a directory prefix and a glob', () => {
 	assert.deepEqual(e('a/gone_test.go'), []);
 });
 
-test('censusHeadings stops at the divider and skips a heading inside a fence', () => {
+test('censusHeadings skips a round record below the divider and a heading inside a fence', () => {
 	const md = [
 		'### `a/one_test.go` — 1 tests',
 		'```',
@@ -127,17 +129,8 @@ test('censusHeadings stops at the divider and skips a heading inside a fence', (
 		'### `a/two_test.go` — 2 tests',
 	].join('\n');
 	assert.deepEqual(
-		censusHeadings(md).map((h) => h.heading),
+		censusHeadings(md, ['Suite totals after the round']).map((h) => h.heading),
 		['`a/one_test.go` — 1 tests'],
-	);
-});
-
-test('censusHeadings collects the per-file bullets under a heading', () => {
-	const md = ['### `a/*_test.go` — 3 tests across 2 files', '', '- **`one_test.go`** — 1 tests', '- **`two_test.go`** — no count here'].join('\n');
-	const [section] = censusHeadings(md);
-	assert.deepEqual(
-		section.bullets.map((b) => b.claim.token),
-		['one_test.go'],
 	);
 });
 
@@ -169,35 +162,35 @@ const TWO = `${ONE}func TestTwo(t *testing.T) {}\n`;
 
 test('a heading whose count matches the file passes', () => {
 	const t = tree({ 'a/one_test.go': TWO });
-	const { errors, ok } = check('### `a/one_test.go` — 2 tests', t.expand, t.read, [], []);
+	const { errors, ok } = check('### `a/one_test.go` — 2 tests', t.expand, t.read, [], [], []);
 	assert.deepEqual(errors, []);
 	assert.match(ok[0], /^1 count\(s\) across 1 census heading\(s\) agree/);
 });
 
 test('a stale count fails, naming both figures', () => {
 	const t = tree({ 'a/one_test.go': TWO });
-	const { errors } = check('### `a/one_test.go` — 7 tests', t.expand, t.read, [], []);
+	const { errors } = check('### `a/one_test.go` — 7 tests', t.expand, t.read, [], [], []);
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /states 7 tests where the recompute command counts 2/);
 });
 
 test('a heading naming a file that has moved fails', () => {
 	const t = tree({ 'a/one_test.go': ONE });
-	const { errors } = check('### `a/gone_test.go` — 1 tests', t.expand, t.read, [], []);
+	const { errors } = check('### `a/gone_test.go` — 1 tests', t.expand, t.read, [], [], []);
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /names no file in the repository/);
 });
 
 test('a heading that names no file fails, so deleting the path is not an escape', () => {
 	const t = tree({ 'a/one_test.go': ONE });
-	const { errors } = check('### Some suites — 12 tests', t.expand, t.read, [], []);
+	const { errors } = check('### Some suites — 12 tests', t.expand, t.read, [], [], []);
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /names no test file, so nothing can re-derive what it says/);
 });
 
 test('a heading that names a file and no count fails, so deleting the number is not an escape', () => {
 	const t = tree({ 'a/one_test.go': ONE });
-	const { errors } = check('### `a/one_test.go` — the loop guards', t.expand, t.read, [], []);
+	const { errors } = check('### `a/one_test.go` — the loop guards', t.expand, t.read, [], [], []);
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /carries no count/);
 });
@@ -205,8 +198,8 @@ test('a heading that names a file and no count fails, so deleting the number is 
 test('NOT_A_FILE_SECTION excuses a heading that names no file, and must match', () => {
 	const t = tree({ 'a/one_test.go': ONE });
 	const excuse = [{ heading: 'Some suites', reason: 'a shape, not a file set' }];
-	assert.deepEqual(check('### Some suites — 12 tests', t.expand, t.read, excuse, []).errors, []);
-	const stale = check('### `a/one_test.go` — 1 tests', t.expand, t.read, excuse, []);
+	assert.deepEqual(check('### Some suites — 12 tests', t.expand, t.read, excuse, [], []).errors, []);
+	const stale = check('### `a/one_test.go` — 1 tests', t.expand, t.read, excuse, [], []);
 	assert.equal(stale.errors.length, 1);
 	assert.match(stale.errors[0], /matches no census heading. Delete it/);
 });
@@ -214,9 +207,9 @@ test('NOT_A_FILE_SECTION excuses a heading that names no file, and must match', 
 test('PARAMETERISED leaves a runtime count alone, and must match', () => {
 	const t = tree({ 'a/one_test.go': ONE });
 	const param = [{ path: 'a/one_test.go', reason: 'one case per locale at run time' }];
-	assert.deepEqual(check('### `a/one_test.go` — 99 tests', t.expand, t.read, [], param).errors, []);
+	assert.deepEqual(check('### `a/one_test.go` — 99 tests', t.expand, t.read, [], param, []).errors, []);
 	const other = tree({ 'a/two_test.go': ONE });
-	const stale = check('### `a/two_test.go` — 1 tests', other.expand, other.read, [], param);
+	const stale = check('### `a/two_test.go` — 1 tests', other.expand, other.read, [], param, []);
 	assert.equal(stale.errors.length, 1);
 	assert.match(stale.errors[0], /matches no census claim. Delete it/);
 });
@@ -224,18 +217,18 @@ test('PARAMETERISED leaves a runtime count alone, and must match', () => {
 test('a glob heading checks the sum and the file count', () => {
 	const t = tree({ 'a/one_test.go': ONE, 'a/b/two_test.go': TWO });
 	assert.deepEqual(
-		check('### `a/**/*_test.go` — 3 tests across 2 files', t.expand, t.read, [], []).errors,
+		check('### `a/**/*_test.go` — 3 tests across 2 files', t.expand, t.read, [], [], []).errors,
 		[],
 	);
-	const { errors } = check('### `a/**/*_test.go` — 3 tests across 5 files', t.expand, t.read, [], []);
+	const { errors } = check('### `a/**/*_test.go` — 3 tests across 5 files', t.expand, t.read, [], [], []);
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /states "across 5 files" where 2 match/);
 });
 
 test('a directory heading checks the file count', () => {
 	const t = tree({ 'a/one_test.go': ONE, 'a/two_test.go': TWO });
-	assert.deepEqual(check('### `a/` — 2 files, byte-for-byte', t.expand, t.read, [], []).errors, []);
-	const { errors } = check('### `a/` — 9 files, byte-for-byte', t.expand, t.read, [], []);
+	assert.deepEqual(check('### `a/` — 2 files, byte-for-byte', t.expand, t.read, [], [], []).errors, []);
+	const { errors } = check('### `a/` — 9 files, byte-for-byte', t.expand, t.read, [], [], []);
 	assert.match(errors[0], /states 9 files where 2 match/);
 });
 
@@ -247,7 +240,7 @@ test('a bullet count is checked, and its bare path resolves against the section'
 		'- **`b/two_test.go`** — 5 tests, the other one',
 	].join('\n');
 	const t = tree({ 'a/one_test.go': ONE, 'a/b/two_test.go': TWO });
-	const { errors } = check(md, t.expand, t.read, [], []);
+	const { errors } = check(md, t.expand, t.read, [], [], []);
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /`b\/two_test\.go` states 5 tests where the recompute command counts 2/);
 });
@@ -255,7 +248,7 @@ test('a bullet count is checked, and its bare path resolves against the section'
 test('a bullet with no count is prose, not a failure — the heading above it carries the aggregate', () => {
 	const md = ['### `a/**/*_test.go` — 1 tests across 1 files', '', '- **`one_test.go`** — the claim loop'].join('\n');
 	const t = tree({ 'a/one_test.go': ONE });
-	assert.deepEqual(check(md, t.expand, t.read, [], []).errors, []);
+	assert.deepEqual(check(md, t.expand, t.read, [], [], []).errors, []);
 });
 
 // ---------------------------------------------------------------------------
@@ -420,4 +413,92 @@ test('the committed census states its scope and clears the floor', () => {
 	const { errors, ok } = checkScope(md, expander(files), files);
 	assert.deepEqual(errors, []);
 	assert.match(ok[0], /indexes \d+ of the \d+ suite\(s\)/);
+});
+
+// ---------------------------------------------------------------------------
+// The round record below the divider is a closed list
+// ---------------------------------------------------------------------------
+
+// The reported gap: a per-file pgTAP heading appended at the end of the file,
+// below the divider, under a section no round record names. The divider used
+// to end the census outright, so its count was never read.
+const PLAN_10 = "begin;\nselect plan(10);\nselect ok(true, 'x');\nselect * from finish();\nrollback;\n";
+const APPENDED = [
+	'### `a/one_test.go` — 1 tests',
+	'## Suite totals after the round',
+	'## Round 9 — a past lane',
+	'### `a/gone_test.go` — 3 tests',
+	'## Activity type re-match (2026-11-29)',
+	'### `apps/backend/supabase/tests/rematch_test.sql` — 11 tests',
+].join('\n');
+const RECORDS = ['Suite totals after the round', 'Round 9 — a past lane'];
+
+test('a section below the divider that is not a round record is census, and a wrong pgTAP count there fails', () => {
+	const t = tree({ 'a/one_test.go': ONE, 'apps/backend/supabase/tests/rematch_test.sql': PLAN_10 });
+	const { errors } = check(APPENDED, t.expand, t.read, [], [], RECORDS);
+	assert.deepEqual(errors, [
+		`${INVENTORY}:6: \`apps/backend/supabase/tests/rematch_test.sql\` states 11 tests where the ` +
+			'recompute command counts 10.',
+	]);
+	const fixed = check(APPENDED.replace('— 11 tests', '— 10 tests'), t.expand, t.read, [], [], RECORDS);
+	assert.deepEqual(fixed.errors, []);
+	assert.match(fixed.ok[0], /^2 count\(s\) across 2 census heading\(s\)/);
+});
+
+test('a heading in an unnamed section below the divider must still name a file and a count', () => {
+	const t = tree({ 'a/one_test.go': ONE });
+	const md = ['## Suite totals after the round', '## Something new', '### A prose heading — 4 tests'].join('\n');
+	const { errors } = check(md, t.expand, t.read, [], [], ['Suite totals after the round']);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /names no test file/);
+});
+
+test('a bullet inside a round record does not attach to the census heading above it', () => {
+	const md = [
+		'### `a/*_test.go` — 1 tests across 1 files',
+		'## Suite totals after the round',
+		'- **`one_test.go`** — 9 tests',
+	].join('\n');
+	const [section] = censusHeadings(md, ['Suite totals after the round']);
+	assert.deepEqual(section.bullets, []);
+});
+
+test('ROUND_RECORDS is a closed list: an entry that matches no section below the divider fails', () => {
+	const t = tree({ 'a/one_test.go': ONE });
+	const stale = check(
+		['### `a/one_test.go` — 1 tests', '## Suite totals after the round'].join('\n'),
+		t.expand,
+		t.read,
+		[],
+		[],
+		['Suite totals after the round', 'Round 9 — a past lane'],
+	);
+	assert.equal(stale.errors.length, 1);
+	assert.match(stale.errors[0], /ROUND_RECORDS entry "Round 9 — a past lane" matches no section/);
+});
+
+test('a ROUND_RECORDS entry cannot exempt a section ABOVE the divider', () => {
+	const t = tree({ 'a/one_test.go': ONE });
+	const md = ['## Round 9 — a past lane', '### `a/one_test.go` — 5 tests', '## Suite totals after the round'].join('\n');
+	const { errors } = check(md, t.expand, t.read, [], [], ['Suite totals after the round', 'Round 9 — a past lane']);
+	assert.equal(errors.length, 2);
+	assert.match(errors[0], /states 5 tests where the recompute command counts 1/);
+	assert.match(errors[1], /ROUND_RECORDS entry "Round 9 — a past lane" matches no section/);
+});
+
+test('every committed ROUND_RECORDS entry names a section below the committed divider', () => {
+	const below = sectionsBelowDivider(loadFile(INVENTORY));
+	assert.deepEqual(
+		ROUND_RECORDS.filter((r) => !below.includes(r)),
+		[],
+	);
+});
+
+test('censusHeadings collects the per-file bullets under a heading', () => {
+	const md = ['### `a/*_test.go` — 3 tests across 2 files', '', '- **`one_test.go`** — 1 tests', '- **`two_test.go`** — no count here'].join('\n');
+	const [section] = censusHeadings(md);
+	assert.deepEqual(
+		section.bullets.map((b) => b.claim.token),
+		['one_test.go'],
+	);
 });
