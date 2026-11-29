@@ -12,6 +12,7 @@ import {
 	hashUserIdForAudit,
 	normalizeReceiptLocale,
 	RECEIPT_LOCALES,
+	refundsDeleteAttempt,
 	revenueCatSubscriberUrl,
 	stripeAccountUrl,
 } from './lib.ts';
@@ -264,4 +265,15 @@ Deno.test('accountDeletionReceiptJobPayload carries the address inline with NO u
 Deno.test('accountDeletionReceiptJobPayload normalizes a junk locale to en', () => {
 	const job = accountDeletionReceiptJobPayload('gone@test.com', 'zh-CN');
 	assertEquals(job.payload.locale, 'en');
+});
+
+Deno.test('refundsDeleteAttempt gives the slot back only on a 5xx', () => {
+	// A transient server-side failure must not cost one of the three hourly
+	// attempts; anything the caller caused, and a success, keeps it.
+	for (const status of [500, 502, 503, 504, 599]) {
+		assert(refundsDeleteAttempt(status), `${status} must refund`);
+	}
+	for (const status of [200, 204, 400, 401, 405, 413, 429, 499, 600]) {
+		assert(!refundsDeleteAttempt(status), `${status} must keep the slot`);
+	}
 });

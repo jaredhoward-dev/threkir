@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import type { Database, DbClient } from '../_shared/database.ts';
-import { checkRateLimit } from '../_shared/rate_limit.ts';
+import { refundRateLimitSlot, spendRateLimitSlot } from '../_shared/rate_limit.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
@@ -14,6 +14,7 @@ import {
   fcmBatchRemoveBody,
   formatDeletedCounts,
   hashUserIdForAudit,
+  refundsDeleteAttempt,
   revenueCatSubscriberUrl,
   stripeAccountUrl,
 } from './lib.ts';
@@ -21,6 +22,7 @@ import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { appleKeyConfigFromEnv, revokeAppleToken } from '../_shared/apple_auth.ts';
 
 const PAGE = 1000;
+const DELETE_BUCKET = 'delete-account';
 
 // Recursively delete every blob under `prefix` in `bucket`. Supabase
 // Storage's `list` returns subdirectory pseudo-entries (id = null)
@@ -400,6 +402,13 @@ async function invalidatePushTokens(
 // the cascade leaves a user's terminal jobs in the table forever.
 // audit/account-deletion-completeness High: drain pre-cascade.
 // Mandatory — failure aborts the delete so the user can retry.
+//
+// Jobs the cascade itself queues (route_photo_orphan_sweep /
+// dm_image_orphan_sweep, `{"paths": ["<uid>/..."]}`) and the receipt
+// enqueued below are NOT drained: they are what erases the bytes and
+// confirms the erasure, so they must run. The jobs_scrub_terminal_payload
+// trigger (migration 20280108121455) strips their paths / address when they
+// finish, so the 30-day terminal retention keeps neither.
 async function drainUserJobs(
   adminClient: DbClient,
   userId: string,
@@ -569,11 +578,39 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
   // Fail-closed: if the rate-limit RPC errors we 503 rather than
   // letting unbounded delete attempts through (the throttle is the
   // only thing between a stolen JWT and account-destruction spam).
-  const denied = await checkRateLimit(userClient, user.id, 'delete-account', 3, 3600, {
-    failClosed: true,
-  });
+  //
+  // The slot is spent with a refund ticket: an attempt that ends in a 5xx
+  // (a transient Vault / Storage / auth error, or a throw) gives it back, so
+  // three server-side failures cannot lock the user out of erasure for an
+  // hour. A 4xx or a success keeps it. The ticket never leaves this process.
+  const { denied, spendId } = await spendRateLimitSlot(
+    userClient,
+    user.id,
+    DELETE_BUCKET,
+    3,
+    3600,
+    { failClosed: true },
+  );
   if (denied) return denied;
 
+  let res: Response;
+  try {
+    res = await eraseAccount({ id: user.id, email: user.email });
+  } catch (e) {
+    await refundRateLimitSlot(userClient, user.id, DELETE_BUCKET, spendId, 'threw');
+    throw e;
+  }
+  if (refundsDeleteAttempt(res.status)) {
+    await refundRateLimitSlot(userClient, user.id, DELETE_BUCKET, spendId, `status ${res.status}`);
+  }
+  return res;
+})));
+
+// Everything after the rate-limit spend. Returns the handler's response; the
+// caller refunds the spend on a 5xx. The rate_limits drain below deletes the
+// bucket row itself, so a failure after that step finds no ticket to refund
+// and the user's window is already fresh.
+async function eraseAccount(user: { id: string; email?: string }): Promise<Response> {
   const adminClient = createClient<Database>(
     Deno.env.get('SUPABASE_URL')!,
     secretKey(),
@@ -846,7 +883,8 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
   // does NOT, so it isn't swept). The address + locale ride in the payload
   // because the worker can't resolve them now that the user is gone; the
   // worker dedups on a hash of the address via the non-cascading
-  // account_deletion_receipts table. Best-effort: a failure here cannot undo
+  // account_deletion_receipts table, and the address leaves jobs.payload when
+  // the job finishes (jobs_scrub_terminal_payload). Best-effort: a failure here cannot undo
   // the (already-completed) erasure, so log + continue. decisions §121.
   if (receiptEmail !== '') {
     try {
@@ -874,4 +912,4 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
     thirdPartyOutcomes,
   );
   return Response.json({ ok: true });
-})));
+}

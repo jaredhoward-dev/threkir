@@ -36,6 +36,8 @@ import {
   checkRateLimit,
   checkRateLimitTiered,
   ipBucketKey,
+  refundRateLimitSlot,
+  spendRateLimitSlot,
   trustedIpHeaderName,
   trustedRequestIp,
 } from './rate_limit.ts';
@@ -399,4 +401,108 @@ Deno.test('checkRateLimitTiered: fail-closed posture returns 503 same as untiere
   assertExists(r);
   assertEquals(r!.status, 503);
   assertEquals(r!.headers.get('Retry-After'), '60');
+});
+
+// ───────────────────── spendRateLimitSlot / refundRateLimitSlot ─────────────────────
+
+interface RecordedRpc {
+  name: string;
+  args: Record<string, unknown>;
+}
+
+// deno-lint-ignore no-explicit-any
+function recordingRpc(result: MockRpcResult | (() => never)): { sb: any; calls: RecordedRpc[] } {
+  const calls: RecordedRpc[] = [];
+  return {
+    calls,
+    sb: {
+      rpc: (name: string, args: Record<string, unknown>) => {
+        calls.push({ name, args });
+        if (typeof result === 'function') result();
+        return Promise.resolve(result);
+      },
+    },
+  };
+}
+
+Deno.test('spendRateLimitSlot: an allowed spend proceeds and keeps its ticket', async () => {
+  const { sb, calls } = recordingRpc({
+    data: [{ allowed: true, retry_after_seconds: 0, spend_id: 'ticket-1' }],
+    error: null,
+  });
+  const r = await spendRateLimitSlot(sb, 'u-1', 'delete-account', 3, 3600, { failClosed: true });
+  assertEquals(r.denied, null);
+  assertEquals(r.spendId, 'ticket-1');
+  assertEquals(calls, [{
+    name: 'spend_rate_limit_slot',
+    args: { p_user_id: 'u-1', p_bucket: 'delete-account', p_max: 3, p_window_seconds: 3600 },
+  }]);
+});
+
+Deno.test('spendRateLimitSlot: a deny is the same 429 checkRateLimit returns, with no ticket', async () => {
+  const { sb } = recordingRpc({
+    data: [{ allowed: false, retry_after_seconds: 42, spend_id: null }],
+    error: null,
+  });
+  const r = await spendRateLimitSlot(sb, 'u-1', 'b', 3, 3600, { failClosed: true });
+  assertEquals(r.spendId, null);
+  assertExists(r.denied);
+  assertEquals(r.denied!.status, 429);
+  assertEquals(r.denied!.headers.get('Retry-After'), '42');
+  assertEquals((await r.denied!.json()).error, 'rate_limit_exceeded');
+});
+
+Deno.test('spendRateLimitSlot: an RPC error follows the fail posture', async () => {
+  const closed = await spendRateLimitSlot(
+    recordingRpc({ data: null, error: new Error('boom') }).sb,
+    'u-1',
+    'b',
+    3,
+    3600,
+    { failClosed: true },
+  );
+  assertExists(closed.denied);
+  assertEquals(closed.denied!.status, 503);
+  assertEquals(closed.spendId, null);
+  const open = await spendRateLimitSlot(
+    recordingRpc({ data: [], error: null }).sb,
+    'u-1',
+    'b',
+    3,
+    3600,
+  );
+  assertEquals(open.denied, null);
+  assertEquals(open.spendId, null);
+});
+
+Deno.test('refundRateLimitSlot: hands the ticket back for the caller and bucket it was spent on', async () => {
+  const { sb, calls } = recordingRpc({ data: true, error: null });
+  const ok = await refundRateLimitSlot(sb, 'u-1', 'delete-account', 'ticket-1', 'status 500');
+  assertEquals(ok, true);
+  assertEquals(calls, [{
+    name: 'refund_rate_limit_slot',
+    args: { p_user_id: 'u-1', p_bucket: 'delete-account', p_spend_id: 'ticket-1' },
+  }]);
+});
+
+Deno.test('refundRateLimitSlot: no ticket sends nothing', async () => {
+  const { sb, calls } = recordingRpc({ data: true, error: null });
+  assertEquals(await refundRateLimitSlot(sb, 'u-1', 'b', null, 'threw'), false);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test('refundRateLimitSlot: fail-soft on an RPC error, a throw, or a consumed ticket', async () => {
+  assertEquals(
+    await refundRateLimitSlot(recordingRpc({ data: null, error: new Error('x') }).sb, 'u-1', 'b', 't', 'r'),
+    false,
+  );
+  assertEquals(
+    await refundRateLimitSlot(recordingRpc({ data: false, error: null }).sb, 'u-1', 'b', 't', 'r'),
+    false,
+  );
+  const thrower = recordingRpc(() => {
+    throw new Error('network');
+  });
+  assertEquals(await refundRateLimitSlot(thrower.sb, 'u-1', 'b', 't', 'r'), false);
+  assertEquals(thrower.calls.length, 1);
 });
