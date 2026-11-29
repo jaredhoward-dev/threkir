@@ -753,6 +753,11 @@ export interface CourseAttempt {
  * polyline's own length to the stored one. Of several attempts the furthest
  * counts, a tie going to the higher-ranked outcome.
  *
+ * `refused[i]` marks a timed effort the scorer will not write (the physics
+ * check, issue #1455): it is not a timed span that drops another course's
+ * attempt. Its own course still gets no attempt here; there is no outcome
+ * for that reason yet.
+ *
  * Mirrors `diagnoseGlobalSegmentAttempts` in
  * `apps/mobile_android/lib/segments.dart`.
  */
@@ -760,6 +765,7 @@ export function diagnoseGlobalSegmentAttempts(
 	track: TrackPoint[],
 	segments: readonly GlobalSegmentGeometry[],
 	toleranceM = 35,
+	refused: readonly boolean[] = [],
 ): (CourseAttempt | null)[] {
 	const out: (CourseAttempt | null)[] = new Array(segments.length).fill(null);
 	const efforts = computeGlobalSegmentEfforts(track, segments, toleranceM);
@@ -767,8 +773,9 @@ export function diagnoseGlobalSegmentAttempts(
 	if (line.length < 2) return out;
 	const bounds = trackBounds(line);
 	const timed: TimedSpan[] = [];
-	for (const e of efforts) {
-		if (e !== null) {
+	for (let i = 0; i < efforts.length; i++) {
+		const e = efforts[i];
+		if (e !== null && !refused[i]) {
 			const startMs = Date.parse(e.started_at);
 			timed.push({ startMs, endMs: startMs + e.time_seconds * 1000 });
 		}
@@ -1215,11 +1222,14 @@ function timestampAtDistance(
 
 /**
  * The men's world bests the on-foot check is anchored to, as
- * `[distance_m, seconds]` (World Athletics ratified records, checked
- * 2026-11-20, issue #1455): 5 km 12:35, 10 km 26:11, half marathon 57:30,
- * marathon 1:59:30. Ascending by distance.
+ * `[distance_m, seconds]` (World Athletics ratified records, issue #1455):
+ * 800 m 1:40.91, 1000 m 2:11.96, 1500 m 3:26.00, 5 km 12:35, 10 km 26:11, half
+ * marathon 57:30, marathon 1:59:30. Ascending by distance.
  */
 export const EFFORT_WORLD_BESTS: readonly (readonly [number, number])[] = [
+	[800, 100.91],
+	[1000, 131.96],
+	[1500, 206],
 	[5000, 755],
 	[10000, 1571],
 	[21097.5, 3450],
@@ -1236,12 +1246,12 @@ export const EFFORT_WORLD_BESTS: readonly (readonly [number, number])[] = [
 export const EFFORT_WORLD_BEST_MARGIN = 0.05;
 
 /**
- * Below this the world-best rule does not apply: the 5-10 km curve,
- * extrapolated down, is within 3 % of the 1500 m record (3:26.00) but too
- * slow for the 800 m one, so a shorter segment is held by the sprint ceiling
- * alone.
+ * Below this the world-best rule does not apply and a segment is held by the
+ * sprint ceiling alone. The 800-1000 m curve, extrapolated down, is within
+ * 2 % of the 400 m record (43.03) and faster than the 200 m one, but box
+ * timing's second or two is past the margin on anything shorter.
  */
-export const EFFORT_WORLD_BEST_MIN_DISTANCE_M = 1500;
+export const EFFORT_WORLD_BEST_MIN_DISTANCE_M = 400;
 
 /**
  * The fastest speed held over any 30 s of an effort that still counts, m/s:
@@ -1258,7 +1268,9 @@ export const EFFORT_SUSTAINED_WINDOW_S = 30;
 /**
  * A teleport: two consecutive fixes at least this far apart with an implied
  * speed over EFFORT_TELEPORT_MPS (180 km/h), or at the same instant. The
- * recorder drops fixes worse than 20 m, so GPS noise never makes a 100 m jump.
+ * recorder drops fixes worse than 20 m, but an import is scored raw, so a
+ * single multipath spike (a fix this far from both neighbours, which lie
+ * within half of either hop of each other) is dropped before either check.
  */
 export const EFFORT_TELEPORT_MIN_JUMP_M = 100;
 export const EFFORT_TELEPORT_MPS = 50;
@@ -1268,8 +1280,8 @@ export type EffortPhysicsRefusal = 'teleport' | 'over_sprint_ceiling' | 'beats_w
 /**
  * The world-best time in seconds for `distanceM` on foot: the record table
  * interpolated on a log-log scale (a Riegel curve through each pair of
- * neighbouring records), extrapolated with the 5-10 km pair below 10 km and
- * the half-to-marathon pair past the marathon. Null below
+ * neighbouring records), extrapolated with the 800-1000 m pair below 800 m
+ * and the half-to-marathon pair past the marathon. Null below
  * EFFORT_WORLD_BEST_MIN_DISTANCE_M or for a distance that is not finite.
  */
 export function effortWorldBestSeconds(distanceM: number): number | null {
@@ -1288,7 +1300,7 @@ export function effortWorldBestSeconds(distanceM: number): number | null {
  * not, why (issue #1455). Checked, in order, over the effort's own stretch of
  * the run's line (the fixes from the last one at or before its start to the
  * first at or after its end; fixes without a time or a finite position are
- * skipped):
+ * skipped, and so is a lone out-and-back spike, see EFFORT_TELEPORT_MIN_JUMP_M):
  *
  * - `teleport`: two consecutive fixes EFFORT_TELEPORT_MIN_JUMP_M or more apart
  *   at the same instant or faster than EFFORT_TELEPORT_MPS.
@@ -1319,35 +1331,49 @@ export function globalSegmentEffortPhysicsRefusal(
 	const startMs = Date.parse(effort.started_at);
 	const endMs = startMs + effort.time_seconds * 1000;
 
-	const fixes: { lat: number; lng: number; tMs: number }[] = [];
+	const raw: { lat: number; lng: number; tMs: number }[] = [];
 	for (const p of trackLine(track)) {
 		const tMs = p.ts ? Date.parse(p.ts) : NaN;
 		const lat = lineLat(p);
 		const lng = lineLng(p);
-		if (Number.isFinite(tMs) && Number.isFinite(lat) && Number.isFinite(lng)) fixes.push({ lat, lng, tMs });
+		if (Number.isFinite(tMs) && Number.isFinite(lat) && Number.isFinite(lng)) raw.push({ lat, lng, tMs });
 	}
+	const fixes = raw.filter((b, k) => {
+		if (k === 0 || k === raw.length - 1) return true;
+		const a = raw[k - 1];
+		const c = raw[k + 1];
+		const out = haversineMetres(a.lat, a.lng, b.lat, b.lng);
+		const back = haversineMetres(b.lat, b.lng, c.lat, c.lng);
+		return !(
+			out >= EFFORT_TELEPORT_MIN_JUMP_M &&
+			back >= EFFORT_TELEPORT_MIN_JUMP_M &&
+			haversineMetres(a.lat, a.lng, c.lat, c.lng) < Math.min(out, back) / 2
+		);
+	});
 	if (Number.isFinite(endMs)) {
 		let lo = 0;
 		while (lo + 1 < fixes.length && fixes[lo + 1].tMs <= startMs) lo++;
 		let hi = lo;
 		while (hi + 1 < fixes.length && fixes[hi].tMs < endMs) hi++;
+		const win = fixes.slice(lo, hi + 1);
+		const last = win.length - 1;
 
-		for (let i = lo; i < hi; i++) {
-			const a = fixes[i];
-			const b = fixes[i + 1];
+		for (let i = 0; i < last; i++) {
+			const a = win[i];
+			const b = win[i + 1];
 			const d = haversineMetres(a.lat, a.lng, b.lat, b.lng);
 			const dtS = (b.tMs - a.tMs) / 1000;
 			if (d >= EFFORT_TELEPORT_MIN_JUMP_M && (dtS <= 0 || d / dtS > EFFORT_TELEPORT_MPS)) return 'teleport';
 		}
 
 		const ceiling = cycle ? EFFORT_SPRINT_CEILING_CYCLE_MPS : EFFORT_SPRINT_CEILING_FOOT_MPS;
-		let j = lo;
-		for (let i = lo; i < hi; i++) {
+		let j = 0;
+		for (let i = 0; i < last; i++) {
 			if (j < i) j = i;
-			while (j < hi && fixes[j].tMs - fixes[i].tMs < EFFORT_SUSTAINED_WINDOW_S * 1000) j++;
-			const dtS = (fixes[j].tMs - fixes[i].tMs) / 1000;
+			while (j < last && win[j].tMs - win[i].tMs < EFFORT_SUSTAINED_WINDOW_S * 1000) j++;
+			const dtS = (win[j].tMs - win[i].tMs) / 1000;
 			if (dtS < EFFORT_SUSTAINED_WINDOW_S) break;
-			const d = haversineMetres(fixes[i].lat, fixes[i].lng, fixes[j].lat, fixes[j].lng);
+			const d = haversineMetres(win[i].lat, win[i].lng, win[j].lat, win[j].lng);
 			if (d / dtS > ceiling) return 'over_sprint_ceiling';
 		}
 	}

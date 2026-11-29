@@ -681,6 +681,7 @@ List<CourseAttempt?> diagnoseGlobalSegmentAttempts(
   List<Waypoint> track,
   List<GlobalSegmentGeometry> segments, {
   double toleranceM = 35,
+  List<bool> refused = const [],
 }) {
   final out = List<CourseAttempt?>.filled(segments.length, null);
   final efforts =
@@ -689,8 +690,9 @@ List<CourseAttempt?> diagnoseGlobalSegmentAttempts(
   if (line.length < 2) return out;
   final bounds = _trackBounds(line);
   final timed = <_TimedSpan>[];
-  for (final e in efforts) {
-    if (e != null) {
+  for (var i = 0; i < efforts.length; i++) {
+    final e = efforts[i];
+    if (e != null && !(i < refused.length && refused[i])) {
       final startMs = e.startedAt.millisecondsSinceEpoch.toDouble();
       timed.add(_TimedSpan(startMs, startMs + e.timeSeconds * 1000));
     }
@@ -1334,6 +1336,9 @@ double? _msAtDistance(
 /// `(distanceM, seconds)` (issue #1455). Mirrors `EFFORT_WORLD_BESTS` in
 /// `apps/web/src/lib/segments/segments.ts`, which says where they come from.
 const List<(double, double)> kEffortWorldBests = [
+  (800, 100.91),
+  (1000, 131.96),
+  (1500, 206),
   (5000, 755),
   (10000, 1571),
   (21097.5, 3450),
@@ -1344,7 +1349,7 @@ const List<(double, double)> kEffortWorldBests = [
 const double kEffortWorldBestMargin = 0.05;
 
 /// Mirrors `EFFORT_WORLD_BEST_MIN_DISTANCE_M`.
-const double kEffortWorldBestMinDistanceM = 1500;
+const double kEffortWorldBestMinDistanceM = 400;
 
 /// Mirrors `EFFORT_SPRINT_CEILING_FOOT_MPS` / `_CYCLE_MPS` and
 /// `EFFORT_SUSTAINED_WINDOW_S`.
@@ -1390,6 +1395,18 @@ class _PhysicsFix {
   const _PhysicsFix(this.lat, this.lng, this.tMs);
 }
 
+bool _isLoneSpike(List<_PhysicsFix> raw, int k) {
+  if (k == 0 || k == raw.length - 1) return false;
+  final a = raw[k - 1];
+  final b = raw[k];
+  final c = raw[k + 1];
+  final out = haversineMetres(a.lat, a.lng, b.lat, b.lng);
+  final back = haversineMetres(b.lat, b.lng, c.lat, c.lng);
+  return out >= kEffortTeleportMinJumpM &&
+      back >= kEffortTeleportMinJumpM &&
+      haversineMetres(a.lat, a.lng, c.lat, c.lng) < math.min(out, back) / 2;
+}
+
 /// Whether a catalogue effort the matcher timed is physically possible, and
 /// if not, why (issue #1455). Mirrors `globalSegmentEffortPhysicsRefusal` in
 /// `apps/web/src/lib/segments/segments.ts`, which documents the rule; both
@@ -1404,16 +1421,22 @@ EffortPhysicsRefusal? globalSegmentEffortPhysicsRefusal(
   final startMs = effort.startedAt.millisecondsSinceEpoch.toDouble();
   final endMs = startMs + effort.timeSeconds * 1000;
 
-  final fixes = <_PhysicsFix>[];
+  final raw = <_PhysicsFix>[];
   for (final p in trackLine(track)) {
     final ts = p.timestamp;
     if (ts == null) continue;
     final lat = p.lineLat;
     final lng = p.lineLng;
     if (lat.isFinite && lng.isFinite) {
-      fixes.add(_PhysicsFix(lat, lng, ts.millisecondsSinceEpoch.toDouble()));
+      raw.add(_PhysicsFix(lat, lng, ts.millisecondsSinceEpoch.toDouble()));
     }
   }
+  // A lone out-and-back spike is dropped before either check (an import is
+  // scored raw), as on web.
+  final fixes = <_PhysicsFix>[
+    for (var k = 0; k < raw.length; k++)
+      if (!_isLoneSpike(raw, k)) raw[k],
+  ];
   if (endMs.isFinite) {
     var lo = 0;
     while (lo + 1 < fixes.length && fixes[lo + 1].tMs <= startMs) {

@@ -536,15 +536,16 @@ var ATTEMPT_OUTCOME_RANK = {
   skipped_checkpoint: 3,
   wrong_direction: 4
 };
-function diagnoseGlobalSegmentAttempts(track, segments, toleranceM = 35) {
+function diagnoseGlobalSegmentAttempts(track, segments, toleranceM = 35, refused = []) {
   const out = new Array(segments.length).fill(null);
   const efforts = computeGlobalSegmentEfforts(track, segments, toleranceM);
   const line = trackLine(track);
   if (line.length < 2) return out;
   const bounds = trackBounds(line);
   const timed = [];
-  for (const e of efforts) {
-    if (e !== null) {
+  for (let i = 0; i < efforts.length; i++) {
+    const e = efforts[i];
+    if (e !== null && !refused[i]) {
       const startMs = Date.parse(e.started_at);
       timed.push({ startMs, endMs: startMs + e.time_seconds * 1e3 });
     }
@@ -846,13 +847,16 @@ function timestampAtDistance(track, cum, target) {
   return null;
 }
 var EFFORT_WORLD_BESTS = [
+  [800, 100.91],
+  [1e3, 131.96],
+  [1500, 206],
   [5e3, 755],
   [1e4, 1571],
   [21097.5, 3450],
   [42195, 7170]
 ];
 var EFFORT_WORLD_BEST_MARGIN = 0.05;
-var EFFORT_WORLD_BEST_MIN_DISTANCE_M = 1500;
+var EFFORT_WORLD_BEST_MIN_DISTANCE_M = 400;
 var EFFORT_SPRINT_CEILING_FOOT_MPS = 11;
 var EFFORT_SPRINT_CEILING_CYCLE_MPS = 25;
 var EFFORT_SUSTAINED_WINDOW_S = 30;
@@ -872,33 +876,43 @@ function globalSegmentEffortPhysicsRefusal(track, effort, segmentDistanceM, acti
   const cycle = activityType === "cycle";
   const startMs = Date.parse(effort.started_at);
   const endMs = startMs + effort.time_seconds * 1e3;
-  const fixes = [];
+  const raw = [];
   for (const p of trackLine(track)) {
     const tMs = p.ts ? Date.parse(p.ts) : NaN;
     const lat = lineLat(p);
     const lng = lineLng(p);
-    if (Number.isFinite(tMs) && Number.isFinite(lat) && Number.isFinite(lng)) fixes.push({ lat, lng, tMs });
+    if (Number.isFinite(tMs) && Number.isFinite(lat) && Number.isFinite(lng)) raw.push({ lat, lng, tMs });
   }
+  const fixes = raw.filter((b, k) => {
+    if (k === 0 || k === raw.length - 1) return true;
+    const a = raw[k - 1];
+    const c = raw[k + 1];
+    const out = haversineMetres(a.lat, a.lng, b.lat, b.lng);
+    const back = haversineMetres(b.lat, b.lng, c.lat, c.lng);
+    return !(out >= EFFORT_TELEPORT_MIN_JUMP_M && back >= EFFORT_TELEPORT_MIN_JUMP_M && haversineMetres(a.lat, a.lng, c.lat, c.lng) < Math.min(out, back) / 2);
+  });
   if (Number.isFinite(endMs)) {
     let lo = 0;
     while (lo + 1 < fixes.length && fixes[lo + 1].tMs <= startMs) lo++;
     let hi = lo;
     while (hi + 1 < fixes.length && fixes[hi].tMs < endMs) hi++;
-    for (let i = lo; i < hi; i++) {
-      const a = fixes[i];
-      const b = fixes[i + 1];
+    const win = fixes.slice(lo, hi + 1);
+    const last = win.length - 1;
+    for (let i = 0; i < last; i++) {
+      const a = win[i];
+      const b = win[i + 1];
       const d = haversineMetres(a.lat, a.lng, b.lat, b.lng);
       const dtS = (b.tMs - a.tMs) / 1e3;
       if (d >= EFFORT_TELEPORT_MIN_JUMP_M && (dtS <= 0 || d / dtS > EFFORT_TELEPORT_MPS)) return "teleport";
     }
     const ceiling = cycle ? EFFORT_SPRINT_CEILING_CYCLE_MPS : EFFORT_SPRINT_CEILING_FOOT_MPS;
-    let j = lo;
-    for (let i = lo; i < hi; i++) {
+    let j = 0;
+    for (let i = 0; i < last; i++) {
       if (j < i) j = i;
-      while (j < hi && fixes[j].tMs - fixes[i].tMs < EFFORT_SUSTAINED_WINDOW_S * 1e3) j++;
-      const dtS = (fixes[j].tMs - fixes[i].tMs) / 1e3;
+      while (j < last && win[j].tMs - win[i].tMs < EFFORT_SUSTAINED_WINDOW_S * 1e3) j++;
+      const dtS = (win[j].tMs - win[i].tMs) / 1e3;
       if (dtS < EFFORT_SUSTAINED_WINDOW_S) break;
-      const d = haversineMetres(fixes[i].lat, fixes[i].lng, fixes[j].lat, fixes[j].lng);
+      const d = haversineMetres(win[i].lat, win[i].lng, win[j].lat, win[j].lng);
       if (d / dtS > ceiling) return "over_sprint_ceiling";
     }
   }
