@@ -17,7 +17,7 @@
 //
 // Unit tests: scout_routes.test.mjs.
 
-import { RACE_DISTANCES_M } from './course_geometry.mjs';
+import { RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
 import { BACKTRACK_MAX, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS } from './golive_gate.mjs';
 
 /** The backtracking share up to which a lap rates Maybe (#1430); over it, Drop. */
@@ -44,6 +44,8 @@ const PAIR_POOL = 40;
  *   share: number,
  *   start: number,
  *   loopVia: number[],
+ *   walk: number[],
+ *   walkM: number,
  *   edges: number[],
  *   spur: Spur | null,
  * }} Lap
@@ -248,9 +250,132 @@ export function spurFrom(net, nodes, blocked, m) {
 	return { edges: walked, m, from: root };
 }
 
+/** How far apart `loop_via` pins may be along the walk (scripts/parks/README.md § Race courses). */
+export const PIN_SPACING_M = 400;
+
+/**
+ * The OSM nodes along `edgeId` walked from `from`, without `from` itself.
+ *
+ * @param {Network} net
+ * @param {number} edgeId
+ * @param {number} from
+ */
+function traverse(net, edgeId, from) {
+	const e = net.edges[edgeId];
+	const path = e.a === from ? e.path : [...e.path].reverse();
+	return path.slice(1);
+}
+
+/**
+ * The node walk once round `cycle`, from and back to `start` (one of its nodes).
+ *
+ * @param {Network} net
+ * @param {Cycle} cycle
+ * @param {number} start
+ */
+function cycleWalk(net, cycle, start) {
+	const k = cycle.nodes.indexOf(start);
+	if (k < 0) throw new Error(`node ${start} is not on the loop`);
+	const n = cycle.edges.length;
+	const walk = [start];
+	for (let i = 0; i < n; i++) {
+		const idx = (k + i) % n;
+		walk.push(...traverse(net, cycle.edges[idx], cycle.nodes[idx]));
+	}
+	return walk;
+}
+
+/**
+ * The node walk along `edges` in order from `from`, stopping at the first
+ * node at least `maxM` along (Infinity: to the end).
+ *
+ * @param {Network} net
+ * @param {number[]} edges
+ * @param {number} from
+ * @param {number} [maxM]
+ */
+function chainWalk(net, edges, from, maxM = Infinity) {
+	const walk = [from];
+	let at = from;
+	let m = 0;
+	const pos = (/** @type {number} */ id) => ({ lat: net.nodes[String(id)].lat, lng: net.nodes[String(id)].lon });
+	for (const eid of edges) {
+		const e = net.edges[eid];
+		for (const id of traverse(net, eid, at)) {
+			m += haversineM(pos(walk[walk.length - 1]), pos(id));
+			walk.push(id);
+			if (m >= maxM - LENGTH_EPSILON_M) return walk;
+		}
+		at = e.a === at ? e.b : e.a;
+	}
+	return walk;
+}
+
+/**
+ * `walk` with an out-and-back along `out` (which starts on a node of `walk`)
+ * spliced in where the walk first reaches it.
+ *
+ * @param {number[]} walk
+ * @param {number[]} out
+ */
+function splice(walk, out) {
+	const at = walk.indexOf(out[0]);
+	if (at < 0) throw new Error(`node ${out[0]} is not on the walk`);
+	return [...walk.slice(0, at), ...out, ...[...out].reverse().slice(1), ...walk.slice(at + 1)];
+}
+
+/**
+ * @param {Network} net
+ * @param {number[]} walk
+ */
+function walkLengthM(net, walk) {
+	let m = 0;
+	for (let i = 1; i < walk.length; i++) {
+		const [a, b] = [net.nodes[String(walk[i - 1])], net.nodes[String(walk[i])]];
+		m += haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
+	}
+	return m;
+}
+
+/**
+ * `loop_via` pins for a node walk, in the README's form: the start, every
+ * junction and the node after it, every turn (an out-and-back's far end) and
+ * the node after it, a node at least every `PIN_SPACING_M`, and the end.
+ * The build traces shortest paths between consecutive pins, so with a pin
+ * this dense each hop has only the walk's own way to go.
+ *
+ * @param {Network} net
+ * @param {number[]} walk
+ */
+export function pinsForWalk(net, walk) {
+	const pos = (/** @type {number} */ id) => ({ lat: net.nodes[String(id)].lat, lng: net.nodes[String(id)].lon });
+	/** @type {number[]} */
+	const pins = [walk[0]];
+	const push = (/** @type {number} */ id) => {
+		if (pins[pins.length - 1] !== id) pins.push(id);
+	};
+	let sincePin = 0;
+	for (let i = 1; i < walk.length - 1; i++) {
+		sincePin += haversineM(pos(walk[i - 1]), pos(walk[i]));
+		const turn = walk[i - 1] === walk[i + 1];
+		if (net.adj.has(walk[i]) || turn) {
+			push(walk[i]);
+			push(walk[i + 1]);
+			sincePin = 0;
+		} else if (sincePin >= PIN_SPACING_M) {
+			push(walk[i]);
+			sincePin = 0;
+		}
+	}
+	push(walk[walk.length - 1]);
+	return pins;
+}
+
 /**
  * The best lap of `lapM` the graph offers: the least backtracking over the
- * single-loop and two-loop shapes, or null when no loop fits.
+ * single-loop and two-loop shapes, or null when no loop fits. Its `walk` is
+ * the node sequence it runs, from and back to `start`, a spur turning at the
+ * first node at or past its length.
  *
  * @param {Network} net
  * @param {number} lapM
@@ -258,26 +383,34 @@ export function spurFrom(net, nodes, blocked, m) {
  * @returns {{ lap: Lap | null, truncated: boolean }}
  */
 export function bestLap(net, lapM, options = {}) {
-	const { cycles, truncated } = findCycles(net, lapM + LENGTH_EPSILON_M, options);
-	/** @type {Lap | null} */
-	let best = null;
+	const fitM = lapM + LENGTH_EPSILON_M;
+	const { cycles, truncated } = findCycles(net, fitM, options);
+	// A holder, not a `let`: TypeScript does not see a closure reassign a local.
+	const pick = { best: /** @type {Lap | null} */ (null) };
+	const bestShare = () => pick.best?.share ?? Infinity;
 	const consider = (/** @type {Lap} */ lap) => {
-		if (best === null || lap.share < best.share - 1e-9 || (Math.abs(lap.share - best.share) < 1e-9 && lap.shape === 'loop' && best.shape !== 'loop')) best = lap;
+		const best = pick.best;
+		if (best === null || lap.share < best.share - 1e-9 || (Math.abs(lap.share - best.share) < 1e-9 && lap.shape === 'loop' && best.shape !== 'loop')) pick.best = lap;
+	};
+	const finish = (/** @type {number[]} */ base, /** @type {Spur | null} */ spur) => {
+		const walk = spur ? splice(base, chainWalk(net, spur.edges, spur.from, spur.m)) : base;
+		return { walk, walkM: walkLengthM(net, walk), loopVia: pinsForWalk(net, walk) };
 	};
 	// Longest first, so the first loop whose spur fits is the best single loop.
 	for (const c of cycles) {
-		const rest = lapM - c.m;
+		const rest = Math.max(0, lapM - c.m);
 		const spur = rest > LENGTH_EPSILON_M ? spurFrom(net, new Set(c.nodes), new Set(c.edges), rest / 2) : null;
 		if (rest > LENGTH_EPSILON_M && spur === null) continue;
 		const repeatM = rest / 2;
+		const start = spur?.from ?? c.nodes[0];
 		consider({
 			shape: 'loop',
 			lapM,
 			loopM: c.m,
 			repeatM,
 			share: repeatM / lapM,
-			start: spur?.from ?? c.nodes[0],
-			loopVia: c.nodes,
+			start,
+			...finish(cycleWalk(net, c, start), spur),
 			edges: c.edges,
 			spur,
 		});
@@ -287,12 +420,13 @@ export function bestLap(net, lapM, options = {}) {
 	for (let i = 0; i < pool.length; i++) {
 		for (let j = i + 1; j < pool.length; j++) {
 			const [c1, c2] = [pool[i], pool[j]];
-			if (c1.m + c2.m > lapM) continue;
+			if (c1.m + c2.m > fitM) continue;
 			const e1 = new Set(c1.edges);
 			if (c2.edges.some((e) => e1.has(e))) continue;
 			const blocked = new Set([...c1.edges, ...c2.edges]);
 			const n2 = new Set(c2.nodes);
 			const tree = shortestFrom(net, new Set(c1.nodes), blocked);
+			/** @type {number | null} */
 			let stemTo = null;
 			let stemM = Infinity;
 			for (const n of n2) {
@@ -302,28 +436,32 @@ export function bestLap(net, lapM, options = {}) {
 					stemTo = n;
 				}
 			}
-			if (stemTo === null || c1.m + c2.m + 2 * stemM > lapM) continue;
+			if (stemTo === null || c1.m + c2.m + 2 * stemM > fitM) continue;
 			const stem = treePath(tree, stemTo);
-			const rest = lapM - c1.m - c2.m - 2 * stemM;
+			const rest = Math.max(0, lapM - c1.m - c2.m - 2 * stemM);
 			const repeatM = stemM + rest / 2;
-			if (best !== null && repeatM / lapM >= best.share) continue;
+			if (repeatM / lapM >= bestShare()) continue;
 			const used = new Set([...blocked, ...stem.edges]);
 			const spur = rest > LENGTH_EPSILON_M ? spurFrom(net, new Set([...c1.nodes, ...c2.nodes]), used, rest / 2) : null;
 			if (rest > LENGTH_EPSILON_M && spur === null) continue;
+			// Round loop one from the stem's foot, out the stem, round loop two, back down the stem.
+			const out = chainWalk(net, stem.edges, stem.root);
+			const loop2 = cycleWalk(net, c2, stemTo);
+			const base = [...cycleWalk(net, c1, stem.root), ...out.slice(1), ...loop2.slice(1), ...[...out].reverse().slice(1)];
 			consider({
 				shape: 'two_loops',
 				lapM,
 				loopM: c1.m + c2.m,
 				repeatM,
 				share: repeatM / lapM,
-				start: c1.nodes[0],
-				loopVia: [...c1.nodes, ...c2.nodes],
+				start: stem.root,
+				...finish(base, spur),
 				edges: [...c1.edges, ...stem.edges, ...c2.edges],
 				spur,
 			});
 		}
 	}
-	return { lap: best, truncated };
+	return { lap: pick.best, truncated };
 }
 
 /**
@@ -431,7 +569,7 @@ export function formatReport(name, net, picks) {
 		const spur = p.lap.spur && p.lap.spur.m >= 1 ? `, ${Math.round(p.lap.spur.m)} m spur from node ${p.lap.spur.from}` : '';
 		lines.push(`- **${p.distance}**: ${shape}${spur}; start node ${p.lap.start}.`);
 		lines.push(`  - osm_ways: ${JSON.stringify(osmWays)}`);
-		lines.push(`  - loop_via (junctions): ${JSON.stringify(p.lap.loopVia)}`);
+		lines.push(`  - loop_via: ${JSON.stringify(p.lap.loopVia)} (${km(p.lap.walkM)} as walked)`);
 		if (checks.length > 0) lines.push(`  - uses: ${checks.join(', ')}`);
 		if (p.truncated) lines.push('  - the loop search hit its step budget; a longer loop may exist.');
 	}

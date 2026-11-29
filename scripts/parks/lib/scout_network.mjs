@@ -142,14 +142,21 @@ function nearby(adj, from, maxM, expand = () => true) {
 }
 
 /**
+ * Adds the undirected step a-b, unless the pair already has one: two OSM
+ * ways over the same nodes (a duplicate, or a route drawn on top of a path)
+ * are one piece of ground, as the gate's edge key counts them, and two
+ * parallel steps would let an out-and-back pass for a loop.
+ *
  * @param {Map<number, Array<{ to: number, m: number, wayId: number | null, check: string | null }>>} adj
  * @param {number} a
  * @param {number} b
  * @param {number} m
  * @param {number | null} wayId
  * @param {string | null} check
+ * @returns {boolean} whether the step was added
  */
 function addStep(adj, a, b, m, wayId, check) {
+	if ((adj.get(a) ?? []).some((s) => s.to === b)) return false;
 	for (const [x, y] of [
 		[a, b],
 		[b, a],
@@ -159,6 +166,7 @@ function addStep(adj, a, b, m, wayId, check) {
 		if (list) list.push(step);
 		else adj.set(x, [step]);
 	}
+	return true;
 }
 
 /**
@@ -191,8 +199,7 @@ export function buildNetwork({ ways, nodes, excludeWayIds = [], nearMissMaxM = N
 			if (a === b || !hasNode(a) || !hasNode(b)) continue;
 			const m = haversineM(pt(a), pt(b));
 			if (c.use === 'trail') {
-				addStep(trail, a, b, m, way.id, null);
-				trailM += m;
+				if (addStep(trail, a, b, m, way.id, null)) trailM += m;
 			} else {
 				for (const [x, y] of [
 					[a, b],
