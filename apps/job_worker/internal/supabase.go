@@ -967,6 +967,12 @@ func (c *SupabaseClient) FindIntegrationUserByAthlete(ctx context.Context, provi
 	q.Set("provider", "eq."+provider)
 	q.Set("external_id", "eq."+strconv.FormatInt(athleteID, 10))
 	q.Set("select", "user_id")
+	// A disconnected link no longer owns the athlete, and duplicates that
+	// predate the live-athlete unique index resolve to the most recently
+	// updated link, the same keeper strava-webhook and
+	// private.resolve_duplicate_athlete_links pick (decisions § 2622).
+	q.Set("disconnected_at", "is.null")
+	q.Set("order", "updated_at.desc.nullslast")
 	q.Set("limit", "1")
 	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
