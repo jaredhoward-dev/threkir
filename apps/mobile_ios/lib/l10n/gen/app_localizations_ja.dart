@@ -8690,6 +8690,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'Strava がすべてのアクティビティを共有しませんでした。もう一度連携し、すべての権限にチェックを入れたままにしてください。';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'この Strava アカウントはすでに別のアカウントに連携されています。先にそちらで連携を解除するか、別の Strava アカウントを連携してください。';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'Strava がサインインを受け付けませんでした。もう一度連携してください。';
 

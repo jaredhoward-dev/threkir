@@ -2425,6 +2425,7 @@
   "integrationsStravaConnectFailed": "Échec de la connexion à Strava : {error}",
   "integrationsStravaErrNotConfigured": "Strava n'est pas encore configuré sur ce serveur.",
   "integrationsStravaErrMissingScope": "Strava n'a pas partagé toutes vos activités. Reconnectez-vous en laissant toutes les autorisations cochées.",
+  "integrationsStravaErrAlreadyLinked": "Ce compte Strava est déjà connecté à un autre compte. Déconnectez-le d'abord de cet autre compte, ou connectez un autre compte Strava.",
   "integrationsStravaErrCodeRejected": "Strava n'a pas accepté la connexion. Réessayez de vous connecter.",
   "integrationsStravaErrReconnect": "Strava n'accepte plus cette connexion. Déconnectez Strava, puis connectez-le à nouveau.",
   "integrationsStravaConnected": "Strava connecté.",

@@ -2269,6 +2269,7 @@ export const messages = {
 	"settingsIntegrations.stravaConnectedPartialRateLimited": "Strava connecté, mais Strava limite les requêtes : le premier import s'est arrêté avant la fin. {imported, plural, =0 {Aucune course importée} one {# course importée} other {# courses importées}}, {skipped, plural, one {{skipped} déjà présente} other {{skipped} déjà présentes}}. Relancez la synchro dans environ 15 minutes.",
 	"settingsIntegrations.stravaConnectFailed": "Échec de la connexion Strava : {error}",
 	"settingsIntegrations.stravaErrMissingScope": "Strava n'a pas partagé toutes vos activités. Reconnectez-vous en laissant toutes les autorisations cochées.",
+	"settingsIntegrations.stravaErrAlreadyLinked": "Ce compte Strava est déjà connecté à un autre compte. Déconnectez-le d'abord de cet autre compte, ou connectez un autre compte Strava.",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava n'a pas accepté la connexion. Réessayez de vous connecter.",
 	"settingsIntegrations.stravaErrReconnect": "Strava n'accepte plus cette connexion. Déconnectez Strava, puis connectez-le à nouveau.",
 	"settingsIntegrations.stravaErrDenied": "L'accès n'a pas été autorisé sur Strava.",

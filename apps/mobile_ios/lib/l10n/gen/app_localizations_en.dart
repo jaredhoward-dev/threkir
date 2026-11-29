@@ -9299,6 +9299,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Strava didn\'t share all your activities. Connect again and leave every permission ticked.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'Strava didn\'t accept the sign-in. Try connecting again.';
 

@@ -12227,6 +12227,10 @@
   "@integrationsStravaErrMissingScope": {
     "description": "Reason after 'Strava connect failed:' when the runner unticked the activity permission on Strava"
   },
+  "integrationsStravaErrAlreadyLinked": "This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.",
+  "@integrationsStravaErrAlreadyLinked": {
+    "description": "Reason after 'Strava connect failed:' when that Strava account is already linked to a different account in the app"
+  },
   "integrationsStravaErrCodeRejected": "Strava didn't accept the sign-in. Try connecting again.",
   "@integrationsStravaErrCodeRejected": {
     "description": "Reason when Strava refused the authorization code or the sign-in returned none"

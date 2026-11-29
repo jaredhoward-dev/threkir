@@ -9389,6 +9389,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Strava no compartió todas tus actividades. Vuelve a conectar y deja marcados todos los permisos.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Esta cuenta de Strava ya está conectada a otra cuenta. Desconéctala allí primero o conecta otra cuenta de Strava.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'Strava no aceptó el inicio de sesión. Intenta conectar de nuevo.';
 

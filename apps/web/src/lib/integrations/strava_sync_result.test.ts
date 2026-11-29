@@ -198,6 +198,7 @@ test('a connect refusal code names the reason the card words, never itself', () 
 	assert.equal(stravaConnectError('strava_not_configured'), 'not_configured');
 	assert.equal(stravaConnectError('invalid_redirect_uri'), 'not_configured');
 	assert.equal(stravaConnectError('missing_scope'), 'missing_scope');
+	assert.equal(stravaConnectError('strava_already_linked'), 'already_linked');
 	assert.equal(stravaConnectError('strava_token_exchange_failed'), 'code_rejected');
 	assert.equal(stravaConnectError('invalid_code'), 'code_rejected');
 	assert.equal(stravaConnectError('unauthorized'), 'signed_out');

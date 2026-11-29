@@ -9407,6 +9407,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O Strava não partilhou todas as suas atividades. Ligue novamente e deixe todas as permissões assinaladas.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Esta conta Strava já está ligada a outra conta. Desligue-a primeiro nessa conta ou ligue outra conta Strava.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'O Strava não aceitou o início de sessão. Tente ligar novamente.';
 
@@ -34083,6 +34087,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get integrationsStravaErrMissingScope =>
       'O Strava não compartilhou todas as suas atividades. Conecte de novo e deixe todas as permissões marcadas.';
+
+  @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Esta conta do Strava já está conectada a outra conta. Desconecte-a primeiro nessa conta ou conecte outra conta do Strava.';
 
   @override
   String get integrationsStravaErrCodeRejected =>

@@ -2268,6 +2268,7 @@ export const messages = {
 	"settingsIntegrations.stravaConnectedPartialRateLimited": "Strava ligado, mas o Strava está a limitar os pedidos, pelo que a primeira importação parou antes do fim. {imported, plural, =0 {Nenhuma corrida importada} one {# corrida importada} other {# corridas importadas}}, {skipped, plural, one {{skipped} já presente} other {{skipped} já presentes}}. Sincronize novamente dentro de cerca de 15 minutos.",
 	"settingsIntegrations.stravaConnectFailed": "Falha ao ligar o Strava: {error}",
 	"settingsIntegrations.stravaErrMissingScope": "O Strava não partilhou todas as suas atividades. Ligue novamente e deixe todas as permissões assinaladas.",
+	"settingsIntegrations.stravaErrAlreadyLinked": "Esta conta Strava já está ligada a outra conta. Desligue-a primeiro nessa conta ou ligue outra conta Strava.",
 	"settingsIntegrations.stravaErrCodeRejected": "O Strava não aceitou o início de sessão. Tente ligar novamente.",
 	"settingsIntegrations.stravaErrReconnect": "O Strava deixou de aceitar esta ligação. Desligue o Strava e volte a ligá-lo.",
 	"settingsIntegrations.stravaErrDenied": "O acesso não foi permitido no Strava.",

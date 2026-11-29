@@ -11,6 +11,7 @@ import { stravaConnectError, type StravaConnectError } from './strava_sync_resul
 export const STRAVA_CONNECT_ERROR_KEYS: Record<Exclude<StravaConnectError, 'generic'>, MessageKey> = {
 	not_configured: 'settingsIntegrations.stravaNotConfigured',
 	missing_scope: 'settingsIntegrations.stravaErrMissingScope',
+	already_linked: 'settingsIntegrations.stravaErrAlreadyLinked',
 	code_rejected: 'settingsIntegrations.stravaErrCodeRejected',
 	signed_out: 'errorCopy.signedOut',
 	reconnect: 'settingsIntegrations.stravaErrReconnect',

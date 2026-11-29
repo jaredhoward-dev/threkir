@@ -2282,6 +2282,7 @@ export const en = {
 	"settingsIntegrations.stravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported, plural, one {# run} other {# runs}} imported, {skipped} already present. Sync again in about 15 minutes.",
 	"settingsIntegrations.stravaConnectFailed": "Strava connect failed: {error}",
 	"settingsIntegrations.stravaErrMissingScope": "Strava didn't share all your activities. Connect again and leave every permission ticked.",
+	"settingsIntegrations.stravaErrAlreadyLinked": "This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava didn't accept the sign-in. Try connecting again.",
 	"settingsIntegrations.stravaErrReconnect": "Strava no longer accepts this connection. Disconnect Strava, then connect it again.",
 	"settingsIntegrations.stravaErrDenied": "Access wasn't allowed on Strava.",
