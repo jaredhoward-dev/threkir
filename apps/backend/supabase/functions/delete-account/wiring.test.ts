@@ -17,7 +17,7 @@ const SRC = await Deno.readTextFile(
 );
 
 Deno.test('handler calls deauthorizeStrava before admin.deleteUser', () => {
-	const deauth = SRC.indexOf('deauthorizeStrava(adminClient, user.id)');
+	const deauth = SRC.indexOf('deauthorizeStrava(stravaToken)');
 	const del = SRC.indexOf('adminClient.auth.admin.deleteUser(user.id)');
 	assert(
 		deauth !== -1,
@@ -30,8 +30,7 @@ Deno.test('handler calls deauthorizeStrava before admin.deleteUser', () => {
 	);
 	assert(
 		deauth < del,
-		'deauthorizeStrava must run BEFORE admin.deleteUser; the integrations ' +
-			'row is needed to look up the Strava access token',
+		'deauthorizeStrava must run BEFORE admin.deleteUser',
 	);
 });
 
@@ -42,7 +41,7 @@ Deno.test('handler calls deauthorizeGarmin before admin.deleteUser', () => {
 	// silently forgetting Garmin (audit-findings 2026-05-30 High).
 	// Reason: the integrations row is needed for the token lookup, so it
 	// must run before the auth-row cascade — same constraint as Strava.
-	const deauth = SRC.indexOf('deauthorizeGarmin(adminClient, user.id)');
+	const deauth = SRC.indexOf('deauthorizeGarmin(garminToken)');
 	const del = SRC.indexOf('adminClient.auth.admin.deleteUser(user.id)');
 	assert(
 		deauth !== -1,
@@ -51,8 +50,7 @@ Deno.test('handler calls deauthorizeGarmin before admin.deleteUser', () => {
 	);
 	assert(
 		deauth < del,
-		'deauthorizeGarmin must run BEFORE admin.deleteUser; the integrations ' +
-			'row is needed to look up the Garmin access token',
+		'deauthorizeGarmin must run BEFORE admin.deleteUser',
 	);
 });
 
@@ -104,7 +102,7 @@ Deno.test('handler calls deleteStripeConnectAccount before admin.deleteUser', ()
 	// this call the live Connect account (KYC data, bank details) survives
 	// erasure on Stripe's side with our mapping to it destroyed
 	// (audit/account-deletion-completeness 2026-07 High).
-	const stripe = SRC.indexOf('deleteStripeConnectAccount(adminClient, user.id)');
+	const stripe = SRC.indexOf('deleteStripeConnectAccount(\n    adminClient,\n    user.id,\n  )');
 	const del = SRC.indexOf('adminClient.auth.admin.deleteUser(user.id)');
 	assert(stripe !== -1, 'handler must call deleteStripeConnectAccount');
 	assert(
@@ -152,9 +150,8 @@ Deno.test('deleteUserReports keeps a report under legal hold', () => {
 });
 
 Deno.test('handler walks every user-content bucket in the mandatory drain', () => {
-	// The avatars bucket is best-effort outside the main try/catch
-	// because the bucket doesn't exist yet; the other five drains are
-	// mandatory. route-photos + club-photos rows cascade with the auth
+	// All six drains are mandatory: a failure aborts before the auth-row
+	// cascade. route-photos + club-photos rows cascade with the auth
 	// user, so dropping either bucket from this loop retains the photo
 	// bytes forever — the GDPR Art 17 gap audit/storage 2026-07 found.
 	// `exports` joined the loop with migration `20270602_001`, which moved
@@ -162,14 +159,37 @@ Deno.test('handler walks every user-content bucket in the mandatory drain', () =
 	// (decisions §703); omitting it would retain a full copy of the
 	// subject's history after erasure — the worst possible Art 17 gap.
 	assert(
-		/for\s+\(const\s+bucket\s+of\s+\['runs',\s*'exports',\s*'run-photos',\s*'route-photos',\s*'club-photos'\]\)/
+		/const\s+bucket\s+of\s+\['runs',\s*'exports',\s*'run-photos',\s*'route-photos',\s*'club-photos',\s*'avatars'\]/
 			.test(SRC),
 		'handler must iterate runs + exports + run-photos + route-photos + ' +
-			'club-photos in the mandatory bucket-drain loop',
+			'club-photos + avatars in the mandatory bucket-drain loop',
+	);
+});
+
+Deno.test('the avatars drain is mandatory, not best-effort', () => {
+	// `avatars` (migration 20260927_001) is a PUBLIC bucket: an object that
+	// survives erasure is a face photo anyone can still fetch by URL. It
+	// used to be drained outside the mandatory try/catch with every error
+	// swallowed (on the stale premise that the bucket did not exist yet).
+	// It must ride the mandatory loop, so a failure aborts with
+	// storage_drain_failed and its object count lands in deletedCounts.
+	assert(
+		!/deletePrefix\(adminClient,\s*'avatars'/.test(SRC),
+		'avatars must be drained by the mandatory bucket loop, not a separate best-effort call',
 	);
 	assert(
-		/deletePrefix\(adminClient,\s*'avatars'/.test(SRC),
-		'handler must also attempt the avatars bucket (best-effort, audit/account-deletion-completeness)',
+		!/Bucket not found/.test(SRC),
+		'no drain may swallow a bucket-not-found error: every bucket the handler drains exists',
+	);
+	const loop = SRC.indexOf("'club-photos', 'avatars']");
+	const tryAt = SRC.lastIndexOf('try {', loop);
+	const catchAt = SRC.indexOf('} catch (err) {', loop);
+	const abort = SRC.indexOf("'storage_drain_failed'", catchAt);
+	const ret = SRC.indexOf("{ error: 'storage drain failed' }", catchAt);
+	assert(loop !== -1 && tryAt !== -1 && catchAt !== -1, 'the bucket loop must sit in a try/catch');
+	assert(
+		abort !== -1 && ret !== -1 && ret < SRC.indexOf('adminClient.auth.admin.deleteUser(user.id)'),
+		'a failing bucket drain (avatars included) must record storage_drain_failed and return 500',
 	);
 });
 
@@ -226,14 +246,25 @@ Deno.test('handler builds a third_party_outcomes record from the best-effort cal
 	// fifth argument. garmin_deauth is wired even though Garmin OAuth is
 	// deferred (it no-ops to 'skipped' today) so the deletion path can't
 	// silently forget Garmin once OAuth lands — audit-findings 2026-05-30.
-	const built = /const\s+thirdPartyOutcomes\s*:\s*ThirdPartyOutcomes\s*=\s*\{[^}]*strava_deauth[^}]*garmin_deauth[^}]*revenuecat_delete[^}]*fcm_remove[^}]*stripe_connect_delete[^}]*apple_revoke:\s*'not_reached'[^}]*\}/m
+	const built = /const\s+thirdPartyOutcomes\s*:\s*ThirdPartyOutcomes\s*=\s*\{[^}]*strava_deauth:\s*'not_reached'[^}]*garmin_deauth:\s*'not_reached'[^}]*revenuecat_delete:\s*'not_reached'[^}]*fcm_remove:\s*'not_reached'[^}]*stripe_connect_delete:\s*'not_reached'[^}]*apple_revoke:\s*'not_reached'[^}]*\}/m
 		.test(SRC);
 	assert(
 		built,
-		'handler must build a ThirdPartyOutcomes record from deauthorizeStrava + ' +
-			'deauthorizeGarmin + deleteRevenueCatSubscriber + invalidatePushTokens + ' +
-			'deleteStripeConnectAccount + revokeAppleSignIn results',
+		'handler must start every ThirdPartyOutcomes key at not_reached, so an ' +
+			'audit row from an abort records that no third-party call ran',
 	);
+	for (
+		const fill of [
+			'thirdPartyOutcomes.strava_deauth = await deauthorizeStrava(',
+			'thirdPartyOutcomes.garmin_deauth = await deauthorizeGarmin(',
+			'thirdPartyOutcomes.revenuecat_delete = await deleteRevenueCatSubscriber(',
+			'thirdPartyOutcomes.fcm_remove = await invalidatePushTokens(',
+			'thirdPartyOutcomes.stripe_connect_delete = await deleteStripeConnectAccount(',
+			'thirdPartyOutcomes.apple_revoke = await revokeAppleSignIn(',
+		]
+	) {
+		assert(SRC.includes(fill), `handler must record ${fill.split(' =')[0]} from its call`);
+	}
 	// And recordAudit must receive it on every call site. Count the
 	// argument uses (`thirdPartyOutcomes` immediately followed by `,` or
 	// `)`) rather than matching a specific indentation — the ok-path call
@@ -251,8 +282,8 @@ Deno.test('handler builds a third_party_outcomes record from the best-effort cal
 Deno.test('handler records per-table deleted-row counts on the ok path', () => {
 	// audit/account-deletion-completeness — the bare `ok` result code
 	// said nothing about WHAT was erased. The handler now accumulates a
-	// deletedCounts map (jobs / rate_limits / reports / segments / the
-	// two Storage buckets) and threads it through formatDeletedCounts
+	// deletedCounts map (jobs / rate_limits / reports / segments / each
+	// drained Storage bucket) and threads it through formatDeletedCounts
 	// into the audit row so the Art 5(2) accountability trail is
 	// quantitative. A refactor that drops the accumulation would silently
 	// regress the evidence trail.
@@ -348,11 +379,89 @@ Deno.test('the Apple revoke runs after every mandatory cleanup and immediately b
 	const revoke = SRC.indexOf('thirdPartyOutcomes.apple_revoke = await revokeAppleSignIn(');
 	const del = SRC.indexOf('adminClient.auth.admin.deleteUser(user.id)');
 	assert(revoke !== -1, 'handler must call revokeAppleSignIn');
-	for (const cleanup of ['cleanupVaultSecrets(', 'deleteUserReports(', 'drainUserJobs(', 'drainUserRateLimits(', 'anonymiseAuthoredSegments(', "deletePrefix(adminClient, 'avatars'"]) {
+	for (const cleanup of ['cleanupVaultSecrets(', 'deleteUserReports(', 'drainUserJobs(', 'drainUserRateLimits(', 'anonymiseAuthoredSegments(', "'club-photos', 'avatars']"]) {
 		const at = SRC.indexOf(cleanup);
 		assert(at !== -1 && at < revoke, `${cleanup} must run before the Apple revoke`);
 	}
 	assert(revoke < del, 'the Apple revoke must run before admin.deleteUser');
 	assert(!SRC.slice(revoke, del).includes('return '), 'nothing between the revoke and admin.deleteUser may abort the deletion');
 	assert(!SRC.includes('take_apple_refresh_token'), 'the token must be read, not consumed');
+});
+
+// The handler body after the request is authenticated: helper bodies above
+// Deno.serve call no third party themselves, so ordering is judged here.
+const HANDLER = SRC.slice(SRC.indexOf('Deno.serve('));
+
+const THIRD_PARTY_CALLS = [
+	'deauthorizeStrava(',
+	'deauthorizeGarmin(',
+	'deleteRevenueCatSubscriber(',
+	'invalidatePushTokens(',
+	'deleteStripeConnectAccount(',
+	'revokeAppleSignIn(',
+];
+
+const MANDATORY_ABORTS = [
+	'vault_cleanup_failed',
+	'reports_cleanup_failed',
+	'jobs_drain_failed',
+	'rate_limits_drain_failed',
+	'segments_anonymise_failed',
+	'storage_drain_failed',
+];
+
+Deno.test('a failing mandatory step returns before any irreversible third-party call', () => {
+	// Security audit 2026-11: the Stripe Connect DELETE, RevenueCat subscriber
+	// DELETE and Strava deauthorize ran BEFORE the abortable cleanups. A
+	// transient Storage error then left a live Threkir account whose Stripe /
+	// RevenueCat records were already gone, and the retry saw 404-as-ok. Every
+	// abort path (its recordAudit result code and the `return` that follows)
+	// must come before the first third-party call, so a failing mandatory step
+	// leaves every third-party call un-called.
+	const firstThirdParty = Math.min(
+		...THIRD_PARTY_CALLS.map((c) => {
+			const at = HANDLER.indexOf(c);
+			assert(at !== -1, `handler must call ${c}`);
+			return at;
+		}),
+	);
+	for (const code of MANDATORY_ABORTS) {
+		const at = HANDLER.indexOf(`'${code}'`);
+		assert(at !== -1, `handler must record ${code} when that step fails`);
+		const ret = HANDLER.indexOf('return Response.json(', at);
+		assert(ret !== -1 && ret < firstThirdParty, `the ${code} abort must return before any third-party call`);
+	}
+	const del = HANDLER.indexOf('adminClient.auth.admin.deleteUser(user.id)');
+	assert(
+		!HANDLER.slice(firstThirdParty, del).includes('return '),
+		'nothing between the first third-party call and admin.deleteUser may abort the deletion',
+	);
+	assert(
+		HANDLER.indexOf('revokeAppleSignIn(') > Math.max(
+			...THIRD_PARTY_CALLS.filter((c) => c !== 'revokeAppleSignIn(').map((c) => HANDLER.indexOf(c)),
+		),
+		'the Apple revoke stays last of the third-party calls',
+	);
+});
+
+Deno.test('OAuth tokens are read before the Vault cleanup erases them, revoked after', () => {
+	// The Strava / Garmin tokens live in Vault, which cleanupVaultSecrets
+	// erases. Moving the revoke after it means the token must be read first
+	// (read-only, harmless on abort) and carried to the revoke.
+	const vault = HANDLER.indexOf('cleanupVaultSecrets(adminClient, user.id)');
+	for (const provider of ['strava', 'garmin']) {
+		const lookup = HANDLER.indexOf(`lookupOAuthToken(adminClient, user.id, '${provider}')`);
+		assert(lookup !== -1, `handler must read the ${provider} token with lookupOAuthToken`);
+		assert(lookup < vault, `the ${provider} token must be read before cleanupVaultSecrets erases it`);
+	}
+	assert(
+		HANDLER.indexOf('deauthorizeStrava(stravaToken)') > vault,
+		'the Strava revoke must run after the Vault cleanup (it is irreversible)',
+	);
+	const helper = SRC.match(/async function deauthorizeOAuthProvider[\s\S]*?\n\}/);
+	assert(helper, 'deauthorizeOAuthProvider must exist');
+	assert(
+		!helper![0].includes('get_integration_tokens'),
+		'the revoke helper must not read Vault itself: by the time it runs the secrets are gone',
+	);
 });
