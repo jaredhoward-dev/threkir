@@ -121,7 +121,7 @@ select is(
 -- 7. The season record is the run, not the faster ride.
 select results_eq(
   $$ select user_id::text, time_seconds from park_course_records()
-     where global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1' $$,
+     where course_id = 'f1f1f1f1-0000-0000-0000-0000000000c1' $$,
   $$ values ('00000000-0000-0000-0000-0000000f0001', 300) $$,
   'park_course_records: the season record is the run, not the ride'
 );
