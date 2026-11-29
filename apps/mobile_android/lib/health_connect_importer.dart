@@ -192,6 +192,7 @@ class HealthConnectImporter {
         final provenance = importProvenanceFor(
           recordingMethod: point.recordingMethod,
           workoutType: value.workoutActivityType,
+          treadmillTypeReliable: !Platform.isIOS,
         );
         if (provenance != null) {
           metadata[MetadataKeys.importProvenance] = provenance;
@@ -419,15 +420,21 @@ class HealthConnectImporter {
   ///   offers.
   ///
   /// A treadmill workout (`RUNNING_TREADMILL`) that isn't manual is `trainer`,
-  /// Strava's word for the same thing. Manual wins over treadmill: it is the
-  /// stronger statement and both keep the run off the boards.
+  /// Strava's word for the same thing, but only where the type is reliable.
+  /// The iOS health plugin maps RUNNING and RUNNING_TREADMILL to the same
+  /// HealthKit type and picks one of the two names at random per launch, so
+  /// on iOS the treadmill name says nothing and must not mark a run trainer.
+  /// Manual wins over treadmill: it is the stronger statement and both keep
+  /// the run off the boards.
   @visibleForTesting
   static String? importProvenanceFor({
     required RecordingMethod recordingMethod,
     required HealthWorkoutActivityType workoutType,
+    required bool treadmillTypeReliable,
   }) {
     if (recordingMethod == RecordingMethod.manual) return 'manual';
-    if (workoutType == HealthWorkoutActivityType.RUNNING_TREADMILL) {
+    if (treadmillTypeReliable &&
+        workoutType == HealthWorkoutActivityType.RUNNING_TREADMILL) {
       return 'trainer';
     }
     return switch (recordingMethod) {

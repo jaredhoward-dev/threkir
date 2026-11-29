@@ -6,10 +6,12 @@ import '../lib/health_connect_importer.dart';
 String? _provenance(
   RecordingMethod method, {
   HealthWorkoutActivityType type = HealthWorkoutActivityType.RUNNING,
+  bool treadmillTypeReliable = true,
 }) =>
     HealthConnectImporter.importProvenanceFor(
       recordingMethod: method,
       workoutType: type,
+      treadmillTypeReliable: treadmillTypeReliable,
     );
 
 /// Health Connect `recordingMethod` and HealthKit `HKMetadataKeyWasUserEntered`
@@ -36,6 +38,22 @@ void main() {
       expect(_provenance(RecordingMethod.active, type: treadmill), 'trainer');
       expect(_provenance(RecordingMethod.unknown, type: treadmill), 'trainer');
       expect(_provenance(RecordingMethod.manual, type: treadmill), 'manual');
+    });
+
+    test('on iOS the treadmill name is not trusted', () {
+      // The iOS plugin reports an outdoor run as RUNNING or RUNNING_TREADMILL
+      // at random per launch, so the name must not mark it trainer there.
+      const treadmill = HealthWorkoutActivityType.RUNNING_TREADMILL;
+      expect(
+        _provenance(RecordingMethod.automatic,
+            type: treadmill, treadmillTypeReliable: false),
+        'recorded',
+      );
+      expect(
+        _provenance(RecordingMethod.manual,
+            type: treadmill, treadmillTypeReliable: false),
+        'manual',
+      );
     });
 
     test('every value is one the board rule knows', () {
