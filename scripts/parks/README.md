@@ -49,7 +49,7 @@ node scripts/parks/scout.mjs --around 37.6466,-77.5762 --radius-m 1500 --name "D
 - **Rating**: backtracking is the share of one lap that re-runs trail the same lap already ran, as the gate's `backtrackShare` measures it on a built course. **Build** at `BACKTRACK_MAX` (15 %) or less, **Maybe** at 30 % or less, **Drop** above.
 - **Output**: a table row in the issues' form ("one 5.0 km lap, 1% (Build)", "2 × 10.6 km, 0% (Build)"), then for each pick its `osm_ways`, start node and `loop_via` junctions to seed the course in `park.json`, and the checks it uses.
 
-The loop search stops after a fixed number of steps per lap length in a big network and says so; a longer loop may then exist. A scout is not a course: every pick still goes through `trail_review` against the land manager's map and the steps below.
+The loop search only follows junctions that can lie on a loop, stops a path once the graph distance home no longer fits, and splits a fixed step budget (`CYCLE_SEARCH_BUDGET`) evenly between start nodes. In a dense network it hits that budget and says so; a longer loop may then exist. Deep Run (9 km of trail) takes about 10 s. A scout is not a course: every pick still goes through `trail_review` against the land manager's map and the steps below.
 
 ## Adding a course
 

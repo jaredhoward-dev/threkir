@@ -17,15 +17,15 @@
 //
 // Unit tests: scout_routes.test.mjs.
 
-import { RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
+import { RACE_DISTANCES_M } from './course_geometry.mjs';
 import { BACKTRACK_MAX, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS } from './golive_gate.mjs';
 
 /** The backtracking share up to which a lap rates Maybe (#1430); over it, Drop. */
 export const MAYBE_MAX = 0.3;
 /** The distances a scout plans, in table order. */
 export const SCOUT_DISTANCES = Object.freeze(['5k', '10k', 'half', 'marathon']);
-/** How many DFS steps the loop search may take per lap length before it settles for the loops found so far. */
-export const CYCLE_SEARCH_BUDGET = 400_000;
+/** How many DFS steps the loop search may take per lap length, shared evenly between start nodes, before it settles for the loops found so far. */
+export const CYCLE_SEARCH_BUDGET = 20_000_000;
 /** Rounding slack in metres: a loop this much over the lap still fits it exactly. */
 const LENGTH_EPSILON_M = 0.01;
 /** How many of the longest loops are paired up in the two-loop search. */
@@ -78,15 +78,18 @@ function otherEnd(net, edgeId, from) {
  * @returns {{ cycles: Cycle[], truncated: boolean }}
  */
 export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET } = {}) {
-	const pt = (/** @type {number} */ id) => ({ lat: net.nodes[String(id)].lat, lng: net.nodes[String(id)].lon });
-	const order = [...net.adj.keys()].sort((x, y) => x - y);
+	const core = twoCore(net);
+	const order = [...core].sort((x, y) => x - y);
+	const perStart = Math.max(1, Math.ceil(budget / Math.max(order.length, 1)));
 	/** @type {Map<string, Cycle>} */
 	const found = new Map();
-	let steps = 0;
 	let truncated = false;
 	for (const s of order) {
-		if (truncated) break;
-		const home = pt(s);
+		// The graph distance home is a lower bound on any way back, so a
+		// path that cannot get home within the lap stops there.
+		const home = shortestFrom(net, [s], new Set());
+		let steps = 0;
+		let spent = false;
 		/** @type {number[]} */
 		const pathNodes = [s];
 		/** @type {number[]} */
@@ -95,8 +98,8 @@ export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET } = {}) {
 		const usedEdges = new Set();
 		const dfs = (/** @type {number} */ at, /** @type {number} */ m) => {
 			for (const eid of net.adj.get(at) ?? []) {
-				if (++steps > budget) {
-					truncated = true;
+				if (++steps > perStart) {
+					spent = true;
 					return;
 				}
 				if (usedEdges.has(eid)) continue;
@@ -110,8 +113,8 @@ export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET } = {}) {
 					if (!found.has(key)) found.set(key, { edges, nodes: [...pathNodes, s], m: total });
 					continue;
 				}
-				if (to < s || onPath.has(to)) continue;
-				if (total + haversineM(pt(to), home) > maxM) continue;
+				if (to < s || onPath.has(to) || !core.has(to)) continue;
+				if (total + (home.get(to)?.m ?? Infinity) > maxM) continue;
 				onPath.add(to);
 				usedEdges.add(eid);
 				pathNodes.push(to);
@@ -121,12 +124,40 @@ export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET } = {}) {
 				pathEdges.pop();
 				usedEdges.delete(eid);
 				onPath.delete(to);
-				if (truncated) return;
+				if (spent) return;
 			}
 		};
 		dfs(s, 0);
+		truncated ||= spent;
 	}
 	return { cycles: [...found.values()].sort((x, y) => y.m - x.m || x.edges.length - y.edges.length), truncated };
+}
+
+/**
+ * The junctions that can lie on a loop: what is left after dead ends are
+ * peeled off, repeatedly.
+ *
+ * @param {Network} net
+ */
+function twoCore(net) {
+	/** @type {Map<number, number>} */
+	const degree = new Map();
+	for (const [id, list] of net.adj) degree.set(id, list.reduce((d, eid) => d + (net.edges[eid].a === net.edges[eid].b ? 2 : 1), 0));
+	const core = new Set(net.adj.keys());
+	const queue = [...core].filter((id) => (degree.get(id) ?? 0) < 2);
+	while (queue.length > 0) {
+		const id = /** @type {number} */ (queue.pop());
+		if (!core.has(id)) continue;
+		core.delete(id);
+		for (const eid of net.adj.get(id) ?? []) {
+			const to = otherEnd(net, eid, id);
+			if (!core.has(to)) continue;
+			const d = (degree.get(to) ?? 0) - 1;
+			degree.set(to, d);
+			if (d < 2) queue.push(to);
+		}
+	}
+	return core;
 }
 
 /**
@@ -397,7 +428,7 @@ export function formatReport(name, net, picks) {
 		const { osmWays, checks } = lapWays(net, p.lap);
 		for (const c of checks) used.add(c);
 		const shape = p.lap.shape === 'loop' ? `a ${km(p.lap.loopM)} loop` : `two loops (${km(p.lap.loopM)}) and a stem`;
-		const spur = p.lap.spur ? `, ${Math.round(p.lap.spur.m)} m spur from node ${p.lap.spur.from}` : '';
+		const spur = p.lap.spur && p.lap.spur.m >= 1 ? `, ${Math.round(p.lap.spur.m)} m spur from node ${p.lap.spur.from}` : '';
 		lines.push(`- **${p.distance}**: ${shape}${spur}; start node ${p.lap.start}.`);
 		lines.push(`  - osm_ways: ${JSON.stringify(osmWays)}`);
 		lines.push(`  - loop_via (junctions): ${JSON.stringify(p.lap.loopVia)}`);
