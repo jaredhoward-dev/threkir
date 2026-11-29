@@ -1067,6 +1067,8 @@ test('computeGlobalSegmentEffortsForRun screens each effort against the client b
 	const screenAt = body.indexOf('globalSegmentEffortRefusal(');
 	const deleteAt = body.indexOf(".delete().in('id', part)");
 	assert.ok(screenAt >= 0 && deleteAt > screenAt, 'the bounds screen must run before the stale delete');
+	const physicsAt = body.indexOf('globalSegmentEffortPhysicsRefusal(input.track, measured');
+	assert.ok(physicsAt >= 0 && deleteAt > physicsAt, 'the physics check (#1455) must screen before the stale delete too');
 	assert.match(body, /select\('metadata, started_at, activity_type'\)/, 'the screen needs the run start and activity');
 	assert.match(body, /writeEffortsIsolatingRefusals\(rows,/, 'the insert must isolate a refused row');
 });
