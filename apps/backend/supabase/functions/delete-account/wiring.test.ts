@@ -102,7 +102,7 @@ Deno.test('handler calls deleteStripeConnectAccount before admin.deleteUser', ()
 	// this call the live Connect account (KYC data, bank details) survives
 	// erasure on Stripe's side with our mapping to it destroyed
 	// (audit/account-deletion-completeness 2026-07 High).
-	const stripe = SRC.indexOf('deleteStripeConnectAccount(\n    adminClient,\n    user.id,\n  )');
+	const stripe = SRC.search(/deleteStripeConnectAccount\(\s*adminClient,\s*user\.id,?\s*\)/);
 	const del = SRC.indexOf('adminClient.auth.admin.deleteUser(user.id)');
 	assert(stripe !== -1, 'handler must call deleteStripeConnectAccount');
 	assert(

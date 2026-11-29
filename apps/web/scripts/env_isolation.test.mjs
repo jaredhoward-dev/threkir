@@ -14,6 +14,7 @@ import {
 
 // Built at runtime so no live-key-shaped literal sits in the source to trip secret scanners; the guard only checks the sk_live_ prefix.
 const FAKE_LIVE_STRIPE_KEY = ['sk', 'live', 'FAKE_TEST_ONLY_0000'].join('_');
+const FAKE_LIVE_PUBLISHABLE_KEY = ['pk', 'live', 'FAKE_TEST_ONLY_0000'].join('_');
 
 test('passes when only loopback URLs are set', () => {
 	const r = checkEnvIsolation({
@@ -87,7 +88,7 @@ test('accepts a test Stripe secret key', () => {
 test('fails on a live publishable Stripe key', () => {
 	const r = checkEnvIsolation({
 		PUBLIC_SUPABASE_URL: 'http://127.0.0.1:24321',
-		PUBLIC_STRIPE_KEY: 'pk_live_abcdef0123456789',
+		PUBLIC_STRIPE_KEY: FAKE_LIVE_PUBLISHABLE_KEY,
 	});
 	assert.equal(r.ok, false);
 });
