@@ -186,6 +186,7 @@ values ('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000
 set local "request.jwt.claims" = '';
 select recompute_challenge_completion('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0001');
 select recompute_challenge_completion('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0003');
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f0001"}';
 
 -- 13. The challenge board counts the run's course and not the ride's.
 select results_eq(
