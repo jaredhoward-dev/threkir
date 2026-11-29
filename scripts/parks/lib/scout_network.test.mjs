@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import { JOIN_MAX_M } from './course_geometry.mjs';
 import { LINK_MAX_M, NEAR_MISS_MAX_M, buildNetwork, classifyWay, overpassQuery, parseOverpass } from './scout_network.mjs';
+import { bestLap } from './scout_routes.mjs';
 import { graph } from './scout_test_graphs.mjs';
 
 test('classifyWay keeps trail, keeps sidewalks for links only, and drops what the build refuses', () => {
@@ -135,4 +136,18 @@ test('excluded ways are left out', () => {
 	const net = buildNetwork({ ...g, excludeWayIds: [1] });
 	assert.equal(net.edges.length, 0);
 	assert.equal(net.trailM, 0);
+});
+
+test('two ways over the same nodes are one piece of ground, so an out-and-back never reads as a loop', () => {
+	const g = graph();
+	g.node(1, 0, 0);
+	g.node(2, 1000, 0);
+	g.node(3, 2000, 0);
+	g.way([1, 2, 3]);
+	g.way([1, 2, 3]);
+	const net = buildNetwork(g);
+	assert.equal(net.edges.length, 1);
+	assert.notEqual(net.edges[0].a, net.edges[0].b);
+	assert.ok(Math.abs(net.trailM - 2000) < 1);
+	assert.equal(bestLap(net, 5000).lap, null);
 });

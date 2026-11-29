@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
 import { BACKTRACK_MAX, LONG_LAP_MIN_M, backtrackShare } from './golive_gate.mjs';
 import { buildNetwork } from './scout_network.mjs';
 import { MAYBE_MAX, bestLap, cell, findCycles, formatReport, lapWays, planDistance, rate } from './scout_routes.mjs';
@@ -147,4 +148,32 @@ test('formatReport prints the table row, the ways of each pick and the checks it
 	assert.match(report, /osm_ways: \[1,2\]/);
 	assert.match(report, /join-1: nodes \d+-\d+: near-miss junction 8\.0 m wide/);
 	assert.match(report, /\*\*marathon\*\*: no loop fits in up to 3 laps/);
+});
+
+test("a lap's loop_via pins trace back to its walk with the build's own tracer", () => {
+	// One ring with a long tail (a spur turning mid-way), and two rings on a stem.
+	const spurNet = graph();
+	const ring = spurNet.ring(1, 0, 0, 1000);
+	spurNet.node(900, -500, 0);
+	spurNet.node(901, -1000, 0);
+	spurNet.way([ring[0], 900, 901]);
+	const pair = graph();
+	const a = pair.ring(100, 0, 0, 500);
+	const b = pair.ring(200, 800, 0, 500);
+	pair.node(300, 650, 0);
+	pair.way([a[2], 300, b[0]]);
+	for (const [g, lapM, shape] of /** @type {const} */ ([
+		[spurNet, 5000, 'loop'],
+		[pair, 4600, 'two_loops'],
+	])) {
+		const { lap } = bestLap(buildNetwork(g), lapM);
+		assert.ok(lap);
+		assert.equal(lap.shape, shape);
+		assert.equal(lap.walk[0], lap.walk[lap.walk.length - 1], 'the walk closes');
+		assert.ok(lap.loopVia.length < lap.walk.length, 'pins are fewer than the walk');
+		const traced = traceVia({ ways: g.ways, nodes: g.nodes, via: lap.loopVia });
+		assert.deepEqual(traced, lap.walk);
+		near(pathLengthM(toPoints(traced, g.nodes)), lap.walkM);
+		near(lap.walkM, lapM);
+	}
 });
