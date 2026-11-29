@@ -9,11 +9,14 @@
 -- trigger's and not an RLS WITH CHECK); the row is unchanged afterwards; a
 -- caption edit and the mobile placeholder fill ('' -> real path) still work;
 -- clearing a set path still raises the older no-blank-clear message; the
--- service role may still change the parent.
+-- service role may still change the parent. The placeholder fill itself can't
+-- land under another user's folder: the `*_storage_path_shape` CHECKs
+-- (20270301_001, 20270114_001) pin every write to `owner_id || '/%'`, and the
+-- trigger can't loosen that because it also fixes owner_id.
 
 begin;
 
-select plan(20);
+select plan(24);
 
 -- ── Fixture ──
 -- dd001 is a member of club A and owns route A; dd002 owns club B (dd001 is
@@ -52,6 +55,10 @@ values
   ('33333333-3333-3333-3333-3333000dd002',
    '11111111-1111-1111-1111-1111000dd001',
    '00000000-0000-0000-0000-0000000dd001',
+   '', null),
+  ('33333333-3333-3333-3333-3333000dd003',
+   '11111111-1111-1111-1111-1111000dd001',
+   '00000000-0000-0000-0000-0000000dd001',
    '', null);
 
 insert into route_photos (id, route_id, owner_id, storage_path, caption)
@@ -61,6 +68,10 @@ values
    '00000000-0000-0000-0000-0000000dd001',
    '00000000-0000-0000-0000-0000000dd001/route1.jpg', 'route photo'),
   ('44444444-4444-4444-4444-4444000dd002',
+   '22222222-2222-2222-2222-2222000dd001',
+   '00000000-0000-0000-0000-0000000dd001',
+   '', null),
+  ('44444444-4444-4444-4444-4444000dd003',
    '22222222-2222-2222-2222-2222000dd001',
    '00000000-0000-0000-0000-0000000dd001',
    '', null);
@@ -222,11 +233,48 @@ select is(
   'route photo placeholder fill landed'
 );
 
+-- ── placeholder fill under another user's folder ──
+-- The trigger lets an empty path be filled once; the shape CHECK is what keeps
+-- that fill inside the owner's own folder (tests 7 and 16 are the
+-- correct-prefix positive controls).
+
+-- 19.
+select throws_ok(
+  $$ update club_photos set storage_path = '00000000-0000-0000-0000-0000000dd002/stolen.jpg'
+     where id = '33333333-3333-3333-3333-3333000dd003' $$,
+  '23514',
+  'new row for relation "club_photos" violates check constraint "club_photos_storage_path_shape"',
+  'club photo placeholder cannot be filled with another user''s prefix'
+);
+
+-- 20. The refused fill left the placeholder empty.
+select is(
+  (select storage_path from club_photos where id = '33333333-3333-3333-3333-3333000dd003'),
+  '',
+  'club photo placeholder is still empty after the foreign-prefix fill'
+);
+
+-- 21.
+select throws_ok(
+  $$ update route_photos set storage_path = '00000000-0000-0000-0000-0000000dd002/stolen.jpg'
+     where id = '44444444-4444-4444-4444-4444000dd003' $$,
+  '23514',
+  'new row for relation "route_photos" violates check constraint "route_photos_storage_path_shape"',
+  'route photo placeholder cannot be filled with another user''s prefix'
+);
+
+-- 22.
+select is(
+  (select storage_path from route_photos where id = '44444444-4444-4444-4444-4444000dd003'),
+  '',
+  'route photo placeholder is still empty after the foreign-prefix fill'
+);
+
 -- ── service role ──
 reset "request.jwt.claims";
 set local role service_role;
 
--- 19. The service role may still move a photo (operator repair).
+-- 23. The service role may still move a photo (operator repair).
 update club_photos set club_id = '11111111-1111-1111-1111-1111000dd002'
   where id = '33333333-3333-3333-3333-3333000dd001';
 select is(
@@ -235,7 +283,7 @@ select is(
   'service role can change a club photo''s club'
 );
 
--- 20.
+-- 24.
 update route_photos set route_id = '22222222-2222-2222-2222-2222000dd002'
   where id = '44444444-4444-4444-4444-4444000dd001';
 select is(
