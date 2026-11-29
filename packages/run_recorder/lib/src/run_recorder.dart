@@ -2046,6 +2046,11 @@ class RunRecorder {
         speedAccuracyMps: _round2(fix.speedAccuracyMps),
         bearingDeg: _round2(fix.bearingDeg),
         baroElevationMetres: baroElevationMetres,
+        // The platform's mock-location flag, geolocator's `isMocked`: Android
+        // `Location.isMock()`, iOS 15+ `sourceInformation
+        // .isSimulatedBySoftware`. Stored so the server refuses a catalogue
+        // effort timed over a spoofed fix (issue #1455).
+        mocked: pos.isMocked,
       );
 
   /// Stores [w], stamped with the distance the run has credited so far
