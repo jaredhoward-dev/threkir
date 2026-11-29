@@ -68,6 +68,29 @@ test('a spur turns partway along a trail when the trail runs on past what the la
 	near(lap.share, 0.1, 0.001);
 });
 
+test("a spur that runs out of new trail carries on over the loop's own, and counts that twice", () => {
+	// A 4 km ring with a 320 m bypass round its first 250 m: whichever loop
+	// a 5 km lap takes, the side it leaves out is the only new trail, too short
+	// for the 465 to 500 m spur it needs, so the spur runs on over loop trail.
+	// Before mixed spurs, the scout found no lap here at all.
+	const g = graph();
+	const ring = g.ring(1, 0, 0, 1000, 50);
+	g.node(900, 125, -100);
+	g.way([ring[0], 900, ring[5]]);
+	const net = buildNetwork(g);
+	const { lap } = bestLap(net, 5000);
+	assert.ok(lap);
+	assert.equal(lap.shape, 'loop');
+	// 4320 m of distinct trail in a 5 km lap: 680 m re-run, give or take
+	// the spur turning at the next node.
+	near(lap.share, 680 / 5000, 0.02);
+	near(backtrackShare(lap.walk, g.nodes), lap.share, 0.001);
+	assert.equal(lap.walk[0], lap.walk[lap.walk.length - 1], 'the walk closes');
+	assert.deepEqual(traceVia({ ways: g.ways, nodes: g.nodes, via: lap.loopVia }), lap.walk);
+	const fiveK = planDistance(net, '5k');
+	assert.equal(fiveK.rating, 'Build');
+});
+
 test('two loops joined by a stem beat one loop with a long spur', () => {
 	const g = graph();
 	const a = g.ring(100, 0, 0, 500);
