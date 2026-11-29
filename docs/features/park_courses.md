@@ -571,7 +571,10 @@ platforms:
   from which every park gets its own pin (`groupOverlapping`, same pair;
   parks with more courses are placed first so they keep their pill). The
   first cut drew every pill at every zoom, and a regional view of Virginia
-  stacked them into an unreadable pile. The search filters the pins and
+  stacked them into an unreadable pile. The N parks pill is filled opaque
+  (web: the primary tint laid over `--color-surface`; mobile:
+  `primaryContainer`), so the map's labels never read through it (issue
+  #1485). The search filters the pins and
   the list together (same `parkSearchMatches` rule; on mobile it sits on the
   map's top edge in the solid header, because a floating field covered Near
   me and the List button at 2x text on a 320 dp phone). **Near me** centres
@@ -580,7 +583,11 @@ platforms:
   parks** button (ICU plural; N is the parks inside the map's current view,
   `countInView`) opens the grouped-by-region list: web `/parks?view=list`, so
   the browser's back returns to the map, and its own Map button; mobile
-  `ParksListScreen`, a pushed page sharing the map's search. The intro is
+  `ParksListScreen`, a pushed page sharing the map's search. The basemap
+  credit MapTiler and OpenStreetMap require stays clear of the button: on
+  web, below 64rem, MapLibre's bottom control corners sit above the List
+  button by its measured height; on mobile the credit is the last row under
+  `MapFirstPage`'s footer (issue #1484). The intro is
   behind **How park courses work** (web `InfoTip` beside the title, mobile
   `InfoTipButton` in the top bar, both linking the help guide). From 64rem
   the web list sits beside the map and both show. The map waits for cookie
@@ -606,7 +613,11 @@ platforms:
   an official route and is not closed) or **See the route** on web (the web
   records no runs), and **Board**, which opens the course page with its
   boards. Close returns to the plain park map. The web choice stays in
-  `?course=` as before. The mobile preview sheet is gone.
+  `?course=` as before. On web the park map's credit sits top-left (zoom
+  buttons top-right), because below 64rem the floating card covers the
+  map's lower part and took MapLibre's default bottom-right credit with it
+  (issue #1484); on mobile the bottom bar shortens the page rather than
+  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone.
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
   page (web `<details>`, mobile `ExpansionTile`). The notices are still on
