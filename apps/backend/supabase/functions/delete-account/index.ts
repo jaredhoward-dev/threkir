@@ -7,6 +7,7 @@ import { withCors } from '../_shared/cors.ts';
 import {
   type DeletionAuditResult,
   FCM_BATCH_REMOVE_URL,
+  type OAuthTokenLookup,
   STRAVA_DEAUTHORIZE_URL,
   type ThirdPartyOutcome,
   type ThirdPartyOutcomes,
@@ -16,8 +17,10 @@ import {
   hashUserIdForAudit,
   refundsDeleteAttempt,
   revenueCatSubscriberUrl,
+  stravaRevokeLookup,
   stripeAccountUrl,
 } from './lib.ts';
+import { ownStravaGrantRevocable } from '../_shared/strava_disconnect.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { appleKeyConfigFromEnv, revokeAppleToken } from '../_shared/apple_auth.ts';
 
@@ -96,9 +99,7 @@ async function deletePrefix(
 // schemas. Use the get_integration_tokens SECURITY DEFINER RPC
 // (20260603_001), which returns the decrypted tokens to a service_role
 // caller for any user_id.
-type OAuthTokenLookup =
-  | { failed: true }
-  | { failed: false; accessToken: string | null };
+// OAuthTokenLookup lives in ./lib.ts with stravaRevokeLookup, which gates it.
 
 async function lookupOAuthToken(
   adminClient: DbClient,
@@ -659,7 +660,16 @@ async function eraseAccount(user: { id: string; email?: string }): Promise<Respo
   // The Strava / Garmin access tokens live in Vault, which the mandatory
   // cleanupVaultSecrets step below erases. Read them now (read-only — an
   // abort leaves them in place for the retry) and revoke at the end.
-  const stravaToken = await lookupOAuthToken(adminClient, user.id, 'strava');
+  // A Strava deauthorize revokes the athlete's whole grant, so it is
+  // skipped when another live account holds the same athlete (a duplicate
+  // that predates the unique index, decisions § 2622): the audit records
+  // `skipped` (nothing of this user's alone to revoke) or, when the holder
+  // lookup failed, `failed` (the grant may still be live). Read now, while
+  // this user's integrations row still exists; the cascade removes it.
+  const stravaToken = stravaRevokeLookup(
+    await lookupOAuthToken(adminClient, user.id, 'strava'),
+    await ownStravaGrantRevocable(adminClient, user.id),
+  );
   const garminToken = await lookupOAuthToken(adminClient, user.id, 'garmin');
 
   // Per-table deleted-row counts for the audit trail. Only the tables

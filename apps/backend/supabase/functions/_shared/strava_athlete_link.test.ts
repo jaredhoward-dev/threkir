@@ -9,6 +9,8 @@ import type { DbClient } from './database.ts';
 import {
 	deauthorizeStravaToken,
 	liveStravaAthleteHolders,
+	ownGrantRevokeDecision,
+	ownStravaGrantRevocable,
 	resolveStravaAthleteOwner,
 } from './strava_disconnect.ts';
 
@@ -111,4 +113,74 @@ Deno.test('deauthorize with no token makes no call', async () => {
 	assertEquals(await deauthorizeStravaToken('', f.impl), 'skipped');
 	assertEquals(await deauthorizeStravaToken(null, f.impl), 'skipped');
 	assertEquals(f.calls.length, 0);
+});
+
+Deno.test('own grant: revocable when nobody else holds the athlete live', () => {
+	assertEquals(ownGrantRevokeDecision('u1', { status: 'ok', userIds: [] }), 'revoke');
+	assertEquals(ownGrantRevokeDecision('u1', { status: 'ok', userIds: ['u1'] }), 'revoke');
+});
+
+Deno.test('own grant: shared when another live link holds the athlete', () => {
+	assertEquals(ownGrantRevokeDecision('u1', { status: 'ok', userIds: ['u1', 'u2'] }), 'shared');
+	assertEquals(ownGrantRevokeDecision('u1', { status: 'ok', userIds: ['u2'] }), 'shared');
+});
+
+Deno.test('own grant: a failed holder lookup is not read as revocable', () => {
+	assertEquals(ownGrantRevokeDecision('u1', { status: 'lookup_failed' }), 'lookup_failed');
+});
+
+/// A client whose first `integrations` read is the caller's own row
+/// (`.maybeSingle()`) and whose second is the holder lookup.
+function ownGrantClient(own: { external_id: string | null } | null | 'error', holders: Array<{ user_id: string }> | 'error') {
+	const calls: Call[] = [];
+	let n = 0;
+	const supabase = {
+		from: (table: string) => {
+			assertEquals(table, 'integrations');
+			const call: Call = { filters: [] };
+			calls.push(call);
+			const first = n++ === 0;
+			const b: Record<string, unknown> = {};
+			b.select = () => b;
+			b.eq = (c: string, v: unknown) => (call.filters.push(['eq', c, v]), b);
+			b.is = (c: string, v: unknown) => (call.filters.push(['is', c, v]), b);
+			b.order = (c: string, o: unknown) => ((call.order = [c, o]), b);
+			b.maybeSingle = () =>
+				Promise.resolve(own === 'error' ? { data: null, error: { code: '57014' } } : { data: own, error: null });
+			b.then = (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) => {
+				if (first) throw new Error('the own-row read must use .maybeSingle()');
+				return Promise.resolve(
+					holders === 'error' ? { data: null, error: { code: '57014' } } : { data: holders, error: null },
+				).then(onF, onR);
+			};
+			return b;
+		},
+	};
+	return { supabase: supabase as unknown as DbClient, calls };
+}
+
+Deno.test('own grant: reads the caller\'s strava athlete, then its live holders', async () => {
+	const { supabase, calls } = ownGrantClient({ external_id: '42' }, [{ user_id: 'u1' }]);
+	assertEquals(await ownStravaGrantRevocable(supabase, 'u1'), 'revoke');
+	assertEquals(calls[0].filters, [['eq', 'user_id', 'u1'], ['eq', 'provider', 'strava']]);
+	assertEquals(calls[1].filters, [
+		['eq', 'provider', 'strava'],
+		['eq', 'external_id', '42'],
+		['is', 'disconnected_at', null],
+	]);
+});
+
+Deno.test('own grant: a duplicate live holder makes the grant shared', async () => {
+	const { supabase } = ownGrantClient({ external_id: '42' }, [{ user_id: 'u2' }, { user_id: 'u1' }]);
+	assertEquals(await ownStravaGrantRevocable(supabase, 'u1'), 'shared');
+});
+
+Deno.test('own grant: no row or no athlete id has nothing to share', async () => {
+	assertEquals(await ownStravaGrantRevocable(ownGrantClient(null, 'error').supabase, 'u1'), 'revoke');
+	assertEquals(await ownStravaGrantRevocable(ownGrantClient({ external_id: null }, 'error').supabase, 'u1'), 'revoke');
+});
+
+Deno.test('own grant: either lookup failing is lookup_failed', async () => {
+	assertEquals(await ownStravaGrantRevocable(ownGrantClient('error', []).supabase, 'u1'), 'lookup_failed');
+	assertEquals(await ownStravaGrantRevocable(ownGrantClient({ external_id: '42' }, 'error').supabase, 'u1'), 'lookup_failed');
 });

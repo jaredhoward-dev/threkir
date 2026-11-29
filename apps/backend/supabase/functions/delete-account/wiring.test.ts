@@ -495,3 +495,14 @@ Deno.test('the rate-limit slot is spent with a ticket, fail-closed, and refunded
 	);
 	assert(/throw e;/.test(catchBlock), 'the throw must still propagate after the refund');
 });
+
+Deno.test('the Strava revoke is gated on no other live link holding the athlete', () => {
+	const gate = HANDLER.indexOf('stravaRevokeLookup(');
+	const lookup = HANDLER.indexOf("lookupOAuthToken(adminClient, user.id, 'strava')");
+	const holders = HANDLER.indexOf('ownStravaGrantRevocable(adminClient, user.id)');
+	const del = HANDLER.indexOf('admin.deleteUser(');
+	const revoke = HANDLER.indexOf('deauthorizeStrava(stravaToken)');
+	assert(gate !== -1 && lookup > gate && holders > lookup, 'stravaToken must be the gated lookup');
+	assert(holders < del, 'the holder check must read the integrations row before the cascade removes it');
+	assert(holders < revoke, 'the holder check must precede the revoke');
+});

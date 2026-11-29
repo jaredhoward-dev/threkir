@@ -9,6 +9,8 @@ import {
 	deauthorizeStravaToken,
 	disconnectStravaLocally,
 	liveStravaAthleteHolders,
+	ownStravaGrantRevocable,
+	type StravaDeauthOutcome,
 } from '../_shared/strava_disconnect.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { isExactRedirectAllowed, parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
@@ -197,13 +199,17 @@ async function handleDisconnect(
 	});
 	const tokenRow = tokenRows?.[0];
 
+	// Decided before the refresh below, so a shared grant is not refreshed
+	// for a revoke that will not happen (see the deauthorize step).
+	const grant = await ownStravaGrantRevocable(supabase, userId);
+
 	// audit/strava L6 — best-effort pre-deauth refresh. If the
 	// stored access token is expired, deauth would 401 and we'd
 	// record `'failed'` while the upstream connection persists.
 	// Refresh first; swallow failures so the deauth attempt still
 	// runs with whatever token we have.
 	let accessToken = (tokenRow?.access_token ?? '') as string;
-	if (tokenRow?.refresh_token && tokenRow.token_expiry) {
+	if (grant === 'revoke' && tokenRow?.refresh_token && tokenRow.token_expiry) {
 		const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
 		if (Date.now() + 60_000 > expiryMs) {
 			try {
@@ -223,7 +229,19 @@ async function handleDisconnect(
 	// their end. Best-effort: a 401 here is fine (the token aged out
 	// before we got around to disconnecting); a 5xx outage just
 	// means Strava's side stays live a bit longer.
-	const stravaDeauthOutcome = await deauthorizeStravaToken(accessToken);
+	//
+	// A deauthorize revokes the athlete's WHOLE grant to this app, so it
+	// is skipped when another account still holds the same athlete live
+	// (a duplicate that predates the unique index, decisions § 2622):
+	// that account would lose its link too. The local disconnect below
+	// runs either way. 'skipped' when shared (nothing of ours to revoke
+	// that is not also theirs); 'failed' when the holder lookup failed,
+	// because the grant may then still be live and nobody revoked it.
+	const stravaDeauthOutcome: StravaDeauthOutcome = grant === 'revoke'
+		? await deauthorizeStravaToken(accessToken)
+		: grant === 'shared'
+		? 'skipped'
+		: 'failed';
 
 	const result = await disconnectStravaLocally(supabase, userId, 'user_initiated');
 	if (result !== 'ok') {

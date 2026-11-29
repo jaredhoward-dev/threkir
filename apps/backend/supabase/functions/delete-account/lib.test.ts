@@ -14,6 +14,7 @@ import {
 	RECEIPT_LOCALES,
 	refundsDeleteAttempt,
 	revenueCatSubscriberUrl,
+	stravaRevokeLookup,
 	stripeAccountUrl,
 } from './lib.ts';
 
@@ -276,4 +277,27 @@ Deno.test('refundsDeleteAttempt gives the slot back only on a 5xx', () => {
 	for (const status of [200, 204, 400, 401, 405, 413, 429, 499, 600]) {
 		assert(!refundsDeleteAttempt(status), `${status} must keep the slot`);
 	}
+});
+
+Deno.test('stravaRevokeLookup: a grant this user holds alone keeps its token', () => {
+	assertEquals(stravaRevokeLookup({ failed: false, accessToken: 'tok' }, 'revoke'), {
+		failed: false,
+		accessToken: 'tok',
+	});
+});
+
+Deno.test('stravaRevokeLookup: a grant another live link holds is not revoked (skipped)', () => {
+	assertEquals(stravaRevokeLookup({ failed: false, accessToken: 'tok' }, 'shared'), {
+		failed: false,
+		accessToken: null,
+	});
+});
+
+Deno.test('stravaRevokeLookup: a failed holder lookup revokes nothing and reads as failed', () => {
+	assertEquals(stravaRevokeLookup({ failed: false, accessToken: 'tok' }, 'lookup_failed'), { failed: true });
+});
+
+Deno.test('stravaRevokeLookup: a failed token read stays failed', () => {
+	assertEquals(stravaRevokeLookup({ failed: true }, 'revoke'), { failed: true });
+	assertEquals(stravaRevokeLookup({ failed: true }, 'shared'), { failed: true });
 });

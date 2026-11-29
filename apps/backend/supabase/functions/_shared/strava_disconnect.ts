@@ -157,3 +157,41 @@ export async function resolveStravaAthleteOwner(
 	if (holders.userIds.length === 1) return { status: 'one', userId: first };
 	return { status: 'many', userId: first, holders: holders.userIds.length };
 }
+
+export type OwnGrantRevoke = 'revoke' | 'shared' | 'lookup_failed';
+
+/// Whether [userId]'s own Strava grant may be revoked, given the athlete's
+/// live holders. Only when no OTHER user holds the athlete live: a
+/// deauthorize revokes the athlete's whole grant to this app, so with a
+/// duplicate link that predates `integrations_live_external_id_uniq`
+/// (decisions § 2622) it would cut the other account off too. A failed
+/// lookup does not revoke: cutting someone else off is irreversible, a
+/// grant left live is not (the athlete can revoke it in Strava's settings).
+export function ownGrantRevokeDecision(userId: string, holders: AthleteHolders): OwnGrantRevoke {
+	if (holders.status === 'lookup_failed') return 'lookup_failed';
+	return holders.userIds.some((id) => id !== userId) ? 'shared' : 'revoke';
+}
+
+/// Look up [userId]'s linked Strava athlete and decide whether revoking that
+/// user's grant (on Disconnect or account deletion) is safe. Read-only.
+/// Needs a service-role client: the holder lookup crosses users. A user with
+/// no Strava row or no athlete id on it has nothing anyone else could share,
+/// so the revoke proceeds as before.
+export async function ownStravaGrantRevocable(
+	supabase: DbClient,
+	userId: string,
+): Promise<OwnGrantRevoke> {
+	const { data, error } = await supabase
+		.from('integrations')
+		.select('external_id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.maybeSingle();
+	if (error) {
+		console.error('strava: own link lookup failed (code):', error.code ?? 'unknown');
+		return 'lookup_failed';
+	}
+	const athleteId = data?.external_id;
+	if (!athleteId) return 'revoke';
+	return ownGrantRevokeDecision(userId, await liveStravaAthleteHolders(supabase, athleteId));
+}
