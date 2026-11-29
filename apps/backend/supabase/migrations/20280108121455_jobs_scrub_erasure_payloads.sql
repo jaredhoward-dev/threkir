@@ -40,12 +40,12 @@
 -- they name has not asked for erasure.
 --
 -- ── Online safety ──
--- CREATE TRIGGER takes SHARE ROW EXCLUSIVE on `jobs` for the catalogue
--- write only; nothing is scanned under it. The one-off scrub below then
--- updates only rows that are ALREADY terminal, which no worker claims or
--- writes, under ROW EXCLUSIVE, so it contends with nothing the worker does.
--- The table holds at most 30 days of terminal rows (the purge above), so
--- the scan is bounded.
+-- CREATE TRIGGER takes SHARE ROW EXCLUSIVE on `jobs`, held until this file's
+-- transaction commits. That lock conflicts with the ROW EXCLUSIVE every
+-- enqueue, claim and finish takes, so this file does nothing else: no scan
+-- runs while it is held. The one-off scrub of rows that were ALREADY terminal
+-- lives in the next migration, 20280108131455, in its own transaction under
+-- ROW EXCLUSIVE only.
 
 create function private.scrub_terminal_job_payload()
 returns trigger
@@ -90,17 +90,3 @@ create trigger jobs_scrub_terminal_payload
     )
   )
   execute function private.scrub_terminal_job_payload();
-
--- Rows already terminal when this applies. A no-op `status = status` update
--- fires the trigger above, so the scrub has one definition.
-update public.jobs
-   set status = status
- where status in ('done', 'failed', 'cancelled')
-   and (
-     (kind = 'lifecycle_email' and payload -> 'email' is not null)
-     or (
-       kind in ('route_photo_orphan_sweep', 'dm_image_orphan_sweep')
-       and jsonb_typeof(payload -> 'paths') = 'array'
-       and jsonb_array_length(payload -> 'paths') > 0
-     )
-   );
