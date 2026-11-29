@@ -303,6 +303,15 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
 
 ## Seasons and boards
 
+- **On foot only** (issue #1455, decisions § 2620, migration
+  `20280108051455`). Every board, the season record, the course's runners
+  this month, the month-close notice, the effort ranks and the park badges
+  count an effort only when its run is `run`, `walk`, `hike` or `stroller`
+  (`private.is_on_foot_activity`, applied per effort by
+  `private.run_counts_on_boards`). A ride keeps its effort and its time in
+  the owner's history, with no place. `scripts/check_shared_constants.mjs`
+  fails when a new activity type is unclassified or a board reader stops
+  calling the rule. pgTAP: `park_course_boards_on_foot_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
