@@ -7,6 +7,11 @@
  *
  * `runs.duration_s` is moving time, so neither rule reads it: an effort may
  * start any time after its run did, and last any length.
+ *
+ * The speed rule is a subset of `globalSegmentEffortPhysicsRefusal` in
+ * `segments.ts` (issue #1455), which the fallback also applies and the
+ * server's `segment-match` applies to every effort it writes; its sprint
+ * ceilings are these two constants.
  */
 
 export const EFFORT_START_SLACK_S = 60;

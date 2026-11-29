@@ -193,6 +193,28 @@ Every run is scored on the server (decisions § 2392):
   effort would be written and no closure history is kept, so a run recorded
   during a closure and re-scored after the course reopens (a backfill for
   redrawn geometry, a matcher-version re-match) is timed then.
+- **The physics check** (issue #1455, decisions § 2616). Every effort the
+  matcher times passes `globalSegmentEffortPhysicsRefusal` (the `segments`
+  pair, held by `fixtures/segment_effort_physics_cases.json`) before
+  `segment-match` writes it, and the web fallback applies the same check. It
+  refuses, in order: a **teleport** (consecutive fixes 100 m or more apart at
+  the same instant or faster than 50 m/s); a speed over the **sprint
+  ceiling**, 11 m/s on foot and 25 m/s on a ride, held over any 30 s inside
+  the effort (straight-line, so GPS zig-zag cannot fake it) and over the whole
+  effort (stored length over time, the client bound's own rule); and, on foot
+  only, a time that **beats the world best** for the segment's stored length
+  by more than 5 % on speed. The world bests are 5 km 12:35, 10 km 26:11, half
+  57:30, marathon 1:59:30, interpolated on a log-log (Riegel) curve between
+  neighbours and extrapolated past the ends; the rule starts at 1500 m, where
+  the 5-10 km curve is within 3 % of the 1500 m record, and a shorter segment
+  is held by the ceiling alone. Only `cycle` counts as a ride; every other
+  type, and none, is on foot. A refused effort is left out while its segment
+  stays a candidate, so `record_segment_match` also removes one stored for it;
+  the reason goes to the function log. There is no held-for-review effort
+  state yet (Phase 2 of #1455), so a genuine elite time more than 5 % past the
+  record is refused rather than reviewed; the margin is set wide for that.
+  The matcher version was not bumped: no time changes, so efforts stored
+  before the check stay until their run is re-scored.
 - **Fallback.** Run detail still scores the owner's run on view
   (`computeGlobalSegmentEffortsForRun`), now with the same bbox candidates. It
   also re-matches an effort an older matcher wrote (its run's
