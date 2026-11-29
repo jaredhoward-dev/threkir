@@ -6,6 +6,7 @@ import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -30,6 +31,8 @@ import kotlin.coroutines.resume
 /// stamp on `SystemClock.elapsedRealtime`'s clock, which is what the distance
 /// estimator integrates over: `epochMs` is a wall clock that can step on an
 /// NTP sync, and the receive time is shared by every fix in a batched result.
+/// [mocked] is true when the platform reported the fix as coming from a mock
+/// location source.
 data class GpsPoint(
     val lat: Double,
     val lng: Double,
@@ -40,6 +43,7 @@ data class GpsPoint(
     val speedAccuracyMps: Double? = null,
     val bearingDeg: Double? = null,
     val elapsedRealtimeMs: Long? = null,
+    val mocked: Boolean = false,
 )
 
 internal fun gpsPointFrom(loc: Location): GpsPoint = GpsPoint(
@@ -52,7 +56,16 @@ internal fun gpsPointFrom(loc: Location): GpsPoint = GpsPoint(
     speedAccuracyMps = if (loc.hasSpeedAccuracy()) loc.speedAccuracyMetersPerSecond.toDouble() else null,
     bearingDeg = if (loc.hasBearing()) loc.bearing.toDouble() else null,
     elapsedRealtimeMs = loc.elapsedRealtimeNanos.takeIf { it > 0L }?.let { it / 1_000_000L },
+    mocked = isMockLocation(loc),
 )
+
+/// The platform's mock-location flag: `Location.isMock` from API 31, the
+/// deprecated `isFromMockProvider` before it (minSdk is 30). Written into the
+/// track as `"mocked":true` so the server refuses a catalogue effort timed
+/// over a spoofed fix (issue #1455).
+@Suppress("DEPRECATION")
+internal fun isMockLocation(loc: Location): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) loc.isMock else loc.isFromMockProvider
 
 /// Shape of each emission from [GpsRecorder.stream]. Either a new GPS
 /// point arrived, or the underlying provider flipped availability (GPS

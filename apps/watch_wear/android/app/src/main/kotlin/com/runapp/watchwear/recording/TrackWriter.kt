@@ -62,7 +62,10 @@ class TrackWriter(private val file: File) {
     /// (`docs/features/gps_distance.md` § Stored track). [segmentStart] marks
     /// the first fix after a pause or a source switch closed the estimator's
     /// segment, written as `"segmentStart":true` and omitted otherwise, so the
-    /// server replays each segment apart (spec v1.8).
+    /// server replays each segment apart (spec v1.8). A fix the platform
+    /// reported as mocked ([GpsPoint.mocked]) is written `"mocked":true`,
+    /// omitted otherwise, so the server refuses a catalogue effort timed over
+    /// it (issue #1455, `docs/features/run_recording.md` § Mock-location flag).
     fun append(
         point: GpsPoint,
         distM: Double? = null,
@@ -85,6 +88,7 @@ class TrackWriter(private val file: File) {
                 optionalField("distM", distM?.takeIf { it.isFinite() && it >= 0 }?.let { Math.round(it * 100) / 100.0 }) +
                 (if (offTrack) ",\"offTrack\":true" else "") +
                 (if (segmentStart) ",\"segmentStart\":true" else "") +
+                (if (point.mocked) ",\"mocked\":true" else "") +
                 "}"
         )
         if (count == 0 || segmentStart) segments++

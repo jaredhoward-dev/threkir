@@ -193,6 +193,24 @@ class TrackWriterTest {
     }
 
     @Test
+    fun `a mocked fix is stored marked and every other omits the key`() {
+        // docs/features/run_recording.md § Mock-location flag (issue #1455): a fix
+        // the platform reported as mocked is `"mocked":true`, so the server
+        // refuses a catalogue effort timed over it; never written `false`, so
+        // honest tracks stay the size they were.
+        val w = TrackWriter(trackFile)
+        w.open()
+        w.append(GpsPoint(lat = 51.5, lng = -0.1, ele = null, epochMs = 1_716_000_000_000))
+        w.append(GpsPoint(lat = 51.5001, lng = -0.1, ele = null, epochMs = 1_716_000_001_000, mocked = true))
+        val out = w.close().readText()
+        val arr = Json.parseToJsonElement(out).jsonArray
+        assertEquals(2, arr.size)
+        assertNull(arr[0].jsonObject["mocked"])
+        assertEquals("true", arr[1].jsonObject["mocked"]!!.jsonPrimitive.content)
+        assertFalse(out.contains("\"mocked\":false"))
+    }
+
+    @Test
     fun `the segment count is the server replay's, a marked first fix opening only one`() {
         // metadata.distance_segments: the replay starts a segment at the
         // track's first fix and at every later mark, so a mark on the first
