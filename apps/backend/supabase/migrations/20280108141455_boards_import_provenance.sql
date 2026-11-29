@@ -17,8 +17,9 @@
 -- private.run_counts_on_boards(run_id) (20280108051455): a run counts when it
 -- is on foot AND its provenance is absent or `recorded`. Allowing only those
 -- two, rather than refusing the three known values, means a value no reader
--- has classified (a typo, a future source's word, a non-string) counts on no
--- board, the same fail-closed choice private.is_on_foot_activity makes.
+-- has classified (a typo, a future source's word, a number) counts on no
+-- board, the same fail-closed choice private.is_on_foot_activity makes. A JSON
+-- null reads as absent through ->> and counts; no writer sends one.
 --
 -- Every BOARD_READER calls run_counts_on_boards except achievement_tiers_met,
 -- which applied private.is_on_foot_activity to its own `eligible` rows and so
