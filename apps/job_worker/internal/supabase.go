@@ -2473,8 +2473,8 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			sel:    "id,sender_id,recipient_id,body,created_at,seen_at,route_id,unsent_at,deleted_partner_key,conversation_id,edited_at,original_body,kind,coach_message_id,image_id,is_group",
 		},
 		// The received side ships what the recipient was shown plus their own
-		// read_at (exportDirectMessagesReceivedSelect), not the sender's
-		// moderation-only original_body or private coach_message_id.
+		// read_at (exportDirectMessagesReceivedSelect), with original_body
+		// (decisions § 2373) and without the sender's private coach_message_id.
 		{
 			name: "direct_messages_received.json", table: schema.TableDirectMessages,
 			filter: "recipient_id=eq." + uid, sel: exportDirectMessagesReceivedSelect,

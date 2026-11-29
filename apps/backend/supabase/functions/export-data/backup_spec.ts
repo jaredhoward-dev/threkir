@@ -273,9 +273,10 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// seen_at is what the recipient chose to share. edited_at and
 		// original_body (the text before an edit, 20271114000210) are the
 		// subject's own words on the sent side. The received side ships what the
-		// recipient was shown plus their own read_at, and not original_body:
-		// it is moderation-only and granted to no client, so the recipient may
-		// never have seen it (see DIRECT_MESSAGES_RECEIVED_SELECT).
+		// recipient was shown plus their own read_at, and keeps original_body
+		// (the text as first sent, which the recipient may have been shown
+		// before the edit, decisions § 2373); it leaves out the sender's
+		// private coach_message_id (see DIRECT_MESSAGES_RECEIVED_SELECT).
 		// Group messages (20271216000003, decisions § 2461) ship on the sent
 		// side only: a group message has no recipient, so the received filter
 		// never matches one, and other members' group messages are their data,
