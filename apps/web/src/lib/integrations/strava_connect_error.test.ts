@@ -17,7 +17,7 @@ test('a worded refusal throws its catalogue key and keeps the code for the log',
 });
 
 test('the card shows the sentence, never the code', () => {
-	for (const code of ['missing_scope', 'strava_token_exchange_failed', 'strava_not_configured', 'unauthorized', 'refresh_failed']) {
+	for (const code of ['missing_scope', 'strava_already_linked', 'strava_token_exchange_failed', 'strava_not_configured', 'unauthorized', 'refresh_failed']) {
 		const shown = errorCopy(stravaConnectAppError(code), t, 'test');
 		assert.ok(!shown.includes(code), `${code} reached the card: ${shown}`);
 		assert.ok(!shown.includes('settingsIntegrations.'), `${code} rendered a key: ${shown}`);

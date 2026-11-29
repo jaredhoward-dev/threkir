@@ -9405,6 +9405,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Strava hat nicht alle deine Aktivitäten freigegeben. Verbinde dich erneut und lass alle Berechtigungen angehakt.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Dieses Strava-Konto ist bereits mit einem anderen Konto verbunden. Trenne es dort zuerst oder verbinde ein anderes Strava-Konto.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'Strava hat die Anmeldung nicht akzeptiert. Versuche es erneut.';
 

@@ -2425,6 +2425,7 @@
   "integrationsStravaConnectFailed": "Stravaの接続に失敗しました：{error}",
   "integrationsStravaErrNotConfigured": "このサーバーではまだ Strava が設定されていません。",
   "integrationsStravaErrMissingScope": "Strava がすべてのアクティビティを共有しませんでした。もう一度連携し、すべての権限にチェックを入れたままにしてください。",
+  "integrationsStravaErrAlreadyLinked": "この Strava アカウントはすでに別のアカウントに連携されています。先にそちらで連携を解除するか、別の Strava アカウントを連携してください。",
   "integrationsStravaErrCodeRejected": "Strava がサインインを受け付けませんでした。もう一度連携してください。",
   "integrationsStravaErrReconnect": "Strava がこの連携を受け付けなくなりました。接続を解除してから、もう一度連携してください。",
   "integrationsStravaConnected": "Stravaを接続しました。",

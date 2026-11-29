@@ -138,6 +138,7 @@ bool isStravaLookbackReachable(int days) =>
 enum StravaConnectError {
   notConfigured,
   missingScope,
+  alreadyLinked,
   codeRejected,
   signedOut,
   reconnect,
@@ -151,6 +152,8 @@ StravaConnectError stravaConnectError(String? code) {
       return StravaConnectError.notConfigured;
     case 'missing_scope':
       return StravaConnectError.missingScope;
+    case 'strava_already_linked':
+      return StravaConnectError.alreadyLinked;
     case 'strava_token_exchange_failed':
     case 'invalid_code':
       return StravaConnectError.codeRejected;

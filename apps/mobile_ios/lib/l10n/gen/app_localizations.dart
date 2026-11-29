@@ -14443,6 +14443,12 @@ abstract class AppLocalizations {
   /// **'Strava didn\'t share all your activities. Connect again and leave every permission ticked.'**
   String get integrationsStravaErrMissingScope;
 
+  /// Reason after 'Strava connect failed:' when that Strava account is already linked to a different account in the app
+  ///
+  /// In en, this message translates to:
+  /// **'This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.'**
+  String get integrationsStravaErrAlreadyLinked;
+
   /// Reason when Strava refused the authorization code or the sign-in returned none
   ///
   /// In en, this message translates to:

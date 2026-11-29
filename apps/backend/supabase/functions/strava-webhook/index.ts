@@ -67,6 +67,7 @@ import {
 	type StravaWebhookEvent,
 	disconnectDeauthorizedAthlete,
 	isAthleteDeauthorization,
+	resolveStravaAthleteOwner,
 } from '../_shared/strava_disconnect.ts';
 
 Deno.serve(withSentry('strava-webhook', async (req: Request) => {
@@ -249,22 +250,36 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return Response.json({ ok: false, error: 'dedupe_failed' }, { status: 500 });
 	}
 
-	// Look up user by Strava athlete ID.
-	const { data: integration } = await supabase
-		.from('integrations')
-		.select('user_id')
-		.eq('provider', 'strava')
-		.eq('external_id', String(ownerId))
-		.single();
-
-	if (!integration) {
-		// User isn't connected (or disconnected since the webhook fired).
-		// Returning 200 prevents Strava from retrying a payload we can
-		// never act on; 404 would have them retry.
+	// Look up the live link for this Strava athlete. Zero rows: the user
+	// isn't connected (or disconnected since the webhook fired), and a 200
+	// stops Strava retrying a payload we can never act on. Several rows
+	// predate integrations_live_external_id_uniq (decisions § 2622): the most
+	// recently updated link takes the event, rather than a single-row read erroring
+	// and dropping it for every holder. A failed lookup is transient, so the
+	// dedupe row is rolled back and Strava is asked to retry.
+	const owner = await resolveStravaAthleteOwner(supabase, String(ownerId));
+	if (owner.status === 'lookup_failed') {
+		const { error: undoErr } = await supabase
+			.from('webhook_events')
+			.delete()
+			.eq('provider', 'strava')
+			.eq('event_id', eventId);
+		if (undoErr) {
+			console.error('strava-webhook: failed to roll back dedupe row after owner lookup (code):', undoErr.code ?? 'unknown');
+		}
+		return Response.json({ error: 'owner_lookup_failed' }, { status: 500 });
+	}
+	if (owner.status === 'none') {
 		return new Response('OK');
 	}
+	if (owner.status === 'many') {
+		console.warn('strava-webhook: athlete linked to several live integrations', {
+			alert: 'strava_duplicate_athlete_link',
+			holders: owner.holders,
+		});
+	}
 
-	const userId = integration.user_id as string;
+	const userId = owner.userId;
 
 	// Dedupe early. A backfill running concurrently may have already
 	// written this activity; no point fetching the detail again.

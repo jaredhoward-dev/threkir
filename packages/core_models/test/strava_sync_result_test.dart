@@ -216,6 +216,8 @@ void main() {
     expect(stravaConnectError('invalid_redirect_uri'),
         StravaConnectError.notConfigured);
     expect(stravaConnectError('missing_scope'), StravaConnectError.missingScope);
+    expect(stravaConnectError('strava_already_linked'),
+        StravaConnectError.alreadyLinked);
     expect(stravaConnectError('strava_token_exchange_failed'),
         StravaConnectError.codeRejected);
     expect(stravaConnectError('invalid_code'), StravaConnectError.codeRejected);
