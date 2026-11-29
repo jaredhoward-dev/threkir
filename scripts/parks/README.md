@@ -34,7 +34,7 @@ scripts/parks/
 
 ## Scouting a park
 
-`scout.mjs` finds which race distances a park's trails can carry before anyone writes a `park.json` (issue #1431; the method is #1430 § "How the routes were found", decisions § 2616). It makes one Overpass query, so run it by hand, not in a loop:
+`scout.mjs` finds which race distances a park's trails can carry before anyone writes a `park.json` (issue #1431; the method is #1430 § "How the routes were found", decisions § 2618). It makes one Overpass query, so run it by hand, not in a loop:
 
 ```
 node scripts/parks/scout.mjs scripts/parks/catalogue/us-va/deep-run       # a park.json's osm_boundary
