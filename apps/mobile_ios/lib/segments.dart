@@ -1457,6 +1457,13 @@ EffortPhysicsRefusal? globalSegmentEffortPhysicsRefusal(
     }
   }
 
+  if (segmentDistanceM != null && effort.timeSeconds > 0) {
+    final ceiling =
+        cycle ? kEffortSprintCeilingCycleMps : kEffortSprintCeilingFootMps;
+    if (segmentDistanceM / effort.timeSeconds > ceiling) {
+      return EffortPhysicsRefusal.overSprintCeiling;
+    }
+  }
   if (!cycle && segmentDistanceM != null && effort.timeSeconds > 0) {
     final best = effortWorldBestSeconds(segmentDistanceM);
     if (best != null &&

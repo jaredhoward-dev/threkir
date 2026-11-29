@@ -1291,6 +1291,40 @@
    "started_at": "2026-09-01T09:00:00.000Z"
   },
   {
+   "name": "a 445 m segment in 20 s, shorter than the window, is over the sprint ceiling on average",
+   "activity_type": "run",
+   "distance_m": 445,
+   "time_seconds": 20,
+   "track": [
+    {"lat":37.5,"lng":-77.5,"ts":"2026-09-01T08:59:50.000Z"},
+    {"lat":37.5009994,"lng":-77.5,"ts":"2026-09-01T08:59:55.000Z"},
+    {"lat":37.5019987,"lng":-77.5,"ts":"2026-09-01T09:00:00.000Z"},
+    {"lat":37.5029981,"lng":-77.5,"ts":"2026-09-01T09:00:05.000Z"},
+    {"lat":37.5039975,"lng":-77.5,"ts":"2026-09-01T09:00:10.000Z"},
+    {"lat":37.5049969,"lng":-77.5,"ts":"2026-09-01T09:00:15.000Z"},
+    {"lat":37.5059962,"lng":-77.5,"ts":"2026-09-01T09:00:20.000Z"}
+   ],
+   "refusal": "over_sprint_ceiling",
+   "started_at": "2026-09-01T09:00:00.000Z"
+  },
+  {
+   "name": "the same 445 m in 20 s on a ride is under the ride ceiling",
+   "activity_type": "cycle",
+   "distance_m": 445,
+   "time_seconds": 20,
+   "track": [
+    {"lat":37.5,"lng":-77.5,"ts":"2026-09-01T08:59:50.000Z"},
+    {"lat":37.5009994,"lng":-77.5,"ts":"2026-09-01T08:59:55.000Z"},
+    {"lat":37.5019987,"lng":-77.5,"ts":"2026-09-01T09:00:00.000Z"},
+    {"lat":37.5029981,"lng":-77.5,"ts":"2026-09-01T09:00:05.000Z"},
+    {"lat":37.5039975,"lng":-77.5,"ts":"2026-09-01T09:00:10.000Z"},
+    {"lat":37.5049969,"lng":-77.5,"ts":"2026-09-01T09:00:15.000Z"},
+    {"lat":37.5059962,"lng":-77.5,"ts":"2026-09-01T09:00:20.000Z"}
+   ],
+   "refusal": null,
+   "started_at": "2026-09-01T09:00:00.000Z"
+  },
+  {
    "name": "a 400 m in 50 s is below the world-best rule and under the ceiling",
    "activity_type": "run",
    "distance_m": 400,

@@ -1295,7 +1295,10 @@ export function effortWorldBestSeconds(distanceM: number): number | null {
  * - `over_sprint_ceiling`: the straight-line distance from a fix to the first
  *   fix at least EFFORT_SUSTAINED_WINDOW_S later, over that time, beats the
  *   activity's ceiling (a ride's for `cycle`, on foot's for every other type).
- *   Straight-line, not hop-summed, so GPS zig-zag cannot fake speed.
+ *   Straight-line, not hop-summed, so GPS zig-zag cannot fake speed. The
+ *   segment's stored length over the effort's time is held to the same
+ *   ceiling, so an effort shorter than the window is checked too: that is the
+ *   client bound's own rule, now on the server path as well.
  * - `beats_world_best`, on foot only: the segment's stored length over the
  *   time beats the world-best speed for that length by more than
  *   EFFORT_WORLD_BEST_MARGIN.
@@ -1349,6 +1352,10 @@ export function globalSegmentEffortPhysicsRefusal(
 		}
 	}
 
+	if (segmentDistanceM != null && effort.time_seconds > 0) {
+		const ceiling = cycle ? EFFORT_SPRINT_CEILING_CYCLE_MPS : EFFORT_SPRINT_CEILING_FOOT_MPS;
+		if (segmentDistanceM / effort.time_seconds > ceiling) return 'over_sprint_ceiling';
+	}
 	if (!cycle && segmentDistanceM != null && effort.time_seconds > 0) {
 		const best = effortWorldBestSeconds(segmentDistanceM);
 		const speed = segmentDistanceM / effort.time_seconds;
