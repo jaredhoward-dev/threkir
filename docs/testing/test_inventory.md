@@ -10,7 +10,7 @@ The file-by-file list of what the suites it indexes cover — see the scope note
 The coverage is uneven per tree, and that is the selection showing rather than a rule: 60 of 549 `apps/mobile_android` suites are named and 74 of 439 `apps/web` ones, against `apps/watch_wear` at 80/80 and `apps/job_worker` at 79/79, where one directory token names each of those whole. So the rule this document was once guessed to follow — "web suites, plus anything with no web twin" — is not the one it follows, and was measured false before being written down: 343 of the 549 `apps/mobile_android/test` suites have no web twin AND no mention here ([decisions § 1586](../architecture/decisions.md)). What the guard does hold is a FLOOR under the index, so a sweep that guts it fails while retiring one suite does not. Adding a section is welcome; nothing owes one.
 
 
-**The per-file counts in the census above the round log were re-measured on 2026-09-05** and are the DECLARATION count each recompute command reports — 49 of the 111 measurable ones were wrong when they were checked, several by a factor of four ([decisions § 1217](../architecture/decisions.md)). They no longer drift silently: `scripts/check_test_inventory_counts.mjs` (`npm run check:test-inventory`, in the `workflow-lint` job) re-derives every one of them from the file it names and fails the PR on a disagreement, on a heading that names a file it cannot find, and on a heading that names no file at all. A count written against a PARAMETERISED declaration — `l10n_generated_parity_test.dart`'s `1 + 3 per catalogue`, `catalogues.test.ts`'s one per locale — is the runtime count, not the declaration count, and says so. **The per-round sections below the `Suite totals` divider are historical records of what one round added; their counts are deliberately NOT refreshed** (the note under the `security_guards.test.ts` headings says the same).
+**The per-file counts in the census above the round log were re-measured on 2026-09-05** and are the DECLARATION count each recompute command reports — 49 of the 111 measurable ones were wrong when they were checked, several by a factor of four ([decisions § 1217](../architecture/decisions.md)). They no longer drift silently: `scripts/check_test_inventory_counts.mjs` (`npm run check:test-inventory`, in the `workflow-lint` job) re-derives every one of them from the file it names and fails the PR on a disagreement, on a heading that names a file it cannot find, and on a heading that names no file at all. A count written against a PARAMETERISED declaration — `l10n_generated_parity_test.dart`'s `1 + 3 per catalogue`, `catalogues.test.ts`'s one per locale — is the runtime count, not the declaration count, and says so. **The per-round sections below the `Suite totals` divider are historical records of what one round added; their counts are deliberately NOT refreshed** (the note under the `security_guards.test.ts` headings says the same). That exemption is a closed list, `ROUND_RECORDS` in the guard, naming each record section by its `## ` heading: **any other section below the divider is census and is checked like the rest**, which covers the sections appended at the end of this file from 2026-10-09 on. A new section, wherever it goes, is checked unless it is added to that list, and an entry naming no section fails.
 
 ### `apps/mobile_android/test/run_stats_test.dart` — 52 tests
 
@@ -3132,11 +3132,11 @@ Derives the writers rather than listing them: every `.from(<table>).insert|updat
 
 [decisions § 1936](../architecture/decisions.md). Every read whose contract is "every row" walked with `.range()` — LIMIT/OFFSET — so a row inserted or deleted while the walk was between two pages shifted every later position and was read twice or not at all. Each now walks by keyset cursor through `walkKeyset`.
 
-### `apps/web/src/lib/core/keyset_page.test.ts` — 32 tests at run time
+### `apps/web/src/lib/core/keyset_page.test.ts` — 36 tests
 
 Nine `walkKeyset` cases added (mirrored in `packages/core_models/test/keyset_page_test.dart`), run against a fake PostgREST that evaluates the walk's own filter: every row once in order across pages, for all four direction × null-placement orders; a row deleted mid-walk makes the walk skip nothing while an OFFSET walk over the same deletion loses the third row; a row inserted behind the cursor mid-walk repeats nothing while the OFFSET walk returns the second row twice; a server capping below the page size is not read as exhausted; a short first page costs one confirming read and a full last page one empty read; a page error returns what was read, flagged short (Dart: propagates); a server ignoring the filter stops short instead of looping (Dart: `StateError`); a `start` cursor; a non-positive page size refused.
 
-### `packages/core_models/test/keyset_page_test.dart` — 32 tests at run time
+### `packages/core_models/test/keyset_page_test.dart` — 36 tests
 
 The Dart half of the pair above, same cases, same evaluator.
 
@@ -3148,7 +3148,7 @@ The Dart half of the pair above, same cases, same evaluator.
 
 Two `collectStravaDedupeSet` cases rewritten for the walk: 2,500 runs over three cursor-filtered pages, the first unfiltered; an error page ends the walk without throwing.
 
-### `packages/api_client/test/keyset_walks_source_test.dart` — 14 tests at run time
+### `packages/api_client/test/keyset_walks_source_test.dart` — 5 tests
 
 Replaces `paged_read_test.dart` with `readAllPages`. No `.range()` or `readAllPages` in the client; `_walk` filters after the cursor and sorts by `_orderBy(q, order)`; and each of `fetchRunRowsRaw`, `fetchRouteRowsRaw`, `getRouteReviews`, `fetchEventAttendees`, `fetchCheckpointCrossings`, `fetchExerciseCatalogue`, `fetchOwnedRunIds` and `fetchOwnedRouteIds` walks its named `KeysetKey` order, which must end on a unique column. The three owned-id readers the foreign-row reconcile leans on ([decisions § 1938](../architecture/decisions.md)) — those two and `fetchSavedRouteIds`, which walks `_savedRouteIdOrder` on `route_id` alone — filter by the caller explicitly and never `.limit(` the read.
 
@@ -3172,15 +3172,15 @@ Migration `20271116002390`: derived lines on a straight route, a loop and a rout
 
 Migration `20271222002472` ([decisions § 2472](../architecture/decisions.md)): `private.course_finish_lap_count` on a closed lap raced round(D / G) times (3, and 2 for 2.4 laps), an open route and a route whose last point does not come back to its first (none), three laps drawn (3, with or without a distance), and no count for a single loop, a straight route, no route, no finish line or a lap under 50 m; Arm freezing the lap course's count and none for a routeless course; the CHECK refusing a count under 2; a closed lap with its start line 300 m off (none) and on the finish (5); a closed lap counted around the loop with its own line and an organiser's 10 m and 25 m past the route's end (3 each); and `private.backfill_race_lap_counts` filling an armed copy and leaving a running one and one whose course moved.
 
-### `apps/web/src/lib/races/course_gates.test.ts` — 11 tests
+### `apps/web/src/lib/races/course_gates.test.ts` — 16 tests
 
 The TS reader of `fixtures/course_gates_cases.json`, one test per section plus the section and constant checks: bearing normalisation, the half-width clamp, a line read off a row, bearings, line ends, the arrow tip, a line against a route, the editor's warnings and every row of the Arm preflight table under all three start modes.
 
-### `apps/mobile_android/test/course_gates_test.dart` — 11 tests
+### `apps/mobile_android/test/course_gates_test.dart` — 16 tests
 
 The Dart half of the pair above, same case table.
 
-### `apps/web/src/lib/races/course_gate_layers.test.ts` — 3 tests
+### `apps/web/src/lib/races/course_gate_layers.test.ts` — 7 tests
 
 The GeoJSON the maps draw: a start line is one segment with no arrow; a finish line carries an arrow with a chevron head, ahead of the centre by the 20 m floor; and the bounds cover every line and arrow.
 
@@ -3204,15 +3204,15 @@ The automated net that replaces the hand test "record a run over one course and 
 
 The box timing rule (issue #1446, decisions § 2589) on every catalogue course (Pocahontas, Deep Run, the Virginia Capital Trail): seeded runs from `parks/course_box_timing_sim.ts` with 3 m of drifting GPS error, scored by the matcher the server bundles. Holds a minimum timed rate for stopping 5 m past, 1 m past and 3 m short of the finish (inside the shared box), starting on the line and 0.5 m behind it, a fix every 5 s and 15 s, and a 90 s gap across the finish; no time for stopping halfway, skipping the middle fifth or a third; a 50K at 8.7 h timed within 2 % of line to line less the shared box; and a gap-crossed finish within 15 s of the same run without the gap. Run with `npx tsx --test src/lib/parks/course_box_timing.test.ts` from `apps/web` (about 5 s).
 
-### `apps/web/src/lib/parks/course_run_fixture.test.ts` — 7 tests
+### `apps/web/src/lib/parks/course_run_fixture.test.ts` — 8 tests
 
 The committed fixture and the generated block of `park_course_boards_test.sql` are current; a seed makes the same run every time; clean runs are 1 Hz with 3 to 8 m RMS error; the canopy stretch thins fixes to one every 8 s over checkpoint 2 with more error; every run starts in the lot and ends past the finish; the three-lap and two-pass runs are what they say; each refusal case misses exactly what its name says (the shortcut 60 m or more from checkpoint 2 and inside the length guard, the wrong way through every checkpoint in reverse, stopping 150 m short, the nearby run never within reach of a line).
 
-### `apps/web/src/lib/parks/park_course_runs.test.ts` — 7 tests
+### `apps/web/src/lib/parks/park_course_runs.test.ts` — 12 tests
 
 The TS reader of the fixture: one test per case (a clean run of each course within tolerance of its true elapsed time, the stop and sparse fixes, the shortcut, the wrong way, stopping short, passing nearby, three laps, two 5K passes either way round, one lap of each two-lap course), each scored against all six courses and checked against what the case is for and against the recorded result on every course. Plus: the shortcut is refused by checkpoint 2 alone, the wrong way by the lines alone, one lap of the 10K is a 5K and of the marathon a half, and the three-lap run is timed on lap 3. One `todo`: decisions § 2402's same-line loop rule is GPS-noise dependent (lap 2 is the time in 2 of 60 seeds), pending the owner's call.
 
-### `apps/mobile_android/test/park_course_runs_test.dart` — 3 tests
+### `apps/mobile_android/test/park_course_runs_test.dart` — 8 tests
 
 The Dart half of the table above (`segments` pair): every case to the millisecond of the web result, every course timed by some run, and the shortcut timed once its checkpoints are dropped.
 
