@@ -100,25 +100,48 @@ enum LiveCourseEventKind {
 
   /// Back within [kLiveCourseBackOnCourseM] of the line after [offCourse].
   backOnCourse,
+
+  /// Timing, and the matcher's checkpoint walk passed checkpoint
+  /// [LiveCourseEvent.checkpoint] of [LiveCourseEvent.checkpointCount]
+  /// (#1438). Several passed on one fix say only the last.
+  checkpoint,
 }
 
 class LiveCourseEvent {
   const LiveCourseEvent.started()
       : kind = LiveCourseEventKind.started,
-        timeSeconds = null;
+        timeSeconds = null,
+        checkpoint = null,
+        checkpointCount = null;
   const LiveCourseEvent.finished(double this.timeSeconds)
-      : kind = LiveCourseEventKind.finished;
+      : kind = LiveCourseEventKind.finished,
+        checkpoint = null,
+        checkpointCount = null;
   const LiveCourseEvent.offCourse()
       : kind = LiveCourseEventKind.offCourse,
-        timeSeconds = null;
+        timeSeconds = null,
+        checkpoint = null,
+        checkpointCount = null;
   const LiveCourseEvent.backOnCourse()
       : kind = LiveCourseEventKind.backOnCourse,
+        timeSeconds = null,
+        checkpoint = null,
+        checkpointCount = null;
+  const LiveCourseEvent.checkpoint(int this.checkpoint, int this.checkpointCount)
+      : kind = LiveCourseEventKind.checkpoint,
         timeSeconds = null;
 
   final LiveCourseEventKind kind;
 
   /// The course time, for [LiveCourseEventKind.finished].
   final double? timeSeconds;
+
+  /// The checkpoint passed, counted from 1, for
+  /// [LiveCourseEventKind.checkpoint].
+  final int? checkpoint;
+
+  /// How many checkpoints the course has, with [checkpoint].
+  final int? checkpointCount;
 }
 
 /// Where the runner stands on a course.
@@ -312,28 +335,33 @@ class LiveCourseTracker {
   }
 
   /// Walks the checkpoints over the fixes since the last walk and measures
-  /// the latest one against the course line, while timing.
-  LiveCourseEvent? _follow(double lat, double lng) {
-    if (_phase != LiveCoursePhase.timing) return null;
-    final walk = advanceCheckpointWalk(_fixes, segment.checkpoints,
+  /// the latest one against the course line, while timing. Adds what
+  /// changed to [events].
+  void _follow(double lat, double lng, List<LiveCourseEvent> events) {
+    if (_phase != LiveCoursePhase.timing) return;
+    final checkpoints = segment.checkpoints;
+    final count = checkpoints.length;
+    final before = _checkpointsPassed;
+    final walk = advanceCheckpointWalk(_fixes, checkpoints,
         passed: _checkpointsPassed,
         fromIdx: _walkFrom,
         toIdx: _fixes.length - 1,
         toleranceM: kGlobalSegmentToleranceM);
     _checkpointsPassed = walk.passed;
     _walkFrom = walk.nextIdx;
+    if (walk.passed > before) {
+      events.add(LiveCourseEvent.checkpoint(walk.passed, count));
+    }
     final offset = snapToPolyline((lng: lng, lat: lat), _courseCoords)?.offsetM;
     _offsetM = offset;
-    if (offset == null) return null;
+    if (offset == null) return;
     if (!_offCourse && offset > kLiveCourseOffCourseM) {
       _offCourse = true;
-      return const LiveCourseEvent.offCourse();
-    }
-    if (_offCourse && offset < kLiveCourseBackOnCourseM) {
+      events.add(const LiveCourseEvent.offCourse());
+    } else if (_offCourse && offset < kLiveCourseBackOnCourseM) {
       _offCourse = false;
-      return const LiveCourseEvent.backOnCourse();
+      events.add(const LiveCourseEvent.backOnCourse());
     }
-    return null;
   }
 
   void _offerFix(List<Waypoint> line, int i, List<LiveCourseEvent> events) {
@@ -341,8 +369,7 @@ class LiveCourseTracker {
     final event = _decide(line, i);
     if (event != null) events.add(event);
     if (_fixes.length == before || _phase != LiveCoursePhase.timing) return;
-    final follow = _follow(line[i].lineLat, line[i].lineLng);
-    if (follow != null) events.add(follow);
+    _follow(line[i].lineLat, line[i].lineLng, events);
   }
 
   LiveCourseEvent? _decide(List<Waypoint> line, int i) {

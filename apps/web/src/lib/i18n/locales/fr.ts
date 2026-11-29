@@ -5860,6 +5860,8 @@ export const messages = {
 	"prefs.cue.phaseTransitionsHint": "Un repère au début de chaque phase de votre stratégie d'allure.",
 	"prefs.cue.guidedRun": "Courses guidées",
 	"prefs.cue.guidedRunHint": "Le script du coach d'une course guidée choisie avant le départ.",
+	"prefs.cue.parkCourse": "Parcours de parc",
+	"prefs.cue.parkCourseHint": "Début du chrono, chaque point de contrôle et votre temps d'arrivée sur un parcours de parc.",
 	"prefs.weeklyDistanceGoal": "Objectif de distance hebdomadaire ({unit})",
 	"prefs.weeklyDistanceGoalPlaceholder": "p. ex. {example}",
 	"prefs.weeklyDistanceGoalOutOfRange": "Indiquez un objectif entre {min} et {max} {unit}.",

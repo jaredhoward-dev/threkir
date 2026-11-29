@@ -38204,6 +38204,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Finish the run you\'re recording first, then load this route.'**
   String get exploreMapRunRecording;
+
+  /// Settings row: the per-cue voice toggle for park course timing cues (#1438).
+  ///
+  /// In en, this message translates to:
+  /// **'Park courses'**
+  String get prefsCueParkCourse;
+
+  /// Subtitle under the park course voice cue toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing started, each checkpoint, and your finish time on a park course'**
+  String get prefsCueParkCourseSubtitle;
+
+  /// Info sheet text for the park course voice cue toggle. The green start box and red finish box are the boxes drawn on the course map.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”'**
+  String get prefsCueParkCourseInfo;
+
+  /// Spoken on the recording screen when the runner timing a park course passes a checkpoint, in order. Counted from 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkpoint {number} of {count}'**
+  String runCourseCheckpoint(int number, int count);
 }
 
 class _AppLocalizationsDelegate

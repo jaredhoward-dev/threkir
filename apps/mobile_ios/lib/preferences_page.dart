@@ -55,6 +55,7 @@ enum PreferencesRow {
   cueMarkerTargets(PreferencesPage.recording),
   cuePhaseTransitions(PreferencesPage.recording),
   cueGuidedRun(PreferencesPage.recording),
+  cueParkCourse(PreferencesPage.recording),
   splitPaceMode(PreferencesPage.recording),
   weeklyGoal(PreferencesPage.training),
   dateOfBirth(PreferencesPage.training),

@@ -57,6 +57,7 @@
 			hint: 'prefs.cue.phaseTransitionsHint',
 		},
 		guided_run: { label: 'prefs.cue.guidedRun', hint: 'prefs.cue.guidedRunHint' },
+		park_course: { label: 'prefs.cue.parkCourse', hint: 'prefs.cue.parkCourseHint' },
 	};
 
 	const prefs = createPrefsPage(async ({ settings, preferredUnit: unit }) => {

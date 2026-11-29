@@ -5855,6 +5855,8 @@ export const messages = {
 	"prefs.cue.phaseTransitionsHint": "レース戦略の各フェーズが始まるときのアナウンス。",
 	"prefs.cue.guidedRun": "ガイド付きラン",
 	"prefs.cue.guidedRunHint": "開始前に選んだガイド付きランのコーチ音声スクリプト。",
+	"prefs.cue.parkCourse": "公園コース",
+	"prefs.cue.parkCourseHint": "公園コースでの計測開始、各チェックポイント、ゴールタイム。",
 	"prefs.weeklyDistanceGoal": "週間距離の目標（{unit}）",
 	"prefs.weeklyDistanceGoalPlaceholder": "例: {example}",
 	"prefs.weeklyDistanceGoalOutOfRange": "目標は{min}〜{max}{unit}の範囲で入力してください。",

@@ -6531,5 +6531,9 @@
   "exploreMapDetails": "Détails",
   "exploreMapRunThisRoute": "Courir cet itinéraire",
   "exploreMapRunFailed": "Impossible de charger cet itinéraire. Vérifiez votre connexion et réessayez.",
-  "exploreMapRunRecording": "Terminez d'abord la course en cours d'enregistrement, puis chargez cet itinéraire."
+  "exploreMapRunRecording": "Terminez d'abord la course en cours d'enregistrement, puis chargez cet itinéraire.",
+  "prefsCueParkCourse": "Parcours de parc",
+  "prefsCueParkCourseSubtitle": "Début du chrono, chaque point de contrôle et votre temps d'arrivée sur un parcours de parc",
+  "prefsCueParkCourseInfo": "Parle pendant que vous courez un parcours de parc : quand votre temps démarre en quittant la zone de départ verte, à chaque point de contrôle, et votre temps de parcours en entrant dans la zone d'arrivée rouge. Exemple : « Point de contrôle 2 sur 6. »",
+  "runCourseCheckpoint": "Point de contrôle {number} sur {count}"
 }

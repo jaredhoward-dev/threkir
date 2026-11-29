@@ -6531,5 +6531,9 @@
   "exploreMapDetails": "詳細",
   "exploreMapRunThisRoute": "このルートを走る",
   "exploreMapRunFailed": "このルートを読み込めませんでした。接続を確認して、もう一度お試しください。",
-  "exploreMapRunRecording": "記録中のランを終了してから、このルートを読み込んでください。"
+  "exploreMapRunRecording": "記録中のランを終了してから、このルートを読み込んでください。",
+  "prefsCueParkCourse": "公園コース",
+  "prefsCueParkCourseSubtitle": "公園コースでの計測開始、各チェックポイント、ゴールタイム",
+  "prefsCueParkCourseInfo": "公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」",
+  "runCourseCheckpoint": "チェックポイント {number}/{count}"
 }
