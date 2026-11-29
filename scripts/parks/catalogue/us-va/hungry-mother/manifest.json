@@ -1,0 +1,528 @@
+{
+  "park": {
+    "slug": "hungry-mother",
+    "name": "Hungry Mother State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/hungry-mother",
+    "osm_boundary": "relation/14480277"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-29",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "hungry-mother-5k",
+      "name": "Hungry Mother State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4356.4,
+      "lead_in_m": 324.1,
+      "start_line_from_lead_in_start_m": 2.3,
+      "start_finish": {
+        "lat": 36.872069,
+        "lng": -81.512614
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/181975699,way/439405002,way/564504769,way/1098420703,way/1098420704",
+      "source_checked_at": "2026-11-29",
+      "geojson": "hungry-mother-5k.geojson",
+      "elevation_m": 158,
+      "checkpoints": [
+        {
+          "lat": 36.878132,
+          "lng": -81.509665
+        },
+        {
+          "lat": 36.876572,
+          "lng": -81.515141
+        },
+        {
+          "lat": 36.872847,
+          "lng": -81.520085
+        }
+      ],
+      "waypoint_count": 266,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot under 800 m from the start and walk onto the Lake Trail Loop; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lake Trail Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 107
+          },
+          {
+            "kind": "climb",
+            "gain_m": 112,
+            "length_m": 1490,
+            "at_m": 156
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Lakeview Lane",
+            "at_m": 159
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "C.C.C. Trail",
+            "at_m": 322
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "CCC Trail",
+            "at_m": 2063
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 180,
+            "at_m": 2155
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lake Trail Loop",
+            "at_m": 3399
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Lakeview Lane",
+            "at_m": 4841
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4870
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "hungry-mother-10k",
+      "name": "Hungry Mother State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 8126.8,
+      "lead_in_m": 939.2,
+      "start_line_from_lead_in_start_m": 2.6,
+      "start_finish": {
+        "lat": 36.88647,
+        "lng": -81.521859
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/181975699,way/439405000,way/564504606,way/564504769,way/1449477140",
+      "source_checked_at": "2026-11-29",
+      "geojson": "hungry-mother-10k.geojson",
+      "elevation_m": 298,
+      "checkpoints": [
+        {
+          "lat": 36.878569,
+          "lng": -81.521405
+        },
+        {
+          "lat": 36.874402,
+          "lng": -81.518403
+        },
+        {
+          "lat": 36.877484,
+          "lng": -81.510749
+        },
+        {
+          "lat": 36.881379,
+          "lng": -81.511128
+        },
+        {
+          "lat": 36.884781,
+          "lng": -81.519701
+        }
+      ],
+      "waypoint_count": 520,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot under 800 m from the start and walk onto the Lake Trail Loop; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lake Trail Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "C.C.C. Trail",
+            "at_m": 4567
+          },
+          {
+            "kind": "climb",
+            "gain_m": 107,
+            "length_m": 1330,
+            "at_m": 4567
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "climb",
+            "gain_m": 118,
+            "length_m": 1400,
+            "at_m": 6052
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Molly's Knob Trail",
+            "at_m": 6308
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8333,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ridge Trail",
+            "at_m": 8754
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 8754
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lake Trail Loop",
+            "at_m": 9063
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 9063
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "hungry-mother-half",
+      "name": "Hungry Mother State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6443.3,
+      "lead_in_m": 896.9,
+      "start_line_from_lead_in_start_m": 13.1,
+      "start_finish": {
+        "lat": 36.872728,
+        "lng": -81.514249
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/181975699,way/439405000,way/439405002,way/564504606,way/1449477140",
+      "source_checked_at": "2026-11-29",
+      "geojson": "hungry-mother-half.geojson",
+      "elevation_m": 722,
+      "checkpoints": [
+        {
+          "lat": 36.879323,
+          "lng": -81.514354
+        },
+        {
+          "lat": 36.884842,
+          "lng": -81.519423
+        },
+        {
+          "lat": 36.876522,
+          "lng": -81.519538
+        },
+        {
+          "lat": 36.87844,
+          "lng": -81.514979
+        },
+        {
+          "lat": 36.88474,
+          "lng": -81.518282
+        },
+        {
+          "lat": 36.875908,
+          "lng": -81.520365
+        },
+        {
+          "lat": 36.877445,
+          "lng": -81.515172
+        },
+        {
+          "lat": 36.884426,
+          "lng": -81.517126
+        },
+        {
+          "lat": 36.876314,
+          "lng": -81.521214
+        }
+      ],
+      "waypoint_count": 1086,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot under 800 m from the start and walk onto the Lake Trail Loop; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lake Trail Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 86,
+            "length_m": 1390,
+            "at_m": 37
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "CCC Trail",
+            "at_m": 884
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 430,
+            "at_m": 1521
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 124,
+            "length_m": 1240,
+            "at_m": 2128
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Molly's Knob Trail",
+            "at_m": 2220
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ridge Trail",
+            "at_m": 4666
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4666
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lake Trail Loop",
+            "at_m": 4975
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4975
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 620,
+            "at_m": 7247
+          },
+          {
+            "kind": "lap",
+            "at_m": 7327,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "CCC Trail",
+            "at_m": 7327
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13770,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "CCC Trail",
+            "at_m": 13770
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
