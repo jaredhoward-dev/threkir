@@ -1327,3 +1327,143 @@ double? _msAtDistance(
   return null;
 }
 
+
+// ─────────────────────────── the physics check ───────────────────────────
+
+/// The men's world bests the on-foot check is anchored to, as
+/// `(distanceM, seconds)` (issue #1455). Mirrors `EFFORT_WORLD_BESTS` in
+/// `apps/web/src/lib/segments/segments.ts`, which says where they come from.
+const List<(double, double)> kEffortWorldBests = [
+  (5000, 755),
+  (10000, 1571),
+  (21097.5, 3450),
+  (42195, 7170),
+];
+
+/// Mirrors `EFFORT_WORLD_BEST_MARGIN`: 5 % on speed past the world best.
+const double kEffortWorldBestMargin = 0.05;
+
+/// Mirrors `EFFORT_WORLD_BEST_MIN_DISTANCE_M`.
+const double kEffortWorldBestMinDistanceM = 1500;
+
+/// Mirrors `EFFORT_SPRINT_CEILING_FOOT_MPS` / `_CYCLE_MPS` and
+/// `EFFORT_SUSTAINED_WINDOW_S`.
+const double kEffortSprintCeilingFootMps = 11;
+const double kEffortSprintCeilingCycleMps = 25;
+const double kEffortSustainedWindowS = 30;
+
+/// Mirrors `EFFORT_TELEPORT_MIN_JUMP_M` and `EFFORT_TELEPORT_MPS`.
+const double kEffortTeleportMinJumpM = 100;
+const double kEffortTeleportMps = 50;
+
+/// Why the physics check refused an effort. [wire] is the web's string.
+enum EffortPhysicsRefusal {
+  teleport('teleport'),
+  overSprintCeiling('over_sprint_ceiling'),
+  beatsWorldBest('beats_world_best');
+
+  const EffortPhysicsRefusal(this.wire);
+  final String wire;
+}
+
+/// The world-best time for [distanceM] on foot, or null below
+/// [kEffortWorldBestMinDistanceM]. Mirrors `effortWorldBestSeconds`.
+double? effortWorldBestSeconds(double distanceM) {
+  if (!distanceM.isFinite || !(distanceM >= kEffortWorldBestMinDistanceM)) {
+    return null;
+  }
+  const table = kEffortWorldBests;
+  var i = 0;
+  while (i < table.length - 2 && distanceM > table[i + 1].$1) {
+    i++;
+  }
+  final (d1, t1) = table[i];
+  final (d2, t2) = table[i + 1];
+  final k = math.log(t2 / t1) / math.log(d2 / d1);
+  return t1 * math.pow(distanceM / d1, k);
+}
+
+class _PhysicsFix {
+  final double lat;
+  final double lng;
+  final double tMs;
+  const _PhysicsFix(this.lat, this.lng, this.tMs);
+}
+
+/// Whether a catalogue effort the matcher timed is physically possible, and
+/// if not, why (issue #1455). Mirrors `globalSegmentEffortPhysicsRefusal` in
+/// `apps/web/src/lib/segments/segments.ts`, which documents the rule; both
+/// read fixtures/segment_effort_physics_cases.json.
+EffortPhysicsRefusal? globalSegmentEffortPhysicsRefusal(
+  List<Waypoint> track,
+  EffortResult effort,
+  double? segmentDistanceM,
+  String? activityType,
+) {
+  final cycle = activityType == 'cycle';
+  final startMs = effort.startedAt.millisecondsSinceEpoch.toDouble();
+  final endMs = startMs + effort.timeSeconds * 1000;
+
+  final fixes = <_PhysicsFix>[];
+  for (final p in trackLine(track)) {
+    final ts = p.timestamp;
+    if (ts == null) continue;
+    final lat = p.lineLat;
+    final lng = p.lineLng;
+    if (lat.isFinite && lng.isFinite) {
+      fixes.add(_PhysicsFix(lat, lng, ts.millisecondsSinceEpoch.toDouble()));
+    }
+  }
+  if (endMs.isFinite) {
+    var lo = 0;
+    while (lo + 1 < fixes.length && fixes[lo + 1].tMs <= startMs) {
+      lo++;
+    }
+    var hi = lo;
+    while (hi + 1 < fixes.length && fixes[hi].tMs < endMs) {
+      hi++;
+    }
+
+    for (var i = lo; i < hi; i++) {
+      final a = fixes[i];
+      final b = fixes[i + 1];
+      final d = haversineMetres(a.lat, a.lng, b.lat, b.lng);
+      final dtS = (b.tMs - a.tMs) / 1000;
+      if (d >= kEffortTeleportMinJumpM &&
+          (dtS <= 0 || d / dtS > kEffortTeleportMps)) {
+        return EffortPhysicsRefusal.teleport;
+      }
+    }
+
+    final ceiling = cycle
+        ? kEffortSprintCeilingCycleMps
+        : kEffortSprintCeilingFootMps;
+    var j = lo;
+    for (var i = lo; i < hi; i++) {
+      if (j < i) j = i;
+      while (j < hi &&
+          fixes[j].tMs - fixes[i].tMs < kEffortSustainedWindowS * 1000) {
+        j++;
+      }
+      final dtS = (fixes[j].tMs - fixes[i].tMs) / 1000;
+      if (dtS < kEffortSustainedWindowS) break;
+      final d = haversineMetres(
+        fixes[i].lat,
+        fixes[i].lng,
+        fixes[j].lat,
+        fixes[j].lng,
+      );
+      if (d / dtS > ceiling) return EffortPhysicsRefusal.overSprintCeiling;
+    }
+  }
+
+  if (!cycle && segmentDistanceM != null && effort.timeSeconds > 0) {
+    final best = effortWorldBestSeconds(segmentDistanceM);
+    if (best != null &&
+        segmentDistanceM / effort.timeSeconds >
+            (segmentDistanceM / best) * (1 + kEffortWorldBestMargin)) {
+      return EffortPhysicsRefusal.beatsWorldBest;
+    }
+  }
+  return null;
+}
