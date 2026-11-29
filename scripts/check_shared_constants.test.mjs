@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+	BOARD_READERS,
 	MOBILE_COLUMN_LIMITS,
 	RATE_LIMIT_DOC,
 	REGISTRY,
@@ -603,6 +604,51 @@ test('a run-source filter that missed a widening is caught in the real entry sha
 	assert.match(errors[0], /runs_source_check/);
 	assert.match(errors[0], /personal_records\(\) in 20260710_001_hardening\.sql/);
 	assert.match(errors[0], /missing there: watch, parkrun/);
+});
+
+// ── On-foot board activities (issue #1455, decisions § 2617) ──────────────
+
+/** @param {Record<string, string>} [extra] */
+function onFootFixture(extra = {}) {
+	/** @type {Record<string, string>} */
+	const files = {
+		'20261207_001_check.sql':
+			"alter table runs add constraint runs_activity_type_check check (activity_type in ('run','walk','hike','cycle','stroller'));",
+		'20280108051455_rule.sql':
+			"create or replace function private.is_on_foot_activity(p text) returns boolean language sql as $$ select coalesce(p, 'run') in ('run','walk','hike','stroller'); $$;",
+	};
+	BOARD_READERS.forEach((name, i) => {
+		files[`20280108051456_reader_${i}.sql`] =
+			`create or replace function ${name}() returns int language sql as $$ select 1 from global_segment_efforts e where private.run_counts_on_boards(e.run_id); $$;`;
+	});
+	return migrationsFixture({ ...files, ...extra });
+}
+
+const onFootEntry = () => /** @type {any} */ (REGISTRY.find((e) => e.name === 'on-foot board activities'));
+
+test('on-foot entry: every board reader calling the rule agrees (positive control)', () => {
+	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(onFootFixture()) });
+	assert.deepEqual(errors, []);
+});
+
+test('on-foot entry: a board reader recreated without the rule is caught by name', () => {
+	const dir = onFootFixture({
+		'20280109000001_rewrite.sql':
+			'create or replace function challenge_leaderboard() returns int language sql as $$ select 1 from global_segment_efforts e; $$;',
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /challenge_leaderboard\(\) in 20280109000001_rewrite\.sql/);
+});
+
+test('on-foot entry: an activity type nobody classified is caught', () => {
+	const dir = onFootFixture({
+		'20280109000002_widen.sql':
+			"alter table runs add constraint runs_activity_type_check check (activity_type in ('run','walk','hike','cycle','stroller','ski'));",
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /runs_activity_type_check/);
 });
 
 // ── Column bounds: a client input against the column's own CHECK ───────────

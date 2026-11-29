@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(14);
+select plan(17);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -172,17 +172,58 @@ select is(
   'achievement_tiers_met: the run earns the park_courses bronze'
 );
 
+-- ── A park_courses challenge with no activity type ──
+-- One course in the window is the goal. R (run) and C (ride) both join.
+insert into challenges (id, creator_id, title, metric, scope, goal_value, starts_at, ends_at, is_public)
+values ('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0001',
+        'Any park course', 'park_courses', 'individual', 1,
+        '2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z', true);
+insert into challenge_participants (challenge_id, user_id)
+values ('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0001'),
+       ('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0003');
+
+select recompute_challenge_completion('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0001');
+select recompute_challenge_completion('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0003');
+
+-- 13. The challenge board counts the run's course and not the ride's.
+select results_eq(
+  $$ select user_id::text, value::int
+     from challenge_leaderboard('f3f3f3f3-0000-0000-0000-0000000000e1', false)
+     order by user_id $$,
+  $$ values ('00000000-0000-0000-0000-0000000f0001', 1),
+            ('00000000-0000-0000-0000-0000000f0003', 0) $$,
+  'challenge_leaderboard: a ride completes no park course on a challenge with no activity type'
+);
+
+-- 14. The run earns the challenge badge.
+select is(
+  (select count(*)::int from challenge_badges
+    where challenge_id = 'f3f3f3f3-0000-0000-0000-0000000000e1'
+      and user_id = '00000000-0000-0000-0000-0000000f0001'),
+  1,
+  'recompute_challenge_completion: the run earns the challenge badge'
+);
+
+-- 15. The ride does not.
+select is(
+  (select count(*)::int from challenge_badges
+    where challenge_id = 'f3f3f3f3-0000-0000-0000-0000000000e1'
+      and user_id = '00000000-0000-0000-0000-0000000f0003'),
+  0,
+  'recompute_challenge_completion: a ride earns no park_courses challenge badge'
+);
+
 -- ── Month-close notice ──
 update private.feature_flags set enabled = true where name = 'park_course_month_notices';
 
--- 13. October closes: the runner and the hiker are told, the cyclist is not.
+-- 16. October closes: the runner and the hiker are told, the cyclist is not.
 select is(
   public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z'),
   2,
   'month-close notices: two, for the run and the hike'
 );
 
--- 14. None for the ride.
+-- 17. None for the ride.
 select is(
   (select count(*)::int from notifications
     where user_id = '00000000-0000-0000-0000-0000000f0003'
