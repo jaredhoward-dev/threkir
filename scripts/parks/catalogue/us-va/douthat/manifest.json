@@ -1,0 +1,959 @@
+{
+  "park": {
+    "slug": "douthat",
+    "name": "Douthat State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/douthat",
+    "osm_boundary": "relation/10175521"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-29",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "douthat-5k",
+      "name": "Douthat State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4978.1,
+      "lead_in_m": 94.5,
+      "start_line_from_lead_in_start_m": 83.5,
+      "start_finish": {
+        "lat": 37.907353,
+        "lng": -79.801324
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/389905227,way/389905228,way/442749216,way/442749217,way/442749222,way/442749223,way/1441982616,way/1441982617,way/1441982618,way/1441982619,way/1441982622,way/1441982623,way/1441982624",
+      "source_checked_at": "2026-11-29",
+      "geojson": "douthat-5k.geojson",
+      "elevation_m": 206,
+      "checkpoints": [
+        {
+          "lat": 37.916216,
+          "lng": -79.800483
+        },
+        {
+          "lat": 37.916198,
+          "lng": -79.810752
+        },
+        {
+          "lat": 37.910678,
+          "lng": -79.813221
+        }
+      ],
+      "start_gate": {
+        "lat": 37.907353,
+        "lng": -79.801324,
+        "bearing_deg": 330.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.907353,
+        "lng": -79.801324,
+        "bearing_deg": 150.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 221,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot under 800 m from the start and walk onto the Heron Run Trail; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Heron Run Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Backway Hollow Trail",
+            "at_m": 322
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Salt Stump Trail",
+            "at_m": 1206
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1419
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2028
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pine Tree Trail",
+            "at_m": 2766
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Middle Hollow Trail",
+            "at_m": 3717
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3717
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4347
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Heron Run Trail",
+            "at_m": 4989
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "douthat-10k",
+      "name": "Douthat State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9912.9,
+      "lead_in_m": 94.5,
+      "start_line_from_lead_in_start_m": 50.9,
+      "start_finish": {
+        "lat": 37.90713,
+        "lng": -79.801171
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/389905227,way/389905228,way/442749214,way/442749217,way/442749218,way/442749219,way/442749221,way/442749222,way/442749223,way/1086817103,way/1105302611,way/1105302612,way/1105302613,way/1441982613,way/1441982616,way/1441982617,way/1441982618,way/1441982619,way/1441982622,way/1441982623,way/1441982624,way/1457592815,way/1457592816",
+      "source_checked_at": "2026-11-29",
+      "geojson": "douthat-10k.geojson",
+      "elevation_m": 387,
+      "checkpoints": [
+        {
+          "lat": 37.916374,
+          "lng": -79.811042
+        },
+        {
+          "lat": 37.903983,
+          "lng": -79.819645
+        },
+        {
+          "lat": 37.910988,
+          "lng": -79.806637
+        }
+      ],
+      "start_gate": {
+        "lat": 37.90713,
+        "lng": -79.801171,
+        "bearing_deg": 303.5,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.90713,
+        "lng": -79.801171,
+        "bearing_deg": 123.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 485,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot under 800 m from the start and walk onto the Heron Run Trail; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Heron Run Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 45
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Backway Hollow Trail",
+            "at_m": 354
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Salt Stump Trail",
+            "at_m": 1238
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1451
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2061
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pine Tree Trail",
+            "at_m": 2799
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 140,
+            "at_m": 3749
+          },
+          {
+            "kind": "climb",
+            "gain_m": 57,
+            "length_m": 520,
+            "at_m": 4056
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Blue Suck Falls Trail",
+            "at_m": 4574
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4885
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5944
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Huff's Trail",
+            "at_m": 6343
+          },
+          {
+            "kind": "climb",
+            "gain_m": 50,
+            "length_m": 660,
+            "at_m": 6349
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Middle Hollow Trail",
+            "at_m": 7253
+          },
+          {
+            "kind": "climb",
+            "gain_m": 49,
+            "length_m": 650,
+            "at_m": 7253
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Laurel View Trail",
+            "at_m": 7381
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Huff's Trail",
+            "at_m": 8888
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 300,
+            "at_m": 9017
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Middle Hollow Trail",
+            "at_m": 9443
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Heron Run Trail",
+            "at_m": 9956
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9976
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "douthat-half",
+      "name": "Douthat State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 20823,
+      "lead_in_m": 141.9,
+      "start_line_from_lead_in_start_m": 4.7,
+      "start_finish": {
+        "lat": 37.911081,
+        "lng": -79.8007
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/161827126,way/389905227,way/398729147,way/442749214,way/442749216,way/442749217,way/442749218,way/442749219,way/442749220,way/442749221,way/442749222,way/442749223,way/1105302611,way/1105302612,way/1292898212,way/1292898213,way/1292898214,way/1292898218,way/1292898220,way/1441982616,way/1441982617,way/1441982619,way/1441982622,way/1441982623,way/1463681951",
+      "source_checked_at": "2026-11-29",
+      "geojson": "douthat-half.geojson",
+      "elevation_m": 802,
+      "checkpoints": [
+        {
+          "lat": 37.913903,
+          "lng": -79.818153
+        },
+        {
+          "lat": 37.893743,
+          "lng": -79.834138
+        },
+        {
+          "lat": 37.895793,
+          "lng": -79.817113
+        }
+      ],
+      "waypoint_count": 897,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot about 700 m from the start and walk onto Huff's Trail; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Huff's Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 300,
+            "at_m": 267
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Middle Hollow Trail",
+            "at_m": 692
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Heron Run Trail",
+            "at_m": 1206
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1207
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 1150,
+            "at_m": 1247
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Backway Hollow Trail",
+            "at_m": 1517
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Salt Stump Trail",
+            "at_m": 2842
+          },
+          {
+            "kind": "climb",
+            "gain_m": 485,
+            "length_m": 5270,
+            "at_m": 2842
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3307
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3917
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5274,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Middle Mountain Trail",
+            "at_m": 6523
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 6523
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7106
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 300,
+            "at_m": 8398
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Stony Run Trail",
+            "at_m": 9376
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 74,
+            "length_m": 1740,
+            "at_m": 14805
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Locust Gap Trail",
+            "at_m": 14841
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15823,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 68,
+            "length_m": 650,
+            "at_m": 17075
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Blue Suck Falls Trail",
+            "at_m": 17152
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17681
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 220,
+            "at_m": 17779
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pine Tree Trail",
+            "at_m": 17997
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 160,
+            "at_m": 18521
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Middle Hollow Trail",
+            "at_m": 18823
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 18823
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Laurel View Trail",
+            "at_m": 19454
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 19454
+          },
+          {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 520,
+            "at_m": 19454
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Huff's Trail",
+            "at_m": 20960
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "douthat-marathon",
+      "name": "Douthat State Park, marathon",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 2,
+      "lap_m": 21000.5,
+      "lead_in_m": 305.5,
+      "start_line_from_lead_in_start_m": 208.4,
+      "start_finish": {
+        "lat": 37.910566,
+        "lng": -79.800246
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/161827126,way/389905227,way/398729147,way/442749214,way/442749216,way/442749217,way/442749218,way/442749220,way/442749221,way/442749222,way/442749223,way/1105302611,way/1105302612,way/1292898212,way/1292898213,way/1292898214,way/1292898218,way/1292898220,way/1441982613,way/1441982616,way/1441982617,way/1441982619,way/1441982622,way/1441982623,way/1463681951",
+      "source_checked_at": "2026-11-29",
+      "geojson": "douthat-marathon.geojson",
+      "elevation_m": 1632,
+      "checkpoints": [
+        {
+          "lat": 37.910567,
+          "lng": -79.828687
+        },
+        {
+          "lat": 37.886967,
+          "lng": -79.829059
+        },
+        {
+          "lat": 37.908329,
+          "lng": -79.809496
+        },
+        {
+          "lat": 37.91561,
+          "lng": -79.814466
+        },
+        {
+          "lat": 37.893139,
+          "lng": -79.83346
+        },
+        {
+          "lat": 37.900348,
+          "lng": -79.815978
+        }
+      ],
+      "start_gate": {
+        "lat": 37.910566,
+        "lng": -79.800246,
+        "bearing_deg": 131,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.910566,
+        "lng": -79.800246,
+        "bearing_deg": 311,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1774,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot about 600 m from the start and walk onto Huff's Trail; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Huff's Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Backway Hollow Trail",
+            "at_m": 97
+          },
+          {
+            "kind": "climb",
+            "gain_m": 41,
+            "length_m": 580,
+            "at_m": 97
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Salt Stump Trail",
+            "at_m": 1117
+          },
+          {
+            "kind": "climb",
+            "gain_m": 485,
+            "length_m": 5270,
+            "at_m": 1117
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1583
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2192
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Middle Mountain Trail",
+            "at_m": 4798
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4798
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 5381
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 300,
+            "at_m": 6673
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Stony Run Trail",
+            "at_m": 7651
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 74,
+            "length_m": 1740,
+            "at_m": 13080
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Locust Gap Trail",
+            "at_m": 13116
+          },
+          {
+            "kind": "climb",
+            "gain_m": 68,
+            "length_m": 650,
+            "at_m": 15350
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Blue Suck Falls Trail",
+            "at_m": 15427
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15956
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 220,
+            "at_m": 16055
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pine Tree Trail",
+            "at_m": 16273
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 160,
+            "at_m": 16796
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Middle Hollow Trail",
+            "at_m": 17098
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 17098
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Laurel View Trail",
+            "at_m": 17729
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 17729
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 330,
+            "at_m": 17742
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Blue Suck Falls Trail",
+            "at_m": 18708
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Huff's Trail",
+            "at_m": 19058
+          },
+          {
+            "kind": "climb",
+            "gain_m": 50,
+            "length_m": 660,
+            "at_m": 19064
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Middle Hollow Trail",
+            "at_m": 19968
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Heron Run Trail",
+            "at_m": 20481
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20483
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 1150,
+            "at_m": 20523
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Backway Hollow Trail",
+            "at_m": 20792
+          },
+          {
+            "kind": "lap",
+            "at_m": 21098,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 24111,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 30139,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 36167,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 48,
+            "length_m": 880,
+            "at_m": 41523
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Huff's Trail",
+            "at_m": 42098
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
