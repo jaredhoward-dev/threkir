@@ -121,3 +121,21 @@ Deno.test('the user-initiated Disconnect and the deauthorization share one teard
 		'strava-import must not hand-roll the vault teardown beside the shared helper',
 	);
 });
+
+Deno.test('the event owner is resolved for zero, one or many live links, never with .single()', () => {
+	// Two accounts linked to one athlete made `.single()` error, and every
+	// activity event for that athlete was dropped for both (decisions § 2622).
+	const lookup = SRC.indexOf('resolveStravaAthleteOwner(supabase, String(ownerId))');
+	assert(lookup !== -1, 'the owner lookup must go through resolveStravaAthleteOwner');
+	const ingest = SRC.indexOf('ingestActivity(supabase, userId');
+	assert(lookup < ingest, 'the owner is resolved before the ingest');
+	assert(!SRC.includes('.single()'), 'no lookup in the webhook may error on two rows');
+	const region = SRC.slice(lookup, SRC.indexOf('isAlreadyImported(', lookup));
+	for (const status of ["'lookup_failed'", "'none'", "'many'"]) {
+		assert(region.includes(`owner.status === ${status}`), `the ${status} case must be handled`);
+	}
+	const failed = region.slice(region.indexOf("'lookup_failed'"), region.indexOf("'none'"));
+	assert(failed.includes(".from('webhook_events')") && failed.includes('.delete()'),
+		'a failed lookup must roll back the dedupe row so the retry is not skipped');
+	assert(failed.includes('status: 500'), 'a failed lookup asks Strava to retry');
+});

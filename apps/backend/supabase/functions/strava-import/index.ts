@@ -5,11 +5,22 @@ import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import { type StravaTokens, refreshStravaToken } from '../_shared/strava.ts';
-import { disconnectStravaLocally } from '../_shared/strava_disconnect.ts';
+import {
+	deauthorizeStravaToken,
+	disconnectStravaLocally,
+	liveStravaAthleteHolders,
+} from '../_shared/strava_disconnect.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { isExactRedirectAllowed, parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
 import { backfill } from './backfill.ts';
 import { connectRefusal } from './connect_errors.ts';
+import {
+	connectLinkDecision,
+	deauthorizePreviousGrant,
+	mayDeauthorizePreviousGrant,
+	mayDeauthorizeRefusedGrant,
+	type PreviousGrant,
+} from './connect_link.ts';
 
 // `strava-import` handles two modes, selected by the `action` field:
 //
@@ -212,18 +223,7 @@ async function handleDisconnect(
 	// their end. Best-effort: a 401 here is fine (the token aged out
 	// before we got around to disconnecting); a 5xx outage just
 	// means Strava's side stays live a bit longer.
-	let stravaDeauthOutcome: 'ok' | 'skipped' | 'failed' = 'skipped';
-	if (accessToken) {
-		try {
-			const r = await fetch('https://www.strava.com/oauth/deauthorize', {
-				method: 'POST',
-				headers: { Authorization: `Bearer ${accessToken}` },
-			});
-			stravaDeauthOutcome = r.ok ? 'ok' : 'failed';
-		} catch (_) {
-			stravaDeauthOutcome = 'failed';
-		}
-	}
+	const stravaDeauthOutcome = await deauthorizeStravaToken(accessToken);
 
 	const result = await disconnectStravaLocally(supabase, userId, 'user_initiated');
 	if (result !== 'ok') {
@@ -315,10 +315,40 @@ async function handleConnect(
 	// silently 401 every page and the user would see "connected,
 	// 0 imports" instead of a useful "missing permission, please
 	// reconnect" prompt. A code, not a sentence: the clients word it.
+	//
+	// Who else holds this athlete is read first, with the secret key because
+	// it crosses users (RLS shows the caller only their own row). A Strava
+	// deauthorize revokes the athlete's whole grant to this app, so the
+	// just-issued grant is revoked on a missing-scope refusal only when no
+	// live integration holds the athlete, and never on an already-linked one:
+	// there it would cut the other account off (decisions § 2622).
+	const athleteId = String(tokens.athlete.id);
+	const admin = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey());
+	const holders = await liveStravaAthleteHolders(admin, athleteId);
 	const grantedScopes = (tokens.scope ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 	if (!grantedScopes.includes('activity:read_all')) {
+		if (mayDeauthorizeRefusedGrant(holders)) {
+			const outcome = await deauthorizeStravaToken(tokens.access_token);
+			if (outcome !== 'ok') console.warn('strava-import: refused grant not revoked', { outcome });
+		}
 		return connectRefusal('missing_scope', 400);
 	}
+	switch (connectLinkDecision(userId, holders)) {
+		case 'already_linked':
+			return connectRefusal('strava_already_linked', 409);
+		case 'lookup_failed':
+			return connectRefusal('store_integration_failed', 500);
+		case 'proceed':
+			break;
+	}
+
+	// The grant this connect replaces, read before Vault is overwritten and
+	// revoked once the new one is stored. Best effort throughout: nothing here
+	// can fail the reconnect.
+	const previous = await readPreviousGrant(supabase, userId);
+	const previousHolders = previous && previous.externalId !== athleteId
+		? await liveStravaAthleteHolders(admin, previous.externalId)
+		: { status: 'ok' as const, userIds: [] };
 
 	// Upsert non-secret fields (external_id, scope) directly; the
 	// access / refresh tokens go to Vault via set_integration_tokens.
@@ -332,13 +362,18 @@ async function handleConnect(
 		{
 			user_id: userId,
 			provider: 'strava',
-			external_id: String(tokens.athlete.id),
+			external_id: athleteId,
 			scope: tokens.scope ?? '',
 			sync_cursor: null,
+			disconnected_at: null,
+			disconnected_reason: null,
 		},
 		{ onConflict: 'user_id,provider' },
 	);
 	if (upsertErr) {
+		// integrations_live_external_id_uniq: another connect of the same
+		// athlete committed between the holder lookup and this write.
+		if (upsertErr.code === '23505') return connectRefusal('strava_already_linked', 409);
 		console.error('strava-import: integrations upsert failed:', upsertErr?.message ?? String(upsertErr));
 		return connectRefusal('store_integration_failed', 500);
 	}
@@ -365,12 +400,53 @@ async function handleConnect(
 		return connectRefusal('store_tokens_failed', 500);
 	}
 
+	if (mayDeauthorizePreviousGrant(userId, previous, athleteId, previousHolders)) {
+		try {
+			const outcome = await deauthorizePreviousGrant(previous!, {
+				id: Deno.env.get('STRAVA_CLIENT_ID'),
+				secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
+			});
+			if (outcome !== 'ok') console.warn('strava-import: previous grant not revoked', { outcome });
+		} catch (err) {
+			console.warn('strava-import: previous grant revoke threw', {
+				error: err instanceof Error ? err.name : 'unknown',
+			});
+		}
+	}
+
 	// First-time connects always trigger a backfill so the user sees data
 	// immediately. 90 days is a sensible default — Strava's athlete list
 	// goes much further back but that's rarely what someone wants on day
 	// one.
 	const result = await backfill(supabase, userId, tokens.access_token, 90);
-	return Response.json({ ...result, athlete_id: String(tokens.athlete.id) });
+	return Response.json({ ...result, athlete_id: athleteId });
+}
+
+/// The caller's live Strava link and its stored tokens, or null. Any read
+/// failure is null: the previous grant then simply is not revoked.
+async function readPreviousGrant(supabase: DbClient, userId: string): Promise<PreviousGrant | null> {
+	try {
+		const { data: row } = await supabase
+			.from('integrations')
+			.select('external_id, disconnected_at')
+			.eq('user_id', userId)
+			.eq('provider', 'strava')
+			.maybeSingle();
+		if (!row?.external_id || row.disconnected_at !== null) return null;
+		const { data: tokenRows } = await supabase.rpc('get_integration_tokens', {
+			p_user_id: userId,
+			p_provider: 'strava',
+		});
+		const t = tokenRows?.[0];
+		return {
+			externalId: row.external_id,
+			accessToken: (t?.access_token as string | null | undefined) ?? null,
+			refreshToken: (t?.refresh_token as string | null | undefined) ?? null,
+			tokenExpiry: (t?.token_expiry as string | null | undefined) ?? null,
+		};
+	} catch (_) {
+		return null;
+	}
 }
 
 async function handleSync(

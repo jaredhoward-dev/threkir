@@ -88,3 +88,72 @@ export async function disconnectDeauthorizedAthlete(
 	}
 	return { disconnected, failed };
 }
+
+export type StravaDeauthOutcome = 'ok' | 'skipped' | 'failed';
+
+/// POST /oauth/deauthorize with [accessToken]. Strava revokes the athlete's
+/// grant to this app as a whole, every token it ever issued for that athlete
+/// included, so a caller must never use it on a grant another live
+/// integration still holds. Never throws.
+export async function deauthorizeStravaToken(
+	accessToken: string | null | undefined,
+	fetchImpl: typeof fetch = fetch,
+): Promise<StravaDeauthOutcome> {
+	if (!accessToken) return 'skipped';
+	try {
+		const r = await fetchImpl('https://www.strava.com/oauth/deauthorize', {
+			method: 'POST',
+			headers: { Authorization: `Bearer ${accessToken}` },
+		});
+		await r.body?.cancel();
+		return r.ok ? 'ok' : 'failed';
+	} catch (_) {
+		return 'failed';
+	}
+}
+
+export type AthleteHolders =
+	| { status: 'ok'; userIds: string[] }
+	| { status: 'lookup_failed' };
+
+/// The users whose LIVE integration is linked to [athleteId], most recently
+/// updated first. Needs a service-role client: the lookup crosses users.
+export async function liveStravaAthleteHolders(
+	supabase: DbClient,
+	athleteId: string,
+): Promise<AthleteHolders> {
+	const { data, error } = await supabase
+		.from('integrations')
+		.select('user_id')
+		.eq('provider', 'strava')
+		.eq('external_id', athleteId)
+		.is('disconnected_at', null)
+		.order('updated_at', { ascending: false, nullsFirst: false });
+	if (error) {
+		console.error('strava: athlete holder lookup failed (code):', error.code ?? 'unknown');
+		return { status: 'lookup_failed' };
+	}
+	return { status: 'ok', userIds: (data ?? []).map((r) => r.user_id) };
+}
+
+export type AthleteOwner =
+	| { status: 'none' }
+	| { status: 'one'; userId: string }
+	| { status: 'many'; userId: string; holders: number }
+	| { status: 'lookup_failed' };
+
+/// Which user a Strava event for [athleteId] belongs to. More than one live
+/// holder predates `integrations_live_external_id_uniq` (decisions § 2622):
+/// the most recently updated link wins, the same row
+/// `private.resolve_duplicate_athlete_links` keeps.
+export async function resolveStravaAthleteOwner(
+	supabase: DbClient,
+	athleteId: string,
+): Promise<AthleteOwner> {
+	const holders = await liveStravaAthleteHolders(supabase, athleteId);
+	if (holders.status === 'lookup_failed') return holders;
+	const [first] = holders.userIds;
+	if (first === undefined) return { status: 'none' };
+	if (holders.userIds.length === 1) return { status: 'one', userId: first };
+	return { status: 'many', userId: first, holders: holders.userIds.length };
+}

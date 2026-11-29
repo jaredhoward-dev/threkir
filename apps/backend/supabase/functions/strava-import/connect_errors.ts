@@ -15,6 +15,7 @@ export const STRAVA_CONNECT_ERROR_CODES = [
 	'strava_not_configured',
 	'strava_token_exchange_failed',
 	'missing_scope',
+	'strava_already_linked',
 	'store_integration_failed',
 	'store_tokens_failed',
 ] as const;
