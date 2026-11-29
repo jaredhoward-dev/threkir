@@ -872,10 +872,27 @@ function effortWorldBestSeconds(distanceM) {
   const k = Math.log(t2 / t1) / Math.log(d2 / d1);
   return t1 * Math.pow(distanceM / d1, k);
 }
+function effortStretchHasMockedFix(track, startMs, endMs) {
+  if (!track.some((p) => p.mocked === true)) return false;
+  const timed = [];
+  for (const p of track) {
+    const tMs = p.ts ? Date.parse(p.ts) : NaN;
+    if (Number.isFinite(tMs)) timed.push({ tMs, mocked: p.mocked === true });
+  }
+  let lo = 0;
+  while (lo + 1 < timed.length && timed[lo + 1].tMs <= startMs) lo++;
+  let hi = lo;
+  while (hi + 1 < timed.length && timed[hi].tMs < endMs) hi++;
+  for (let k = lo; k <= hi && k < timed.length; k++) {
+    if (timed[k].mocked) return true;
+  }
+  return false;
+}
 function globalSegmentEffortPhysicsRefusal(track, effort, segmentDistanceM, activityType) {
   const cycle = activityType === "cycle";
   const startMs = Date.parse(effort.started_at);
   const endMs = startMs + effort.time_seconds * 1e3;
+  if (Number.isFinite(endMs) && effortStretchHasMockedFix(track, startMs, endMs)) return "mocked_location";
   const raw = [];
   for (const p of trackLine(track)) {
     const tMs = p.ts ? Date.parse(p.ts) : NaN;

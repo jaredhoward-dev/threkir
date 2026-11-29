@@ -229,6 +229,41 @@ Deno.test('the same 22 m/s on a ride is under the ride ceiling and recorded', as
   assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 1 });
 });
 
+Deno.test('one mocked fix inside the effort refuses it, and the write removes any effort stored for it (#1455)', async () => {
+  const points = track() as Record<string, unknown>[];
+  // 09:02:30, between the 37.501 and 37.505 crossings.
+  points[30] = { ...points[30], mocked: true };
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: ONE_SEGMENT,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(points) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 0 });
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  assertEquals(rec.p_candidates, [SEG]);
+  assertEquals(rec.p_efforts, []);
+});
+
+Deno.test('a mocked fix outside the effort leaves it recorded', async () => {
+  const points = track() as Record<string, unknown>[];
+  // 09:05:00, the last fix, well past the 37.505 crossing and the fix after it.
+  points[60] = { ...points[60], mocked: true };
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: ONE_SEGMENT,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(points) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 1 });
+});
+
 Deno.test('a failed activity read writes nothing and fails the pass', async () => {
   const fake = fakeClient({
     rpcs: { segment_match_run_source: SOURCE, global_segments_in_bbox: ONE_SEGMENT },

@@ -118,6 +118,13 @@ export type TrackPoint = {
 	/// here too (docs/features/gps_distance.md § Stored track, spec v1.8).
 	/// Absent, never `false`, on every other point; on the line like any fix.
 	segmentStart?: boolean;
+	/// The platform reported this fix as coming from a mock or simulated
+	/// location source (Android `Location.isMock()`, Apple
+	/// `sourceInformation.isSimulatedBySoftware`). A catalogue effort whose
+	/// timed stretch holds one is refused (issue #1455,
+	/// `globalSegmentEffortPhysicsRefusal`). Absent, never `false`, on every
+	/// other point (docs/features/run_recording.md § Mock-location flag).
+	mocked?: boolean;
 };
 
 // `track` is populated on-demand by `data.ts#fetchRunById` from the gzipped

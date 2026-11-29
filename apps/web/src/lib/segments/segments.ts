@@ -1275,7 +1275,7 @@ export const EFFORT_SUSTAINED_WINDOW_S = 30;
 export const EFFORT_TELEPORT_MIN_JUMP_M = 100;
 export const EFFORT_TELEPORT_MPS = 50;
 
-export type EffortPhysicsRefusal = 'teleport' | 'over_sprint_ceiling' | 'beats_world_best';
+export type EffortPhysicsRefusal = 'mocked_location' | 'teleport' | 'over_sprint_ceiling' | 'beats_world_best';
 
 /**
  * The world-best time in seconds for `distanceM` on foot: the record table
@@ -1295,9 +1295,35 @@ export function effortWorldBestSeconds(distanceM: number): number | null {
 	return t1 * Math.pow(distanceM / d1, k);
 }
 
+function effortStretchHasMockedFix(track: readonly TrackPoint[], startMs: number, endMs: number): boolean {
+	if (!track.some((p) => p.mocked === true)) return false;
+	const timed: { tMs: number; mocked: boolean }[] = [];
+	for (const p of track) {
+		const tMs = p.ts ? Date.parse(p.ts) : NaN;
+		if (Number.isFinite(tMs)) timed.push({ tMs, mocked: p.mocked === true });
+	}
+	let lo = 0;
+	while (lo + 1 < timed.length && timed[lo + 1].tMs <= startMs) lo++;
+	let hi = lo;
+	while (hi + 1 < timed.length && timed[hi].tMs < endMs) hi++;
+	for (let k = lo; k <= hi && k < timed.length; k++) {
+		if (timed[k].mocked) return true;
+	}
+	return false;
+}
+
 /**
  * Whether a catalogue effort the matcher timed is physically possible, and if
- * not, why (issue #1455). Checked, in order, over the effort's own stretch of
+ * not, why (issue #1455). First, over every stored fix with a time (the
+ * off-track ones too, since the flag is about where the fix came from):
+ *
+ * - `mocked_location`: a fix stored `mocked: true` (the platform said it came
+ *   from a mock or simulated location source) lies in the effort's stretch,
+ *   from the last fix at or before its start to the first at or after its
+ *   end. Those bracketing fixes set the interpolated start and end, so one
+ *   of them mocked moves the time too.
+ *
+ * Then, in order, over the effort's own stretch of
  * the run's line (the fixes from the last one at or before its start to the
  * first at or after its end; fixes without a time or a finite position are
  * skipped, and so is a lone out-and-back spike, see EFFORT_TELEPORT_MIN_JUMP_M):
@@ -1330,6 +1356,8 @@ export function globalSegmentEffortPhysicsRefusal(
 	const cycle = activityType === 'cycle';
 	const startMs = Date.parse(effort.started_at);
 	const endMs = startMs + effort.time_seconds * 1000;
+
+	if (Number.isFinite(endMs) && effortStretchHasMockedFix(track, startMs, endMs)) return 'mocked_location';
 
 	const raw: { lat: number; lng: number; tMs: number }[] = [];
 	for (const p of trackLine(track)) {

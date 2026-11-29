@@ -1363,6 +1363,7 @@ const double kEffortTeleportMps = 50;
 
 /// Why the physics check refused an effort. [wire] is the web's string.
 enum EffortPhysicsRefusal {
+  mockedLocation('mocked_location'),
   teleport('teleport'),
   overSprintCeiling('over_sprint_ceiling'),
   beatsWorldBest('beats_world_best');
@@ -1407,6 +1408,34 @@ bool _isLoneSpike(List<_PhysicsFix> raw, int k) {
       haversineMetres(a.lat, a.lng, c.lat, c.lng) < math.min(out, back) / 2;
 }
 
+/// Mirrors `effortStretchHasMockedFix`: a fix stored `mocked` from the last
+/// timed fix at or before the effort's start to the first at or after its
+/// end, over every stored fix (off-track ones too).
+bool _effortStretchHasMockedFix(
+  List<Waypoint> track,
+  double startMs,
+  double endMs,
+) {
+  if (!track.any((w) => w.mocked)) return false;
+  final timed = <(double, bool)>[
+    for (final w in track)
+      if (w.timestamp != null)
+        (w.timestamp!.millisecondsSinceEpoch.toDouble(), w.mocked),
+  ];
+  var lo = 0;
+  while (lo + 1 < timed.length && timed[lo + 1].$1 <= startMs) {
+    lo++;
+  }
+  var hi = lo;
+  while (hi + 1 < timed.length && timed[hi].$1 < endMs) {
+    hi++;
+  }
+  for (var k = lo; k <= hi && k < timed.length; k++) {
+    if (timed[k].$2) return true;
+  }
+  return false;
+}
+
 /// Whether a catalogue effort the matcher timed is physically possible, and
 /// if not, why (issue #1455). Mirrors `globalSegmentEffortPhysicsRefusal` in
 /// `apps/web/src/lib/segments/segments.ts`, which documents the rule; both
@@ -1420,6 +1449,10 @@ EffortPhysicsRefusal? globalSegmentEffortPhysicsRefusal(
   final cycle = activityType == 'cycle';
   final startMs = effort.startedAt.millisecondsSinceEpoch.toDouble();
   final endMs = startMs + effort.timeSeconds * 1000;
+
+  if (endMs.isFinite && _effortStretchHasMockedFix(track, startMs, endMs)) {
+    return EffortPhysicsRefusal.mockedLocation;
+  }
 
   final raw = <_PhysicsFix>[];
   for (final p in trackLine(track)) {
