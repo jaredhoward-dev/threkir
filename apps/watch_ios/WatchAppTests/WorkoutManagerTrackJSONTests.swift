@@ -166,6 +166,27 @@ final class WorkoutManagerTrackJSONTests: XCTestCase {
         XCTAssertNil(raw?[1]["offTrack"])
     }
 
+    func testAMockedFixRidesTheWireFlaggedAndTheOthersOmitTheKey() throws {
+        // docs/features/run_recording.md § Mock-location flag (issue #1455):
+        // the server refuses a catalogue effort timed over `mocked: true`;
+        // absent on every other fix, never false.
+        let id = "json-\(UUID().uuidString.lowercased())"
+        let wm = WorkoutManager()
+        wm.finishedRun = makeRun(id: id, points: [
+            TrackPointRecord(lat: 51.4513, lng: -0.1962, ele: nil, ts: "2026-04-15T07:30:01Z", distM: 0),
+            TrackPointRecord(
+                lat: 51.4514, lng: -0.1961, ele: nil, ts: "2026-04-15T07:30:02Z",
+                distM: 11.1, mocked: true
+            ),
+        ])
+        let url = try wm.writeTrackJSON()
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]]
+        XCTAssertNil(raw?[0]["mocked"])
+        XCTAssertEqual(raw?[1]["mocked"] as? Bool, true)
+    }
+
     func testEmptyTrackWritesValidEmptyArray() throws {
         // Indoor / no-GPS run: zero points must still produce a valid `[]`
         // file the phone can upload without special-casing.
