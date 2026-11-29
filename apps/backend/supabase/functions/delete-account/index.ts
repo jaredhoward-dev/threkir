@@ -80,9 +80,13 @@ async function deletePrefix(
 // every failure shows up in Sentry / function logs so an operator
 // can replay the cleanup later if needed.
 
-// Look up the user's decrypted OAuth access token for `provider` and
-// call its revocation endpoint. Returns 'skipped' when there's no token
-// (the provider isn't connected). Shared by Strava + Garmin.
+// Look up the user's decrypted OAuth access token for `provider`. Split
+// from the revoke because the two must run at opposite ends of the
+// handler: the token lives in Vault, which the mandatory
+// cleanupVaultSecrets step erases, while the revoke is irreversible and
+// so runs last, after every abortable step. The handler reads the token
+// up front (read-only, harmless if the delete then aborts) and holds it
+// in memory until the revoke.
 //
 // Self-audit (May 2026): an earlier pass tried to read vault via
 // `adminClient.schema('vault').from('decrypted_secrets')`, which fails
@@ -90,13 +94,15 @@ async function deletePrefix(
 // schemas. Use the get_integration_tokens SECURITY DEFINER RPC
 // (20260603_001), which returns the decrypted tokens to a service_role
 // caller for any user_id.
-async function deauthorizeOAuthProvider(
+type OAuthTokenLookup =
+  | { failed: true }
+  | { failed: false; accessToken: string | null };
+
+async function lookupOAuthToken(
   adminClient: DbClient,
   userId: string,
   provider: 'strava' | 'garmin',
-  revoke: (accessToken: string) => Promise<Response>,
-): Promise<ThirdPartyOutcome> {
-  let accessToken: string | null = null;
+): Promise<OAuthTokenLookup> {
   try {
     const { data, error } = await adminClient.rpc('get_integration_tokens', {
       p_user_id: userId,
@@ -107,21 +113,32 @@ async function deauthorizeOAuthProvider(
         `delete-account: ${provider} token lookup failed:`,
         error.message,
       );
-      return 'failed';
+      return { failed: true };
     }
     // get_integration_tokens returns a setof; take the first row.
     const row = Array.isArray(data) ? data[0] : data;
-    if (row?.access_token) accessToken = row.access_token;
+    return { failed: false, accessToken: row?.access_token ?? null };
   } catch (e) {
     console.error(
       `delete-account: ${provider} token lookup failed:`,
       e instanceof Error ? e.message : String(e),
     );
-    return 'failed';
+    return { failed: true };
   }
-  if (!accessToken) return 'skipped';
+}
+
+// Call `provider`'s revocation endpoint with a token read earlier by
+// lookupOAuthToken. Returns 'skipped' when there was no token (the
+// provider isn't connected). Shared by Strava + Garmin.
+async function deauthorizeOAuthProvider(
+  provider: 'strava' | 'garmin',
+  lookup: OAuthTokenLookup,
+  revoke: (accessToken: string) => Promise<Response>,
+): Promise<ThirdPartyOutcome> {
+  if (lookup.failed) return 'failed';
+  if (!lookup.accessToken) return 'skipped';
   try {
-    const r = await revoke(accessToken);
+    const r = await revoke(lookup.accessToken);
     return r.ok ? 'ok' : 'failed';
   } catch (e) {
     console.error(
@@ -132,11 +149,8 @@ async function deauthorizeOAuthProvider(
   }
 }
 
-function deauthorizeStrava(
-  adminClient: DbClient,
-  userId: string,
-): Promise<ThirdPartyOutcome> {
-  return deauthorizeOAuthProvider(adminClient, userId, 'strava', (accessToken) =>
+function deauthorizeStrava(lookup: OAuthTokenLookup): Promise<ThirdPartyOutcome> {
+  return deauthorizeOAuthProvider('strava', lookup, (accessToken) =>
     fetch(STRAVA_DEAUTHORIZE_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -159,11 +173,8 @@ function deauthorizeStrava(
 // token without also wiring the real revoke endpoint, deletion records
 // `garmin_deauth: 'failed'` (visible in the audit log) instead of a
 // false success. The endpoint must be supplied with that integration.
-function deauthorizeGarmin(
-  adminClient: DbClient,
-  userId: string,
-): Promise<ThirdPartyOutcome> {
-  return deauthorizeOAuthProvider(adminClient, userId, 'garmin', () => {
+function deauthorizeGarmin(lookup: OAuthTokenLookup): Promise<ThirdPartyOutcome> {
+  return deauthorizeOAuthProvider('garmin', lookup, () => {
     throw new Error(
       'Garmin OAuth grant revocation is not implemented — wire the verified ' +
         'revoke endpoint with the Garmin OAuth integration ' +
@@ -568,15 +579,26 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
     secretKey(),
   );
 
-  // ─── Best-effort third-party cleanups ───
-  // Each of these can fail without aborting the delete (a stale
-  // Strava token, an offline RevenueCat, FCM down — none of these
-  // should strand a user mid-erasure). Errors are logged but
-  // swallowed. Each helper returns 'ok' | 'skipped' | 'failed' which
-  // we surface to the deletion_audit_log as the per-recipient Art
-  // 17(2) evidence trail.
-  // Order: do them BEFORE the auth-row cascade so the integrations
-  // / device_tokens rows still exist for the lookups.
+  // ─── Third-party cleanup outcomes ───
+  // The third-party calls (Strava / Garmin deauthorize, RevenueCat
+  // subscriber DELETE, FCM batchRemove, Stripe Connect account DELETE,
+  // Sign in with Apple revoke) are irreversible, so they run LAST —
+  // after every mandatory, abortable cleanup below and immediately
+  // before admin.deleteUser. Run earlier, a transient Storage or DB
+  // error would abort the delete and leave a live Threkir account whose
+  // Stripe / RevenueCat records are already gone, and the retry would
+  // see 404-as-ok. Each starts 'not_reached' so an audit row from an
+  // abort records that none of them ran.
+  //
+  // Each call is best-effort: it can fail without aborting the delete (a
+  // stale Strava token, an offline RevenueCat, FCM down — none of these
+  // should strand a user mid-erasure). Errors are logged but swallowed.
+  // Each helper returns 'ok' | 'skipped' | 'failed' which we surface to
+  // the deletion_audit_log as the per-recipient Art 17(2) evidence trail.
+  // All run before the auth-row cascade so the integrations /
+  // device_tokens / instructor_payout_accounts rows still exist for the
+  // lookups.
+  //
   // Sentry (audit-findings 2026-05-30 High): no per-user purge call is
   // made — and none is required. Neither the web hooks
   // (apps/web/src/hooks.{client,server}.ts) nor the EF wrapper
@@ -589,15 +611,19 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
   // unregister API — passive revocation is handled + documented in
   // invalidatePushTokens above.
   const thirdPartyOutcomes: ThirdPartyOutcomes = {
-    strava_deauth: await deauthorizeStrava(adminClient, user.id),
-    garmin_deauth: await deauthorizeGarmin(adminClient, user.id),
-    revenuecat_delete: await deleteRevenueCatSubscriber(user.id),
-    fcm_remove: await invalidatePushTokens(adminClient, user.id),
-    stripe_connect_delete: await deleteStripeConnectAccount(adminClient, user.id),
-    // Filled in just before admin.deleteUser; an audit row written by an
-    // earlier abort records that the revoke was never reached.
+    strava_deauth: 'not_reached',
+    garmin_deauth: 'not_reached',
+    revenuecat_delete: 'not_reached',
+    fcm_remove: 'not_reached',
+    stripe_connect_delete: 'not_reached',
     apple_revoke: 'not_reached',
   };
+
+  // The Strava / Garmin access tokens live in Vault, which the mandatory
+  // cleanupVaultSecrets step below erases. Read them now (read-only — an
+  // abort leaves them in place for the retry) and revoke at the end.
+  const stravaToken = await lookupOAuthToken(adminClient, user.id, 'strava');
+  const garminToken = await lookupOAuthToken(adminClient, user.id, 'garmin');
 
   // Per-table deleted-row counts for the audit trail. Only the tables
   // the EF drains / anonymises explicitly are countable here — the rows
@@ -744,8 +770,14 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
   // dm_image_orphan_sweep job for its two objects, and the worker erases
   // them; dm_image_orphan_paths never returns an object a row still
   // names, and the nightly backstop sweeps anything left over.
+  //
+  // `avatars` (migration 20260927_001) is a PUBLIC bucket keyed under
+  // `{user.id}/`, so a surviving object is a face photo anyone can still
+  // fetch by URL after erasure. Its drain is mandatory like the others.
   try {
-    for (const bucket of ['runs', 'exports', 'run-photos', 'route-photos', 'club-photos']) {
+    for (
+      const bucket of ['runs', 'exports', 'run-photos', 'route-photos', 'club-photos', 'avatars']
+    ) {
       deletedCounts[`storage_${bucket}`] = await deletePrefix(
         adminClient,
         bucket,
@@ -770,31 +802,23 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
     );
   }
 
-  // Best-effort avatars-bucket drain. audit/account-deletion-
-  // completeness (May 2026) flagged that user_profiles.avatar_url
-  // may reference a Supabase Storage object once a self-hosted
-  // upload path lands (today the column carries OAuth provider URLs
-  // only). The bucket doesn't exist yet, so the call fails with
-  // bucket-not-found — that's expected. Logged + swallowed so the
-  // delete proceeds; the moment the bucket is created the drain
-  // starts working without a code change here.
-  try {
-    await deletePrefix(adminClient, 'avatars', user.id);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    // bucket-not-found is the expected steady state pre-launch; only
-    // log unusual errors so the Sentry signal stays clean.
-    if (!/Bucket not found|not_found/i.test(msg)) {
-      console.error('delete-account: avatars drain warning:', msg);
-    }
-  }
-
   // Row data cascades from auth.users via ON DELETE CASCADE on every
   // table that references it. Migration 20260728_001 closed the gap
   // where eight tables had `references auth.users` without
   // `on delete cascade`, which used to make this admin.deleteUser
   // call 23503 for any user with even a user_profiles row.
 
+  // ─── Irreversible third-party calls ───
+  // Every abortable step above has passed; nothing from here to
+  // admin.deleteUser may return early. Apple runs last of all.
+  thirdPartyOutcomes.strava_deauth = await deauthorizeStrava(stravaToken);
+  thirdPartyOutcomes.garmin_deauth = await deauthorizeGarmin(garminToken);
+  thirdPartyOutcomes.revenuecat_delete = await deleteRevenueCatSubscriber(user.id);
+  thirdPartyOutcomes.fcm_remove = await invalidatePushTokens(adminClient, user.id);
+  thirdPartyOutcomes.stripe_connect_delete = await deleteStripeConnectAccount(
+    adminClient,
+    user.id,
+  );
   thirdPartyOutcomes.apple_revoke = await revokeAppleSignIn(adminClient, user.id);
 
   const { error } = await adminClient.auth.admin.deleteUser(user.id);

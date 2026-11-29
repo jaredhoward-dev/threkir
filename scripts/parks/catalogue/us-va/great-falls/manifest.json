@@ -1,0 +1,778 @@
+{
+  "park": {
+    "slug": "great-falls",
+    "name": "Great Falls Park",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "grfa",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/grfa/planyourvisit/hiking.htm",
+    "osm_boundary": "relation/2068256"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-29",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "great-falls-5k",
+      "name": "Great Falls Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4765.3,
+      "lead_in_m": 303.9,
+      "start_line_from_lead_in_start_m": 186.6,
+      "start_finish": {
+        "lat": 38.996992,
+        "lng": -77.254491
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/8802702,way/114751760,way/114758261,way/114758263,way/114758264,way/114758266,way/118671342,way/118671343,way/266737417,way/266737419,way/370576434,way/496245986,way/507680454,way/507680456,way/892116187,way/892116188,way/1004388741,way/1004388742,way/1005629127,way/1005629128,way/1079606567",
+      "source_checked_at": "2026-11-29",
+      "geojson": "great-falls-5k.geojson",
+      "elevation_m": 78,
+      "checkpoints": [
+        {
+          "lat": 38.987253,
+          "lng": -77.250146
+        },
+        {
+          "lat": 38.980509,
+          "lng": -77.244023
+        },
+        {
+          "lat": 38.988146,
+          "lng": -77.24855
+        }
+      ],
+      "waypoint_count": 161,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the main lot by the visitor center and walk towards the visitor center; the start line is on the path a short way along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Carriage Road",
+            "at_m": 117
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 145
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1504
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 760,
+            "at_m": 1504
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Carriage Road",
+            "at_m": 1561
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Ridge Trail",
+            "at_m": 2159
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2159
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "River Trail",
+            "at_m": 2630
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3075
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 370,
+            "at_m": 3233
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 3256
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3256
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Matildaville Trail",
+            "at_m": 3447
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4084
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4084
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4139
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4368
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4376
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4800
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4871
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "great-falls-10k",
+      "name": "Great Falls Park, 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4765.3,
+      "lead_in_m": 303.9,
+      "start_line_from_lead_in_start_m": 69.2,
+      "start_finish": {
+        "lat": 38.998006,
+        "lng": -77.254774
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/8802702,way/114751760,way/114758261,way/114758263,way/114758264,way/114758266,way/118671342,way/118671343,way/266737417,way/266737419,way/370576434,way/496245986,way/507680454,way/507680456,way/892116187,way/892116188,way/1004388741,way/1004388742,way/1005629127,way/1005629128,way/1079606567",
+      "source_checked_at": "2026-11-29",
+      "geojson": "great-falls-10k.geojson",
+      "elevation_m": 155,
+      "checkpoints": [
+        {
+          "lat": 38.986884,
+          "lng": -77.24962
+        },
+        {
+          "lat": 38.98156,
+          "lng": -77.242774
+        },
+        {
+          "lat": 38.990925,
+          "lng": -77.250118
+        },
+        {
+          "lat": 38.990099,
+          "lng": -77.25328
+        },
+        {
+          "lat": 38.979802,
+          "lng": -77.246019
+        },
+        {
+          "lat": 38.987643,
+          "lng": -77.248267
+        }
+      ],
+      "waypoint_count": 315,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the main lot by the visitor center and walk towards the visitor center; the start line is on the path a short way along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Carriage Road",
+            "at_m": 235
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 263
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1621
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 760,
+            "at_m": 1621
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Carriage Road",
+            "at_m": 1678
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Ridge Trail",
+            "at_m": 2276
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2276
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "River Trail",
+            "at_m": 2747
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3193
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 370,
+            "at_m": 3350
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 3374
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3374
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Matildaville Trail",
+            "at_m": 3564
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4202
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4202
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4256
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4485
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4494
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4917
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Carriage Road",
+            "at_m": 4988
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4988
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "great-falls-half",
+      "name": "Great Falls Park, half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6949.9,
+      "lead_in_m": 303.9,
+      "start_line_from_lead_in_start_m": 180,
+      "start_finish": {
+        "lat": 38.997051,
+        "lng": -77.254502
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/8802702,way/114751757,way/114751760,way/114758261,way/114758263,way/114758264,way/114758267,way/114758268,way/118671342,way/118671343,way/266737417,way/266737419,way/284278888,way/370576434,way/496245986,way/507680454,way/507680455,way/507680456,way/892116187,way/892116188,way/892116192,way/892116193,way/960085091,way/960085092,way/960085093,way/960085094,way/1004388741,way/1004388742,way/1005629127,way/1005629128,way/1079606567,way/1486756681,way/1486756682,way/1486756684,way/1524971791,way/1524971792",
+      "source_checked_at": "2026-11-29",
+      "geojson": "great-falls-half.geojson",
+      "elevation_m": 439,
+      "checkpoints": [
+        {
+          "lat": 38.982741,
+          "lng": -77.245446
+        },
+        {
+          "lat": 38.986208,
+          "lng": -77.248305
+        },
+        {
+          "lat": 38.990473,
+          "lng": -77.250336
+        },
+        {
+          "lat": 38.987838,
+          "lng": -77.247483
+        },
+        {
+          "lat": 38.984202,
+          "lng": -77.250115
+        },
+        {
+          "lat": 38.985735,
+          "lng": -77.247484
+        },
+        {
+          "lat": 38.991714,
+          "lng": -77.250048
+        },
+        {
+          "lat": 38.980264,
+          "lng": -77.246726
+        },
+        {
+          "lat": 38.980949,
+          "lng": -77.245006
+        }
+      ],
+      "waypoint_count": 784,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the main lot by the visitor center and walk towards the visitor center; the start line is on the path a short way along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 127
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 200
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 630
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 639
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 788
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 845
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "River Trail",
+            "at_m": 933
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 939
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1266
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1858
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1974
+          },
+          {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 550,
+            "at_m": 1974
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Ridge Trail",
+            "at_m": 2526
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 220,
+            "at_m": 2672
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Swamp Ridge Connector Trail",
+            "at_m": 3334
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Old Carriage Road",
+            "at_m": 4016
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4016
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4275
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 650,
+            "at_m": 4275
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Carriage Road",
+            "at_m": 4333
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4870
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4870
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 370,
+            "at_m": 5503
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 5526
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 5526
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Matildaville Trail",
+            "at_m": 5717
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Old Carriage Road",
+            "at_m": 6663
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 6663
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7046
+          },
+          {
+            "kind": "lap",
+            "at_m": 7074,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 7157
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14024,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 21039
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

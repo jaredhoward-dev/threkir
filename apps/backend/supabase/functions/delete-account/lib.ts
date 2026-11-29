@@ -162,13 +162,14 @@ export type ThirdPartyOutcome = 'ok' | 'skipped' | 'failed';
 /// index signature while an interface gets none — so as an interface it is not
 /// assignable to `Json` and the audit write does not typecheck.
 export type ThirdPartyOutcomes = {
-	strava_deauth: ThirdPartyOutcome;
-	garmin_deauth: ThirdPartyOutcome;
-	revenuecat_delete: ThirdPartyOutcome;
-	fcm_remove: ThirdPartyOutcome;
-	stripe_connect_delete: ThirdPartyOutcome;
+	strava_deauth: ThirdPartyOutcome | 'not_reached';
+	garmin_deauth: ThirdPartyOutcome | 'not_reached';
+	revenuecat_delete: ThirdPartyOutcome | 'not_reached';
+	fcm_remove: ThirdPartyOutcome | 'not_reached';
+	stripe_connect_delete: ThirdPartyOutcome | 'not_reached';
 	// 'not_reached' only on an audit row from a deletion that aborted before
-	// the revoke, which runs last so that a retry still holds the token.
+	// the third-party calls, which all run last (Apple last of all) so that
+	// an abort leaves every third-party record intact for the retry.
 	apple_revoke: ThirdPartyOutcome | 'not_reached';
 };
 
