@@ -1522,6 +1522,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       return;
     }
     if (event.kind == LiveCourseEventKind.backOnCourse) return;
+    if (event.kind == LiveCourseEventKind.checkpoint) {
+      _onCourseCheckpoint(event);
+      return;
+    }
     final finished = event.kind == LiveCourseEventKind.finished;
     final name = _liveCourseName;
     final message = finished
@@ -1537,7 +1541,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       debugPrint('course timing haptic failed: $e');
     }
     try {
-      if (widget.preferences.audioCues) {
+      if (_courseVoiceOn) {
         _ttsCue('courseTimingCue',
             () => widget.audioCues.announceGuidedCue(message));
       }
@@ -1560,6 +1564,41 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _announceA11yState(message);
     } catch (e) {
       debugPrint('course timing announce failed: $e');
+    }
+  }
+
+  /// Whether the park course cues speak: voice on, and the runner has not
+  /// turned off the park course cue under Voice cues (#1438). Read per cue,
+  /// so a change in Settings mid-run takes effect at the next one.
+  bool get _courseVoiceOn =>
+      widget.preferences.audioCues &&
+      widget.preferences.voiceCueEnabled(VoiceCue.parkCourse);
+
+  /// A checkpoint passed ("Checkpoint 2 of 6"), on a course timed live
+  /// (#1438). Each effect is its own L4 step: none can touch the
+  /// recording, and none stops the others.
+  void _onCourseCheckpoint(LiveCourseEvent event) {
+    final number = event.checkpoint;
+    final count = event.checkpointCount;
+    if (number == null || count == null) return;
+    final message = _l10n.runCourseCheckpoint(number, count);
+    try {
+      _runHaptic(RunHapticPattern.stepWork);
+    } catch (e) {
+      debugPrint('course checkpoint haptic failed: $e');
+    }
+    try {
+      if (_courseVoiceOn) {
+        _ttsCue('courseCheckpointCue',
+            () => widget.audioCues.announceGuidedCue(message));
+      }
+    } catch (e) {
+      debugPrint('course checkpoint cue failed: $e');
+    }
+    try {
+      _announceA11yState(message);
+    } catch (e) {
+      debugPrint('course checkpoint announce failed: $e');
     }
   }
 
@@ -1590,7 +1629,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (!mounted || _stopRequested) return;
     final message = _l10n.runCourseTimingHint;
     try {
-      if (widget.preferences.audioCues) {
+      if (_courseVoiceOn) {
         _ttsCue('courseTimingHint',
             () => widget.audioCues.announceGuidedCue(message));
       }

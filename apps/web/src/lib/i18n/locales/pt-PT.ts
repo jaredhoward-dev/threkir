@@ -5859,6 +5859,8 @@ export const messages = {
 	"prefs.cue.phaseTransitionsHint": "Um aviso quando cada fase da sua estratégia de prova começa.",
 	"prefs.cue.guidedRun": "Corridas guiadas",
 	"prefs.cue.guidedRunHint": "O guião do treinador de uma corrida guiada escolhida antes de começar.",
+	"prefs.cue.parkCourse": "Percursos do parque",
+	"prefs.cue.parkCourseHint": "Início da cronometragem, cada ponto de controlo e o seu tempo final num percurso do parque.",
 	"prefs.weeklyDistanceGoal": "Meta de distância semanal ({unit})",
 	"prefs.weeklyDistanceGoalPlaceholder": "ex.: {example}",
 	"prefs.weeklyDistanceGoalOutOfRange": "Introduza uma meta entre {min} e {max} {unit}.",

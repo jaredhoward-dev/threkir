@@ -1983,6 +1983,13 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
               l10n.prefsCueStartFinishInfo,
             ),
             _cueSwitch(
+              PreferencesRow.cueParkCourse,
+              l10n.prefsCueParkCourse,
+              l10n.prefsCueParkCourseSubtitle,
+              VoiceCue.parkCourse,
+              l10n.prefsCueParkCourseInfo,
+            ),
+            _cueSwitch(
               PreferencesRow.cueOffRoute,
               l10n.prefsCueOffRoute,
               l10n.prefsCueOffRouteSubtitle,
@@ -2577,6 +2584,7 @@ String preferencesRowTitle(AppLocalizations l10n, PreferencesRow row) =>
       PreferencesRow.cueMarkerTargets => l10n.prefsCueMarkerTargets,
       PreferencesRow.cuePhaseTransitions => l10n.prefsCuePhaseTransitions,
       PreferencesRow.cueGuidedRun => l10n.prefsCueGuidedRun,
+      PreferencesRow.cueParkCourse => l10n.prefsCueParkCourse,
       PreferencesRow.splitPaceMode => l10n.prefsSplitPaceMode,
       PreferencesRow.weeklyGoal => l10n.prefsWeeklyGoal,
       PreferencesRow.dateOfBirth => l10n.prefsDateOfBirth,

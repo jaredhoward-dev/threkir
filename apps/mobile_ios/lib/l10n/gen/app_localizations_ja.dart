@@ -22976,4 +22976,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreMapRunRecording => '記録中のランを終了してから、このルートを読み込んでください。';
+
+  @override
+  String get prefsCueParkCourse => '公園コース';
+
+  @override
+  String get prefsCueParkCourseSubtitle => '公園コースでの計測開始、各チェックポイント、ゴールタイム';
+
+  @override
+  String get prefsCueParkCourseInfo =>
+      '公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」';
+
+  @override
+  String runCourseCheckpoint(int number, int count) {
+    return 'チェックポイント $number/$count';
+  }
 }

@@ -6531,5 +6531,9 @@
   "exploreMapDetails": "Detalhes",
   "exploreMapRunThisRoute": "Correr esta rota",
   "exploreMapRunFailed": "Não foi possível carregar esta rota. Verifique a sua ligação e tente novamente.",
-  "exploreMapRunRecording": "Termine primeiro a corrida que está a gravar e depois carregue esta rota."
+  "exploreMapRunRecording": "Termine primeiro a corrida que está a gravar e depois carregue esta rota.",
+  "prefsCueParkCourse": "Percursos do parque",
+  "prefsCueParkCourseSubtitle": "Início da cronometragem, cada ponto de controlo e o seu tempo final num percurso do parque",
+  "prefsCueParkCourseInfo": "Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.»",
+  "runCourseCheckpoint": "Ponto de controlo {number} de {count}"
 }

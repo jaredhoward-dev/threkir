@@ -305,12 +305,16 @@ void main() {
     Future<GlobalSegmentGeometry?> Function(String routeId)? lookup,
     cm.Route? route,
     bool miles = false,
+    Map<String, bool> voiceCues = const {},
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
     await prefs.init();
     await markPreRunDialogsSeen(prefs);
     if (miles) await prefs.setUseMiles(true);
+    for (final e in voiceCues.entries) {
+      await prefs.setVoiceCueEnabled(e.key, e.value);
+    }
 
     final runStore = _CapturingRunStore();
     await runStore.init(overrideDirectory: runsDir);
@@ -735,6 +739,56 @@ void main() {
         reason: 'a tick, not colour alone');
 
     await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  // #1438: the checkpoint cues.
+  testWidgets('each checkpoint is said once as it is passed, with a buzz',
+      (tester) async {
+    final s = await pumpRunScreen(tester, course: _courseWithCheckpoints);
+    await startRecording(tester);
+    await runEast(tester, -20, 120);
+    final buzzesBefore = haptics.length;
+    // GPS jitter back over checkpoint 1 does not say it again.
+    await runThrough(tester, [(120, 0), (108, 0), (124, 0)]);
+    expect(haptics.length, buzzesBefore, reason: 'no second buzz either');
+    await runEast(tester, 128, 240);
+
+    expect(s.cues.spoken.where((t) => t == 'Checkpoint 1 of 2'), hasLength(1));
+    expect(s.cues.spoken.where((t) => t == 'Checkpoint 2 of 2'), hasLength(1));
+    expect(s.cues.spoken.indexOf('Checkpoint 1 of 2'),
+        lessThan(s.cues.spoken.indexOf('Checkpoint 2 of 2')));
+    expect(s.cues.spoken.where((t) => t.startsWith('Finished! ')),
+        hasLength(1));
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'with the park course cue off, nothing about the course is spoken; the '
+      'card and the buzz stay', (tester) async {
+    final s = await pumpRunScreen(tester,
+        course: _courseWithCheckpoints,
+        voiceCues: const {VoiceCue.parkCourse: false});
+    await startRecording(tester);
+    await runEast(tester, -20, 60);
+    expect(find.text('Timing started'), findsOneWidget);
+    await runEast(tester, 64, 240);
+
+    expect(
+        s.cues.spoken.where((t) =>
+            t.startsWith('Timing started') ||
+            t.startsWith('Checkpoint ') ||
+            t.startsWith('Finished! ') ||
+            t.startsWith('Timing starts')),
+        isEmpty);
+    expect(find.textContaining('Finished! '), findsOneWidget);
+    expect(haptics, containsAll(['step_work', 'workout_complete']));
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
     await unmount(tester);
   });
 
