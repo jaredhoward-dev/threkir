@@ -1,0 +1,138 @@
+// Unit tests for the scout's network step on small synthetic networks.
+// Run: node --test scripts/parks/lib/scout_network.test.mjs
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { JOIN_MAX_M } from './course_geometry.mjs';
+import { LINK_MAX_M, NEAR_MISS_MAX_M, buildNetwork, classifyWay, overpassQuery, parseOverpass } from './scout_network.mjs';
+import { graph } from './scout_test_graphs.mjs';
+
+test('classifyWay keeps trail, keeps sidewalks for links only, and drops what the build refuses', () => {
+	assert.deepEqual(classifyWay({ highway: 'path' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'track', foot: 'yes' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'footway', footway: 'sidewalk' }), { use: 'link' });
+	assert.deepEqual(classifyWay({ highway: 'footway', footway: 'crossing' }), { use: 'link' });
+	assert.equal(classifyWay({ highway: 'path', access: 'private' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'path', foot: 'no' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'path', informal: 'yes' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'path', mtb: 'designated' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'residential' }).use, 'skip');
+	// A bare cycleway is the refusal trail_review.foot_confirmed can lift, so it is kept and flagged.
+	assert.deepEqual(classifyWay({ highway: 'cycleway' }), { use: 'trail', warning: 'highway=cycleway' });
+	assert.deepEqual(classifyWay({ highway: 'path', bicycle: 'designated' }), { use: 'trail', warning: 'bicycle=designated with no foot tag' });
+});
+
+test('overpassQuery scopes to a boundary or a radius, and refuses anything else', () => {
+	const byBoundary = overpassQuery({ boundary: 'relation/11623997' });
+	assert.match(byBoundary, /rel\(11623997\);\nmap_to_area->\.park;/);
+	assert.match(byBoundary, /way\(area\.park\)\[highway~"\^\(footway\|path\|track\|cycleway\|bridleway\)\$"\];/);
+	assert.match(overpassQuery({ boundary: 'way/42' }), /^\[out:json\]\[timeout:120\];\nway\(42\);/);
+	assert.match(overpassQuery({ around: { lat: 37.5, lng: -77.5, radiusM: 1500.4 } }), /way\(around:1500,37\.5,-77\.5\)/);
+	assert.throws(() => overpassQuery({ boundary: 'node/1' }), /relation\/<id> or way\/<id>/);
+	assert.throws(() => overpassQuery({}), /boundary or a point/);
+});
+
+test('parseOverpass reads ways and nodes and skips malformed elements', () => {
+	const parsed = parseOverpass({
+		elements: [
+			{ type: 'way', id: 5, nodes: [1, 2], tags: { highway: 'path' } },
+			{ type: 'way', id: 6, nodes: [1] },
+			{ type: 'node', id: 1, lat: 1, lon: 2 },
+			{ type: 'node', id: 2, lat: 'x', lon: 2 },
+		],
+	});
+	assert.deepEqual(parsed, { ways: [{ id: 5, nodes: [1, 2], tags: { highway: 'path' } }], nodes: { 1: { lat: 1, lon: 2 } } });
+	assert.throws(() => parseOverpass({}), /no elements/);
+});
+
+test('a ring with no junction becomes one edge of its full length', () => {
+	const g = graph();
+	g.ring(1, 0, 0, 1000);
+	const net = buildNetwork(g);
+	assert.equal(net.edges.length, 1);
+	assert.equal(net.edges[0].a, net.edges[0].b);
+	assert.ok(Math.abs(net.edges[0].m - 4000) < 1);
+	assert.ok(Math.abs(net.trailM - 4000) < 1);
+	assert.deepEqual(net.checks, []);
+});
+
+test('a T junction splits the network at its junction node', () => {
+	const g = graph();
+	g.node(1, 0, 0);
+	g.node(2, 100, 0);
+	g.node(3, 200, 0);
+	g.node(4, 100, 100);
+	g.way([1, 2, 3]);
+	g.way([2, 4]);
+	const net = buildNetwork(g);
+	assert.equal(net.edges.length, 3);
+	assert.deepEqual([...net.adj.keys()].sort((a, b) => a - b), [1, 2, 3, 4]);
+	assert.equal(net.adj.get(2)?.length, 3);
+});
+
+test('near-miss dead ends are joined up to 15 m, flagged over the gate join limit, and left alone beyond', () => {
+	for (const [gap, joined, overGate] of [
+		[8, true, false],
+		[12, true, true],
+		[NEAR_MISS_MAX_M + 3, false, false],
+	]) {
+		const g = graph();
+		g.node(1, 0, 0);
+		g.node(2, 100, 0);
+		g.node(3, 100 + Number(gap), 0);
+		g.node(4, 200, 0);
+		g.way([1, 2]);
+		g.way([3, 4]);
+		const net = buildNetwork(g);
+		assert.equal(net.checks.length, joined ? 1 : 0, `gap ${gap}`);
+		if (joined) {
+			const [c] = net.checks;
+			assert.equal(c.kind, 'join');
+			assert.deepEqual([...c.nodes].sort(), [2, 3]);
+			assert.ok(Math.abs(c.m - Number(gap)) < 0.01);
+			assert.equal(c.note.includes(`over the gate's ${JOIN_MAX_M} m join`), overGate);
+		}
+	}
+});
+
+test("a dead end is never joined to its own trail's nearby nodes", () => {
+	const g = graph();
+	g.node(1, 0, 0);
+	g.node(2, 5, 0);
+	g.node(3, 10, 0);
+	g.node(4, 15, 0);
+	g.way([1, 2, 3, 4]);
+	assert.deepEqual(buildNetwork(g).checks, []);
+});
+
+test('a sidewalk joins two trail pieces only when it is short and the trail has no near way round', () => {
+	const build = (/** @type {number} */ sidewalkM, /** @type {boolean} */ trailAround) => {
+		const g = graph();
+		g.ring(100, 0, 0, 500);
+		g.ring(200, 500 + sidewalkM, 0, 500);
+		// The sidewalk runs from ring one's south-east corner (node 102) to ring two's south-west one (node 200).
+		g.way([102, 200], { highway: 'footway', footway: 'sidewalk' });
+		if (trailAround) {
+			g.node(3, 500 + sidewalkM / 2, 30);
+			g.way([102, 3, 200]);
+		}
+		return buildNetwork(g);
+	};
+	const linked = build(200, false);
+	assert.equal(linked.checks.length, 1);
+	assert.equal(linked.checks[0].kind, 'link');
+	assert.deepEqual(linked.checks[0].wayIds, [3]);
+	assert.ok(Math.abs(linked.checks[0].m - 200) < 1);
+	assert.ok(linked.edges.some((e) => e.checks.includes('link-1')));
+	assert.deepEqual(build(LINK_MAX_M + 50, false).checks, [], 'too long');
+	assert.deepEqual(build(200, true).checks, [], 'the trail already joins them');
+});
+
+test('excluded ways are left out', () => {
+	const g = graph();
+	g.ring(1, 0, 0, 1000);
+	const net = buildNetwork({ ...g, excludeWayIds: [1] });
+	assert.equal(net.edges.length, 0);
+	assert.equal(net.trailM, 0);
+});
