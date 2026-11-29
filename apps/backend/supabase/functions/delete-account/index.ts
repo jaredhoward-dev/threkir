@@ -402,6 +402,13 @@ async function invalidatePushTokens(
 // the cascade leaves a user's terminal jobs in the table forever.
 // audit/account-deletion-completeness High: drain pre-cascade.
 // Mandatory — failure aborts the delete so the user can retry.
+//
+// Jobs the cascade itself queues (route_photo_orphan_sweep /
+// dm_image_orphan_sweep, `{"paths": ["<uid>/..."]}`) and the receipt
+// enqueued below are NOT drained: they are what erases the bytes and
+// confirms the erasure, so they must run. The jobs_scrub_terminal_payload
+// trigger (migration 20280108121455) strips their paths / address when they
+// finish, so the 30-day terminal retention keeps neither.
 async function drainUserJobs(
   adminClient: DbClient,
   userId: string,
@@ -876,7 +883,8 @@ async function eraseAccount(user: { id: string; email?: string }): Promise<Respo
   // does NOT, so it isn't swept). The address + locale ride in the payload
   // because the worker can't resolve them now that the user is gone; the
   // worker dedups on a hash of the address via the non-cascading
-  // account_deletion_receipts table. Best-effort: a failure here cannot undo
+  // account_deletion_receipts table, and the address leaves jobs.payload when
+  // the job finishes (jobs_scrub_terminal_payload). Best-effort: a failure here cannot undo
   // the (already-completed) erasure, so log + continue. decisions §121.
   if (receiptEmail !== '') {
     try {
