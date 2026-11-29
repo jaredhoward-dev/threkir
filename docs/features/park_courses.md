@@ -136,7 +136,11 @@ Every run is scored on the server (decisions § 2392):
 
 - **When.** A `segment_match` job is queued when a run's `track_url` is set
   (recorded, imported) and when the bytes behind it are uploaded or rewritten
-  (a trigger on `storage.objects` with the path rule the map-match rewrite trigger uses).
+  (a trigger on `storage.objects` with the path rule the map-match rewrite trigger uses),
+  and when the owner changes the run's `activity_type` (migration
+  `20280108081455`), so a ride changed to a run is held to the on-foot physics
+  check before its efforts count on a board, and a run changed to a ride is
+  re-scored under the ride ceiling.
 - **Where.** The Go job worker claims it and POSTs the payload to the
   `segment-match` Edge Function, which runs the web matcher from the generated
   bundle `_shared/segment_matcher.generated.js` (`pnpm gen:edge-segment-matcher`;

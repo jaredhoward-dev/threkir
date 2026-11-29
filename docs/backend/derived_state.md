@@ -516,7 +516,9 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
 - **Writers:** the `segment-match` Edge Function, through
   `record_segment_match` (service role), for a `segment_match` job queued by
   `runs_enqueue_segment_match` (a new `track_url`) or
-  `runs_track_object_enqueue_segment_match` (the bytes uploaded or rewritten).
+  `runs_track_object_enqueue_segment_match` (the bytes uploaded or rewritten)
+  or `runs_activity_type_enqueue_segment_match` (the owner changed the run's
+  `activity_type`, which the physics check reads, `20280108081455`).
   A result for bytes that are no longer stored is refused and the job retried.
   The web run-detail fallback (`computeGlobalSegmentEffortsForRun`) reconciles
   the owner's run the same way, by delete then insert (there is no client
@@ -543,7 +545,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
 - **Retention:** both cascade from `runs`, so a deleted run or account takes
   them. `run_track_extents` is location-derived, has no client grant, and is
   not exported (the export carries the track it is derived from).
-- **pgtap:** `segment_match_jobs_test.sql`; the closed-course rule in
+- **pgtap:** `segment_match_jobs_test.sql`, the activity-type re-queue in
+  `segment_match_activity_type_rematch_test.sql`; the closed-course rule in
   `park_course_boards_test.sql`.
 
 ## Adding a new derived cache

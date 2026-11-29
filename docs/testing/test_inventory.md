@@ -3223,6 +3223,10 @@ The Dart half of the table above (`segments` pair): every case to the millisecon
 
 The real catalogue loaded through `private.load_park_catalogue`, the database's lines checked against the fixture's, then runs landed as a phone sync lands them (a `segment_match` job queued) and recorded with the matcher's efforts. Reads back the season board, most completions, `park_course_records()` and `run_park_course_times`; a refused shortcut and wrong way earn nothing; one lap of the 10K is a 5K; a private run stays off another reader's board; 23:30 on 31 December in New York is that year's; a closed course times no new run (from the scorer, a payload naming it, or the owner's own insert), keeps the effort it had through a re-match without it and one with another time, still ranks it on its board and records, and times again once seasonal (decisions § 2465).
 
+### `apps/backend/supabase/tests/segment_match_activity_type_rematch_test.sql` — 10 tests
+
+Pins migration `20280108081455` (issue #1455, decisions § 2616). The owner changing a ride with a track to a run queues one `segment_match` job with the track trigger's payload, so its efforts are re-scored under the on-foot physics check before they count on a board; a metadata-only update, an update naming the same activity type and a run with no track queue nothing, a second change while the job is queued is absorbed by it, a failing enqueue still saves the change, and the trigger function is not executable by a client role.
+
 ### `apps/web/tests-e2e/parks/park-course-real-run.spec.ts` — 1 test
 
 The real Beaver Lake line planted, the fixture's clean run uploaded, the `segment-match` Edge Function called as the job worker calls it; the effort it writes is the board row on the course page, and the share page names no runner.
