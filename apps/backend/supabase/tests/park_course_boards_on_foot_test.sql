@@ -182,6 +182,8 @@ insert into challenge_participants (challenge_id, user_id)
 values ('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0001'),
        ('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0003');
 
+-- No signed-in caller here, so the function's own-user check doesn't apply.
+set local "request.jwt.claims" = '';
 select recompute_challenge_completion('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0001');
 select recompute_challenge_completion('f3f3f3f3-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000f0003');
 
