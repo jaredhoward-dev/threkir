@@ -1,0 +1,324 @@
+{
+  "park": {
+    "slug": "chancellorsville",
+    "name": "Chancellorsville Battlefield, Fredericksburg & Spotsylvania National Military Park",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "frsp",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/frsp/planyourvisit/chancellorsvillebattlefield.htm",
+    "osm_boundary": "relation/6762823"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-29",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "chancellorsville-5k",
+      "name": "Chancellorsville Battlefield, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4987.8,
+      "lead_in_m": 39.5,
+      "start_line_from_lead_in_start_m": 33.4,
+      "start_finish": {
+        "lat": 38.308449,
+        "lng": -77.632711
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/206381030,way/1013397871,way/1154907749,way/1177643141,way/1177643143",
+      "source_checked_at": "2026-11-29",
+      "geojson": "chancellorsville-5k.geojson",
+      "elevation_m": 42,
+      "checkpoints": [
+        {
+          "lat": 38.31259,
+          "lng": -77.642323
+        },
+        {
+          "lat": 38.316724,
+          "lng": -77.645336
+        },
+        {
+          "lat": 38.317946,
+          "lng": -77.634335
+        }
+      ],
+      "start_gate": {
+        "lat": 38.308449,
+        "lng": -77.632711,
+        "bearing_deg": 247.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.308449,
+        "lng": -77.632711,
+        "bearing_deg": 67.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 217,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Chancellorsville Battlefield Visitor Center lot, where the History Trail starts. Cross Elys Ford Road and follow the trail east; the start line is about 160 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Chancellorsville History Loop Trail",
+            "at_m": 184
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Elys Ford Road",
+            "at_m": 193
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bullock Road",
+            "at_m": 2134
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bullock Road",
+            "at_m": 3328
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Elys Ford Road",
+            "at_m": 3441
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hooker Drive",
+            "at_m": 4243
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4816
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "chancellorsville-10k",
+      "name": "Chancellorsville Battlefield, 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4987.8,
+      "lead_in_m": 39.5,
+      "start_line_from_lead_in_start_m": 27.3,
+      "start_finish": {
+        "lat": 38.308465,
+        "lng": -77.632645
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/206381030,way/1013397871,way/1154907749,way/1177643141,way/1177643143",
+      "source_checked_at": "2026-11-29",
+      "geojson": "chancellorsville-10k.geojson",
+      "elevation_m": 83,
+      "checkpoints": [
+        {
+          "lat": 38.311434,
+          "lng": -77.643014
+        },
+        {
+          "lat": 38.318974,
+          "lng": -77.642993
+        },
+        {
+          "lat": 38.313831,
+          "lng": -77.633895
+        },
+        {
+          "lat": 38.3126,
+          "lng": -77.636866
+        },
+        {
+          "lat": 38.31438,
+          "lng": -77.646572
+        },
+        {
+          "lat": 38.317956,
+          "lng": -77.635993
+        }
+      ],
+      "waypoint_count": 435,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Chancellorsville Battlefield Visitor Center lot, where the History Trail starts. Cross Elys Ford Road and follow the trail east; the start line is about 160 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Chancellorsville History Loop Trail",
+            "at_m": 190
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Elys Ford Road",
+            "at_m": 199
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bullock Road",
+            "at_m": 2140
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bullock Road",
+            "at_m": 3335
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Elys Ford Road",
+            "at_m": 3447
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hooker Drive",
+            "at_m": 4250
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4822
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
