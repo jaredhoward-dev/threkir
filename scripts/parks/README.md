@@ -11,6 +11,9 @@ scripts/parks/
   lib/road_crossings.mjs         pure: where a course crosses a motor road at grade
   lib/course_ends.mjs            pure: the car parks and motor roads around each course end
   lib/golive_gate.mjs            pure: the go-live gate, whose checks decide a park's release
+  lib/scout_network.mjs          pure: a park's OSM foot network as the scout's junction graph
+  lib/scout_routes.mjs           pure: the scout's lap search and Build / Maybe / Drop rating
+  scout.mjs                      network step: one Overpass query -> the scouting table and way ids
   fetch_snapshot.mjs             network step: OSM ways + USGS elevations + road crossings + course ends -> snapshot.json
   build.mjs                      offline step: spec + snapshot -> <course>.geojson + manifest.json
   lib/catalogue_payload.mjs      pure: manifest + GeoJSON -> the load payload and its SQL
@@ -28,6 +31,25 @@ scripts/parks/
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
 ```
+
+## Scouting a park
+
+`scout.mjs` finds which race distances a park's trails can carry before anyone writes a `park.json` (issue #1431; the method is #1430 § "How the routes were found", decisions § 2618). It makes one Overpass query, so run it by hand, not in a loop:
+
+```
+node scripts/parks/scout.mjs scripts/parks/catalogue/us-va/deep-run       # a park.json's osm_boundary
+node scripts/parks/scout.mjs --boundary relation/11623997 --name "Deep Run Park"
+node scripts/parks/scout.mjs --around 37.6466,-77.5762 --radius-m 1500 --name "Deep Run Park"
+```
+
+`--save <file>` keeps the Overpass response and `--from <file>` scouts it again offline; keep that file out of the repo (the park's reviewed `snapshot.json` is the committed copy of OSM). `--exclude-ways 1,2` leaves out ways known to be closed, `--distances 5k,10k` narrows the search, and `--json` prints the picks as data.
+
+- **Network** (`lib/scout_network.mjs`): footway, path, track, cycleway and bridleway ways, less every way the build's `footAccessRefusal` refuses, so a pick never walks a way the gate would stage. A bare `highway=cycleway` is kept (it is the one refusal `trail_review.foot_confirmed` can lift) and listed with the `footAccessWarning` ways as "foot access to confirm". Sidewalks (`footway=sidewalk` or `crossing`) are not trail: a run of 400 m or less is used only to link two trail nodes the trail joins only the long way round (over twice as far) or not at all. A trail dead end within 15 m of another trail node is joined, node to node: a dead end that stops beside the middle of a long OSM segment, with no node near, is not joined. Two ways over the same pair of nodes are one piece of trail, as the gate's edge key counts them, so a duplicated way never turns an out-and-back into a loop. Each join and link is listed as a check: a likely OSM fix, and a join over the gate's 10 m (`JOIN_MAX_M`) can never be a `trail_review.joins` entry, so it needs the path mapped.
+- **Laps** (`lib/scout_routes.mjs`): for each distance it tries 1 lap up to the gate's `MAX_LAPS` (1 for a 5K, 2 for a 10K, 3 for a half or marathon), each lap at least `LONG_LAP_MIN_M` from the marathon up. A lap is the longest loop with no node twice that fits, plus an out-and-back spur for the rest (turning mid-trail if it must), or two loops that share no trail joined by the shortest stem between them, plus a spur. It keeps the fewest laps that rate Build, or else the lap count with the least backtracking.
+- **Rating**: backtracking is the share of one lap that re-runs trail the same lap already ran, as the gate's `backtrackShare` measures it on a built course. **Build** at `BACKTRACK_MAX` (15 %) or less, **Maybe** at 30 % or less, **Drop** above.
+- **Output**: a table row in the issues' form ("one 5.0 km lap, 1% (Build)", "2 × 10.6 km, 0% (Build)"), then for each pick its `osm_ways`, start node and `loop_via` pins to seed the course in `park.json`. The pins are in the form *Race courses* asks for (every junction and the node after it, every turn and the node after it, a node at least every 400 m), taken from the lap's own walk, so `traceVia` reproduces it; the printed walked length can run a few metres over the lap, because a spur turns at the first node at or past its length, and the checks it uses.
+
+The loop search only follows junctions that can lie on a loop, stops a path once the graph distance home no longer fits, and splits a fixed step budget (`CYCLE_SEARCH_BUDGET`) evenly between start nodes. In a dense network it hits that budget and says so; a longer loop may then exist. Deep Run (9 km of trail) takes about 10 s. A scout is not a course: every pick still goes through `trail_review` against the land manager's map and the steps below.
 
 ## Adding a course
 
