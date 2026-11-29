@@ -156,6 +156,9 @@ const (
 	MetaStravaActivityType = "strava_activity_type"
 	MetaImportedFrom       = "imported_from"
 	MetaImportedAt         = "imported_at"
+	// How the source says an import was made: recorded / manual / trainer /
+	// flagged. Boards skip all but recorded (decisions § 2623).
+	MetaImportProvenance = "import_provenance"
 
 	// Read by the distance recompute (kind='distance_recompute') to decide
 	// whether a run's distance is GPS-measured and the estimator's to
