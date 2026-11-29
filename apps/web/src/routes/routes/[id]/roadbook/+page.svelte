@@ -21,6 +21,7 @@
 		type TargetStatus
 	} from '#lib/routes/roadbook.ts';
 	import { kindSpec } from '#lib/routes/route_markers.ts';
+	import { pacingModelParam, parsePacingModel } from '#lib/routes/roadbook_params.ts';
 	import { toRouteGpxWithMarkers, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
 	import {
@@ -129,7 +130,7 @@
 		return raw ? parseClockToMinutes(raw) : null;
 	});
 
-	let model = $derived<PacingModel>(params.get('model') === 'even' ? 'even' : 'effort');
+	let model = $derived<PacingModel>(parsePacingModel(params.get('model')));
 
 	// Fueling overlay — off by default. `?fuel=1` shows per-leg carbs + fluid;
 	// `?heat=1` bumps fluid by the heat factor.
@@ -457,10 +458,18 @@
 				/>
 			</label>
 			<div class="model-toggle" role="group" aria-label={m('roadbook.pacingModel')}>
-				<button class:active={model === 'effort'} onclick={() => updateParam('model', 'effort')}>
+				<button
+					class:active={model === 'effort'}
+					aria-pressed={model === 'effort'}
+					onclick={() => updateParam('model', pacingModelParam('effort'))}
+				>
 					{m('roadbook.modelEffort')}
 				</button>
-				<button class:active={model === 'even'} onclick={() => updateParam('model', null)}>
+				<button
+					class:active={model === 'even'}
+					aria-pressed={model === 'even'}
+					onclick={() => updateParam('model', pacingModelParam('even'))}
+				>
 					{m('roadbook.modelEven')}
 				</button>
 			</div>
