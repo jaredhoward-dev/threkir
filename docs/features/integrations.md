@@ -218,7 +218,7 @@ Native in-app OAuth via `flutter_web_auth_2` — Chrome Custom Tabs on Android, 
 
 ### What a refused connect may say
 
-Every refusal `connect` answers is a stable `{ error: '<code>' }` from `STRAVA_CONNECT_ERROR_CODES` (`strava-import/connect_errors.ts`). The missing-`activity:read_all` refusal used to be an English sentence in a text/plain body. Both clients map a code to a reason through the `stravaConnectError` parity pair (`strava_sync_result.ts` ↔ `strava_sync_result.dart`): `not_configured`, `missing_scope`, `code_rejected`, `signed_out`, or `generic`. Each reason is worded from the catalogue: web throws an `AppError` (`stravaConnectAppError`), and mobile's `ApiClient.completeStravaOAuth` throws a `StravaConnectFailure` that `stravaConnectErrorMessage` renders. A `generic` code is rethrown as the transport raised it, so a dropped connection still reads as offline. The code itself and the OAuth callback's `error` parameter are logged and never shown. Backward compatibility: mobile builds before `497c1b42e` show a failed connect as `Strava sign-in failed: <exception>`, and the exception's text prints the decoded body, so they showed the old sentence verbatim. The missing-scope refusal therefore answers `{ error: 'missing_scope', message: '<the old sentence>' }` (`LEGACY_CONNECT_MESSAGES`) and those builds keep the sentence inside their banner; current clients read `error` only. Web builds of the same age read `error` only, falling back to `connect_failed` when there is none, so they showed a code before and after. **Deploy order:** the function can ship before or after the clients, because both bodies are readable by both generations; drop `message` only once the minimum supported mobile build includes `497c1b42e` (`connect_errors.test.ts` names the condition). Pinned by `connect_errors.test.ts` (Deno), `strava_connect_error.test.ts`, `strava_connect_call_test.dart` and `strava_connect_error_message_test.dart`.
+Every refusal `connect` answers is a stable `{ error: '<code>' }` from `STRAVA_CONNECT_ERROR_CODES` (`strava-import/connect_errors.ts`). The missing-`activity:read_all` refusal used to be an English sentence in a text/plain body. Both clients map a code to a reason through the `stravaConnectError` parity pair (`strava_sync_result.ts` ↔ `strava_sync_result.dart`): `not_configured`, `missing_scope`, `already_linked` (`strava_already_linked`: the Strava account is linked to another account here), `code_rejected`, `signed_out`, or `generic`. Each reason is worded from the catalogue: web throws an `AppError` (`stravaConnectAppError`), and mobile's `ApiClient.completeStravaOAuth` throws a `StravaConnectFailure` that `stravaConnectErrorMessage` renders. A `generic` code is rethrown as the transport raised it, so a dropped connection still reads as offline. The code itself and the OAuth callback's `error` parameter are logged and never shown. Backward compatibility: mobile builds before `497c1b42e` show a failed connect as `Strava sign-in failed: <exception>`, and the exception's text prints the decoded body, so they showed the old sentence verbatim. The missing-scope refusal therefore answers `{ error: 'missing_scope', message: '<the old sentence>' }` (`LEGACY_CONNECT_MESSAGES`) and those builds keep the sentence inside their banner; current clients read `error` only. Web builds of the same age read `error` only, falling back to `connect_failed` when there is none, so they showed a code before and after. **Deploy order:** the function can ship before or after the clients, because both bodies are readable by both generations; drop `message` only once the minimum supported mobile build includes `497c1b42e` (`connect_errors.test.ts` names the condition). Pinned by `connect_errors.test.ts` (Deno), `strava_connect_error.test.ts`, `strava_connect_call_test.dart` and `strava_connect_error_message_test.dart`.
 
 A `sync` Strava refuses because it no longer accepts the stored grant answers `401 { error: 'refresh_failed', reconnect_required: true }`. The same mapping reads it as `reconnect`, and both clients word it as "Strava no longer accepts this connection. Disconnect Strava, then connect it again." (`settingsIntegrations.stravaErrReconnect` / `integrationsStravaErrReconnect`) inside their sync-failed line, rather than the generic "Something went wrong". Web gets it through `stravaRefusal` (sync and disconnect); mobile's `ApiClient.syncStrava` throws `StravaConnectFailure` like the connect call. Pinned by `strava_connect_error.test.ts`, `strava_connect_call_test.dart`, and `strava-sync-refusal.spec.ts`.
 
@@ -298,24 +298,24 @@ if (aspect_type !== 'create' && aspect_type !== 'update') return new Response('O
 // legacy service_role fallback — never read the key env vars directly.
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
 
-// 3. Look up the integration WITHOUT joining secrets — tokens live in Vault
-const { data: integration } = await supabase
-  .from('integrations').select('user_id')
-  .eq('provider', 'strava').eq('external_id', String(owner_id))
-  .single();
-if (!integration) return new Response('OK');                          // unknown athlete: ack and drop
+// 3. Look up the LIVE link WITHOUT joining secrets — tokens live in Vault.
+//    Zero, one or several rows (several predate the unique index, § 2622).
+const owner = await resolveStravaAthleteOwner(supabase, String(owner_id));
+if (owner.status === 'lookup_failed') return rollBackDedupeAnd500();   // transient: let Strava retry
+if (owner.status === 'none') return new Response('OK');              // unknown athlete: ack and drop
+const userId = owner.userId;                                          // 'many': the most recently updated link
 
 // 4. Dedupe before refresh — repeated webhooks are common
-if (await isAlreadyImported(supabase, integration.user_id, object_id)) return new Response('OK');
+if (await isAlreadyImported(supabase, userId, object_id)) return new Response('OK');
 
 // 5. Fetch tokens from Vault; refresh if within 5 min of expiry
-let { accessToken, expiresAt } = await getTokens(supabase, integration.user_id);
-if (expiresAt - Date.now() < 5 * 60_000) ({accessToken} = await refreshStravaToken(supabase, integration.user_id));
+let { accessToken, expiresAt } = await getTokens(supabase, userId);
+if (expiresAt - Date.now() < 5 * 60_000) ({accessToken} = await refreshStravaToken(supabase, userId));
 
 // 6. Fetch + filter + ingest via the same code path as backfill
 const activity = await fetchStravaActivity(accessToken, object_id);
 if (!isRunOrWalkOrHike(activity.sport_type)) return new Response('OK');
-await ingestActivity(supabase, integration.user_id, accessToken, activity);
+await ingestActivity(supabase, userId, accessToken, activity);
 
 // 7. ALWAYS 200 — Strava retries on non-2xx and a retry storm would re-trigger ingest
 return new Response('OK');
@@ -325,6 +325,8 @@ Important properties of the real implementation:
 
 - **Always 200 on the success and the swallow paths.** Returning 5xx invites Strava's retry policy (~5 retries over an hour); since the function de-dupes on `metadata.strava_id`, a retry just costs us a token refresh + a fetch. We log to Sentry via `withSentry` instead.
 - **Tokens live in Vault** (decisions §41). The integration row exposes `user_id` + `external_id` + `scope`; the actual `access_token` / `refresh_token` go through `get_integration_tokens` / `set_integration_tokens` SECURITY DEFINER RPCs.
+- **One live account per Strava athlete** ([decisions § 2622](../architecture/decisions.md)). `integrations_live_external_id_uniq` is a partial unique index on `(provider, external_id)` over live rows (`disconnected_at is null`). `connect` looks up the athlete's live holders with the secret key before it writes and refuses `409 strava_already_linked` when another account holds it; the index's 23505 maps to the same code for two connects that race. A connect also clears `disconnected_at`, so a reconnected link is live again. Rows duplicated before the index existed are left alone by the migration, which builds the index only when there are none. An operator retires them with `private.resolve_duplicate_athlete_links()` (dry run by default; `true` disconnects all but the most recently updated link per athlete with reason `duplicate_athlete`, drops their Vault tokens and builds the index). Until then the webhook routes each event to that same most recent link and logs `strava_duplicate_athlete_link`.
+- **Grants are revoked only when nobody else depends on them.** A Strava deauthorize ends the athlete's whole grant to this app, every token included. So the `missing_scope` refusal revokes the grant it was just issued only when no live integration holds the athlete. A reconnect revokes the previous grant only when it belonged to a different athlete that no other live link holds, after the new tokens are stored, refreshing an expired access token for that one call; a failure there is logged and never fails the reconnect. `strava_already_linked` revokes nothing: the grant is the other account's too.
 - **Dedupe key is `metadata.strava_id`** (jsonb), not a column, not `external_id`. The shared `isAlreadyImported` helper checks both the legacy `external_id LIKE 'strava:%'` shape and the metadata shape so historic and current rows both block re-ingestion.
 - **Sport-type filter narrows to run / walk / hike.** A user's bike ride or swim is acknowledged but not ingested.
 - **An athlete deauthorization disconnects the integration.** When an athlete revokes our access from their Strava settings, Strava pushes `object_type: "athlete"`, `aspect_type: "update"`, `updates: { authorized: "false" }`, and its API terms require acting on it. Both receivers do: the Edge Function calls `disconnectDeauthorizedAthlete` (`_shared/strava_disconnect.ts`), and the Go endpoint enqueues a `strava_event` job whose handler does the same work. Either way the Vault tokens are dropped (`delete_user_provider_secrets`) and the row is stamped `disconnected_at` with `disconnected_reason = 'athlete_deauthorized'` — the same teardown as the user-initiated Disconnect (`disconnectStravaLocally`, reason `user_initiated`), minus the `/oauth/deauthorize` call, since the grant is already dead at Strava. The event is freshness-gated but not deduped (disconnecting is idempotent), and every exit is a 200. The Go decoder now also declares `subscription_id` and `updates`, which Strava sends on every event and which its refuse-unknown-fields decoder used to answer with a 400.

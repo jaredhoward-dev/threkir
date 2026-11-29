@@ -1796,9 +1796,25 @@ create table integrations (
   sync_cursor              text,                     -- resume point for a truncated `strava-import` walk: {"v":1,"from","after","before"} epoch seconds. Written on a truncation that made progress, cleared on a finished window / connect / disconnect (decisions § 768)
   created_at               timestamptz default now(),
   updated_at               timestamptz default now(),
+  disconnected_at          timestamptz,              -- NULL = live; stamped on a revoked grant or a disconnect (20261004_001)
+  disconnected_reason      text,                     -- invalid_grant | unauthorized | user_initiated | athlete_deauthorized | duplicate_athlete
   unique (user_id, provider)
 );
+
+-- One live account per external athlete (20280108101455, decisions § 2622).
+-- Built by the migration only when no live duplicates exist; otherwise by
+-- private.resolve_duplicate_athlete_links(true) once an operator retires them.
+create unique index integrations_live_external_id_uniq
+  on integrations (provider, external_id)
+  where disconnected_at is null and external_id is not null;
 ```
+
+`private.resolve_duplicate_athlete_links(p_apply boolean default false)` lists
+every live row in a duplicated `(provider, external_id)` group as `keep` (the
+most recently updated) or `disconnect`. With `true` it stamps the `disconnect`
+rows disconnected (`duplicate_athlete`), drops their Vault tokens through
+`delete_user_provider_secrets` and builds the index. It deletes nothing and
+calls no provider. Revoked from every API role; operator-only.
 
 **Tokens live in Supabase Vault, not on the row.** OAuth access / refresh
 tokens are encrypted at rest by Supabase Vault (libsodium, project-managed
