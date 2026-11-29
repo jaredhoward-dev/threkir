@@ -23,6 +23,7 @@ import {
   computeGlobalSegmentEfforts,
   diagnoseGlobalSegmentAttempts,
   GLOBAL_SEGMENT_MATCHER_VERSION,
+  globalSegmentEffortPhysicsRefusal,
   globalSegmentGeometry,
   parseCourseCheckpoints,
   trackExtent,
@@ -361,9 +362,35 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
 
   const { ids, geometries } = scorableGeometries(rows, checkpointRows);
   const results = computeGlobalSegmentEfforts(points, geometries);
+
+  // The physics check (issue #1455) reads the run's activity: a ride is held
+  // to its own ceiling and not to the on-foot world bests. Read only when
+  // there is an effort to check, and fail closed: without it nothing is
+  // written and the job retries.
+  let activityType: string | null = null;
+  if (results.some((r) => r !== null)) {
+    const { data: run, error: runErr } = await client
+      .from('runs')
+      .select('activity_type')
+      .eq('id', runId)
+      .maybeSingle();
+    if (runErr) throw new Error(`run activity read failed (${runErr.code ?? 'unknown'})`);
+    if (!run) return none('missing');
+    activityType = run.activity_type;
+  }
+
   const efforts: { global_segment_id: string; time_seconds: number; started_at: string; matched_by: string }[] = [];
   for (let i = 0; i < ids.length; i++) {
     const eff = results[i];
+    // A refused effort is left out of the efforts while its segment stays a
+    // candidate, so record_segment_match also removes one stored for it.
+    // There is no held-for-review effort state yet (#1455 Phase 2), so an
+    // elite time past the margin is refused, with its reason in the log.
+    const refusal = eff ? globalSegmentEffortPhysicsRefusal(points, eff, geometries[i].distance_m, activityType) : null;
+    if (refusal) {
+      console.warn(`segment-match: effort refused by the physics check (${refusal}) on segment ${ids[i]}`);
+      continue;
+    }
     if (eff) {
       efforts.push({
         global_segment_id: ids[i],
