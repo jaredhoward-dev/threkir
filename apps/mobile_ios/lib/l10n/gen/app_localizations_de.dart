@@ -24653,4 +24653,20 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get exploreMapRunRecording =>
       'Beende zuerst die laufende Aufzeichnung und lade dann diese Route.';
+
+  @override
+  String get prefsCueParkCourse => 'Parkstrecken';
+
+  @override
+  String get prefsCueParkCourseSubtitle =>
+      'Zeitmessung gestartet, jeder Kontrollpunkt und deine Zielzeit auf einer Parkstrecke';
+
+  @override
+  String get prefsCueParkCourseInfo =>
+      'Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“';
+
+  @override
+  String runCourseCheckpoint(int number, int count) {
+    return 'Kontrollpunkt $number von $count';
+  }
 }

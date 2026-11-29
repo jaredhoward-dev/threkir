@@ -24396,4 +24396,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get exploreMapRunRecording =>
       'Finish the run you\'re recording first, then load this route.';
+
+  @override
+  String get prefsCueParkCourse => 'Park courses';
+
+  @override
+  String get prefsCueParkCourseSubtitle =>
+      'Timing started, each checkpoint, and your finish time on a park course';
+
+  @override
+  String get prefsCueParkCourseInfo =>
+      'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”';
+
+  @override
+  String runCourseCheckpoint(int number, int count) {
+    return 'Checkpoint $number of $count';
+  }
 }

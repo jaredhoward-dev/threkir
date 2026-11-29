@@ -229,7 +229,14 @@
 			zoom: 1,
 			cooperativeGestures: touch,
 			locale: twoFingerHint ? { 'CooperativeGesturesHandler.MobileHelpText': twoFingerHint } : undefined,
+			// The credit goes on the top edge rather than MapLibre's default
+			// bottom-right: below 64rem a course's preview floats over the foot
+			// of the screen, and with the map scrolled to the top that sheet
+			// covers the map's lower part. MapTiler and OpenStreetMap both
+			// require the credit on screen (issue #1484).
+			attributionControl: false,
 		});
+		map.addControl(new maplibregl.AttributionControl(), 'top-left');
 		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 		stopResize = watchMapResize(container, map);
 		for (const kind of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {

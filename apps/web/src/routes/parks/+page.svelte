@@ -113,6 +113,9 @@
 
 	const listOpen = $derived(page.url.searchParams.get('view') === 'list');
 	let listHeading = $state<HTMLElement | null>(null);
+	// The List button's height, so the map's bottom controls and its credit
+	// sit above it rather than under it (0 when it is hidden on a wide screen).
+	let listButtonHeight = $state(0);
 
 	function withView(list: boolean): string {
 		const params = new URLSearchParams(page.url.search);
@@ -221,7 +224,7 @@
 				{#if geoError}<p class="geo-error" role="status" data-testid="parks-geo-error">{geoError}</p>{/if}
 			</div>
 
-			<section class="map-pane" aria-label={m('parks.mapLabel')}>
+			<section class="map-pane" aria-label={m('parks.mapLabel')} style:--list-button-height="{listButtonHeight}px">
 				<ParksMap
 					bind:this={mapRef}
 					parks={pins}
@@ -236,7 +239,13 @@
 						{m('races.nearMe')}
 					</button>
 				{/if}
-				<button type="button" class="btn btn-primary list-button" onclick={() => void openList()} data-testid="parks-list-button">
+				<button
+					type="button"
+					class="btn btn-primary list-button"
+					onclick={() => void openList()}
+					bind:offsetHeight={listButtonHeight}
+					data-testid="parks-list-button"
+				>
 					<span class="material-symbols" aria-hidden="true">list</span>
 					{m('parks.listButton', { n: inView })}
 				</button>
@@ -335,9 +344,9 @@
 		inset-inline: var(--space-md);
 		width: fit-content;
 		margin-inline: auto;
-		/* Over MapLibre's control corners (z-index 2): a narrow map opens its
-		   attribution expanded across the bottom edge, which took the tap. The
-		   Explore map's list pill sits at the same height (ExploreShell). */
+		/* Over MapLibre's control corners (z-index 2) in case they ever meet;
+		   the corners are lifted clear of it below. The Explore map's list pill
+		   sits at the same height (ExploreShell). */
 		z-index: 5;
 		display: inline-flex;
 		align-items: center;
@@ -345,6 +354,16 @@
 		min-height: var(--tap-target-min);
 		border-radius: var(--radius-pill);
 		box-shadow: var(--shadow-md);
+	}
+	/* MapLibre's bottom corners hold the zoom buttons and the basemap credit
+	   ("MapLibre | (c) MapTiler (c) OpenStreetMap contributors"), which a
+	   narrow map opens expanded across its foot. MapTiler and OpenStreetMap
+	   both require that credit on screen, so on a phone, where the List
+	   button floats over the map's foot, the corners sit above the button
+	   (issue #1484). */
+	.map-pane :global(.maplibregl-ctrl-bottom-left),
+	.map-pane :global(.maplibregl-ctrl-bottom-right) {
+		bottom: calc(var(--space-md) + var(--list-button-height, 0px) + var(--space-xs));
 	}
 	.list-pane {
 		display: none;
@@ -409,6 +428,10 @@
 		.list-button,
 		.list-head {
 			display: none;
+		}
+		.map-pane :global(.maplibregl-ctrl-bottom-left),
+		.map-pane :global(.maplibregl-ctrl-bottom-right) {
+			bottom: 0;
 		}
 	}
 	:global(.parks-region-head) {

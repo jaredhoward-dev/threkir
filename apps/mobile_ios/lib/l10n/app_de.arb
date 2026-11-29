@@ -6531,5 +6531,9 @@
   "exploreMapDetails": "Details",
   "exploreMapRunThisRoute": "Diese Route laufen",
   "exploreMapRunFailed": "Die Route konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
-  "exploreMapRunRecording": "Beende zuerst die laufende Aufzeichnung und lade dann diese Route."
+  "exploreMapRunRecording": "Beende zuerst die laufende Aufzeichnung und lade dann diese Route.",
+  "prefsCueParkCourse": "Parkstrecken",
+  "prefsCueParkCourseSubtitle": "Zeitmessung gestartet, jeder Kontrollpunkt und deine Zielzeit auf einer Parkstrecke",
+  "prefsCueParkCourseInfo": "Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“",
+  "runCourseCheckpoint": "Kontrollpunkt {number} von {count}"
 }

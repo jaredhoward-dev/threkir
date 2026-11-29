@@ -51,6 +51,11 @@ class VoiceCue {
   static const phaseTransitions = 'phase_transitions';
   static const guidedRun = 'guided_run';
 
+  /// A park course timed live (#1438): "Timing started", each checkpoint
+  /// ("Checkpoint 2 of 6"), and "Finished!" with the course time. Its own id rather than riding [startFinish], which speaks
+  /// when the recording starts and stops.
+  static const parkCourse = 'park_course';
+
   static const all = [
     splits,
     startFinish,
@@ -61,6 +66,7 @@ class VoiceCue {
     markerTargets,
     phaseTransitions,
     guidedRun,
+    parkCourse,
   ];
 }
 

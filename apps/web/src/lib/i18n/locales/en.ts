@@ -5875,6 +5875,8 @@ export const en = {
 	"prefs.cue.phaseTransitionsHint": "A cue when each phase of your race-strategy plan begins.",
 	"prefs.cue.guidedRun": "Guided runs",
 	"prefs.cue.guidedRunHint": "The coach script of a guided run you armed before starting.",
+	"prefs.cue.parkCourse": "Park courses",
+	"prefs.cue.parkCourseHint": "Timing started, each checkpoint and your finish time on a park course.",
 	"prefs.weeklyDistanceGoal": "Weekly distance goal ({unit})",
 	"prefs.weeklyDistanceGoalPlaceholder": "e.g. {example}",
 	"prefs.weeklyDistanceGoalOutOfRange": "Enter a goal between {min} and {max} {unit}.",

@@ -210,6 +210,71 @@ function runsSourceFilterSites(ctx) {
 	return out;
 }
 
+// ── Entry: the on-foot board activities ────────────────────────────────────
+
+// Boards, records, park badges and month notices count only on-foot runs
+// (issue #1455, decisions § 2617). The allowlist lives in ONE SQL function,
+// `private.is_on_foot_activity`, and every reader calls it. Two things can
+// drift: the runs.activity_type CHECK gains a type nobody classified (it then
+// silently counts on no board), and a board reader stops calling the rule.
+// The first is this declared exclusion; the second is BOARD_READERS below.
+/** @type {readonly string[]} */
+export const NOT_ON_FOOT_ACTIVITIES = ['cycle'];
+
+/** The live readers of global_segment_efforts that rank, record or award. */
+/** @type {readonly string[]} */
+export const BOARD_READERS = [
+	'global_segment_leaderboard',
+	'global_segment_completions',
+	'park_course_month_runners',
+	'enqueue_park_course_month_notices',
+	'global_segment_effort_ranks',
+	'achievement_tiers_met',
+	'challenge_leaderboard',
+	'recompute_challenge_completion',
+];
+
+const ON_FOOT_RULE_CALL = /private\.(?:is_on_foot_activity|run_counts_on_boards)\s*\(/i;
+
+/** @param {Ctx} ctx @returns {Site[]} */
+function onFootRuleSites(ctx) {
+	const live = ctx.sql.live.get('private.is_on_foot_activity');
+	if (!live) return [];
+	const clause = /\bin\s*\(([^)]*)\)/i.exec(live.sql);
+	return clause ? [{ key: 'on-foot', where: `private.is_on_foot_activity() in ${live.file}`, values: sqlStringList(clause[1]) }] : [];
+}
+
+/** @param {Ctx} ctx @returns {Site[]} */
+function onFootActivityCheckSites(ctx) {
+	/** @type {Site | null} */
+	let last = null;
+	for (const { file, sql } of ctx.sql.statements) {
+		if (!/constraint\s+runs_activity_type_check/i.test(sql)) continue;
+		const clause = /check\s*\(\s*activity_type\s+in\s*\(([^)]*)\)/i.exec(sql);
+		if (!clause) continue;
+		last = {
+			key: 'on-foot',
+			where: `${file} (runs_activity_type_check minus NOT_ON_FOOT_ACTIVITIES)`,
+			values: sqlStringList(clause[1]).filter((v) => !NOT_ON_FOOT_ACTIVITIES.includes(v)),
+		};
+	}
+	return last === null ? [] : [last];
+}
+
+/** @param {Ctx} ctx @returns {Site[]} */
+function onFootBoardReaderSites(ctx) {
+	const rule = onFootRuleSites(ctx)[0]?.values ?? [];
+	return BOARD_READERS.map((name) => {
+		const live = ctx.sql.live.get(name);
+		const calls = live !== undefined && ON_FOOT_RULE_CALL.test(live.sql);
+		return {
+			key: 'on-foot',
+			where: `${name}() in ${live?.file ?? '(no live definition)'}`,
+			values: calls ? rule : ['<does not call private.is_on_foot_activity / run_counts_on_boards>'],
+		};
+	});
+}
+
 // ── Entry: the runners-nearby distance buckets ──────────────────────────────
 
 // Anchored on the declaration's own name rather than on "the first array in
@@ -1453,6 +1518,20 @@ export const REGISTRY = [
 		rails: [
 			{ label: 'runs_source_check (the column vocabulary)', sites: runsSourceCheckSites },
 			{ label: 'live SQL functions filtering runs.source', sites: runsSourceFilterSites },
+		],
+	},
+	{
+		name: 'on-foot board activities',
+		why:
+			'A board, record, park badge or month notice that counts a ride ranks a ' +
+			'bike against runners (issue #1455). The rule is one SQL allowlist; a new ' +
+			'activity type must be classified here, and every board reader must call it.',
+		match: 'all',
+		compare: 'set',
+		rails: [
+			{ label: 'private.is_on_foot_activity (the rule)', sites: onFootRuleSites },
+			{ label: 'runs_activity_type_check minus NOT_ON_FOOT_ACTIVITIES', sites: onFootActivityCheckSites },
+			{ label: 'board readers calling the rule', sites: onFootBoardReaderSites },
 		],
 	},
 	{

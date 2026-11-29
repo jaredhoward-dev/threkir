@@ -31704,5 +31704,31 @@
   "exploreMapRunRecording": "Finish the run you're recording first, then load this route.",
   "@exploreMapRunRecording": {
     "description": "Banner when Run this route is pressed while a run is already recording."
+  },
+  "prefsCueParkCourse": "Park courses",
+  "@prefsCueParkCourse": {
+    "description": "Settings row: the per-cue voice toggle for park course timing cues (#1438)."
+  },
+  "prefsCueParkCourseSubtitle": "Timing started, each checkpoint, and your finish time on a park course",
+  "@prefsCueParkCourseSubtitle": {
+    "description": "Subtitle under the park course voice cue toggle."
+  },
+  "prefsCueParkCourseInfo": "Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”",
+  "@prefsCueParkCourseInfo": {
+    "description": "Info sheet text for the park course voice cue toggle. The green start box and red finish box are the boxes drawn on the course map."
+  },
+  "runCourseCheckpoint": "Checkpoint {number} of {count}",
+  "@runCourseCheckpoint": {
+    "description": "Spoken on the recording screen when the runner timing a park course passes a checkpoint, in order. Counted from 1.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "2"
+      },
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
   }
 }

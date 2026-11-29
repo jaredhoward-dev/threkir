@@ -11777,7 +11777,9 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 	if (checkpointsBySegment === null) return 0;
 	const scorable = segments.filter((seg) => checkpointsBySegment.get(seg.id) !== null);
 
-	const { computeGlobalSegmentEfforts, globalSegmentGeometry } = await import('../segments/segments');
+	const { computeGlobalSegmentEfforts, globalSegmentEffortPhysicsRefusal, globalSegmentGeometry } = await import(
+		'../segments/segments'
+	);
 	// One sweep over the candidates rather than a call per segment: the
 	// track's extent is then measured once.
 	const efforts = computeGlobalSegmentEfforts(
@@ -11800,10 +11802,15 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 	for (let i = 0; i < scorable.length; i++) {
 		// An effort the server's client bounds would refuse is treated as no
 		// match, before anything is deleted: written in the batch it would
-		// fail the whole statement.
+		// fail the whole statement. So is one the segment-match physics check
+		// refuses (issue #1455), so the fallback never writes what the server
+		// pass removes.
 		const measured = efforts[i];
 		const eff =
-			measured && globalSegmentEffortRefusal(measured, runRow, scorable[i].distance_m) === null
+			measured &&
+			globalSegmentEffortRefusal(measured, runRow, scorable[i].distance_m) === null &&
+			globalSegmentEffortPhysicsRefusal(input.track, measured, scorable[i].distance_m, runRow.activity_type) ===
+				null
 				? measured
 				: null;
 		const have = stored.get(scorable[i].id);

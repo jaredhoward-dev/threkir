@@ -24676,6 +24676,22 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get exploreMapRunRecording =>
       'Termine primeiro a corrida que está a gravar e depois carregue esta rota.';
+
+  @override
+  String get prefsCueParkCourse => 'Percursos do parque';
+
+  @override
+  String get prefsCueParkCourseSubtitle =>
+      'Início da cronometragem, cada ponto de controlo e o seu tempo final num percurso do parque';
+
+  @override
+  String get prefsCueParkCourseInfo =>
+      'Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.»';
+
+  @override
+  String runCourseCheckpoint(int number, int count) {
+    return 'Ponto de controlo $number de $count';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -49330,4 +49346,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get exploreMapRunRecording =>
       'Termine primeiro a corrida que você está gravando e depois carregue esta rota.';
+
+  @override
+  String get prefsCueParkCourse => 'Percursos do parque';
+
+  @override
+  String get prefsCueParkCourseSubtitle =>
+      'Início da cronometragem, cada ponto de controle e seu tempo final em um percurso do parque';
+
+  @override
+  String get prefsCueParkCourseInfo =>
+      'Fala enquanto você corre um percurso do parque: quando seu tempo começa ao sair da caixa verde de largada, em cada ponto de controle, e seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: “Ponto de controle 2 de 6.”';
+
+  @override
+  String runCourseCheckpoint(int number, int count) {
+    return 'Ponto de controle $number de $count';
+  }
 }

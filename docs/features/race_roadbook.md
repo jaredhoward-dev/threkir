@@ -90,7 +90,11 @@ on, per the snapping rule above.
 
 The web page encodes the **goal time, start time, and pacing model in the URL
 query params** (`?goal=<seconds>&start=HH:MM&model=effort|even`), so a runner
-sends crew the link and they see the identical sheet. There is **no
+sends crew the link and they see the identical sheet. A link with no `model`
+reads as `effort`, the default, so links shared before the param existed keep
+their sheet; the toggle always writes the model it selects, `model=even` or
+`model=effort`, and never clears the param (`routes/roadbook_params.ts`; until
+issue #1486 the Even button cleared it, which read back as Effort). There is **no
 persistence** in v1 — no `race_plans` table. The page is print-friendly
 (`@media print` + a Print button) and offers Copy-as-text (a pasteable table)
 for a crew chat. The default goal seeds from route distance at a moderate trail

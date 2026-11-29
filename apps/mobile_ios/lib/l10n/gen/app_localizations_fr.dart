@@ -24717,4 +24717,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get exploreMapRunRecording =>
       'Terminez d\'abord la course en cours d\'enregistrement, puis chargez cet itinéraire.';
+
+  @override
+  String get prefsCueParkCourse => 'Parcours de parc';
+
+  @override
+  String get prefsCueParkCourseSubtitle =>
+      'Début du chrono, chaque point de contrôle et votre temps d\'arrivée sur un parcours de parc';
+
+  @override
+  String get prefsCueParkCourseInfo =>
+      'Parle pendant que vous courez un parcours de parc : quand votre temps démarre en quittant la zone de départ verte, à chaque point de contrôle, et votre temps de parcours en entrant dans la zone d\'arrivée rouge. Exemple : « Point de contrôle 2 sur 6. »';
+
+  @override
+  String runCourseCheckpoint(int number, int count) {
+    return 'Point de contrôle $number sur $count';
+  }
 }

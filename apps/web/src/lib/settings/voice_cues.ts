@@ -31,6 +31,7 @@ export const VOICE_CUE_IDS = [
 	'marker_targets',
 	'phase_transitions',
 	'guided_run',
+	'park_course',
 ] as const;
 
 export type VoiceCueId = (typeof VOICE_CUE_IDS)[number];

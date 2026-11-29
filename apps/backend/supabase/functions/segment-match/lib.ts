@@ -23,6 +23,7 @@ import {
   computeGlobalSegmentEfforts,
   diagnoseGlobalSegmentAttempts,
   GLOBAL_SEGMENT_MATCHER_VERSION,
+  globalSegmentEffortPhysicsRefusal,
   globalSegmentGeometry,
   parseCourseCheckpoints,
   trackExtent,
@@ -361,9 +362,40 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
 
   const { ids, geometries } = scorableGeometries(rows, checkpointRows);
   const results = computeGlobalSegmentEfforts(points, geometries);
+
+  // The physics check (issue #1455) reads the run's activity: a ride is held
+  // to its own ceiling and not to the on-foot world bests. Read only when
+  // there is an effort to check, and fail closed: without it nothing is
+  // written and the job retries.
+  let activityType: string | null = null;
+  if (results.some((r) => r !== null)) {
+    const { data: run, error: runErr } = await client
+      .from('runs')
+      .select('activity_type')
+      .eq('id', runId)
+      .maybeSingle();
+    if (runErr) throw new Error(`run activity read failed (${runErr.code ?? 'unknown'})`);
+    if (!run) return none('missing');
+    activityType = run.activity_type;
+  }
+
   const efforts: { global_segment_id: string; time_seconds: number; started_at: string; matched_by: string }[] = [];
+  const refused = ids.map(() => false);
   for (let i = 0; i < ids.length; i++) {
     const eff = results[i];
+    // A refused effort is left out of the efforts while its segment stays a
+    // candidate, so record_segment_match also removes one stored for it.
+    // There is no held-for-review effort state yet (#1455 Phase 2), so an
+    // elite time past the margin is refused, with its reason in the log. Its
+    // span is not a timed one to the diagnosis below, so it hides no other
+    // course's attempt; the refused course itself gets no "why no time" card
+    // yet, since park_course_attempts has no outcome for this reason.
+    const refusal = eff ? globalSegmentEffortPhysicsRefusal(points, eff, geometries[i].distance_m, activityType) : null;
+    if (refusal) {
+      refused[i] = true;
+      console.warn(`segment-match: effort refused by the physics check (${refusal}) on segment ${ids[i]}`);
+      continue;
+    }
     if (eff) {
       efforts.push({
         global_segment_id: ids[i],
@@ -394,7 +426,7 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
   // time, so a failure here is logged and the pass still counts as recorded:
   // it must never cost the run its times (layered resilience).
   try {
-    const attempts = attemptRows(ids, diagnoseGlobalSegmentAttempts(points, geometries), checkpointRows);
+    const attempts = attemptRows(ids, diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), checkpointRows);
     const { data: attStatus, error: attErr } = await client.rpc('record_park_course_attempts', {
       p_run_id: runId,
       p_track_version: src.track_version,
