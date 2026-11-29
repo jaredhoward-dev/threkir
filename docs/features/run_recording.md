@@ -350,6 +350,21 @@ Other recorders are deliberately unchanged:
 - **Apple Watch.** Core Location again, with no way to force the watch's own receiver: watchOS may use the paired iPhone's location while it is nearby. Unmeasured.
 - **Garmin Connect IQ and the custom watch.** Both already read their own GNSS receivers; there is no fused layer to route around.
 
+### Mock-location flag
+
+Issue #1455, decisions § 2624. Every recorder stores the platform's own word on whether a fix came from a mock or simulated location source, as `"mocked": true` on that point of the stored track; the key is omitted on every other fix and never written `false`, so honest tracks keep their size and every older track, import and custom-watch track reads as unmocked.
+
+| Recorder | Source of the flag |
+|---|---|
+| Phone, Android (`RunRecorder._waypointFor`) | geolocator's `Position.isMocked` (`Location.isFromMockProvider`), and on the receiver stream `GnssLocationBridge.kt`'s `isMock` / `isFromMockProvider` mapped onto the same field |
+| Phone, iOS | geolocator's `Position.isMocked`, which geolocator_apple fills from `CLLocation.sourceInformation.isSimulatedBySoftware` on iOS 15+ (false below it) |
+| Wear OS (`GpsRecorder.gpsPointFrom`) | `Location.isMock` from API 31, `isFromMockProvider` on API 30; `GpsPoint.mocked`, written by `TrackWriter.append` |
+| watchOS (`WorkoutManager.isSimulated`) | `CLLocation.sourceInformation?.isSimulatedBySoftware`; `TrackPointRecord.mocked` |
+
+The phone keeps it through the watch ingest (`runFromWatchPayload`), the local store (`Waypoint.toJson`), the upload codec (`ApiClient`), the heart-rate strip and every `Waypoint` copy helper. It is not a distance input and nothing that draws the line reads it.
+
+`segment-match` (and the web fallback writer) refuses a catalogue effort as `mocked_location` when any stored fix carrying the flag lies from the last timed fix at or before the effort's start to the first at or after its end, off-track fixes included, through the physics check's own path (`globalSegmentEffortPhysicsRefusal`, [park_courses.md § The physics check](park_courses.md)). A mocked fix elsewhere on the run costs nothing. The flag is an honest device's signal, not tamper evidence: a spoofer who edits the track file can drop the key, which is what the attestation tier in #1455 Phase 3 is for.
+
 ### Location outside the recorder
 
 The fused-provider request above is the only one in the app allowed to ask Android for better location settings. geolocator_android's `FusedLocationClient.startPositionUpdates` runs `SettingsClient.checkLocationSettings` for every request, a one-shot `getCurrentPosition` included, and on `RESOLUTION_REQUIRED` starts Google's "For a better experience, your device will need to use Location Accuracy" dialog, at any accuracy. At run start that dialog is worth its interruption. Anywhere else it is not, so every other screen reads its position through `lib/quiet_location.dart` (`quietPositionFixes` on open, `locateForBrowse` on a Locate tap), which uses `browseLocationSettings()`: balanced accuracy through `LocationManager` (`forceLocationManager: true`), which never shows the dialog. On Android 12+ that still reaches the fused provider through `LocationManager` (see *Why not `forceLocationManager`* above), which is fine for centring a map and is why it is no route to raw GPS for a track. The idle Run page's GPS status is the one other reader, through `lib/pre_run_status.dart`: it is the recorder's own page asking, before START, whether a GPS run can get a fix, and it too forces `LocationManager` ([§ Before the run](#before-the-run-the-idle-pages-gps-status)). `test/quiet_location_test.dart` fails a file in `lib/` that reads a position or asks for settings or accuracy outside the helper ([decisions § 2277](../architecture/decisions.md), [conventions.md § Mobile location has two intents](../architecture/conventions.md)).

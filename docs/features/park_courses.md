@@ -207,7 +207,11 @@ Every run is scored on the server (decisions § 2392):
   matcher times passes `globalSegmentEffortPhysicsRefusal` (the `segments`
   pair, held by `fixtures/segment_effort_physics_cases.json`) before
   `segment-match` writes it, and the web fallback applies the same check. It
-  first drops a lone multipath spike (a fix 100 m or more from both
+  first refuses a **mocked location** (decisions § 2624): any stored fix
+  carrying `mocked: true` (the platform said it came from a mock or simulated
+  source, [run_recording.md § Mock-location flag](run_recording.md#mock-location-flag))
+  from the last fix at or before the effort's start to the first at or after
+  its end, off-track fixes included. It then drops a lone multipath spike (a fix 100 m or more from both
   neighbours, which lie within half of either hop of each other), since an
   import is scored raw; then it refuses, in order: a **teleport** (consecutive fixes 100 m or more apart at
   the same instant or faster than 50 m/s); a speed over the **sprint
