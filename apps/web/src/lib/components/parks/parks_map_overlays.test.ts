@@ -1,0 +1,74 @@
+// Guard-rail: the parks maps keep their basemap credit on screen and their
+// crowd pill opaque.
+//
+// MapTiler and OpenStreetMap both require "(c) MapTiler (c) OpenStreetMap
+// contributors" visible whenever their map is. On a phone the /parks List
+// button floated over MapLibre's bottom-right corner, where the credit sits,
+// and a park page's course preview, which floats over the foot of the screen,
+// covered the lower part of its map, credit included (issue #1484). The "N
+// parks" pill was filled with a 10-14% alpha tint, so the map's labels read
+// through it (issue #1485). The placement and the fill live in CSS and in a
+// MapLibre constructor, which no unit test can lay out, so this reads the
+// source; the Playwright spec parks-map-first.spec.ts measures the boxes.
+//
+// Invocation:
+//   npx tsx --test src/lib/components/parks/parks_map_overlays.test.ts
+
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const srcRoot = resolve(import.meta.dirname, '../../..');
+const read = (rel: string) => readFileSync(resolve(srcRoot, rel), 'utf8');
+
+/** The body of the first CSS rule whose selector list contains `selector`. */
+function ruleBody(css: string, selector: string, from = 0): string {
+	const at = css.indexOf(selector, from);
+	assert.ok(at >= 0, `no rule for ${selector}`);
+	const open = css.indexOf('{', at);
+	const close = css.indexOf('}', open);
+	return css.slice(open + 1, close);
+}
+
+test('/parks lifts the map corners above the List button by its measured height', () => {
+	const page = read('routes/parks/+page.svelte');
+	assert.match(page, /bind:offsetHeight=\{listButtonHeight\}/, 'the List button height is measured');
+	assert.match(page, /style:--list-button-height="\{listButtonHeight\}px"/, 'and handed to the map pane');
+	const phone = ruleBody(page, '.map-pane :global(.maplibregl-ctrl-bottom-right)');
+	assert.match(phone, /bottom:\s*calc\(var\(--space-md\) \+ var\(--list-button-height, 0px\) \+ var\(--space-xs\)\)/);
+	// The List button stands --space-md off the foot, so the corners must clear that plus its height.
+	assert.match(ruleBody(page, '.list-button {'), /bottom:\s*var\(--space-md\)/);
+	// The selector list names both bottom corners: a credit moved to the left must not slip under it.
+	assert.match(page, /\.map-pane :global\(\.maplibregl-ctrl-bottom-left\),\s*\n\s*\.map-pane :global\(\.maplibregl-ctrl-bottom-right\) \{\n\s*bottom: calc/);
+	// From 64rem there is no List button, so the corners return to the foot.
+	const wide = page.slice(page.indexOf('@media (min-width: 64rem)'));
+	assert.match(ruleBody(wide, '.map-pane :global(.maplibregl-ctrl-bottom-right)'), /bottom:\s*0;/);
+});
+
+test("a park page's map puts its credit on the top edge, clear of the course preview", () => {
+	const map = read('lib/components/parks/ParkCoursesMap.svelte');
+	assert.match(map, /attributionControl:\s*false/, 'the default bottom-right credit is off');
+	assert.match(map, /addControl\(new maplibregl\.AttributionControl\(\), 'top-left'\)/, 'and one is added top-left');
+	// The zoom buttons hold the other top corner.
+	assert.match(map, /NavigationControl\(\{ showCompass: false \}\), 'top-right'\)/);
+});
+
+test('the parks map keeps MapLibre\'s credit (it is never switched off there)', () => {
+	const map = read('lib/components/parks/ParksMap.svelte');
+	assert.doesNotMatch(map, /attributionControl:\s*false/);
+});
+
+test('the "N parks" pill is filled opaque: the primary tint laid over the surface colour', () => {
+	const map = read('lib/components/parks/ParksMap.svelte');
+	const body = ruleBody(map, ':global(.park-group) {');
+	assert.match(
+		body,
+		/background:\s*linear-gradient\(var\(--color-primary-light\), var\(--color-primary-light\)\),\s*var\(--color-surface\);/,
+	);
+	// --color-surface is a solid colour in both themes, so the layered fill is opaque.
+	const css = read('app.css');
+	const surfaces = [...css.matchAll(/--color-surface:\s*([^;]+);/g)].map((x) => x[1].trim());
+	assert.ok(surfaces.length >= 2, 'light and dark surface tokens found');
+	for (const v of surfaces) assert.match(v, /^#[0-9A-Fa-f]{6}$/, `--color-surface ${v} is opaque`);
+});

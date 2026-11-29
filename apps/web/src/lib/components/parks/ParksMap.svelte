@@ -285,7 +285,12 @@
 		padding: var(--space-2xs) var(--space-md);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-pill);
-		background: var(--color-primary-light);
+		/* The primary tint is 10-14% alpha, so on its own the map's labels
+		   read through it (issue #1485): it is laid over the opaque surface
+		   colour, which keeps the tint and hides what is under the pill. */
+		background:
+			linear-gradient(var(--color-primary-light), var(--color-primary-light)),
+			var(--color-surface);
 		box-shadow: var(--shadow-md);
 		color: var(--color-text);
 		font: inherit;
