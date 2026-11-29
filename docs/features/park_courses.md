@@ -231,7 +231,15 @@ Every run is scored on the server (decisions § 2392):
   state yet (Phase 2 of #1455), so a genuine elite time more than 5 % past the
   record is refused rather than reviewed; the margin is set wide for that.
   The matcher version was not bumped: no time changes, so efforts stored
-  before the check stay until their run is re-scored.
+  before the check stay until their run is re-scored. So do the ride-checked
+  efforts of a run relabelled on foot before `20280108081455`. Both are
+  reached by `private.requeue_catalogue_effort_rescore` (`20280108111455`,
+  decisions § 2621), which queues one `segment_match` job per run with a track
+  and an effort. It is a dry run by default and no migration calls it: the
+  committed task `20280108111455_preview_catalogue_effort_rescore` records how
+  many runs it would queue, and the live run, which takes refused times off
+  the boards, is a separate task added once the owner signs off
+  ([docs/ops/catalogue_effort_rescore.md](../ops/catalogue_effort_rescore.md)).
 - **Fallback.** Run detail still scores the owner's run on view
   (`computeGlobalSegmentEffortsForRun`), now with the same bbox candidates. It
   also re-matches an effort an older matcher wrote (its run's

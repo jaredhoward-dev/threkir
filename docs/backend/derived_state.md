@@ -538,15 +538,27 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   queues it for every active segment not on a closed course
   (`apps/backend/ops/tasks/20271219001313_rematch_segments_matcher_v3.sql`);
   anything else is the manual rebuild below. A course reopening is not
-  re-scored either.
+  re-scored either. Nor is an effort scored before the physics check
+  (decisions § 2616), or one on a run whose activity type changed before
+  `20280108081455` queued a job on that change: those wait on the owner-approved
+  re-score below (decisions § 2621).
 - **Manual rebuild:** one run, `insert into jobs (kind, payload) values
   ('segment_match', jsonb_build_object('run_id', '<run>'))`; one segment over
-  all history, `select enqueue_segment_backfill('<segment>')`.
+  all history, `select enqueue_segment_backfill('<segment>')`; every run that
+  holds an effort, `private.requeue_catalogue_effort_rescore(p_apply, p_batch_size)`
+  (`20280108111455`), a dry run by default that returns the count it would
+  queue, revoked from every API role and called by no migration. Its live run
+  removes efforts the physics check refuses, so it runs only as an ops task
+  added after the owner's sign-off
+  ([docs/ops/catalogue_effort_rescore.md](../ops/catalogue_effort_rescore.md));
+  the committed task `20280108111455_preview_catalogue_effort_rescore` records
+  the dry-run count.
 - **Retention:** both cascade from `runs`, so a deleted run or account takes
   them. `run_track_extents` is location-derived, has no client grant, and is
   not exported (the export carries the track it is derived from).
 - **pgtap:** `segment_match_jobs_test.sql`, the activity-type re-queue in
-  `segment_match_activity_type_rematch_test.sql`; the closed-course rule in
+  `segment_match_activity_type_rematch_test.sql`, the bulk re-score in
+  `catalogue_effort_rescore_test.sql`; the closed-course rule in
   `park_course_boards_test.sql`.
 
 ## Adding a new derived cache

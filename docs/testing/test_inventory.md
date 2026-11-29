@@ -3228,6 +3228,10 @@ The real catalogue loaded through `private.load_park_catalogue`, the database's 
 
 Pins migration `20280108081455` (issue #1455, decisions § 2616). The owner changing a ride with a track to a run queues one `segment_match` job with the track trigger's payload, so its efforts are re-scored under the on-foot physics check before they count on a board; a metadata-only update, an update naming the same activity type and a run with no track queue nothing, a second change while the job is queued is absorbed by it, a failing enqueue still saves the change, and the trigger function is not executable by a client role.
 
+### `apps/backend/supabase/tests/catalogue_effort_rescore_test.sql` — 16 tests
+
+Pins migration `20280108111455` (issue #1455, decisions § 2621). `private.requeue_catalogue_effort_rescore` on its default dry run counts one job per run with a track and a catalogue effort (two efforts on one run count once; a run whose `segment_match` job is already queued, one with no track and one with no effort count nothing), the same count with one run per batch, and writes no job; a live run queues exactly that many rows, with the triggers' payload, none twice, and a second live run queues nothing; a batch size below 1 is refused; no API role can execute it, its search_path is pinned, and no function body, trigger or cron job calls it. Counts are measured from a baseline taken before the fixtures, since `seed.sql` holds efforts too.
+
 ### `apps/web/tests-e2e/parks/park-course-real-run.spec.ts` — 1 test
 
 The real Beaver Lake line planted, the fixture's clean run uploaded, the `segment-match` Edge Function called as the job worker calls it; the effort it writes is the board row on the course page, and the share page names no runner.
