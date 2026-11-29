@@ -369,6 +369,18 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
   the owner's history, with no place. `scripts/check_shared_constants.mjs`
   fails when a new activity type is unclassified or a board reader stops
   calling the rule. pgTAP: `park_course_boards_on_foot_test.sql`.
+- **Recorded, not typed in** (issue #1455, decisions § 2623, migration
+  `20280108141455`). The same per-effort rule also reads the run's
+  `metadata.import_provenance`: a run counts only when the key is absent (the
+  app's own recordings, older imports) or `recorded`. A Strava activity marked
+  `manual`, `trainer` or `flagged`, a Health Connect workout entered by hand,
+  a HealthKit workout with `HKMetadataKeyWasUserEntered`, and a treadmill
+  workout from either are on no board; their efforts stay, with no place.
+  The importers that write the key are listed in
+  [metadata.md](../backend/metadata.md). Every board reader must call
+  `private.run_counts_on_boards` (not the bare activity allowlist), which the
+  shared-constants guard enforces. pgTAP:
+  `park_course_boards_provenance_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.

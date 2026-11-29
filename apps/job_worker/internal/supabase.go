@@ -1228,6 +1228,9 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		schema.MetaImportedAt:         time.Now().UTC().Format(time.RFC3339),
 		schema.MetaStravaActivityType: act.Type,
 	}
+	if provenance := StravaImportProvenance(act); provenance != "" {
+		metadata[schema.MetaImportProvenance] = provenance
+	}
 	if act.AverageHeartrate > 0 {
 		metadata[schema.MetaAvgBPM] = int(math.Round(act.AverageHeartrate))
 	}

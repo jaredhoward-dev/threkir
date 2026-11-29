@@ -38,7 +38,34 @@ export type StravaActivity = {
 	sport_type?: string;
 	average_heartrate?: number;
 	has_heartrate?: boolean;
+	// How Strava says the activity was made (issue #1455): typed in by hand,
+	// on an indoor trainer or treadmill, or flagged by other athletes or
+	// Strava. Read by `stravaImportProvenance`.
+	manual?: boolean;
+	trainer?: boolean;
+	flagged?: boolean;
 };
+
+/// The `runs.metadata.import_provenance` values (docs/backend/metadata.md).
+/// Boards count a run only with no value or `recorded`
+/// (`private.run_counts_on_boards`, decisions § 2623).
+export type ImportProvenance = 'recorded' | 'manual' | 'trainer' | 'flagged';
+
+/// Strava's `flagged` / `manual` / `trainer` booleans as one provenance
+/// value. Precedence flagged > manual > trainer: each keeps the run off the
+/// boards, and the strongest statement is the one worth keeping. All three
+/// false is `recorded`; none present (an older or partial payload) is null,
+/// so no key is written and the run keeps counting as an unknown import.
+/// Mirrored by the Go worker's `StravaImportProvenance`.
+export function stravaImportProvenance(
+	act: Pick<StravaActivity, 'manual' | 'trainer' | 'flagged'>,
+): ImportProvenance | null {
+	if (act.flagged === true) return 'flagged';
+	if (act.manual === true) return 'manual';
+	if (act.trainer === true) return 'trainer';
+	if (act.flagged === false || act.manual === false || act.trainer === false) return 'recorded';
+	return null;
+}
 
 /// Reason a Strava refresh permanently failed. `invalid_grant` — the
 /// refresh token was revoked or expired (Strava 400 invalid_grant);
@@ -239,6 +266,8 @@ export async function ingestActivity(
 		imported_at: new Date().toISOString(),
 		strava_activity_type: act.type,
 	};
+	const provenance = stravaImportProvenance(act);
+	if (provenance !== null) metadata.import_provenance = provenance;
 	// Heart rate is special-category data kept only with health-data consent
 	// (decisions § 2514). The runs trigger strips it anyway; asking here also
 	// keeps the per-point bpm out of the track blob, which the database cannot
