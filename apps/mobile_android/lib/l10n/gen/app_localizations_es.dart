@@ -10814,6 +10814,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Registra una traza más detallada. La distancia no cambia.';
 
   @override
+  String get prefsLongCourseSparseFixes => 'GPS ahorrador en recorridos largos';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, solo Android. Mientras se cronometra un recorrido del parque, una posición GPS cada 5 s entre los puntos de control y cada segundo cerca de ellos. El ahorro de batería aún no se ha medido.';
+
+  @override
   String get prefsShowRawTrack => 'Mostrar la traza GPS sin procesar';
 
   @override

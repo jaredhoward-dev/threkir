@@ -14108,6 +14108,14 @@
   "@prefsAdvancedGpsSubtitle": {
     "description": "Subtitle of the advanced-GPS toggle"
   },
+  "prefsLongCourseSparseFixes": "Sparse GPS on long courses",
+  "@prefsLongCourseSparseFixes": {
+    "description": "Toggle title for long-course mode: sparser GPS fixes between a timed park course's checkpoints (issue #1446)"
+  },
+  "prefsLongCourseSparseFixesSubtitle": "Experimental, Android only. While a park course is timed, a GPS fix every 5 s between checkpoints and every second near them. The battery saving has not been measured yet.",
+  "@prefsLongCourseSparseFixesSubtitle": {
+    "description": "Subtitle of the long-course sparse GPS toggle"
+  },
   "prefsShowRawTrack": "Show raw GPS track",
   "@prefsShowRawTrack": {
     "description": "Toggle title for forcing the raw GPS track on the run map instead of the map-matched line"

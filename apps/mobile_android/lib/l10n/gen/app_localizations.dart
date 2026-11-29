@@ -16682,6 +16682,18 @@ abstract class AppLocalizations {
   /// **'Records a more detailed track line. Distance is unchanged.'**
   String get prefsAdvancedGpsSubtitle;
 
+  /// Toggle title for long-course mode: sparser GPS fixes between a timed park course's checkpoints (issue #1446)
+  ///
+  /// In en, this message translates to:
+  /// **'Sparse GPS on long courses'**
+  String get prefsLongCourseSparseFixes;
+
+  /// Subtitle of the long-course sparse GPS toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental, Android only. While a park course is timed, a GPS fix every 5 s between checkpoints and every second near them. The battery saving has not been measured yet.'**
+  String get prefsLongCourseSparseFixesSubtitle;
+
   /// Toggle title for forcing the raw GPS track on the run map instead of the map-matched line
   ///
   /// In en, this message translates to:

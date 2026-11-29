@@ -10829,6 +10829,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeichnet einen detaillierteren Track auf. Die Distanz bleibt gleich.';
 
   @override
+  String get prefsLongCourseSparseFixes => 'Sparsames GPS auf langen Strecken';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimentell, nur Android. Während eine Parkstrecke gezeitet wird, alle 5 s eine GPS-Position zwischen den Kontrollpunkten und in ihrer Nähe jede Sekunde. Die Akkuersparnis ist noch nicht gemessen.';
+
+  @override
   String get prefsShowRawTrack => 'Rohen GPS-Track anzeigen';
 
   @override

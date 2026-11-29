@@ -10834,6 +10834,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'O trajeto gravado fica mais detalhado. A distância não muda.';
 
   @override
+  String get prefsLongCourseSparseFixes => 'GPS económico em percursos longos';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, apenas Android. Enquanto um percurso do parque é cronometrado, uma posição GPS a cada 5 s entre os pontos de controlo e a cada segundo perto deles. A poupança de bateria ainda não foi medida.';
+
+  @override
   String get prefsShowRawTrack => 'Mostrar trajeto GPS bruto';
 
   @override
@@ -35511,6 +35518,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get prefsAdvancedGpsSubtitle =>
       'Grava um trajeto mais detalhado. A distância não muda.';
+
+  @override
+  String get prefsLongCourseSparseFixes => 'GPS econômico em percursos longos';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, somente Android. Enquanto um percurso do parque é cronometrado, uma posição GPS a cada 5 s entre os pontos de controle e a cada segundo perto deles. A economia de bateria ainda não foi medida.';
 
   @override
   String get prefsShowRawTrack => 'Mostrar trajeto GPS bruto';

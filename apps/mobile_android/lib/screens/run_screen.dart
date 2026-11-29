@@ -101,6 +101,7 @@ import '../widgets/cutoff_card.dart';
 import '../widgets/course_timing_cue.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
+import '../long_course_rate.dart';
 import '../segments.dart' show GlobalSegmentGeometry;
 import '../widgets/route_picker_sheet.dart';
 import '../background_location_nudge.dart';
@@ -1283,6 +1284,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// may look for a course near the runner.
   bool _liveCourseSettled = false;
 
+  /// The receiver rate long-course mode last asked the recorder for (#1446).
+  LongCourseRate _longCourseRate = LongCourseRate.full;
+
   /// Nearby courses being followed silently until the runner starts one.
   LiveCourseDetector? _courseDetector;
   int _courseLooks = 0;
@@ -1455,6 +1459,43 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
     for (final event in course.offer(track)) {
       _onLiveCourseEvent(event);
+    }
+  }
+
+  /// Long-course mode: sparse receiver fixes mid-course, full rate near the
+  /// start, the finish and every checkpoint ([longCourseRate]). Off unless
+  /// the runner turned it on and the recorder has a receiver stream.
+  void _updateLongCourseRate(List<cm.Waypoint> track) {
+    final recorder = _recorder;
+    if (recorder == null || !recorder.hasReceiverStream) return;
+    final course = _liveCourse;
+    final last = track.isEmpty ? null : track.last;
+    final want = widget.preferences.longCourseSparseFixes &&
+            course != null &&
+            last != null &&
+            !_stopRequested
+        ? longCourseRate(
+            phase: course.phase,
+            offCourse: course.offCourse,
+            lat: last.lat,
+            lng: last.lng,
+            densePoints: longCourseDensePoints(course.segment),
+            current: _longCourseRate,
+          )
+        : LongCourseRate.full;
+    if (want == _longCourseRate) return;
+    _longCourseRate = want;
+    recorder.setReceiverFixInterval(want == LongCourseRate.sparse
+        ? kLongCourseSparseInterval
+        : kLongCourseFullInterval);
+  }
+
+  void _restoreFullFixRate() {
+    _longCourseRate = LongCourseRate.full;
+    try {
+      _recorder?.setReceiverFixInterval(kLongCourseFullInterval);
+    } catch (e) {
+      debugPrint('long-course full-rate restore failed: $e');
     }
   }
 
@@ -1662,6 +1703,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _courseDetector = null;
     _courseLooks = 0;
     _courseLookInFlight = false;
+    _restoreFullFixRate();
     _offCourseCue.value = null;
     _courseCueTimer?.cancel();
     _courseCueTimer = null;
@@ -2315,6 +2357,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// this returns.
   RunRecorder _newRecorder() {
     _preRunFixesAllowed.value = false;
+    _longCourseRate = LongCourseRate.full;
     return RunRecorder(
       gnssPositions: gnssPositionsForPlatform(),
       gnssStatus: gnssStatusForPlatform(),
@@ -3762,6 +3805,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         if (!_stopRequested) _offerLiveCourse(track, snapshot.distanceMetres);
       } catch (e) {
         debugPrint('live course timing failed: $e');
+      }
+      // L4 — Long-course mode (#1446). Any failure puts the receiver back
+      // to full rate; the recording itself is never touched.
+      try {
+        _updateLongCourseRate(track);
+      } catch (e) {
+        debugPrint('long-course rate failed: $e');
+        _restoreFullFixRate();
       }
       // The off-course banner reads the tracker after every fix, so it
       // clears with the attempt (finished, or back in the start box) and

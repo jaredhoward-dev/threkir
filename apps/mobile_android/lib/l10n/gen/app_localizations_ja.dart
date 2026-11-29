@@ -10052,6 +10052,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsAdvancedGpsSubtitle => 'より詳細なトラックを記録します。距離は変わりません。';
 
   @override
+  String get prefsLongCourseSparseFixes => '長いコースでGPSを節約';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      '試験的な機能です（Androidのみ）。公園コースの計測中、チェックポイントの間は5秒ごと、その付近では毎秒GPS位置を取得します。バッテリーの節約効果はまだ測定されていません。';
+
+  @override
   String get prefsShowRawTrack => '生のGPSトラックを表示';
 
   @override
