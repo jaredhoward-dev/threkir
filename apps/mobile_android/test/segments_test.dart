@@ -919,4 +919,59 @@ void main() {
           reason: 'progress ${a.progressM}');
     });
   });
+
+  // ─── the physics check (issue #1455) ───────────────────────────────────
+  //
+  // Case for case with segments.test.ts, over
+  // fixtures/segment_effort_physics_cases.json.
+  final physicsFixture = jsonDecode(
+    File('../../fixtures/segment_effort_physics_cases.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+
+  test('effortWorldBestSeconds follows the shared record table', () {
+    for (final row
+        in (physicsFixture['worldBest'] as List).cast<Map<String, dynamic>>()) {
+      final got = effortWorldBestSeconds((row['distance_m'] as num).toDouble());
+      final want = row['seconds'] as num?;
+      if (want == null) {
+        expect(got, isNull, reason: '${row['distance_m']} m');
+      } else {
+        expect(got, isNotNull, reason: '${row['distance_m']} m');
+        expect(
+          (got! - want).abs() < 1e-6,
+          isTrue,
+          reason: '${row['distance_m']} m: $got',
+        );
+      }
+    }
+  });
+
+  for (final c
+      in (physicsFixture['cases'] as List).cast<Map<String, dynamic>>()) {
+    test('globalSegmentEffortPhysicsRefusal: ${c['name']}', () {
+      final track = [
+        for (final p in (c['track'] as List).cast<Map<String, dynamic>>())
+          Waypoint(
+            lat: (p['lat'] as num).toDouble(),
+            lng: (p['lng'] as num).toDouble(),
+            timestamp: DateTime.parse(p['ts'] as String),
+          ),
+      ];
+      final refusal = globalSegmentEffortPhysicsRefusal(
+        track,
+        EffortResult(
+          timeSeconds: (c['time_seconds'] as num).toDouble(),
+          startedAt: DateTime.parse(c['started_at'] as String),
+        ),
+        (c['distance_m'] as num).toDouble(),
+        c['activity_type'] as String?,
+      );
+      expect(refusal?.wire, c['refusal']);
+    });
+  }
+
+  test('the on-foot sprint ceiling is the client bound held over 30 s', () {
+    // EFFORT_FOOT_MAX_MPS in apps/web/src/lib/segments/effort_bounds.ts.
+    expect(kEffortSprintCeilingFootMps, 11);
+  });
 }

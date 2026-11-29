@@ -213,7 +213,7 @@ function runsSourceFilterSites(ctx) {
 // ── Entry: the on-foot board activities ────────────────────────────────────
 
 // Boards, records, park badges and month notices count only on-foot runs
-// (issue #1455, decisions § 2620). The allowlist lives in ONE SQL function,
+// (issue #1455, decisions § 2617). The allowlist lives in ONE SQL function,
 // `private.is_on_foot_activity`, and every reader calls it. Two things can
 // drift: the runs.activity_type CHECK gains a type nobody classified (it then
 // silently counts on no board), and a board reader stops calling the rule.

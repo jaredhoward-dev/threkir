@@ -125,6 +125,12 @@ function fakeClient(track: Blob) {
         in(_col: string, ids: string[]) {
           return Promise.resolve({ data: checkpointRows.filter((r) => ids.includes(r.global_segment_id)), error: null });
         },
+        eq() {
+          return builder;
+        },
+        maybeSingle() {
+          return Promise.resolve({ data: { activity_type: 'run' }, error: null });
+        },
       };
       return builder;
     },

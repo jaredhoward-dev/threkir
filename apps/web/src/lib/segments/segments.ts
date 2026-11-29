@@ -1211,6 +1211,161 @@ function timestampAtDistance(
 	return null;
 }
 
+// ─────────────────────────── the physics check ───────────────────────────
+
+/**
+ * The men's world bests the on-foot check is anchored to, as
+ * `[distance_m, seconds]` (World Athletics ratified records, checked
+ * 2026-11-20, issue #1455): 5 km 12:35, 10 km 26:11, half marathon 57:30,
+ * marathon 1:59:30. Ascending by distance.
+ */
+export const EFFORT_WORLD_BESTS: readonly (readonly [number, number])[] = [
+	[5000, 755],
+	[10000, 1571],
+	[21097.5, 3450],
+	[42195, 7170],
+];
+
+/**
+ * How much faster than the world-best pace for its distance an on-foot effort
+ * may be before it is refused: 5 % on speed (a 5 km under 11:59). It absorbs
+ * a course whose stored length overstates the ground and the box timing's
+ * metres, so a genuine elite near a record keeps their time; a bike or a car
+ * is 1.5 to 3 times the record pace and nowhere near the margin.
+ */
+export const EFFORT_WORLD_BEST_MARGIN = 0.05;
+
+/**
+ * Below this the world-best rule does not apply: the 5-10 km curve,
+ * extrapolated down, is within 3 % of the 1500 m record (3:26.00) but too
+ * slow for the 800 m one, so a shorter segment is held by the sprint ceiling
+ * alone.
+ */
+export const EFFORT_WORLD_BEST_MIN_DISTANCE_M = 1500;
+
+/**
+ * The fastest speed held over any 30 s of an effort that still counts, m/s:
+ * on foot 11 (no human holds that for 30 s; the 300 m best is about 9.7 m/s),
+ * on a ride 25. The same numbers as the client bound
+ * `global_segment_efforts_client_bounds` holds an effort's average to
+ * (`effort_bounds.ts`), here over every 30 s window inside the effort, so a
+ * drive along part of a course does not hide in an average.
+ */
+export const EFFORT_SPRINT_CEILING_FOOT_MPS = 11;
+export const EFFORT_SPRINT_CEILING_CYCLE_MPS = 25;
+export const EFFORT_SUSTAINED_WINDOW_S = 30;
+
+/**
+ * A teleport: two consecutive fixes at least this far apart with an implied
+ * speed over EFFORT_TELEPORT_MPS (180 km/h), or at the same instant. The
+ * recorder drops fixes worse than 20 m, so GPS noise never makes a 100 m jump.
+ */
+export const EFFORT_TELEPORT_MIN_JUMP_M = 100;
+export const EFFORT_TELEPORT_MPS = 50;
+
+export type EffortPhysicsRefusal = 'teleport' | 'over_sprint_ceiling' | 'beats_world_best';
+
+/**
+ * The world-best time in seconds for `distanceM` on foot: the record table
+ * interpolated on a log-log scale (a Riegel curve through each pair of
+ * neighbouring records), extrapolated with the 5-10 km pair below 10 km and
+ * the half-to-marathon pair past the marathon. Null below
+ * EFFORT_WORLD_BEST_MIN_DISTANCE_M or for a distance that is not finite.
+ */
+export function effortWorldBestSeconds(distanceM: number): number | null {
+	if (!Number.isFinite(distanceM) || !(distanceM >= EFFORT_WORLD_BEST_MIN_DISTANCE_M)) return null;
+	const table = EFFORT_WORLD_BESTS;
+	let i = 0;
+	while (i < table.length - 2 && distanceM > table[i + 1][0]) i++;
+	const [d1, t1] = table[i];
+	const [d2, t2] = table[i + 1];
+	const k = Math.log(t2 / t1) / Math.log(d2 / d1);
+	return t1 * Math.pow(distanceM / d1, k);
+}
+
+/**
+ * Whether a catalogue effort the matcher timed is physically possible, and if
+ * not, why (issue #1455). Checked, in order, over the effort's own stretch of
+ * the run's line (the fixes from the last one at or before its start to the
+ * first at or after its end; fixes without a time or a finite position are
+ * skipped):
+ *
+ * - `teleport`: two consecutive fixes EFFORT_TELEPORT_MIN_JUMP_M or more apart
+ *   at the same instant or faster than EFFORT_TELEPORT_MPS.
+ * - `over_sprint_ceiling`: the straight-line distance from a fix to the first
+ *   fix at least EFFORT_SUSTAINED_WINDOW_S later, over that time, beats the
+ *   activity's ceiling (a ride's for `cycle`, on foot's for every other type).
+ *   Straight-line, not hop-summed, so GPS zig-zag cannot fake speed. The
+ *   segment's stored length over the effort's time is held to the same
+ *   ceiling, so an effort shorter than the window is checked too: that is the
+ *   client bound's own rule, now on the server path as well.
+ * - `beats_world_best`, on foot only: the segment's stored length over the
+ *   time beats the world-best speed for that length by more than
+ *   EFFORT_WORLD_BEST_MARGIN.
+ *
+ * Null when the effort stands. The scorer leaves a refused effort unwritten
+ * (and removes one stored for it); there is no held-for-review state yet.
+ * Mirrors `globalSegmentEffortPhysicsRefusal` in
+ * `apps/mobile_android/lib/segments.dart`; both read
+ * fixtures/segment_effort_physics_cases.json.
+ */
+export function globalSegmentEffortPhysicsRefusal(
+	track: readonly TrackPoint[],
+	effort: { time_seconds: number; started_at: string },
+	segmentDistanceM: number | null,
+	activityType: string | null,
+): EffortPhysicsRefusal | null {
+	const cycle = activityType === 'cycle';
+	const startMs = Date.parse(effort.started_at);
+	const endMs = startMs + effort.time_seconds * 1000;
+
+	const fixes: { lat: number; lng: number; tMs: number }[] = [];
+	for (const p of trackLine(track)) {
+		const tMs = p.ts ? Date.parse(p.ts) : NaN;
+		const lat = lineLat(p);
+		const lng = lineLng(p);
+		if (Number.isFinite(tMs) && Number.isFinite(lat) && Number.isFinite(lng)) fixes.push({ lat, lng, tMs });
+	}
+	if (Number.isFinite(endMs)) {
+		let lo = 0;
+		while (lo + 1 < fixes.length && fixes[lo + 1].tMs <= startMs) lo++;
+		let hi = lo;
+		while (hi + 1 < fixes.length && fixes[hi].tMs < endMs) hi++;
+
+		for (let i = lo; i < hi; i++) {
+			const a = fixes[i];
+			const b = fixes[i + 1];
+			const d = haversineMetres(a.lat, a.lng, b.lat, b.lng);
+			const dtS = (b.tMs - a.tMs) / 1000;
+			if (d >= EFFORT_TELEPORT_MIN_JUMP_M && (dtS <= 0 || d / dtS > EFFORT_TELEPORT_MPS)) return 'teleport';
+		}
+
+		const ceiling = cycle ? EFFORT_SPRINT_CEILING_CYCLE_MPS : EFFORT_SPRINT_CEILING_FOOT_MPS;
+		let j = lo;
+		for (let i = lo; i < hi; i++) {
+			if (j < i) j = i;
+			while (j < hi && fixes[j].tMs - fixes[i].tMs < EFFORT_SUSTAINED_WINDOW_S * 1000) j++;
+			const dtS = (fixes[j].tMs - fixes[i].tMs) / 1000;
+			if (dtS < EFFORT_SUSTAINED_WINDOW_S) break;
+			const d = haversineMetres(fixes[i].lat, fixes[i].lng, fixes[j].lat, fixes[j].lng);
+			if (d / dtS > ceiling) return 'over_sprint_ceiling';
+		}
+	}
+
+	if (segmentDistanceM != null && effort.time_seconds > 0) {
+		const ceiling = cycle ? EFFORT_SPRINT_CEILING_CYCLE_MPS : EFFORT_SPRINT_CEILING_FOOT_MPS;
+		if (segmentDistanceM / effort.time_seconds > ceiling) return 'over_sprint_ceiling';
+	}
+	if (!cycle && segmentDistanceM != null && effort.time_seconds > 0) {
+		const best = effortWorldBestSeconds(segmentDistanceM);
+		const speed = segmentDistanceM / effort.time_seconds;
+		if (best !== null && speed > (segmentDistanceM / best) * (1 + EFFORT_WORLD_BEST_MARGIN)) {
+			return 'beats_world_best';
+		}
+	}
+	return null;
+}
+
 /**
  * Standard competition rank for an ascending-time leaderboard. Tied
  * times share the lower rank; the next distinct time skips to its

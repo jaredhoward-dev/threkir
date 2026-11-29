@@ -1,4 +1,4 @@
--- Boards count only on-foot activities (issue #1455 Phase 1, decisions § 2620,
+-- Boards count only on-foot activities (issue #1455 Phase 1, decisions § 2617,
 -- migration 20280108051455).
 --
 -- One park course in America/New_York, October 2026:

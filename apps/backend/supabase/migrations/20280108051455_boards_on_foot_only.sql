@@ -1,4 +1,4 @@
--- Boards count only on-foot activities (issue #1455 Phase 1, decisions § 2620).
+-- Boards count only on-foot activities (issue #1455 Phase 1, decisions § 2617).
 --
 -- Until now no board read `runs.activity_type`, so a bike ride over a park
 -- course took a place on its run board, its month board, the season record,
