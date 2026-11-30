@@ -16959,7 +16959,7 @@ export interface PlanCompletionWeek {
 	completed_pct: number | null;
 }
 
-function nullablePct(v: number | string | null | undefined): number | null {
+function nullableNumber(v: number | string | null | undefined): number | null {
 	return v === null || v === undefined ? null : Number(v);
 }
 
@@ -16972,7 +16972,7 @@ export async function fetchCoachEngagementWeeks(): Promise<CoachEngagementWeek[]
 		week_start: r.week_start,
 		active_runners: Number(r.active_runners ?? 0),
 		coached_runners: Number(r.coached_runners ?? 0),
-		coached_pct: nullablePct(r.coached_pct),
+		coached_pct: nullableNumber(r.coached_pct),
 	}));
 }
 
@@ -16985,7 +16985,97 @@ export async function fetchPlanCompletionWeeks(): Promise<PlanCompletionWeek[]> 
 		week_start: r.week_start,
 		scheduled_days: Number(r.scheduled_days ?? 0),
 		completed_days: Number(r.completed_days ?? 0),
-		completed_pct: nullablePct(r.completed_pct),
+		completed_pct: nullableNumber(r.completed_pct),
+	}));
+}
+
+// ─── Signal quality (operator back-office; /admin/signal-quality) ───────
+// The log-only findings segment-match writes (decisions § 2640), read to tune
+// their thresholds (§ 2650). Both RPCs raise 42501 for anyone not in
+// app_admins; neither returns a user id.
+
+/** One measured value's spread over one detector version. */
+export interface SignalQualityMetricRow {
+	detector_version: number;
+	metric: string;
+	flag: string;
+	runs: number;
+	measured: number;
+	flagged: number;
+	p10: number | null;
+	p50: number | null;
+	p90: number | null;
+	p99: number | null;
+}
+
+/** A run one of the detectors flagged. */
+export interface SignalQualityFlaggedRun {
+	run_id: string;
+	detector_version: number;
+	flags: string[];
+	findings: Json;
+	computed_at: string;
+	started_at: string;
+	activity_type: string | null;
+	distance_m: number | null;
+	duration_s: number | null;
+	effort_ids: string[];
+}
+
+/** Per measured value: runs, measured, flagged and percentiles. Throws for a
+ *  non-admin; empty before segment-match has logged anything. */
+export async function fetchSignalQualitySummary(detectorVersion: number | null = null): Promise<SignalQualityMetricRow[]> {
+	const { data, error } = await supabase.rpc(
+		'admin_signal_quality_summary',
+		{ p_detector_version: detectorVersion },
+		{ get: true },
+	);
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		detector_version: Number(r.detector_version),
+		metric: r.metric,
+		flag: r.flag,
+		runs: Number(r.runs ?? 0),
+		measured: Number(r.measured ?? 0),
+		flagged: Number(r.flagged ?? 0),
+		p10: nullableNumber(r.p10),
+		p50: nullableNumber(r.p50),
+		p90: nullableNumber(r.p90),
+		p99: nullableNumber(r.p99),
+	}));
+}
+
+/** A page of flagged runs, newest first; pass the last row back as `before`
+ *  for the next page. Throws for a non-admin. */
+export async function fetchSignalQualityFlagged(opts: {
+	flag?: string | null;
+	detectorVersion?: number | null;
+	limit?: number;
+	before?: { computed_at: string; run_id: string } | null;
+}): Promise<SignalQualityFlaggedRun[]> {
+	const { data, error } = await supabase.rpc(
+		'admin_signal_quality_flagged',
+		{
+			p_flag: opts.flag ?? null,
+			p_detector_version: opts.detectorVersion ?? null,
+			p_limit: opts.limit ?? 50,
+			p_before_computed: opts.before?.computed_at ?? null,
+			p_before_run_id: opts.before?.run_id ?? null,
+		},
+		{ get: true },
+	);
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		run_id: r.run_id,
+		detector_version: Number(r.detector_version),
+		flags: r.flags ?? [],
+		findings: r.findings,
+		computed_at: r.computed_at,
+		started_at: r.started_at,
+		activity_type: r.activity_type ?? null,
+		distance_m: nullableNumber(r.distance_m),
+		duration_s: nullableNumber(r.duration_s),
+		effort_ids: r.effort_ids ?? [],
 	}));
 }
 

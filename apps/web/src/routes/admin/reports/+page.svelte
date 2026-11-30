@@ -454,6 +454,9 @@
 					</a>
 				</p>
 			{/if}
+			<p class="nps-pending">
+				<a href="/admin/signal-quality" data-testid="admin-signal-quality-link">{t('admin.signalQuality.navLink')}</a>
+			</p>
 		</PageHeader>
 
 		<form

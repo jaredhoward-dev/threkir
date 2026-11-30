@@ -1,0 +1,398 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { auth } from '#lib/stores/auth.svelte.ts';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import {
+		amIAdmin,
+		fetchSignalQualityFlagged,
+		fetchSignalQualitySummary,
+		type SignalQualityFlaggedRun,
+		type SignalQualityMetricRow,
+	} from '#lib/core/data.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
+	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { adminEffortHref } from '#lib/parks/admin_effort_link.ts';
+	import {
+		SIGNAL_FLAGS,
+		beyondThreshold,
+		flaggedShare,
+		formatMetricValue,
+		formatThreshold,
+		isSignalFlag,
+		isSignalMetric,
+		metricValues,
+		type SignalFlag,
+		type SignalMetric,
+	} from './signal_quality.ts';
+
+	const PAGE_SIZE = 50;
+
+	let isAdmin = $state<boolean | null>(null);
+	let loading = $state(true);
+	let loadError = $state<string | null>(null);
+	let summary = $state<SignalQualityMetricRow[]>([]);
+	let runs = $state<SignalQualityFlaggedRun[]>([]);
+	let flagFilter = $state<SignalFlag | ''>('');
+	let runsLoading = $state(false);
+	let runsError = $state<string | null>(null);
+	let hasMore = $state(false);
+
+	const version = $derived(summary[0]?.detector_version ?? null);
+	const totalRuns = $derived(summary[0]?.runs ?? 0);
+	const metricRows = $derived(summary.filter((r): r is SignalQualityMetricRow & { metric: SignalMetric } => isSignalMetric(r.metric)));
+
+	function metricLabel(metric: SignalMetric): string {
+		return t(`admin.signalQuality.metric.${metric}` as MessageKey);
+	}
+
+	function flagLabel(flag: string): string {
+		return isSignalFlag(flag) ? t(`admin.signalQuality.flag.${flag}` as MessageKey) : flag;
+	}
+
+	function value(metric: SignalMetric, v: number | null): string {
+		return formatMetricValue(metric, v, currentLocale()) ?? t('admin.signalQuality.noValue');
+	}
+
+	function share(flagged: number, measured: number): string {
+		const s = flaggedShare(flagged, measured);
+		return s === null
+			? t('admin.signalQuality.noValue')
+			: new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(s);
+	}
+
+	function dateTime(iso: string): string {
+		const d = Date.parse(iso);
+		if (Number.isNaN(d)) return iso;
+		return new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+	}
+
+	function km(m: number | null): string {
+		if (m === null) return t('admin.signalQuality.noValue');
+		return new Intl.NumberFormat(currentLocale(), { style: 'unit', unit: 'kilometer', maximumFractionDigits: 2 }).format(
+			m / 1000,
+		);
+	}
+
+	function flaggedMetrics(run: SignalQualityFlaggedRun): { metric: SignalMetric; value: number | null }[] {
+		const values = metricValues(run.findings);
+		return (Object.keys(values) as SignalMetric[])
+			.filter((metric) => beyondThreshold(metric, values[metric]))
+			.map((metric) => ({ metric, value: values[metric] }));
+	}
+
+	async function loadRuns(append: boolean) {
+		runsLoading = true;
+		runsError = null;
+		try {
+			const last = append ? runs[runs.length - 1] : null;
+			const page = await fetchSignalQualityFlagged({
+				flag: flagFilter || null,
+				detectorVersion: version,
+				limit: PAGE_SIZE,
+				before: last ? { computed_at: last.computed_at, run_id: last.run_id } : null,
+			});
+			runs = append ? [...runs, ...page] : page;
+			hasMore = page.length === PAGE_SIZE;
+		} catch (e) {
+			runsError = t('admin.signalQuality.loadFailed', { error: errorCopy(e, t, 'admin.signalQuality.loadFailed') });
+		} finally {
+			runsLoading = false;
+		}
+	}
+
+	async function load() {
+		loadError = null;
+		try {
+			summary = await fetchSignalQualitySummary();
+		} catch (e) {
+			loadError = t('admin.signalQuality.loadFailed', { error: errorCopy(e, t, 'admin.signalQuality.loadFailed') });
+			return;
+		}
+		if (version !== null) await loadRuns(false);
+	}
+
+	onMount(async () => {
+		await auth.ready();
+		isAdmin = await amIAdmin();
+		if (isAdmin) await load();
+		loading = false;
+	});
+</script>
+
+<svelte:head><title>{t('admin.signalQuality.title')}</title></svelte:head>
+
+<div class="page">
+	{#if loading}
+		<p class="muted">…</p>
+	{:else if !isAdmin}
+		<div class="card-elevated not-authorized" data-testid="signal-quality-not-authorized">
+			<PageHeader
+				flush
+				title={t('admin.signalQuality.notAuthorized')}
+				subtitle={t('admin.signalQuality.notAuthorizedHint')}
+			/>
+		</div>
+	{:else}
+		<PageHeader flush title={t('admin.signalQuality.title')} subtitle={t('admin.signalQuality.subtitle')}>
+			{#if version !== null}
+				<p class="muted note" data-testid="signal-quality-version">
+					{t('admin.signalQuality.versionNote', { version, runs: totalRuns })}
+				</p>
+			{/if}
+		</PageHeader>
+
+		{#if loadError}
+			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="signal-quality-load-error" />
+		{:else if version === null}
+			<EmptyState
+				icon="satellite_alt"
+				title={t('admin.signalQuality.empty')}
+				text={t('admin.signalQuality.emptyHint')}
+				data-testid="signal-quality-empty"
+			/>
+		{:else}
+			<section class="card-elevated" aria-labelledby="signal-quality-summary-heading">
+				<h2 id="signal-quality-summary-heading">{t('admin.signalQuality.summaryHeading')}</h2>
+				<p class="muted hint">{t('admin.signalQuality.summaryHint')}</p>
+				<div class="table-scroll">
+					<table data-testid="signal-quality-summary">
+						<thead>
+							<tr>
+								<th scope="col">{t('admin.signalQuality.colMetric')}</th>
+								<th scope="col" class="num">{t('admin.signalQuality.colThreshold')}</th>
+								<th scope="col" class="num">{t('admin.signalQuality.colMeasured')}</th>
+								<th scope="col" class="num">{t('admin.signalQuality.colFlagged')}</th>
+								<th scope="col" class="num">p10</th>
+								<th scope="col" class="num">p50</th>
+								<th scope="col" class="num">p90</th>
+								<th scope="col" class="num">p99</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each metricRows as r (r.metric)}
+								<tr data-testid="signal-quality-metric-row" data-metric={r.metric}>
+									<th scope="row">
+										{metricLabel(r.metric)}
+										<span class="muted flag-name">{flagLabel(r.flag)}</span>
+									</th>
+									<td class="num">{formatThreshold(r.metric, currentLocale())}</td>
+									<td class="num">{r.measured} / {r.runs}</td>
+									<td class="num">{r.flagged} ({share(r.flagged, r.measured)})</td>
+									{#each [r.p10, r.p50, r.p90, r.p99] as p, i (i)}
+										<td class="num" class:beyond={beyondThreshold(r.metric, p)}>{value(r.metric, p)}</td>
+									{/each}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				<p class="muted hint">{t('admin.signalQuality.beyondNote')}</p>
+			</section>
+
+			<section class="card-elevated" aria-labelledby="signal-quality-runs-heading">
+				<h2 id="signal-quality-runs-heading">{t('admin.signalQuality.runsHeading')}</h2>
+				<p class="muted hint">{t('admin.signalQuality.runsHint')}</p>
+				<label class="filter">
+					<span>{t('admin.signalQuality.filterLabel')}</span>
+					<select
+						bind:value={flagFilter}
+						onchange={() => void loadRuns(false)}
+						data-testid="signal-quality-flag-filter"
+					>
+						<option value="">{t('admin.signalQuality.filterAll')}</option>
+						{#each SIGNAL_FLAGS as f (f)}
+							<option value={f}>{flagLabel(f)}</option>
+						{/each}
+					</select>
+				</label>
+
+				{#if runsError}
+					<EmptyState
+						icon="error"
+						tone="danger"
+						headingLevel={3}
+						title={runsError}
+						role="alert"
+						data-testid="signal-quality-runs-error"
+					/>
+				{:else if runs.length === 0 && !runsLoading}
+					<EmptyState
+						icon="check_circle"
+						headingLevel={3}
+						title={t('admin.signalQuality.runsEmpty')}
+						data-testid="signal-quality-runs-empty"
+					/>
+				{:else}
+					<ul class="runs" data-testid="signal-quality-runs">
+						{#each runs as run (run.run_id)}
+							<li data-testid="signal-quality-run" data-run={run.run_id}>
+								<div class="run-head">
+									<span class="run-when">{dateTime(run.started_at)}</span>
+									<span class="muted">{run.activity_type ?? ''} · {km(run.distance_m)}</span>
+									{#each run.flags as f (f)}
+										<span class="chip">{flagLabel(f)}</span>
+									{/each}
+								</div>
+								<ul class="values">
+									{#each flaggedMetrics(run) as fm (fm.metric)}
+										<li>
+											{metricLabel(fm.metric)}: <strong>{value(fm.metric, fm.value)}</strong>
+											<span class="muted">({formatThreshold(fm.metric, currentLocale())})</span>
+										</li>
+									{/each}
+								</ul>
+								<div class="run-links">
+									{#each run.effort_ids as id, i (id)}
+										<a href={adminEffortHref(id)} data-testid="signal-quality-effort-link">
+											{t('admin.signalQuality.effortLink', { n: i + 1 })}
+										</a>
+									{/each}
+								</div>
+								<details>
+									<summary>{t('admin.signalQuality.findings')}</summary>
+									<p class="muted mono">{t('admin.signalQuality.runId', { id: run.run_id })}</p>
+									<pre>{JSON.stringify(run.findings, null, 2)}</pre>
+								</details>
+							</li>
+						{/each}
+					</ul>
+					{#if hasMore}
+						<button
+							class="btn btn-secondary"
+							type="button"
+							disabled={runsLoading}
+							onclick={() => void loadRuns(true)}
+							data-testid="signal-quality-more"
+						>
+							{t('admin.signalQuality.loadMore')}
+						</button>
+					{/if}
+				{/if}
+			</section>
+		{/if}
+	{/if}
+</div>
+
+<style>
+	.page {
+		padding: var(--page-padding-y) var(--page-padding-x);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-lg);
+	}
+	h2 {
+		margin: 0 0 var(--space-xs);
+		font-size: 1.05rem;
+	}
+	section {
+		padding: var(--space-lg);
+	}
+	.muted {
+		color: var(--color-text-secondary);
+	}
+	.hint,
+	.note {
+		font-size: 0.85rem;
+	}
+	.hint {
+		margin: 0 0 var(--space-sm);
+	}
+	.note {
+		margin: 0;
+	}
+	.not-authorized {
+		padding: var(--space-xl);
+	}
+	.table-scroll {
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.9rem;
+	}
+	th,
+	td {
+		padding: var(--space-sm);
+		border-bottom: 1px solid var(--color-border);
+		text-align: start;
+		vertical-align: top;
+	}
+	thead th {
+		color: var(--color-text-secondary);
+		font-weight: 600;
+	}
+	tbody th {
+		font-weight: 500;
+	}
+	.flag-name {
+		display: block;
+		font-size: 0.78rem;
+		font-weight: 400;
+	}
+	.num {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.beyond {
+		color: var(--color-danger);
+		font-weight: 600;
+	}
+	.filter {
+		display: inline-flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		margin-bottom: var(--space-md);
+		font-size: 0.85rem;
+	}
+	.runs {
+		list-style: none;
+		margin: 0 0 var(--space-md);
+		padding: 0;
+	}
+	.runs > li {
+		padding: var(--space-sm) 0;
+		border-bottom: 1px solid var(--color-border);
+	}
+	.run-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-sm);
+	}
+	.run-when {
+		font-weight: 600;
+	}
+	.values {
+		margin: var(--space-xs) 0;
+		padding-inline-start: 1.2rem;
+		font-size: 0.9rem;
+	}
+	.run-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+		font-size: 0.85rem;
+	}
+	.chip {
+		display: inline-block;
+		padding: 0.1rem 0.45rem;
+		border-radius: var(--radius-sm);
+		background: var(--chip-bg);
+		color: var(--chip-fg);
+		font-size: 0.78rem;
+		font-weight: 500;
+	}
+	.mono,
+	pre {
+		font-family: var(--font-mono);
+		font-size: 0.8rem;
+	}
+	pre {
+		overflow-x: auto;
+		margin: var(--space-xs) 0 0;
+	}
+</style>
