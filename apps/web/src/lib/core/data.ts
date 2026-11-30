@@ -103,6 +103,7 @@ import {
 } from '../social/dm_image';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
 import { trimFlagNote } from '../parks/flag_time';
+import { boardEntriesFromRows, type GlobalSegmentBoardRow } from '../parks/board_rows';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import {
 	cancelledOccurrenceRefunds,
@@ -11586,6 +11587,9 @@ export interface GlobalSegmentLeaderboardEntry {
 	effort: GlobalSegmentEffort;
 	athlete: PublicProfile;
 	rank: number;
+	/** Recorded live by the app or a watch with clean signals, as the server
+	 *  derived it (decisions § 2639). Never computed on the client. */
+	verified: boolean;
 }
 
 export interface GlobalSegmentEffortWithSegment {
@@ -11695,30 +11699,7 @@ export async function fetchGlobalSegmentLeaderboard(
 	// Thrown, not answered as an empty board: both pages hold a failed state
 	// with a retry, and an empty board reads as "nobody has run it".
 	if (error) throw dbError(error);
-	const rows = (data ?? []) as Array<{
-		effort_id: string;
-		user_id: string;
-		run_id: string;
-		time_seconds: number;
-		started_at: string;
-		display_name: string | null;
-		avatar_url: string | null;
-		gender: string | null;
-		age: number | null;
-	}>;
-	return assignCompetitionRanks(rows).map(({ row, rank }) => ({
-		effort: {
-			id: row.effort_id,
-			global_segment_id: segmentId,
-			run_id: row.run_id,
-			user_id: row.user_id,
-			time_seconds: row.time_seconds,
-			started_at: row.started_at,
-			created_at: row.started_at,
-		} as GlobalSegmentEffort,
-		athlete: { id: row.user_id, display_name: row.display_name, avatar_url: row.avatar_url },
-		rank,
-	}));
+	return boardEntriesFromRows((data ?? []) as GlobalSegmentBoardRow[], segmentId);
 }
 
 /// Whether any effort the viewer can see on a catalogue segment was matched by

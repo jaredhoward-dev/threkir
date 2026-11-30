@@ -8256,6 +8256,8 @@ export const messages = {
 	"parks.report.errorEmail": "メールアドレスが正しくないようです。",
 	"parks.report.errorEmailRequired": "権利者からの依頼には、返信先のメールアドレスが必要です。",
 	"parks.boardTitle": "ランキング",
+	"parks.verifiedBadge": "認証済み",
+	"parks.verifiedHint": "アプリまたはウォッチでライブ記録",
 	"boardFlag.action": "このタイムを報告",
 	"boardFlag.title": "このタイムを報告しますか？",
 	"boardFlag.body": "どこがおかしいか教えてください。同じタイムを複数のランナーが報告すると、確認が終わるまでランキングから外れます。報告した人がランナーに知らされることはありません。",

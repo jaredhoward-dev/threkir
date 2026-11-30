@@ -6573,6 +6573,8 @@
   "prefsCueParkCourseInfo": "Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.»",
   "runCourseCheckpoint": "Ponto de controlo {number} de {count}",
   "boardFlagAction": "Assinalar este tempo",
+  "parkCourseVerifiedBadge": "Verificado",
+  "parkCourseVerifiedHint": "Gravado em direto com a app ou um relógio",
   "boardFlagTitle": "Assinalar este tempo?",
   "boardFlagBody": "Diga-nos o que parece errado. Se vários corredores assinalarem o mesmo tempo, sai da classificação enquanto alguém o verifica. O corredor não fica a saber quem o assinalou.",
   "boardFlagReason": "Motivo: dados duvidosos",

@@ -33,6 +33,7 @@ import '../preferences.dart';
 import '../race_service.dart';
 import '../route_surface_label.dart';
 import '../routes_views.dart';
+import '../widgets/verified_effort_badge.dart';
 import '../widgets/error_state.dart';
 import '../widgets/explore_map_chrome.dart';
 import '../widgets/explore_segments_map.dart';
@@ -1054,6 +1055,7 @@ class _BoardRow extends StatelessWidget {
             style: theme.textTheme.titleSmall
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
+          if (entry.verified) const VerifiedEffortBadge(),
         ],
       ),
     );

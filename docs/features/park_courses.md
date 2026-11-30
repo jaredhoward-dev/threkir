@@ -464,6 +464,21 @@ provenance is not the runner's to change.
   (never the bare activity allowlist), which the shared-constants guard
   enforces. pgTAP:
   `park_course_boards_provenance_test.sql`.
+- **Verified times** (issue #1455, decisions § 2639, migrations
+  `20280111100000`, `20280111100001`). `global_segment_leaderboard` returns
+  a `verified` flag per row, derived on read by `private.effort_is_verified`
+  and never written by a client: the effort holds a board place, its run's
+  `source` is `app` or `watch`, its `metadata` has no `import_provenance`
+  key, a segment-match pass scored the track since the scored-track hash
+  shipped (the same release whose matcher refuses a mocked fix in the timing
+  window, § 2624), the owner never rewrote that track (§ 2631), and the
+  effort row existed when that pass ran (a client insert's `created_at` is
+  the server's clock). An unverified time keeps its place; the board shows a
+  "Verified" badge beside the verified ones (web course page and segment
+  page, both phone twins). App attestation does not exist yet, so `source`
+  is still the client's own word at insert; Play Integrity / App Attest is
+  the follow-up that makes the tier tamper-evident. pgTAP:
+  `park_course_verified_test.sql`.
 - **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
   `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
   carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and

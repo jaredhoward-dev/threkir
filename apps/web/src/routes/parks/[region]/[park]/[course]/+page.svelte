@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
+	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -669,6 +670,7 @@
 											</a>
 											<span class="value-cell">
 												<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
+												{#if entry.verified}<VerifiedTimeBadge />{/if}
 												<AdminEffortLink effortId={entry.effort.id} />
 												{#if canFlagEntry(entry.effort.user_id, auth.user?.id)}
 													<button

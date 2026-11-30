@@ -8290,6 +8290,8 @@ export const en = {
 	"parks.report.errorEmail": "That email address doesn't look right.",
 	"parks.report.errorEmailRequired": "A rights-holder request needs an email address so we can answer it.",
 	"parks.boardTitle": "Leaderboards",
+	"parks.verifiedBadge": "Verified",
+	"parks.verifiedHint": "Recorded live on the app or a watch",
 	"boardFlag.action": "Flag this time",
 	"boardFlag.title": "Flag this time?",
 	"boardFlag.body": "Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn't told who flagged it.",

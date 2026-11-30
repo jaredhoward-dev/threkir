@@ -168,11 +168,14 @@ const READS_RUNS = /\b(?:from|join|update|into)\s+(?:public\.)?runs\b/i;
 // A `source in (…)` filter on the `runs` table that is DELIBERATELY narrower
 // than the column's own vocabulary belongs here with its reason, exactly as
 // `check_watch_ble_uuids.mjs`'s UNCLAIMED holds a firmware row the phone
-// deliberately does not consume. Empty today, and the rule stays: every live
-// filter is the full eligible-run set, so the only thing a narrowing can mean
-// right now is that a widening missed a copy.
+// deliberately does not consume. Every other live filter is the full
+// eligible-run set, so a narrowing anywhere else means a widening missed a copy.
+//
+// - private.effort_is_verified: the verified tier is "recorded live by the
+//   phone or a watch" (decisions § 2639), so it names `app` and `watch` only;
+//   a new live-recording source is added there by hand, on purpose.
 /** @type {readonly string[]} */
-export const NARROWED_RUN_SOURCE_FILTERS = [];
+export const NARROWED_RUN_SOURCE_FILTERS = ['private.effort_is_verified'];
 
 /** @param {Ctx} ctx @returns {Site[]} */
 function runsSourceCheckSites(ctx) {

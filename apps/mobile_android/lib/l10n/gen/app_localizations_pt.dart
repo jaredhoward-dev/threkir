@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23071,8 +23072,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           'Comece a gravar na caixa de partida. Siga as setas $n voltas ao circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -24844,6 +24844,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get boardFlagAction => 'Assinalar este tempo';
+
+  @override
+  String get parkCourseVerifiedBadge => 'Verificado';
+
+  @override
+  String get parkCourseVerifiedHint =>
+      'Gravado em direto com a app ou um relógio';
 
   @override
   String get boardFlagTitle => 'Assinalar este tempo?';
@@ -47923,8 +47930,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other:
           'Comece a gravar na caixa de largada. Siga as setas por $n voltas no circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -49694,6 +49700,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get boardFlagAction => 'Sinalizar este tempo';
+
+  @override
+  String get parkCourseVerifiedBadge => 'Verificado';
+
+  @override
+  String get parkCourseVerifiedHint =>
+      'Gravado ao vivo com o app ou um relógio';
 
   @override
   String get boardFlagTitle => 'Sinalizar este tempo?';

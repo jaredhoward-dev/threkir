@@ -8260,6 +8260,8 @@ export const messages = {
 	"parks.report.errorEmail": "Esse endereço de e-mail não parece correto.",
 	"parks.report.errorEmailRequired": "Um pedido de titular de direitos precisa de um endereço de e-mail para podermos responder.",
 	"parks.boardTitle": "Classificações",
+	"parks.verifiedBadge": "Verificado",
+	"parks.verifiedHint": "Gravado ao vivo com o app ou um relógio",
 	"boardFlag.action": "Sinalizar este tempo",
 	"boardFlag.title": "Sinalizar este tempo?",
 	"boardFlag.body": "Conte o que parece errado. Se alguns corredores sinalizarem o mesmo tempo, ele sai da classificação enquanto alguém confere. O corredor não fica sabendo quem sinalizou.",

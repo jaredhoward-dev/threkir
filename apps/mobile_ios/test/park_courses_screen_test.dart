@@ -132,8 +132,9 @@ GlobalSegmentLeaderboardEntry _fast(
   String userId,
   String name,
   int rank,
-  double t,
-) => GlobalSegmentLeaderboardEntry(
+  double t, {
+  bool verified = false,
+}) => GlobalSegmentLeaderboardEntry(
   effort: GlobalSegmentEffortRow(
     id: 'e-$userId',
     globalSegmentId: 's-c1',
@@ -147,6 +148,7 @@ GlobalSegmentLeaderboardEntry _fast(
   ),
   athlete: PublicProfile(id: userId, displayName: name),
   rank: rank,
+  verified: verified,
 );
 
 class _ParksApi extends ApiClient {
@@ -1615,6 +1617,44 @@ void main() {
       final whole = seconds.toInt();
       final shown = '${whole ~/ 60}:${(whole % 60).toString().padLeft(2, '0')}';
       expect(find.text(shown), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a verified time carries the badge, an unverified one none', (
+      tester,
+    ) async {
+      tallView(tester);
+      final api = _ParksApi(
+        seasonBoard: [
+          _fast('u2', 'Bea', 1, 410, verified: true),
+          _fast('u3', 'Cy', 2, 430),
+        ],
+      );
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(distanceM: 3595),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final semantics = tester.ensureSemantics();
+      final badge = find.byKey(const Key('board-verified-badge'));
+      expect(badge, findsOneWidget);
+      final beaRow = find.ancestor(
+        of: find.text('Bea'),
+        matching: find.byType(Row),
+      ).last;
+      expect(find.descendant(of: beaRow, matching: badge), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Verified\. Recorded live on the app or a watch'),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
       await _unmount(tester);
     });
 

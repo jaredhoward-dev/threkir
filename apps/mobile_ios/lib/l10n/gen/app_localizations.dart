@@ -38455,6 +38455,18 @@ abstract class AppLocalizations {
   /// **'Flag this time'**
   String get boardFlagAction;
 
+  /// Name of the badge beside a park course board time recorded live on the phone or a watch (server-derived, decisions § 2639); read as the badge icon's tooltip and screen-reader label
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get parkCourseVerifiedBadge;
+
+  /// What the verified badge on a park course board time means, after its name in the tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded live on the app or a watch'**
+  String get parkCourseVerifiedHint;
+
   /// Title of the flag-this-time dialog
   ///
   /// In en, this message translates to:

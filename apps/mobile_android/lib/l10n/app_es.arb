@@ -6573,6 +6573,8 @@
   "prefsCueParkCourseInfo": "Habla mientras corres un recorrido del parque: cuando empieza tu tiempo al salir de la caja verde de salida, en cada punto de control, y tu tiempo del recorrido al entrar en la caja roja de meta. Ejemplo: «Punto de control 2 de 6.»",
   "runCourseCheckpoint": "Punto de control {number} de {count}",
   "boardFlagAction": "Señalar este tiempo",
+  "parkCourseVerifiedBadge": "Verificado",
+  "parkCourseVerifiedHint": "Grabado en directo con la app o un reloj",
   "boardFlagTitle": "¿Señalar este tiempo?",
   "boardFlagBody": "Cuéntanos qué parece incorrecto. Si varios corredores señalan el mismo tiempo, sale de la clasificación mientras alguien lo revisa. No se le dice al corredor quién lo señaló.",
   "boardFlagReason": "Motivo: datos dudosos",

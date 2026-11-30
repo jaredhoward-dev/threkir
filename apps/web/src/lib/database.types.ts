@@ -8667,6 +8667,7 @@ export type Database = {
           started_at: string
           time_seconds: number
           user_id: string
+          verified: boolean
         }[]
       }
       global_segments_in_bbox: {
