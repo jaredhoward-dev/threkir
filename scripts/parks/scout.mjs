@@ -9,7 +9,8 @@
 // trail_review against the land manager's map, fetch_snapshot.mjs and
 // build.mjs, and the go-live gate.
 //
-// Run (network: one Overpass query):
+// Run (network: one Overpass query, to the first public instance that
+// answers, lib/overpass.mjs; PARKS_OVERPASS_URL overrides the list):
 //   node scripts/parks/scout.mjs scripts/parks/catalogue/us-va/deep-run
 //   node scripts/parks/scout.mjs --boundary relation/11623997 --name "Deep Run Park"
 //   node scripts/parks/scout.mjs --around 37.6466,-77.5762 --radius-m 1500 --name "Deep Run Park"
@@ -23,12 +24,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { fetchOverpass } from './lib/overpass.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
 import { SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
@@ -46,18 +47,6 @@ function parseArgs(argv) {
 		} else rest.push(a);
 	}
 	return { opts, rest };
-}
-
-/** @param {string} query */
-async function fetchOverpass(query) {
-	const res = await fetch(OVERPASS, {
-		method: 'POST',
-		headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({ data: query }).toString(),
-		signal: AbortSignal.timeout(180_000),
-	});
-	if (!res.ok) throw new Error(`Overpass -> HTTP ${res.status}`);
-	return res.json();
 }
 
 async function main() {
@@ -83,7 +72,13 @@ async function main() {
 			const [lat, lng] = opts.around.split(',').map(Number);
 			around = { lat, lng, radiusM: Number(opts['radius-m'] ?? 1500) };
 		}
-		body = await fetchOverpass(overpassQuery(around ? { around } : { boundary }));
+		const answer = await fetchOverpass(overpassQuery(around ? { around } : { boundary }), {
+			userAgent: USER_AGENT,
+			onFailover: ({ endpoint, cause, waitMs }) =>
+				console.warn(`Overpass ${endpoint}: ${cause}; next instance (this one rests ${Math.round(waitMs / 1000)} s)`),
+		});
+		console.warn(`Overpass: answered by ${answer.endpoint}, OSM data as of ${answer.osmBase ?? 'unknown'}`);
+		body = answer.body;
 		if (typeof opts.save === 'string') fs.writeFileSync(opts.save, JSON.stringify(body));
 	}
 	const { ways, nodes } = parseOverpass(body);
