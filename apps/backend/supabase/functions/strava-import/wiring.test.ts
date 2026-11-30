@@ -243,15 +243,48 @@ Deno.test('both backfill call sites hand the walk a service-role writer for the 
 	// inserts the run (trigger runs_keep_import_provenance, decisions § 2623).
 	// backfill's writer defaults to the reader for the unit suites, so a call
 	// site that drops the fifth argument would silently write as the runner.
-	const calls = [...SRC.matchAll(/await backfill\(([^)]*)\)/g)].map((m) => m[1]);
+	// Each passes a `{ client, callerId }` writer bound to the handler's owner
+	// id (the `user.id` pinned below), so backfill / ingestActivity refuse a
+	// run for anyone else.
+	const calls = [...SRC.matchAll(/await backfill\(([\s\S]*?)\);/g)].map((m) => m[1]);
 	assert(calls.length === 2, `expected the connect and sync call sites, found ${calls.length}`);
 	for (const args of calls) {
-		const writer = args.split(',').map((a) => a.trim())[4];
-		assert(writer !== undefined && writer !== 'supabase', `backfill(${args}) must pass a writer other than the caller client`);
+		assert(/^supabase, userId, /.test(args), `backfill(${args}) must read with the caller client for \`userId\``);
+		const writer = /\{\s*client: (\w+),\s*callerId: userId,?\s*\}$/.exec(args.trim())?.[1];
+		assert(writer !== undefined && writer !== 'supabase', `backfill(${args}) must pass { client, callerId: userId } with a client other than the caller's`);
 		assert(
 			new RegExp(`const ${writer} = createClient<Database>\\(Deno\\.env\\.get\\('SUPABASE_URL'\\)!, secretKey\\(\\)\\);`).test(SRC),
 			`the writer \`${writer}\` must be built from the secret key`,
 		);
 	}
-	assert(/await ingestActivity\(writer, userId/.test(WALK), 'the walk must ingest through its writer');
+	assert(
+		/if \(writer\) assertServiceWriteForCaller\(userId, writer\.callerId\);/.test(WALK),
+		"backfill must check the writer's caller before any read or write",
+	);
+	assert(/await ingestActivity\(\s*writer\?\.client \?\? supabase,\s*userId,[\s\S]*?writer\?\.callerId,\s*\)/.test(WALK), 'the walk must ingest through its writer, naming its caller');
 });
+
+Deno.test('the run owner is the signed-in caller, never a value from the request body', () => {
+	// The import writes runs with a service-role client, which RLS does not
+	// check, so the owner id it writes for must come from the JWT alone.
+	// Positive first: the id is read off `auth.getUser()` and each handler is
+	// handed `user.id`.
+	assert(
+		/const \{ data: userData \} = await supabase\.auth\.getUser\(\);\s*const user = userData\.user;/.test(SRC),
+		'the caller must be resolved from the JWT with `supabase.auth.getUser()`',
+	);
+	for (const handler of ['handleConnect', 'handleSync', 'handleDisconnect']) {
+		assert(
+			new RegExp(`return ${handler}\\(supabase, user\\.id[,)]`).test(SRC),
+			`${handler} must be handed \`user.id\` as its owner id`,
+		);
+	}
+	// The body is read through `body.<field>`; none of those may name a user.
+	const bodyFields = [...SRC.matchAll(/\bbody\.([A-Za-z_]+)/g)].map((m) => m[1]);
+	assert(bodyFields.includes('action') && bodyFields.includes('code'), 'fixture: the body reads were found');
+	for (const field of bodyFields) {
+		assert(!/user|owner|sub|athlete/i.test(field), `index.ts must not read \`body.${field}\``);
+	}
+	assert(!/body\[/.test(SRC), 'index.ts must not index the body bag dynamically');
+});
+

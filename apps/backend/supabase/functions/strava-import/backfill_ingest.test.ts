@@ -10,7 +10,7 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/strava-import/backfill_ingest.test.ts`.
 
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import { backfill } from './backfill.ts';
 
@@ -429,7 +429,7 @@ Deno.test('imported runs are written through the writer client, reads through th
     );
   }) as typeof fetch;
   try {
-    const r = await backfill(reader.client, 'u1', 'tok', 90, writer.client);
+    const r = await backfill(reader.client, 'u1', 'tok', 90, { client: writer.client, callerId: 'u1' });
     assertEquals(r.imported, 1);
   } finally {
     globalThis.fetch = original;
@@ -444,4 +444,30 @@ Deno.test('imported runs are written through the writer client, reads through th
   );
   assert(reader.integrationPatches.length > 0, 'the walk bookkeeping stays on the caller client');
   assertEquals(writer.integrationPatches.length, 0);
+});
+
+Deno.test('a service-role writer bound to another caller throws before any read or write', async () => {
+  // The test above is the positive control: with matching ids the same stubs
+  // import through the writer.
+  const reader = dbStub();
+  const writer = dbStub();
+  const original = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = (() => {
+    fetched++;
+    return Promise.resolve(new Response(JSON.stringify([activity({ id: 1 })]), { status: 200 }));
+  }) as typeof fetch;
+  try {
+    await assertRejects(
+      () => backfill(reader.client, 'u1', 'tok', 90, { client: writer.client, callerId: 'u2' }),
+      Error,
+      'not the signed-in caller',
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+  assertEquals(fetched, 0, 'no Strava request was made');
+  assertEquals(writer.inserted.length, 0, 'the service-role writer inserted nothing');
+  assertEquals(reader.inserted.length, 0, "the caller's client inserted nothing");
+  assertEquals(reader.integrationPatches.length + writer.integrationPatches.length, 0, 'no integration row was patched');
 });

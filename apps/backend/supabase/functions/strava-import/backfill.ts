@@ -1,6 +1,8 @@
 import type { DbClient } from '../_shared/database.ts';
 import { resolveImportAudience } from '../_shared/privacy_default.ts';
 import {
+	assertServiceWriteForCaller,
+	type ServiceRunWriter,
 	type StravaActivity,
 	collectRunIdentities,
 	ingestActivity,
@@ -104,15 +106,18 @@ export function nextWalkWindow(window: WalkWindow, walked: WalkedSpan | null): W
 /// client in production: a run's `metadata.import_provenance` counts as
 /// server-written only when the server inserts it (trigger
 /// `runs_keep_import_provenance`, decisions § 2623), and Strava's word is the
-/// server's, not the runner's. `ingestActivity` names `userId` on every row.
-/// It defaults to `supabase` only for the unit suites' single stub.
+/// server's, not the runner's. `ingestActivity` names `userId` on every row,
+/// and the writer is bound to the signed-in caller's id, so a `userId` that is
+/// not theirs throws here before any read or write. Without a writer the
+/// caller's own client writes too (the unit suites' single stub).
 export async function backfill(
 	supabase: DbClient,
 	userId: string,
 	accessToken: string,
 	lookbackDays: number,
-	writer: DbClient = supabase,
+	writer?: ServiceRunWriter,
 ): Promise<BackfillResult> {
+	if (writer) assertServiceWriteForCaller(userId, writer.callerId);
 	const requestedAfter = Math.floor((Date.now() - lookbackDays * 86400_000) / 1000);
 	let page = 1;
 	const pageSize = 50;
@@ -266,7 +271,15 @@ export async function backfill(
 				continue;
 			}
 			try {
-				await ingestActivity(writer, userId, accessToken, act, audience.isPublic, audience.followersOnly);
+				await ingestActivity(
+					writer?.client ?? supabase,
+					userId,
+					accessToken,
+					act,
+					audience.isPublic,
+					audience.followersOnly,
+					writer?.callerId,
+				);
 				imported++;
 			} catch (_) {
 				failed++;
