@@ -23845,6 +23845,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String parkGuideTurnaround(String at) {
+    return '$at: dê meia-volta e regresse pelo mesmo caminho.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: dê meia-volta no cruzamento com $landmark e regresse pelo mesmo caminho.';
+  }
+
+  @override
   String parkGuideLap(String at, int n, int total) {
     return '$at: comece a volta $n de $total e repita o circuito.';
   }
@@ -48704,6 +48714,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String parkGuideCheckpoint(String at, int n, int total) {
     return '$at: ponto de controle $n de $total.';
+  }
+
+  @override
+  String parkGuideTurnaround(String at) {
+    return '$at: dê meia-volta e volte pelo mesmo caminho.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: dê meia-volta no cruzamento com $landmark e volte pelo mesmo caminho.';
   }
 
   @override

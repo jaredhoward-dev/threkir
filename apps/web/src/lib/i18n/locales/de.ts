@@ -8262,6 +8262,8 @@ export const messages = {
 	"parks.guide.surfaceBoardwalk": "{at}: ab hier Holzsteg.",
 	"parks.guide.climb": "{at}: Anstieg von {gain} auf {length}.",
 	"parks.guide.checkpoint": "{at}: Kontrollpunkt {n} von {total}.",
+	"parks.guide.turnaround": "{at}: kehr um und lauf denselben Weg zurück.",
+	"parks.guide.turnaroundAt": "{at}: kehr an der Kreuzung mit {landmark} um und lauf denselben Weg zurück.",
 	"parks.guide.lap": "{at}: Runde {n} von {total} beginnen, die Schleife noch einmal laufen.",
 	"parks.guide.finish": "{at}: Ziel.",
 	"parks.guide.laps": "{total, plural, one {# Runde der Schleife.} other {# Runden der Schleife.}}",

@@ -8291,6 +8291,8 @@ export const en = {
 	"parks.guide.surfaceBoardwalk": "{at}: boardwalk from here.",
 	"parks.guide.climb": "{at}: a climb of {gain} over {length}.",
 	"parks.guide.checkpoint": "{at}: checkpoint {n} of {total}.",
+	"parks.guide.turnaround": "{at}: turn around and come back the way you came.",
+	"parks.guide.turnaroundAt": "{at}: turn around at the {landmark} junction and come back the way you came.",
 	"parks.guide.lap": "{at}: start lap {n} of {total} and repeat the loop.",
 	"parks.guide.finish": "{at}: finish.",
 	"parks.guide.laps": "{total, plural, one {# lap of the loop.} other {# laps of the loop.}}",

@@ -560,6 +560,104 @@
    ]
   },
   {
+   "name": "turnarounds where an out-and-back doubles back, with and without a landmark",
+   "guide": {
+    "version": 1,
+    "lang": "en",
+    "steps": [
+     {
+      "kind": "start",
+      "at_m": 0,
+      "name": "Loop Trail"
+     },
+     {
+      "kind": "turnaround",
+      "at_m": 625
+     },
+     {
+      "kind": "turnaround",
+      "at_m": 2500,
+      "landmark": " Forestry Trail "
+     },
+     {
+      "kind": "finish",
+      "at_m": 5000
+     }
+    ]
+   },
+   "parsed": {
+    "lang": "en",
+    "getting_there": null
+   },
+   "lines": [
+    {
+     "key": "startNamed",
+     "name": "Loop Trail"
+    },
+    {
+     "key": "turnaround",
+     "at": 625
+    },
+    {
+     "key": "turnaroundAt",
+     "at": 2500,
+     "landmark": "Forestry Trail"
+    },
+    {
+     "key": "finish",
+     "at": 5000
+    }
+   ]
+  },
+  {
+   "name": "a turnaround with a blank landmark",
+   "guide": {
+    "version": 1,
+    "lang": "en",
+    "steps": [
+     {
+      "kind": "start",
+      "at_m": 0,
+      "way": "path"
+     },
+     {
+      "kind": "turnaround",
+      "at_m": 10,
+      "landmark": " "
+     },
+     {
+      "kind": "finish",
+      "at_m": 100
+     }
+    ]
+   },
+   "parsed": null
+  },
+  {
+   "name": "a turnaround with a name",
+   "guide": {
+    "version": 1,
+    "lang": "en",
+    "steps": [
+     {
+      "kind": "start",
+      "at_m": 0,
+      "way": "path"
+     },
+     {
+      "kind": "turnaround",
+      "at_m": 10,
+      "name": "Loop Trail"
+     },
+     {
+      "kind": "finish",
+      "at_m": 100
+     }
+    ]
+   },
+   "parsed": null
+  },
+  {
    "name": "a road step with no length",
    "guide": {
     "version": 1,
@@ -2823,6 +2921,109 @@
       {
        "key": "finish",
        "at": 2950
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a lapped course with a spur: lap 1's turnaround is in the short view with the turns",
+   "guide": {
+    "version": 1,
+    "lang": "en",
+    "steps": [
+     {
+      "kind": "start",
+      "at_m": 0,
+      "name": "Forestry Trail"
+     },
+     {
+      "kind": "direction",
+      "at_m": 0,
+      "rotation": "clockwise"
+     },
+     {
+      "kind": "junction",
+      "at_m": 200,
+      "turn": "left",
+      "name": "Loop Trail"
+     },
+     {
+      "kind": "turnaround",
+      "at_m": 625
+     },
+     {
+      "kind": "lap",
+      "at_m": 7000,
+      "lap": 2,
+      "of": 2
+     },
+     {
+      "kind": "finish",
+      "at_m": 14000
+     }
+    ]
+   },
+   "summary": [
+    {
+     "key": "startNamed",
+     "name": "Forestry Trail"
+    },
+    {
+     "key": "clockwise"
+    },
+    {
+     "key": "laps",
+     "total": 2
+    },
+    {
+     "key": "leftNamed",
+     "at": 200,
+     "name": "Loop Trail"
+    },
+    {
+     "key": "turnaround",
+     "at": 625
+    },
+    {
+     "key": "lap",
+     "at": 7000,
+     "n": 2,
+     "total": 2
+    },
+    {
+     "key": "finish",
+     "at": 14000
+    }
+   ],
+   "sections": [
+    {
+     "lap": 1,
+     "from": 0,
+     "to": 7000,
+     "lines": [
+      {
+       "key": "leftNamed",
+       "at": 200,
+       "name": "Loop Trail"
+      },
+      {
+       "key": "turnaround",
+       "at": 625
+      }
+     ]
+    },
+    {
+     "lap": 2,
+     "from": 7000,
+     "to": 14000,
+     "lines": [
+      {
+       "key": "repeatLoop"
+      },
+      {
+       "key": "finish",
+       "at": 14000
       }
      ]
     }

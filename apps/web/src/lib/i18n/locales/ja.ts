@@ -8257,6 +8257,8 @@ export const messages = {
 	"parks.guide.surfaceBoardwalk": "{at}：ここから木道。",
 	"parks.guide.climb": "{at}：{length}で{gain}の上り。",
 	"parks.guide.checkpoint": "{at}：チェックポイント {n}/{total}。",
+	"parks.guide.turnaround": "{at}：折り返して、来た道を戻ります。",
+	"parks.guide.turnaroundAt": "{at}：{landmark}との分岐で折り返して、来た道を戻ります。",
 	"parks.guide.lap": "{at}：{n}/{total}周目を開始し、ループをもう一度走ります。",
 	"parks.guide.finish": "{at}：フィニッシュ。",
 	"parks.guide.laps": "{total, plural, other {周回コースを#周します。}}",

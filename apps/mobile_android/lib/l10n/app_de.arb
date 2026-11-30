@@ -6333,6 +6333,8 @@
   "parkGuideSurfaceBoardwalk": "{at}: ab hier Holzsteg.",
   "parkGuideClimb": "{at}: Anstieg von {gain} auf {length}.",
   "parkGuideCheckpoint": "{at}: Kontrollpunkt {n} von {total}.",
+  "parkGuideTurnaround": "{at}: kehr um und lauf denselben Weg zurück.",
+  "parkGuideTurnaroundAt": "{at}: kehr an der Kreuzung mit {landmark} um und lauf denselben Weg zurück.",
   "parkGuideLap": "{at}: Runde {n} von {total} beginnen, die Schleife noch einmal laufen.",
   "parkGuideFinish": "{at}: Ziel.",
   "parkGuideLaps": "{total, plural, one {{total} Runde der Schleife.} other {{total} Runden der Schleife.}}",

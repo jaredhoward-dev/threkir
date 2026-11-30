@@ -6333,6 +6333,8 @@
   "parkGuideSurfaceBoardwalk": "{at}: pasarela de madera desde aquí.",
   "parkGuideClimb": "{at}: subida de {gain} en {length}.",
   "parkGuideCheckpoint": "{at}: punto de control {n} de {total}.",
+  "parkGuideTurnaround": "{at}: da la vuelta y regresa por el mismo camino.",
+  "parkGuideTurnaroundAt": "{at}: da la vuelta en el cruce con {landmark} y regresa por el mismo camino.",
   "parkGuideLap": "{at}: empieza la vuelta {n} de {total} y repite el circuito.",
   "parkGuideFinish": "{at}: meta.",
   "parkGuideLaps": "{total, plural, one {{total} vuelta al circuito.} other {{total} vueltas al circuito.}}",
