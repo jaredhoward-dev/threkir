@@ -233,8 +233,15 @@ Checking a guide (an owner step, done at the park):
    `trail_review.fords` lists a way, and `--waterways-only` adds to an
    existing snapshot without moving a course. A stream under a way the list
    does not name gives no step (OSM may simply not draw its culvert or
-   bridge), and a listed way no waterway crosses gives none. Shenandoah's
-   Elkwallow half is the first (decisions § 2664).
+   bridge), and a listed way no waterway crosses gives none. Only a real
+   crossing counts: a stream that starts or ends on the trail, or touches it
+   and bends back, gives nothing, and a culvert (`tunnel=*`) passes under the
+   trail. An intermittent stream is still a ford. A side channel that leaves
+   and rejoins a stream of the same name, crossed within 60 m of the main
+   channel, is one ford with it. The build refuses a park whose snapshot's
+   `waterways.ford_ways` misses a way `trail_review.fords` lists, naming the
+   `--waterways-only` run that fixes it. Shenandoah's Elkwallow half is the
+   first (decisions § 2664).
 4. When every step matches, set `ground_checked_at` to the date you walked it
    (`YYYY-MM-DD`), rebuild, and commit `park.json` with `manifest.json`. The
    next backend release writes it as `park_courses.route_guide_checked_at`.
