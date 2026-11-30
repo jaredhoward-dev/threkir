@@ -178,6 +178,17 @@ class RunRecordingService : Service() {
     private var voiceFeedbackVerbosity: VoiceVerbosity = VoiceVerbosity.FULL
     private var workoutStepCuesEnabled: Boolean = true
 
+    /// Universal `voice_cue_types.park_course`, from the same intent: with
+    /// [voiceFeedbackEnabled] it decides whether a park course's start,
+    /// checkpoint, missed-checkpoint and finish lines are spoken
+    /// ([courseCues]). The buzzes ignore it, as on the phone.
+    private var parkCourseCuesEnabled: Boolean = true
+
+    /// The announcer for park course lines: [cues] under the `park_course`
+    /// cue toggle as well as the master gate.
+    private val courseCues: TtsAnnouncer?
+        get() = if (parkCourseCuesEnabled) cues else null
+
     /// The announcer, or null when the runner has the cues switched off.
     /// Every announce site goes through this rather than through [tts], so a
     /// cue added later is silenced by default rather than by remembering to
@@ -249,6 +260,7 @@ class RunRecordingService : Service() {
                     intent.getStringExtra(EXTRA_VOICE_VERBOSITY),
                 ),
                 workoutStepCuesEnabled = intent.getBooleanExtra(EXTRA_WORKOUT_STEP_CUES, true),
+                parkCourseCuesEnabled = intent.getBooleanExtra(EXTRA_PARK_COURSE_CUES, true),
                 workoutJson = intent.getStringExtra(EXTRA_WORKOUT_JSON),
             )
             ACTION_PAUSE -> pauseRecording()
@@ -291,6 +303,7 @@ class RunRecordingService : Service() {
         voiceFeedbackEnabled: Boolean,
         voiceFeedbackVerbosity: VoiceVerbosity,
         workoutStepCuesEnabled: Boolean,
+        parkCourseCuesEnabled: Boolean,
         workoutJson: String?,
     ) {
         if (RecordingRepository.metrics.value.isActive) return
@@ -303,6 +316,7 @@ class RunRecordingService : Service() {
         this.voiceFeedbackEnabled = voiceFeedbackEnabled
         this.voiceFeedbackVerbosity = voiceFeedbackVerbosity
         this.workoutStepCuesEnabled = workoutStepCuesEnabled
+        this.parkCourseCuesEnabled = parkCourseCuesEnabled
         startedAtMs = System.currentTimeMillis()
         pausedAccumulatedMs = 0
         pausedSinceMs = 0
@@ -606,7 +620,7 @@ class RunRecordingService : Service() {
         }
         try {
             val label = if (start || !elapsedS.isFinite()) null else formatCourseTime(elapsedS)
-            cues?.announceCourse(start, label)
+            courseCues?.announceCourse(start, label)
         } catch (e: Throwable) {
             android.util.Log.w(TAG, "course $kind cue not spoken", e)
         }
@@ -624,7 +638,7 @@ class RunRecordingService : Service() {
             android.util.Log.w(TAG, "course checkpoint haptic failed", e)
         }
         try {
-            cues?.announceCourseCheckpoint(missed, number, count)
+            courseCues?.announceCourseCheckpoint(missed, number, count)
         } catch (e: Throwable) {
             android.util.Log.w(TAG, "course checkpoint cue not spoken", e)
         }
@@ -1296,6 +1310,8 @@ class RunRecordingService : Service() {
         const val EXTRA_VOICE_VERBOSITY = "voice_feedback_verbosity"
         /// `voice_cue_types.workout_steps`. Absent means ON.
         const val EXTRA_WORKOUT_STEP_CUES = "workout_step_cues"
+        /// `voice_cue_types.park_course`. Absent means ON.
+        const val EXTRA_PARK_COURSE_CUES = "park_course_cues"
         /// Today's workout as the phone pushed it (`WorkoutBridge`), JSON
         /// text. Absent means a free run.
         const val EXTRA_WORKOUT_JSON = "workout_json"
@@ -1358,6 +1374,7 @@ class RunRecordingService : Service() {
             voiceFeedbackEnabled: Boolean = true,
             voiceFeedbackVerbosity: VoiceVerbosity = VoiceVerbosity.FULL,
             workoutStepCuesEnabled: Boolean = true,
+            parkCourseCuesEnabled: Boolean = true,
             workoutJson: String? = null,
         ) {
             val intent = Intent(context, RunRecordingService::class.java).apply {
@@ -1368,6 +1385,7 @@ class RunRecordingService : Service() {
                 putExtra(EXTRA_AUDIO_CUES, voiceFeedbackEnabled)
                 putExtra(EXTRA_VOICE_VERBOSITY, voiceFeedbackVerbosity.token)
                 putExtra(EXTRA_WORKOUT_STEP_CUES, workoutStepCuesEnabled)
+                putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)
                 if (!privacyDefault.isNullOrEmpty()) {
                     putExtra(EXTRA_PRIVACY_DEFAULT, privacyDefault)
                 }
