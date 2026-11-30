@@ -136,6 +136,7 @@
 		land_manager_request: 'admin.reports.reason.landManagerRequest',
 		rights_holder_request: 'admin.reports.reason.rightsHolderRequest',
 		questionable_data: 'admin.reports.reason.questionableData',
+		appeal: 'admin.reports.reason.appeal',
 	};
 
 	function reasonLabel(reason: string): string {

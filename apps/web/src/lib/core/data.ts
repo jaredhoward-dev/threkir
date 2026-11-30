@@ -2150,6 +2150,43 @@ export async function updateRunMetadata(
 	);
 }
 
+/// The outcome of [updateRunActivityType]: the row as saved, the row as the
+/// server holds it when another writer changed the activity type first, or
+/// gone.
+export type RunActivityTypeOutcome =
+	| { kind: 'saved'; row: Run }
+	| { kind: 'conflict'; row: Run }
+	| { kind: 'gone' };
+
+/// Change a run's activity type, the run-detail self-fix for a park course
+/// time a ride left off the board (issue #1455, decisions § 2635). A
+/// compare-and-swap on the column itself: it lands only while the run still
+/// holds [from], the type the runner was shown, so it never writes over a
+/// change made elsewhere. The server's re-score trigger on activity_type
+/// (20280108081455) queues the run's segment match again.
+export async function updateRunActivityType(
+	loaded: Run,
+	from: ActivityType,
+	to: ActivityType,
+): Promise<RunActivityTypeOutcome> {
+	markListsStale('runs', 'history', 'routes');
+	const { data, error } = await supabase
+		.from(TABLES.runs)
+		.update({ activity_type: to })
+		.eq('id', loaded.id)
+		.eq('activity_type', from)
+		.select('*');
+	if (error) throw dbError(error);
+	if (data && data.length > 0) return { kind: 'saved', row: asRun(data[0], loaded.track) };
+	const { data: fresh, error: readError } = await supabase
+		.from(TABLES.runs)
+		.select('*')
+		.eq('id', loaded.id)
+		.maybeSingle();
+	if (readError) throw dbError(readError);
+	return fresh ? { kind: 'conflict', row: asRun(fresh, loaded.track) } : { kind: 'gone' };
+}
+
 // --- Route reviews ---
 
 export async function getRouteReviews(routeId: string, limit = 100) {
@@ -12567,6 +12604,31 @@ export async function flagSegmentEffort(effortId: string, notes: string): Promis
 		}
 		if (error.code === 'P0002') {
 			throw new AppError('boardFlag.errorGone');
+		}
+		const limited = rateLimitAppError(m, error);
+		if (limited) throw limited;
+		throw dbError(error);
+	}
+	return data as string;
+}
+
+// ─────────────── "Ask for a review" of an off-board time (#1455, decisions § 2635) ───────────────
+//
+// appeal_segment_effort files an appeal report on the caller's own excluded or
+// under-review park course time. It changes nothing by itself: an admin
+// decides in /admin/reports.
+
+export async function appealSegmentEffort(effortId: string, notes: string): Promise<string> {
+	const { data, error } = await supabase.rpc('appeal_segment_effort', {
+		p_effort_id: effortId,
+		p_notes: trimFlagNote(notes),
+	});
+	if (error) {
+		if (isDuplicateKeyError(error)) {
+			throw new AppError('runDetail.parkCourseAppealErrorAlready');
+		}
+		if (error.code === 'P0002' || error.code === '22023') {
+			throw new AppError('runDetail.parkCourseAppealErrorGone');
 		}
 		const limited = rateLimitAppError(m, error);
 		if (limited) throw limited;
