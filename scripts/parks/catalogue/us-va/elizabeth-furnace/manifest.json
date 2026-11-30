@@ -538,6 +538,10 @@
             "of": 9
           },
           {
+            "kind": "turnaround",
+            "at_m": 19351
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Bear Wallow Spur Trail",
@@ -798,6 +802,10 @@
             "gain_m": 110,
             "length_m": 1340,
             "at_m": 18099
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 19443
           },
           {
             "kind": "checkpoint",

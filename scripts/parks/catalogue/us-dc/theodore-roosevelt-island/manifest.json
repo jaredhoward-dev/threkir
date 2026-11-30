@@ -281,6 +281,10 @@
             "at_m": 731
           },
           {
+            "kind": "turnaround",
+            "at_m": 1258
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1429,
             "order": 1,
@@ -341,6 +345,10 @@
             "at_m": 4286,
             "order": 3,
             "of": 6
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4811
           },
           {
             "kind": "junction",

@@ -108,6 +108,10 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "turnaround",
+            "at_m": 1610
+          },
+          {
             "kind": "junction",
             "turn": "straight",
             "name": "Panhandle Multi-use Trail Loop",
@@ -263,6 +267,10 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "turnaround",
+            "at_m": 521
+          },
+          {
             "kind": "checkpoint",
             "at_m": 2500,
             "order": 1,
@@ -392,6 +400,10 @@
             "at_m": 4220,
             "order": 1,
             "of": 9
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4374
           },
           {
             "kind": "junction",

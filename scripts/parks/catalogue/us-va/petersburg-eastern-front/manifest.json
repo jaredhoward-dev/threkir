@@ -91,6 +91,10 @@
             "of": 3
           },
           {
+            "kind": "turnaround",
+            "at_m": 1350
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "way": "path",

@@ -2722,6 +2722,10 @@
             "of": 33
           },
           {
+            "kind": "turnaround",
+            "at_m": 50000
+          },
+          {
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 50560

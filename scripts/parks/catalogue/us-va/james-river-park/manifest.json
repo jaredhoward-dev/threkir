@@ -508,6 +508,10 @@
             "at_m": 725
           },
           {
+            "kind": "turnaround",
+            "at_m": 838
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Pleasant Creek Trail",
@@ -574,6 +578,10 @@
             "turn": "straight",
             "name": "The Wetlands",
             "at_m": 2360
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 2931
           },
           {
             "kind": "checkpoint",
@@ -803,6 +811,10 @@
             "at_m": 818
           },
           {
+            "kind": "turnaround",
+            "at_m": 931
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Pleasant Creek Trail",
@@ -869,6 +881,10 @@
             "turn": "straight",
             "name": "The Wetlands",
             "at_m": 2453
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 3024
           },
           {
             "kind": "junction",

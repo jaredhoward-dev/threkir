@@ -643,6 +643,10 @@
             "at_m": 372
           },
           {
+            "kind": "turnaround",
+            "at_m": 372
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "Boyd's Hole Trail",
@@ -671,6 +675,10 @@
             "gain_m": 14,
             "length_m": 270,
             "at_m": 735
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 764
           },
           {
             "kind": "junction",
