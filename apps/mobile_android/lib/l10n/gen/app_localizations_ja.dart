@@ -3786,6 +3786,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '「作成」をタップして地図上にルートを描くか、GPX・KML・KMZ・GeoJSON・TCX ファイルをインポートしてください。';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      '「インポート」をタップして、GPX・KML・KMZ・GeoJSON・TCX ファイルを追加してください。';
+
+  @override
   String get routesBuild => '作成';
 
   @override

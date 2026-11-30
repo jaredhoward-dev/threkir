@@ -4011,6 +4011,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Toca Crear para dibujar una ruta en el mapa, o importa un archivo GPX, KML, KMZ, GeoJSON o TCX.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Toca Importar para añadir un archivo GPX, KML, KMZ, GeoJSON o TCX.';
+
+  @override
   String get routesBuild => 'Crear';
 
   @override

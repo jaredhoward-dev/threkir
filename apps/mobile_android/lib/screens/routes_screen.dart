@@ -845,16 +845,21 @@ class RoutesScreenState extends State<RoutesScreen> {
             onRetry: _fetchRemoteRoutes,
           )
         : mergedRoutes.isEmpty
-          // Names both ways in: the body copy says Build and Import, which
-          // are the hub's FAB and the view row's Import, so the state has no
+          // Names the ways in that are on screen, so the state has no
           // button of its own; a second Build here showed the one action
-          // twice (issue #1509, decisions § 2661). Public routes opens
-          // Explore, where a runner with no routes of their own goes next.
+          // twice (issue #1509, decisions § 2661). With an api client the
+          // body says Build and Import: the hub's FAB and the view row's
+          // Import. Without one the FAB is Import and there is no Build
+          // ([_primaryAction]), so the body names Import alone. Public routes
+          // opens Explore, where a runner with no routes of their own goes
+          // next.
           ? EmptyState(
               icon: Icons.route,
               illustration: grisnirWaitingOrNull(),
               title: l10n.routesEmptyTitle,
-              body: l10n.routesEmptyBody,
+              body: widget.apiClient == null
+                  ? l10n.routesEmptyBodyImportOnly
+                  : l10n.routesEmptyBody,
               footer: TextButton.icon(
                 key: const ValueKey('routes-empty-explore'),
                 icon: const Icon(Icons.explore),

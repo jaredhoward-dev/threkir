@@ -1058,6 +1058,7 @@
   "routesSelectionHint": "Halte eine Route gedrückt, um mehrere auszuwählen",
   "routesEmptyTitle": "Noch keine Routen",
   "routesEmptyBody": "Tippe auf Erstellen, um eine Route auf der Karte zu zeichnen, oder importiere eine GPX-, KML-, KMZ-, GeoJSON- oder TCX-Datei.",
+  "routesEmptyBodyImportOnly": "Tippe auf Importieren, um eine GPX-, KML-, KMZ-, GeoJSON- oder TCX-Datei hinzuzufügen.",
   "routesBuild": "Erstellen",
   "routesImport": "Importieren",
   "routesNoMatch": "Keine Routen entsprechen diesen Filtern",

@@ -265,3 +265,46 @@ test('every committed park rebuilds byte for byte from its spec and snapshot', (
 		}
 	}
 });
+
+test('a dated seasonal closure lands on the loop and race courses it names, and a course it skips gets no key', () => {
+	// A committed park with a loop course and race courses, built in a copy
+	// with dated closures added to its trail_review (decisions § 2659).
+	const source = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'catalogue', 'us-va', 'pocahontas');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-seasons-'));
+	try {
+		const s = JSON.parse(fs.readFileSync(path.join(source, 'park.json'), 'utf8'));
+		const closure = (/** @type {Record<string, unknown>} */ dated) => ({
+			trails: 'The test trails',
+			closure: 'Closed for the test season.',
+			source_urls: ['https://example.org/closures'],
+			...dated,
+		});
+		s.trail_review.seasonal_closures = [
+			closure({ courses: ['beaver-lake-trail', 'swift-creek-5k'], closed_from: '11-01', reopens_on: '05-15' }),
+			closure({ courses: ['swift-creek-5k'], closed_from: null, reopens_on: '2027-03-01' }),
+			// Prose only: no dates, so it reaches no course.
+			closure({}),
+		];
+		fs.writeFileSync(path.join(dir, 'park.json'), JSON.stringify(s));
+		fs.copyFileSync(path.join(source, 'snapshot.json'), path.join(dir, 'snapshot.json'));
+		const out = buildPark(dir);
+		const read = (/** @type {string} */ file) => JSON.parse(/** @type {string} */ (out.get(path.join(dir, file))));
+		const manifest = read('manifest.json');
+		const loop = manifest.courses.find((/** @type {any} */ c) => c.slug === 'beaver-lake-trail');
+		assert.deepEqual(loop.seasonal_closures, [{ closed_from: '11-01', reopens_on: '05-15' }]);
+		const race = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'swift-creek-5k');
+		assert.deepEqual(race.seasonal_closures, [
+			{ closed_from: '11-01', reopens_on: '05-15' },
+			{ closed_from: null, reopens_on: '2027-03-01' },
+		]);
+		const untouched = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'swift-creek-10k');
+		assert.equal('seasonal_closures' in untouched, false, 'a course no dated closure names carries no key');
+		const payload = cataloguePayload(manifest, read);
+		const bySlug = Object.fromEntries(payload.courses.map((c) => [c.slug, c.seasonal_closures]));
+		assert.deepEqual(bySlug['beaver-lake-trail'], [{ closed_from: '11-01', reopens_on: '05-15' }]);
+		assert.equal(bySlug['swift-creek-5k'].length, 2);
+		assert.deepEqual(bySlug['swift-creek-10k'], [], 'the payload loads an empty list for it');
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});

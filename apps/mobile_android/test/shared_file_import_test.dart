@@ -142,10 +142,14 @@ void main() {
           .listSync()
           .whereType<File>()
           .where((f) => f.path.endsWith('.arb'))) {
-        final body = (jsonDecode(arb.readAsStringSync())
-            as Map<String, dynamic>)['routesEmptyBody'] as String;
-        for (final label in labels.values) {
-          expect(body, contains(label), reason: '${arb.path} omits $label');
+        final arbJson =
+            jsonDecode(arb.readAsStringSync()) as Map<String, dynamic>;
+        for (final key in ['routesEmptyBody', 'routesEmptyBodyImportOnly']) {
+          final body = arbJson[key] as String;
+          for (final label in labels.values) {
+            expect(body, contains(label),
+                reason: '${arb.path} $key omits $label');
+          }
         }
       }
     });

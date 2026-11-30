@@ -16,3 +16,11 @@ test('seasonReopensLabel: nothing for an open or closed course, a missing day or
 	assert.equal(seasonReopensLabel({ status: 'seasonal', season_reopens_on: '05-15' }, 'en-US'), null);
 	assert.equal(seasonReopensLabel(null, 'en-US'), null);
 });
+
+test('seasonReopensLabel: an unset format locale still gives a label', () => {
+	// Before the i18n store sets a locale, the page passes undefined: the
+	// runtime default formats it, never a missing status line.
+	const label = seasonReopensLabel({ status: 'seasonal', season_reopens_on: '2027-05-15' }, undefined);
+	assert.notEqual(label, null);
+	assert.match(label ?? '', /2027/);
+});

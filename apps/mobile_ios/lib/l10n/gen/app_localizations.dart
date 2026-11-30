@@ -6507,6 +6507,12 @@ abstract class AppLocalizations {
   /// **'Tap Build to draw a route on the map, or Import a GPX, KML, KMZ, GeoJSON, or TCX file.'**
   String get routesEmptyBody;
 
+  /// Empty-state body when the route library is empty and Import is the only way in (no account connection, so no Build): names Import and every format the picker takes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.'**
+  String get routesEmptyBodyImportOnly;
+
   /// Label on the build-route FAB and the empty-state legend reminder
   ///
   /// In en, this message translates to:

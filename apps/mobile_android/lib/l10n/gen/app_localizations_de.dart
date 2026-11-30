@@ -4014,6 +4014,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tippe auf Erstellen, um eine Route auf der Karte zu zeichnen, oder importiere eine GPX-, KML-, KMZ-, GeoJSON- oder TCX-Datei.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Tippe auf Importieren, um eine GPX-, KML-, KMZ-, GeoJSON- oder TCX-Datei hinzuzufügen.';
+
+  @override
   String get routesBuild => 'Erstellen';
 
   @override

@@ -4018,6 +4018,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Touchez Créer pour tracer un itinéraire sur la carte, ou importez un fichier GPX, KML, KMZ, GeoJSON ou TCX.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Touchez Importer pour ajouter un fichier GPX, KML, KMZ, GeoJSON ou TCX.';
+
+  @override
   String get routesBuild => 'Créer';
 
   @override
