@@ -12536,7 +12536,8 @@ export type ReportReason =
 	| 'land_manager_request'
 	| 'rights_holder_request'
 	| 'questionable_data'
-	| 'appeal';
+	| 'appeal'
+	| 'outlier';
 
 // The reasons the general report dialogs offer: the organiser dispute has its
 // own dialog (decisions § 2441), and the five course reasons are a park
@@ -12551,6 +12552,7 @@ export type GeneralReportReason = Exclude<
 	| 'rights_holder_request'
 	| 'questionable_data'
 	| 'appeal'
+	| 'outlier'
 >;
 
 // The two RESOLVED statuses of `reports.status`. `pending` is the column's
