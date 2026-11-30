@@ -268,7 +268,48 @@ Deno.test('every rate-limit call site returns its deny result before doing any w
 
 Deno.test('the deny-first reader rejects the shapes it exists to catch', () => {
   // Pins the reader itself, so a loosened regex cannot turn the case above
-  // into one that passes every tree.
+  // into one that passes every tree. The shapes are cut from the real
+  // delete-account spend rather than written out here: a literal-only pin
+  // reads no module, so it passes with the whole tree neutered.
+  const site = callSites().find((s) => s.file === 'delete-account/index.ts');
+  assert(site, 'delete-account must have a rate-limit call site to read');
+  const shape = shapeOf(site!);
+  assert(shape.kind === 'bound', 'delete-account must bind the spend result');
+  const next = shape.next;
+  const check = 'if (denied) return denied;';
+  assert(next.startsWith(check), `delete-account's spend must be followed by \`${check}\``);
+  const rest = next.slice(check.length);
+  assert(/\S/.test(rest), 'delete-account must do work after the check');
+
+  // The real tree is accepted.
+  assert(returnsDenyFirst('denied', next), 'the real delete-account check must be accepted');
+  // The same tree with the check removed: the next statement is the work.
+  assert(!returnsDenyFirst('denied', skipTrivia(rest)), 'the tree without its check must be rejected');
+  // Work moved ahead of the check.
+  assert(!returnsDenyFirst('denied', `let res: Response;\n${next}`), 'work before the check must be rejected');
+  // The deny result tested but not returned.
+  assert(
+    !returnsDenyFirst('denied', next.replace(check, 'if (denied) console.warn(denied);')),
+    'a check that does not return must be rejected',
+  );
+  assert(
+    !returnsDenyFirst('denied', next.replace(check, 'if (denied) return null;')),
+    'a check that returns something else must be rejected',
+  );
+  assert(
+    !returnsDenyFirst('denied', next.replace(check, 'if (!denied) return denied;')),
+    'an inverted check must be rejected',
+  );
+  assert(
+    !returnsDenyFirst('denied', next.replace(check, 'if (spendId) return denied;')),
+    'a check on the wrong binding must be rejected',
+  );
+  // A wrapped return, as strava-webhook writes it, is still a return.
+  assert(
+    returnsDenyFirst('denied', next.replace(check, 'if (denied) return refuseUnread(denied);')),
+    'a wrapped deny return must be accepted',
+  );
+
   assert(returnsDenyFirst('denied', 'if (denied) return denied;\n'));
   assert(returnsDenyFirst('denied', 'if (denied) return refuseUnread(denied);'));
   assert(!returnsDenyFirst('denied', 'let res: Response;\nif (denied) return denied;'));
