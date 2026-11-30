@@ -15,6 +15,7 @@
 	} from '#lib/core/data.ts';
 	import { pickAutoEffortRoute } from '#lib/segments/auto_segment_effort.ts';
 	import { rankPillClass, rankPillText } from '#lib/segments/effort_rank.ts';
+	import { effortStanding } from '#lib/segments/effort_state.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { haversineMetres } from '#lib/runs/run_stats.ts';
@@ -158,6 +159,7 @@
 		</SectionHeader>
 		<ul class="efforts">
 			{#each globalEfforts as e (e.effort.id)}
+				{@const standing = effortStanding(e.effort, e.rank)}
 				<li>
 					<a class="effort-row" href="/segments/{e.segment.id}">
 						<div class="effort-meta">
@@ -166,12 +168,19 @@
 								{fmtDist(Number(e.segment.distance_m))}
 								{#if e.segment.region}<span class="meta-sep">·</span>{e.segment.region}{/if}
 							</span>
+							{#if standing.kind === 'held' && standing.reason}
+								<span class="muted small held-reason">{standing.reason}</span>
+							{/if}
 						</div>
-						<span
-							class="rank-pill {rankPillClass(e.rank)}"
-							aria-label={e.rank == null ? m('segmentEfforts.rankUnknown') : undefined}
-							title={e.rank == null ? m('segmentEfforts.rankUnknown') : undefined}
-						>{rankPillText(e.rank)}</span>
+						{#if standing.kind === 'held'}
+							<span class="rank-pill held">{m(standing.labelKey)}</span>
+						{:else}
+							<span
+								class="rank-pill {rankPillClass(e.rank)}"
+								aria-label={e.rank == null ? m('segmentEfforts.rankUnknown') : undefined}
+								title={e.rank == null ? m('segmentEfforts.rankUnknown') : undefined}
+							>{rankPillText(e.rank)}</span>
+						{/if}
 						<span class="time">{fmtTime(e.effort.time_seconds)}</span>
 					</a>
 				</li>
@@ -296,6 +305,10 @@
 	.rank-pill.bronze {
 		background: #b45309;
 		color: white;
+	}
+	.rank-pill.held {
+		white-space: nowrap;
+		font-weight: 600;
 	}
 	.time {
 		font-variant-numeric: tabular-nums;

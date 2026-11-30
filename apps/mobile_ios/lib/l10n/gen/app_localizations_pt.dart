@@ -11686,6 +11686,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Classificação indisponível';
 
   @override
+  String get runSegEffortsStateExcluded => 'Retirado';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'Em análise';
+
+  @override
   String get runSegEffortsChecking => 'A verificar segmentos…';
 
   @override
@@ -36532,6 +36538,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runSegEffortsRankUnknown => 'Classificação indisponível';
+
+  @override
+  String get runSegEffortsStateExcluded => 'Excluído';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'Em análise';
 
   @override
   String get runSegEffortsChecking => 'Verificando segmentos…';

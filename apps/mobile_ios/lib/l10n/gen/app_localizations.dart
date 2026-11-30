@@ -18040,6 +18040,18 @@ abstract class AppLocalizations {
   /// **'Rank unavailable'**
   String get runSegEffortsRankUnknown;
 
+  /// Run detail: shown in place of the rank on the owner's own catalogue segment effort that was taken off the boards
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get runSegEffortsStateExcluded;
+
+  /// Run detail: shown in place of the rank on the owner's own catalogue segment effort held off the boards for review
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get runSegEffortsStateUnderReview;
+
   /// Loading state while segment efforts are computed
   ///
   /// In en, this message translates to:

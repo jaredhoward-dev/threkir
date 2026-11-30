@@ -227,18 +227,33 @@ class _CatalogueEffortRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final region = entry.segment.region;
+    final held = catalogueEffortHeld(entry.effort, AppLocalizations.of(context));
     return ListCard.row(
       margin: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       dense: true,
       onTap: onTap,
       title: entry.segment.name,
       titleMaxLines: 1,
-      badge: _RankPill(rank: entry.rank),
+      badge: held == null
+          ? _RankPill(rank: entry.rank)
+          : StatusPill(
+              label: held.label,
+              foreground: theme.colorScheme.onSurfaceVariant,
+              fill: theme.colorScheme.surfaceContainerHighest,
+            ),
       subtitle: [
         formatDistanceForPref(entry.segment.distanceM),
         if (region != null && region.trim().isNotEmpty) region,
       ].join(' · '),
       subtitleMaxLines: 1,
+      meta: held?.reason == null
+          ? null
+          : Text(
+              held!.reason!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
       trailing: Text(
         formatEffortTime(entry.effort.timeSeconds),
         style: theme.textTheme.titleMedium?.copyWith(
@@ -248,6 +263,28 @@ class _CatalogueEffortRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a held catalogue effort shows in place of its rank (issue #1494): the
+/// state's label and the trimmed reason the decider wrote (null when none).
+/// Null for an `ok` effort and for a state this build does not know, which
+/// keep the rank pill rather than a guessed label, as the park course card
+/// leaves one out. The owner is the only reader of a non-`ok` effort
+/// (decisions § 2626). Mirrors the web `effortStanding`
+/// (`apps/web/src/lib/segments/effort_state.ts`).
+@visibleForTesting
+({String label, String? reason})? catalogueEffortHeld(
+  GlobalSegmentEffortRow effort,
+  AppLocalizations l10n,
+) {
+  final label = switch (effort.state) {
+    'excluded' => l10n.runSegEffortsStateExcluded,
+    'under_review' => l10n.runSegEffortsStateUnderReview,
+    _ => null,
+  };
+  if (label == null) return null;
+  final reason = effort.stateReason?.trim() ?? '';
+  return (label: label, reason: reason.isEmpty ? null : reason);
 }
 
 /// Shown in place of "#3" when the standing is unknown. Mirrors the web

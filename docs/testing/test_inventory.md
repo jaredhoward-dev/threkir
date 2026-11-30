@@ -1181,6 +1181,10 @@ The park and course label maps against their vocabularies: each of `AGENCY_LABEL
 
 The segment-effort standing (was 13). Six added cases cover the coercion hole [§ 847](../architecture/decisions.md) closed: a boolean, a single-element array or any other non-numeric in the `rank` position must be dropped rather than coerced (`Number(true)` and `Number([1])` are both `1`, which is the gold crown); a numeric string is still a real answer because PostgREST serves a `bigint` count as one; a fraction is no answer, since the RPC returns `1 + count(...)`; a rank below 1 is no answer and 1 remains the floor; a repeated `effort_id` keeps the last row; and an unusable rank does not evict a usable one for another effort.
 
+### `apps/web/src/lib/segments/effort_state.test.ts` — 6 tests
+
+What a catalogue effort's pill says on run detail (issue #1494): an `ok` effort shows its rank (or the unknown placeholder); an `excluded` or `under_review` effort names its state in place of the rank with the trimmed reason, or no reason when it is blank, and never a rank even when one arrives; a board row with no state and a state the build does not know keep the rank. The Dart twin is `catalogueEffortHeld`, covered in both phones' `run_segment_efforts_test.dart`.
+
 ### `apps/web/src/lib/social/challenge_goal.test.ts` — 21 tests
 
 The stored-goal contract (was 16). Four added cases read the SQL rail the pair claims to mirror — `challenges_goal_ck`'s own comment says "Mirrored client-side by `checkChallengeGoal` / `maxStreakDaysInWindow` on both platforms" and nothing read it. The migration's strict `> 0` floor, the fact that only `streak_days` is window-bounded on both rails, and the window ceiling DERIVED from the migration text (`floor(epoch / 86400) + 1`, inclusive) and evaluated against the client over a spread of windows rather than restated beside it. Planting `+ 0` in the migration fails by name.

@@ -4007,6 +4007,8 @@ export const messages = {
 	"segmentEfforts.linkHint": "Os segmentos são associados por rota — vincule esta corrida a uma rota salva para competir nas classificações dela.",
 	"segmentEfforts.catalogueHeading": "Segmentos famosos",
 	"segmentEfforts.rankUnknown": "Classificação indisponível",
+	"segmentEfforts.stateExcluded": "Excluído",
+	"segmentEfforts.stateUnderReview": "Em análise",
 	"privacyZonePicker.hint": "Toque em qualquer lugar do mapa (ou use sua localização atual) para definir o centro e arraste o marcador para ajustar. Tudo dentro do círculo vermelho será ocultado dos compartilhamentos públicos.",
 	"privacyZonePicker.useCurrentLocation": "Usar localização atual",
 	"privacyZonePicker.locating": "Localizando…",

@@ -4003,6 +4003,8 @@ export const messages = {
 	"segmentEfforts.linkHint": "セグメントはルートごとに照合されます。このランを保存済みルートに紐付けると、そのランキングで競えます。",
 	"segmentEfforts.catalogueHeading": "有名なセグメント",
 	"segmentEfforts.rankUnknown": "順位を取得できません",
+	"segmentEfforts.stateExcluded": "除外",
+	"segmentEfforts.stateUnderReview": "確認中",
 	"privacyZonePicker.hint": "地図上の任意の場所をタップ（または現在地を使用）して中心を設定し、マーカーをドラッグして微調整します。赤い円の内側にあるものは公開シェアから隠されます。",
 	"privacyZonePicker.useCurrentLocation": "現在地を使用",
 	"privacyZonePicker.locating": "位置情報を取得中…",

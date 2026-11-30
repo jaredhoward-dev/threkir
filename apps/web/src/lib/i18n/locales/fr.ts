@@ -4008,6 +4008,8 @@ export const messages = {
 	"segmentEfforts.linkHint": "Les segments sont associés par itinéraire — associez cette course à un itinéraire enregistré pour figurer dans ses classements.",
 	"segmentEfforts.catalogueHeading": "Segments célèbres",
 	"segmentEfforts.rankUnknown": "Classement indisponible",
+	"segmentEfforts.stateExcluded": "Exclu",
+	"segmentEfforts.stateUnderReview": "En cours d'examen",
 	"privacyZonePicker.hint": "Touchez n'importe où sur la carte (ou utilisez votre position actuelle) pour définir le centre, puis faites glisser le marqueur pour l'ajuster. Tout ce qui se trouve dans le cercle rouge sera masqué des partages publics.",
 	"privacyZonePicker.useCurrentLocation": "Utiliser ma position actuelle",
 	"privacyZonePicker.locating": "Localisation…",

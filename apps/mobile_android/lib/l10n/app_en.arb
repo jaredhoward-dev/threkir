@@ -15231,6 +15231,14 @@
   "@runSegEffortsRankUnknown": {
     "description": "Accessible name for a segment-effort rank pill whose standing the rank RPC did not return"
   },
+  "runSegEffortsStateExcluded": "Excluded",
+  "@runSegEffortsStateExcluded": {
+    "description": "Run detail: shown in place of the rank on the owner's own catalogue segment effort that was taken off the boards"
+  },
+  "runSegEffortsStateUnderReview": "Under review",
+  "@runSegEffortsStateUnderReview": {
+    "description": "Run detail: shown in place of the rank on the owner's own catalogue segment effort held off the boards for review"
+  },
   "runSegEffortsChecking": "Checking segments…",
   "@runSegEffortsChecking": {
     "description": "Loading state while segment efforts are computed"
