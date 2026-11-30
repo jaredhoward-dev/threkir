@@ -48,11 +48,14 @@ data class ParkCourse(
 
 /// One delivery at `/park_courses`. [parkCourseVoice] is the phone's own
 /// effective `voice_cue_types.park_course` (decisions § 2652), null when the
-/// phone predates it: see [parkCourseCuesEnabled].
+/// phone predates it: see [parkCourseCuesEnabled]. [voiceFeedbackEnabled] is
+/// its effective master `voice_feedback_enabled` on the same terms
+/// (decisions § 2656): see [masterVoiceEnabled].
 data class ParkCoursesPush(
     val courses: List<ParkCourse>,
     val updatedAtMs: Long,
     val parkCourseVoice: Boolean? = null,
+    val voiceFeedbackEnabled: Boolean? = null,
 )
 
 /// Whether a live park course speaks: the phone's own switch as the last
@@ -61,6 +64,14 @@ data class ParkCoursesPush(
 /// phone's device bag, which the watch cannot read, so the push is the one
 /// way a mute set on the phone reaches the wrist. Buzzes ignore both.
 internal fun parkCourseCuesEnabled(phoneVoice: Boolean?, universal: Boolean): Boolean =
+    phoneVoice ?: universal
+
+/// Whether the watch speaks at all: the phone's master voice switch as the
+/// last `/park_courses` push carried it, else the universal bag's
+/// `voice_feedback_enabled`. Same gap and same rule as
+/// [parkCourseCuesEnabled]: the phone's switch writes its device bag
+/// (decisions § 2656).
+internal fun masterVoiceEnabled(phoneVoice: Boolean?, universal: Boolean): Boolean =
     phoneVoice ?: universal
 
 /// The receive side's caps: a course past any of them is refused whole.
@@ -80,7 +91,8 @@ const val PARK_COURSE_MAX_HALF_WIDTH_M = 100.0
 /// the watch (decisions § 2595). The DataMap carries `payload_version` (int),
 /// `courses_json` (a JSON array, see [parseParkCoursesJson] and
 /// `fixtures/wear_park_courses_payload.json`), `updated_at_ms` and, from
-/// phones that send it, `park_course_voice` (bool). An empty
+/// phones that send them, `park_course_voice` and `voice_feedback_enabled`
+/// (bools). An empty
 /// array is the phone saying "none": it clears the watch's course rows.
 ///
 /// The DataItem persists on the watch, so [current] serves a cold launch with
@@ -118,6 +130,7 @@ class ParkCourseBridge(context: Context) {
         const val KEY_COURSES = "courses_json"
         const val KEY_UPDATED_AT = "updated_at_ms"
         const val KEY_VOICE = "park_course_voice"
+        const val KEY_MASTER_VOICE = "voice_feedback_enabled"
 
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -129,6 +142,7 @@ class ParkCourseBridge(context: Context) {
             coursesJson = dm.getString(KEY_COURSES),
             updatedAtMs = dm.getLong(KEY_UPDATED_AT),
             parkCourseVoice = if (dm.containsKey(KEY_VOICE)) dm.getBoolean(KEY_VOICE) else null,
+            voiceFeedbackEnabled = if (dm.containsKey(KEY_MASTER_VOICE)) dm.getBoolean(KEY_MASTER_VOICE) else null,
         )
 
         internal fun parseParkCoursesPush(
@@ -136,10 +150,11 @@ class ParkCourseBridge(context: Context) {
             coursesJson: String?,
             updatedAtMs: Long,
             parkCourseVoice: Boolean? = null,
+            voiceFeedbackEnabled: Boolean? = null,
         ): ParkCoursesPush? {
             if (version != PARK_COURSES_PAYLOAD_VERSION) return null
             val courses = parseParkCoursesJson(json, coursesJson ?: return null) ?: return null
-            return ParkCoursesPush(courses, updatedAtMs, parkCourseVoice)
+            return ParkCoursesPush(courses, updatedAtMs, parkCourseVoice, voiceFeedbackEnabled)
         }
     }
 }
