@@ -242,6 +242,7 @@ You enforce the "TS↔Dart parity helper" invariant. Several pure-logic modules 
 | `apps/web/src/lib/parks/any_time_courses.ts` | `apps/mobile_android/lib/any_time_courses.dart` | `parks/any_time_courses.test.ts` ↔ `test/any_time_courses_test.dart` (both read `fixtures/park_search_cases.json`) |
 | `apps/web/src/lib/parks/park_course_distance.ts` | `apps/mobile_android/lib/park_course_distance.dart` | `parks/park_course_distance.test.ts` ↔ `test/park_course_distance_test.dart` |
 | `apps/web/src/lib/parks/board_flag.ts` | `apps/mobile_android/lib/widgets/board_flag_dialog.dart` | `parks/board_flag.test.ts` ↔ `test/board_flag_dialog_test.dart` |
+| `apps/web/src/lib/segments/effort_state.ts` | `apps/mobile_android/lib/widgets/run_segment_efforts.dart` (partial: `catalogueEffortHeld` only) | `segments/effort_state.test.ts` ↔ `test/run_segment_efforts_test.dart` |
 | `apps/web/src/lib/parks/route_guide.ts` | `apps/mobile_android/lib/route_guide.dart` | `parks/route_guide.test.ts` ↔ `test/route_guide_test.dart`, both reading `fixtures/route_guide_cases.json` |
 | `apps/web/src/lib/parks/course_jump.ts` | `apps/mobile_android/lib/course_jump.dart` | `parks/course_jump.test.ts` ↔ `test/course_jump_test.dart`, both reading `fixtures/course_jump_cases.json` |
 | `apps/web/src/lib/parks/park_map.ts` | `apps/mobile_android/lib/park_map.dart` | `parks/park_map.test.ts` ↔ `test/park_map_test.dart`, both reading `fixtures/park_map_cases.json` |
