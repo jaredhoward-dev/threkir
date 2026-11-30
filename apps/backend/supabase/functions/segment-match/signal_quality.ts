@@ -4,64 +4,30 @@
 /// `record_run_signal_quality` in `run_signal_quality`, a service-role-only
 /// table. Nothing here changes an effort, its state or a board.
 ///
-/// Every threshold below is a named constant and every one is UNTUNED: none
-/// has a primary source for this use. The plan is log first, tune on real
-/// tracks, then enforce (docs/features/park_courses.md § Signal quality).
-/// Each detector is a pure function of the track (and the run's metadata),
-/// so the tuning pass can replay stored tracks through the same code.
+/// Every threshold is UNTUNED and lives, per detector version, in
+/// `signal_quality_thresholds.ts` (decisions § 2653); the constants below are
+/// the current version's row. The plan is log first, tune on real tracks,
+/// then enforce (docs/features/park_courses.md § Signal quality). Each
+/// detector is a pure function of the track (and the run's metadata), and
+/// `signalFlags` takes a version's thresholds, so the tuning pass can replay
+/// stored tracks through the same code under any version's cuts.
 
 import { embeddedHaversineM } from '../_shared/strava.ts';
 
-/// Bumped whenever a detector or a threshold changes, so rows computed under
-/// different rules can be told apart when tuning.
-export const SIGNAL_QUALITY_VERSION = 1;
+import {
+  SIGNAL_QUALITY_THRESHOLDS,
+  SIGNAL_QUALITY_VERSION,
+  type SignalThresholds,
+} from './signal_quality_thresholds.ts';
+
+export { SIGNAL_QUALITY_THRESHOLDS, SIGNAL_QUALITY_VERSION, type SignalThresholds };
 
 // ─────────────────────────── thresholds (UNTUNED) ───────────────────────────
 
-/// Accuracy: flag a run whose 90th-percentile horizontal accuracy is worse
-/// than this. UNTUNED. The phone recorder already drops fixes worse than 20 m
-/// from the line, and canopy runs keep off-track fixes of 30-50 m.
-export const ACCURACY_P90_SUSPECT_M = 25;
+/// The current version's thresholds; each one's meaning is documented on
+/// `SignalThresholds`.
+export const CURRENT_THRESHOLDS: Readonly<SignalThresholds> = SIGNAL_QUALITY_THRESHOLDS[SIGNAL_QUALITY_VERSION];
 
-/// GNSS: flag a run whose median count of satellites used in the fix is
-/// below this. Four is the minimum for a 3D fix; the flag says "rarely had
-/// one", not "faked". UNTUNED as a run-level cut.
-export const GNSS_USED_MEDIAN_SUSPECT = 4;
-
-/// GNSS: flag a run whose median C/N0 of the strongest four used satellites
-/// is below this, in dB-Hz. UNTUNED.
-export const GNSS_CN0_MEDIAN_SUSPECT_DBHZ = 25;
-
-/// Cadence vs speed: step frequency rises with running speed (Van Oeveren et
-/// al. 2019), so a fast run at a walking cadence is suspect. A run averaging
-/// at least this speed (m/s, 4.0 = 4:10/km) ... UNTUNED.
-export const CADENCE_CHECK_MIN_SPEED_MPS = 4.0;
-/// ... with an average cadence below this (steps a minute, both feet) is
-/// flagged. UNTUNED: walking cadence is commonly quoted around 100-130.
-export const CADENCE_WALKING_MAX_SPM = 140;
-
-/// Timestamps: at least this many intervals before the regularity and line
-/// checks say anything. UNTUNED.
-export const SHAPE_MIN_INTERVALS = 60;
-
-/// Timestamps: flag when this share of intervals or more equals the modal
-/// interval to the millisecond. UNTUNED, and on its own weak: many receivers
-/// report fixes on whole seconds, so this is only flagged together with an
-/// even pace (`fabricated_shape`).
-export const TIMESTAMP_MODE_SHARE_SUSPECT = 0.98;
-
-/// Pace: the coefficient of variation of the hop speeds below which a run is
-/// "evenly paced to the metre", what a route tool's invented timestamps
-/// produce. UNTUNED.
-export const HOP_SPEED_CV_SUSPECT = 0.03;
-
-/// Line: a hop-to-hop heading change below this (degrees) counts as
-/// "straight". UNTUNED.
-export const STRAIGHT_TURN_DEG = 0.5;
-/// Line: flag when this share of turns or more is straight. Real fixes carry
-/// metres of noise, so collinear runs of three are rare; a line drawn between
-/// a route tool's vertices is mostly collinear. UNTUNED.
-export const STRAIGHT_SHARE_SUSPECT = 0.8;
 
 /// Hops shorter than this (metres) carry no usable heading.
 const MIN_HOP_FOR_HEADING_M = 1;
@@ -259,7 +225,10 @@ export function timingFindings(points: readonly Point[]): SignalFindings['timing
   };
 }
 
-export function lineFindings(points: readonly Point[]): SignalFindings['line'] {
+export function lineFindings(
+  points: readonly Point[],
+  t: Readonly<SignalThresholds> = CURRENT_THRESHOLDS,
+): SignalFindings['line'] {
   const pts = points.filter((p) => p.offTrack !== true);
   const headings: number[] = [];
   let prev: Point | null = null;
@@ -276,37 +245,38 @@ export function lineFindings(points: readonly Point[]): SignalFindings['line'] {
   for (let i = 1; i < headings.length; i++) {
     const d = Math.abs(((headings[i] - headings[i - 1] + 540) % 360) - 180);
     turns++;
-    if (d < STRAIGHT_TURN_DEG) straight++;
+    if (d < t.STRAIGHT_TURN_DEG) straight++;
   }
   return { turns, straight_share: turns > 0 ? round(straight / turns, 3) : null };
 }
 
-/// Which findings trip their (untuned) threshold.
-export function signalFlags(f: SignalFindings): SignalFlag[] {
+/// Which findings trip their (untuned) threshold, under the current version's
+/// thresholds unless a version's row is passed.
+export function signalFlags(f: SignalFindings, t: Readonly<SignalThresholds> = CURRENT_THRESHOLDS): SignalFlag[] {
   const flags: SignalFlag[] = [];
-  if (f.accuracy.p90_m !== null && f.accuracy.p90_m > ACCURACY_P90_SUSPECT_M) flags.push('poor_accuracy');
+  if (f.accuracy.p90_m !== null && f.accuracy.p90_m > t.ACCURACY_P90_SUSPECT_M) flags.push('poor_accuracy');
   if (
-    (f.gnss.used_median !== null && f.gnss.used_median < GNSS_USED_MEDIAN_SUSPECT) ||
-    (f.gnss.cn0_median_dbhz !== null && f.gnss.cn0_median_dbhz < GNSS_CN0_MEDIAN_SUSPECT_DBHZ)
+    (f.gnss.used_median !== null && f.gnss.used_median < t.GNSS_USED_MEDIAN_SUSPECT) ||
+    (f.gnss.cn0_median_dbhz !== null && f.gnss.cn0_median_dbhz < t.GNSS_CN0_MEDIAN_SUSPECT_DBHZ)
   ) {
     flags.push('weak_gnss');
   }
   if (
     f.cadence.checked && f.cadence.speed_mps !== null && f.cadence.spm !== null &&
-    f.cadence.speed_mps >= CADENCE_CHECK_MIN_SPEED_MPS && f.cadence.spm < CADENCE_WALKING_MAX_SPM
+    f.cadence.speed_mps >= t.CADENCE_CHECK_MIN_SPEED_MPS && f.cadence.spm < t.CADENCE_WALKING_MAX_SPM
   ) {
     flags.push('walking_cadence_at_speed');
   }
   if (
-    f.timing.intervals >= SHAPE_MIN_INTERVALS &&
-    f.timing.mode_share !== null && f.timing.mode_share >= TIMESTAMP_MODE_SHARE_SUSPECT &&
-    f.timing.hop_speed_cv !== null && f.timing.hop_speed_cv < HOP_SPEED_CV_SUSPECT
+    f.timing.intervals >= t.SHAPE_MIN_INTERVALS &&
+    f.timing.mode_share !== null && f.timing.mode_share >= t.TIMESTAMP_MODE_SHARE_SUSPECT &&
+    f.timing.hop_speed_cv !== null && f.timing.hop_speed_cv < t.HOP_SPEED_CV_SUSPECT
   ) {
     flags.push('fabricated_shape');
   }
   if (
-    f.line.turns >= SHAPE_MIN_INTERVALS &&
-    f.line.straight_share !== null && f.line.straight_share >= STRAIGHT_SHARE_SUSPECT
+    f.line.turns >= t.SHAPE_MIN_INTERVALS &&
+    f.line.straight_share !== null && f.line.straight_share >= t.STRAIGHT_SHARE_SUSPECT
   ) {
     flags.push('over_smooth_line');
   }

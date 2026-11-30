@@ -6,13 +6,15 @@
 
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
-  ACCURACY_P90_SUSPECT_M,
   accuracyFindings,
   assessSignalQuality,
   cadenceFindings,
+  CURRENT_THRESHOLDS,
   gnssFindings,
   lineFindings,
   percentile,
+  signalFlags,
+  SIGNAL_QUALITY_THRESHOLDS,
   type Point,
   SIGNAL_QUALITY_VERSION,
   timingFindings,
@@ -76,7 +78,7 @@ Deno.test('accuracy reads accuracyMetres where a fix has one', () => {
 
 Deno.test('poor accuracy past the threshold flags poor_accuracy', () => {
   assertEquals(assessSignalQuality(recorded(120, 5), {}, 'run').flags, []);
-  const bad = recorded(120, ACCURACY_P90_SUSPECT_M + 10);
+  const bad = recorded(120, CURRENT_THRESHOLDS.ACCURACY_P90_SUSPECT_M + 10);
   assertEquals(assessSignalQuality(bad, {}, 'run').flags, ['poor_accuracy']);
 });
 
@@ -150,4 +152,36 @@ Deno.test('assessSignalQuality stamps the detector version', () => {
   assertEquals(q.flags, []);
   assertEquals(q.findings.timing, { intervals: 0, mode_ms: null, mode_share: null, hop_speed_cv: null });
   assertEquals(q.findings.line, { turns: 0, straight_share: null });
+});
+
+Deno.test('every version up to the current one has its own thresholds row', () => {
+  // The admin page reads a version's percentiles against that version's row
+  // (decisions § 2653), so a bump without a row would leave it with none.
+  const versions = Object.keys(SIGNAL_QUALITY_THRESHOLDS).map(Number).sort((a, b) => a - b);
+  assertEquals(versions, Array.from({ length: SIGNAL_QUALITY_VERSION }, (_, i) => i + 1));
+  assertEquals(CURRENT_THRESHOLDS, SIGNAL_QUALITY_THRESHOLDS[SIGNAL_QUALITY_VERSION]);
+});
+
+Deno.test('version 1 is frozen: its shipped thresholds never change', () => {
+  // Rows computed under version 1 are read against this row. Tuning adds a
+  // new version; it never edits a shipped one.
+  assertEquals(SIGNAL_QUALITY_THRESHOLDS[1], {
+    ACCURACY_P90_SUSPECT_M: 25,
+    GNSS_USED_MEDIAN_SUSPECT: 4,
+    GNSS_CN0_MEDIAN_SUSPECT_DBHZ: 25,
+    CADENCE_CHECK_MIN_SPEED_MPS: 4.0,
+    CADENCE_WALKING_MAX_SPM: 140,
+    SHAPE_MIN_INTERVALS: 60,
+    TIMESTAMP_MODE_SHARE_SUSPECT: 0.98,
+    HOP_SPEED_CV_SUSPECT: 0.03,
+    STRAIGHT_TURN_DEG: 0.5,
+    STRAIGHT_SHARE_SUSPECT: 0.8,
+  });
+});
+
+Deno.test('signalFlags reads the thresholds it is given, so a replay can use any version', () => {
+  const findings = assessSignalQuality(recorded(120, 30), {}, 'run').findings;
+  assertEquals(signalFlags(findings).includes('poor_accuracy'), true);
+  const looser = { ...CURRENT_THRESHOLDS, ACCURACY_P90_SUSPECT_M: 40 };
+  assertEquals(signalFlags(findings, looser).includes('poor_accuracy'), false);
 });
