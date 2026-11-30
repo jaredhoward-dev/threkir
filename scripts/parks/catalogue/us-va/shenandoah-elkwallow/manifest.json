@@ -120,10 +120,20 @@
             "at_m": 831
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 1259
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Knob Mountain Cutoff Trail",
             "at_m": 1979
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 2027
           },
           {
             "kind": "climb",
@@ -174,10 +184,25 @@
             "at_m": 11546
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 11560
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Jeremys Run Trail",
             "at_m": 11574
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 11780
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 11907
           },
           {
             "kind": "checkpoint",
@@ -186,16 +211,126 @@
             "of": 6
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 12655
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 12771
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 13369
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 13588
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 13619
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 13998
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 14196
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 14601
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 14744
+          },
+          {
             "kind": "checkpoint",
             "at_m": 15070,
             "order": 5,
             "of": 6
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 15235
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 15821
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 15888
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 16071
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 16296
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 16468
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 16613
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 16858
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 17202
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 18006
+          },
+          {
             "kind": "checkpoint",
             "at_m": 18084,
             "order": 6,
             "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 18336
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 18783
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 19839
           },
           {
             "kind": "junction",
