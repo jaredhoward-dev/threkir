@@ -237,3 +237,21 @@ Deno.test('Disconnect revokes the grant only when no other live link holds the a
 	assert(h.includes(": grant === 'shared'\n\t\t? 'skipped'\n\t\t: 'failed';"),
 		'a shared grant reports skipped and a failed holder lookup reports failed');
 });
+
+Deno.test('both backfill call sites hand the walk a service-role writer for the runs', () => {
+	// A provenance Strava reports is server-written only when the service role
+	// inserts the run (trigger runs_keep_import_provenance, decisions § 2623).
+	// backfill's writer defaults to the reader for the unit suites, so a call
+	// site that drops the fifth argument would silently write as the runner.
+	const calls = [...SRC.matchAll(/await backfill\(([^)]*)\)/g)].map((m) => m[1]);
+	assert(calls.length === 2, `expected the connect and sync call sites, found ${calls.length}`);
+	for (const args of calls) {
+		const writer = args.split(',').map((a) => a.trim())[4];
+		assert(writer !== undefined && writer !== 'supabase', `backfill(${args}) must pass a writer other than the caller client`);
+		assert(
+			new RegExp(`const ${writer} = createClient<Database>\\(Deno\\.env\\.get\\('SUPABASE_URL'\\)!, secretKey\\(\\)\\);`).test(SRC),
+			`the writer \`${writer}\` must be built from the secret key`,
+		);
+	}
+	assert(/await ingestActivity\(writer, userId/.test(WALK), 'the walk must ingest through its writer');
+});
