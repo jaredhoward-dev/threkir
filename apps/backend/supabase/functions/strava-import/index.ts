@@ -436,7 +436,9 @@ async function handleConnect(
 	// immediately. 90 days is a sensible default — Strava's athlete list
 	// goes much further back but that's rarely what someone wants on day
 	// one.
-	const result = await backfill(supabase, userId, tokens.access_token, 90);
+	// The runs are written by the service role so a provenance Strava reports
+	// is server-written (decisions § 2623); reads stay on the caller's client.
+	const result = await backfill(supabase, userId, tokens.access_token, 90, admin);
 	return Response.json({ ...result, athlete_id: athleteId });
 }
 
@@ -511,6 +513,8 @@ async function handleSync(
 		}
 	}
 
-	const result = await backfill(supabase, userId, accessToken, lookbackDays);
+	// As in handleConnect: the service role writes the runs, the caller reads.
+	const importWriter = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey());
+	const result = await backfill(supabase, userId, accessToken, lookbackDays, importWriter);
 	return Response.json(result);
 }

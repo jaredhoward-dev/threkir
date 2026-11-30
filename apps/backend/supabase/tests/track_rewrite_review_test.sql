@@ -27,7 +27,7 @@
 
 begin;
 
-select plan(27);
+select plan(29);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -404,6 +404,26 @@ select results_eq(
         and e.global_segment_id = 'e7e7e7e7-0000-0000-0000-0000000000e2' $$,
   $$ values ('ok'::text, 'under_review'::text, null::text) $$,
   'owner insert on a rewritten run: the hold is logged as a system decision'
+);
+
+-- ── Notices: only a time that was on a board is said to leave one ──
+
+-- 28. The ride and the manual import were never on a board.
+select is(
+  (select count(*)::int from notifications
+    where user_id = '00000000-0000-0000-0000-0000000e7001' and kind = 'effort_off_board'
+      and run_id in ('e7e7e7e7-0000-0000-0000-00000000a00b', 'e7e7e7e7-0000-0000-0000-00000000a0f1')),
+  0,
+  'a held effort on a run with no board place sends no effort_off_board notice'
+);
+
+-- 29. Positive control: A's time was on the board, and its runner was told.
+select is(
+  (select count(*)::int from notifications
+    where user_id = '00000000-0000-0000-0000-0000000e7001' and kind = 'effort_off_board'
+      and run_id = 'e7e7e7e7-0000-0000-0000-00000000a00a'),
+  1,
+  'a held effort that had a board place sends one effort_off_board notice'
 );
 
 select * from finish();

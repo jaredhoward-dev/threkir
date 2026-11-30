@@ -99,11 +99,19 @@ export function nextWalkWindow(window: WalkWindow, walked: WalkedSpan | null): W
 	return { from: window.from, after: window.after, before: walked.min };
 }
 
+/// `supabase` is the caller's own client and does every read. `writer` writes
+/// each imported run (row, track, embedded bests) and is the service-role
+/// client in production: a run's `metadata.import_provenance` counts as
+/// server-written only when the server inserts it (trigger
+/// `runs_keep_import_provenance`, decisions § 2623), and Strava's word is the
+/// server's, not the runner's. `ingestActivity` names `userId` on every row.
+/// It defaults to `supabase` only for the unit suites' single stub.
 export async function backfill(
 	supabase: DbClient,
 	userId: string,
 	accessToken: string,
 	lookbackDays: number,
+	writer: DbClient = supabase,
 ): Promise<BackfillResult> {
 	const requestedAfter = Math.floor((Date.now() - lookbackDays * 86400_000) / 1000);
 	let page = 1;
@@ -258,7 +266,7 @@ export async function backfill(
 				continue;
 			}
 			try {
-				await ingestActivity(supabase, userId, accessToken, act, audience.isPublic, audience.followersOnly);
+				await ingestActivity(writer, userId, accessToken, act, audience.isPublic, audience.followersOnly);
 				imported++;
 			} catch (_) {
 				failed++;

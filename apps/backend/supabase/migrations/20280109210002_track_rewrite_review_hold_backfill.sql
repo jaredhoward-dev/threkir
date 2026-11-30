@@ -2,7 +2,10 @@
 -- `ok` on a run whose scored track its owner rewrote (decisions § 2631,
 -- 20280109210000): an `ok` effort on a stamped run that has never had a
 -- decision (no state log row) goes `under_review` through
--- private.set_segment_effort_state, as a system decision. An effort an admin
+-- private.hold_rewritten_effort, as a system decision. These efforts are on
+-- runs that did not count on boards when they were rewritten, so in the
+-- usual case no `effort_off_board` notice is sent: the time was never on a
+-- board. An effort an admin
 -- restored has a log row and is left alone.
 --
 -- Bounded: only runs in private.run_track_scored_hash with
@@ -25,9 +28,8 @@ begin
        )
      order by e.id
   loop
-    perform private.set_segment_effort_state(
+    perform private.hold_rewritten_effort(
       v_effort_id,
-      'under_review',
       'This time is off the board while it is checked, because the run''s track was changed after the time was scored.');
   end loop;
   perform set_config('threkir.effort_state_system', '', true);
