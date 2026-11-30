@@ -6551,5 +6551,15 @@
   "prefsCueParkCourse": "Percursos do parque",
   "prefsCueParkCourseSubtitle": "Início da cronometragem, cada ponto de controle e seu tempo final em um percurso do parque",
   "prefsCueParkCourseInfo": "Fala enquanto você corre um percurso do parque: quando seu tempo começa ao sair da caixa verde de largada, em cada ponto de controle, e seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: “Ponto de controle 2 de 6.”",
-  "runCourseCheckpoint": "Ponto de controle {number} de {count}"
+  "runCourseCheckpoint": "Ponto de controle {number} de {count}",
+  "boardFlagAction": "Sinalizar este tempo",
+  "boardFlagTitle": "Sinalizar este tempo?",
+  "boardFlagBody": "Conte o que parece errado. Se alguns corredores sinalizarem o mesmo tempo, ele sai da classificação enquanto alguém confere. O corredor não fica sabendo quem sinalizou.",
+  "boardFlagReason": "Motivo: dados duvidosos",
+  "boardFlagNoteLabel": "O que parece errado?",
+  "boardFlagSubmit": "Sinalizar tempo",
+  "boardFlagSent": "Obrigado. Vamos conferir.",
+  "boardFlagErrorAlreadyFlagged": "Você já sinalizou este tempo.",
+  "boardFlagErrorGone": "Este tempo não está mais na classificação.",
+  "boardFlagErrorFailed": "Não foi possível enviar. Tente de novo."
 }

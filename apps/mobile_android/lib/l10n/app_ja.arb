@@ -6551,5 +6551,15 @@
   "prefsCueParkCourse": "公園コース",
   "prefsCueParkCourseSubtitle": "公園コースでの計測開始、各チェックポイント、ゴールタイム",
   "prefsCueParkCourseInfo": "公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」",
-  "runCourseCheckpoint": "チェックポイント {number}/{count}"
+  "runCourseCheckpoint": "チェックポイント {number}/{count}",
+  "boardFlagAction": "このタイムを報告",
+  "boardFlagTitle": "このタイムを報告しますか？",
+  "boardFlagBody": "どこがおかしいか教えてください。同じタイムを複数のランナーが報告すると、確認が終わるまでランキングから外れます。報告した人がランナーに知らされることはありません。",
+  "boardFlagReason": "理由：疑わしいデータ",
+  "boardFlagNoteLabel": "どこがおかしいですか？",
+  "boardFlagSubmit": "タイムを報告",
+  "boardFlagSent": "ありがとうございます。確認します。",
+  "boardFlagErrorAlreadyFlagged": "このタイムはすでに報告済みです。",
+  "boardFlagErrorGone": "このタイムはもうランキングにありません。",
+  "boardFlagErrorFailed": "報告を送信できませんでした。もう一度お試しください。"
 }

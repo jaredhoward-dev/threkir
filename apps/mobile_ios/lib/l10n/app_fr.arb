@@ -6551,5 +6551,15 @@
   "prefsCueParkCourse": "Parcours de parc",
   "prefsCueParkCourseSubtitle": "Début du chrono, chaque point de contrôle et votre temps d'arrivée sur un parcours de parc",
   "prefsCueParkCourseInfo": "Parle pendant que vous courez un parcours de parc : quand votre temps démarre en quittant la zone de départ verte, à chaque point de contrôle, et votre temps de parcours en entrant dans la zone d'arrivée rouge. Exemple : « Point de contrôle 2 sur 6. »",
-  "runCourseCheckpoint": "Point de contrôle {number} sur {count}"
+  "runCourseCheckpoint": "Point de contrôle {number} sur {count}",
+  "boardFlagAction": "Signaler ce temps",
+  "boardFlagTitle": "Signaler ce temps ?",
+  "boardFlagBody": "Dites-nous ce qui semble incorrect. Si plusieurs coureurs signalent le même temps, il sort du classement le temps d'une vérification. Le coureur ne sait pas qui l'a signalé.",
+  "boardFlagReason": "Motif : données douteuses",
+  "boardFlagNoteLabel": "Qu'est-ce qui semble incorrect ?",
+  "boardFlagSubmit": "Signaler le temps",
+  "boardFlagSent": "Merci. Nous allons vérifier.",
+  "boardFlagErrorAlreadyFlagged": "Vous avez déjà signalé ce temps.",
+  "boardFlagErrorGone": "Ce temps n'est plus au classement.",
+  "boardFlagErrorFailed": "Impossible d'envoyer le signalement. Réessayez."
 }

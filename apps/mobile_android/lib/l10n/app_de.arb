@@ -6551,5 +6551,15 @@
   "prefsCueParkCourse": "Parkstrecken",
   "prefsCueParkCourseSubtitle": "Zeitmessung gestartet, jeder Kontrollpunkt und deine Zielzeit auf einer Parkstrecke",
   "prefsCueParkCourseInfo": "Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“",
-  "runCourseCheckpoint": "Kontrollpunkt {number} von {count}"
+  "runCourseCheckpoint": "Kontrollpunkt {number} von {count}",
+  "boardFlagAction": "Diese Zeit melden",
+  "boardFlagTitle": "Diese Zeit melden?",
+  "boardFlagBody": "Sag uns, was nicht stimmt. Wenn mehrere Läuferinnen und Läufer dieselbe Zeit melden, verschwindet sie aus der Bestenliste, bis jemand sie prüft. Die betroffene Person erfährt nicht, wer gemeldet hat.",
+  "boardFlagReason": "Grund: fragwürdige Daten",
+  "boardFlagNoteLabel": "Was stimmt nicht?",
+  "boardFlagSubmit": "Zeit melden",
+  "boardFlagSent": "Danke. Wir sehen es uns an.",
+  "boardFlagErrorAlreadyFlagged": "Du hast diese Zeit bereits gemeldet.",
+  "boardFlagErrorGone": "Diese Zeit steht nicht mehr in der Bestenliste.",
+  "boardFlagErrorFailed": "Die Meldung konnte nicht gesendet werden. Versuch es noch einmal."
 }

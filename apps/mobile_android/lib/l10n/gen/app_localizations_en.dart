@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -571,8 +572,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$count runs are saved on this device — their upload to the cloud didn\'t go through. They will retry on the next sync.',
-      one:
-          '1 run is saved on this device — its upload to the cloud didn\'t go through. It will retry on the next sync.',
+      one: '1 run is saved on this device — its upload to the cloud didn\'t go through. It will retry on the next sync.',
     );
     return '$_temp0';
   }
@@ -13447,8 +13447,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           'Your calendar can\'t skip called-off dates, so $count cancelled occurrences will still appear.',
-      one:
-          'Your calendar can\'t skip called-off dates, so 1 cancelled occurrence will still appear.',
+      one: 'Your calendar can\'t skip called-off dates, so 1 cancelled occurrence will still appear.',
     );
     return '$_temp0';
   }
@@ -22807,8 +22806,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           'Start recording in the start box. Follow the arrows round the loop $n times and finish back in it.',
-      one:
-          'Start recording in the start box. Follow the arrows and finish back in it.',
+      one: 'Start recording in the start box. Follow the arrows and finish back in it.',
     );
     return '$_temp0';
   }
@@ -24487,4 +24485,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'Checkpoint $number of $count';
   }
+
+  @override
+  String get boardFlagAction => 'Flag this time';
+
+  @override
+  String get boardFlagTitle => 'Flag this time?';
+
+  @override
+  String get boardFlagBody =>
+      'Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn\'t told who flagged it.';
+
+  @override
+  String get boardFlagReason => 'Reason: questionable data';
+
+  @override
+  String get boardFlagNoteLabel => 'What looks wrong?';
+
+  @override
+  String get boardFlagSubmit => 'Flag time';
+
+  @override
+  String get boardFlagSent => 'Thanks. We\'ll take a look.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'You already flagged this time.';
+
+  @override
+  String get boardFlagErrorGone => 'This time is no longer on the board.';
+
+  @override
+  String get boardFlagErrorFailed => 'Couldn\'t send the flag. Try again.';
 }

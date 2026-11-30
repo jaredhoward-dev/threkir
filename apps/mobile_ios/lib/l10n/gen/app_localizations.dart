@@ -38328,6 +38328,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Checkpoint {number} of {count}'**
   String runCourseCheckpoint(int number, int count);
+
+  /// Tooltip of the flag button on a park course board row
+  ///
+  /// In en, this message translates to:
+  /// **'Flag this time'**
+  String get boardFlagAction;
+
+  /// Title of the flag-this-time dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Flag this time?'**
+  String get boardFlagTitle;
+
+  /// Explains what flagging a board time does
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn\'t told who flagged it.'**
+  String get boardFlagBody;
+
+  /// The fixed reason a flag carries
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: questionable data'**
+  String get boardFlagReason;
+
+  /// Label of the required note field
+  ///
+  /// In en, this message translates to:
+  /// **'What looks wrong?'**
+  String get boardFlagNoteLabel;
+
+  /// Button that sends the flag
+  ///
+  /// In en, this message translates to:
+  /// **'Flag time'**
+  String get boardFlagSubmit;
+
+  /// Confirmation after a flag is sent
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks. We\'ll take a look.'**
+  String get boardFlagSent;
+
+  /// Error: the viewer already flagged this time
+  ///
+  /// In en, this message translates to:
+  /// **'You already flagged this time.'**
+  String get boardFlagErrorAlreadyFlagged;
+
+  /// Error: the time is no longer on the board
+  ///
+  /// In en, this message translates to:
+  /// **'This time is no longer on the board.'**
+  String get boardFlagErrorGone;
+
+  /// Error: the flag could not be sent
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the flag. Try again.'**
+  String get boardFlagErrorFailed;
 }
 
 class _AppLocalizationsDelegate
