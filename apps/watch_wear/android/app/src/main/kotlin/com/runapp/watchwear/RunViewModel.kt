@@ -261,6 +261,9 @@ data class UiState(
         com.runapp.watchwear.workout.VoiceVerbosity.FULL,
     /// `voice_cue_types.workout_steps` from the universal bag (absent = on).
     val workoutStepCuesEnabled: Boolean = true,
+    /// `voice_cue_types.park_course` from the universal bag (absent = on):
+    /// whether a live park course's start, checkpoint and finish lines speak.
+    val parkCourseCuesEnabled: Boolean = true,
     /// Distance-display unit resolved from `user_settings.prefs
     /// .preferred_unit`. Drives the distance / pace read-outs on the
     /// running + post-run screens and the route "to go" badge. Defaults
@@ -1986,6 +1989,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 voiceFeedbackEnabled = settings.voiceFeedbackEnabled,
                 voiceFeedbackVerbosity = settings.voiceFeedbackVerbosity,
                 workoutStepCuesEnabled = settings.workoutStepCuesEnabled,
+                parkCourseCuesEnabled = settings.parkCourseCuesEnabled,
                 preferredUnit = com.runapp.watchwear.recording.DistanceUnit
                     .fromPref(settings.preferredUnit),
             )
@@ -2068,6 +2072,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             voiceFeedbackEnabled = _state.value.voiceFeedbackEnabled,
             voiceFeedbackVerbosity = _state.value.voiceFeedbackVerbosity,
             workoutStepCuesEnabled = _state.value.workoutStepCuesEnabled,
+            parkCourseCuesEnabled = _state.value.parkCourseCuesEnabled,
             workoutJson = workoutJson,
         )
     }

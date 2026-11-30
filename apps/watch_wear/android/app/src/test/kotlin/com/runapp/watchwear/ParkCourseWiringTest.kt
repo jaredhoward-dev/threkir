@@ -73,7 +73,7 @@ class ParkCourseWiringTest {
         assertTrue(service.contains("else -> courseCue(kind,"))
         val cue = body(service, "private fun courseCue(")
         assertTrue(cue.contains("vibrate("))
-        assertTrue(cue.contains("cues?.announceCourse("))
+        assertTrue(cue.contains("courseCues?.announceCourse("))
         assertTrue("the buzz and the speech each catch", Regex("catch").findAll(cue).count() >= 2)
     }
 
@@ -91,9 +91,29 @@ class ParkCourseWiringTest {
         val cue = body(service, "private fun courseCheckpointCue(")
         assertTrue(cue.contains("vibratePaceAlert(tooSlow = true)"))
         assertTrue(cue.contains("vibrate(WorkoutHaptics.STEP"))
-        assertTrue(cue.contains("cues?.announceCourseCheckpoint("))
+        assertTrue(cue.contains("courseCues?.announceCourseCheckpoint("))
         assertTrue("the buzz and the speech each catch", Regex("catch").findAll(cue).count() >= 2)
         assertTrue(read("ParkCourseBridge.kt").contains("line = waypoints.map { GatePoint(it.lat, it.lng) }"))
+    }
+
+    /// The phone's "Park courses" voice toggle (`voice_cue_types.park_course`)
+    /// reaches the wrist: read from the universal bag, carried through
+    /// ACTION_START, and every spoken course line (start, checkpoint, missed,
+    /// finish) goes through the gated announcer while the buzzes do not.
+    @Test
+    fun `every spoken course line is gated on the park_course cue toggle, and no buzz is`() {
+        val settings = body(vm, "private fun applyUniversalPrefsAsync(")
+        assertTrue(settings.contains("parkCourseCuesEnabled = settings.parkCourseCuesEnabled"))
+        assertTrue(body(vm, "fun start(").contains("parkCourseCuesEnabled = _state.value.parkCourseCuesEnabled"))
+        assertTrue(service.contains("parkCourseCuesEnabled = intent.getBooleanExtra(EXTRA_PARK_COURSE_CUES, true)"))
+        assertTrue(service.contains("putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)"))
+        assertTrue(Regex("""get\(\) = if \(parkCourseCuesEnabled\) cues else null""").containsMatchIn(service))
+        for (sig in listOf("private fun courseCue(", "private fun courseCheckpointCue(")) {
+            val cue = body(service, sig)
+            assertTrue("$sig speaks only through courseCues", cue.contains("courseCues?.announce"))
+            assertTrue("$sig never through the ungated announcer", !cue.replace("courseCues?.", "").contains("cues?.announce"))
+            assertTrue("$sig: the buzz is not gated", !cue.contains("parkCourseCuesEnabled"))
+        }
     }
 
     @Test
