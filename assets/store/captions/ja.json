@@ -1,0 +1,55 @@
+{
+  "slowest-km": {
+    "kicker": "いちばん遅かったキロ",
+    "headline": [
+      "上り坂で{slowest.raw}。",
+      "平地なら{slowest.gap}。"
+    ],
+    "accent": [
+      "{slowest.raw}"
+    ]
+  },
+  "slowest-km-alt": {
+    "headline": [
+      "いちばん遅いキロは、",
+      "遅くなかった。"
+    ]
+  },
+  "splits-zones": {
+    "headline": [
+      "スプリットとゾーン。",
+      "ロックなし。"
+    ]
+  },
+  "plan": {
+    "headline": [
+      "{plan.weeks}週間で",
+      "ハーフ{plan.goal_hm}へ。"
+    ],
+    "accent": [
+      "{plan.goal_hm}"
+    ]
+  },
+  "pacing": {
+    "headline": [
+      "失速したのか、",
+      "坂のせいか。"
+    ]
+  },
+  "predictor": {
+    "headline": [
+      "あなたのランの予測は",
+      "ハーフ{predictor.half_hm}。"
+    ],
+    "accent": [
+      "{predictor.half_hm}"
+    ]
+  },
+  "coach": {
+    "headline": [
+      "プランもランも",
+      "読んでくれる",
+      "コーチ。"
+    ]
+  }
+}

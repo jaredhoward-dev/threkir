@@ -80,5 +80,13 @@ def metrics(weight: int) -> Metrics:
     return _CACHE[w]
 
 
+def missing_glyphs(text: str, weight: int = 800) -> list[str]:
+    """Characters of `text` the Manrope face has no glyph for. Inkscape would
+    draw them in whatever fallback fontconfig finds (or as boxes), and
+    text_width would measure them as .notdef, so a caption with any fails."""
+    cmap = metrics(weight).cmap
+    return list(dict.fromkeys(ch for ch in text if not ch.isspace() and ord(ch) not in cmap))
+
+
 def text_width(text: str, size: float, weight: int, tracking: float = 0.0) -> float:
     return metrics(weight).width(text, size, tracking)

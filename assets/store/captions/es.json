@@ -1,0 +1,57 @@
+{
+  "slowest-km": {
+    "kicker": "Tu km más lento",
+    "headline": [
+      "{slowest.raw} cuesta arriba.",
+      "{slowest.gap} en llano."
+    ],
+    "accent": [
+      "{slowest.raw}"
+    ]
+  },
+  "slowest-km-alt": {
+    "headline": [
+      "Tu km más lento",
+      "no fue lento."
+    ]
+  },
+  "splits-zones": {
+    "headline": [
+      "Parciales y zonas.",
+      "Nada bloqueado."
+    ]
+  },
+  "plan": {
+    "headline": [
+      "{plan.weeks} semanas",
+      "para una media",
+      "en {plan.goal_hm}."
+    ],
+    "accent": [
+      "{plan.goal_hm}"
+    ]
+  },
+  "pacing": {
+    "headline": [
+      "¿Te viniste abajo",
+      "o fue la cuesta?"
+    ]
+  },
+  "predictor": {
+    "headline": [
+      "Tus carreras",
+      "predicen",
+      "una media en {predictor.half_hm}."
+    ],
+    "accent": [
+      "{predictor.half_hm}"
+    ]
+  },
+  "coach": {
+    "headline": [
+      "Un entrenador que",
+      "lee tu plan",
+      "y tus carreras."
+    ]
+  }
+}

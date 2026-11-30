@@ -1,0 +1,58 @@
+{
+  "slowest-km": {
+    "kicker": "Dein langsamster km",
+    "headline": [
+      "{slowest.raw} bergauf.",
+      "{slowest.gap} in der Ebene."
+    ],
+    "accent": [
+      "{slowest.raw}"
+    ]
+  },
+  "slowest-km-alt": {
+    "headline": [
+      "Langsamster km?",
+      "Gar nicht langsam."
+    ]
+  },
+  "splits-zones": {
+    "headline": [
+      "Splits und Zonen.",
+      "Nichts gesperrt."
+    ]
+  },
+  "plan": {
+    "headline": [
+      "{plan.weeks} Wochen zum",
+      "Halbmarathon",
+      "in {plan.goal_hm}."
+    ],
+    "accent": [
+      "{plan.goal_hm}"
+    ]
+  },
+  "pacing": {
+    "headline": [
+      "Eingebrochen?",
+      "Oder war es",
+      "der Hügel?"
+    ]
+  },
+  "predictor": {
+    "headline": [
+      "Deine Läufe",
+      "sagen voraus:",
+      "{predictor.half_hm} im Halben."
+    ],
+    "accent": [
+      "{predictor.half_hm}"
+    ]
+  },
+  "coach": {
+    "headline": [
+      "Ein Coach, der",
+      "deinen Plan und",
+      "deine Läufe liest."
+    ]
+  }
+}
