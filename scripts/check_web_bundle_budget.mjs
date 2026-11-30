@@ -389,7 +389,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // Measured 2746 KB locally on the branch merged with #1480; #1480's own final
 // run measured 2728 against 2722 locally, so CI reads about 6 KB higher, not
 // the 3 the note above assumed. 2746 + 6 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2758;
+// Raised for the park effort review (PR #1491): the admin segment-effort
+// panel and effort link, and the park course standing helper. Route-level
+// code only, no new dependency. CI measured 2759 KB on the branch merged
+// with main, whose svelte bump (#1499) alone measured 2752, and the largest
+// chunk stayed 291 KB. 2759 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2765;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
