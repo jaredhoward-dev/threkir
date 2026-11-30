@@ -15,10 +15,6 @@
     "status": "live",
     "held": [
       {
-        "course": "mvt-roosevelt-island-to-slaters-lane-10k",
-        "reason": "Go-live gate failed: major_road_crossing, parking. Details in the manifest gate_failures."
-      },
-      {
         "course": "mvt-gravelly-point-to-fort-hunt-half",
         "reason": "Go-live gate failed: major_road_crossing, road_connector. Details in the manifest gate_failures."
       },
@@ -49,60 +45,45 @@
   "courses": [],
   "race_courses": [
     {
-      "slug": "mvt-roosevelt-island-to-slaters-lane-10k",
-      "name": "Roosevelt Island to Slaters Lane, 10 km",
+      "slug": "mvt-roosevelt-island-10k",
+      "name": "Roosevelt Island, 10 km",
       "race_distance": "10k",
-      "course_shape": "point_to_point",
+      "course_shape": "out_and_back",
       "distance_m": 10000,
-      "start": {
-        "lat": 38.896282,
-        "lng": -77.067076
+      "start_finish": {
+        "lat": 38.895949,
+        "lng": -77.066899
       },
-      "finish": {
-        "lat": 38.822247,
-        "lng": -77.040927
-      },
+      "turn_at_m": 5000,
       "surface": "road",
       "geometry_source": "osm",
-      "source_ref": "way/24776341,way/24792356,way/24792357,way/24792359,way/24792360,way/24792361,way/24792362,way/58673539,way/58673540,way/58673541,way/58673542,way/61214411,way/61214412,way/132581044,way/237518786,way/532410131,way/532410132,way/532435935,way/532435936,way/542285084,way/542285086,way/819943669,way/819943670,way/921778627,way/921778628,way/1022785570,way/1370448514,way/1370448517,way/1370448518,way/1370448519,way/1370448520,way/1420295687,way/1458424477,way/1458424478,way/1493417753,way/1544845418,way/1545154389,way/1545154390",
+      "source_ref": "way/24776341,way/58673539,way/58673540,way/58673541,way/58673542,way/132581044,way/237518786,way/542285084,way/542285086,way/921778627,way/921778628,way/1022785570,way/1370448514,way/1370448517,way/1370448518,way/1544845418,way/1545154389,way/1545154390",
       "source_checked_at": "2026-11-30",
-      "geojson": "mvt-roosevelt-island-to-slaters-lane-10k.geojson",
-      "elevation_m": 35,
+      "geojson": "mvt-roosevelt-island-10k.geojson",
+      "elevation_m": 14,
       "checkpoints": [
         {
-          "lat": 38.887694,
-          "lng": -77.05955
+          "lat": 38.887402,
+          "lng": -77.059282
         },
         {
-          "lat": 38.879278,
-          "lng": -77.050461
+          "lat": 38.879009,
+          "lng": -77.050155
         },
         {
-          "lat": 38.871177,
-          "lng": -77.041743
+          "lat": 38.870898,
+          "lng": -77.041453
         },
         {
-          "lat": 38.863557,
-          "lng": -77.042745
-        },
-        {
-          "lat": 38.853282,
-          "lng": -77.046755
-        },
-        {
-          "lat": 38.842427,
-          "lng": -77.048287
-        },
-        {
-          "lat": 38.832314,
-          "lng": -77.043673
+          "lat": 38.863281,
+          "lng": -77.043041
         }
       ],
-      "waypoint_count": 256,
+      "waypoint_count": 239,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Theodore Roosevelt Island lot, reached only from the northbound George Washington Memorial Parkway. Walk about 60 m south along the trail to the start line.",
+        "getting_there": "Park at the Theodore Roosevelt Island lot, reached only from the northbound George Washington Memorial Parkway. Walk about 100 m south along the trail to the start line.",
         "steps": [
           {
             "kind": "start",
@@ -112,120 +93,76 @@
           {
             "kind": "surface",
             "surface": "boardwalk",
-            "at_m": 190
+            "at_m": 150
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 611
+            "at_m": 571
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 753
+            "at_m": 713
           },
           {
             "kind": "checkpoint",
             "at_m": 1250,
             "order": 1,
-            "of": 7
+            "of": 4
           },
           {
             "kind": "checkpoint",
             "at_m": 2500,
             "order": 2,
-            "of": 7
+            "of": 4
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2991
+            "at_m": 2951
           },
           {
             "kind": "checkpoint",
             "at_m": 3750,
             "order": 3,
-            "of": 7
+            "of": 4
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4973
+            "at_m": 4933
           },
           {
             "kind": "checkpoint",
             "at_m": 5000,
             "order": 4,
-            "of": 7
+            "of": 4
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 5484
+            "at_m": 5042
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 5786
+            "at_m": 6959
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 5912
-          },
-          {
-            "kind": "checkpoint",
-            "at_m": 6250,
-            "order": 5,
-            "of": 7
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "at_m": 6888
-          },
-          {
-            "kind": "checkpoint",
-            "at_m": 7500,
-            "order": 6,
-            "of": 7
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 7623
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 8290
-          },
-          {
-            "kind": "checkpoint",
-            "at_m": 8750,
-            "order": 7,
-            "of": 7
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Marina Drive",
-            "at_m": 8969
+            "at_m": 9247
           },
           {
             "kind": "surface",
             "surface": "boardwalk",
-            "at_m": 9406
+            "at_m": 9429
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 9566
-          },
-          {
-            "kind": "surface",
-            "surface": "boardwalk",
-            "at_m": 9829
+            "at_m": 9850
           },
           {
             "kind": "finish",
@@ -234,16 +171,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "major_road_crossing",
-          "detail": "crosses an unnamed primary road (primary) at grade with no traffic signal"
-        },
-        {
-          "check": "parking",
-          "detail": "no public car park within 800 m of the finish"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "mvt-belle-haven-5k",
