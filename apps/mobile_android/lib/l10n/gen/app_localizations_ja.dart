@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23137,6 +23138,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get boardFlagAction => 'このタイムを報告';
+
+  @override
+  String get parkCourseVerifiedBadge => '認証済み';
+
+  @override
+  String get parkCourseVerifiedHint => 'アプリまたはウォッチでライブ記録';
 
   @override
   String get boardFlagTitle => 'このタイムを報告しますか？';

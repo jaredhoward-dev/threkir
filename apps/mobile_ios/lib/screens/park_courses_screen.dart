@@ -43,6 +43,7 @@ import '../route_guide.dart';
 import '../route_surface_label.dart';
 import '../share_sheet.dart';
 import '../watch_park_courses.dart' show WatchParkCourses;
+import '../widgets/verified_effort_badge.dart';
 import '../widgets/course_ends_card.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
@@ -1725,6 +1726,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
             athlete: e.athlete,
             value: formatEffortTime(e.effort.timeSeconds),
             isViewer: e.effort.userId == viewerId,
+            verified: e.verified,
             onFlag: canFlagEntry(e.effort.userId, viewerId)
                 ? () => _flagEntry(e)
                 : null,
@@ -2040,12 +2042,17 @@ class _ParkBoardRow extends StatelessWidget {
   final bool isViewer;
   final VoidCallback? onFlag;
 
+  /// The server's verified flag (decisions § 2639); only the fastest board
+  /// passes it, a completions count has no single recording to verify.
+  final bool verified;
+
   const _ParkBoardRow({
     required this.rank,
     required this.athlete,
     required this.value,
     required this.isViewer,
     this.onFlag,
+    this.verified = false,
   });
 
   @override
@@ -2113,6 +2120,7 @@ class _ParkBoardRow extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (verified) const VerifiedEffortBadge(),
           if (onFlag != null)
             IconButton(
               key: const Key('board-flag-open'),

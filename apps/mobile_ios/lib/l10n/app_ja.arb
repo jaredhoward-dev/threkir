@@ -6573,6 +6573,8 @@
   "prefsCueParkCourseInfo": "公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」",
   "runCourseCheckpoint": "チェックポイント {number}/{count}",
   "boardFlagAction": "このタイムを報告",
+  "parkCourseVerifiedBadge": "認証済み",
+  "parkCourseVerifiedHint": "アプリまたはウォッチでライブ記録",
   "boardFlagTitle": "このタイムを報告しますか？",
   "boardFlagBody": "どこがおかしいか教えてください。同じタイムを複数のランナーが報告すると、確認が終わるまでランキングから外れます。報告した人がランナーに知らされることはありません。",
   "boardFlagReason": "理由：疑わしいデータ",

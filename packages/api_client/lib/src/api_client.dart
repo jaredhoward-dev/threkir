@@ -6027,6 +6027,8 @@ class ApiClient {
             avatarUrl: maps[i]['avatar_url'] as String?,
           ),
           rank: ranks[i],
+          // Server-derived (decisions § 2639); absent or null is false.
+          verified: maps[i]['verified'] == true,
         ),
     ];
   }

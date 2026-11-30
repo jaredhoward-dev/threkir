@@ -6573,6 +6573,8 @@
   "prefsCueParkCourseInfo": "Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“",
   "runCourseCheckpoint": "Kontrollpunkt {number} von {count}",
   "boardFlagAction": "Diese Zeit melden",
+  "parkCourseVerifiedBadge": "Verifiziert",
+  "parkCourseVerifiedHint": "Live mit der App oder einer Uhr aufgezeichnet",
   "boardFlagTitle": "Diese Zeit melden?",
   "boardFlagBody": "Sag uns, was nicht stimmt. Wenn mehrere Läuferinnen und Läufer dieselbe Zeit melden, verschwindet sie aus der Bestenliste, bis jemand sie prüft. Die betroffene Person erfährt nicht, wer gemeldet hat.",
   "boardFlagReason": "Grund: fragwürdige Daten",
