@@ -239,6 +239,13 @@ test.describe('park courses on a phone', () => {
 		const box = await chip.boundingBox();
 		expect(box!.x, 'the chip stays inside the left edge').toBeGreaterThanOrEqual(0);
 		expect(box!.x + box!.width, 'the chip stays inside the right edge').toBeLessThanOrEqual(390);
+		// The dot stays on the point: MapLibre anchors the marker's own box
+		// bottom-centre on it, and only the chip inside slides.
+		const anchor = await pin.boundingBox();
+		const dotBox = await dot.boundingBox();
+		const anchorX = anchor!.x + anchor!.width / 2;
+		expect(Math.abs(dotBox!.x + dotBox!.width / 2 - anchorX), 'the dot is on the point').toBeLessThan(1);
+		expect(box!.x + box!.width / 2, 'the chip slid in from the edge').toBeLessThan(anchorX - 1);
 	});
 
 	test('a search finds the park in the list view and its card opens it', async ({ page }) => {

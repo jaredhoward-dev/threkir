@@ -19,13 +19,10 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { groupOverlapping, type LatLng, type MapBounds } from '#lib/parks/park_map.ts';
-	import { chipEdgeShift } from '#lib/parks/map_marker_clamp.ts';
+	import { chipEdgeShift, clampedCentres, markerBox } from '#lib/parks/map_marker_clamp.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
-	/** The screen box one marker may take: the chip's 168 px max-width and
-	 *  the 48 + 8 + 10 px column of chip, stem and dot, with a little air. */
-	const PIN_BOX = { width: 176, height: 68 };
 	/** How close a chip may come to the map's side edges. */
 	const EDGE_MARGIN = 8;
 	/** How near a chip's end its stem may sit: inside the pill's 24 px
@@ -63,6 +60,9 @@
 	let readerMoved = false;
 	let stopResize: (() => void) | null = null;
 	let markers: maplibregl.Marker[] = [];
+	/** Each marker's chip width, read once per layout (placing, a resize, the
+	 *  icon font arriving) so a camera move only projects and writes. */
+	let chipWidths: number[] = [];
 
 	function span(className: string, text?: string): HTMLSpanElement {
 		const el = document.createElement('span');
@@ -124,31 +124,55 @@
 		return b;
 	}
 
-	/** Slides each chip in from the map's side edges (decisions § 2662). */
+	const chipOf = (marker: maplibregl.Marker) => marker.getElement().firstElementChild as HTMLElement | null;
+
+	/** Reads every chip's width in one pass, before any chip is written. */
+	function measureChips() {
+		chipWidths = markers.map((marker) => chipOf(marker)?.offsetWidth ?? 0);
+	}
+
+	/** Slides each chip in from the map's side edges (decisions § 2662). Runs
+	 *  on every camera move, so it reads no layout: widths come from
+	 *  measureChips and positions from the map's own projection. */
 	function clampChips() {
 		if (!map) return;
 		const width = map.getContainer().clientWidth;
-		for (const marker of markers) {
-			const chip = marker.getElement().firstElementChild as HTMLElement | null;
-			if (!chip) continue;
-			const x = map.project(marker.getLngLat()).x;
-			const w = chip.offsetWidth;
-			const shift = chipEdgeShift(x, w, width, EDGE_MARGIN, w / 2 - STEM_INSET);
-			chip.style.translate = shift === 0 ? '' : `${shift}px 0`;
-		}
+		const shifts = markers.map((marker, i) => {
+			const w = chipWidths[i] ?? 0;
+			return chipEdgeShift(map!.project(marker.getLngLat()).x, w, width, EDGE_MARGIN, w / 2 - STEM_INSET);
+		});
+		markers.forEach((marker, i) => {
+			const chip = chipOf(marker);
+			if (chip) chip.style.translate = shifts[i] === 0 ? '' : `${shifts[i]}px 0`;
+		});
+	}
+
+	function relayoutChips() {
+		measureChips();
+		clampChips();
 	}
 
 	function placePins() {
 		for (const marker of markers) marker.remove();
 		markers = [];
+		chipWidths = [];
 		if (!map) return;
 		const ordered = [...parks].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+		// Grouped on where the chips will be once slid in from the edges, with
+		// boxes sized from the reader's text size (decisions § 2662).
+		const box = markerBox(parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 		const groups =
 			map.getZoom() >= UNGROUP_ZOOM
 				? ordered.map((_, i) => [i])
 				: groupOverlapping(
-						ordered.map((p) => map!.project([p.point.lng, p.point.lat])),
-						PIN_BOX,
+						clampedCentres(
+							ordered.map((p) => map!.project([p.point.lng, p.point.lat])),
+							box.chipWidth,
+							map.getContainer().clientWidth,
+							EDGE_MARGIN,
+							STEM_INSET,
+						),
+						box,
 					);
 		for (const g of groups) {
 			const members = g.map((i) => ordered[i]);
@@ -157,7 +181,13 @@
 			const lat = members.reduce((sum, p) => sum + p.point.lat, 0) / members.length;
 			markers.push(new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(map));
 		}
-		clampChips();
+		relayoutChips();
+		// The first measure can run before the icon font has loaded, when the
+		// crowd chip's glyph is still the word "zoom_in"; measure again once it has.
+		const placed = markers;
+		void document.fonts.ready.then(() => {
+			if (markers === placed) relayoutChips();
+		});
 	}
 
 	function frame(animate: boolean) {
@@ -214,7 +244,7 @@
 		}
 		map.on('resize', () => {
 			if (!readerMoved) frame(false);
-			clampChips();
+			relayoutChips();
 		});
 		map.on('move', clampChips);
 		map.on('moveend', report);
@@ -303,7 +333,8 @@
 		display: inline-flex;
 		align-items: center;
 		box-sizing: border-box;
-		height: var(--tap-target-min);
+		min-height: var(--tap-target-min);
+		padding-block: var(--space-xs);
 		border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);

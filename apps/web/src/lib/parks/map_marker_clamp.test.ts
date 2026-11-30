@@ -3,7 +3,8 @@
 
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { chipEdgeShift } from './map_marker_clamp.ts';
+import { chipEdgeShift, clampedCentres, markerBox } from './map_marker_clamp.ts';
+import { groupOverlapping } from './park_map.ts';
 
 // A 390 px phone map, an 8 px margin, a 168 px chip whose stem may slide 60 px.
 const W = 390;
@@ -38,4 +39,66 @@ test('a chip wider than the room between the margins is centred in the map', () 
 	// 300 px map, 168 + 2 * 140 margins do not fit: centred at 66.
 	assert.equal(chipEdgeShift(100, CHIP, 300, 140, MAX), 50);
 	assert.equal(chipEdgeShift(150, CHIP, 300, 140, MAX), 0);
+});
+
+const INSET = 16;
+
+test('grouping reads the slid-in chips: two that meet only after sliding merge', () => {
+	// Review of § 2662: A at x=40 slides to 8-176, B at x=216 spans 132-300.
+	// On the raw points they are exactly a box apart and stay separate.
+	const box = markerBox(16);
+	const points = [
+		{ x: 40, y: 300 },
+		{ x: 216, y: 300 },
+	];
+	assert.deepEqual(groupOverlapping(points, box), [[0], [1]], 'the raw points do not overlap');
+	const centres = clampedCentres(points, box.chipWidth, W, M, INSET);
+	assert.deepEqual(centres, [
+		{ x: 92, y: 300 },
+		{ x: 216, y: 300 },
+	]);
+	assert.deepEqual(groupOverlapping(centres, box), [[0, 1]]);
+});
+
+test('chips far enough apart after sliding stay separate', () => {
+	const box = markerBox(16);
+	const centres = clampedCentres(
+		[
+			{ x: 30, y: 300 },
+			{ x: 280, y: 300 },
+		],
+		box.chipWidth,
+		W,
+		M,
+		INSET,
+	);
+	assert.deepEqual(groupOverlapping(centres, box), [[0], [1]]);
+});
+
+test('a narrower chip slides inside the widest chip\'s box, so grouping covers every real chip', () => {
+	const box = markerBox(16);
+	for (let x = -150; x <= W + 150; x += 3) {
+		const [c] = clampedCentres([{ x, y: 0 }], box.chipWidth, W, M, INSET);
+		for (const w of [60, 100, 140, box.chipWidth]) {
+			const centre = x + chipEdgeShift(x, w, W, M, w / 2 - INSET);
+			assert.ok(centre - w / 2 >= c.x - box.chipWidth / 2 - 1e-9, `left of a ${w} px chip at ${x}`);
+			assert.ok(centre + w / 2 <= c.x + box.chipWidth / 2 + 1e-9, `right of a ${w} px chip at ${x}`);
+		}
+	}
+});
+
+test('the marker box is the 168 px chip, 48 px tall, at the default text size', () => {
+	assert.deepEqual(markerBox(16), { width: 176, height: 68, chipWidth: 168 });
+});
+
+test('the marker box grows with the browser text size, so enlarged chips still merge', () => {
+	// At 200 % the chip may be 21rem = 336 px wide and its 2.5rem content outgrows the 48 px floor.
+	assert.deepEqual(markerBox(32), { width: 344, height: 82 + 16 + 10 + 2, chipWidth: 336 });
+	const big = markerBox(32);
+	const points = [
+		{ x: 100, y: 400 },
+		{ x: 400, y: 400 },
+	];
+	assert.deepEqual(groupOverlapping(points, markerBox(16)), [[0], [1]], 'the fixed 16 px box would keep them apart');
+	assert.deepEqual(groupOverlapping(points, big), [[0, 1]], 'the 32 px box merges them');
 });

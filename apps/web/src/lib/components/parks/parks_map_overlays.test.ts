@@ -79,6 +79,13 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	const map = read('lib/components/parks/ParksMap.svelte');
 	assert.match(ruleBody(map, ':global(.park-pin-chip) {'), /max-width:\s*10\.5rem;/);
 	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /white-space:\s*nowrap;/);
+	// A floor, not a fixed height, so the chip grows with the reader's text
+	// size instead of spilling its tag and disc (the grouping box grows with
+	// it: markerBox in map_marker_clamp.test.ts).
+	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /min-height:\s*var\(--tap-target-min\);/);
+	assert.doesNotMatch(ruleBody(map, ':global(.park-marker-chip) {'), /(^|[^-])height:/);
+	assert.match(map, /markerBox\(parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the grouping box is read from the root font size');
+	assert.match(map, /groupOverlapping\(\s*clampedCentres\(/, 'grouping reads the slid-in chips');
 	const name = ruleBody(map, ':global(.park-pin-name) {');
 	assert.match(name, /overflow:\s*hidden;/);
 	assert.match(name, /text-overflow:\s*ellipsis;/);
