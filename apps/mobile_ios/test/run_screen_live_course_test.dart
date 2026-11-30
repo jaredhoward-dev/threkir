@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:run_recorder/run_recorder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
@@ -17,6 +18,7 @@ import '../lib/ble_treadmill.dart';
 import '../lib/gate_crossing.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_course_timing.dart';
+import '../lib/long_course_rate.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
@@ -124,6 +126,44 @@ class _CapturingRunStore extends LocalRunStore {
   Future<void> clearInProgress() async {}
 }
 
+/// The real recorder, with a receiver stream that never delivers (so the run
+/// records on the fake platform stream), noting every receiver interval the
+/// screen asks for (#1446 long-course mode).
+class _FixRateSpyRecorder extends RunRecorder {
+  _FixRateSpyRecorder({bool receiver = true, this.beforeStop})
+      : super(
+          gnssPositions:
+              receiver ? (_) => const Stream<Position>.empty() : null,
+        );
+
+  final List<Duration> intervals = [];
+
+  /// Runs at the top of [stop], while the run is still recording.
+  final Future<void> Function()? beforeStop;
+
+  /// Makes [hasReceiverStream] throw, as a failure inside the screen's
+  /// long-course wiring.
+  bool throwOnReceiverCheck = false;
+
+  @override
+  bool get hasReceiverStream {
+    if (throwOnReceiverCheck) throw StateError('receiver check failed');
+    return super.hasReceiverStream;
+  }
+
+  @override
+  void setReceiverFixInterval(Duration interval) {
+    intervals.add(interval);
+    super.setReceiverFixInterval(interval);
+  }
+
+  @override
+  Future<cm.Run> stop() async {
+    await beforeStop?.call();
+    return super.stop();
+  }
+}
+
 const _lat = 47.37;
 const _lng = 8.54;
 const _metrePerDegLng = 111320 * 0.6773;
@@ -185,6 +225,26 @@ final _courseWithCheckpoints = GlobalSegmentGeometry(
   endGate: _course.endGate,
 );
 
+/// 2 km due east with a checkpoint halfway: long enough for sparse fixes
+/// between the start, the checkpoint and the finish. Full rate within about
+/// 320 m of a gate and 335 m of the checkpoint, sparse beyond about 370 m and
+/// 385 m (`long_course_rate.dart`).
+final _longCourse = GlobalSegmentGeometry(
+  points: [
+    cm.Waypoint(lat: _lat, lng: _lng),
+    cm.Waypoint(lat: _lat, lng: _lng + 1000 / _metrePerDegLng),
+    cm.Waypoint(lat: _lat, lng: _lng + 2000 / _metrePerDegLng),
+  ],
+  distanceM: 2000,
+  checkpoints: [cm.Waypoint(lat: _lat, lng: _lng + 1000 / _metrePerDegLng)],
+  startGate: const Gate(lat: _lat, lng: _lng, bearingDeg: 90, halfWidthM: 15),
+  endGate: const Gate(
+      lat: _lat,
+      lng: _lng + 2000 / _metrePerDegLng,
+      bearingDeg: 90,
+      halfWidthM: 15),
+);
+
 const _routeId = 'park-course-route';
 
 final _route = cm.Route(
@@ -198,6 +258,15 @@ final _route = cm.Route(
 
 /// The course's route with a 300 m walk-in from the car park and a 300 m
 /// walk on past the finish.
+final _longRoute = cm.Route(
+  id: _routeId,
+  userId: 'u1',
+  name: 'Long lake loop',
+  distanceMetres: 2000,
+  isPublic: true,
+  waypoints: _longCourse.points,
+);
+
 final _routeWithWalkIn = cm.Route(
   id: _routeId,
   userId: 'u1',
@@ -306,12 +375,15 @@ void main() {
     cm.Route? route,
     bool miles = false,
     Map<String, bool> voiceCues = const {},
+    bool sparseFixes = false,
+    RunRecorder Function()? recorderFactory,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
     await prefs.init();
     await markPreRunDialogsSeen(prefs);
     if (miles) await prefs.setUseMiles(true);
+    if (sparseFixes) await prefs.setLongCourseSparseFixes(true);
     for (final e in voiceCues.entries) {
       await prefs.setVoiceCueEnabled(e.key, e.value);
     }
@@ -343,6 +415,7 @@ void main() {
               return id == _routeId ? course : null;
             },
         liveCourseNearbyLookup: nearby ?? (lat, lng) async => const [],
+        recorderFactory: recorderFactory,
       ),
     ));
     await tester.pump();
@@ -862,6 +935,135 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(s.runStore.captured.single.track.length, greaterThan(60));
+    await unmount(tester);
+  });
+
+  // #1493: the screen's long-course wiring, over the real recorder.
+  const full = kLongCourseFullInterval;
+  const sparse = kLongCourseSparseInterval;
+
+  testWidgets(
+      'long-course mode off: the receiver is never asked for another rate',
+      (tester) async {
+    final recorder = _FixRateSpyRecorder();
+    await pumpRunScreen(tester,
+        course: _longCourse,
+        route: _longRoute,
+        recorderFactory: () => recorder);
+    await startRecording(tester);
+    await runEast(tester, -20, 60);
+    expect(find.text('Timing started'), findsOneWidget);
+    await runEast(tester, 64, 800);
+    expect(recorder.intervals, isEmpty);
+
+    await holdFinish(tester);
+    expect(recorder.intervals, isEmpty);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'long-course mode on without a receiver stream asks for nothing',
+      (tester) async {
+    final recorder = _FixRateSpyRecorder(receiver: false);
+    await pumpRunScreen(tester,
+        course: _longCourse,
+        route: _longRoute,
+        sparseFixes: true,
+        recorderFactory: () => recorder);
+    await startRecording(tester);
+    await runEast(tester, -20, 60);
+    expect(find.text('Timing started'), findsOneWidget);
+    await runEast(tester, 64, 800);
+    expect(recorder.intervals, isEmpty);
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'long-course mode on: sparse fixes mid-course, full rate near the '
+      'checkpoint and the finish', (tester) async {
+    final recorder = _FixRateSpyRecorder();
+    final s = await pumpRunScreen(tester,
+        course: _longCourse,
+        route: _longRoute,
+        sparseFixes: true,
+        recorderFactory: () => recorder);
+    await startRecording(tester);
+
+    await runEast(tester, -20, 340);
+    expect(find.text('Timing started'), findsOneWidget);
+    expect(recorder.intervals, isEmpty, reason: 'still near the start');
+
+    await runEast(tester, 344, 600);
+    expect(recorder.intervals, [sparse], reason: 'mid-course');
+
+    await runEast(tester, 604, 1300);
+    expect(recorder.intervals, [sparse, full],
+        reason: 'full rate approaching the checkpoint');
+
+    await runEast(tester, 1304, 1600);
+    expect(recorder.intervals, [sparse, full, sparse]);
+
+    await runEast(tester, 1604, 2040);
+    expect(recorder.intervals, [sparse, full, sparse, full],
+        reason: 'full rate approaching the finish');
+    expect(s.cues.spoken.where((t) => t.startsWith('Finished! ')),
+        hasLength(1));
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    await unmount(tester);
+  });
+
+  testWidgets('stopping a run on sparse fixes puts the receiver back to full',
+      (tester) async {
+    late _FixRateSpyRecorder recorder;
+    recorder = _FixRateSpyRecorder(beforeStop: () async {
+      // A fix that lands once Finish is held but before the recorder stops.
+      geolocator.emit(_pos(504, clock++));
+      for (var i = 0; i < 5; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    });
+    final s = await pumpRunScreen(tester,
+        course: _longCourse,
+        route: _longRoute,
+        sparseFixes: true,
+        recorderFactory: () => recorder);
+    await startRecording(tester);
+    await runEast(tester, -20, 500);
+    expect(recorder.intervals, [sparse]);
+
+    await holdFinish(tester);
+    expect(recorder.intervals, [sparse, full]);
+    expect(s.runStore.captured, hasLength(1));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a failure in the long-course wiring puts the receiver back to full '
+      'and the run records on', (tester) async {
+    final recorder = _FixRateSpyRecorder();
+    final s = await pumpRunScreen(tester,
+        course: _longCourse,
+        route: _longRoute,
+        sparseFixes: true,
+        recorderFactory: () => recorder);
+    await startRecording(tester);
+    await runEast(tester, -20, 500);
+    expect(recorder.intervals, [sparse]);
+
+    recorder.throwOnReceiverCheck = true;
+    await runEast(tester, 504, 520);
+    expect(recorder.intervals.first, sparse);
+    expect(recorder.intervals.skip(1), isNotEmpty,
+        reason: 'the failing fixes put the receiver back to full');
+    expect(recorder.intervals.skip(1), everyElement(full));
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(s.runStore.captured.single.track.length, greaterThan(100));
     await unmount(tester);
   });
 }
