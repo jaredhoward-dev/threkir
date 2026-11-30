@@ -167,6 +167,11 @@ crossings. The rule (`lib/road_crossings.mjs`):
   `highway=traffic_signals`) or on the road within 15 m of it
   (`ROAD_SIGNAL_NEAR_M`, a signal mapped on the junction beside the crosswalk).
   Marked and unmarked crossings read the same.
+- A `trail_review` join is read as one point (`crossingNeighbours`): where
+  OSM ends a trail on two nodes of the road it crosses, joined across it, the
+  course comes in from before the join and leaves past it, so the crossing is
+  still seen, by the guide and by the gate's `major_road_crossing`, and counted
+  once (Shenandoah's Skyline Drive crossing at Big Meadows).
 - Crossings within 40 m along the course (`ROAD_CROSSING_MERGE_M`) are one
   when they share a name or one has none: the two carriageways of a divided
   road, or a road and the unnamed turn lane beside it.

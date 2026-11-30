@@ -18,7 +18,7 @@
 import { JOIN_MAX_M, ROAD_CONNECTOR_MAX_M, footAccessRefusal, haversineM, roadConnectorRuns, toPoints, walkedWays } from './course_geometry.mjs';
 import { publicParking } from './course_ends.mjs';
 import { MAX_STAGED_REASON_LENGTH } from './catalogue_release.mjs';
-import { roadCrossingAt } from './road_crossings.mjs';
+import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 import { endReport } from './road_proximity.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
@@ -154,8 +154,13 @@ export function atGradeCrossings(sequence, nodes, ways, crossingNodes) {
 	for (let i = 1; i < sequence.length - 1; i++) {
 		const entry = crossingNodes[String(sequence[i])];
 		if (!entry || (graded(edgeWay(i)) && graded(edgeWay(i + 1)))) continue;
-		const hit = roadCrossingAt(entry, at(i), at(i - 1), at(i + 1));
-		if (hit) out.push({ node: sequence[i], ...hit });
+		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => edgeWay(k + 1)?.join === true);
+		const hit = roadCrossingAt(entry, at(i), at(prev), at(next));
+		if (!hit) continue;
+		// Both ends of a join on one road are one crossing of it.
+		const last = out[out.length - 1];
+		if (prev === i - 2 && last?.node === sequence[i - 1] && last.name === hit.name) continue;
+		out.push({ node: sequence[i], ...hit });
 	}
 	return out;
 }

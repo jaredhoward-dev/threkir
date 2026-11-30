@@ -199,6 +199,26 @@ function clockwiseBetween(from, to, x) {
 	return at > 0 && at < span;
 }
 
+/**
+ * The sequence indices `roadCrossingAt` reads as the course's way into and out
+ * of point `i`. A `trail_review` join is a near-miss junction, often two trail
+ * dead ends on two nodes of the road they cross (Shenandoah's Appalachian
+ * Trail and Lewis Spring Falls Trail on Skyline Drive, 4 m apart), so the step
+ * across a join is read as one point: the course comes in from before the join
+ * and leaves past it. Read edge by edge, the join runs along the road and the
+ * crossing would vanish from both the guide and the go-live gate.
+ *
+ * @param {number} i
+ * @param {number} length the sequence's length
+ * @param {(k: number) => boolean} isJoin whether the step from point k to k + 1 is a join
+ * @returns {{ prev: number, next: number }}
+ */
+export function crossingNeighbours(i, length, isJoin) {
+	const prev = i >= 2 && isJoin(i - 1) ? i - 2 : i - 1;
+	const next = i + 2 < length && isJoin(i) ? i + 2 : i + 1;
+	return { prev, next };
+}
+
 /** @param {string} highway */
 const classRank = (highway) => MOTOR_ROADS.indexOf(highway.replace(/_link$/, ''));
 
