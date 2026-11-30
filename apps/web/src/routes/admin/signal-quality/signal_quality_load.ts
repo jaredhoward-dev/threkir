@@ -69,3 +69,54 @@ export function latestOnly(): { begin(): () => boolean } {
 		},
 	};
 }
+
+/** The two reads the page makes; the summary resolves the newest version. */
+export interface SignalQualityReads {
+	summary(): Promise<SignalQualityMetricRow[]>;
+	flagged: FlaggedReader;
+}
+
+export type RunsResult =
+	| { kind: 'page'; runs: SignalQualityFlaggedRun[]; hasMore: boolean }
+	| { kind: 'error'; error: unknown }
+	| { kind: 'stale' };
+
+/** The page's whole data flow, without the component: the summary fixes the
+ *  version, and every flagged-runs page after it (first, filter change, "load
+ *  more") is read for that version. `runsPage` answers `stale` for a response
+ *  a newer request has replaced, which the page ignores. */
+export class SignalQualityLoader {
+	version: number | null = null;
+	private runs: SignalQualityFlaggedRun[] = [];
+	private readonly requests = latestOnly();
+
+	constructor(
+		private readonly reads: SignalQualityReads,
+		private readonly limit: number,
+	) {}
+
+	async summary(): Promise<SignalQualityMetricRow[]> {
+		const rows = await this.reads.summary();
+		this.version = summaryVersion(rows);
+		this.runs = [];
+		return rows;
+	}
+
+	async runsPage(flag: string | null, append: boolean): Promise<RunsResult> {
+		const isCurrent = this.requests.begin();
+		if (this.version === null) return { kind: 'page', runs: [], hasMore: false };
+		const last = append && this.runs.length > 0 ? this.runs[this.runs.length - 1] : null;
+		try {
+			const page = await readFlaggedPage(this.reads.flagged, this.version, {
+				flag,
+				limit: this.limit,
+				before: last ? { computed_at: last.computed_at, run_id: last.run_id } : null,
+			});
+			if (!isCurrent()) return { kind: 'stale' };
+			this.runs = append ? [...this.runs, ...page.runs] : page.runs;
+			return { kind: 'page', runs: this.runs, hasMore: page.hasMore };
+		} catch (error) {
+			return isCurrent() ? { kind: 'error', error } : { kind: 'stale' };
+		}
+	}
+}
