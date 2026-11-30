@@ -1,6 +1,6 @@
 // Resumable elevation progress for `fetch_snapshot.mjs`.
 //
-// A park's EPQS fetch can run for most of an hour, and the snapshot is only
+// A park's elevation fetch can run for many minutes, and the snapshot is only
 // written once everything (ways, elevations, road crossings) is in hand, so a
 // failure late in the run used to throw every elevation away. Each elevation
 // is appended to a JSON-lines file beside the snapshot the moment it arrives;
@@ -73,40 +73,47 @@ export function openElevationCache(dir, { now = Date.now() } = {}) {
 
 /**
  * Give every node in `missing` its `ele`: from the cache where an earlier run
- * saved it, otherwise from `fetchElevation`, `concurrency` at a time, saving
- * each to the cache as it lands. On the first failure no worker starts
- * another point; the ones in flight finish and are saved, then the failure
- * is thrown.
+ * saved it, otherwise from `fetchElevations`, in batches of `batchSize`,
+ * `concurrency` batches at a time, saving each batch to the cache as it lands.
+ * `fetchElevations` answers one elevation per point, in order. On the first
+ * failure no worker starts another batch; the ones in flight finish and are
+ * saved, then the failure is thrown.
  *
  * @param {Array<{ lat: number, lon: number, ele?: number }>} missing
- * @param {{ cache: ElevationCache, fetchElevation: (lat: number, lon: number) => Promise<number>, concurrency: number }} opts
+ * @param {{ cache: ElevationCache, fetchElevations: (points: Array<{ lat: number, lon: number }>) => Promise<number[]>, batchSize: number, concurrency: number }} opts
  * @returns {Promise<{ fetched: number, resumed: number }>}
  */
-export async function fillElevations(missing, { cache, fetchElevation, concurrency }) {
+export async function fillElevations(missing, { cache, fetchElevations, batchSize, concurrency }) {
 	let resumed = 0;
-	const queue = [];
+	/** @type {Array<{ lat: number, lon: number, ele?: number }>} */
+	const pending = [];
 	for (const node of missing) {
 		const ele = cache.get(node.lat, node.lon);
 		if (ele === undefined) {
-			queue.push(node);
+			pending.push(node);
 		} else {
 			node.ele = ele;
 			resumed++;
 		}
 	}
+	const queue = [];
+	for (let i = 0; i < pending.length; i += batchSize) queue.push(pending.slice(i, i + batchSize));
 	let fetched = 0;
 	/** @type {unknown[]} */
 	const failures = [];
 	await Promise.all(
 		Array.from({ length: concurrency }, async () => {
 			while (failures.length === 0) {
-				const node = queue.shift();
-				if (!node) return;
+				const batch = queue.shift();
+				if (!batch) return;
 				try {
-					const ele = await fetchElevation(node.lat, node.lon);
-					cache.add(node.lat, node.lon, ele);
-					node.ele = ele;
-					fetched++;
+					const eles = await fetchElevations(batch.map(({ lat, lon }) => ({ lat, lon })));
+					if (eles.length !== batch.length) throw new Error(`asked for ${batch.length} elevations, got ${eles.length}`);
+					for (const [i, node] of batch.entries()) {
+						cache.add(node.lat, node.lon, eles[i]);
+						node.ele = eles[i];
+						fetched++;
+					}
 				} catch (err) {
 					failures.push(err);
 				}

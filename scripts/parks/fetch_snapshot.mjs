@@ -9,8 +9,10 @@
 // Sources (issue #1313 § Getting the geometry):
 //   - OSM API 0.6 `way/{id}/full` (ODbL, © OpenStreetMap contributors). One
 //     request per way, well inside the API usage policy for an occasional run.
-//   - USGS Elevation Point Query Service (3DEP, US public domain). US only;
-//     a park elsewhere needs another source before it can be built.
+//   - USGS 3DEP Elevation ImageServer `getSamples` (US public domain), up to
+//     500 points a request, with the Elevation Point Query Service for any
+//     point it has no data for (`lib/elevation_3dep.mjs`). US only; a park
+//     elsewhere needs another source before it can be built.
 //   - Overpass API (ODbL, © OpenStreetMap contributors): the motor roads
 //     through the course's nodes, written as `road_crossings` so the route
 //     guide can name each road a course crosses at grade
@@ -40,12 +42,12 @@ import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
+import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 const OSM_API = 'https://api.openstreetmap.org/api/0.6';
-const EPQS = 'https://epqs.nationalmap.gov/v1/json';
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
-const ELEVATION_CONCURRENCY = 4;
+const ELEVATION_CONCURRENCY = 2;
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
@@ -77,21 +79,6 @@ function writeSnapshot(snapshotPath, snapshot) {
 	const tmp = `${snapshotPath}.tmp`;
 	fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 1)}\n`);
 	fs.renameSync(tmp, snapshotPath);
-}
-
-/**
- * @param {number} lat
- * @param {number} lon
- * @returns {Promise<number>}
- */
-async function elevationM(lat, lon) {
-	const body = await getJson(`${EPQS}?x=${lon}&y=${lat}&wkid=4326&units=Meters&includeDate=false`);
-	const value = Number(body?.value);
-	// EPQS answers -1000000 for a point outside its coverage.
-	if (!Number.isFinite(value) || value < -500) {
-		throw new Error(`no USGS elevation at ${lat},${lon} (got ${JSON.stringify(body?.value)})`);
-	}
-	return Math.round(value * 10) / 10;
 }
 
 /**
@@ -213,13 +200,21 @@ async function main() {
 			missing.push(node);
 		}
 	}
-	// EPQS takes several seconds a point, so a few run at once; more than
-	// that only gets throttled. Each one is saved as it lands, so a run that
+	// One getSamples request answers a whole batch in about the time EPQS
+	// took for one point. Each batch is saved as it lands, so a run that
 	// fails later resumes from here instead of starting over.
 	const cache = openElevationCache(dir);
+	let fromEpqs = 0;
 	const { fetched, resumed } = await fillElevations(missing, {
 		cache,
-		fetchElevation: elevationM,
+		fetchElevations: threeDepFetcher({
+			getJson,
+			onFallback: ({ lat, lon }) => {
+				fromEpqs++;
+				console.warn(`getSamples has no elevation at ${lat},${lon}; asking EPQS`);
+			},
+		}),
+		batchSize: GET_SAMPLES_BATCH,
 		concurrency: ELEVATION_CONCURRENCY,
 	});
 
@@ -230,7 +225,9 @@ async function main() {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		sources: {
 			geometry: 'OpenStreetMap API 0.6, © OpenStreetMap contributors, ODbL 1.0',
-			elevation: 'USGS 3D Elevation Program, Elevation Point Query Service (public domain)',
+			// Names EPQS only when this run asked it for a point; points
+			// resumed from the partial file are not counted.
+			elevation: `USGS 3D Elevation Program, 3DEPElevation ImageServer getSamples${fromEpqs ? ' and Elevation Point Query Service' : ''} (public domain)`,
 		},
 		ways,
 		nodes: sortedNodes,
