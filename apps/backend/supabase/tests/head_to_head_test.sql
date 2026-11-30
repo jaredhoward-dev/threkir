@@ -4,11 +4,12 @@
 -- mutual follows only; no block either way; the friend's profile public and
 -- not shadow-hidden; both runs public (not followers_only, not a DNF); the
 -- target visible to the caller; the best attempt per side; no age, gender or
--- personal_records read; authenticated only.
+-- personal_records read; authenticated only; a catalogue time follows the
+-- board rule (decisions § 2637).
 
 begin;
 
-select plan(29);
+select plan(32);
 
 -- bb01 me, bb02 friend (mutual), bb03 one-way (I follow them), bb04 private
 -- profile, bb05 blocked, bb06 shadow-hidden, bb07 only non-public runs, bb08
@@ -112,6 +113,18 @@ values
   ('a9a9a9a9-0000-0000-0000-0000000bb001', '88888888-8888-8888-8888-8888888bb02b', '00000000-0000-0000-0000-00000000bb02', 180, now() - interval '6 days'),
   ('a9a9a9a9-0000-0000-0000-0000000bb002', '88888888-8888-8888-8888-8888888bb01a', '00000000-0000-0000-0000-00000000bb01', 200, now() - interval '9 days'),
   ('a9a9a9a9-0000-0000-0000-0000000bb002', '88888888-8888-8888-8888-8888888bb02b', '00000000-0000-0000-0000-00000000bb02', 180, now() - interval '6 days');
+
+-- Rides on the catalogue segment, for the explicit `cycle` mode: 02's is bb02d
+-- (on the route, above), 01's has no route.
+insert into runs (id, user_id, started_at, distance_m, duration_s, source,
+                  activity_type, metadata, is_public, followers_only, is_dnf)
+values ('88888888-8888-8888-8888-8888888bb01d', '00000000-0000-0000-0000-00000000bb01',
+        now() - interval '4 days', 5000, 900, 'app', 'cycle', '{"activity_type":"cycle"}', true, false, false);
+
+insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
+values
+  ('a9a9a9a9-0000-0000-0000-0000000bb001', '88888888-8888-8888-8888-8888888bb01d', '00000000-0000-0000-0000-00000000bb01', 90, now() - interval '4 days'),
+  ('a9a9a9a9-0000-0000-0000-0000000bb001', '88888888-8888-8888-8888-8888888bb02d', '00000000-0000-0000-0000-00000000bb02', 80, now() - interval '4 days');
 
 -- ── The shape of the function ──
 select ok(
@@ -228,6 +241,31 @@ select is(
 select is(
   (select count(*)::int from head_to_head('global_segment', 'a9a9a9a9-0000-0000-0000-0000000bb002')),
   0, 'a retired catalogue segment compares nothing');
+
+-- ── The catalogue branch follows the board rule (decisions § 2637) ──
+-- 02's only on-foot catalogue time becomes a hand-typed import: the boards
+-- keep it off (private.run_counts_on_boards), so head-to-head does too.
+reset role;
+update runs set metadata = metadata || '{"import_provenance":"manual"}'
+ where id in ('88888888-8888-8888-8888-8888888bb02b', '88888888-8888-8888-8888-8888888bb02d');
+set local role authenticated;
+select is(
+  (select count(*)::int from head_to_head('global_segment', 'a9a9a9a9-0000-0000-0000-0000000bb001')),
+  0, 'a catalogue time on a manual-provenance run is absent from head-to-head, as from the boards');
+-- The explicit cycle mode keeps its own filter (ok efforts), provenance unread.
+select is(
+  (select row(my_seconds, friend_seconds)::text
+     from head_to_head('global_segment', 'a9a9a9a9-0000-0000-0000-0000000bb001', null, 'cycle')),
+  row(90, 80)::text, 'the explicit cycle mode is unchanged: it still compares ok ride times');
+
+reset role;
+update runs set metadata = metadata - 'import_provenance'
+ where id in ('88888888-8888-8888-8888-8888888bb02b', '88888888-8888-8888-8888-8888888bb02d');
+set local role authenticated;
+select is(
+  (select row(my_seconds, friend_seconds)::text
+     from head_to_head('global_segment', 'a9a9a9a9-0000-0000-0000-0000000bb001')),
+  row(200, 180)::text, 'with the provenance cleared the recorded time compares again');
 
 -- ── Symmetry, and my own run must be public ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000bb02","role":"authenticated"}';
