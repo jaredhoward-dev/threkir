@@ -1441,6 +1441,27 @@ days (the condition recorded on #1097). The sync never touches an admin's
 closure, and an admin cannot reopen a catalogue closure (it would be closed
 again on the next release; put the course back in the manifest instead).
 
+**Seasonal closures** (decisions § 2659, migration `20280114120000`). A
+park's spec dates a closure in `trail_review.seasonal_closures`: beside its
+prose (`trails`, `closure`, `source_urls`) a dated entry names the `courses`
+it closes (`"all"` or slugs; `[]` for a section no course walks),
+`closed_from` and `reopens_on`, both park-local, `MM-DD` for a season that
+comes back every year (it may wrap the new year) or `YYYY-MM-DD` for a
+one-off closure (`closed_from` may be left out when it is already in force).
+`reopens_on` is the first open day. An entry without those fields stays prose
+and closes nothing (dates that move each year; a season no source dates yet,
+as at Lake Moomaw, whose course loads open until one is added). The build
+(`scripts/parks/lib/seasonal_closures.mjs`) refuses a malformed entry and
+copies a course's closures into its manifest entry, the payload checks them
+again, and the load stores them on `park_courses.seasonal_closures`. The
+database keeps the status true by its own clock: `private.sync_park_course_seasons`
+runs hourly (pg_cron `sync-park-course-seasons`) and at the end of every
+load, setting an open course inside a closure, on its park's calendar day,
+to `seasonal` with `season_reopens_on`, and a seasonal one outside them all
+back to `open`. A closed course is never touched, so a closure outranks a
+season. A seasonal course still times runs. The web course page and the
+phone course screen read "Seasonal closure. Reopens {date}." for it.
+
 **Reporting.** Every course page has "Report a problem with this course" with
 its notices, away from Run this course / See the route (web: under `ParkCourseNotices`; mobile: at the
 foot of `ParkCourseScreen`). It works signed out, so park staff need no
