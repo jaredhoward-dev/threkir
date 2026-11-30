@@ -145,7 +145,11 @@ Triggered by publishing a GitHub Release tagged `watch_wear@1.2.3`. The workflow
 7. Attaches the AAB to the GitHub Release, before any Play call, so a failed upload still leaves a signed bundle to hand-upload.
 8. `node scripts/play_release.mjs upload --package com.threkir.app --form-factor wear ...` puts it on the **Wear OS internal testing track**: it finds the track in the track list Play returns (`wear:qa`, the name Google's track reference gives, or `wear:internal`), skips the upload when Play already holds the version code, checks the code Play read out of the bundle, and commits with `ERROR_IF_IN_REVIEW`. That last one is why the upload is not `r0adkll/upload-google-play`: its commit takes Play's default, which cancels whatever is in review and resubmits it, and under one package that is the phone's production release. A phone release in review therefore fails this step with the reason; re-run it once that review clears.
 
-Promotion to Wear OS production stays manual in Play Console, after smoke-testing on a real watch (emulator-only does not exercise haptics, the optical HR sensor or tile freshness). The phone's promote / daily-ramp pair (`play_release.mjs promote` / `advance`) only ever touches the `production` track, never `wear:production`.
+Before step 3, the job reads the Release's `## What's New` (at most 500 characters, as on the phone) and fails in its first minute without one; step 8 stores it as the internal release's en-US notes. Then:
+
+9. `node scripts/play_release.mjs promote --package com.threkir.app --form-factor wear ... --when-busy leave` sends the build to **Wear OS production** (`wear:production`) for review as a staged rollout at 1%, or in full for that track's first release, with the same notes ([decisions § 2659](../../docs/architecture/decisions.md)). When Play is busy (the phone's release in review, or the last Wear rollout still running) it ends with a notice and leaves the build on the internal track.
+
+`play-rollout.yml` then does for `wear:production` what it does for the phone's track, each on its own: `advance --form-factor wear` moves a published Wear rollout one ramp step a day, and `promote-pending --form-factor wear` sends a build step 9 left on the internal track once Play is free. A **Halt rollout** on the Wear OS production track in Play Console stops it, as on the phone. A real-watch check is no longer a gate: if a build should not reach watches, halt its rollout at 1%.
 
 ---
 
@@ -212,6 +216,6 @@ A Wear OS-specific edge: Google occasionally tightens Wear OS-specific guideline
 - [ ] Manifest reviewed against the permissions list
 - [ ] Active-run tile service declared with the right permission
 - [ ] First `watch_wear@*` release built clean, AAB landed on the Wear OS internal track (not a phone track)
-- [ ] Internal smoke test on real watch (Pixel Watch / Galaxy Watch — emulator-only is not sufficient for haptics, BLE HR, tile freshness)
+- [ ] Real-watch check of a release while it sits at 1% (Pixel Watch / Galaxy Watch — emulator-only is not sufficient for haptics, BLE HR, tile freshness); halt the rollout in Play Console if it fails
 - [ ] Sentry receiving events — set the `WATCH_WEAR_SENTRY_DSN` secret on the `production` environment; `release-watch-wear.yml` passes it as `-PSENTRY_DSN`, and while it is unset a release build ships with Sentry off. The manifest's `io.sentry.auto-init=false` is what makes an empty DSN safe: without it the SDK's init provider throws and the app dies on launch (`decisions.md § 1763`)
 - [ ] [`docs/product/parity.md`](../../docs/product/parity.md) Wear OS column reflects shipped state

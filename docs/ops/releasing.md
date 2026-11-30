@@ -87,10 +87,10 @@ gh release create mobile_android@1.2.3 --title "Android 1.2.3" --generate-notes 
 "
 ```
 
-**An Android or iOS Release needs a `## What's New` section in its body.**
-On Android it becomes the en-US Play
-release notes, at most 500 characters; `release-android.yml` fails in its first
-minute without it (see *What the Android promotion does* below: the same run
+**An Android, Wear OS or iOS Release needs a `## What's New` section in its body.**
+On Android and Wear OS it becomes the en-US Play
+release notes, at most 500 characters; `release-android.yml` and
+`release-watch-wear.yml` fail in their first minute without it (see *What the Android promotion does* below: the same run
 also sends the build to production at 1%, not only to Internal). On iOS it is
 the note App Store users read, so the owner writes it; the generated notes below it are a
 developer changelog and are never used in its place. `release-ios.yml` fails in
@@ -153,7 +153,7 @@ create` / UI / `/release`). The last column is what the workflow attaches
 | Release tag | Runs | Signs | Publishes to | Attaches back to the Release |
 |---|---|---|---|---|
 | `mobile_android@*` | ubuntu-latest | release keystore from secrets | Play Internal track, then Production for review as a staged rollout at 1%; `play-rollout.yml` widens it daily to 100% ([§ 2478](../architecture/decisions.md)) | `.aab` |
-| `watch_wear@*` | ubuntu-latest | the phone's release keystore | Play Wear OS internal track of `com.threkir.app` ([§ 2529](../architecture/decisions.md)) | `.aab` |
+| `watch_wear@*` | ubuntu-latest | the phone's release keystore | Play Wear OS internal track of `com.threkir.app`, then Wear OS production for review as a staged rollout at 1%; `play-rollout.yml` widens it daily to 100% ([§ 2529](../architecture/decisions.md), [§ 2659](../architecture/decisions.md)) | `.aab` |
 | `mobile_ios@*` | macos-latest | Apple Distribution certificate + one App Store profile each for the phone and watch apps, from secrets | TestFlight, then App Store review; on approval it releases itself as a 7-day phased release ([§ 2040](../architecture/decisions.md)) | — |
 | `watch_ios@*` | macos-latest | — | — (build smoke-check only) | — |
 | `web@*` | ubuntu-latest | — | AWS S3 + CloudFront + Lambda (`prod` env at `threkir.com` / `www.threkir.com`) | build zip |
@@ -263,11 +263,19 @@ waits for the same approval. The runbook is
 The Wear OS release (`watch_wear@*`) goes to the Wear OS internal track of
 the same app, `com.threkir.app`: Wear OS is a form factor of the phone's
 listing (decisions § 2529). Its version code is the commit count plus
-1,000,000,000, so it never collides with the phone's. It stops there; promote
-it to Wear OS production by hand in Play Console after a real-watch check. Its
-upload commits with `ERROR_IF_IN_REVIEW`, so while a phone release is in
-review the upload fails with that reason instead of cancelling the review;
-re-run it once the review clears.
+1,000,000,000, so it never collides with the phone's. Then `play_release.mjs
+promote --form-factor wear` sends it to Wear OS production (`wear:production`)
+the way the phone's goes to production: the Release's `## What's New` as its
+en-US notes, a staged rollout at 1% (in full for that track's first release),
+behind the same `production` approval, and `play-rollout.yml` walks it up the
+same ramp on its own track ([decisions § 2659](../architecture/decisions.md)).
+The phone and the watch share one app and every commit uses
+`ERROR_IF_IN_REVIEW`, so when the phone's release is in review, or the last
+Wear rollout is still running, the promote step ends green with a notice and
+leaves the build on the internal track; `play-rollout.yml`'s
+`promote-pending --form-factor wear` sends it, with the notes the upload stored
+on the internal release, once Play is free. The upload itself still fails
+while a phone release is in review; re-run it once the review clears.
 
 ## Required GitHub Secrets
 
