@@ -12,9 +12,9 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/_shared/ingest_activity.test.ts`.
 
-import { assert, assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertRejects, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from './database.ts';
-import { ingestActivity, type StravaActivity } from './strava.ts';
+import { assertServiceWriteForCaller, ingestActivity, type StravaActivity } from './strava.ts';
 
 interface Recorded {
   client: DbClient;
@@ -381,4 +381,26 @@ Deno.test('ingestActivity — an unanswered consent lookup keeps no heart rate',
     await ingestActivity(db.client, 'user_1', 'token', act({ average_heartrate: 151.4 }));
     assertEquals((db.inserted[0].metadata as Record<string, unknown>).avg_bpm, undefined);
   });
+});
+
+Deno.test('a service-role write for a caller other than the run owner throws before the insert', async () => {
+  const db = dbStub();
+  await assertRejects(
+    () => ingestActivity(db.client, 'u1', 'tok', act({ distance: 100 }), false, false, 'u2'),
+    Error,
+    'not the signed-in caller',
+  );
+  assertEquals(db.inserted.length, 0);
+});
+
+Deno.test('a service-role write for the run owner inserts as usual', async () => {
+  const db = dbStub();
+  await ingestActivity(db.client, 'u1', 'tok', act({ distance: 100 }), false, false, 'u1');
+  assertEquals(db.inserted.map((r) => r.user_id), ['u1']);
+});
+
+Deno.test('assertServiceWriteForCaller refuses an empty caller id', () => {
+  assertThrows(() => assertServiceWriteForCaller('', ''), Error, 'not the signed-in caller');
+  assertThrows(() => assertServiceWriteForCaller('u1', 'u2'), Error, 'not the signed-in caller');
+  assertServiceWriteForCaller('u1', 'u1');
 });

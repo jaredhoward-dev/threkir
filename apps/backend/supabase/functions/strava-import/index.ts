@@ -438,7 +438,10 @@ async function handleConnect(
 	// one.
 	// The runs are written by the service role so a provenance Strava reports
 	// is server-written (decisions § 2623); reads stay on the caller's client.
-	const result = await backfill(supabase, userId, tokens.access_token, 90, admin);
+	const result = await backfill(supabase, userId, tokens.access_token, 90, {
+		client: admin,
+		callerId: userId,
+	});
 	return Response.json({ ...result, athlete_id: athleteId });
 }
 
@@ -515,6 +518,9 @@ async function handleSync(
 
 	// As in handleConnect: the service role writes the runs, the caller reads.
 	const importWriter = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey());
-	const result = await backfill(supabase, userId, accessToken, lookbackDays, importWriter);
+	const result = await backfill(supabase, userId, accessToken, lookbackDays, {
+		client: importWriter,
+		callerId: userId,
+	});
 	return Response.json(result);
 }

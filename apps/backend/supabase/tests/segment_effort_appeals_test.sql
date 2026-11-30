@@ -8,7 +8,8 @@
 -- 'appeal' reason; it changes no state; an admin sees it in the queue,
 -- linked to the effort. An appeal is not a flag: on a restored time, the
 -- owner's appeal plus two flags filed since the restore leave it ok, and a
--- third distinct flag holds it.
+-- third distinct flag holds it. The flaggers are vetted (5 public runs each,
+-- the rule flag_segment_effort shares with auto_hide_target, 20280110140002).
 
 begin;
 
@@ -52,6 +53,15 @@ values ('ae9bae9b-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000
         5000, 1200, 'app', 'run', true, '{"activity_type":"run"}'),
        ('ae9bae9b-0000-0000-0000-00000000a003', '00000000-0000-0000-0000-0000000ae900', '2026-10-17T14:00:00Z',
         5000, 1200, 'app', 'run', true, '{"activity_type":"run"}');
+
+-- O, the admin and the third runner are vetted flaggers.
+insert into runs (user_id, started_at, distance_m, duration_s, source, is_public, metadata)
+select v.uid, now(), 1000, 300, 'app', true, '{"activity_type":"run"}'::jsonb
+from (values
+  ('00000000-0000-0000-0000-0000000ae901'::uuid),
+  ('00000000-0000-0000-0000-0000000ae902'::uuid),
+  ('00000000-0000-0000-0000-0000000ae903'::uuid)
+) as v(uid), generate_series(1, 5);
 
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at, state, state_reason)
 values ('ae9cae9c-0000-0000-0000-0000000000e1', 'ae9aae9a-0000-0000-0000-0000000000e1',

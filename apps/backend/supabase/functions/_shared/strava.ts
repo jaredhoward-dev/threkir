@@ -222,6 +222,24 @@ export function isStravaRunFamily(sport: string | null | undefined): boolean {
 /// Note: `runs` has no `title` column — it lives on
 /// `metadata` per docs/backend/metadata.md (matches the apps/web/src/lib/data.ts
 /// saveRun writer used by the Strava + Garmin ZIP importers).
+/// A service-role client bound to the signed-in caller it writes for.
+/// `strava-import` builds one from the id `auth.getUser()` returned for the
+/// request's JWT, and every run written through it must belong to that id:
+/// the client bypasses RLS, so this check is what stops a wrong `userId`
+/// further down from writing into another runner's history.
+export interface ServiceRunWriter {
+	readonly client: DbClient;
+	readonly callerId: string;
+}
+
+/// Throws unless `runUserId` is the caller the service-role writer was bound
+/// to. Called before any read or write on the service-role path.
+export function assertServiceWriteForCaller(runUserId: string, callerId: string): void {
+	if (typeof callerId !== 'string' || callerId.length === 0 || runUserId !== callerId) {
+		throw new Error("service-role run write refused: the run's user_id is not the signed-in caller");
+	}
+}
+
 export async function ingestActivity(
 	supabase: DbClient,
 	userId: string,
@@ -234,7 +252,11 @@ export async function ingestActivity(
 	// rollback path — never widens anything.
 	isPublic = false,
 	followersOnly = false,
+	// Set when `supabase` is a service-role writer acting for a signed-in
+	// caller (`ServiceRunWriter.callerId`); the run must be theirs.
+	serviceCallerId?: string,
 ): Promise<void> {
+	if (serviceCallerId !== undefined) assertServiceWriteForCaller(userId, serviceCallerId);
 	// Reject non-run-family payloads ahead of the insert. The webhook +
 	// backfill paths pre-filter, but a future caller that doesn't (or
 	// a Strava-side reclassification arriving mid-flight) must not
