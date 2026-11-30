@@ -104,7 +104,8 @@ A trail course (`courses`) is a loop. A point-to-point or out-and-back course on
 
 Every course's manifest entry carries a `route_guide` the build generates
 (`lib/route_guide.mjs`, decisions § 2448): ordered steps (start, direction,
-lap, junction, road, crossing, surface, climb, checkpoint, finish) from the ways the
+lap, junction, road, crossing, surface, climb, checkpoint, turnaround, finish)
+from the ways the
 course walks, their OSM names and tags, the snapshot's elevations and the
 checkpoints. Clients render the steps in each locale, so nothing in it is
 prose except the course's `getting_there` note. `--check` covers it like the
@@ -125,6 +126,14 @@ Per course in `park.json`:
 - `ground_checked_at` stays `null` until a person has walked the guide at the
   park. While it is null, every surface says the guide is drafted from map
   data and not yet checked on the ground.
+
+A `turnaround` step marks where an out-and-back stretch doubles back: the
+walked node sequence reverses (… A, B, A …) and retraces at least 20 m of
+the published course either side (decisions § 2656). It carries a
+`landmark` only when another named way meets the course at that node. When
+you check a guide on the ground, check the turn is where the course really
+turns; an out-and-back that turns at no node (a turn in the open) is placed
+at the nearest node the trace used.
 
 ### Road crossings
 
