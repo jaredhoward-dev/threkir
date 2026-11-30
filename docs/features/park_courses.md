@@ -414,6 +414,21 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
   refuses the effort in the matcher and writes no row. Admin exclude /
   restore, flagging and appeal are later #1455 lines. pgTAP:
   `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
+- **A scored track rewritten by its owner goes under review** (issue #1455
+  Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`).
+  Each scoring pass keeps the Storage version and eTag (the MD5 storage-api
+  stamps) of the bytes it scored in `private.run_track_scored_hash`. When a
+  write made with the owner's JWT puts different bytes at a scored run's
+  track path, every `ok` effort of that run with a board place goes to
+  `under_review`, with a reason naming the track change; the state log
+  records it with a null (system) decider. The run is marked rewritten after
+  scoring, and any effort a later pass newly matches on it is inserted
+  `under_review` too. The re-score still runs and keeps the state while
+  taking the new time, so the reviewer sees what the new bytes give. Not
+  reviewed: the first upload, a re-upload of the same bytes (mobile sync),
+  and service-role rewrites (the worker's HR erase, Strava re-sync). There is
+  no owner trim or privacy-zone path that rewrites the stored track; privacy
+  zones are clipped on read. pgTAP: `track_rewrite_review_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
