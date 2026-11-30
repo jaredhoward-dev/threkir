@@ -6103,7 +6103,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une de vos publications a été masquée après un signalement';
 
   @override
-  @override
   String get profileNotifEffortOffBoard =>
       'L\'un de vos temps ne figure plus au classement. Ouvrez la sortie pour savoir pourquoi.';
 
@@ -6111,6 +6110,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get profileNotifEffortBackOnBoard =>
       'Votre temps figure de nouveau au classement.';
 
+  @override
   String get profileNotifDataExportReady =>
       'Votre export de données est prêt à télécharger';
 

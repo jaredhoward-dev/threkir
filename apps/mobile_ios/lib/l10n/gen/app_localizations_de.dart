@@ -6092,6 +6092,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get profileNotifContentHidden =>
+      'Einer deiner Beiträge wurde nach einer Meldung ausgeblendet';
+
   @override
   String get profileNotifEffortOffBoard =>
       'Eine deiner Zeiten steht nicht mehr in der Bestenliste. Öffne den Lauf, um zu sehen, warum.';
@@ -6099,8 +6101,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get profileNotifEffortBackOnBoard =>
       'Deine Zeit steht wieder in der Bestenliste.';
-
-      'Einer deiner Beiträge wurde nach einer Meldung ausgeblendet';
 
   @override
   String get profileNotifDataExportReady =>
