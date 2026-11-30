@@ -13,9 +13,9 @@ cta:
 
 Tu primera carrera debería ser una celebración, no una prueba. Unas cuantas cosas hacen que una sea amigable para principiantes:
 
-- **Una distancia que ya puedas cubrir.** Un 5K es la primera carrera perfecta — bastante larga para sentirse como un logro, bastante corta para que terminarla esté al alcance de cualquiera que haya hecho un Couch to 5K.
-- **Un ambiente acogedor.** Los 5K semanales gratuitos y las carreras populares están hechos para los que debutan y no tienen nada de la intimidación de un maratón de gran ciudad.
-- **Una fecha lo bastante lejana** como para tener semanas de preparación, no días.
+- *Una distancia que ya puedas cubrir.* Un 5K es la primera carrera perfecta — bastante larga para sentirse como un logro, bastante corta para que terminarla esté al alcance de cualquiera que haya hecho un Couch to 5K.
+- *Un ambiente acogedor.* Los 5K semanales gratuitos y las carreras populares están hechos para los que debutan y no tienen nada de la intimidación de un maratón de gran ciudad.
+- *Una fecha lo bastante lejana* como para tener semanas de preparación, no días.
 
 ## Encontrar un evento
 
@@ -29,9 +29,9 @@ La inscripción a una carrera organizada suele ser un breve formulario en línea
 
 ## Qué esperar el día de la carrera
 
-- **Llega temprano.** Date tiempo para aparcar, encontrar la salida, ir al baño (las colas son largas) y calentar.
-- **Colócate con honestidad.** Sitúate más atrás si no estás seguro de tu ritmo — es mucho más agradable adelantar que verte arrollado.
-- **Sal despacio** (mira nuestra guía sobre cómo dosificar tu primera carrera) y disfrútalo. La multitud, los demás corredores y la meta son lo que de verdad importa.
-- **Empápate de la meta.** Tu primera línea de meta es un hito de verdad. Sea cual sea el tiempo del reloj, ahora eres un corredor que ha competido.
+- *Llega temprano.* Date tiempo para aparcar, encontrar la salida, ir al baño (las colas son largas) y calentar.
+- *Colócate con honestidad.* Sitúate más atrás si no estás seguro de tu ritmo — es mucho más agradable adelantar que verte arrollado.
+- *Sal despacio* (mira nuestra guía sobre cómo dosificar tu primera carrera) y disfrútalo. La multitud, los demás corredores y la meta son lo que de verdad importa.
+- *Empápate de la meta.* Tu primera línea de meta es un hito de verdad. Sea cual sea el tiempo del reloj, ahora eres un corredor que ha competido.
 
 > Una nota sobre encontrar eventos: el calendario de carreras reúne las próximas pruebas, que puedes filtrar por distancia y buscar cerca de ti, y cuando termines podrás importar allí tu resultado oficial. Los clubes de corredores y sus eventos son la otra buena vía de entrada — entre ambos, no te faltará una primera carrera.

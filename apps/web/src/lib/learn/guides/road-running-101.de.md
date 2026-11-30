@@ -17,15 +17,15 @@ Straßenlaufen ist der einfachste Ausdauersport, den es gibt: du, ein Paar Schuh
 
 Du brauchst weit weniger, als die Geschäfte dich glauben machen wollen.
 
-- **Schuhe, die passen.** Ein gut sitzendes Paar Laufschuhe. Nicht die billigsten, nicht die teuersten — bequem, in der richtigen Größe und alle 500–800 km ersetzt. Das ist die gesamte Ausrüstungsliste für deine ersten drei Monate.
-- **Kleidung, in der du dich bewegen kannst.** Alles, was Schweiß ableitet und nicht scheuert. Du brauchst kein aufeinander abgestimmtes Outfit.
-- **Eine Möglichkeit, die Zeit zu messen.** Eine Uhr oder ein Telefon. Am Anfang läufst du nach Minuten, nicht nach Distanz, also brauchst du nur eine Uhr.
+- *Schuhe, die passen.* Ein gut sitzendes Paar Laufschuhe. Nicht die billigsten, nicht die teuersten — bequem, in der richtigen Größe und alle 500–800 km ersetzt. Das ist die gesamte Ausrüstungsliste für deine ersten drei Monate.
+- *Kleidung, in der du dich bewegen kannst.* Alles, was Schweiß ableitet und nicht scheuert. Du brauchst kein aufeinander abgestimmtes Outfit.
+- *Eine Möglichkeit, die Zeit zu messen.* Eine Uhr oder ein Telefon. Am Anfang läufst du nach Minuten, nicht nach Distanz, also brauchst du nur eine Uhr.
 
 Alles andere — Pulsgurte, Carbon-Platten, Energiegels — kommt später, falls überhaupt.
 
 ## Deine ersten vier Wochen
 
-Die wichtigste Idee für einen Laufanfänger lautet: **locker heißt locker**. Wenn du dich beim Laufen bequem unterhalten kannst, läufst du im richtigen Tempo. Wenn du nach Luft schnappst, läufst du zu schnell — werde langsamer, bis hin zum Gehen. Gehen ist kein Versagen; abwechselndes Laufen und Gehen ist der Weg, wie fast alle ihre Grundlage aufbauen.
+Die wichtigste Idee für einen Laufanfänger lautet: *locker heißt locker*. Wenn du dich beim Laufen bequem unterhalten kannst, läufst du im richtigen Tempo. Wenn du nach Luft schnappst, läufst du zu schnell — werde langsamer, bis hin zum Gehen. Gehen ist kein Versagen; abwechselndes Laufen und Gehen ist der Weg, wie fast alle ihre Grundlage aufbauen.
 
 Ein sinnvoller erster Monat sieht so aus: drei Einheiten pro Woche, je 20–30 Minuten, im Wechsel von lockerem Laufen und Gehen. Füge jede Woche etwas mehr Laufen und etwas weniger Gehen hinzu. Am Ende des Monats können die meisten 20 Minuten am Stück im lockeren Tempo laufen. Das ist ein echter Meilenstein, und er genügt, um darauf alles Weitere aufzubauen.
 

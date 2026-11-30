@@ -15,17 +15,17 @@ O corredor que evolui não é o que tem semanas heroicas de vez em quando — é
 
 ## Com que frequência correr
 
-Para um iniciante, **três corridas por semana** é o ponto ideal: o bastante para ganhar preparo e formar um hábito, com dias de descanso no meio para absorver o trabalho. À medida que você se adapta, quatro ou cinco se tornam viáveis. Mais não é automaticamente melhor — acrescentar corridas mais rápido do que o corpo consegue se adaptar é o caminho clássico para a lesão. Adicione no máximo uma corrida por semana quando subir de nível, e só depois que a carga atual parecer fácil.
+Para um iniciante, *três corridas por semana* é o ponto ideal: o bastante para ganhar preparo e formar um hábito, com dias de descanso no meio para absorver o trabalho. À medida que você se adapta, quatro ou cinco se tornam viáveis. Mais não é automaticamente melhor — acrescentar corridas mais rápido do que o corpo consegue se adaptar é o caminho clássico para a lesão. Adicione no máximo uma corrida por semana quando subir de nível, e só depois que a carga atual parecer fácil.
 
 ## Equilibrar o fácil e o difícil
 
-O maior erro dos corredores recreativos é correr toda sessão no mesmo esforço médio-difícil — difícil demais para recuperar, fácil demais para provocar adaptação de verdade. A solução é o princípio sobre o qual todo bom plano é construído: **a maior parte da sua corrida deve ser fácil.**
+O maior erro dos corredores recreativos é correr toda sessão no mesmo esforço médio-difícil — difícil demais para recuperar, fácil demais para provocar adaptação de verdade. A solução é o princípio sobre o qual todo bom plano é construído: *a maior parte da sua corrida deve ser fácil.*
 
 Uma semana sensata mistura:
 
-- **Corridas fáceis** — ritmo de conversa, o grosso da sua semana. Constroem sua base aeróbica, o alicerce sobre o qual todo o resto se apoia.
-- **Uma sessão mais difícil** — depois de ter uma base, um único esforço mais rápido ou mais longo por semana (tiros, um treino de tempo ou uma corrida fácil mais longa) fornece o estímulo para evoluir.
-- **O longão** — aumentar aos poucos a duração de uma corrida por semana é o que destrava a distância.
+- *Corridas fáceis* — ritmo de conversa, o grosso da sua semana. Constroem sua base aeróbica, o alicerce sobre o qual todo o resto se apoia.
+- *Uma sessão mais difícil* — depois de ter uma base, um único esforço mais rápido ou mais longo por semana (tiros, um treino de tempo ou uma corrida fácil mais longa) fornece o estímulo para evoluir.
+- *O longão* — aumentar aos poucos a duração de uma corrida por semana é o que destrava a distância.
 
 Se lembrar de uma só coisa: desacelere suas corridas fáceis para conseguir forçar como deve a sua única sessão difícil.
 

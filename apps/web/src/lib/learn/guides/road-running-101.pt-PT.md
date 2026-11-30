@@ -17,15 +17,15 @@ A corrida de estrada é o desporto de resistência mais simples que existe: um p
 
 Precisa de muito menos do que as lojas gostariam que acreditasse.
 
-- **Sapatilhas que sirvam.** Um único par de sapatilhas de corrida bem ajustado. Nem o mais barato, nem o mais caro — confortável, do tamanho certo e substituído a cada 500–800 km. É esta a lista completa de equipamento para os primeiros três meses.
-- **Roupa com que se possa mexer.** Qualquer peça que afaste o suor e não provoque fricção. Não precisa de um conjunto a condizer.
-- **Uma forma de medir o tempo.** Um relógio ou um telemóvel. No início vai correr por minutos, não por distância, por isso basta um relógio.
+- *Sapatilhas que sirvam.* Um único par de sapatilhas de corrida bem ajustado. Nem o mais barato, nem o mais caro — confortável, do tamanho certo e substituído a cada 500–800 km. É esta a lista completa de equipamento para os primeiros três meses.
+- *Roupa com que se possa mexer.* Qualquer peça que afaste o suor e não provoque fricção. Não precisa de um conjunto a condizer.
+- *Uma forma de medir o tempo.* Um relógio ou um telemóvel. No início vai correr por minutos, não por distância, por isso basta um relógio.
 
 Tudo o resto — cintas cardíacas, placas de carbono, géis energéticos — fica para mais tarde, se alguma vez chegar a ser preciso.
 
 ## As primeiras quatro semanas
 
-A ideia mais importante para quem começa a correr é que **leve quer dizer leve**. Se consegue manter uma conversa à vontade enquanto corre, está no ritmo certo. Se está ofegante, vai demasiado depressa — abrande, nem que seja até caminhar. Caminhar não é falhar; alternar corrida e caminhada é a forma como quase toda a gente constrói a sua base.
+A ideia mais importante para quem começa a correr é que *leve quer dizer leve*. Se consegue manter uma conversa à vontade enquanto corre, está no ritmo certo. Se está ofegante, vai demasiado depressa — abrande, nem que seja até caminhar. Caminhar não é falhar; alternar corrida e caminhada é a forma como quase toda a gente constrói a sua base.
 
 Um primeiro mês sensato são três sessões por semana, de 20 a 30 minutos cada, a alternar corrida leve com caminhada. Acrescente um pouco mais de corrida e um pouco menos de caminhada em cada semana. No fim do mês, a maioria das pessoas consegue correr 20 minutos seguidos a ritmo leve. É um marco a sério, e chega para construir tudo o resto a partir dele.
 

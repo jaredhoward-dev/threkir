@@ -19,9 +19,9 @@ O Couch to 5K (“do sofá aos 5 km”) é o plano de corrida para principiantes
 
 Todas as sessões têm as mesmas três partes:
 
-1. **Aquecimento** com cinco minutos de caminhada a passo vivo. Não é opcional — desperta os músculos e o sistema cardiovascular para que os intervalos de corrida não sejam um choque.
-2. **Os intervalos.** Uma série de repetições de corrida e caminhada. As primeiras semanas podem ser “correr 60 segundos, caminhar 90 segundos, oito vezes”. As semanas seguintes alongam a corrida e encurtam a caminhada até a caminhada desaparecer.
-3. **Desaquecimento** com mais cinco minutos de caminhada calma, para deixar a frequência cardíaca estabilizar.
+1. *Aquecimento* com cinco minutos de caminhada a passo vivo. Não é opcional — desperta os músculos e o sistema cardiovascular para que os intervalos de corrida não sejam um choque.
+2. *Os intervalos.* Uma série de repetições de corrida e caminhada. As primeiras semanas podem ser “correr 60 segundos, caminhar 90 segundos, oito vezes”. As semanas seguintes alongam a corrida e encurtam a caminhada até a caminhada desaparecer.
+3. *Desaquecimento* com mais cinco minutos de caminhada calma, para deixar a frequência cardíaca estabilizar.
 
 Faça três sessões por semana, com um dia de descanso ou um dia leve entre cada uma. Nove sessões por semana não são nove vezes melhores — são o caminho mais curto para uma lesão.
 
