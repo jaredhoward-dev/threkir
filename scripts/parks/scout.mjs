@@ -74,8 +74,10 @@ async function main() {
 		}
 		const answer = await fetchOverpass(overpassQuery(around ? { around } : { boundary }), {
 			userAgent: USER_AGENT,
-			onFailover: ({ endpoint, cause, waitMs }) =>
-				console.warn(`Overpass ${endpoint}: ${cause}; next instance (this one rests ${Math.round(waitMs / 1000)} s)`),
+			onFailover: ({ endpoint, cause, next, waitMs }) =>
+				console.warn(
+					`Overpass ${endpoint}: ${cause}; trying ${next}${waitMs === null ? ' (the failed one is not asked again)' : ` (the failed one rests ${Math.round(waitMs / 1000)} s)`}`,
+				),
 		});
 		console.warn(`Overpass: answered by ${answer.endpoint}, OSM data as of ${answer.osmBase ?? 'unknown'}`);
 		body = answer.body;

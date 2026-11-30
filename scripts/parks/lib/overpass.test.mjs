@@ -62,6 +62,45 @@ test('a 429 from the first instance fails over to the second, which answers', as
 	assert.deepEqual(h.sleeps, [], 'the second instance is asked at once, not after the first one’s pause');
 });
 
+test('a 403 from the first instance fails over to the second, and the refusing one is not asked again', async () => {
+	const h = harness({
+		[A]: [new Response('forbidden', { status: 403 })],
+		[B]: [new Response('', { status: 504 }), json(ANSWER)],
+	});
+	/** @type {Array<{ endpoint: string, next: string, waitMs: number | null }>} */
+	const failovers = [];
+	const res = await fetchOverpass('q', { ...h.opts, endpoints: [A, B], onFailover: ({ endpoint, next, waitMs }) => failovers.push({ endpoint, next, waitMs }) });
+	assert.equal(res.endpoint, B);
+	assert.deepEqual(h.calls.map((c) => c.url), [A, B, B], 'pass 2 skips the instance that refused');
+	assert.deepEqual(failovers.map(({ endpoint, next }) => [endpoint, next]), [[A, B], [B, B]]);
+	assert.equal(failovers[0].waitMs, null, 'a refusing instance has no rest: it is not asked again');
+});
+
+test('when every instance refuses (403, 404), the error says so at once rather than after every pass', async () => {
+	const h = harness({ [A]: [new Response('', { status: 403 })], [B]: [new Response('', { status: 404 })] });
+	await assert.rejects(fetchOverpass('q', { ...h.opts, endpoints: [A, B] }), (err) => {
+		assert.ok(err instanceof Error);
+		assert.match(err.message, /every instance refused the request/);
+		assert.match(err.message, new RegExp(OVERPASS_URL_ENV));
+		assert.match(err.message, /a\.example.*HTTP 403/);
+		assert.match(err.message, /b\.example.*HTTP 404/);
+		return true;
+	});
+	assert.equal(h.calls.length, 2);
+});
+
+test('no failover is announced after the last attempt, and each one names the instance asked next', async () => {
+	const h = harness({ [A]: [connReset(), connReset()], [B]: [new Response('', { status: 502 }), new Response('', { status: 502 })] });
+	/** @type {string[][]} */
+	const failovers = [];
+	await assert.rejects(
+		fetchOverpass('q', { ...h.opts, endpoints: [A, B], maxPasses: 2, onFailover: ({ endpoint, next }) => failovers.push([endpoint, next]) }),
+		/every instance failed after 2 passes/,
+	);
+	assert.equal(h.calls.length, 4);
+	assert.deepEqual(failovers, [[A, B], [B, A], [A, B]], 'three announcements for four failures: none after the last');
+});
+
 test('a connection reset fails over too, and the query is POSTed with the User-Agent', async () => {
 	const h = harness({ [A]: [connReset()], [B]: [json(ANSWER)] });
 	/** @type {string[]} */
