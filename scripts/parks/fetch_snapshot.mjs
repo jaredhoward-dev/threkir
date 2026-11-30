@@ -82,8 +82,10 @@ function getJson(url, init = {}) {
 async function overpass(query) {
 	const { body, endpoint, osmBase } = await fetchOverpass(query, {
 		userAgent: USER_AGENT,
-		onFailover: ({ endpoint: failed, cause, waitMs }) =>
-			console.warn(`Overpass ${failed}: ${cause}; next instance (this one rests ${Math.round(waitMs / 1000)} s)`),
+		onFailover: ({ endpoint: failed, cause, next, waitMs }) =>
+			console.warn(
+				`Overpass ${failed}: ${cause}; trying ${next}${waitMs === null ? ' (the failed one is not asked again)' : ` (the failed one rests ${Math.round(waitMs / 1000)} s)`}`,
+			),
 	});
 	return { body, provenance: { overpass_endpoint: endpoint, osm_base: osmBase } };
 }

@@ -36,8 +36,10 @@
 // is not JSON (an instance's HTML error page), and a JSON body whose
 // `remark` reports a runtime error (Overpass answers 200 with whatever it had
 // gathered when a query times out or runs out of memory, so that body is
-// partial data, not an answer). Not failed over: any other 4xx (a bad query
-// fails the same everywhere). An instance that answered 429 or sent
+// partial data, not an answer). Any other 4xx (401, 403, 404: the instance
+// refused this client, or moved) fails over too, and that instance is not
+// asked again this run. Only a 400 is thrown at once: it is a bad query, which
+// every instance refuses alike. An instance that answered 429 or sent
 // `Retry-After` is not asked again before that wait is over, at least the 30
 // s the Overpass usage policy asks for after a 429; meanwhile the next
 // instance is tried.
@@ -96,7 +98,7 @@ export function overpassEndpoints(env = process.env) {
  *   random?: () => number,
  *   maxPasses?: number,
  *   timeoutMs?: number,
- *   onFailover?: (info: { endpoint: string, cause: string, waitMs: number }) => void,
+ *   onFailover?: (info: { endpoint: string, cause: string, next: string, waitMs: number | null }) => void,
  * }} opts
  * @returns {Promise<{ body: any, endpoint: string, osmBase: string | null }>}
  */
@@ -116,10 +118,21 @@ export async function fetchOverpass(query, opts) {
 	const body = new URLSearchParams({ data: query }).toString();
 	/** Per instance: the earliest time it may be asked again. */
 	const notBefore = new Map(endpoints.map((e) => [e, 0]));
-	/** @type {string[]} */
-	const causes = [];
+	/** Instances that refused this client (a 4xx other than 400, 408 or 429): skipped for the rest of the run. */
+	const refused = new Set();
+	/** Per instance: its latest failure, for the final error. */
+	const causes = new Map();
+	/** The instance asked after (`pass`, `index`), or null when none is left. @param {number} pass @param {number} index */
+	const nextAfter = (pass, index) => {
+		for (let p = pass, i = index + 1; p <= maxPasses; p++, i = 0) {
+			for (; i < endpoints.length; i++) if (!refused.has(endpoints[i])) return endpoints[i];
+		}
+		return null;
+	};
 	for (let pass = 1; pass <= maxPasses; pass++) {
-		for (const endpoint of endpoints) {
+		for (let index = 0; index < endpoints.length; index++) {
+			const endpoint = endpoints[index];
+			if (refused.has(endpoint)) continue;
 			const waitFor = (notBefore.get(endpoint) ?? 0) - now();
 			if (waitFor > 0) await sleep(waitFor);
 			/** @type {string} */
@@ -142,7 +155,10 @@ export async function fetchOverpass(query, opts) {
 					cause = parsed.cause;
 				} else {
 					cause = `HTTP ${res.status}`;
-					if (!retryableStatus(res.status)) throw new FatalOverpassError(`Overpass ${endpoint} -> ${cause}`);
+					if (res.status === 400) {
+						throw new FatalOverpassError(`Overpass ${endpoint} -> ${cause}, a malformed query: ${(await res.text()).trim().slice(0, 200)}`);
+					}
+					if (!retryableStatus(res.status)) refused.add(endpoint);
 					retryAfter = res.headers.get('retry-after');
 					rateLimited = res.status === 429;
 				}
@@ -150,15 +166,24 @@ export async function fetchOverpass(query, opts) {
 				if (err instanceof FatalOverpassError) throw err;
 				cause = err instanceof Error && err.name === 'TimeoutError' ? `no answer within ${timeoutMs / 1000} s` : describe(err);
 			}
-			causes.push(`${endpoint}: ${cause}`);
-			let waitMs = backoffMs(pass, { retryAfter, random, now: now() });
-			if (rateLimited) waitMs = Math.max(waitMs, RATE_LIMIT_PAUSE_MS);
-			notBefore.set(endpoint, now() + waitMs);
-			onFailover({ endpoint, cause, waitMs });
+			causes.set(endpoint, cause);
+			/** @type {number | null} */
+			let waitMs = null;
+			if (!refused.has(endpoint)) {
+				waitMs = backoffMs(pass, { retryAfter, random, now: now() });
+				if (rateLimited) waitMs = Math.max(waitMs, RATE_LIMIT_PAUSE_MS);
+				notBefore.set(endpoint, now() + waitMs);
+			}
+			const next = nextAfter(pass, index);
+			// After the last attempt there is no next instance to announce; the
+			// error below says what happened.
+			if (next === null) break;
+			onFailover({ endpoint, cause, next, waitMs });
 		}
 	}
+	const why = refused.size === endpoints.length ? 'every instance refused the request' : `every instance failed after ${maxPasses} passes`;
 	throw new Error(
-		`Overpass: every instance failed after ${maxPasses} passes (set ${OVERPASS_URL_ENV} to use another); last causes:\n  ${causes.slice(-endpoints.length).join('\n  ')}`,
+		`Overpass: ${why} (set ${OVERPASS_URL_ENV} to use another); last causes:\n  ${[...causes].map(([e, c]) => `${e}: ${c}`).join('\n  ')}`,
 	);
 }
 
