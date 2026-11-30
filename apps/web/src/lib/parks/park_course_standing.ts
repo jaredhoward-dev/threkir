@@ -88,3 +88,18 @@ export function parkCourseStandingNotes(
 	}
 	return out;
 }
+
+/** A park course times read, tagged with the run it was made for. */
+export interface RunParkCourseTimesRead {
+	runId: string;
+	times: RunParkCourseTime[];
+}
+
+/**
+ * The times run detail may explain for `runId`: the last read only when it was
+ * made for that run, else none. Run A's off-board notes must never print on
+ * run B, whether B replaced A in place or A's read landed late.
+ */
+export function parkCourseTimesFor(read: RunParkCourseTimesRead | null, runId: string | null): RunParkCourseTime[] {
+	return read && runId && read.runId === runId ? read.times : [];
+}

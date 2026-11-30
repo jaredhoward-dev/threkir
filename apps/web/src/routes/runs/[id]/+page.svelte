@@ -87,8 +87,12 @@
 	import { toRunGpx, downloadFile } from '#lib/routes/gpx.ts';
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
-	import { pickShareCourse, shareCoursePlaces, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
-	import { parkCourseStandingNotes } from '#lib/parks/park_course_standing.ts';
+	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
+	import {
+		parkCourseStandingNotes,
+		parkCourseTimesFor,
+		type RunParkCourseTimesRead,
+	} from '#lib/parks/park_course_standing.ts';
 	import type { AchievementTier, ParkCourseAttempt } from '#lib/types.ts';
 	import { lineLat, lineLng, trackLine } from '#lib/runs/track_line.ts';
 	import { computeElevationGain } from '#lib/routes/route_simplify.ts';
@@ -1018,9 +1022,14 @@
 	/// detail, so a failed read leaves them out and logs, and nothing else.
 	/// Owner-only, like the chips beside them (RLS answers no one else).
 	let parkCourseAttempts = $state<ParkCourseAttempt[]>([]);
+	const parkCourseAttemptsRunId = $derived(run && auth.user?.id === run.user_id ? run.id : null);
 	/// The run's own park course times, as the chips last read them, and why
 	/// any of them is off the board (issue #1455). Owner-only, as the chips are.
-	let parkCourseTimes = $state<RunParkCourseTime[]>([]);
+	/// Tagged with the run each read was made for and derived against the run
+	/// on screen, so it falls back to [] the moment the run id changes: run A's
+	/// off-board notes never show on run B, even if A's read lands late.
+	let parkCourseTimesRead = $state<RunParkCourseTimesRead | null>(null);
+	const parkCourseTimes = $derived(parkCourseTimesFor(parkCourseTimesRead, run?.id ?? null));
 	const parkCourseStanding = $derived(
 		run && parkCourseAttemptsRunId
 			? parkCourseStandingNotes(
@@ -1031,7 +1040,6 @@
 				)
 			: [],
 	);
-	const parkCourseAttemptsRunId = $derived(run && auth.user?.id === run.user_id ? run.id : null);
 	let parkCourseAttemptsSeq = 0;
 	async function loadParkCourseAttempts(runId: string) {
 		const seq = ++parkCourseAttemptsSeq;
@@ -2480,7 +2488,7 @@
 			runId={run.id}
 			runOwnerId={run.user_id}
 			refresh={parkCourseRefresh}
-			ontimes={(t) => (parkCourseTimes = t)}
+			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 		/>
 		<RunParkCourseAttempts attempts={parkCourseAttempts} notes={parkCourseStanding} />
 

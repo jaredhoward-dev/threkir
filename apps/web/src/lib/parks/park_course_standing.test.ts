@@ -4,7 +4,7 @@ import { en } from '../i18n/locales/en.ts';
 import { interpolate } from '../i18n/interpolate.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import type { RunParkCourseTime } from './park_courses.ts';
-import { parkCourseStandingNotes, runBoardBlock } from './park_course_standing.ts';
+import { parkCourseStandingNotes, parkCourseTimesFor, runBoardBlock } from './park_course_standing.ts';
 
 const t = (key: MessageKey, params?: Record<string, string | number>) => interpolate(en[key], params, 'en');
 const opts = { activityLabel: 'Ride', formatTime: (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` };
@@ -110,4 +110,12 @@ test('each provenance reason has its own sentence', () => {
 test('a run with no course time, or only counted ones, gets no run-level note', () => {
 	assert.deepEqual(parkCourseStandingNotes([], { import_provenance: 'manual' }, opts, t), []);
 	assert.deepEqual(parkCourseStandingNotes([time()], { import_provenance: 'manual' }, opts, t), []);
+});
+
+test("parkCourseTimesFor: run A's read never explains run B", () => {
+	const read = { runId: 'run-a', times: [time({ state: 'excluded', state_reason: 'Recorded as a ride.' })] };
+	assert.equal(parkCourseTimesFor(read, 'run-a').length, 1);
+	assert.deepEqual(parkCourseTimesFor(read, 'run-b'), []);
+	assert.deepEqual(parkCourseTimesFor(read, null), []);
+	assert.deepEqual(parkCourseTimesFor(null, 'run-a'), []);
 });
