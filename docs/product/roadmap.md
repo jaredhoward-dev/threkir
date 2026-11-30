@@ -325,7 +325,7 @@ Group conversations (#1365) are built on web and mobile through slice 3 (decisio
 
 ### Park courses (#1313)
 
-Partial. **Shipped (2026-11-08, decisions § 2383):** the `parks` / `park_courses` schema, the checkpoint rule in the catalogue matcher, the fastest board by season (`p_season`, calendar year in the park's timezone) and the most-completions board, web `/parks` pages and the mobile park screens; then the indexable course page, the help guide, the Learn page and the export credit (§ 2394, § 2395). **Open:**
+Partial. **Shipped (2026-11-08, decisions § 2383):** the `parks` / `park_courses` schema, the checkpoint rule in the catalogue matcher, the fastest board by season (`p_season`, calendar year in the park's timezone) and the most-completions board, web `/parks` pages and the mobile park screens; then the indexable course page, the help guide, the Learn page and the export credit (§ 2394, § 2395). Dated seasonal closures (2026-11-30, § 2659): a park spec's dated closures load onto the courses they name, an hourly job derives the `seasonal` status and the reopening day on the park's own calendar, and the course page on web and phone reads "Seasonal closure. Reopens …" with the status note on its own line. **Open:**
 
 - [x] Server-side matching via a `segment_match` job + bounding-box candidates + backfill (Phase 1), so phone-only and imported runs reach a board (2026-11-08, decisions § 2392 / § 2393).
 - [ ] Remove the run-detail owner-on-view scorer and the owner-insert policy on `global_segment_efforts` once the server job has run in production (closes the checkpoint bypass § 2383 names).
