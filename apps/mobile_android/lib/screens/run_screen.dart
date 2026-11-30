@@ -1556,6 +1556,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _onCourseCheckpoint(event);
       return;
     }
+    if (event.kind == LiveCourseEventKind.missedCheckpoint) {
+      _onMissedCheckpoint(event);
+      return;
+    }
     final finished = event.kind == LiveCourseEventKind.finished;
     final name = _liveCourseName;
     final message = finished
@@ -1629,6 +1633,44 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _announceA11yState(message);
     } catch (e) {
       debugPrint('course checkpoint announce failed: $e');
+    }
+  }
+
+  /// The runner got past a checkpoint without passing it, or entered the
+  /// finish box without it (#1438): the board will not time the run unless
+  /// they go back. Warned with a buzz, the course card for 8 s, a
+  /// screen-reader announcement and, under the park course voice toggle,
+  /// spoken. Each effect is its own L4 step.
+  void _onMissedCheckpoint(LiveCourseEvent event) {
+    final number = event.checkpoint;
+    if (number == null) return;
+    final message = _l10n.runCourseMissedCheckpoint(number);
+    try {
+      _runHaptic(RunHapticPattern.paceSpeedUp);
+    } catch (e) {
+      debugPrint('missed checkpoint haptic failed: $e');
+    }
+    try {
+      if (_courseVoiceOn) {
+        _ttsCue('courseMissedCheckpointCue',
+            () => widget.audioCues.announceGuidedCue(message));
+      }
+    } catch (e) {
+      debugPrint('missed checkpoint cue failed: $e');
+    }
+    try {
+      _courseCue.value = message;
+      _courseCueTimer?.cancel();
+      _courseCueTimer = Timer(const Duration(seconds: 8), () {
+        if (mounted) _courseCue.value = null;
+      });
+    } catch (e) {
+      debugPrint('missed checkpoint card failed: $e');
+    }
+    try {
+      _announceA11yState(message);
+    } catch (e) {
+      debugPrint('missed checkpoint announce failed: $e');
     }
   }
 

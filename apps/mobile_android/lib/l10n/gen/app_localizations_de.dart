@@ -24811,11 +24811,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“';
+      'Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“ Wenn du an einem Kontrollpunkt vorbeiläufst, ohne ihn zu passieren, warnt es dich, dass der Lauf nicht zählt, außer du läufst zurück.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
     return 'Kontrollpunkt $number von $count';
+  }
+
+  @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Kontrollpunkt $number verpasst. Lauf zurück, sonst zählt dieser Lauf nicht.';
   }
 
   @override

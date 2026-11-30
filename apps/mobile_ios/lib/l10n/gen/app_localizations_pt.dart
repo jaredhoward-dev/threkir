@@ -24835,11 +24835,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.»';
+      'Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.» Se passar um ponto de controlo sem o atravessar, avisa que a corrida não conta a menos que volte atrás.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
     return 'Ponto de controlo $number de $count';
+  }
+
+  @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Falhou o ponto de controlo $number. Volte atrás, ou esta corrida não conta.';
   }
 
   @override
@@ -49685,11 +49690,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Fala enquanto você corre um percurso do parque: quando seu tempo começa ao sair da caixa verde de largada, em cada ponto de controle, e seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: “Ponto de controle 2 de 6.”';
+      'Fala enquanto você corre um percurso do parque: quando seu tempo começa ao sair da caixa verde de largada, em cada ponto de controle, e seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: “Ponto de controle 2 de 6.” Se você passar de um ponto de controle sem cruzá-lo, avisa que a corrida não vai contar a menos que você volte.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
     return 'Ponto de controle $number de $count';
+  }
+
+  @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Você pulou o ponto de controle $number. Volte até ele, ou esta corrida não vai contar.';
   }
 
   @override

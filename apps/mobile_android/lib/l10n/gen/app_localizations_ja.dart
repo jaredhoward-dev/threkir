@@ -23128,11 +23128,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      '公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」';
+      '公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」チェックポイントを通らずに先へ進んだときは、戻らないと記録されないことを知らせます。';
 
   @override
   String runCourseCheckpoint(int number, int count) {
     return 'チェックポイント $number/$count';
+  }
+
+  @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'チェックポイント$numberを通過していません。戻らないとこのランは記録されません。';
   }
 
   @override
