@@ -754,16 +754,26 @@
 						{/if}
 					</div>
 					{#if course.status !== 'open' && statusKey}
-						<p class="status-line">
-							{#if seasonReopens}
+						{#if seasonReopens}
+							<!-- The reopening sentence ends in its own full stop, so the note
+							     goes on its own line, as on the phone. -->
+							<p class="status-line">
 								<span data-testid="park-course-season-reopens">{m('parks.seasonReopens', { date: seasonReopens })}</span>
-							{:else}
-								{m(statusKey)}
-							{/if}{#if course.status_note}: {course.status_note}{/if}
-							{#if statusCheckedLabel}
-								<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+								{#if statusCheckedLabel}
+									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+								{/if}
+							</p>
+							{#if course.status_note}
+								<p class="status-line" data-testid="park-course-status-note">{course.status_note}</p>
 							{/if}
-						</p>
+						{:else}
+							<p class="status-line">
+								{m(statusKey)}{#if course.status_note}: {course.status_note}{/if}
+								{#if statusCheckedLabel}
+									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+								{/if}
+							</p>
+						{/if}
 					{/if}
 					{#if course.segment.description}
 						<p class="description" data-testid="park-course-description">{course.segment.description}</p>

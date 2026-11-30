@@ -1454,13 +1454,20 @@ as at Lake Moomaw, whose course loads open until one is added). The build
 (`scripts/parks/lib/seasonal_closures.mjs`) refuses a malformed entry and
 copies a course's closures into its manifest entry, the payload checks them
 again, and the load stores them on `park_courses.seasonal_closures`. The
-database keeps the status true by its own clock: `private.sync_park_course_seasons`
-runs hourly (pg_cron `sync-park-course-seasons`) and at the end of every
-load, setting an open course inside a closure, on its park's calendar day,
-to `seasonal` with `season_reopens_on`, and a seasonal one outside them all
-back to `open`. A closed course is never touched, so a closure outranks a
-season. A seasonal course still times runs. The web course page and the
-phone course screen read "Seasonal closure. Reopens {date}." for it.
+database keeps the status true by its own clock, at season boundaries:
+`private.sync_park_course_seasons` runs hourly (pg_cron
+`sync-park-course-seasons`) and at the end of every load. On the park's
+calendar day it works out the first open day after the course's closures
+(closures that meet or overlap run on as one) and stores it in
+`season_reopens_on`. An open course entering its season becomes `seasonal`,
+a seasonal one leaving it becomes `open`, and nothing else moves the status:
+an admin's change between boundaries (a course opened early, or marked
+seasonal out of season) holds until the next one, and a closed course stays
+closed. Each change the sync makes is in the status history with no actor.
+The build refuses more than 20 closures on a course and yearly seasons that
+close it every day. A seasonal course still times runs. The web course page and the
+phone course screen read "Seasonal closure. Reopens {date}." for it, with
+any status note on its own line.
 
 **Reporting.** Every course page has "Report a problem with this course" with
 its notices, away from Run this course / See the route (web: under `ParkCourseNotices`; mobile: at the

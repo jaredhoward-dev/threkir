@@ -81,7 +81,7 @@ export const EXCLUDED_JOBS = [
 	},
 	{
 		name: 'sync-park-course-seasons',
-		reason: 'Sets a park course seasonal or open from its dated seasonal closures; deletes nothing.',
+		reason: 'Sets a park course seasonal or open at the boundaries of its dated seasonal closures and logs the change; deletes nothing.',
 	},
 	{
 		name: 'segment-effort-outlier-sweep',

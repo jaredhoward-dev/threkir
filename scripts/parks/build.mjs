@@ -86,6 +86,15 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	const snapshot = JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8'));
 	/** @type {Map<string, string>} */
 	const outputs = new Map();
+	const closures = seasonalClosuresByCourse(
+		spec.trail_review,
+		[...(spec.courses ?? []), ...(spec.race_courses ?? [])].map((/** @type {{ slug: string }} */ c) => c.slug),
+	);
+	/** @param {string} slug */
+	const closuresOf = (slug) => {
+		const own = closures.get(slug) ?? [];
+		return own.length > 0 ? { seasonal_closures: own } : {};
+	};
 	const courses = [];
 	/** @type {Array<{ slug: string, failures: import('./lib/golive_gate.mjs').GateFailure[] }>} */
 	const gated = [];
@@ -194,6 +203,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			surface: course.surface,
 			difficulty: course.difficulty,
 			...sharedUseOrThrow(course),
+			...closuresOf(course.slug),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(sequence, ways),
 			geometry_source: 'osm',
@@ -228,7 +238,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		if (race.course_shape !== 'loop') {
 			const built = buildLinearRace(spec, snapshot, race, ways, targetM, warn);
 			outputs.set(path.join(dir, `${race.slug}.geojson`), built.geojson);
-			raceCourses.push(built.entry);
+			raceCourses.push({ ...built.entry, ...closuresOf(race.slug) });
 			gated.push({ slug: race.slug, failures: built.entry.gate_failures });
 			continue;
 		}
@@ -326,6 +336,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			start_finish: startFinish,
 			surface: race.surface,
 			...sharedUseOrThrow(race),
+			...closuresOf(race.slug),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(sequence, ways),
 			geometry_source: 'osm',
@@ -342,11 +353,6 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	}
 
 	const parkFailures = gateParkJoins(joins);
-	const closures = seasonalClosuresByCourse(spec.trail_review, [...courses, ...raceCourses].map((c) => c.slug));
-	for (const entry of [...courses, ...raceCourses]) {
-		const own = closures.get(entry.slug) ?? [];
-		if (own.length > 0) entry.seasonal_closures = own;
-	}
 	const manifest = {
 		park: spec.park,
 		release: releaseFromGate(parkFailures, gated),

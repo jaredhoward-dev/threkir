@@ -22,6 +22,8 @@
 const YEARLY = /^(\d{2})-(\d{2})$/;
 const ONE_OFF = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** The most closures one course may carry: the database's CHECK holds the same cap. */
+export const MAX_CLOSURES = 20;
 
 /**
  * @typedef {{ closed_from: string | null, reopens_on: string }} CourseClosure
@@ -121,5 +123,31 @@ export function seasonalClosuresByCourse(review, courseSlugs) {
 		}
 		for (const s of slugs) /** @type {CourseClosure[]} */ (out.get(s)).push(closure);
 	});
+	for (const [slug, own] of out) {
+		check(own.length <= MAX_CLOSURES, `${slug}: ${own.length} seasonal closures, over the ${MAX_CLOSURES} the database allows`);
+		check(!closedAllYear(own), `${slug}: its yearly seasonal closures cover every day of the year; that is a closed course, not a season`);
+	}
 	return out;
+}
+
+/**
+ * Whether a course's yearly seasons, together, leave no day of a common year
+ * open (the database would find no first open day).
+ *
+ * @param {CourseClosure[]} closures
+ */
+export function closedAllYear(closures) {
+	const yearly = closures.filter((c) => closureDateForm(c.reopens_on) === 'yearly');
+	if (yearly.length === 0) return false;
+	for (let month = 1; month <= 12; month++) {
+		for (let day = 1; day <= DAYS_IN_MONTH[month - 1]; day++) {
+			const md = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+			const inside = yearly.some(({ closed_from, reopens_on }) => {
+				const from = /** @type {string} */ (closed_from);
+				return from < reopens_on ? md >= from && md < reopens_on : md >= from || md < reopens_on;
+			});
+			if (!inside) return false;
+		}
+	}
+	return true;
 }

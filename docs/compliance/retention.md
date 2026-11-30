@@ -127,8 +127,8 @@ and updates flags, and deletes nothing), `close-park-courses-failing-runs`
 (which closes a park course whose recent runs fail the same way and files a
 report for an admin — it updates the course and inserts a log row, a report
 and notices, and deletes nothing), `sync-park-course-seasons` (which sets a
-park course seasonal or open from its dated seasonal closures — it updates
-the course, and deletes nothing) and `segment-effort-outlier-sweep` (which
+park course seasonal or open at the boundaries of its dated seasonal
+closures — it updates the course and inserts a log row, and deletes nothing) and `segment-effort-outlier-sweep` (which
 runs the automatic outlier check on queued park course times and files a
 report for an admin — it deletes only the queue rows it has processed, never
 a time or a report). (`refresh-mv-weekly-mileage` is gone

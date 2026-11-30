@@ -575,5 +575,6 @@ test('a course carries its seasonal closures to the load, checked again (decisio
 	assert.throws(
 		() => cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: [{ closed_from: '2026-11-01', reopens_on: '05-15' }] }] }), squareOnly),
 		/seasonal_closures\[0\]: a yearly season/,
-	);
+	);	const many = Array.from({ length: 21 }, () => season);
+	assert.throws(() => cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: many }] }), squareOnly), /21 seasonal closures, over the 20/);
 });
