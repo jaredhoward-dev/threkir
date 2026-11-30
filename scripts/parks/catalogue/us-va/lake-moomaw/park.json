@@ -46,10 +46,6 @@
    ],
    "loop_via": [
     11899388031,
-    11899388032,
-    11899388034,
-    11899388033,
-    11899388031,
     11899370438,
     11899415178,
     11899415179,
@@ -66,12 +62,36 @@
     11899388029,
     11899388031
    ],
-   "start_note": "Start and finish where the Fee Booth Spur Trail meets the Bolar Loop Trail. One lap: out and back on the Fee Booth Spur, then round the Bolar Loop and Sugar Hollow trails above Lake Moomaw's north shore. Wooded, native-surface mountain trail, shared with bikes. Summer season only.",
+   "start_note": "Start and finish on the Fee Booth Spur Trail, about 240 m below its junction with the Bolar Loop Trail. One lap: up the spur to the Bolar Loop junction and back down, round the Sugar Hollow and Bolar Loop trails above Lake Moomaw's north shore, then down the spur to the finish. Wooded, native-surface mountain trail with about 150 m of climb, shared with bikes. Summer season only.",
    "route_guide": {
-    "getting_there": "Bolar Mountain Recreation Area is off Route 600 at the north end of Lake Moomaw and opens in the summer season only. Park in the recreation area and walk up the Fee Booth Spur Trail from the entrance to its junction with the Bolar Loop Trail, where the start line is.",
+    "getting_there": "Bolar Mountain Recreation Area, at the north end of Lake Moomaw, opens in the summer season only. Park in the beach-area car parks (about 700 m from the start) and walk to the Fee Booth Spur Trail, which leaves Moomaw Road; the start line is on the spur about 790 m up from the road.",
     "ground_checked_at": null
    },
-   "checkpoints_per_lap": 3
+   "checkpoints_per_lap": 3,
+   "lead_in_via": [
+    206591416,
+    11899370456,
+    11899370455,
+    11899370454,
+    11899370453,
+    11899370452,
+    11899370451,
+    11899370450,
+    11899370449,
+    11899370448,
+    11899370447,
+    11899370446,
+    11899370445,
+    11899415178,
+    11899370444,
+    11899370443,
+    11899370442,
+    11899370441,
+    11899370440,
+    11899370439,
+    11899370438,
+    11899388031
+   ]
   }
  ]
 }
