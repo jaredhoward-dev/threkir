@@ -3,7 +3,8 @@
 
 Reads panels.json (the listing order, each panel's kind, ground, capture
 theme, crops, callout and claims, the target sizes and the Play experiment's
-variants), every captions/<locale>.json, and per target a capture directory
+variants), every captions/<locale>.json (but panels.json's deferred_locales),
+and per target a capture directory
 holding the PNGs, bounds.json (where each section sits in each capture) and
 numbers.json (the numbers the screens show). Builds one SVG per panel, target
 and locale, renders it with Inkscape, and writes
@@ -44,7 +45,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from font_metrics import text_width  # noqa: E402
+from font_metrics import missing_glyphs, text_width  # noqa: E402
 from store_numbers import DataError, Numbers, resolve_caption  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -882,7 +883,24 @@ def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels:
             resolved[panel["id"]] = resolve_caption(panel["id"], caption, panel.get("numbers", []), values)
         except DataError as e:
             problems.append(str(e))
+            continue
+        out = resolved[panel["id"]]
+        for t in out["headline"] + [out.get("kicker"), out.get("subline")]:
+            missing = missing_glyphs(t or "")
+            if missing:
+                problems.append(f"{panel['id']}: Manrope has no glyph for {''.join(missing)!r} in {t!r}")
     return resolved, values, problems
+
+
+def default_locales(config: dict) -> list[str]:
+    """Every captions/<locale>.json except the deferred ones, which are kept
+    and linted (test_render_panels.py) but not rendered until the font can
+    draw them. A deferred locale passed with --locale still runs, and fails on
+    the glyph check."""
+    deferred = config.get("deferred_locales", {})
+    for locale, reason in sorted(deferred.items()):
+        print(f"note: not rendering {locale}: {reason}", file=sys.stderr)
+    return sorted(p.stem for p in (HERE / "captions").glob("*.json") if p.stem not in deferred)
 
 
 def inkscape(svg: Path, png: Path, size: dict):
@@ -931,7 +949,8 @@ def main(argv=None) -> int:
     ap.add_argument("--captures", action="append", default=[], metavar="TARGET=DIR",
                     help="a target's capture directory (PNGs, bounds.json, numbers.json)")
     ap.add_argument("--out", required=True, type=Path, help="directory to write panels into")
-    ap.add_argument("--locale", action="append", help="only these locales (default: every captions/*.json)")
+    ap.add_argument("--locale", action="append",
+                    help="only these locales (default: every captions/*.json but panels.json's deferred_locales)")
     ap.add_argument("--target", action="append", help="only these targets (default: all)")
     ap.add_argument("--appstore-from-android", action="store_true",
                     help="transition only: render appstore-6.9 from the play-phone captures, with a warning")
@@ -940,7 +959,7 @@ def main(argv=None) -> int:
 
     config = load_config()
     targets = args.target or list(config["targets"])
-    locales = args.locale or sorted(p.stem for p in (HERE / "captions").glob("*.json"))
+    locales = args.locale or default_locales(config)
     try:
         unknown = [t for t in targets if t not in config["targets"]]
         if unknown:

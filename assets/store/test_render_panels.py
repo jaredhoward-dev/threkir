@@ -145,13 +145,52 @@ class CaptionTest(unittest.TestCase):
                      "A coach that reads your plan"):
             self.assertEqual(store_rule_problems(good), [], good)
 
+    def test_translated_store_rules(self):
+        for bad in ("Kostenlos laufen", "Le meilleur plan", "Mi km más lento", "Ritmo real", "無料で走る",
+                    "Jetzt laden"):
+            self.assertTrue(store_rule_problems(bad), bad)
+        for good in ("Nichts gesperrt.", "Rien de verrouillé.", "Tu km más lento", "ロックなし。"):
+            self.assertEqual(store_rule_problems(good), [], good)
+
     def test_every_shipped_caption_resolves(self):
         config = rp.load_config()
+        deferred = config.get("deferred_locales", {})
         for locale_file in (HERE / "captions").glob("*.json"):
             captions = json.loads(locale_file.read_text())
             for target, _, panels in rp.panel_sets(config, list(config["targets"])):
                 _, _, problems = rp.prepare(config, captions, Numbers(numbers_raw()), target, panels)
-                self.assertEqual(problems, [], locale_file.name)
+                if locale_file.stem in deferred:
+                    # Linted like any locale; only the font may stop it. When
+                    # the font can draw it, drop it from deferred_locales.
+                    self.assertTrue(problems, f"{locale_file.stem} renders now; drop it from deferred_locales")
+                    self.assertTrue(all("no glyph" in p for p in problems), problems)
+                else:
+                    self.assertEqual(problems, [], locale_file.name)
+
+    def test_every_rendered_locale_fits_every_target(self):
+        config = rp.load_config()
+        locales = [p.stem for p in (HERE / "captions").glob("*.json")
+                   if p.stem not in config.get("deferred_locales", {})]
+        self.assertIn("de", locales)
+        with CaptureDir() as d:
+            captures, n = rp.load_capture_dir(d)
+            for locale in locales:
+                captions = json.loads((HERE / "captions" / f"{locale}.json").read_text())
+                for tgt, name, panels in rp.panel_sets(config, list(config["targets"])):
+                    resolved, values, problems = rp.prepare(config, captions, n, tgt, panels)
+                    self.assertEqual(problems, [], locale)
+                    for panel in panels:
+                        with self.subTest(locale=locale, target=name, panel=panel["id"]):
+                            rp.compose(panel, tgt, config["targets"][tgt], resolved[panel["id"]], captures, n, values)
+
+    def test_a_character_the_font_cannot_draw_fails(self):
+        config = rp.load_config()
+        panel = {"id": "x", "numbers": [], "claims": []}
+        _, _, problems = rp.prepare({"claims": []}, {"x": {"headline": ["遅くなかった。"]}},
+                                    Numbers(numbers_raw()), "play-phone", [panel])
+        self.assertTrue(any("no glyph" in p for p in problems), problems)
+        self.assertIn("ja", config["deferred_locales"])
+        self.assertNotIn("ja", rp.default_locales(config))
 
 
 class LayoutTest(unittest.TestCase):

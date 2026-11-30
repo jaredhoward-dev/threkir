@@ -1,0 +1,64 @@
+{
+  "opener": {
+    "headline": [
+      "Courir.",
+      "S'entraîner.",
+      "Ensemble."
+    ]
+  },
+  "slowest-km": {
+    "kicker": "Ton km le plus lent",
+    "headline": [
+      "{slowest.raw} dans la côte.",
+      "{slowest.gap} sur le plat."
+    ],
+    "accent": [
+      "{slowest.raw}"
+    ]
+  },
+  "slowest-km-alt": {
+    "headline": [
+      "Ton km le plus lent",
+      "n’était pas lent."
+    ]
+  },
+  "splits-zones": {
+    "headline": [
+      "Splits et zones.",
+      "Rien de verrouillé."
+    ]
+  },
+  "plan": {
+    "headline": [
+      "{plan.weeks} semaines",
+      "pour un semi",
+      "en {plan.goal_hm}."
+    ],
+    "accent": [
+      "{plan.goal_hm}"
+    ]
+  },
+  "pacing": {
+    "headline": [
+      "Coup de mou, ou",
+      "c’était la côte ?"
+    ]
+  },
+  "predictor": {
+    "headline": [
+      "Tes sorties",
+      "prédisent un semi",
+      "en {predictor.half_hm}."
+    ],
+    "accent": [
+      "{predictor.half_hm}"
+    ]
+  },
+  "coach": {
+    "headline": [
+      "Un coach qui lit",
+      "ton plan et",
+      "tes sorties."
+    ]
+  }
+}

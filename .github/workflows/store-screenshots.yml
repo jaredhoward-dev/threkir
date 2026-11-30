@@ -427,7 +427,13 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends inkscape
           inkscape --version
+      - name: Check the store listing text
+        # Every listing/<locale>.json field against the App Store Connect and
+        # Play Console limits; the same check runs inside the tests below,
+        # but this step prints each field's length beside its limit.
+        run: python3 assets/store/check_listing.py
       - name: Run the renderer tests
+        if: ${{ !cancelled() }}
         run: python3 -m unittest discover -s assets/store -p 'test_*.py' -v
 
   compose:

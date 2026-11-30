@@ -1,0 +1,33 @@
+{
+  "store_locales": {
+    "app_store": "fr-FR",
+    "play": "fr-FR"
+  },
+  "app_store": {
+    "name": "Threkir : plans et coach",
+    "subtitle": "Splits, zones, allure en côte",
+    "keywords": "course,course à pied,running,plan d'entraînement,marathon,semi,allure,splits,gps,cardio,10k",
+    "promotional_text": "Préparez votre prochaine course avec un plan construit pour votre objectif, puis voyez où est passée votre allure : splits, allure ajustée à la pente et zones cardio.",
+    "description": [
+      "Threkir est une app de course à pied pour préparer une course et comprendre chaque sortie que vous enregistrez.",
+      "Enregistrez vos sorties au GPS et suivez le parcours sur la carte. Chaque sortie a un split par kilomètre, une allure ajustée à la pente qui montre ce que les côtes vous ont coûté, et le temps passé dans chaque zone de fréquence cardiaque.",
+      "Choisissez une course objectif et un temps visé : Threkir construit un plan pour y arriver, avec l'allure de chaque séance calculée d'après votre forme. Le prédicteur de temps lit vos dernières sorties et estime votre temps sur 5 km, 10 km, semi-marathon et marathon.",
+      "Interrogez le coach sur votre plan et vos sorties : il lit les deux avant de répondre.",
+      "Rejoignez des clubs, trouvez leurs événements et échangez dans les messages de groupe. Notez vos séances de musculation, de yoga ou de pilates à côté de vos sorties.",
+      "Chaque écran est ouvert à tous les coureurs. Un abonnement Pro facultatif relève la limite quotidienne de messages du coach."
+    ]
+  },
+  "play": {
+    "title": "Threkir : plans et coach",
+    "short_description": "Plans d'entraînement, splits, allure ajustée à la pente, zones cardio et coach.",
+    "full_description": [
+      "Threkir est une app de course à pied pour préparer une course et comprendre chaque sortie que vous enregistrez.",
+      "Enregistrez vos sorties au GPS et suivez le parcours sur la carte. Chaque sortie a un split par kilomètre, une allure ajustée à la pente qui montre ce que les côtes vous ont coûté, et le temps passé dans chaque zone de fréquence cardiaque.",
+      "Choisissez une course objectif et un temps visé : Threkir construit un plan pour y arriver, avec l'allure de chaque séance calculée d'après votre forme. Le prédicteur de temps lit vos dernières sorties et estime votre temps sur 5 km, 10 km, semi-marathon et marathon.",
+      "Interrogez le coach sur votre plan et vos sorties : il lit les deux avant de répondre.",
+      "Rejoignez des clubs, trouvez leurs événements et échangez dans les messages de groupe. Notez vos séances de musculation, de yoga ou de pilates à côté de vos sorties.",
+      "Importez via Health Connect les sorties enregistrées ailleurs.",
+      "Chaque écran est ouvert à tous les coureurs. Un abonnement Pro facultatif relève la limite quotidienne de messages du coach."
+    ]
+  }
+}

@@ -194,7 +194,19 @@ STORE_BANNED = [
     r"miles?", r"mi", r"feet", r"ft",
     # A model estimate is never "real" or "true" pace.
     r"real", r"true", r"live", r"instant",
+    # The same promo words in the six other shipped locales (de, fr, es, ja,
+    # pt-PT, pt-BR), so a translated caption is held to the English rules.
+    # The English words above apply to every locale too, so a Spanish line
+    # must not say "mi" (my) nor a Portuguese one "real".
+    r"kostenlos", r"gratis", r"gratuite?s?", r"gratuitos?", r"grátis",
+    r"beste[nrs]?", r"meilleure?s?", r"mejor(?:es)?", r"melhor(?:es)?",
+    r"neue?[nrs]?", r"nouveaux?", r"nouvelles?", r"nuevos?", r"nuevas?", r"novos?", r"novas?",
+    r"jetzt", r"maintenant", r"ahora", r"agora",
+    r"herunterladen", r"télécharge[rz]?", r"descarga[r]?", r"baixe", r"baixar", r"descarregar",
+    r"angebot", r"promo", r"oferta",
 ]
+# Japanese has no spaces between words, so these match anywhere in a line.
+STORE_BANNED_CJK = ["無料", "最高", "ナンバーワン", "1位", "新登場", "今すぐ", "ダウンロード", "セール"]
 CURRENCY = re.compile(r"[$€£¥₹]|\b(?:usd|eur|gbp|price)\b", re.I)
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿]")
 
@@ -203,6 +215,9 @@ def store_rule_problems(text: str) -> list[str]:
     found = []
     for word in STORE_BANNED:
         if re.search(rf"(?<![\w#]){word}(?!\w)", text, re.I):
+            found.append(f"uses {word!r}")
+    for word in STORE_BANNED_CJK:
+        if word in text:
             found.append(f"uses {word!r}")
     if CURRENCY.search(text):
         found.append("names a price or currency")
