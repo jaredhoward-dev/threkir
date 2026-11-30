@@ -14,7 +14,8 @@
   "source_urls": [
    "https://www.fs.usda.gov/r08/gwj/recreation/bolar-mountain-recreation-area",
    "https://www.recreation.gov/camping/campgrounds/234557",
-   "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0"
+   "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0",
+   "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_RecreationOpportunities_01/MapServer/0"
   ],
   "designated": [
    19815629,
@@ -25,11 +26,13 @@
   "fords": [],
   "seasonal_closures": [
    {
-    "trails": "The whole Bolar Mountain Recreation Area, so the whole course",
-    "closure": "Open in the summer season only: the Forest Service page lists the site closed outside the season, and Recreation.gov gave a tentative 2026 opening of May 15 for its campgrounds and beach, subject to the wastewater-plant replacement; day-use hours when open are 7 a.m. to 9 p.m. Issue #1434 records 2026 road construction at the site (checked 2026-11-30). The NFS Trails layer gives the trails themselves no seasonal closure. No season dates are given yet: the Forest Service page states none (checked 2026-11-30), so this entry stays prose only and the course loads open all year until a dated season (courses, closed_from, reopens_on; decisions § 2659) is added from a source.",
+    "trails": "The recreation area's campgrounds, beach and day-use area; no source closes the trails or the course",
+    "closure": "The Forest Service runs Bolar Mountain's campgrounds, beach and day-use area for a summer season: its recreation-area record says day-use hours are 7 a.m. to 9 p.m. \"when open for the season\" and listed the area closed on 2026-11-30, but gives no opening or closing date, and the Recreation.gov facility record (read through its public API) states no season either; neighbouring Forest Service sites on the lake run Memorial Day weekend to Labor Day weekend (Bolar Flat Marina, Coles Point), dates that move every year, while the Bolar Flat boat launch and the Greenwood Point campground, which has no road access and is reached on foot or by boat, stay open all year. No source read says the trails close or that the entrance road is gated out of season: the NFS Trails layer manages every Bolar Mountain trail for hikers 01/01-12/31 with no closure. The fs.usda.gov pages and alerts refused automated reads (HTTP 403, 2026-11-30). Issue #1434 records 2026 road construction at the site. So this entry stays prose only (decisions § 2659) and the course loads open all year; a dated season is added only when a source dates one that closes the trails or their access (all checked 2026-11-30).",
     "source_urls": [
-     "https://www.fs.usda.gov/r08/gwj/recreation/bolar-mountain-recreation-area",
-     "https://www.recreation.gov/camping/campgrounds/234557"
+     "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_RecreationOpportunities_01/MapServer/0",
+     "https://www.recreation.gov/api/camps/campgrounds/234557",
+     "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0",
+     "https://www.fs.usda.gov/r08/gwj/recreation/bolar-mountain-recreation-area"
     ]
    }
   ],
@@ -71,9 +74,9 @@
     11899388029,
     11899388031
    ],
-   "start_note": "Start and finish on the Fee Booth Spur Trail, about 240 m below its junction with the Bolar Loop Trail. One lap: up the spur to the Bolar Loop junction and back down, round the Sugar Hollow and Bolar Loop trails above Lake Moomaw's north shore, then down the spur to the finish. Wooded, native-surface mountain trail with about 150 m of climb, shared with bikes. Summer season only.",
+   "start_note": "Start and finish on the Fee Booth Spur Trail, about 240 m below its junction with the Bolar Loop Trail. One lap: up the spur to the Bolar Loop junction and back down, round the Sugar Hollow and Bolar Loop trails above Lake Moomaw's north shore, then down the spur to the finish. Wooded, native-surface mountain trail with about 150 m of climb, shared with bikes.",
    "route_guide": {
-    "getting_there": "Bolar Mountain Recreation Area, at the north end of Lake Moomaw, is open in the summer season only. The nearest mapped car parks, in the beach area, are 695-785 m from the start line in a straight line. The start line is on the Fee Booth Spur Trail, about 785 m up the trail from where it leaves Moomaw Road and 240 m below its junction with the Bolar Loop Trail.",
+    "getting_there": "Bolar Mountain Recreation Area, at the north end of Lake Moomaw, runs its campgrounds, beach and day-use area in summer only; the trails are managed for hikers all year, but no source says whether the entrance road is gated in winter. The nearest mapped car parks, in the beach area, are 695-785 m from the start line in a straight line. The start line is on the Fee Booth Spur Trail, about 785 m up the trail from where it leaves Moomaw Road and 240 m below its junction with the Bolar Loop Trail.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 3,
