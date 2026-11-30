@@ -1,0 +1,204 @@
+{
+  "park": {
+    "slug": "occoneechee",
+    "name": "Occoneechee State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/occoneechee",
+    "osm_boundary": "relation/14479903"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "occoneechee-half",
+      "name": "Occoneechee State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6916.1,
+      "lead_in_m": 379.7,
+      "start_line_from_lead_in_start_m": 205,
+      "start_finish": {
+        "lat": 36.617519,
+        "lng": -78.503726
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/1378152505,way/20359776,way/1378123392",
+      "source_checked_at": "2026-11-30",
+      "geojson": "occoneechee-half.geojson",
+      "elevation_m": 132,
+      "checkpoints": [
+        {
+          "lat": 36.610776,
+          "lng": -78.494639
+        },
+        {
+          "lat": 36.613122,
+          "lng": -78.500517
+        },
+        {
+          "lat": 36.612921,
+          "lng": -78.506183
+        },
+        {
+          "lat": 36.610045,
+          "lng": -78.491048
+        },
+        {
+          "lat": 36.615507,
+          "lng": -78.499714
+        },
+        {
+          "lat": 36.615314,
+          "lng": -78.503497
+        },
+        {
+          "lat": 36.613101,
+          "lng": -78.495514
+        },
+        {
+          "lat": 36.612841,
+          "lng": -78.496766
+        },
+        {
+          "lat": 36.6136,
+          "lng": -78.502106
+        }
+      ],
+      "waypoint_count": 896,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The nearest mapped car park is about 450 m north-west of the start line, about 200 m west of where the Panhandle Multi-use Trail begins. Walk east on the Panhandle Multi-use Trail; the start line is on it, about 380 m in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Panhandle Multi-use Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Panhandle Multi-use Trail Loop",
+            "at_m": 1785
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 7091,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 7091
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14007,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 20923
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
