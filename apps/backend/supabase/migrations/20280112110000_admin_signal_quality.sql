@@ -110,9 +110,10 @@ begin
         (2, 'gnss_used_median',      'weak_gnss'),
         (3, 'gnss_cn0_median_dbhz',  'weak_gnss'),
         (4, 'cadence_spm',           'walking_cadence_at_speed'),
-        (5, 'timing_mode_share',     'fabricated_shape'),
-        (6, 'timing_hop_speed_cv',   'fabricated_shape'),
-        (7, 'line_straight_share',   'over_smooth_line')
+        (5, 'cadence_speed_mps',     'walking_cadence_at_speed'),
+        (6, 'timing_mode_share',     'fabricated_shape'),
+        (7, 'timing_hop_speed_cv',   'fabricated_shape'),
+        (8, 'line_straight_share',   'over_smooth_line')
     ),
     measured as (
       select m.ord, r.flags,
@@ -120,9 +121,12 @@ begin
           when 'accuracy_p90_m'       then private.signal_quality_num(r.findings, '{accuracy,p90_m}')
           when 'gnss_used_median'     then private.signal_quality_num(r.findings, '{gnss,used_median}')
           when 'gnss_cn0_median_dbhz' then private.signal_quality_num(r.findings, '{gnss,cn0_median_dbhz}')
-          -- Only a run the cadence detector actually checked (fast enough, on foot).
+          -- Only a run the cadence detector checked (a cadence and a speed, not a
+          -- ride). The flag also needs the speed cut, so the speed is its own row.
           when 'cadence_spm'          then case when r.findings #> '{cadence,checked}' = 'true'::jsonb
                                                 then private.signal_quality_num(r.findings, '{cadence,spm}') end
+          when 'cadence_speed_mps'    then case when r.findings #> '{cadence,checked}' = 'true'::jsonb
+                                                then private.signal_quality_num(r.findings, '{cadence,speed_mps}') end
           when 'timing_mode_share'    then private.signal_quality_num(r.findings, '{timing,mode_share}')
           when 'timing_hop_speed_cv'  then private.signal_quality_num(r.findings, '{timing,hop_speed_cv}')
           when 'line_straight_share'  then private.signal_quality_num(r.findings, '{line,straight_share}')

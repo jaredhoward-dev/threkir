@@ -14,7 +14,7 @@
 -- (inside this rolled-back transaction) and the figures below are absolute.
 
 begin;
-select plan(18);
+select plan(19);
 
 delete from private.run_signal_quality;
 
@@ -119,7 +119,7 @@ set local "request.jwt.claims" = '{"sub":"5c000000-0000-0000-0000-0000000000a1",
 select is(
   (select array_agg(detector_version::text || ':' || metric) from public.admin_signal_quality_summary()),
   array['7:accuracy_p90_m', '7:gnss_used_median', '7:gnss_cn0_median_dbhz', '7:cadence_spm',
-        '7:timing_mode_share', '7:timing_hop_speed_cv', '7:line_straight_share'],
+        '7:cadence_speed_mps', '7:timing_mode_share', '7:timing_hop_speed_cv', '7:line_straight_share'],
   'one row per measured value, in detector order, for the newest version by default');
 select is(
   (select array[runs, measured, flagged, p10, p50, p90, p99]::numeric[]
@@ -131,6 +131,11 @@ select is(
      from public.admin_signal_quality_summary() where metric = 'cadence_spm'),
   array[3, 1, 0, 120]::numeric[],
   'cadence: only the run the detector checked is measured');
+select is(
+  (select array[measured, p50]::numeric[]
+     from public.admin_signal_quality_summary() where metric = 'cadence_speed_mps'),
+  array[1, 4.2]::numeric[],
+  'cadence: the checked run''s speed is read beside its cadence, for the speed cut');
 select is(
   (select array[measured, flagged, p50]::numeric[]
      from public.admin_signal_quality_summary() where metric = 'gnss_used_median'),
