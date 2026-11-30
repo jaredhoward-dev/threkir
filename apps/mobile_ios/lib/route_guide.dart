@@ -29,6 +29,21 @@ const List<String> kGuideSurfaces = [
 ];
 /// What a crossing crosses: `road` is a motor road crossed at grade, not the
 /// `road` step kind, which is a stretch run along one.
+/// Every step kind this reader knows; the CHECK's vocabulary when this build
+/// shipped. A step of any other kind is skipped (decisions § 2655).
+const List<String> kGuideStepKinds = [
+  'start',
+  'direction',
+  'lap',
+  'junction',
+  'road',
+  'crossing',
+  'surface',
+  'climb',
+  'checkpoint',
+  'turnaround',
+  'finish',
+];
 const List<String> kGuideCrossings = ['bridge', 'ford', 'road'];
 
 /// One step of a guide. [kind] decides which of the other fields are set:
@@ -230,7 +245,8 @@ RouteGuideStep? _readStep(Object? raw) {
 }
 
 /// Reads `park_courses.route_guide`. Null — never a guide with a step left
-/// out — when anything in it cannot be read: a guide missing one turn sends a
+/// out — when any step of a known kind cannot be read (a step of a kind this
+/// build does not know is skipped, decisions § 2655): a guide missing one turn sends a
 /// runner the wrong way, so the section is hidden instead.
 RouteGuide? parseRouteGuide(Object? raw) {
   if (raw is! Map) return null;
@@ -250,6 +266,14 @@ RouteGuide? parseRouteGuide(Object? raw) {
   final steps = <RouteGuideStep>[];
   var prev = 0;
   for (final raw in rawSteps) {
+    // A step of a kind this build does not know is one a newer generator
+    // wrote (decisions § 2655): skip it and show the rest, rather than hide
+    // every guide the catalogue adds a new kind to until the app updates.
+    if (raw is Map &&
+        raw['kind'] is String &&
+        !kGuideStepKinds.contains(raw['kind'])) {
+      continue;
+    }
     final step = _readStep(raw);
     if (step == null || step.atM < prev) return null;
     prev = step.atM;
