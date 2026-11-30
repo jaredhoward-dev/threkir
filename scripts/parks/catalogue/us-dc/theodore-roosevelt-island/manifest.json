@@ -1,0 +1,412 @@
+{
+  "park": {
+    "slug": "theodore-roosevelt-island",
+    "name": "Theodore Roosevelt Island",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "this",
+    "region_code": "US-DC",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/this/planyourvisit/hiking.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "theodore-roosevelt-island-5k",
+      "name": "Theodore Roosevelt Island, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 3654.7,
+      "lead_in_m": 749.5,
+      "start_line_from_lead_in_start_m": 76.9,
+      "start_finish": {
+        "lat": 38.898156,
+        "lng": -77.068368
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/24776341,way/26295838,way/26295840,way/26295850,way/26295857,way/30908590,way/34746710,way/40802584,way/180184831,way/299713063,way/308616802,way/308616803,way/542269351,way/542269352,way/555095264,way/641681179,way/866693592,way/1023513000,way/1119055955,way/1149048681,way/1370448513,way/1370448514",
+      "source_checked_at": "2026-11-30",
+      "geojson": "theodore-roosevelt-island-5k.geojson",
+      "elevation_m": 34,
+      "checkpoints": [
+        {
+          "lat": 38.892452,
+          "lng": -77.061352
+        },
+        {
+          "lat": 38.899627,
+          "lng": -77.065686
+        },
+        {
+          "lat": 38.892749,
+          "lng": -77.062022
+        }
+      ],
+      "waypoint_count": 169,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Theodore Roosevelt Island lot off the northbound George Washington Memorial Parkway. Walk to the Mount Vernon Trail beside the lot; the start line is on the trail at the lot's north end.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Vernon Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 448
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 482
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 673
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1016
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1027
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 1325
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2220
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2269
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2610
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2725
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2833
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4254
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4380
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Vernon Trail",
+            "at_m": 4518
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4518
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4870
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "theodore-roosevelt-island-10k",
+      "name": "Theodore Roosevelt Island, 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4268.7,
+      "lead_in_m": 749.5,
+      "start_line_from_lead_in_start_m": 18.2,
+      "start_finish": {
+        "lat": 38.898538,
+        "lng": -77.068777
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/24776341,way/26295838,way/26295840,way/26295850,way/26295857,way/30908590,way/34746710,way/40802584,way/180184831,way/299713063,way/308616802,way/308616803,way/542269351,way/542269352,way/555095264,way/641681179,way/866693592,way/1023513000,way/1119055955,way/1149048681,way/1276294411,way/1370448513,way/1370448514",
+      "source_checked_at": "2026-11-30",
+      "geojson": "theodore-roosevelt-island-10k.geojson",
+      "elevation_m": 48,
+      "checkpoints": [
+        {
+          "lat": 38.893644,
+          "lng": -77.062841
+        },
+        {
+          "lat": 38.899653,
+          "lng": -77.06474
+        },
+        {
+          "lat": 38.893497,
+          "lng": -77.062546
+        },
+        {
+          "lat": 38.893793,
+          "lng": -77.062883
+        },
+        {
+          "lat": 38.89962,
+          "lng": -77.064929
+        },
+        {
+          "lat": 38.893631,
+          "lng": -77.062641
+        }
+      ],
+      "waypoint_count": 348,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Theodore Roosevelt Island lot off the northbound George Washington Memorial Parkway. Walk to the Mount Vernon Trail beside the lot; the start line is on the trail at the lot's north end.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Vernon Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 59
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 507
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 541
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 731
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1457
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1468
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 1766
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2661
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2709
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3051
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3166
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3274
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4919
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9321
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Vernon Trail",
+            "at_m": 9459
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9459
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9811
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
