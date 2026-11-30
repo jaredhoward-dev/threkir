@@ -31,11 +31,14 @@
 -- the run, leaving later efforts queued untouched (39), and a sweep whose
 -- time budget is spent takes no effort (40). A null budget falls back to the
 -- 20 s default rather than running unbounded (41), and the sweep carries its
--- lock_timeout of 5 s (42).
+-- lock_timeout of 5 s (42). The cron command's 50 s statement timeout binds
+-- only while pg_cron runs jobs over libpq, its default and Supabase's
+-- (decisions § 2658), so the database the suite runs on must not have
+-- cron.use_background_workers on (43).
 
 begin;
 
-select plan(42);
+select plan(43);
 
 -- ── Fixture ──
 
@@ -744,6 +747,17 @@ select ok(
     where oid = 'private.drain_segment_effort_outlier_queue(integer, interval)'::regprocedure)
   @> array['lock_timeout=5s'],
   'the sweep carries lock_timeout=5s as a function setting, so a check stuck on a lock fails after five seconds'
+);
+
+-- 43. In background-worker mode pg_cron arms one statement timer from the
+-- job role's session default before the command string runs, so the SET in
+-- the cron command never applies there (decisions § 2658). The suite runs
+-- as postgres, which reads this superuser-only setting through pg_monitor's
+-- pg_read_all_settings.
+select is(
+  current_setting('cron.use_background_workers'),
+  'off',
+  'pg_cron runs jobs over libpq, so the sweep''s set statement_timeout = ''50s'' bounds the drain call'
 );
 
 select * from finish();
