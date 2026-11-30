@@ -137,6 +137,7 @@
 		rights_holder_request: 'admin.reports.reason.rightsHolderRequest',
 		questionable_data: 'admin.reports.reason.questionableData',
 		appeal: 'admin.reports.reason.appeal',
+		outlier: 'admin.reports.reason.outlier',
 	};
 
 	function reasonLabel(reason: string): string {
@@ -734,9 +735,11 @@
 							<p class="report-by muted">
 								{r.reporter_id
 									? t('admin.reports.reportBy', { id: r.reporter_id.slice(0, 8) })
-									: r.signed_out
-										? t('admin.reports.course.signedOut')
-										: t('admin.reports.reporterDeleted')}
+									: r.reason === 'outlier'
+										? t('admin.reports.reporterSystem')
+										: r.signed_out
+											? t('admin.reports.course.signedOut')
+											: t('admin.reports.reporterDeleted')}
 							</p>
 							{#if r.contact_email}
 								<p class="report-by" data-testid="admin-report-contact">
