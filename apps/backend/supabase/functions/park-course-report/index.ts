@@ -9,7 +9,7 @@
 /// filing RPC is executable by the service role only, so this function is the
 /// one way a report reaches the table. See handler.ts for the order of checks.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { checkRateLimit, ipBucketKey, trustedRequestIp } from '../_shared/rate_limit.ts';

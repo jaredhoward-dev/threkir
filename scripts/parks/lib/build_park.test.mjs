@@ -195,6 +195,25 @@ test('the build refuses a via_ends_at_trail_end course whose via stops short of 
 	assert.throws(() => build(s), /p2p: via_ends_at_trail_end, but the via's last node \(node 60\) joins 2 edges/);
 });
 
+test('the build refuses a lead-in that doubles back over its own nodes, naming the course and the node', () => {
+	// Out past node 3 and back to node 2, as Elizabeth Furnace's lead-in once was: the
+	// distance can still look right, so the build names it before the loop is traced.
+	const s = spec();
+	s.race_courses.push({
+		slug: 'laps',
+		name: 'Test Trail, laps',
+		race_distance: '5k',
+		course_shape: 'loop',
+		surface: 'road',
+		osm_ways: [30, 31],
+		lead_in_via: [1, 3, 2],
+		loop_via: [2, 4, 2],
+		laps: 1,
+		checkpoints_per_lap: 1,
+	});
+	assert.throws(() => build(s), /^Error: laps: the lead-in revisits node 2 \(steps 2 and 4 of 4\)/);
+});
+
 /**
  * The test trail with way 31 cut loose from way 30: it starts at node 100,
  * `gapM` east of node 31, as OSM draws a near-miss junction.

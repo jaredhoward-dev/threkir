@@ -318,6 +318,23 @@ test('pickShareCourse: with nothing placed, the first time', () => {
 	assert.equal(pickShareCourse(rows)?.course_name, 'A');
 });
 
+test('pickShareCourse: a held time is never printed, even placed or first (issue #1494)', () => {
+	const rows = [
+		{ ...TIME, course_name: 'A', month_rank: 1, state: 'under_review', counts_on_boards: false },
+		{ ...TIME, course_name: 'B', month_rank: null, state: 'excluded', counts_on_boards: false },
+		{ ...TIME, course_name: 'C', month_rank: null },
+	];
+	assert.equal(pickShareCourse(rows)?.course_name, 'C');
+});
+
+test('pickShareCourse: only held times, no sticker (issue #1494)', () => {
+	const rows = [
+		{ ...TIME, course_name: 'A', month_rank: null, state: 'excluded', counts_on_boards: false },
+		{ ...TIME, course_name: 'B', month_rank: null, state: 'under_review', counts_on_boards: false },
+	];
+	assert.equal(pickShareCourse(rows), null);
+});
+
 test('shareCoursePlaces: the year place only when it is in the top 10', () => {
 	assert.equal(SHARE_COURSE_YEAR_PLACE_MAX, 10);
 	assert.deepEqual(shareCoursePlaces({ month_rank: 2, season_rank: 9 }), { monthRank: 2, seasonRank: 9 });

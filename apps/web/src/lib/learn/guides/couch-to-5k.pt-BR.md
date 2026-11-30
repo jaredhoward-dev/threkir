@@ -19,9 +19,9 @@ Ele é tolerante por concepção. Se uma semana parecer difícil demais, você a
 
 Toda sessão tem as mesmas três partes:
 
-1. **Aqueça** com uma caminhada acelerada de cinco minutos. Isso não é negociável — acorda os músculos e o sistema cardiovascular para que os intervalos de corrida não venham como um choque.
-2. **Os intervalos.** Uma série de repetições de corrida/caminhada. As primeiras semanas podem ser «corra 60 segundos, caminhe 90 segundos, oito vezes». As semanas seguintes esticam a corrida e encolhem a caminhada até que a caminhada desapareça.
-3. **Volte à calma** com outra caminhada leve de cinco minutos para deixar a frequência cardíaca baixar.
+1. *Aqueça* com uma caminhada acelerada de cinco minutos. Isso não é negociável — acorda os músculos e o sistema cardiovascular para que os intervalos de corrida não venham como um choque.
+2. *Os intervalos.* Uma série de repetições de corrida/caminhada. As primeiras semanas podem ser «corra 60 segundos, caminhe 90 segundos, oito vezes». As semanas seguintes esticam a corrida e encolhem a caminhada até que a caminhada desapareça.
+3. *Volte à calma* com outra caminhada leve de cinco minutos para deixar a frequência cardíaca baixar.
 
 Faça três sessões por semana, com um dia de descanso ou leve entre cada uma. Nove sessões por semana não são nove vezes melhores — é assim que você se machuca.
 

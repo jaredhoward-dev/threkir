@@ -10,7 +10,7 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/strava-import/backfill_ingest.test.ts`.
 
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import { backfill } from './backfill.ts';
 
@@ -406,4 +406,68 @@ Deno.test('a transport failure keeps every run it had already ingested', async (
     globalThis.fetch = original;
   }
   assertEquals(stub.inserted.length, 50);
+});
+
+Deno.test('imported runs are written through the writer client, reads through the caller', async () => {
+  // The provenance lock (decisions § 2623, trigger runs_keep_import_provenance)
+  // marks an import_provenance as server-written only when the server inserts
+  // the row, so the walk must hand every run insert to the writer it was given
+  // (the service role in index.ts) and never to the caller's own client.
+  const reader = dbStub();
+  const writer = dbStub();
+  const original = globalThis.fetch;
+  let pages = 0;
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('/streams')) return Promise.resolve(new Response('{}', { status: 404 }));
+    pages++;
+    return Promise.resolve(
+      new Response(JSON.stringify(pages === 1 ? [activity({ id: 900, flagged: true })] : []), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  }) as typeof fetch;
+  try {
+    const r = await backfill(reader.client, 'u1', 'tok', 90, { client: writer.client, callerId: 'u1' });
+    assertEquals(r.imported, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assertEquals(reader.inserted.length, 0, 'the caller-JWT client must insert no run');
+  assertEquals(writer.inserted.length, 1, 'the writer inserts the imported run');
+  assertEquals(writer.inserted[0].user_id, 'u1', 'the service-role insert still names the caller');
+  assertEquals(
+    (writer.inserted[0].metadata as Record<string, unknown>).import_provenance,
+    'flagged',
+    'the provenance Strava reported travels on the server-written row',
+  );
+  assert(reader.integrationPatches.length > 0, 'the walk bookkeeping stays on the caller client');
+  assertEquals(writer.integrationPatches.length, 0);
+});
+
+Deno.test('a service-role writer bound to another caller throws before any read or write', async () => {
+  // The test above is the positive control: with matching ids the same stubs
+  // import through the writer.
+  const reader = dbStub();
+  const writer = dbStub();
+  const original = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = (() => {
+    fetched++;
+    return Promise.resolve(new Response(JSON.stringify([activity({ id: 1 })]), { status: 200 }));
+  }) as typeof fetch;
+  try {
+    await assertRejects(
+      () => backfill(reader.client, 'u1', 'tok', 90, { client: writer.client, callerId: 'u2' }),
+      Error,
+      'not the signed-in caller',
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+  assertEquals(fetched, 0, 'no Strava request was made');
+  assertEquals(writer.inserted.length, 0, 'the service-role writer inserted nothing');
+  assertEquals(reader.inserted.length, 0, "the caller's client inserted nothing");
+  assertEquals(reader.integrationPatches.length + writer.integrationPatches.length, 0, 'no integration row was patched');
 });

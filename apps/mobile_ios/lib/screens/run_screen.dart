@@ -289,6 +289,11 @@ class RunScreen extends StatefulWidget {
   final Future<List<LiveCourseCandidate>> Function(double lat, double lng)?
       liveCourseNearbyLookup;
 
+  /// Builds the run's recorder. Defaults to the platform's [RunRecorder];
+  /// tests hand in one that records what the screen asks of it.
+  @visibleForTesting
+  final RunRecorder Function()? recorderFactory;
+
   const RunScreen({
     super.key,
     this.apiClient,
@@ -312,6 +317,7 @@ class RunScreen extends StatefulWidget {
     this.preRunProbe = const PlatformPreRunProbe(),
     this.liveCourseLookup,
     this.liveCourseNearbyLookup,
+    this.recorderFactory,
   });
 
   @override
@@ -2341,10 +2347,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   RunRecorder _newRecorder() {
     _preRunFixesAllowed.value = false;
     _longCourseRate.reset();
-    return RunRecorder(
-      gnssPositions: gnssPositionsForPlatform(),
-      gnssStatus: gnssStatusForPlatform(),
-    );
+    return widget.recorderFactory?.call() ??
+        RunRecorder(
+          gnssPositions: gnssPositionsForPlatform(),
+          gnssStatus: gnssStatusForPlatform(),
+        );
   }
 
   void _preload() {

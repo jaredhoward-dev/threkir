@@ -1,3 +1,4 @@
+import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health/health.dart';
 
@@ -13,6 +14,55 @@ String? _provenance(
       workoutType: type,
       treadmillTypeReliable: treadmillTypeReliable,
     );
+
+/// Hands the importer canned workouts and no heart rate, so `fetchWorkouts`
+/// runs its own mapping without a platform channel.
+class _StubHealth extends Health {
+  _StubHealth(this.workouts);
+
+  final List<HealthDataPoint> workouts;
+
+  @override
+  Future<List<HealthDataPoint>> getHealthDataFromTypes({
+    required List<HealthDataType> types,
+    Map<HealthDataType, HealthDataUnit>? preferredUnits,
+    required DateTime startTime,
+    required DateTime endTime,
+    List<RecordingMethod> recordingMethodsToFilter = const [],
+  }) async =>
+      types.contains(HealthDataType.WORKOUT) ? workouts : const [];
+}
+
+HealthDataPoint _workout(
+  String uuid,
+  RecordingMethod method, {
+  HealthWorkoutActivityType type = HealthWorkoutActivityType.RUNNING,
+}) =>
+    HealthDataPoint(
+      uuid: uuid,
+      value: WorkoutHealthValue(workoutActivityType: type, totalDistance: 5000),
+      type: HealthDataType.WORKOUT,
+      unit: HealthDataUnit.NO_UNIT,
+      dateFrom: DateTime.utc(2026, 4, 15, 7),
+      dateTo: DateTime.utc(2026, 4, 15, 7, 30),
+      sourcePlatform: HealthPlatformType.googleHealthConnect,
+      sourceDeviceId: 'device',
+      sourceId: 'com.example.source',
+      sourceName: 'Source',
+      recordingMethod: method,
+    );
+
+Future<Map<String, Object?>> _importedProvenance() async {
+  final result = await HealthConnectImporter.fetchWorkouts(
+    from: DateTime.utc(2026, 4, 1),
+    to: DateTime.utc(2026, 5, 1),
+  );
+  expect(result.failures, isEmpty);
+  return {
+    for (final run in result.runs)
+      run.externalId!: run.metadata![MetadataKeys.importProvenance],
+  };
+}
 
 /// Health Connect `recordingMethod` and HealthKit `HKMetadataKeyWasUserEntered`
 /// become `metadata.import_provenance` (issue #1455, decisions § 2623). Boards
@@ -70,6 +120,51 @@ void main() {
               reason: '$method / $type');
         }
       }
+    });
+  });
+
+  group('HealthConnectImporter.fetchWorkouts writes import_provenance', () {
+    setUp(() {
+      HealthConnectImporter.debugHealth = _StubHealth([
+        _workout('typed', RecordingMethod.manual),
+        _workout('watch', RecordingMethod.active),
+        _workout('unknown', RecordingMethod.unknown),
+        _workout('belt', RecordingMethod.active,
+            type: HealthWorkoutActivityType.RUNNING_TREADMILL),
+      ]);
+    });
+    tearDown(() {
+      HealthConnectImporter.debugHealth = Health();
+      HealthConnectImporter.debugTreadmillTypeReliable = null;
+    });
+
+    test('each run carries the provenance its data point reported', () async {
+      // The test host is not iOS, so the treadmill name is trusted.
+      expect(await _importedProvenance(), {
+        'healthconnect:typed': 'manual',
+        'healthconnect:watch': 'recorded',
+        'healthconnect:unknown': null,
+        'healthconnect:belt': 'trainer',
+      });
+    });
+
+    test('an unknown method leaves the key out of the metadata', () async {
+      final result = await HealthConnectImporter.fetchWorkouts(
+        from: DateTime.utc(2026, 4, 1),
+        to: DateTime.utc(2026, 5, 1),
+      );
+      final unknown = result.runs
+          .singleWhere((r) => r.externalId == 'healthconnect:unknown');
+      expect(unknown.metadata!.containsKey(MetadataKeys.importProvenance),
+          isFalse);
+    });
+
+    test('where the treadmill name is unreliable a treadmill run is recorded',
+        () async {
+      HealthConnectImporter.debugTreadmillTypeReliable = false;
+      final provenance = await _importedProvenance();
+      expect(provenance['healthconnect:belt'], 'recorded');
+      expect(provenance['healthconnect:typed'], 'manual');
     });
   });
 }

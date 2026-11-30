@@ -18040,6 +18040,18 @@ abstract class AppLocalizations {
   /// **'Rank unavailable'**
   String get runSegEffortsRankUnknown;
 
+  /// Run detail: shown in place of the rank on the owner's own catalogue segment effort that was taken off the boards
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get runSegEffortsStateExcluded;
+
+  /// Run detail: shown in place of the rank on the owner's own catalogue segment effort held off the boards for review
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get runSegEffortsStateUnderReview;
+
   /// Loading state while segment efforts are computed
   ///
   /// In en, this message translates to:
@@ -38083,6 +38095,114 @@ abstract class AppLocalizations {
   /// **'This run\'s course times aren\'t on the boards because of how it was imported. Boards count only recorded runs.'**
   String get runDetailParkCourseOffBoardImported;
 
+  /// Run detail: the run's activity type is now on foot but the boards have not re-scored its course times yet
+  ///
+  /// In en, this message translates to:
+  /// **'Your course times are being checked again after the activity type change. This can take a few minutes.'**
+  String get runDetailParkCourseRechecking;
+
+  /// Run detail: button on an off-board park course time asking a person to review it
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a review'**
+  String get runDetailParkCourseAppealAction;
+
+  /// Title of the dialog asking for a review of an off-board park course time
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a review?'**
+  String get runDetailParkCourseAppealTitle;
+
+  /// Body of the review request dialog: a person decides, asking changes nothing by itself
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us why this time is right. A person looks at it and decides. Asking doesn\'t put the time back on the board by itself.'**
+  String get runDetailParkCourseAppealBody;
+
+  /// Label of the required note in the review request dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Why is this time right?'**
+  String get runDetailParkCourseAppealNoteLabel;
+
+  /// Send button of the review request dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get runDetailParkCourseAppealSubmit;
+
+  /// Confirmation after a review request was sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. A person will look at this time.'**
+  String get runDetailParkCourseAppealSent;
+
+  /// Shown in place of the button once a review was requested
+  ///
+  /// In en, this message translates to:
+  /// **'Review requested'**
+  String get runDetailParkCourseAppealRequested;
+
+  /// Error: the runner already has a pending review request on this time
+  ///
+  /// In en, this message translates to:
+  /// **'You already asked for a review of this time.'**
+  String get runDetailParkCourseAppealErrorAlready;
+
+  /// Error: the time is no longer off the board or no longer exists
+  ///
+  /// In en, this message translates to:
+  /// **'This time can\'t be reviewed any more. Reload the page to see where it stands.'**
+  String get runDetailParkCourseAppealErrorGone;
+
+  /// Error: the review request could not be sent
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the request. Try again.'**
+  String get runDetailParkCourseAppealErrorFailed;
+
+  /// Run detail: button changing the run's activity type when that keeps its course times off the boards
+  ///
+  /// In en, this message translates to:
+  /// **'Change activity type'**
+  String get runDetailParkCourseActivityAction;
+
+  /// Title of the dialog changing the run's activity type
+  ///
+  /// In en, this message translates to:
+  /// **'Change this run\'s activity type?'**
+  String get runDetailParkCourseActivityTitle;
+
+  /// Body of the activity type dialog: the course times are re-checked after the change
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what you did. The run\'s course times are then checked again for the boards, which can take a few minutes.'**
+  String get runDetailParkCourseActivityBody;
+
+  /// Confirm button of the activity type dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get runDetailParkCourseActivitySubmit;
+
+  /// Confirmation after the run's activity type changed
+  ///
+  /// In en, this message translates to:
+  /// **'Activity type changed. Your course times are being checked again.'**
+  String get runDetailParkCourseActivitySaved;
+
+  /// Error: the activity type changed elsewhere since the page loaded
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s activity type was changed somewhere else. Check it and try again.'**
+  String get runDetailParkCourseActivityConflict;
+
+  /// Error: the activity type could not be changed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change the activity type. Try again.'**
+  String get runDetailParkCourseActivityFailed;
+
   /// Run detail park course attempt card: the course was completed but a fix inside it came from a mock-location app, so it was refused
   ///
   /// In en, this message translates to:
@@ -38328,6 +38448,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Checkpoint {number} of {count}'**
   String runCourseCheckpoint(int number, int count);
+
+  /// Tooltip of the flag button on a park course board row
+  ///
+  /// In en, this message translates to:
+  /// **'Flag this time'**
+  String get boardFlagAction;
+
+  /// Title of the flag-this-time dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Flag this time?'**
+  String get boardFlagTitle;
+
+  /// Explains what flagging a board time does
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn\'t told who flagged it.'**
+  String get boardFlagBody;
+
+  /// The fixed reason a flag carries
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: questionable data'**
+  String get boardFlagReason;
+
+  /// Label of the required note field
+  ///
+  /// In en, this message translates to:
+  /// **'What looks wrong?'**
+  String get boardFlagNoteLabel;
+
+  /// Button that sends the flag
+  ///
+  /// In en, this message translates to:
+  /// **'Flag time'**
+  String get boardFlagSubmit;
+
+  /// Confirmation after a flag is sent
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks. We\'ll take a look.'**
+  String get boardFlagSent;
+
+  /// Error: the viewer already flagged this time
+  ///
+  /// In en, this message translates to:
+  /// **'You already flagged this time.'**
+  String get boardFlagErrorAlreadyFlagged;
+
+  /// Error: the time is no longer on the board
+  ///
+  /// In en, this message translates to:
+  /// **'This time is no longer on the board.'**
+  String get boardFlagErrorGone;
+
+  /// Error: the flag could not be sent
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the flag. Try again.'**
+  String get boardFlagErrorFailed;
 }
 
 class _AppLocalizationsDelegate

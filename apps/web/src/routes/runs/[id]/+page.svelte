@@ -43,6 +43,8 @@
 	import RunRaceResult from '#lib/components/RunRaceResult.svelte';
 	import RunParkCourseChips from '#lib/components/RunParkCourseChips.svelte';
 	import RunParkCourseAttempts from '#lib/components/RunParkCourseAttempts.svelte';
+	import ParkCourseAppealDialog from '#lib/components/parks/ParkCourseAppealDialog.svelte';
+	import ParkCourseActivityDialog from '#lib/components/parks/ParkCourseActivityDialog.svelte';
 	import RunRaceRetime from '#lib/components/RunRaceRetime.svelte';
 	import RunPlanWorkoutPrompt from '#lib/components/RunPlanWorkoutPrompt.svelte';
 	import RunSegmentEfforts from '#lib/components/RunSegmentEfforts.svelte';
@@ -62,6 +64,7 @@
 		deleteRun,
 		setRunPublic,
 		updateRunMetadata,
+		updateRunActivityType,
 		saveRunAsRoute,
 		fetchWorkout,
 		fetchRunMatchedTrack,
@@ -154,7 +157,7 @@
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { buildRunShareCanonical } from '#lib/share/share_meta.ts';
-	import type { Run } from '#lib/types.ts';
+	import type { ActivityType, Run } from '#lib/types.ts';
 
 	let { data: pageData } = $props();
 
@@ -1035,11 +1038,40 @@
 			? parkCourseStandingNotes(
 					parkCourseTimes,
 					run.metadata,
-					{ activityLabel: activityTypeLabel(run.activity_type), formatTime: formatDuration },
+					{
+						activityType: run.activity_type,
+						activityLabel: activityTypeLabel(run.activity_type),
+						formatTime: formatDuration,
+					},
 					m,
 				)
 			: [],
 	);
+	/// The self-fix the standing card offers (decisions § 2635): the time being
+	/// appealed, the efforts appealed on this page, and the activity dialog.
+	let appealTarget = $state<{ effortId: string; label: string } | null>(null);
+	let appealedEfforts = $state<ReadonlySet<string>>(new Set());
+	let activityDialogOpen = $state(false);
+
+	async function changeActivityType(to: ActivityType) {
+		if (!run) return;
+		try {
+			const outcome = await updateRunActivityType(run, run.activity_type, to);
+			if (outcome.kind === 'gone') {
+				showToast(m('runDetail.editGone'), 'error');
+			} else {
+				run = { ...run, activity_type: outcome.row.activity_type, updated_at: outcome.row.updated_at };
+				if (outcome.kind === 'saved') {
+					showToast(m('runDetail.parkCourseActivitySaved'), 'success');
+				} else {
+					showToast(m('runDetail.parkCourseActivityConflict'), 'error');
+				}
+			}
+			activityDialogOpen = false;
+		} catch (e) {
+			showToast(errorCopy(e, m, 'runDetail.parkCourseActivityFailed', 'runDetail.parkCourseActivityFailed'), 'error');
+		}
+	}
 	let parkCourseAttemptsSeq = 0;
 	async function loadParkCourseAttempts(runId: string) {
 		const seq = ++parkCourseAttemptsSeq;
@@ -2490,7 +2522,27 @@
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 		/>
-		<RunParkCourseAttempts attempts={parkCourseAttempts} notes={parkCourseStanding} />
+		<RunParkCourseAttempts
+			attempts={parkCourseAttempts}
+			notes={parkCourseStanding}
+			appealed={appealedEfforts}
+			onappeal={(effortId, label) => (appealTarget = { effortId, label })}
+			onactivity={() => (activityDialogOpen = true)}
+		/>
+		{#if appealTarget}
+			<ParkCourseAppealDialog
+				open={appealTarget != null}
+				effortId={appealTarget.effortId}
+				label={appealTarget.label}
+				onclose={() => (appealTarget = null)}
+				onsent={(id) => (appealedEfforts = new Set([...appealedEfforts, id]))}
+			/>
+		{/if}
+		<ParkCourseActivityDialog
+			open={activityDialogOpen}
+			onclose={() => (activityDialogOpen = false)}
+			onconfirm={changeActivityType}
+		/>
 
 		<RunRaceRetime
 			runId={run.id}

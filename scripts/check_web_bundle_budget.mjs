@@ -394,7 +394,15 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // code only, no new dependency. CI measured 2759 KB on the branch merged
 // with main, whose svelte bump (#1499) alone measured 2752, and the largest
 // chunk stayed 291 KB. 2759 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2765;
+// Raised for the web minor/patch dependency bumps (PR #1501). No source
+// change: CI measured 2752 KB on its base (#1499) and 2766 after the bump,
+// and a local build of the branch read the same 2766. Almost all of the 14 KB
+// is maplibre-gl 6.18 -> 6.19: its worker grew 147 -> 157 KB gzipped and its
+// main module 296 -> 298 (the largest chunk, 291 -> 293). Holding Sentry back
+// to 11.12 measured 2765, so the rest is the small bumps (marked, Sentry,
+// SvelteKit). 2766 + the same 6 KB of cover. With #1491's park effort
+// review merged in as well, the combined branch (PR #1497) cleared 2772 in CI.
+export const MAX_CODE_KB = 2772;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

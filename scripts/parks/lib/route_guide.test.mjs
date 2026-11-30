@@ -165,6 +165,22 @@ test('a short unnamed bridge inside one trail is a crossing, not two junctions',
 	);
 });
 
+test('a way the land manager lists as a ford is a ford, even where OSM draws a bridge', () => {
+	// Sweet Run's Butterfly Alley: OSM tags a bridge, DCR's map shows a wet crossing.
+	const bridge = { id: 12, nodes: [2, 5], tags: { highway: 'path', bridge: 'yes', layer: '1' } };
+	const n2 = { ...nodes, 5: { lat: 0.0002, lon: 0.001, ele: 12 } };
+	const alphaSplit = { ...alpha, nodes: [1, 2] };
+	const alphaRest = { ...alpha, id: 13, nodes: [5, 3] };
+	const pieces = [alphaSplit, bridge, alphaRest, beta];
+	const crossingsOf = (/** @type {number[] | undefined} */ fords) =>
+		guide({ nodes: n2, ways: pieces, allWays: pieces, fords }).steps.filter((s) => s.kind === 'crossing');
+	assert.deepEqual(crossingsOf(undefined), [{ kind: 'crossing', crossing: 'bridge', at_m: 111 }]);
+	assert.deepEqual(crossingsOf([12]), [{ kind: 'crossing', crossing: 'ford', at_m: 111 }]);
+	assert.deepEqual(crossingsOf([11]), [{ kind: 'crossing', crossing: 'bridge', at_m: 111 }], 'only the listed way');
+	// A listed way OSM marks as neither says the trail crosses water, not where: no step is placed.
+	assert.deepEqual(guide({ fords: [11] }), guide());
+});
+
 test('a ford is a ford crossing', () => {
 	const ford = { ...beta, tags: { highway: 'track', ford: 'yes' } };
 	const g = guide({ ways: [alpha, ford], allWays: [alpha, ford] });
@@ -403,6 +419,9 @@ test('a road on a bridge or in a tunnel, or a course on its own bridge, is not a
 	// At the end of a bridge, where the course comes back down to the road, it is at grade.
 	const atEnd = linear({ ways: pieces, allWays: pieces, roadCrossings: roadThrough(4, { highway: 'primary', name: 'Route 7' }) });
 	assert.deepEqual(roadCrossingSteps(atEnd).map((s) => s.name), ['Route 7']);
+	// A "bridge" the land manager lists as a ford is wet, so the road it meets is crossed at grade.
+	const wet = linear({ ways: pieces, allWays: pieces, fords: [31], roadCrossings: roadThrough(3, { highway: 'primary', name: 'Route 7' }) });
+	assert.deepEqual(wet.steps.filter((s) => s.kind === 'crossing').map((s) => s.crossing), ['ford', 'road']);
 });
 
 test('the two carriageways of one road are one crossing; another road beside it is its own', () => {
@@ -454,4 +473,29 @@ test('routeGuideRefusal holds a road crossing to its fields and keeps bridges an
 	assert.match(String(routeGuideRefusal(g)), /name must be/);
 	g.steps[1] = { kind: 'crossing', at_m: 0, crossing: 'road', way: 'road' };
 	assert.match(String(routeGuideRefusal(g)), /unknown field way/);
+});
+
+test('a road crossed across a trail_review join is one crossing, read from before the join to past it', () => {
+	// The gate test's shape: two dead ends of Alpha Trail on two nodes of a trunk road 4 m
+	// apart (A on the south side, B north of it), joined across the road.
+	const A = 60;
+	const B = 61;
+	const joined = { ...nodes, [A]: { lat: 0, lon: 0.0005, ele: 10 }, [B]: { lat: 0.00004, lon: 0.0005, ele: 10 } };
+	const joinWay = { id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) };
+	/** @type {import('./course_geometry.mjs').SnapshotWay[]} */
+	const pieces = [{ ...alpha, id: 14, nodes: [1, A] }, { ...alpha, id: 15, nodes: [B, 2, 5, 3] }, joinWay, beta];
+	const road = { highway: 'trunk', name: 'Route 5' };
+	const roadCrossings = {
+		[A]: { tags: {}, roads: [{ id: 99, tags: road, arms: [{ node: B, lat: 0.00004, lon: 0.0005 }, { node: 70, lat: -0.001, lon: 0.0005 }] }] },
+		[B]: { tags: {}, roads: [{ id: 99, tags: road, arms: [{ node: A, lat: 0, lon: 0.0005 }, { node: 71, lat: 0.001, lon: 0.0005 }] }] },
+	};
+	const joinedGuide = (/** @type {typeof pieces} */ ways) =>
+		guide({ sequence: [1, A, B, 2, 5, 3, 4, 1], nodes: joined, ways, allWays: ways, lengthM: 448.8, roadCrossings });
+	const g = joinedGuide(pieces);
+	assert.deepEqual(roadCrossingSteps(g), [{ kind: 'crossing', crossing: 'road', name: 'Route 5', at_m: 56 }]);
+	assert.deepEqual(g.steps.filter((s) => s.kind === 'junction').map((s) => s.name), ['Beta Trail'], 'the join is no step');
+	assert.equal(routeGuideRefusal(g), null);
+	// Read edge by edge, without the join, the step from A to B runs along the road and the crossing vanishes.
+	const plain = pieces.map((w) => (w === joinWay ? { id: w.id, nodes: w.nodes, tags: { highway: 'path', name: 'Alpha Trail' } } : w));
+	assert.deepEqual(roadCrossingSteps(joinedGuide(plain)), []);
 });

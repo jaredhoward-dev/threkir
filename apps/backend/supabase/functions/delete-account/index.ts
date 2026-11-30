@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { refundRateLimitSlot, spendRateLimitSlot } from '../_shared/rate_limit.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';

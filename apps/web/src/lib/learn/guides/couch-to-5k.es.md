@@ -19,9 +19,9 @@ Es indulgente por diseño. Si una semana se te hace demasiado dura, la repites. 
 
 Cada sesión tiene las mismas tres partes:
 
-1. **Calienta** con una caminata enérgica de cinco minutos. Esto no es negociable: despierta los músculos y el sistema cardiovascular para que los intervalos de carrera no lleguen como un golpe.
-2. **Los intervalos.** Una serie de repeticiones de correr/caminar. Las primeras semanas pueden ser «corre 60 segundos, camina 90 segundos, ocho veces». Las semanas posteriores alargan la carrera y reducen la caminata hasta que la caminata desaparece.
-3. **Enfría** con otra caminata suave de cinco minutos para que tu ritmo cardíaco se asiente.
+1. *Calienta* con una caminata enérgica de cinco minutos. Esto no es negociable: despierta los músculos y el sistema cardiovascular para que los intervalos de carrera no lleguen como un golpe.
+2. *Los intervalos.* Una serie de repeticiones de correr/caminar. Las primeras semanas pueden ser «corre 60 segundos, camina 90 segundos, ocho veces». Las semanas posteriores alargan la carrera y reducen la caminata hasta que la caminata desaparece.
+3. *Enfría* con otra caminata suave de cinco minutos para que tu ritmo cardíaco se asiente.
 
 Haz tres sesiones por semana, con un día de descanso o suave entre cada una. Nueve sesiones a la semana no son nueve veces mejores: así es como te lesionas.
 

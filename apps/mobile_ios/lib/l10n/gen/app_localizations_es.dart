@@ -11665,6 +11665,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Clasificación no disponible';
 
   @override
+  String get runSegEffortsStateExcluded => 'Excluido';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'En revisión';
+
+  @override
   String get runSegEffortsChecking => 'Comprobando segmentos…';
 
   @override
@@ -24580,6 +24586,72 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los tiempos de recorrido de esta actividad no están en las clasificaciones por la forma en que se importó. Las clasificaciones solo cuentan actividades grabadas.';
 
   @override
+  String get runDetailParkCourseRechecking =>
+      'Tus tiempos de recorrido se están revisando de nuevo tras el cambio de tipo de actividad. Puede tardar unos minutos.';
+
+  @override
+  String get runDetailParkCourseAppealAction => 'Pedir una revisión';
+
+  @override
+  String get runDetailParkCourseAppealTitle => '¿Pedir una revisión?';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'Cuéntanos por qué este tiempo es correcto. Una persona lo revisa y decide. Pedirlo no devuelve el tiempo a la clasificación por sí solo.';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel =>
+      '¿Por qué es correcto este tiempo?';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => 'Enviar';
+
+  @override
+  String get runDetailParkCourseAppealSent =>
+      'Enviado. Una persona revisará este tiempo.';
+
+  @override
+  String get runDetailParkCourseAppealRequested => 'Revisión pedida';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready =>
+      'Ya pediste una revisión de este tiempo.';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'Este tiempo ya no se puede revisar. Recarga la página para ver su estado.';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      'No se pudo enviar la solicitud. Inténtalo de nuevo.';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'Cambiar tipo de actividad';
+
+  @override
+  String get runDetailParkCourseActivityTitle =>
+      '¿Cambiar el tipo de esta actividad?';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      'Elige lo que hiciste. Después se revisan de nuevo los tiempos de recorrido para las clasificaciones, lo que puede tardar unos minutos.';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => 'Cambiar';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'Tipo de actividad cambiado. Tus tiempos de recorrido se están revisando de nuevo.';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'El tipo de esta actividad se cambió en otro sitio. Revísalo e inténtalo de nuevo.';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'No se pudo cambiar el tipo de actividad. Inténtalo de nuevo.';
+
+  @override
   String runDetailParkCourseAttemptMockedLocation(String course) {
     return '$course: sin tiempo. Parte de tu ubicación vino de una app de ubicación simulada, así que el tiempo no puede contar. Desactiva la ubicación simulada y vuelve a grabar el recorrido.';
   }
@@ -24746,4 +24818,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'Punto de control $number de $count';
   }
+
+  @override
+  String get boardFlagAction => 'Señalar este tiempo';
+
+  @override
+  String get boardFlagTitle => '¿Señalar este tiempo?';
+
+  @override
+  String get boardFlagBody =>
+      'Cuéntanos qué parece incorrecto. Si varios corredores señalan el mismo tiempo, sale de la clasificación mientras alguien lo revisa. No se le dice al corredor quién lo señaló.';
+
+  @override
+  String get boardFlagReason => 'Motivo: datos dudosos';
+
+  @override
+  String get boardFlagNoteLabel => '¿Qué parece incorrecto?';
+
+  @override
+  String get boardFlagSubmit => 'Señalar tiempo';
+
+  @override
+  String get boardFlagSent => 'Gracias. Lo revisaremos.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'Ya señalaste este tiempo.';
+
+  @override
+  String get boardFlagErrorGone =>
+      'Este tiempo ya no está en la clasificación.';
+
+  @override
+  String get boardFlagErrorFailed => 'No se pudo enviar. Inténtalo de nuevo.';
 }

@@ -157,6 +157,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			water: snapshot.water,
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
+			fords: spec.trail_review?.fords,
 		});
 
 		const geojson = {
@@ -231,6 +232,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			continue;
 		}
 		const leadIn = traceVia({ ways, nodes: snapshot.nodes, via: race.lead_in_via });
+		assertLeadInSimple(race.slug, leadIn);
 		const loop = traceVia({ ways, nodes: snapshot.nodes, via: race.loop_via });
 		const sequence = lapCourse({ leadIn, loop, laps: race.laps });
 		footAccessWarn(race.slug, sequence, ways, spec.trail_review, warn);
@@ -274,6 +276,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			water: snapshot.water,
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
+			fords: spec.trail_review?.fords,
 		});
 		const startFinish = { lat: waypoints[0].lat, lng: waypoints[0].lng };
 
@@ -438,6 +441,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		water: snapshot.water,
 		roadConnectors: roadConnectorIds(spec.trail_review),
 		roadCrossings: snapshot.road_crossings?.nodes,
+		fords: spec.trail_review?.fords,
 	});
 	const start = { lat: waypoints[0].lat, lng: waypoints[0].lng };
 	const last = waypoints[waypoints.length - 1];
@@ -500,6 +504,31 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 			gate_failures: gate,
 		},
 	};
+}
+
+/**
+ * A lead-in runs once out from the start to the loop and once back, so it
+ * must be a simple path: one that comes back through a node it has passed
+ * doubles back on itself (a via node past a junction, then back to it), and
+ * the runner would cover that stretch four times. The traced distance can
+ * still land near the race distance, so the build refuses it here, naming
+ * the node, rather than leave it to the payload's distance check.
+ *
+ * @param {string} slug
+ * @param {number[]} leadIn the traced lead-in node path
+ */
+function assertLeadInSimple(slug, leadIn) {
+	/** @type {Map<number, number>} */
+	const seen = new Map();
+	for (let i = 0; i < leadIn.length; i++) {
+		const first = seen.get(leadIn[i]);
+		if (first !== undefined) {
+			throw new Error(
+				`${slug}: the lead-in revisits node ${leadIn[i]} (steps ${first + 1} and ${i + 1} of ${leadIn.length}); it doubles back on itself, so fix lead_in_via to run straight from the start to the loop`,
+			);
+		}
+		seen.set(leadIn[i], i);
+	}
 }
 
 /**

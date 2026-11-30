@@ -15,17 +15,17 @@ Le coureur qui progresse n'est pas celui qui a des semaines héroïques occasion
 
 ## À quelle fréquence courir
 
-Pour un débutant, **trois sorties par semaine** est le bon équilibre : assez pour développer la forme et installer une habitude, avec des jours de repos entre pour assimiler le travail. À mesure que vous vous adaptez, quatre ou cinq deviennent gérables. Plus n'est pas automatiquement mieux — ajouter des sorties plus vite que votre corps ne peut s'adapter est le chemin classique vers la blessure. Ajoutez au plus une sortie par semaine quand vous montez d'un cran, et seulement une fois que la charge actuelle vous paraît facile.
+Pour un débutant, *trois sorties par semaine* est le bon équilibre : assez pour développer la forme et installer une habitude, avec des jours de repos entre pour assimiler le travail. À mesure que vous vous adaptez, quatre ou cinq deviennent gérables. Plus n'est pas automatiquement mieux — ajouter des sorties plus vite que votre corps ne peut s'adapter est le chemin classique vers la blessure. Ajoutez au plus une sortie par semaine quand vous montez d'un cran, et seulement une fois que la charge actuelle vous paraît facile.
 
 ## Équilibrer le facile et le dur
 
-La plus grande erreur des coureurs amateurs est de courir chaque séance au même effort moyennement dur — trop dur pour récupérer, trop facile pour provoquer une vraie adaptation. La solution est le principe sur lequel repose tout bon plan : **l'essentiel de votre course doit être facile.**
+La plus grande erreur des coureurs amateurs est de courir chaque séance au même effort moyennement dur — trop dur pour récupérer, trop facile pour provoquer une vraie adaptation. La solution est le principe sur lequel repose tout bon plan : *l'essentiel de votre course doit être facile.*
 
 Une semaine raisonnable mélange :
 
-- **Des sorties faciles** — allure de conversation, le gros de votre semaine. Elles construisent votre base aérobie, le socle sur lequel repose tout le reste.
-- **Une séance plus dure** — une fois la base établie, un seul effort plus rapide ou plus long par semaine (fractionné, séance au tempo ou sortie longue facile) fournit le stimulus pour progresser.
-- **La sortie longue** — allonger progressivement la durée d'une sortie par semaine est ce qui débloque la distance.
+- *Des sorties faciles* — allure de conversation, le gros de votre semaine. Elles construisent votre base aérobie, le socle sur lequel repose tout le reste.
+- *Une séance plus dure* — une fois la base établie, un seul effort plus rapide ou plus long par semaine (fractionné, séance au tempo ou sortie longue facile) fournit le stimulus pour progresser.
+- *La sortie longue* — allonger progressivement la durée d'une sortie par semaine est ce qui débloque la distance.
 
 Si vous ne retenez qu'une chose : ralentissez vos sorties faciles pour pouvoir pousser correctement votre unique séance dure.
 

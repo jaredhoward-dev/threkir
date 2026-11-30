@@ -326,6 +326,7 @@ function mergeShortRuns(runs, cum) {
  *   water?: Array<{ name?: string, ring: { lat: number, lon: number }[] }>,
  *   roadConnectors?: number[],
  *   roadCrossings?: Record<string, CrossingNode>,
+ *   fords?: number[],
  *   lang: string,
  *   gettingThere?: string | null,
  * }} GuideInput
@@ -342,7 +343,12 @@ function mergeShortRuns(runs, cum) {
  * for how far. `roadCrossings` is the snapshot's `road_crossings.nodes`:
  * each motor road the course crosses at grade is a `crossing` step of
  * `road`. Without it (a snapshot fetched before road crossings were) the
- * guide has no road crossings, and is otherwise the same.
+ * guide has no road crossings, and is otherwise the same. `fords` is the
+ * park's `trail_review.fords`: the land manager's list of ways that cross
+ * water with no bridge. It wins over OSM's tags, as it does in the review, so
+ * a listed way OSM draws as a bridge is a `ford` crossing. A listed way OSM
+ * marks as neither gives no step: the list says the way crosses water, not
+ * where along it, and the guide names no place it cannot place.
  */
 
 /**
@@ -351,6 +357,13 @@ function mergeShortRuns(runs, cum) {
 export function buildRouteGuide(input) {
 	const { sequence, nodes, ways, allWays, lengthM, checkpointAtM, lang } = input;
 	const offsetM = input.offsetM ?? 0;
+	const fordIds = new Set(input.fords ?? []);
+	/** What water crossing a way is: the land manager's ford list first, then OSM's tags. */
+	const waterCrossing = (/** @type {SnapshotWay | null | undefined} */ w) => {
+		if (!w) return null;
+		if (fordIds.has(w.id) && (w.tags?.bridge === 'yes' || w.tags?.ford === 'yes')) return 'ford';
+		return w.tags?.ford === 'yes' ? 'ford' : w.tags?.bridge === 'yes' ? 'bridge' : null;
+	};
 	const points = sequence.map((id) => {
 		const n = nodes[String(id)];
 		if (!n) throw new Error(`node ${id} is missing from the snapshot`);
@@ -434,11 +447,9 @@ export function buildRouteGuide(input) {
 	/** @type {{ at: number, crossing: string }[]} */
 	const crossings = [];
 	for (let i = 0; i < edgeWay.length; i++) {
-		const tags = edgeWay[i]?.tags ?? {};
-		const crossing = tags.ford === 'yes' ? 'ford' : tags.bridge === 'yes' ? 'bridge' : null;
+		const crossing = waterCrossing(edgeWay[i]);
 		if (!crossing) continue;
-		const prevTags = i > 0 ? (edgeWay[i - 1]?.tags ?? {}) : {};
-		if (edgeWay[i] === edgeWay[i - 1] && (prevTags.ford === 'yes' || prevTags.bridge === 'yes')) continue;
+		if (i > 0 && edgeWay[i] === edgeWay[i - 1]) continue;
 		const last = crossings[crossings.length - 1];
 		if (last && last.crossing === crossing && cum[i] - last.at < CROSSING_MERGE_M) continue;
 		crossings.push({ at: cum[i], crossing });
@@ -447,8 +458,11 @@ export function buildRouteGuide(input) {
 
 	// A road on a bridge or in a tunnel is not at grade, and neither is a
 	// course that goes over or under the road on a bridge or tunnel of its own.
+	// A way the land manager lists as a ford is wet, whatever OSM says, so it
+	// is not a bridge over the road either.
 	const graded = (/** @type {SnapshotWay | null} */ w) => {
 		const t = w?.tags ?? {};
+		if (w && fordIds.has(w.id)) return t.tunnel !== undefined && t.tunnel !== 'no';
 		return (t.bridge !== undefined && t.bridge !== 'no') || (t.tunnel !== undefined && t.tunnel !== 'no');
 	};
 	/** @type {{ at: number, name: string | null, signal: boolean }[]} */

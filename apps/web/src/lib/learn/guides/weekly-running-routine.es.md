@@ -15,17 +15,17 @@ El corredor que mejora no es el que tiene semanas heroicas de vez en cuando: es 
 
 ## Con qué frecuencia correr
 
-Para un principiante, **tres carreras por semana** es el punto justo: suficiente para ganar forma y formar un hábito, con días de descanso entre medias para asimilar el trabajo. A medida que te adaptas, cuatro o cinco se vuelven manejables. Más no es automáticamente mejor: añadir carreras más rápido de lo que tu cuerpo puede adaptarse es el camino clásico a la lesión. Suma como mucho una carrera por semana cuando subas el escalón, y solo cuando la carga actual se sienta fácil.
+Para un principiante, *tres carreras por semana* es el punto justo: suficiente para ganar forma y formar un hábito, con días de descanso entre medias para asimilar el trabajo. A medida que te adaptas, cuatro o cinco se vuelven manejables. Más no es automáticamente mejor: añadir carreras más rápido de lo que tu cuerpo puede adaptarse es el camino clásico a la lesión. Suma como mucho una carrera por semana cuando subas el escalón, y solo cuando la carga actual se sienta fácil.
 
 ## Equilibrar lo fácil y lo duro
 
-El mayor error de los corredores aficionados es correr cada sesión con el mismo esfuerzo medio-duro: demasiado duro para recuperarse, demasiado fácil para impulsar una adaptación real. La solución es el principio sobre el que se construye todo buen plan: **la mayor parte de tu carrera debe ser fácil.**
+El mayor error de los corredores aficionados es correr cada sesión con el mismo esfuerzo medio-duro: demasiado duro para recuperarse, demasiado fácil para impulsar una adaptación real. La solución es el principio sobre el que se construye todo buen plan: *la mayor parte de tu carrera debe ser fácil.*
 
 Una semana sensata mezcla:
 
-- **Carreras fáciles** — ritmo de conversación, el grueso de tu semana. Construyen tu base aeróbica, los cimientos sobre los que se asienta todo lo demás.
-- **Una sesión más dura** — una vez que tienes base, un único esfuerzo más rápido o más largo por semana (series, una carrera a tempo o una carrera fácil más larga) aporta el estímulo para mejorar.
-- **La tirada larga** — aumentar poco a poco la duración de una carrera por semana es lo que desbloquea la distancia.
+- *Carreras fáciles* — ritmo de conversación, el grueso de tu semana. Construyen tu base aeróbica, los cimientos sobre los que se asienta todo lo demás.
+- *Una sesión más dura* — una vez que tienes base, un único esfuerzo más rápido o más largo por semana (series, una carrera a tempo o una carrera fácil más larga) aporta el estímulo para mejorar.
+- *La tirada larga* — aumentar poco a poco la duración de una carrera por semana es lo que desbloquea la distancia.
 
 Si solo recuerdas una cosa: frena tus carreras fáciles para poder exprimir como es debido tu única sesión dura.
 

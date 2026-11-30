@@ -19,9 +19,9 @@ Der Plan ist von Natur aus nachsichtig. Fühlt sich eine Woche zu schwer an, wie
 
 Jede Einheit hat dieselben drei Teile:
 
-1. **Aufwärmen** mit einem zügigen Spaziergang von fünf Minuten. Das ist nicht verhandelbar — es weckt die Muskeln und das Herz-Kreislauf-System, damit die Laufintervalle keinen Schock auslösen.
-2. **Die Intervalle.** Ein Satz aus Lauf-/Geh-Wiederholungen. Frühe Wochen lauten vielleicht "60 Sekunden laufen, 90 Sekunden gehen, achtmal." Spätere Wochen dehnen das Laufen aus und schrumpfen das Gehen, bis das Gehen verschwunden ist.
-3. **Abkühlen** mit einem weiteren lockeren Spaziergang von fünf Minuten, damit sich dein Puls beruhigen kann.
+1. *Aufwärmen* mit einem zügigen Spaziergang von fünf Minuten. Das ist nicht verhandelbar — es weckt die Muskeln und das Herz-Kreislauf-System, damit die Laufintervalle keinen Schock auslösen.
+2. *Die Intervalle.* Ein Satz aus Lauf-/Geh-Wiederholungen. Frühe Wochen lauten vielleicht "60 Sekunden laufen, 90 Sekunden gehen, achtmal." Spätere Wochen dehnen das Laufen aus und schrumpfen das Gehen, bis das Gehen verschwunden ist.
+3. *Abkühlen* mit einem weiteren lockeren Spaziergang von fünf Minuten, damit sich dein Puls beruhigen kann.
 
 Mache drei Einheiten pro Woche, mit einem Ruhe- oder lockeren Tag zwischen jeder. Neun Einheiten pro Woche sind nicht neunmal besser — so verletzt du dich.
 

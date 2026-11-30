@@ -13,9 +13,9 @@ cta:
 
 Sua primeira prova deveria ser uma celebração, não um teste. Algumas coisas tornam uma prova amigável para iniciantes:
 
-- **Uma distância que você já consegue cobrir.** Um 5K é a primeira prova perfeita — longa o bastante para parecer uma conquista, curta o bastante para que terminar esteja ao alcance de qualquer um que tenha feito um Couch to 5K.
-- **Um clima acolhedor.** Os 5K semanais gratuitos e as corridas comunitárias são feitos para estreantes e não têm nada da intimidação de uma maratona de cidade grande.
-- **Uma data distante o suficiente** para você ter semanas de preparo, não dias.
+- *Uma distância que você já consegue cobrir.* Um 5K é a primeira prova perfeita — longa o bastante para parecer uma conquista, curta o bastante para que terminar esteja ao alcance de qualquer um que tenha feito um Couch to 5K.
+- *Um clima acolhedor.* Os 5K semanais gratuitos e as corridas comunitárias são feitos para estreantes e não têm nada da intimidação de uma maratona de cidade grande.
+- *Uma data distante o suficiente* para você ter semanas de preparo, não dias.
 
 ## Encontrar um evento
 
@@ -29,9 +29,9 @@ A inscrição em uma prova organizada costuma ser um formulário curto on-line: 
 
 ## O que esperar no dia da prova
 
-- **Chegue cedo.** Dê-se tempo para estacionar, achar a largada, ir ao banheiro (as filas são longas) e aquecer.
-- **Posicione-se com honestidade.** Fique mais atrás se não tiver certeza do seu ritmo — é bem mais agradável ultrapassar do que ser atropelado.
-- **Comece devagar** (veja nosso guia sobre administrar o ritmo da sua primeira prova) e aproveite. A multidão, os outros corredores e a linha de chegada são todo o sentido.
-- **Absorva a chegada.** Sua primeira linha de chegada é um marco de verdade. Seja qual for o tempo no relógio, você agora é um corredor que correu uma prova.
+- *Chegue cedo.* Dê-se tempo para estacionar, achar a largada, ir ao banheiro (as filas são longas) e aquecer.
+- *Posicione-se com honestidade.* Fique mais atrás se não tiver certeza do seu ritmo — é bem mais agradável ultrapassar do que ser atropelado.
+- *Comece devagar* (veja nosso guia sobre administrar o ritmo da sua primeira prova) e aproveite. A multidão, os outros corredores e a linha de chegada são todo o sentido.
+- *Absorva a chegada.* Sua primeira linha de chegada é um marco de verdade. Seja qual for o tempo no relógio, você agora é um corredor que correu uma prova.
 
 > Uma nota sobre encontrar eventos: o calendário de corridas reúne as próximas provas, que você pode filtrar por distância e buscar perto de você, e depois de correr dá para importar ali o seu resultado oficial. Os clubes de corrida e seus eventos são a outra boa porta de entrada — entre os dois, não vai faltar uma primeira prova.

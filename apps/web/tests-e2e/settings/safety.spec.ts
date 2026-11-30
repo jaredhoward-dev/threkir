@@ -268,9 +268,13 @@ test.describe('/settings/safety', () => {
 		// The page is prerendered: the prompt paints before Svelte wires
 		// onclick. Without the mount gate the button looks live in the
 		// static HTML, so a click that lands first is silently dropped and
-		// the card sits on 'prompt' forever. Stalling the JS makes that
-		// window wide enough to assert on — a loaded CI runner hits the
-		// same window by accident, which is what made this flake.
+		// the card sits on 'prompt' forever. Holding every script until the
+		// disabled state is asserted makes that window as wide as the test
+		// needs — a loaded CI runner hits the same window by accident, which
+		// is what made this flake. Hold, then release: a fixed per-request
+		// delay multiplies by the dev server's import waterfall, and Kit 3.4's
+		// deeper client graph (15 sequential rounds) pushed 2 s a request past
+		// the 30 s test timeout.
 		const admin = getAdminClient();
 		const email = `hydrate-${Date.now()}@safe.local`;
 		const { error: insErr } = await admin
@@ -287,8 +291,12 @@ test.describe('/settings/safety', () => {
 
 		const ctx = await browser.newContext();
 		const anon = await ctx.newPage();
+		let releaseScripts!: () => void;
+		const scriptsHeld = new Promise<void>((resolve) => {
+			releaseScripts = resolve;
+		});
 		await anon.route(/\.js(\?.*)?$/, async (route) => {
-			await new Promise((resolve) => setTimeout(resolve, 2_000));
+			await scriptsHeld;
 			await route.continue();
 		});
 		try {
@@ -298,6 +306,7 @@ test.describe('/settings/safety', () => {
 			// Prompt is painted, but the controls are inert until mount.
 			await expect(card).toHaveAttribute('data-state', 'prompt', { timeout: 5_000 });
 			await expect(button).toBeDisabled();
+			releaseScripts();
 
 			// Playwright's actionability check now waits out hydration
 			// rather than firing into a dead handler.

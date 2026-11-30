@@ -22,18 +22,18 @@
 	);
 
 	onMount(() => {
-		if (data.session) void recordShareView('session', data.id);
+		if (data.sharedSession) void recordShareView('session', data.id);
 	});
 
-	let hasSession = $derived(!!data.session);
+	let hasSession = $derived(!!data.sharedSession);
 	let athlete = $derived(data.displayName ?? '');
-	let heroTitle = $derived((data.session?.title ?? '').trim());
+	let heroTitle = $derived((data.sharedSession?.title ?? '').trim());
 
-	let title = $derived(buildSessionShareTitle(data.session, data.displayName));
-	let description = $derived(buildSessionShareDescription(data.session, data.displayName));
+	let title = $derived(buildSessionShareTitle(data.sharedSession, data.displayName));
+	let description = $derived(buildSessionShareDescription(data.sharedSession, data.displayName));
 	let canonicalUrl = $derived(buildSessionShareCanonical(data.siteUrl, data.id));
 	let jsonLd = $derived(
-		buildSessionJsonLd(data.session, {
+		buildSessionJsonLd(data.sharedSession, {
 			id: data.id,
 			base: data.siteUrl,
 			displayName: data.displayName
@@ -43,10 +43,10 @@
 	// Expand blocks → items into ordered steps (per-side split into L/R) via the
 	// shared parity helper, exactly as the owner's /sessions/[id] read view does.
 	let expanded = $derived.by(() => {
-		if (!data.session) return { steps: [] as SessionStep[], totalS: 0 };
+		if (!data.sharedSession) return { steps: [] as SessionStep[], totalS: 0 };
 		return expandSessionSteps({
-			blocks: data.session.blocks.map((b) => ({ id: b.id, position: b.position, name: b.name })),
-			items: data.session.items.map((it) => ({
+			blocks: data.sharedSession.blocks.map((b) => ({ id: b.id, position: b.position, name: b.name })),
+			items: data.sharedSession.items.map((it) => ({
 				id: it.id,
 				block_id: it.block_id,
 				position: it.position,
@@ -61,7 +61,7 @@
 		});
 	});
 
-	let estMinutes = $derived(sessionEstimatedMinutes(data.session));
+	let estMinutes = $derived(sessionEstimatedMinutes(data.sharedSession));
 
 	function stepName(step: SessionStep): string {
 		if (step.side === 'left') return m('session.sideLeft', { name: step.movementName });
@@ -104,8 +104,8 @@
 				{#if heroTitle}{heroTitle}{:else if athlete}{m('shareSession.heroAthleteSession', { name: athlete })}{:else}{m('shareSession.heroPublicSession')}{/if}
 			</h1>
 			<p class="subtitle">
-				{#if data.session!.discipline}{data.session!.discipline}{/if}
-				{#if data.session!.equipment}· {data.session!.equipment}{/if}
+				{#if data.sharedSession!.discipline}{data.sharedSession!.discipline}{/if}
+				{#if data.sharedSession!.equipment}· {data.sharedSession!.equipment}{/if}
 				{#if estMinutes > 0}· {m('session.estDuration', { minutes: estMinutes })}{/if}
 			</p>
 		</section>
@@ -113,7 +113,7 @@
 		<main class="content" id="main-content">
 			<div class="summary-grid">
 				<div class="summary-stat">
-					<span class="summary-value">{data.session!.items.length}</span>
+					<span class="summary-value">{data.sharedSession!.items.length}</span>
 					<span class="summary-label">{m('shareSession.movementsLabel')}</span>
 				</div>
 				{#if estMinutes > 0}

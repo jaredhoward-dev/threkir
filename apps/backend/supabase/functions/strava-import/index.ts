@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { checkRateLimit, checkRateLimitTiered } from '../_shared/rate_limit.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
@@ -436,7 +436,12 @@ async function handleConnect(
 	// immediately. 90 days is a sensible default — Strava's athlete list
 	// goes much further back but that's rarely what someone wants on day
 	// one.
-	const result = await backfill(supabase, userId, tokens.access_token, 90);
+	// The runs are written by the service role so a provenance Strava reports
+	// is server-written (decisions § 2623); reads stay on the caller's client.
+	const result = await backfill(supabase, userId, tokens.access_token, 90, {
+		client: admin,
+		callerId: userId,
+	});
 	return Response.json({ ...result, athlete_id: athleteId });
 }
 
@@ -511,6 +516,11 @@ async function handleSync(
 		}
 	}
 
-	const result = await backfill(supabase, userId, accessToken, lookbackDays);
+	// As in handleConnect: the service role writes the runs, the caller reads.
+	const importWriter = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey());
+	const result = await backfill(supabase, userId, accessToken, lookbackDays, {
+		client: importWriter,
+		callerId: userId,
+	});
 	return Response.json(result);
 }

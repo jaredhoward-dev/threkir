@@ -15,17 +15,17 @@ O corredor que evolui não é o que tem semanas heroicas de vez em quando — é
 
 ## Com que frequência correr
 
-Para quem começa, **três corridas por semana** é o ponto ideal: o suficiente para ganhar forma física e criar o hábito, com dias de descanso pelo meio para assimilar o trabalho. À medida que se adapta, quatro ou cinco passam a ser comportáveis. Mais não é automaticamente melhor — acrescentar corridas mais depressa do que o corpo se consegue adaptar é o caminho clássico para a lesão. Quando subir a carga, acrescente no máximo uma corrida por semana, e só quando a carga atual já parecer fácil.
+Para quem começa, *três corridas por semana* é o ponto ideal: o suficiente para ganhar forma física e criar o hábito, com dias de descanso pelo meio para assimilar o trabalho. À medida que se adapta, quatro ou cinco passam a ser comportáveis. Mais não é automaticamente melhor — acrescentar corridas mais depressa do que o corpo se consegue adaptar é o caminho clássico para a lesão. Quando subir a carga, acrescente no máximo uma corrida por semana, e só quando a carga atual já parecer fácil.
 
 ## Equilibrar o leve e o forte
 
-O maior erro dos corredores amadores é fazer todas as sessões ao mesmo esforço moderado a forte — forte demais para recuperar, leve demais para provocar uma adaptação a sério. A solução é o princípio sobre o qual assenta qualquer bom plano: **a maior parte da sua corrida deve ser leve.**
+O maior erro dos corredores amadores é fazer todas as sessões ao mesmo esforço moderado a forte — forte demais para recuperar, leve demais para provocar uma adaptação a sério. A solução é o princípio sobre o qual assenta qualquer bom plano: *a maior parte da sua corrida deve ser leve.*
 
 Uma semana sensata combina:
 
-- **Corridas leves** — ao ritmo de conversa, o grosso da semana. Constroem a base aeróbia, o alicerce de tudo o resto.
-- **Uma sessão mais forte** — quando já tiver base, um único esforço mais rápido ou mais longo por semana (intervalos, um treino de tempo ou uma corrida leve mais longa) dá o estímulo para evoluir.
-- **A corrida longa** — aumentar aos poucos a duração de uma corrida por semana é o que abre a porta à distância.
+- *Corridas leves* — ao ritmo de conversa, o grosso da semana. Constroem a base aeróbia, o alicerce de tudo o resto.
+- *Uma sessão mais forte* — quando já tiver base, um único esforço mais rápido ou mais longo por semana (intervalos, um treino de tempo ou uma corrida leve mais longa) dá o estímulo para evoluir.
+- *A corrida longa* — aumentar aos poucos a duração de uma corrida por semana é o que abre a porta à distância.
 
 Se só retiver uma ideia, que seja esta: abrande as corridas leves para conseguir puxar a sério na sua única sessão forte.
 

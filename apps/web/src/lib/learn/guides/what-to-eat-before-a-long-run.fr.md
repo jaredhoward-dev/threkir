@@ -15,19 +15,19 @@ Les sorties courtes et faciles ne demandent aucune préparation particulière �
 
 ## Le timing
 
-Le levier de loin le plus important, c'est *quand* vous mangez, pas exactement quoi.
+Le levier de loin le plus important, c'est _quand_ vous mangez, pas exactement quoi.
 
-- **Un vrai repas** demande deux à trois heures de digestion avant de courir. Mangez, puis laissez votre estomac se calmer.
-- **Une petite collation** peut passer 30 à 60 minutes avant, si vous ne pouvez pas caser un vrai repas.
-- **Juste avant de courir** est la pire fenêtre — un aliment qui stagne, non digéré, dans le ventre, c'est ce qui provoque le redouté point de côté et les soucis d'estomac en pleine sortie.
+- *Un vrai repas* demande deux à trois heures de digestion avant de courir. Mangez, puis laissez votre estomac se calmer.
+- *Une petite collation* peut passer 30 à 60 minutes avant, si vous ne pouvez pas caser un vrai repas.
+- *Juste avant de courir* est la pire fenêtre — un aliment qui stagne, non digéré, dans le ventre, c'est ce qui provoque le redouté point de côté et les soucis d'estomac en pleine sortie.
 
 Trouvez à l'entraînement le timing qui vous convient, jamais le jour de la course.
 
 ## Quoi manger
 
-Visez **à dominante glucidique, pauvre en graisses, pauvre en fibres, modéré en protéines**. Les glucides sont le carburant que vos muscles vont chercher en premier, et ils se digèrent proprement. De bons choix avant une sortie longue : flocons d'avoine, tartines au miel ou à la confiture, une banane, un bagel, du riz. Ils vous donnent de l'énergie disponible sans peser sur l'estomac.
+Visez *à dominante glucidique, pauvre en graisses, pauvre en fibres, modéré en protéines*. Les glucides sont le carburant que vos muscles vont chercher en premier, et ils se digèrent proprement. De bons choix avant une sortie longue : flocons d'avoine, tartines au miel ou à la confiture, une banane, un bagel, du riz. Ils vous donnent de l'énergie disponible sans peser sur l'estomac.
 
-Pour les sorties au-delà d'environ 90 minutes, prévoyez de prendre des glucides *pendant* la course aussi — un gel, des pâtes de fruits ou une boisson de l'effort toutes les 30 à 45 minutes empêche le réservoir de se vider.
+Pour les sorties au-delà d'environ 90 minutes, prévoyez de prendre des glucides _pendant_ la course aussi — un gel, des pâtes de fruits ou une boisson de l'effort toutes les 30 à 45 minutes empêche le réservoir de se vider.
 
 ## L'hydratation
 
@@ -35,8 +35,8 @@ Buvez à la soif dans les heures qui précèdent — être bien hydraté au dép
 
 ## Quoi éviter
 
-- **Les aliments gras et riches en fibres** (fritures, sauces crémeuses, grosses salades, légumineuses) — ils se digèrent lentement et provoquent des troubles digestifs.
-- **Tout ce qui est nouveau.** Le matin de la course n'est pas le moment d'essayer un gel ou un petit-déjeuner inconnu. Répétez votre alimentation lors des sorties longues à l'entraînement.
-- **Trop, trop tard.** Un repas lourd une heure avant la sortie vous restera sur l'estomac et vous ralentira.
+- *Les aliments gras et riches en fibres* (fritures, sauces crémeuses, grosses salades, légumineuses) — ils se digèrent lentement et provoquent des troubles digestifs.
+- *Tout ce qui est nouveau.* Le matin de la course n'est pas le moment d'essayer un gel ou un petit-déjeuner inconnu. Répétez votre alimentation lors des sorties longues à l'entraînement.
+- *Trop, trop tard.* Un repas lourd une heure avant la sortie vous restera sur l'estomac et vous ralentira.
 
 Bien régler tout cela est affaire de quelques essais. Consigner ce que vous avez mangé et comment s'est passée la sortie rend le schéma vite évident — vous apprendrez rapidement quel petit-déjeuner et quel timing vous laissent léger et bien alimenté.

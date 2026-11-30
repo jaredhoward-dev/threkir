@@ -7746,6 +7746,10 @@ export type Database = {
         Args: { p_changes?: Json; p_plan_id: string; p_workout_ids: string[] }
         Returns: undefined
       }
+      appeal_segment_effort: {
+        Args: { p_effort_id: string; p_notes: string }
+        Returns: string
+      }
       apply_ai_plan_edits: {
         Args: {
           p_include_following: boolean
@@ -8504,6 +8508,10 @@ export type Database = {
       finish_job: {
         Args: { err?: string; job_id: number; result_status: string }
         Returns: undefined
+      }
+      flag_segment_effort: {
+        Args: { p_effort_id: string; p_notes: string }
+        Returns: string
       }
       fundraiser_anchor_visible: {
         Args: { p_event_id: string; p_run_id: string }

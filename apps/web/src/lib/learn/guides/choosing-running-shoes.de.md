@@ -17,20 +17,20 @@ Du kannst in fast allem laufen, aber die Schuhe sind die Ausnahme. Sie sind das 
 
 Die meiste Marketingsprache lässt sich auf zwei Familien reduzieren.
 
-- **Neutrale** Schuhe haben eine gleichmäßige Dämpfung und keine eingebaute Korrektur. Sie passen zur Mehrheit der Läufer, deren Füße in einem normalen, gesunden Maß nach innen rollen.
-- **Stabilitätsschuhe** ergänzen festeres Material an der Innenkante, um übermäßiges Einwärtsrollen (Überpronation) abzufangen. Sie helfen einer Minderheit von Läufern, die die Unterstützung wirklich braucht.
+- *Neutrale* Schuhe haben eine gleichmäßige Dämpfung und keine eingebaute Korrektur. Sie passen zur Mehrheit der Läufer, deren Füße in einem normalen, gesunden Maß nach innen rollen.
+- *Stabilitätsschuhe* ergänzen festeres Material an der Innenkante, um übermäßiges Einwärtsrollen (Überpronation) abzufangen. Sie helfen einer Minderheit von Läufern, die die Unterstützung wirklich braucht.
 
 Überdenke das nicht zu sehr. Solange du keine Vorgeschichte bestimmter Verletzungen oder eine Ganganalyse hast, die etwas anderes sagt, beginne neutral und bequem. Die "Unterstützung, die du brauchst"-Industrie verkauft Korrektur über; Komfort ist ein weit besserer Indikator dafür, verletzungsfrei zu bleiben, als jede Pronationskategorie.
 
 ## Die richtige Passform finden
 
-- **Eine Nummer größer.** Laufende Füße schwellen an. Lass eine Daumenbreite zwischen deiner längsten Zehe und dem Schuhende — oft eine halbe oder eine ganze Nummer größer als deine Alltagsschuhe.
-- **Probiere sie spät am Tag an**, wenn deine Füße am größten sind, und trage deine Laufsocken.
-- **Geh und jogge in ihnen.** Ein gutes Laufgeschäft lässt dich auf einem Laufband oder draußen testen. Wenn im Laden etwas drückt oder scheuert, wird es bei Kilometer acht schlimmer.
-- **Ignoriere die Farbe.** Passform zuerst, Optik zuletzt.
+- *Eine Nummer größer.* Laufende Füße schwellen an. Lass eine Daumenbreite zwischen deiner längsten Zehe und dem Schuhende — oft eine halbe oder eine ganze Nummer größer als deine Alltagsschuhe.
+- *Probiere sie spät am Tag an*, wenn deine Füße am größten sind, und trage deine Laufsocken.
+- *Geh und jogge in ihnen.* Ein gutes Laufgeschäft lässt dich auf einem Laufband oder draußen testen. Wenn im Laden etwas drückt oder scheuert, wird es bei Kilometer acht schlimmer.
+- *Ignoriere die Farbe.* Passform zuerst, Optik zuletzt.
 
 ## Wann du sie ersetzen solltest
 
-Die Dämpfung verdichtet sich und hört auf, Stöße abzufangen, lange bevor das Obermaterial abgenutzt aussieht. Als Faustregel hält ein Paar **500 bis 800 Kilometer**. Schwerere Läufer und härtere Untergründe verschleißen sie schneller. Die verräterischen Anzeichen sind neue Beschwerden in Knien, Hüften oder Schienbeinen, die ohne Änderung deines Trainings auftauchen — oft haben die Schuhe nachgegeben, nicht deine Beine.
+Die Dämpfung verdichtet sich und hört auf, Stöße abzufangen, lange bevor das Obermaterial abgenutzt aussieht. Als Faustregel hält ein Paar *500 bis 800 Kilometer*. Schwerere Läufer und härtere Untergründe verschleißen sie schneller. Die verräterischen Anzeichen sind neue Beschwerden in Knien, Hüften oder Schienbeinen, die ohne Änderung deines Trainings auftauchen — oft haben die Schuhe nachgegeben, nicht deine Beine.
 
 Am einfachsten erkennst du den fälligen Wechsel, indem du die Distanz auf jedem Paar mitläufst. Wenn du deine Ausrüstung protokollierst, kann dich die App warnen, wenn ein Schuh sich dem Ende seiner Lebensdauer nähert, sodass du ihn ersetzt, bevor die Beschwerden beginnen, statt danach.

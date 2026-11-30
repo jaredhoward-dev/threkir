@@ -13,9 +13,9 @@ cta:
 
 Votre première course devrait être une fête, pas une épreuve. Quelques éléments rendent une course accueillante pour les débutants :
 
-- **Une distance que vous pouvez déjà couvrir.** Un 5 km est la première course parfaite — assez long pour ressembler à un accomplissement, assez court pour que la ligne d'arrivée soit à la portée de quiconque a suivi un Couch to 5K.
-- **Une ambiance bienveillante.** Les 5 km hebdomadaires gratuits et les courses conviviales sont faits pour les débutants et n'ont rien de l'intimidation d'un marathon de grande ville.
-- **Une date assez lointaine** pour avoir des semaines de préparation, pas des jours.
+- *Une distance que vous pouvez déjà couvrir.* Un 5 km est la première course parfaite — assez long pour ressembler à un accomplissement, assez court pour que la ligne d'arrivée soit à la portée de quiconque a suivi un Couch to 5K.
+- *Une ambiance bienveillante.* Les 5 km hebdomadaires gratuits et les courses conviviales sont faits pour les débutants et n'ont rien de l'intimidation d'un marathon de grande ville.
+- *Une date assez lointaine* pour avoir des semaines de préparation, pas des jours.
 
 ## Trouver un événement
 
@@ -29,9 +29,9 @@ L'inscription à une course organisée se résume en général à un court formu
 
 ## À quoi s'attendre le jour de la course
 
-- **Arrivez tôt.** Donnez-vous le temps de vous garer, de trouver le départ, d'aller aux toilettes (les files sont longues) et de vous échauffer.
-- **Placez-vous honnêtement.** Partez plutôt à l'arrière si vous n'êtes pas sûr de votre allure — il est bien plus agréable de doubler que de se faire submerger.
-- **Partez lentement** (voir notre guide sur la gestion de l'allure de votre première course) et profitez-en. La foule, les autres coureurs et la ligne d'arrivée sont tout l'intérêt.
-- **Savourez l'arrivée.** Votre première ligne d'arrivée est un véritable cap. Quel que soit le temps au chrono, vous êtes désormais un coureur qui a couru une course.
+- *Arrivez tôt.* Donnez-vous le temps de vous garer, de trouver le départ, d'aller aux toilettes (les files sont longues) et de vous échauffer.
+- *Placez-vous honnêtement.* Partez plutôt à l'arrière si vous n'êtes pas sûr de votre allure — il est bien plus agréable de doubler que de se faire submerger.
+- *Partez lentement* (voir notre guide sur la gestion de l'allure de votre première course) et profitez-en. La foule, les autres coureurs et la ligne d'arrivée sont tout l'intérêt.
+- *Savourez l'arrivée.* Votre première ligne d'arrivée est un véritable cap. Quel que soit le temps au chrono, vous êtes désormais un coureur qui a couru une course.
 
 > Une note sur la recherche d'événements : le calendrier des courses recense les épreuves à venir, que vous pouvez filtrer par distance et chercher près de chez vous, et une fois la course terminée vous y importez votre résultat officiel. Les clubs de course et leurs événements restent l'autre bonne porte d'entrée — entre les deux, vous ne manquerez pas de première course.

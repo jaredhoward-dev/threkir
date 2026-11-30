@@ -17,15 +17,15 @@ Correr en asfalto es el deporte de resistencia más sencillo que existe: tú, un
 
 Necesitas mucho menos de lo que a las tiendas les gustaría hacerte creer.
 
-- **Zapatillas que te queden bien.** Un par de zapatillas de running bien ajustadas. Ni las más baratas ni las más caras — cómodas, de la talla correcta y reemplazadas cada 500–800 km. Esa es toda la lista de equipo para tus primeros tres meses.
-- **Ropa con la que puedas moverte.** Cualquier prenda que evacue el sudor y no roce. No necesitas un conjunto a juego.
-- **Una forma de medir el tiempo.** Un reloj o un teléfono. Al principio correrás por minutos, no por distancia, así que solo necesitas un reloj.
+- *Zapatillas que te queden bien.* Un par de zapatillas de running bien ajustadas. Ni las más baratas ni las más caras — cómodas, de la talla correcta y reemplazadas cada 500–800 km. Esa es toda la lista de equipo para tus primeros tres meses.
+- *Ropa con la que puedas moverte.* Cualquier prenda que evacue el sudor y no roce. No necesitas un conjunto a juego.
+- *Una forma de medir el tiempo.* Un reloj o un teléfono. Al principio correrás por minutos, no por distancia, así que solo necesitas un reloj.
 
 Todo lo demás — bandas de frecuencia cardíaca, placas de carbono, geles energéticos — es para más adelante, si es que llega.
 
 ## Tus primeras cuatro semanas
 
-La idea más importante para un corredor novato es que **suave significa suave**. Si puedes mantener una conversación cómodamente mientras corres, vas al ritmo adecuado. Si vas jadeando, vas demasiado rápido — baja el ritmo, aunque sea hasta caminar. Caminar no es fracasar; alternar correr y caminar es como casi todo el mundo construye su base.
+La idea más importante para un corredor novato es que *suave significa suave*. Si puedes mantener una conversación cómodamente mientras corres, vas al ritmo adecuado. Si vas jadeando, vas demasiado rápido — baja el ritmo, aunque sea hasta caminar. Caminar no es fracasar; alternar correr y caminar es como casi todo el mundo construye su base.
 
 Un primer mes sensato son tres sesiones por semana, de 20 a 30 minutos cada una, alternando carrera suave y caminata. Añade un poco más de carrera y un poco menos de caminata cada semana. Al final del mes, la mayoría puede correr 20 minutos seguidos a ritmo suave. Eso es un hito de verdad, y basta para construir todo lo demás sobre él.
 

@@ -11681,6 +11681,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Platzierung nicht verfügbar';
 
   @override
+  String get runSegEffortsStateExcluded => 'Ausgeschlossen';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'In Prüfung';
+
+  @override
   String get runSegEffortsChecking => 'Segmente werden geprüft…';
 
   @override
@@ -24580,6 +24586,71 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er auf diese Weise importiert wurde. Bestenlisten zählen nur aufgezeichnete Läufe.';
 
   @override
+  String get runDetailParkCourseRechecking =>
+      'Deine Streckenzeiten werden nach der Änderung der Aktivitätsart erneut geprüft. Das kann ein paar Minuten dauern.';
+
+  @override
+  String get runDetailParkCourseAppealAction => 'Überprüfung anfragen';
+
+  @override
+  String get runDetailParkCourseAppealTitle => 'Überprüfung anfragen?';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'Sag uns, warum diese Zeit stimmt. Eine Person sieht sie sich an und entscheidet. Die Anfrage allein bringt die Zeit nicht zurück in die Bestenliste.';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel => 'Warum stimmt diese Zeit?';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => 'Senden';
+
+  @override
+  String get runDetailParkCourseAppealSent =>
+      'Gesendet. Eine Person sieht sich diese Zeit an.';
+
+  @override
+  String get runDetailParkCourseAppealRequested => 'Überprüfung angefragt';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready =>
+      'Du hast für diese Zeit schon eine Überprüfung angefragt.';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'Für diese Zeit ist keine Überprüfung mehr möglich. Lade die Seite neu, um den aktuellen Stand zu sehen.';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      'Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal.';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'Aktivitätsart ändern';
+
+  @override
+  String get runDetailParkCourseActivityTitle =>
+      'Aktivitätsart dieses Laufs ändern?';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      'Wähle, was du gemacht hast. Danach werden die Streckenzeiten des Laufs für die Bestenlisten erneut geprüft. Das kann ein paar Minuten dauern.';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => 'Ändern';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'Aktivitätsart geändert. Deine Streckenzeiten werden erneut geprüft.';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'Die Aktivitätsart dieses Laufs wurde an anderer Stelle geändert. Prüfe sie und versuch es noch einmal.';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'Die Aktivitätsart konnte nicht geändert werden. Versuch es noch einmal.';
+
+  @override
   String runDetailParkCourseAttemptMockedLocation(String course) {
     return '$course: keine Zeit. Ein Teil deines Standorts kam von einer App für simulierte Standorte, deshalb kann die Zeit nicht zählen. Schalte den simulierten Standort aus und zeichne die Strecke erneut auf.';
   }
@@ -24746,4 +24817,38 @@ class AppLocalizationsDe extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'Kontrollpunkt $number von $count';
   }
+
+  @override
+  String get boardFlagAction => 'Diese Zeit melden';
+
+  @override
+  String get boardFlagTitle => 'Diese Zeit melden?';
+
+  @override
+  String get boardFlagBody =>
+      'Sag uns, was nicht stimmt. Wenn mehrere Läuferinnen und Läufer dieselbe Zeit melden, verschwindet sie aus der Bestenliste, bis jemand sie prüft. Die betroffene Person erfährt nicht, wer gemeldet hat.';
+
+  @override
+  String get boardFlagReason => 'Grund: fragwürdige Daten';
+
+  @override
+  String get boardFlagNoteLabel => 'Was stimmt nicht?';
+
+  @override
+  String get boardFlagSubmit => 'Zeit melden';
+
+  @override
+  String get boardFlagSent => 'Danke. Wir sehen es uns an.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged =>
+      'Du hast diese Zeit bereits gemeldet.';
+
+  @override
+  String get boardFlagErrorGone =>
+      'Diese Zeit steht nicht mehr in der Bestenliste.';
+
+  @override
+  String get boardFlagErrorFailed =>
+      'Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.';
 }

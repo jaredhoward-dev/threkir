@@ -78,6 +78,8 @@
 	import ParkCourseRouteGuide from '#lib/components/parks/ParkCourseRouteGuide.svelte';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import ParkCourseReportDialog from '#lib/components/parks/ParkCourseReportDialog.svelte';
+	import BoardFlagDialog from '#lib/components/parks/BoardFlagDialog.svelte';
+	import { canFlagEntry } from '#lib/parks/flag_time.ts';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import HeadToHeadDialog from '#lib/components/HeadToHeadDialog.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
@@ -115,6 +117,8 @@
 	let boardFailed = $state(false);
 	let showHeadToHead = $state(false);
 	let showReport = $state(false);
+	// The board entry being flagged ("Flag this time", decisions § 2634).
+	let flagEntry = $state<GlobalSegmentLeaderboardEntry | null>(null);
 	// Whether the course has any time at all, on any board: until it has, the
 	// board kinds, seasons and filters have nothing to switch between, so the
 	// section is an invitation instead. Read from the all-time completions
@@ -666,6 +670,18 @@
 											<span class="value-cell">
 												<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
 												<AdminEffortLink effortId={entry.effort.id} />
+												{#if canFlagEntry(entry.effort.user_id, auth.user?.id)}
+													<button
+														type="button"
+														class="flag-entry"
+														onclick={() => (flagEntry = entry)}
+														aria-label={m('boardFlag.action')}
+														title={m('boardFlag.action')}
+														data-testid="board-flag-open"
+													>
+														<span class="material-symbols" aria-hidden="true">flag</span>
+													</button>
+												{/if}
 											</span>
 										</li>
 									{/each}
@@ -826,6 +842,15 @@
 			courseName={course.segment.name}
 			onclose={() => (showReport = false)}
 		/>
+		{#if flagEntry}
+			<BoardFlagDialog
+				open={flagEntry != null}
+				effortId={flagEntry.effort.id}
+				runnerName={flagEntry.athlete.display_name ?? m('segments.runnerFallback')}
+				timeLabel={formatDuration(Math.round(flagEntry.effort.time_seconds))}
+				onclose={() => (flagEntry = null)}
+			/>
+		{/if}
 		<HeadToHeadDialog
 			open={showHeadToHead}
 			onclose={() => (showHeadToHead = false)}
@@ -1185,5 +1210,27 @@
 	.value {
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
+	}
+	.flag-entry {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+		border: none;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--color-text-secondary);
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+	.flag-entry:hover,
+	.flag-entry:focus-visible {
+		background: var(--color-bg-tertiary);
+		color: var(--color-text);
+	}
+	.flag-entry .material-symbols {
+		font-family: 'Material Symbols Outlined', system-ui;
+		font-size: 1.1rem;
 	}
 </style>

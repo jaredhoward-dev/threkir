@@ -11555,6 +11555,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Rank unavailable';
 
   @override
+  String get runSegEffortsStateExcluded => 'Excluded';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'Under review';
+
+  @override
   String get runSegEffortsChecking => 'Checking segments…';
 
   @override
@@ -24322,6 +24328,71 @@ class AppLocalizationsEn extends AppLocalizations {
       'This run\'s course times aren\'t on the boards because of how it was imported. Boards count only recorded runs.';
 
   @override
+  String get runDetailParkCourseRechecking =>
+      'Your course times are being checked again after the activity type change. This can take a few minutes.';
+
+  @override
+  String get runDetailParkCourseAppealAction => 'Ask for a review';
+
+  @override
+  String get runDetailParkCourseAppealTitle => 'Ask for a review?';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'Tell us why this time is right. A person looks at it and decides. Asking doesn\'t put the time back on the board by itself.';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel => 'Why is this time right?';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => 'Send';
+
+  @override
+  String get runDetailParkCourseAppealSent =>
+      'Sent. A person will look at this time.';
+
+  @override
+  String get runDetailParkCourseAppealRequested => 'Review requested';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready =>
+      'You already asked for a review of this time.';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'This time can\'t be reviewed any more. Reload the page to see where it stands.';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      'Couldn\'t send the request. Try again.';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'Change activity type';
+
+  @override
+  String get runDetailParkCourseActivityTitle =>
+      'Change this run\'s activity type?';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      'Pick what you did. The run\'s course times are then checked again for the boards, which can take a few minutes.';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => 'Change';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'Activity type changed. Your course times are being checked again.';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'This run\'s activity type was changed somewhere else. Check it and try again.';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'Couldn\'t change the activity type. Try again.';
+
+  @override
   String runDetailParkCourseAttemptMockedLocation(String course) {
     return '$course: no time. Some of your location fixes came from a mock-location app, so the time can\'t count. Turn mock location off and record the course again.';
   }
@@ -24487,4 +24558,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'Checkpoint $number of $count';
   }
+
+  @override
+  String get boardFlagAction => 'Flag this time';
+
+  @override
+  String get boardFlagTitle => 'Flag this time?';
+
+  @override
+  String get boardFlagBody =>
+      'Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn\'t told who flagged it.';
+
+  @override
+  String get boardFlagReason => 'Reason: questionable data';
+
+  @override
+  String get boardFlagNoteLabel => 'What looks wrong?';
+
+  @override
+  String get boardFlagSubmit => 'Flag time';
+
+  @override
+  String get boardFlagSent => 'Thanks. We\'ll take a look.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'You already flagged this time.';
+
+  @override
+  String get boardFlagErrorGone => 'This time is no longer on the board.';
+
+  @override
+  String get boardFlagErrorFailed => 'Couldn\'t send the flag. Try again.';
 }

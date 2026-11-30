@@ -62,7 +62,7 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | **Chippokes State Park, half (3 laps)** (Virginia DCR, Surry County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/chippokes/`, three 6.8 km laps of the eastern Equestrian Trail loop (DCR's trail guide; flat, unpaved, through woods and along the Chippokes Creek marshes, shared with horses and bikes) from a 493 m Equestrian Trail lead-in; each lap repeats about 2 % of itself. The start sits on the lead-in by the equestrian parking area, 338 m from the nearest car park and clear of Chippokes Farm Road. No 5 km or 10 km: OSM's straight "Lower Chippokes Creek" footway (way 20515256, `access=no`) is not a trail on DCR's map and is refused, and without it the shortest loop on DCR's trails is 6.3 km, too long for a one-lap 5 km, while the best two-lap 10 km backtracks 16 %, over the 15 % cap; one 6.8 km lap behind a 1.6 km lead-in would pass the gate only because the lead-in hides about 32 % repeated running, so it was not built | **Live** once a backend release loads it: the half passes the go-live gate (decisions § 2600) |
 | **Caledon State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, King George County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/caledon/`, every walked way a named hiking-only trail in DCR's trail guide (Smoot, Fern Hollow, Poplar Grove, Laurel Glen, Benchmark, Belmont, Cedar Ridge) plus the 60 m visitor-center walkway from the Smoot Trail to the Fern Hollow trailhead, with one 5.1 m join where OSM leaves a near-miss junction. A 429 m lead-in from the Smoot Trail start, then the 5 km and 10 km run 4.6 km laps and the half 6.8 km laps that add Cedar Ridge and a 215 m out and back on the Smoot Trail. Boyd's Hole Trail (eagle-nesting closures in past years) is not walked; the whole park closes a few days each November and December. No marathon: three 14 km laps would backtrack 38 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Grayson Highlands State Park, 5 km and 10 km (2 laps)** (Virginia DCR, Grayson County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/grayson-highlands/`, every walked way a trail in DCR's trail guide (Horse Trail North and East shared with horses; the start on the Appalachian Spur Trail), with one unnamed 118 m OSM way kept as the Cabin Creek Trail's start at Massie Gap and the other unnamed paths refused; a 4.7 km lap. High, rocky course around Massie Gap (1,300 to 1,470 m). No half: the longest no-repeat lap on the named trails is 6.4 km, and its 0.9 km lead-in puts the start 877 m from the nearest car park, over the 800 m limit. No marathon: no lap reaches 14 km | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
-| **Sweet Run State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Loudoun County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sweet-run/`, every walked way a named trail in DCR's trail guide and park map (shared with horses), day-use walkways and unnamed paths refused; the Arnold Trail runs on gravel Arnold Lane (`highway=track`, private to motor vehicles) where DCR draws it. Each course starts on the Derry Loop Trail: the 5 km and 10 km on one 5.0 km loop that repeats none of its own trail, the half on three 6.4 km laps. Four wet crossings from DCR's map are recorded as fords (Piney Run, Lower Sweet Run, Bypass, and Butterfly Alley over Sweet Run, where OSM maps a footbridge from aerial imagery: DCR's word kept until checked on the ground). No marathon: three 14.1 km laps backtrack 33 %, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Sweet Run State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Loudoun County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sweet-run/`, every walked way a named trail in DCR's trail guide and park map (shared with horses), day-use walkways and unnamed paths refused; the Arnold Trail runs on gravel Arnold Lane (`highway=track`, private to motor vehicles) where DCR draws it. Each course starts on the Derry Loop Trail: the 5 km and 10 km on one 5.0 km loop that repeats none of its own trail, the half on three 6.4 km laps. Four wet crossings from DCR's map are recorded as fords (Piney Run, Lower Sweet Run, Bypass, and Butterfly Alley over Sweet Run, where OSM maps a footbridge from aerial imagery: DCR's word kept until checked on the ground; the route guide follows the list there too and calls it a ford, so the 5 km and 10 km pages show the no-bridge notice, issue #1492). No marathon: three 14.1 km laps backtrack 33 %, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Manassas National Battlefield Park, 5 km and 10 km (2 laps)** (NPS `mana`; issue #1434): built from OSM, every walked way checked against the NPS Public Trails layer, under `scripts/parks/catalogue/us-va/manassas/`. No half or marathon: every 21.1 km loop crosses US-29 or VA-234 at grade four or more times a lap | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
 | **Prince William Forest Park, 10 km, half and marathon (2 laps)** (NPS `prwi`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/prince-william-forest/`, every walked way matched to the NPS Public Trails layer or one of the park's fire roads (Chopawamsic backcountry left out: permit only); the 10 km is one 9.0 km lap, the half one 21.1 km lap. No horses; bikes on the fire roads only. No 5 km: the scouted loop backtracks 18 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Great Falls Park, 5 km, 10 km (2 laps) and half (3 laps)** (NPS `grfa`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/great-falls/`, every walked way matched to the NPS Public Trails layer; Old Carriage Road and the Ridge and Matildaville trails are shared with horses (and bikes on the first two). The Difficult Run Trail is refused (NPS reports a washout), so the half is three 6.9 km laps rather than the scouted two of 10.6 km. No marathon: it would take four laps | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
@@ -393,10 +393,51 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
   flagged, or unclassified) and otherwise naming the activity type. The rule
   itself lives only in SQL; the clients word the reason
   (`parks/park_course_standing.ts`, `parkCourseStandingNotes` in Dart).
+- **Held catalogue efforts on run detail** (issue #1494). The run detail
+  segment list (`RunSegmentEfforts.svelte`, `run_segment_efforts.dart` in
+  both phone twins) shows the owner's own `excluded` or `under_review`
+  catalogue effort, park course or not, with its state ("Excluded" /
+  "Under review") in place of the rank pill and the trimmed `state_reason`
+  under the row; the effort read already carries both columns
+  (`select('*')`). An `ok` effort, a board row with no state, and a state the
+  build does not know keep the rank pill. The rule is pure on each side:
+  `segments/effort_state.ts` (`effortStanding`) and `catalogueEffortHeld`.
 
-Not built: a "Change activity type" action (no activity-type edit flow exists
-on web or mobile) and "Ask for a review" (no appeal endpoint yet, #1455's
-Appeal line).
+### Fixing a time off the board
+
+Issue #1455, decisions § 2635. Each note offers the fix that applies to it
+(`StandingAction` from `parkCourseStandingNotes` on both platforms):
+
+- **Ask for a review** on an `excluded` or `under_review` time. A required note
+  of 1 to 500 characters goes to `appeal_segment_effort(effort, notes)`
+  (migrations `20280110120000` + `20280110120001`), which files a pending
+  `segment_effort` report with the `appeal` reason. Only the effort's owner,
+  signed in, may file one, and only while the time is off the board: another
+  runner's effort or a missing one answers "not found" (`P0002`), an `ok` time
+  answers `22023`, a second pending appeal on the same time `23505`, and it
+  shares the 10-an-hour `create_report` limit. The appeal changes nothing by
+  itself: it lands in `/admin/reports` like a flag, labelled "Appeal from the
+  runner" and linked to the effort panel, where an admin restores or keeps the
+  time. Appeals never count towards the flag threshold. Web
+  `ParkCourseAppealDialog.svelte`, Dart `showParkCourseAppealDialog`
+  (`widgets/park_course_fix_dialogs.dart`); once sent the button reads "Review
+  requested" for the rest of the visit. pgTAP:
+  `segment_effort_appeals_test.sql`.
+- **Change activity type** on the run note when the activity type is what keeps
+  the times off (no import provenance blocks them). The dialog offers the four
+  on-foot types (`ON_FOOT_ACTIVITY_TYPES` / `kOnFootActivityTypes`, which
+  `scripts/check_shared_constants.mjs` holds to `private.is_on_foot_activity`)
+  and saves through the run edit path: on web `updateRunActivityType`, a
+  compare-and-swap on `activity_type` itself so a change made elsewhere is
+  reported, not overwritten; on Android/iOS the run detail's local write plus
+  `pushPendingRunEdit`, the same path the edit dialog uses. The
+  `runs_activity_type_enqueue_segment_match` trigger (`20280108081455`)
+  re-scores the run. Until it has, the note reads "being checked again"
+  instead of offering the change, because a run on foot whose `ok` time does
+  not count can only be a read from before the change.
+
+The manual, trainer, flagged and unclassified import notes offer no fix: the
+provenance is not the runner's to change.
 
 ## Seasons and boards
 
@@ -433,7 +474,7 @@ Appeal line).
   decider. Every board reader calls
   `private.effort_counts_on_boards(run_id, state)`, which is the run-level
   rule above and `state = 'ok'`; the shared-constants guard requires that call,
-  `head_to_head` compares only `ok` efforts, the recap's park lines (web
+  `head_to_head`'s catalogue branch asks the same call for an on-foot type (decisions § 2637; its explicit `cycle` mode compares `ok` efforts), the recap's park lines (web
   `fetchRecapParkCourses` and its Dart twin) read only `ok` efforts, and
   course closure (`private.close_park_courses_failing_runs`) counts only `ok`
   efforts as runs that made it round. The base table shows a non-ok effort to
@@ -448,7 +489,8 @@ Appeal line).
   a badge, a challenge completion or a month notice already sent (awards only
   add), though the live boards drop the time at once. A mocked fix still
   refuses the effort in the matcher and writes no row. Admin exclude /
-  restore, flagging and appeal are later #1455 lines. pgTAP:
+  restore and flagging are below, and the runner's appeal is under
+  [Fixing a time off the board](#fixing-a-time-off-the-board). pgTAP:
   `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
 - **A scored track rewritten by its owner goes under review** (issue #1455
   Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`,
@@ -457,12 +499,17 @@ Appeal line).
   stamps) of the bytes it scored in `private.run_track_scored_hash`. When an
   owner's write (their JWT, or a signed upload URL they created) puts
   different bytes at a scored run's track path, every `ok` effort of that
-  run with a board place is held through `private.set_segment_effort_state`
+  run (whether or not the run counts on a board at that moment, so a ride or
+  a `manual` import retyped or cleared later stays held; migration
+  `20280109210000`) is held through `private.set_segment_effort_state`
   as `under_review`, with a reason naming the track change: the state log
   records a null (system) decider, the badges it alone earned are revoked
-  and the runner gets one `effort_off_board` notice. The run is marked rewritten after
-  scoring, and any effort a later pass newly matches on it is inserted
-  `under_review` too. The re-score still runs and keeps the state while
+  and the runner gets one `effort_off_board` notice (none when the run had
+  no board place, since the time was never on a board). The run is marked rewritten after
+  scoring, and any effort a later pass, or the owner's web fallback writer,
+  newly adds on it is held `under_review` too; a re-score also holds any
+  `ok` effort on it that nobody has decided on. The run is found from the
+  track path, so clearing `runs.track_url` first does not skip the review. The re-score still runs and keeps the state while
   taking the new time, so the reviewer sees what the new bytes give. Not
   reviewed: the first upload, a re-upload of the same bytes (mobile sync),
   and service-role rewrites (the worker's HR erase, Strava re-sync). There is
@@ -478,6 +525,42 @@ Appeal line).
   alone earned, and a restored time earns them again. The runner gets an
   `effort_off_board` / `effort_back_on_board` notice linking to the run.
   pgTAP: `admin_effort_state_test.sql`.
+- **Flag this time** (decisions § 2634, migrations `20280109230000` +
+  `20280109230001`, vetted count `20280110140002`). A signed-in runner flags another runner's time on a
+  course's fastest board (web: the flag button on the row,
+  `BoardFlagDialog.svelte`; Android/iOS: the flag button on the board row,
+  `widgets/board_flag_dialog.dart`), with a confirm and a required note of 1
+  to 500 characters. `flag_segment_effort(effort, notes)` files it in the
+  report queue as a `segment_effort` report with the `questionable_data`
+  reason (`reports_segment_effort_check` ties the two together); it refuses
+  anonymous callers, the runner's own time, a time not on the board or on a
+  run the caller cannot see ("not found", `P0002`), and a second pending flag
+  from the same runner, and shares the
+  10-an-hour `create_report` limit. When `private.segment_effort_flag_threshold()`
+  (3) distinct vetted runners (at least 5 public runs, the rule
+  `auto_hide_target` uses) hold a pending flag filed since the time's latest
+  restore (a flag from a runner who has since deleted their account never
+  counts; an unvetted runner's flag still reaches the queue), it goes `under_review` through `private.set_segment_effort_state`
+  as a system decision (null decider), with the reason "This time is off the
+  board while it is checked, because other runners questioned it." and the
+  runner's `effort_off_board` notice. Flags stay self-read only, so neither the
+  runner nor the public learns who flagged. The queue row links to the effort
+  panel (`?effort=<id>`), and the report detail opens it, where an admin
+  restores or excludes the time and resolves the flags. Only
+  `questionable_data` reports count towards the threshold, so the owner's
+  appeal (decisions § 2635) never does. pgTAP:
+  `segment_effort_flags_test.sql`.
+- **A decision outlives the run, not the account** (decisions § 2636,
+  migration `20280110100000`). Deleting a run used to cascade away an
+  excluded or held effort and its state log, so the same activity uploaded or
+  imported again scored `ok`. Now deleting a non-ok effort writes a row to
+  `private.segment_effort_decision_tombstones` (runner, segment, start, time,
+  state, reason, when decided), and a new effort for the same runner and
+  segment starting within 60 s and timed within 2 s of one takes that state
+  back as a system decision, with a reason naming the earlier decision's date
+  and repeating its reason; the tombstone is then used up. Tombstones go with
+  the account and the segment, and are never written during either deletion.
+  pgTAP: `segment_effort_decision_tombstones_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
@@ -530,7 +613,10 @@ month is a filter on the same boards, not a stored period and not an entry.
   the effort's month. The sticker prints the month place, plus the year place
   only when it is in the top 10 (`shareCoursePlaces`,
   `SHARE_COURSE_YEAR_PLACE_MAX`), and `pickShareCourse` picks the run's best
-  month place, the year place breaking a tie. The issue's "2nd" ordinals were
+  month place, the year place breaking a tie, among the times that count on
+  the boards (`counts_on_boards`); with nothing placed it takes the first
+  counting time, and with none (every time `excluded` / `under_review` or off
+  the boards) the run gets no course sticker (issue #1494). The issue's "2nd" ordinals were
   not taken: neither catalogue format has an ordinal selector, so the places
   read "#2" as the yearly chip always has.
 - **The period control.** Both boards on the course page have **This month /
@@ -1573,7 +1659,8 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   course** occasion sticker (photo and sticker styles): the course, its park,
   the time and, when the run is the runner's best this season and inside the
   top 100, its place on that season's fastest board (`run_park_course_times`,
-  owner-only; `pickShareCourse` chooses among several).
+  owner-only; `pickShareCourse` chooses among several, and never a time that
+  does not count on the boards, issue #1494).
 
 ## Pre-deploy checklist
 

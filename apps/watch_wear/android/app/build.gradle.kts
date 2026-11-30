@@ -52,10 +52,15 @@ kotlin {
 android {
     namespace = "com.runapp.watchwear"
     // androidx.lifecycle:*-compose 2.11.0 requires compileSdk 37 (AGP 9.2.1
-    // + Gradle 9.6 support it). targetSdk stays 35: at 36 heart rate needs
+    // + Gradle 9.6 support it); Compose 1.13 (BOM 2026.11.01) requires the
+    // 37.1 minor API level. targetSdk stays 35: at 36 heart rate needs
     // READ_HEART_RATE wired, and ManifestPermissionCoverageTest fails until it
     // is (decisions § 2546).
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -303,14 +308,14 @@ dependencies {
 
 
     // Compose
-    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
 
     // Store screenshots (`WearStoreScreenshotTest`, assets/store/wear/).
     // `./gradlew recordRoborazziDebug` writes them; a plain test run renders
     // every screen and writes nothing, so CI keeps the generator compiling and
     // rendering without committing to pixel comparisons.
-    testImplementation("org.robolectric:robolectric:4.18")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
     testImplementation(composeBom)
@@ -382,5 +387,5 @@ dependencies {
     // BuildConfig.SENTRY_DSN so a build without one is a no-op. The Android SDK auto-captures unhandled JVM exceptions;
     // we additionally wire breadcrumbs in long-running paths via
     // Sentry.captureException calls from coroutine catch blocks.
-    implementation("io.sentry:sentry-android:8.64.0")
+    implementation("io.sentry:sentry-android:8.65.0")
 }

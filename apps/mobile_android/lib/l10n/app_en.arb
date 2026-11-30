@@ -15231,6 +15231,14 @@
   "@runSegEffortsRankUnknown": {
     "description": "Accessible name for a segment-effort rank pill whose standing the rank RPC did not return"
   },
+  "runSegEffortsStateExcluded": "Excluded",
+  "@runSegEffortsStateExcluded": {
+    "description": "Run detail: shown in place of the rank on the owner's own catalogue segment effort that was taken off the boards"
+  },
+  "runSegEffortsStateUnderReview": "Under review",
+  "@runSegEffortsStateUnderReview": {
+    "description": "Run detail: shown in place of the rank on the owner's own catalogue segment effort held off the boards for review"
+  },
   "runSegEffortsChecking": "Checking segments…",
   "@runSegEffortsChecking": {
     "description": "Loading state while segment efforts are computed"
@@ -31607,6 +31615,78 @@
   "@runDetailParkCourseOffBoardImported": {
     "description": "Run detail: the run's course times are off every board because of an import provenance the app does not classify"
   },
+  "runDetailParkCourseRechecking": "Your course times are being checked again after the activity type change. This can take a few minutes.",
+  "@runDetailParkCourseRechecking": {
+    "description": "Run detail: the run's activity type is now on foot but the boards have not re-scored its course times yet"
+  },
+  "runDetailParkCourseAppealAction": "Ask for a review",
+  "@runDetailParkCourseAppealAction": {
+    "description": "Run detail: button on an off-board park course time asking a person to review it"
+  },
+  "runDetailParkCourseAppealTitle": "Ask for a review?",
+  "@runDetailParkCourseAppealTitle": {
+    "description": "Title of the dialog asking for a review of an off-board park course time"
+  },
+  "runDetailParkCourseAppealBody": "Tell us why this time is right. A person looks at it and decides. Asking doesn't put the time back on the board by itself.",
+  "@runDetailParkCourseAppealBody": {
+    "description": "Body of the review request dialog: a person decides, asking changes nothing by itself"
+  },
+  "runDetailParkCourseAppealNoteLabel": "Why is this time right?",
+  "@runDetailParkCourseAppealNoteLabel": {
+    "description": "Label of the required note in the review request dialog"
+  },
+  "runDetailParkCourseAppealSubmit": "Send",
+  "@runDetailParkCourseAppealSubmit": {
+    "description": "Send button of the review request dialog"
+  },
+  "runDetailParkCourseAppealSent": "Sent. A person will look at this time.",
+  "@runDetailParkCourseAppealSent": {
+    "description": "Confirmation after a review request was sent"
+  },
+  "runDetailParkCourseAppealRequested": "Review requested",
+  "@runDetailParkCourseAppealRequested": {
+    "description": "Shown in place of the button once a review was requested"
+  },
+  "runDetailParkCourseAppealErrorAlready": "You already asked for a review of this time.",
+  "@runDetailParkCourseAppealErrorAlready": {
+    "description": "Error: the runner already has a pending review request on this time"
+  },
+  "runDetailParkCourseAppealErrorGone": "This time can't be reviewed any more. Reload the page to see where it stands.",
+  "@runDetailParkCourseAppealErrorGone": {
+    "description": "Error: the time is no longer off the board or no longer exists"
+  },
+  "runDetailParkCourseAppealErrorFailed": "Couldn't send the request. Try again.",
+  "@runDetailParkCourseAppealErrorFailed": {
+    "description": "Error: the review request could not be sent"
+  },
+  "runDetailParkCourseActivityAction": "Change activity type",
+  "@runDetailParkCourseActivityAction": {
+    "description": "Run detail: button changing the run's activity type when that keeps its course times off the boards"
+  },
+  "runDetailParkCourseActivityTitle": "Change this run's activity type?",
+  "@runDetailParkCourseActivityTitle": {
+    "description": "Title of the dialog changing the run's activity type"
+  },
+  "runDetailParkCourseActivityBody": "Pick what you did. The run's course times are then checked again for the boards, which can take a few minutes.",
+  "@runDetailParkCourseActivityBody": {
+    "description": "Body of the activity type dialog: the course times are re-checked after the change"
+  },
+  "runDetailParkCourseActivitySubmit": "Change",
+  "@runDetailParkCourseActivitySubmit": {
+    "description": "Confirm button of the activity type dialog"
+  },
+  "runDetailParkCourseActivitySaved": "Activity type changed. Your course times are being checked again.",
+  "@runDetailParkCourseActivitySaved": {
+    "description": "Confirmation after the run's activity type changed"
+  },
+  "runDetailParkCourseActivityConflict": "This run's activity type was changed somewhere else. Check it and try again.",
+  "@runDetailParkCourseActivityConflict": {
+    "description": "Error: the activity type changed elsewhere since the page loaded"
+  },
+  "runDetailParkCourseActivityFailed": "Couldn't change the activity type. Try again.",
+  "@runDetailParkCourseActivityFailed": {
+    "description": "Error: the activity type could not be changed"
+  },
   "runDetailParkCourseAttemptMockedLocation": "{course}: no time. Some of your location fixes came from a mock-location app, so the time can't count. Turn mock location off and record the course again.",
   "@runDetailParkCourseAttemptMockedLocation": {
     "description": "Run detail park course attempt card: the course was completed but a fix inside it came from a mock-location app, so it was refused",
@@ -31842,5 +31922,45 @@
         "example": "6"
       }
     }
+  },
+  "boardFlagAction": "Flag this time",
+  "@boardFlagAction": {
+    "description": "Tooltip of the flag button on a park course board row"
+  },
+  "boardFlagTitle": "Flag this time?",
+  "@boardFlagTitle": {
+    "description": "Title of the flag-this-time dialog"
+  },
+  "boardFlagBody": "Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn't told who flagged it.",
+  "@boardFlagBody": {
+    "description": "Explains what flagging a board time does"
+  },
+  "boardFlagReason": "Reason: questionable data",
+  "@boardFlagReason": {
+    "description": "The fixed reason a flag carries"
+  },
+  "boardFlagNoteLabel": "What looks wrong?",
+  "@boardFlagNoteLabel": {
+    "description": "Label of the required note field"
+  },
+  "boardFlagSubmit": "Flag time",
+  "@boardFlagSubmit": {
+    "description": "Button that sends the flag"
+  },
+  "boardFlagSent": "Thanks. We'll take a look.",
+  "@boardFlagSent": {
+    "description": "Confirmation after a flag is sent"
+  },
+  "boardFlagErrorAlreadyFlagged": "You already flagged this time.",
+  "@boardFlagErrorAlreadyFlagged": {
+    "description": "Error: the viewer already flagged this time"
+  },
+  "boardFlagErrorGone": "This time is no longer on the board.",
+  "@boardFlagErrorGone": {
+    "description": "Error: the time is no longer on the board"
+  },
+  "boardFlagErrorFailed": "Couldn't send the flag. Try again.",
+  "@boardFlagErrorFailed": {
+    "description": "Error: the flag could not be sent"
   }
 }

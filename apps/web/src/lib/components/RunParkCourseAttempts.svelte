@@ -10,8 +10,14 @@
 		/// Why a time the run did set is off the board, and what to do
 		/// (`parkCourseStandingNotes`, issue #1455).
 		notes?: StandingNote[];
+		/// Efforts the runner asked for a review of on this page.
+		appealed?: ReadonlySet<string>;
+		/// The note's self-fix (decisions § 2635): ask for a review of a time,
+		/// or change the run's activity type. Absent, the notes offer nothing.
+		onappeal?: (effortId: string, label: string) => void;
+		onactivity?: () => void;
 	}
-	let { attempts, notes = [] }: Props = $props();
+	let { attempts, notes = [], appealed = new Set(), onappeal, onactivity }: Props = $props();
 
 	const cards = $derived(
 		attempts.map((a) => ({ id: a.parkCourseId, ...attemptCard(a, getUnit(), currentLocale(), m) })),
@@ -23,7 +29,29 @@
 		<h3 id="park-course-standing-heading">{m('runDetail.parkCourseStanding')}</h3>
 		<ul>
 			{#each notes as n (n.id)}
-				<li class="note" data-testid="run-park-course-standing-note">{n.text}</li>
+				<li class="note" data-testid="run-park-course-standing-note">
+					<span>{n.text}</span>
+					{#if n.action?.kind === 'appeal' && onappeal}
+						{@const action = n.action}
+						{#if appealed.has(action.effortId)}
+							<span class="requested" data-testid="run-park-course-appeal-requested">{m('runDetail.parkCourseAppealRequested')}</span>
+						{:else}
+							<button
+								type="button"
+								class="btn btn-secondary btn-sm fix"
+								onclick={() => onappeal?.(action.effortId, action.label)}
+								data-testid="run-park-course-appeal">{m('runDetail.parkCourseAppealAction')}</button
+							>
+						{/if}
+					{:else if n.action?.kind === 'activity' && onactivity}
+						<button
+							type="button"
+							class="btn btn-secondary btn-sm fix"
+							onclick={onactivity}
+							data-testid="run-park-course-activity">{m('runDetail.parkCourseActivityAction')}</button
+						>
+					{/if}
+				</li>
 			{/each}
 		</ul>
 	</section>
@@ -85,11 +113,23 @@
 		text-decoration: none;
 	}
 	.note {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.5rem;
 		padding: 0.75rem 1rem;
 		background: var(--color-bg-tertiary);
 		border-radius: var(--radius-lg);
 		font-size: 1rem;
 		line-height: 1.4;
+	}
+	.fix {
+		min-height: 44px;
+	}
+	.requested {
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--color-text-secondary);
 	}
 	.attempt:hover,
 	.attempt:focus-visible {

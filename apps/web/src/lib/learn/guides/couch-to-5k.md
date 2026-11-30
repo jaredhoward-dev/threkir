@@ -19,9 +19,9 @@ It is forgiving by design. If a week feels too hard, you repeat it. Nobody is ti
 
 Every session has the same three parts:
 
-1. **Warm up** with a brisk five-minute walk. This is non-negotiable — it wakes up the muscles and the cardiovascular system so the running intervals do not come as a shock.
-2. **The intervals.** A set of run/walk repeats. Early weeks might be "run 60 seconds, walk 90 seconds, eight times." Later weeks stretch the running and shrink the walking until the walking is gone.
-3. **Cool down** with another easy five-minute walk to let your heart rate settle.
+1. *Warm up* with a brisk five-minute walk. This is non-negotiable — it wakes up the muscles and the cardiovascular system so the running intervals do not come as a shock.
+2. *The intervals.* A set of run/walk repeats. Early weeks might be "run 60 seconds, walk 90 seconds, eight times." Later weeks stretch the running and shrink the walking until the walking is gone.
+3. *Cool down* with another easy five-minute walk to let your heart rate settle.
 
 Do three sessions a week with a rest or easy day between each. Nine sessions a week is not nine times better — it is how you get injured.
 

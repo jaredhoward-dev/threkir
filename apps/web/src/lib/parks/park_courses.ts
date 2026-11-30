@@ -445,12 +445,15 @@ export const SHARE_COURSE_YEAR_PLACE_MAX = 10;
 
 /**
  * The course a run's share sticker prints: the best month place among its
- * park course times (the year place breaking a tie), or the first time when
- * none is placed; null when the run completed no park course.
+ * park course times that count on the boards (the year place breaking a tie),
+ * or the first counting time when none is placed; null when the run completed
+ * no park course or every time is held (`excluded` / `under_review`, issue
+ * #1494: a held time never goes on a share image).
  */
 export function pickShareCourse<T extends RunParkCourseTime>(rows: readonly T[]): T | null {
+	const counted = rows.filter((r) => r.counts_on_boards);
 	let best: T | null = null;
-	for (const r of rows) {
+	for (const r of counted) {
 		if (r.month_rank == null) continue;
 		if (
 			best === null ||
@@ -460,7 +463,7 @@ export function pickShareCourse<T extends RunParkCourseTime>(rows: readonly T[])
 			best = r;
 		}
 	}
-	return best ?? rows[0] ?? null;
+	return best ?? counted[0] ?? null;
 }
 
 /**

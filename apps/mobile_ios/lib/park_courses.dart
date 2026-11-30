@@ -470,11 +470,14 @@ class RunParkCourseTime {
 const int kShareCourseYearPlaceMax = 10;
 
 /// The course the share sticker prints: the best month place among the run's
-/// park course times (the year place breaking a tie), else the first course;
-/// null when the run completed none.
+/// park course times that count on the boards (the year place breaking a tie),
+/// else the first counting course; null when the run completed none or every
+/// time is held (`excluded` / `under_review`, issue #1494: a held time never
+/// goes on a share image).
 RunParkCourseTime? pickShareCourse(List<RunParkCourseTime> rows) {
+  final counted = [for (final r in rows) if (r.countsOnBoards) r];
   RunParkCourseTime? best;
-  for (final r in rows) {
+  for (final r in counted) {
     final rank = r.monthRank;
     if (rank == null) continue;
     if (best == null ||
@@ -485,7 +488,7 @@ RunParkCourseTime? pickShareCourse(List<RunParkCourseTime> rows) {
       best = r;
     }
   }
-  return best ?? (rows.isEmpty ? null : rows.first);
+  return best ?? (counted.isEmpty ? null : counted.first);
 }
 
 /// The places a share sticker prints for a course time: the month place, and

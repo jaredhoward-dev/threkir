@@ -102,6 +102,7 @@ import {
 	type DmImageStatus,
 } from '../social/dm_image';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
+import { trimFlagNote } from '../parks/flag_time';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import {
 	cancelledOccurrenceRefunds,
@@ -2147,6 +2148,43 @@ export async function updateRunMetadata(
 		fields,
 		isDnf,
 	);
+}
+
+/// The outcome of [updateRunActivityType]: the row as saved, the row as the
+/// server holds it when another writer changed the activity type first, or
+/// gone.
+export type RunActivityTypeOutcome =
+	| { kind: 'saved'; row: Run }
+	| { kind: 'conflict'; row: Run }
+	| { kind: 'gone' };
+
+/// Change a run's activity type, the run-detail self-fix for a park course
+/// time a ride left off the board (issue #1455, decisions § 2635). A
+/// compare-and-swap on the column itself: it lands only while the run still
+/// holds [from], the type the runner was shown, so it never writes over a
+/// change made elsewhere. The server's re-score trigger on activity_type
+/// (20280108081455) queues the run's segment match again.
+export async function updateRunActivityType(
+	loaded: Run,
+	from: ActivityType,
+	to: ActivityType,
+): Promise<RunActivityTypeOutcome> {
+	markListsStale('runs', 'history', 'routes');
+	const { data, error } = await supabase
+		.from(TABLES.runs)
+		.update({ activity_type: to })
+		.eq('id', loaded.id)
+		.eq('activity_type', from)
+		.select('*');
+	if (error) throw dbError(error);
+	if (data && data.length > 0) return { kind: 'saved', row: asRun(data[0], loaded.track) };
+	const { data: fresh, error: readError } = await supabase
+		.from(TABLES.runs)
+		.select('*')
+		.eq('id', loaded.id)
+		.maybeSingle();
+	if (readError) throw dbError(readError);
+	return fresh ? { kind: 'conflict', row: asRun(fresh, loaded.track) } : { kind: 'gone' };
 }
 
 // --- Route reviews ---
@@ -11538,6 +11576,10 @@ export interface GlobalSegmentEffort {
 	created_at: string;
 	/** Absent on a leaderboard row: the board RPC does not return it. */
 	matched_by?: GlobalSegmentMatchedBy;
+	/** `ok`, `excluded` or `under_review` (decisions § 2626); only the owner reads a non-ok row. Absent on a leaderboard row. */
+	state?: string;
+	/** The one sentence the decider wrote for a non-ok effort; null for `ok`. Absent on a leaderboard row. */
+	state_reason?: string | null;
 }
 
 export interface GlobalSegmentLeaderboardEntry {
@@ -11867,9 +11909,10 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 		console.warn('global segment efforts refused by the client bounds', input.run_id, written.refused);
 	}
 	if (written.error) {
-		// A track rewritten after scoring makes the server insert any new effort
-		// under review, which the owner's ok-only insert policy refuses (42501):
-		// that run belongs to the server pass, so it is not a failure to report.
+		// On a track rewritten after scoring the server accepts the row and then
+		// holds it for review (decisions § 2631). A 42501 here is the owner's
+		// insert policy refusing the row for another reason the server pass
+		// owns, so it is not a failure to report.
 		if (written.error.code === '42501') return written.written;
 		// Don't stamp on a failed write — the run stays un-scored so
 		// the next view retries rather than dropping real matches.
@@ -12223,6 +12266,8 @@ export async function fetchGlobalSegmentCompletions(
 export async function fetchGlobalEffortsForRun(
 	runId: string,
 ): Promise<GlobalSegmentEffortWithSegment[]> {
+	// `*` carries `state` and `state_reason`: the owner's own held effort
+	// renders its state and reason in place of a rank (issue #1494).
 	const { data: efforts, error } = await supabase
 		.from(TABLES.global_segment_efforts)
 		.select('*')
@@ -12489,7 +12534,9 @@ export type ReportReason =
 	| 'course_closure'
 	| 'course_off_trail'
 	| 'land_manager_request'
-	| 'rights_holder_request';
+	| 'rights_holder_request'
+	| 'questionable_data'
+	| 'appeal';
 
 // The reasons the general report dialogs offer: the organiser dispute has its
 // own dialog (decisions § 2441), and the five course reasons are a park
@@ -12502,6 +12549,8 @@ export type GeneralReportReason = Exclude<
 	| 'course_off_trail'
 	| 'land_manager_request'
 	| 'rights_holder_request'
+	| 'questionable_data'
+	| 'appeal'
 >;
 
 // The two RESOLVED statuses of `reports.status`. `pending` is the column's
@@ -12538,6 +12587,55 @@ export async function submitReport(input: {
 		// consistent "filing reports too quickly — please wait N minutes"
 		// rather than this function carrying its own copy of the
 		// translation rule.
+		const limited = rateLimitAppError(m, error);
+		if (limited) throw limited;
+		throw dbError(error);
+	}
+	return data as string;
+}
+
+// ─────────────── "Flag this time" on a board entry (#1455, decisions § 2634) ───────────────
+//
+// flag_segment_effort files a questionable_data report on another runner's
+// ok board time; enough distinct flags put the time under review server-side.
+
+export async function flagSegmentEffort(effortId: string, notes: string): Promise<string> {
+	const { data, error } = await supabase.rpc('flag_segment_effort', {
+		p_effort_id: effortId,
+		p_notes: trimFlagNote(notes),
+	});
+	if (error) {
+		if (isDuplicateKeyError(error)) {
+			throw new AppError('boardFlag.errorAlreadyFlagged');
+		}
+		if (error.code === 'P0002') {
+			throw new AppError('boardFlag.errorGone');
+		}
+		const limited = rateLimitAppError(m, error);
+		if (limited) throw limited;
+		throw dbError(error);
+	}
+	return data as string;
+}
+
+// ─────────────── "Ask for a review" of an off-board time (#1455, decisions § 2635) ───────────────
+//
+// appeal_segment_effort files an appeal report on the caller's own excluded or
+// under-review park course time. It changes nothing by itself: an admin
+// decides in /admin/reports.
+
+export async function appealSegmentEffort(effortId: string, notes: string): Promise<string> {
+	const { data, error } = await supabase.rpc('appeal_segment_effort', {
+		p_effort_id: effortId,
+		p_notes: trimFlagNote(notes),
+	});
+	if (error) {
+		if (isDuplicateKeyError(error)) {
+			throw new AppError('runDetail.parkCourseAppealErrorAlready');
+		}
+		if (error.code === 'P0002' || error.code === '22023') {
+			throw new AppError('runDetail.parkCourseAppealErrorGone');
+		}
 		const limited = rateLimitAppError(m, error);
 		if (limited) throw limited;
 		throw dbError(error);

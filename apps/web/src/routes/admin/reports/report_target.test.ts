@@ -27,6 +27,8 @@ const EXPECTED: Record<ReportTargetKind, { label: string; href: string | null }>
 	park_course: { label: 'Park course', href: null },
 	// The evidence is the snapshot on each report; the group is its members'.
 	group_invite: { label: 'Group invitation', href: null },
+	// A flagged board time opens its exclude / restore panel here.
+	segment_effort: { label: 'Board time', href: `/admin/reports?effort=${PAGE}` },
 };
 
 // EXPECTED is a Record over the union, which check_constraint_unions.mjs

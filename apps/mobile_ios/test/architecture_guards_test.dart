@@ -5674,6 +5674,9 @@ void main() {
       'widgets/nutrition_log_sheet.dart::widget.result.name': 1,
       // Submits a rating; Cancel files nothing and a review can be re-rated.
       'widgets/route_review_dialog.dart::l10n.routeDetailRateDialogTitle': 1,
+      // Files a flag a person reviews (decisions § 2634); Cancel files nothing,
+      // and a flag never changes a time by itself below the threshold.
+      'widgets/board_flag_dialog.dart::l10n.boardFlagTitle': 1,
       'screens/nutrition_screen.dart::l10n.nutritionSaveAsMealTitle': 1,
       'screens/nutrition_screen.dart::l10n.nutritionSaveAsRecipeTitle': 1,
       // Copies rather than replaces; the source plan is untouched.
@@ -5755,6 +5758,12 @@ void main() {
       // (decisions § 2514). Cancel logs nothing; "Review consent" only opens
       // the consent screen. Nothing is discarded either way.
       'health_consent_gate.dart::l10n.healthConsentFoodTitle': 1,
+      // The park course self-fixes (decisions § 2635). Send files an appeal a
+      // person decides, changing nothing; Change saves the activity type
+      // through the run edit path, which the runner can change back. Cancel
+      // does nothing in either.
+      'widgets/park_course_fix_dialogs.dart::l10n.runDetailParkCourseAppealTitle': 1,
+      'widgets/park_course_fix_dialogs.dart::l10n.runDetailParkCourseActivityTitle': 1,
     };
 
     test('no AlertDialog outside the reviewed set omits error emphasis', () {

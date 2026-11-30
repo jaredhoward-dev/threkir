@@ -624,10 +624,15 @@ function onFootFixture(extra = {}) {
 	return migrationsFixture({ ...files, ...extra });
 }
 
+const onFootClients = (/** @type {string} */ path) =>
+	path.endsWith('.ts')
+		? "export const ON_FOOT_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'stroller'] as const;"
+		: "const List<String> kOnFootActivityTypes = ['run', 'walk', 'hike', 'stroller'];";
+
 const onFootEntry = () => /** @type {any} */ (REGISTRY.find((e) => e.name === 'on-foot board activities'));
 
 test('on-foot entry: every board reader calling the rule agrees (positive control)', () => {
-	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(onFootFixture()) });
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(onFootFixture()) });
 	assert.deepEqual(errors, []);
 });
 
@@ -636,7 +641,7 @@ test('on-foot entry: a board reader recreated without the rule is caught by name
 		'20280109000001_rewrite.sql':
 			'create or replace function challenge_leaderboard() returns int language sql as $$ select 1 from global_segment_efforts e; $$;',
 	});
-	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(dir) });
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /challenge_leaderboard\(\) in 20280109000001_rewrite\.sql/);
 });
@@ -649,7 +654,7 @@ test('on-foot entry: a reader asking only the activity-type allowlist is caught 
 		'20280109000003_bare.sql':
 			'create or replace function achievement_tiers_met() returns int language sql as $$ select 1 from global_segment_efforts e join runs r on r.id = e.run_id and private.is_on_foot_activity(r.activity_type); $$;',
 	});
-	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(dir) });
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /achievement_tiers_met\(\) in 20280109000003_bare\.sql/);
 });
@@ -662,9 +667,17 @@ test('on-foot entry: a reader asking only the run-level rule is caught (it misse
 		'20280109000004_run_only.sql':
 			'create or replace function global_segment_leaderboard() returns int language sql as $$ select 1 from global_segment_efforts e where private.run_counts_on_boards(e.run_id); $$;',
 	});
-	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(dir) });
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /global_segment_leaderboard\(\) in 20280109000004_run_only\.sql/);
+});
+
+test('on-foot entry: a client self-fix list that drifts from the rule is caught', () => {
+	const read = (/** @type {string} */ path) =>
+		path.endsWith('.ts') ? "export const ON_FOOT_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'cycle', 'stroller'] as const;" : onFootClients(path);
+	const { errors } = checkEntry(onFootEntry(), { read, sql: indexMigrations(onFootFixture()) });
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /ON_FOOT_ACTIVITY_TYPES/);
 });
 
 test('on-foot entry: an activity type nobody classified is caught', () => {
@@ -672,7 +685,7 @@ test('on-foot entry: an activity type nobody classified is caught', () => {
 		'20280109000002_widen.sql':
 			"alter table runs add constraint runs_activity_type_check check (activity_type in ('run','walk','hike','cycle','stroller','ski'));",
 	});
-	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(dir) });
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /runs_activity_type_check/);
 });
