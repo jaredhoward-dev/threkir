@@ -2,7 +2,7 @@
  "fetched_at": "2026-11-30",
  "sources": {
   "geometry": "OpenStreetMap API 0.6, © OpenStreetMap contributors, ODbL 1.0",
-  "elevation": "USGS 3D Elevation Program, Elevation Point Query Service (public domain)"
+  "elevation": "USGS 3D Elevation Program, Elevation Point Query Service and the 3DEP Elevation ImageServer getSamples endpoint for 1,409 of 1,833 nodes (same dataset; public domain)"
  },
  "ways": {
   "19937173": {
