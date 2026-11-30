@@ -184,6 +184,32 @@ test('a way the land manager lists as a ford is a ford, even where OSM draws a b
 	assert.deepEqual(guide({ fords: [11] }), guide());
 });
 
+test('a listed ford way is a ford crossing where its walked line crosses a waterway', () => {
+	// Shenandoah's Jeremys Run Trail: listed as a ford, untagged in OSM, crossing the run (decisions § 2664).
+	const stream = { id: 900, waterway: 'stream', name: 'Jeremys Run', line: [{ lat: 0.0015, lon: 0.0005 }, { lat: 0.0005, lon: 0.0005 }] };
+	const crossingsOf = (/** @type {Partial<import('./route_guide.mjs').GuideInput>} */ over) =>
+		guide(over).steps.filter((s) => s.kind === 'crossing');
+	const atM = Math.round(222.4 + haversineM({ lat: 0.001, lng: 0.001 }, { lat: 0.001, lng: 0.0005 }));
+	assert.deepEqual(crossingsOf({ fords: [11], waterways: [stream] }), [{ kind: 'crossing', crossing: 'ford', at_m: atM }]);
+	// Not listed: a stream under an unlisted way says nothing (OSM may have a culvert or bridge it does not draw).
+	assert.deepEqual(guide({ waterways: [stream] }), guide());
+	// Listed, but no waterway crosses its walked line: nothing is placed.
+	const elsewhere = { ...stream, line: [{ lat: 0.0005, lon: 0.0005 }, { lat: 0.0004, lon: 0.0006 }] };
+	assert.deepEqual(guide({ fords: [11], waterways: [elsewhere] }), guide());
+	assert.deepEqual(guide({ fords: [11], waterways: [] }), guide());
+});
+
+test('a listed ford OSM already tags is not doubled by a waterway crossing', () => {
+	const bridge = { id: 12, nodes: [2, 5], tags: { highway: 'path', bridge: 'yes', layer: '1' } };
+	const n2 = { ...nodes, 5: { lat: 0.0002, lon: 0.001, ele: 12 } };
+	const pieces = [{ ...alpha, nodes: [1, 2] }, bridge, { ...alpha, id: 13, nodes: [5, 3] }, beta];
+	const stream = { id: 901, waterway: 'stream', line: [{ lat: 0.0001, lon: 0.0009 }, { lat: 0.0001, lon: 0.0011 }] };
+	assert.deepEqual(
+		guide({ nodes: n2, ways: pieces, allWays: pieces, fords: [12], waterways: [stream] }).steps.filter((s) => s.kind === 'crossing'),
+		[{ kind: 'crossing', crossing: 'ford', at_m: 111 }],
+	);
+});
+
 test('a ford is a ford crossing', () => {
 	const ford = { ...beta, tags: { highway: 'track', ford: 'yes' } };
 	const g = guide({ ways: [alpha, ford], allWays: [alpha, ford] });

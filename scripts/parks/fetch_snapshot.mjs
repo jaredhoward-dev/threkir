@@ -21,6 +21,11 @@
 //     overrides the list), recorded with the field as `overpass_endpoint`
 //     and `osm_base` (the instance's OSM data date).
 //
+//   - Overpass API, for a park whose `trail_review.fords` lists ways: the
+//     streams and rivers within 25 m of those ways, written as `waterways` so
+//     the route guide can place a ford step where a listed way crosses one
+//     (`lib/waterways.mjs`, decisions § 2664). One request per park.
+//
 // Run: node scripts/parks/fetch_snapshot.mjs scripts/parks/catalogue/us-va/pocahontas
 //
 // `--road-crossings-only` fetches `road_crossings` alone into an existing
@@ -34,6 +39,10 @@
 // then build again; a course end that moves more than a few metres needs a
 // fresh fetch, or the gate stages the park:
 //   node scripts/parks/fetch_snapshot.mjs --course-ends-only scripts/parks/catalogue/us-va/pocahontas
+//
+// `--waterways-only` fetches `waterways` alone, leaving the ways, nodes and
+// elevations as they are:
+//   node scripts/parks/fetch_snapshot.mjs --waterways-only scripts/parks/catalogue/us-va/shenandoah-elkwallow
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,6 +54,7 @@ import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fetchOverpass } from './lib/overpass.mjs';
+import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
 
@@ -126,6 +136,39 @@ async function fetchRoadCrossings(nodeIds) {
 	};
 }
 
+/**
+ * The snapshot's `waterways`: the streams and rivers around the park's listed
+ * ford ways, from one Overpass query; null when it lists none.
+ *
+ * @param {{ trail_review?: { fords?: number[] } }} spec
+ */
+async function fetchWaterways(spec) {
+	const fords = spec.trail_review?.fords ?? [];
+	if (fords.length === 0) return null;
+	const { body, provenance } = await overpass(waterwaysQuery(fords));
+	return {
+		fetched_at: new Date().toISOString().slice(0, 10),
+		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
+		ford_ways: [...fords].sort((a, b) => a - b),
+		ways: parseWaterways(body),
+	};
+}
+
+/** @param {string} dir */
+async function waterwaysOnly(dir) {
+	const snapshotPath = path.join(dir, 'snapshot.json');
+	const text = readIfExists(snapshotPath);
+	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --waterways-only first`);
+	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
+	const snapshot = JSON.parse(text);
+	const waterways = await fetchWaterways(spec);
+	if (waterways) snapshot.waterways = waterways;
+	else delete snapshot.waterways;
+	writeSnapshot(snapshotPath, snapshot);
+	console.log(`${snapshotPath}: ${waterways ? waterways.ways.length : 0} waterways around the listed fords`);
+}
+
 /** @param {string} snapshotPath */
 async function roadCrossingsOnly(snapshotPath) {
 	const text = readIfExists(snapshotPath);
@@ -168,10 +211,10 @@ async function courseEndsOnly(dir) {
 
 async function main() {
 	const args = process.argv.slice(2);
-	const flags = ['--road-crossings-only', '--course-ends-only'];
+	const flags = ['--road-crossings-only', '--course-ends-only', '--waterways-only'];
 	const dir = args.find((a) => !flags.includes(a));
 	if (!dir) {
-		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only] <catalogue/park dir>');
+		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only | --waterways-only] <catalogue/park dir>');
 		process.exit(2);
 	}
 	if (args.includes('--road-crossings-only')) {
@@ -180,6 +223,10 @@ async function main() {
 	}
 	if (args.includes('--course-ends-only')) {
 		await courseEndsOnly(dir);
+		return;
+	}
+	if (args.includes('--waterways-only')) {
+		await waterwaysOnly(dir);
 		return;
 	}
 	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
@@ -236,6 +283,7 @@ async function main() {
 	const sortedNodes = Object.fromEntries(
 		Object.entries(nodes).sort(([a], [b]) => Number(a) - Number(b)),
 	);
+	const waterways = await fetchWaterways(spec);
 	const snapshot = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		sources: {
@@ -247,6 +295,7 @@ async function main() {
 		ways,
 		nodes: sortedNodes,
 		road_crossings: await fetchRoadCrossings(Object.keys(sortedNodes).map(Number)),
+		...(waterways ? { waterways } : {}),
 		// Kept, not re-fetched: the ends come from the built manifest, and the
 		// gate stages any end that no longer sits where they were fetched.
 		...(previousSnapshot.course_ends ? { course_ends: previousSnapshot.course_ends } : {}),
