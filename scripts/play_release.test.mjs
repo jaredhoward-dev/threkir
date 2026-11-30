@@ -649,10 +649,11 @@ test('an app without a wear:production track fails naming the tracks Play has an
 	assert.equal(play.writes().length, 0);
 });
 
-test('the Wear upload stores the notes on the internal release, and a re-run adds them to one without', async () => {
+test('the Wear upload stores the notes and the tag on the internal release, and a re-run adds them to one without', async () => {
 	const play = fakePlay({ tracks: { 'wear:qa': [] }, uploadReads: WEAR_NEW });
-	await uploadToFormFactor({ api: play.api, formFactor: 'wear', versionCode: WEAR_NEW, bundle: AAB, notes: WEAR_NOTES });
-	assert.deepEqual(play.tracks['wear:qa'], [{ versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }]);
+	await uploadToFormFactor({ api: play.api, formFactor: 'wear', versionCode: WEAR_NEW, bundle: AAB, notes: WEAR_NOTES, releaseName: 'watch_wear@1.3.0' });
+	assert.deepEqual(play.tracks['wear:qa'], [{ name: 'watch_wear@1.3.0', versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }]);
+	await assert.rejects(uploadToFormFactor({ api: play.api, formFactor: 'wear', versionCode: WEAR_NEW, bundle: AAB, releaseName: '1.3.0' }), /not a release tag/);
 
 	const bare = fakePlay({ bundles: [WEAR_NEW], tracks: { 'wear:qa': [{ versionCodes: [WEAR_NEW], status: 'completed' }] }, uploadReads: WEAR_NEW });
 	await uploadToFormFactor({ api: bare.api, formFactor: 'wear', versionCode: WEAR_NEW, bundle: AAB, notes: WEAR_NOTES });
@@ -661,13 +662,15 @@ test('the Wear upload stores the notes on the internal release, and a re-run add
 	await assert.rejects(uploadToFormFactor({ api: bare.api, formFactor: 'wear', versionCode: WEAR_NEW, bundle: AAB, notes: 'x'.repeat(NOTES_MAX + 1) }), /over Google Play's 500/);
 });
 
+const WEAR_TAG = 'watch_wear@1.3.0';
+
 test('promote-pending sends the newest internal build with its stored notes, and nothing once production has it', async () => {
-	const internal = [{ versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }];
+	const internal = [{ name: WEAR_TAG, versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }];
 	const play = fakePlay({ bundles: [WEAR_OLD, WEAR_NEW], tracks: { 'wear:qa': internal, 'wear:production': [WEAR_SERVING] } });
 	const lines = /** @type {string[]} */ ([]);
 	const sent = await promotePending({ api: play.api, formFactor: 'wear', log: (l) => lines.push(l) });
 	assert.match(sent.message, /staged rollout at 1%/);
-	assert.ok(lines.some((l) => /1000005300 is on the wear internal track and not yet on wear:production/.test(l)));
+	assert.ok(lines.some((l) => /1000005300 \(watch_wear@1\.3\.0\) is on the wear internal track and not yet on wear:production/.test(l)));
 	assert.deepEqual(play.tracks['wear:production'][0].releaseNotes, [{ language: 'en-US', text: WEAR_NOTES }]);
 
 	const again = await promotePending({ api: play.api, formFactor: 'wear' });
@@ -679,16 +682,28 @@ test('promote-pending sends the newest internal build with its stored notes, and
 });
 
 test('promote-pending waits on changes in review, and refuses an internal build without notes', async () => {
-	const internal = [{ versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }];
+	const internal = [{ name: WEAR_TAG, versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }];
 	const review = fakePlay({ bundles: [WEAR_OLD, WEAR_NEW], tracks: { 'wear:qa': internal, 'wear:production': [WEAR_SERVING] }, inReview: true });
 	const waits = await promotePending({ api: review.api, formFactor: 'wear' });
 	assert.equal(waits.level, 'notice');
 	assert.match(waits.message, /other changes in review/);
 	assert.deepEqual(review.tracks['wear:production'], [WEAR_SERVING]);
 
-	const bare = fakePlay({ bundles: [WEAR_OLD, WEAR_NEW], tracks: { 'wear:qa': [{ versionCodes: [WEAR_NEW], status: 'completed' }], 'wear:production': [WEAR_SERVING] } });
-	await assert.rejects(promotePending({ api: bare.api, formFactor: 'wear' }), /carries no en-US release notes.*promote it in Play Console/);
+	const bare = fakePlay({ bundles: [WEAR_OLD, WEAR_NEW], tracks: { 'wear:qa': [{ name: WEAR_TAG, versionCodes: [WEAR_NEW], status: 'completed' }], 'wear:production': [WEAR_SERVING] } });
+	await assert.rejects(promotePending({ api: bare.api, formFactor: 'wear' }), /\(watch_wear@1\.3\.0\) on wear:qa carries no en-US release notes.*promote it in Play Console/);
 	assert.equal(bare.writes().length, 0);
+});
+
+test('promote-pending never promotes an internal build not named with a release tag, such as one added in Play Console', async () => {
+	for (const name of [undefined, '1.3.0']) {
+		const byHand = { ...(name ? { name } : {}), versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] };
+		const play = fakePlay({ bundles: [WEAR_OLD, WEAR_NEW], tracks: { 'wear:qa': [byHand], 'wear:production': [WEAR_SERVING] } });
+		const outcome = await promotePending({ api: play.api, formFactor: 'wear' });
+		assert.equal(outcome.level, 'notice');
+		assert.match(outcome.message, /is not named with a release tag .*not promoted from here/);
+		assert.deepEqual(play.tracks['wear:production'], [WEAR_SERVING]);
+		assert.equal(play.writes().length, 0);
+	}
 });
 
 test("advance walks the Wear rollout on wear:production by that track's own lifecycle, leaving the phone's alone", async () => {
@@ -827,13 +842,14 @@ test("release-watch-wear.yml ships under the phone's package, key and a version-
 	assert.match(notes.body, /node scripts\/play_release\.mjs notes "\$RUNNER_TEMP\/release-body\.md" "\$RUNNER_TEMP\/play-notes\.txt"/);
 	assert.match(
 		upload.body,
-		/node scripts\/play_release\.mjs upload --package com\.threkir\.app --form-factor wear \\\n\s+--version-code "\$VERSION_CODE" \\\n\s+--bundle apps\/watch_wear\/android\/app\/build\/outputs\/bundle\/release\/app-release\.aab \\\n\s+--notes "\$RUNNER_TEMP\/play-notes\.txt"/,
+		/node scripts\/play_release\.mjs upload --package com\.threkir\.app --form-factor wear \\\n\s+--version-code "\$VERSION_CODE" \\\n\s+--bundle apps\/watch_wear\/android\/app\/build\/outputs\/bundle\/release\/app-release\.aab \\\n\s+--notes "\$RUNNER_TEMP\/play-notes\.txt" --release-name "\$TAG"/,
 	);
 	assert.match(
 		prom.body,
 		/node scripts\/play_release\.mjs promote --package com\.threkir\.app --form-factor wear \\\n\s+--version-code "\$VERSION_CODE" --notes "\$RUNNER_TEMP\/play-notes\.txt" --when-busy leave/,
 	);
 	for (const s of [notes, prom]) assert.ok(!/\bif:/.test(s.body) && !/continue-on-error/.test(s.body), 'a gate step is skippable');
+	assert.ok(upload.body.includes('TAG: ${{ github.event.release.tag_name }}'), 'the internal release is not named with its tag');
 	for (const s of [upload, prom]) {
 		assert.ok(s.body.includes('PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}'));
 		assert.ok(!/\$\{\{ secrets\./.test(shell(s.body)), 'a secret is interpolated into the shell');

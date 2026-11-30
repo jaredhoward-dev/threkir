@@ -31,11 +31,12 @@
 //       review, fail closed; with `--when-busy leave` they end the command
 //       with a notice instead, and `promote-pending` sends the build later.
 //
-//   upload --form-factor <prefix> --version-code N --bundle <file.aab> [--notes <file>]
+//   upload --form-factor <prefix> --version-code N --bundle <file.aab> [--notes <file>] [--release-name <tag>]
 //       From release-watch-wear.yml. Uploads a form factor's bundle (Wear OS:
 //       `wear`) to that form factor's internal testing track of the same app,
-//       found by name in the edit's track list, and commits. The notes ride on
-//       the internal release, where `promote-pending` reads them back. Play
+//       found by name in the edit's track list, and commits. The notes and
+//       the release's tag ride on the internal release, where
+//       `promote-pending` reads them back. Play
 //       holding the version code already skips the upload; the track already
 //       carrying it is a no-op. A form factor's bundle shares the app's
 //       version codes, so the caller gives it a range the phone's can never
@@ -45,7 +46,8 @@
 //       Daily, from play-rollout.yml. When the form factor's internal track
 //       holds a newer build than its production track carries (the release
 //       job found Play busy and left it there), promotes it with the notes
-//       stored on the internal release, as `promote --when-busy leave`.
+//       stored on the internal release, as `promote --when-busy leave`. Only
+//       a release the release job named with its tag is promoted.
 //
 //   advance [--form-factor <prefix>]
 //       Daily, from play-rollout.yml. Moves an in-progress production rollout
@@ -103,6 +105,13 @@ export const PUBLISHED = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
 const VERSION_CODE_PATTERN = /^[1-9][0-9]*$/;
 const PACKAGE_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 const FORM_FACTOR_PATTERN = /^[a-z][a-z_]*$/;
+/**
+ * A GitHub Release tag (`watch_wear@1.2.3`), which the release job writes as
+ * the name of the internal release it uploads. promote-pending promotes only
+ * a release named so: one that came through that job's production approval,
+ * never a build put on the internal track by hand.
+ */
+export const RELEASE_TAG_PATTERN = /^[a-z][a-z_]*@[0-9][0-9A-Za-z.+-]*$/;
 const EPSILON = 1e-9;
 
 // --- Release notes ------------------------------------------------------------
@@ -525,7 +534,7 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 export async function promotePending({ api, packageName = PACKAGE_NAME, formFactor, log = () => {} }) {
 	const track = productionTrack(formFactor);
 	const edit = await openEdit(api, packageName);
-	/** @type {{ versionCode: string, notes: string } | null} */
+	/** @type {{ versionCode: string, notes: string, tag: string } | null} */
 	let pending = null;
 	try {
 		const names = await edit.trackNames();
@@ -537,30 +546,38 @@ export async function promotePending({ api, packageName = PACKAGE_NAME, formFact
 			.flatMap((r) => (r.versionCodes ?? []).map((code) => ({ code: String(code), release: r })))
 			.sort((a, b) => Number(b.code) - Number(a.code))[0];
 		if (!newest) return { level: 'info', message: `Nothing is on ${internal}; nothing to promote.` };
+		const name = String(newest.release.name ?? '');
 		const onProduction = (await edit.releases(track)).filter((r) => r.status !== 'draft').flatMap((r) => (r.versionCodes ?? []).map(Number));
 		if (onProduction.some((code) => code >= Number(newest.code))) {
 			return { level: 'info', message: `${track} already carries version code ${newest.code} or newer; nothing to promote.` };
 		}
+		if (!RELEASE_TAG_PATTERN.test(name)) {
+			return {
+				level: 'notice',
+				message: `Version code ${newest.code} on ${internal} is not named with a release tag (it reads "${name}"), so it did not come through the release job's approval and is not promoted from here. Promote it in Play Console, or publish a release for it.`,
+			};
+		}
 		const note = (newest.release.releaseNotes ?? []).find((n) => n.language === NOTES_LANGUAGE)?.text;
 		if (!note) {
 			throw new Error(
-				`Version code ${newest.code} on ${internal} carries no ${NOTES_LANGUAGE} release notes, so it cannot be promoted from here. Re-run its release job (it stores the What's New there), or promote it in Play Console.`,
+				`Version code ${newest.code} (${name}) on ${internal} carries no ${NOTES_LANGUAGE} release notes, so it cannot be promoted from here. Re-run its release job (it stores the What's New there), or promote it in Play Console.`,
 			);
 		}
-		pending = { versionCode: newest.code, notes: note };
+		pending = { versionCode: newest.code, notes: note, tag: name };
 	} finally {
 		await edit.discard();
 	}
-	log(`Version code ${pending.versionCode} is on the ${formFactor} internal track and not yet on ${track}.`);
+	log(`Version code ${pending.versionCode} (${pending.tag}) is on the ${formFactor} internal track and not yet on ${track}.`);
 	return promote({ api, packageName, versionCode: pending.versionCode, notes: pending.notes, formFactor, whenBusy: 'leave', log });
 }
 
 /**
  * @param {{ api: Api, packageName?: string, formFactor: string, versionCode: string, bundle: Uint8Array, notes?: string,
- *   log?: (line: string) => void }} input
+ *   releaseName?: string, log?: (line: string) => void }} input
  * @returns {Promise<Outcome>}
  */
-export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, formFactor, versionCode, bundle, notes, log = () => {} }) {
+export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, formFactor, versionCode, bundle, notes, releaseName, log = () => {} }) {
+	if (releaseName !== undefined && !RELEASE_TAG_PATTERN.test(releaseName)) throw new Error(`"${releaseName}" is not a release tag (watch_wear@1.2.3).`);
 	if (!VERSION_CODE_PATTERN.test(versionCode)) throw new Error(`"${versionCode}" is not a version code.`);
 	const releaseNotes = notes === undefined ? undefined : [{ language: NOTES_LANGUAGE, text: extractPlayNotes(`## What's New\n${notes}`) }];
 	if (!FORM_FACTOR_PATTERN.test(formFactor)) throw new Error(`"${formFactor}" is not a form factor track prefix (wear, tv, automotive, ...).`);
@@ -576,7 +593,11 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 		}
 		const held = (await edit.bundleVersionCodes()).includes(versionCode);
 		const carried = (await edit.releases(track)).find((r) => holds(r, versionCode) && r.status === 'completed');
-		if (held && carried && (releaseNotes === undefined || carried.releaseNotes?.some((n) => n.language === NOTES_LANGUAGE))) {
+		const complete =
+			carried &&
+			(releaseNotes === undefined || carried.releaseNotes?.some((n) => n.language === NOTES_LANGUAGE)) &&
+			(releaseName === undefined || carried.name === releaseName);
+		if (held && complete) {
 			return { level: 'info', message: `Version code ${versionCode} is already on ${track}; nothing to do.` };
 		}
 		if (held) {
@@ -589,7 +610,10 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 			}
 		}
 		log(`Putting version code ${versionCode} on ${track}.`);
-		await edit.putReleases([{ versionCodes: [versionCode], status: 'completed', ...(releaseNotes ? { releaseNotes } : {}) }], track);
+		await edit.putReleases(
+			[{ versionCodes: [versionCode], status: 'completed', ...(releaseName ? { name: releaseName } : {}), ...(releaseNotes ? { releaseNotes } : {}) }],
+			track,
+		);
 		try {
 			await edit.commit();
 		} catch (err) {
@@ -724,7 +748,7 @@ function versionCodeOf(flags) {
 }
 
 const USAGE =
-	'Usage: node scripts/play_release.mjs notes <body> <out> | uploaded --version-code N | promote --version-code N --notes <file> [--form-factor <prefix>] [--when-busy fail|leave] | upload --form-factor <prefix> --version-code N --bundle <file> [--notes <file>] | promote-pending --form-factor <prefix> | advance [--form-factor <prefix>]  [--package <name>]';
+	'Usage: node scripts/play_release.mjs notes <body> <out> | uploaded --version-code N | promote --version-code N --notes <file> [--form-factor <prefix>] [--when-busy fail|leave] | upload --form-factor <prefix> --version-code N --bundle <file> [--notes <file>] [--release-name <tag>] | promote-pending --form-factor <prefix> | advance [--form-factor <prefix>]  [--package <name>]';
 
 /** @param {string[]} argv @param {Record<string, string | undefined>} env */
 export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type {string} */ line) => console.log(line) } = {}) {
@@ -767,7 +791,8 @@ export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type 
 		const versionCode = versionCodeOf(flags);
 		const bundle = readFileSync(flags.bundle);
 		const notes = flags.notes === undefined ? undefined : readFileSync(flags.notes, 'utf8');
-		report(await uploadToFormFactor({ api: apiFor(env), packageName, formFactor: flags['form-factor'], versionCode, bundle, notes, log: print }));
+		const releaseName = flags['release-name'];
+		report(await uploadToFormFactor({ api: apiFor(env), packageName, formFactor: flags['form-factor'], versionCode, bundle, notes, releaseName, log: print }));
 		return;
 	}
 	if (command === 'advance') {

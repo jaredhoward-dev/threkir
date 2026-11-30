@@ -8,8 +8,8 @@ name: Advance the Play production rollout
 # release-watch-wear.yml start the rollout at 1%; this only moves one already
 # published. It also sends a Wear build its release job left on the internal
 # track, because Play was busy with the phone's review, to Wear OS production
-# (decisions § 2659): a build that job's production approval already
-# covered. It does nothing while the release is in review
+# (decisions § 2659): only a release that job named with its tag, so only a
+# build its production approval already covered. It does nothing while the release is in review
 # or waiting to be published, while other changes are in review, or when the
 # rollout is halted: a halt in Play Console is the brake, and only Play
 # Console lifts it.
@@ -26,7 +26,9 @@ name: Advance the Play production rollout
 # workflow code that reached `main` through the CI gate can read the key —
 # the pattern rotate-apple-client-secret.yml set (decisions § 1824). The
 # environment approval still gates what reaches production at all; this job
-# only widens a release a human already approved.
+# only widens a release a human already approved, or sends on a Wear build a
+# human approved in its release run (named with its tag; promote-pending
+# refuses any other).
 #
 # A red run opens a `play-rollout` issue and a green one closes it: a
 # scheduled job reaches no merge gate, so a failure that only lands in the

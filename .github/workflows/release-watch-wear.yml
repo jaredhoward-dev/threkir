@@ -231,16 +231,18 @@ jobs:
       # review is exactly what a Wear upload would cancel and resubmit. The
       # script commits with ERROR_IF_IN_REVIEW, skips an upload Play already
       # holds (a re-run), and finds the Wear internal track by name. The notes
-      # ride on the internal release, where promote-pending reads them back.
+      # and the tag ride on the internal release: promote-pending promotes
+      # only a release named with its tag, one this approved job uploaded.
       - name: Upload to the Wear OS internal track
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           node scripts/play_release.mjs upload --package com.threkir.app --form-factor wear \
             --version-code "$VERSION_CODE" \
             --bundle apps/watch_wear/android/app/build/outputs/bundle/release/app-release.aab \
-            --notes "$RUNNER_TEMP/play-notes.txt"
+            --notes "$RUNNER_TEMP/play-notes.txt" --release-name "$TAG"
 
       # wear:production, at 1% (or in full for that track's first release).
       # Already there is a no-op. Play busy (the phone's release in review, or
