@@ -669,7 +669,9 @@ the page yet, rather than comparing against another version's cuts.
   runners only as far as the top share needs. The sweep is bounded in time
   (`20280113100000`, decisions § 2654): it takes no new time once its 20 s
   budget is spent, a check waits at most 5 s for a lock, the cron run carries
-  a 50 s statement timeout, and a cancel or timeout counts one attempt for that
+  a 50 s statement timeout (binding because hosted Supabase runs pg_cron over
+  libpq, not background workers; pgTAP fails if that changes, decisions
+  § 2658), and a cancel or timeout counts one attempt for that
   time and ends the run, so a hung check cannot hold the sweep past the minute
   and the untaken times wait for the next one.
   Existing times are not swept. pgTAP: `segment_effort_outlier_test.sql`.
