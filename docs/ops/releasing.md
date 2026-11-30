@@ -491,6 +491,21 @@ and install from there.
   key credits the run's gaps by the run-total rule, stamps it, and the run is
   never queued again. Check the deployed worker carries `gapStepCreditM`
   before tagging the first such watch release; after that, nothing to do.
+- **A new route guide step kind ships in the clients before the catalogue
+  carries it** (the `turnaround` step, [decisions
+  § 2655](../architecture/decisions.md)). The backend release's catalogue
+  sync writes every committed guide; a reader that predates a kind used to
+  hide the whole guide on every course using it. From the release that
+  carries § 2655 the readers skip a kind they do not know, so the order is:
+  1. **`web@*` and `mobile_android@*` / `mobile_ios@*`** with the new kind's
+     templates and the skipping reader.
+  2. **Then the `backend@*`** whose migration widens
+     `private.park_course_route_guide_ok` and whose sync loads the guides.
+
+  Phones that have not updated to step 1 still hide the guide on those
+  courses until they do: hidden, never shown with a step missing, and the
+  course, its map, Run this course and the GPX stay. Later kinds cost
+  nothing on builds from step 1 on, which show the rest of the guide.
 - **GPS distance spec v1.8 ships in three steps: the job_worker that reads
   the segment marks, then the phone builds that keep them, then the watch
   builds that write them** (issue #1361, [decisions
