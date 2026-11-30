@@ -2580,8 +2580,6 @@ export type Database = {
           run_id: string
           started_at: string
           state: string
-          state_decided_at: string | null
-          state_decided_by: string | null
           state_reason: string | null
           time_seconds: number
           user_id: string
@@ -2594,8 +2592,6 @@ export type Database = {
           run_id: string
           started_at: string
           state?: string
-          state_decided_at?: string | null
-          state_decided_by?: string | null
           state_reason?: string | null
           time_seconds: number
           user_id: string
@@ -2608,8 +2604,6 @@ export type Database = {
           run_id?: string
           started_at?: string
           state?: string
-          state_decided_at?: string | null
-          state_decided_by?: string | null
           state_reason?: string | null
           time_seconds?: number
           user_id?: string

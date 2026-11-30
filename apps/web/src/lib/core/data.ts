@@ -786,6 +786,9 @@ export async function fetchRecapParkCourses(startIso: string, endIso: string): P
 			.from(TABLES.global_segment_efforts)
 			.select('id, global_segment_id')
 			.eq('user_id', userId)
+			// The owner can read their own excluded or held efforts; the recap
+			// counts only the times that stand (decisions § 2626).
+			.eq('state', 'ok')
 			.gte('started_at', startIso)
 			.lt('started_at', endIso);
 		if (after) q = q.or(after);

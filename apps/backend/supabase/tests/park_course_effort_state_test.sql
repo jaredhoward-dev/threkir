@@ -13,7 +13,7 @@
 
 begin;
 
-select plan(19);
+select plan(23);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -57,15 +57,14 @@ values ('f1f1f1f1-0000-0000-0000-0000000000e1', 'f2f2f2f2-0000-0000-0000-0000000
         '00000000-0000-0000-0000-0000000f0001', 300, '2026-10-15T14:00:00Z');
 
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at,
-                                    state, state_reason, state_decided_by, state_decided_at)
+                                    state, state_reason)
 values
   ('f1f1f1f1-0000-0000-0000-0000000000e1', 'f2f2f2f2-0000-0000-0000-00000000f002',
    '00000000-0000-0000-0000-0000000f0002', 200, '2026-10-16T14:00:00Z',
-   'excluded', 'This time is off the board because the track jumps 2 km between two points.',
-   '00000000-0000-0000-0000-0000000f0004', now()),
+   'excluded', 'This time is off the board because the track jumps 2 km between two points.'),
   ('f1f1f1f1-0000-0000-0000-0000000000e1', 'f2f2f2f2-0000-0000-0000-00000000f003',
    '00000000-0000-0000-0000-0000000f0003', 210, '2026-10-17T14:00:00Z',
-   'under_review', 'This time is held while someone checks it.', null, now());
+   'under_review', 'This time is held while someone checks it.');
 
 -- ── The column and the rule ──
 
@@ -89,7 +88,7 @@ select results_eq(
 
 -- 3. A state outside the three is refused.
 select throws_ok(
-  $$ update global_segment_efforts set state = 'banned', state_reason = 'x', state_decided_at = now()
+  $$ update global_segment_efforts set state = 'banned', state_reason = 'x'
       where run_id = 'f2f2f2f2-0000-0000-0000-00000000f001' $$,
   '23514', null,
   'state check: a value outside ok, excluded and under_review is refused'
@@ -97,7 +96,7 @@ select throws_ok(
 
 -- 4. A non-ok state needs a reason.
 select throws_ok(
-  $$ update global_segment_efforts set state = 'excluded', state_decided_at = now()
+  $$ update global_segment_efforts set state = 'excluded'
       where run_id = 'f2f2f2f2-0000-0000-0000-00000000f001' $$,
   '23514', null,
   'decision check: excluded with no reason is refused'
@@ -193,16 +192,55 @@ select results_eq(
 -- 14. X cannot write a decided row itself.
 select throws_ok(
   $$ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at,
-                                         state, state_reason, state_decided_by, state_decided_at)
+                                         state, state_reason)
      values ('f1f1f1f1-0000-0000-0000-0000000000e1', 'f2f2f2f2-0000-0000-0000-00000000f004',
              '00000000-0000-0000-0000-0000000f0002', 400, '2026-10-18T14:00:00Z',
-             'excluded', 'forged', '00000000-0000-0000-0000-0000000f0004', now()) $$,
+             'excluded', 'forged') $$,
   '42501', null,
-  'insert policy: the owner cannot write a non-ok state or a decider'
+  'insert policy: the owner cannot write a non-ok state'
 );
+
+-- 15. The runner cannot read the decision log, so never sees the decider.
+select throws_ok(
+  $$ select decided_by from private.segment_effort_state_log $$,
+  '42501', null,
+  'the decision log is not readable by an authenticated runner'
+);
+
+-- 16. Their own row carries no decider either.
+select hasnt_column('public', 'global_segment_efforts', 'state_decided_by',
+  'global_segment_efforts has no decider column for the runner to read');
 
 reset role;
 
+-- ── The decision log ──
+
+-- 17. Inserting a decided row logged it, with no decider (no JWT: the system).
+select results_eq(
+  $$ select old_state, new_state, decided_by
+     from private.segment_effort_state_log l
+     join global_segment_efforts e on e.id = l.effort_id
+     where e.run_id = 'f2f2f2f2-0000-0000-0000-00000000f002' $$,
+  $$ values (null::text, 'excluded'::text, null::uuid) $$,
+  'state log: a decided insert writes one row, decided_by null for a system write'
+);
+
+-- 18. A state change under an admin's JWT logs that admin, old and new state and the reason.
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f0004"}';
+update global_segment_efforts
+   set state = 'excluded', state_reason = 'This time is off the board: the run was recorded on a bike.'
+ where run_id = 'f2f2f2f2-0000-0000-0000-00000000f003';
+set local "request.jwt.claims" = '';
+select results_eq(
+  $$ select old_state, new_state, reason, decided_by
+     from private.segment_effort_state_log l
+     join global_segment_efforts e on e.id = l.effort_id
+     where e.run_id = 'f2f2f2f2-0000-0000-0000-00000000f003'
+     order by l.id desc limit 1 $$,
+  $$ values ('under_review'::text, 'excluded'::text, 'This time is off the board: the run was recorded on a bike.'::text,
+             '00000000-0000-0000-0000-0000000f0004'::uuid) $$,
+  'state log: a change records old and new state, the reason and the deciding admin'
+);
 -- ── Badges ──
 
 -- 15. The excluded effort completes no park course for the park badges.
@@ -218,7 +256,7 @@ select is(
   (select count(*)::int from achievement_tiers_met('00000000-0000-0000-0000-0000000f0003')
     where badge_key in ('park_courses', 'park_complete', 'park_passport', 'park_months')),
   0,
-  'achievement_tiers_met: an under-review effort earns no park badge'
+  'achievement_tiers_met: an effort held and then excluded earns no park badge'
 );
 
 -- ── A park_courses challenge ──
@@ -243,7 +281,7 @@ select results_eq(
      order by user_id $$,
   $$ values ('00000000-0000-0000-0000-0000000f0001', 1),
             ('00000000-0000-0000-0000-0000000f0003', 0) $$,
-  'challenge_leaderboard: an under-review effort completes no park course'
+  'challenge_leaderboard: a held-then-excluded effort completes no park course'
 );
 
 -- ── Month-close notice ──

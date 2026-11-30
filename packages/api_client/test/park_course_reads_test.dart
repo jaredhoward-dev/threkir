@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
@@ -21,6 +23,16 @@ void main() {
   test('fetchRecapParkCourses is empty when signed out', () async {
     final api = ApiClient.withClient(signedOut);
     expect(await api.fetchRecapParkCourses(DateTime(2027), DateTime(2028)), isEmpty);
+  });
+
+  test('fetchRecapParkCourses counts only ok efforts', () {
+    // The owner's RLS shows their own excluded and under-review efforts, so
+    // the filter has to be in the read (decisions § 2626).
+    final src = File('lib/src/api_client.dart').readAsStringSync();
+    final start = src.indexOf('fetchRecapParkCourses(DateTime start');
+    expect(start, greaterThan(0));
+    final body = src.substring(start, src.indexOf('readChunked(', start));
+    expect(body, contains(".eq(GlobalSegmentEffortRow.colState, 'ok')"));
   });
 
   test('fetchParkCourseBySlugs throws on a failed read', () async {

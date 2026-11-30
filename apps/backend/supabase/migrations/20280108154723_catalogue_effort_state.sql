@@ -7,12 +7,15 @@
 --                     (no backfill).
 --   state_reason      the one plain sentence the runner is shown; required
 --                     when state is not `ok`, at most 500 characters.
---   state_decided_by  who decided: an admin's user id, or null when the
---                     system decided (a future flag threshold). An audit
---                     stamp with no foreign key, so it outlives the decider's
---                     account and needs no index on this table.
---   state_decided_at  when; required when state is not `ok`.
--- A restore to `ok` may keep the reason and stamp of the restore itself.
+-- A restore to `ok` may keep the reason of the restore itself.
+--
+-- Who decided, and when, is NOT on this table: the runner reads their own
+-- row, and the owner decided they should not see the decider. Every state
+-- change is written by a trigger to private.segment_effort_state_log
+-- (effort, old and new state, reason, decided_by, decided_at), which no
+-- client role can read. decided_by is auth.uid() of the writing session: an
+-- admin path that runs under the admin's JWT records them, a service-role or
+-- system write records null.
 --
 -- Who sees what:
 --   * Boards, records, badges, month notices and challenges. Every
@@ -28,9 +31,8 @@
 --     state and state_reason, with no season or month place for a non-ok
 --     effort, because the leaderboards it reads leave it out.
 --
--- Writes: the owner's insert policy accepts only a plain `ok` row (no
--- reason, no stamp), so the web fallback writer cannot pre-exclude or forge
--- a decider. The owner's delete policy now covers only `ok` efforts, so an
+-- Writes: the owner's insert policy accepts only a plain `ok` row with no
+-- reason, so the web fallback writer cannot pre-exclude its own effort. The owner's delete policy now covers only `ok` efforts, so an
 -- excluded or held effort cannot be deleted and re-inserted as `ok`; the
 -- fallback's re-match then leaves it in place (its delete removes nothing and
 -- its upsert ignores the duplicate). There is still no update policy: only
@@ -43,7 +45,10 @@
 -- writes no row; see § 2626 for why it does not become `excluded`.
 --
 -- ── Online safety (docs/backend/migration_locks.md) ──
--- ADD COLUMN with a constant default or nullable is catalogue-only. Both
+-- ADD COLUMN with a constant default or nullable is catalogue-only. The log
+-- table is new and empty; its foreign key takes SHARE ROW EXCLUSIVE on
+-- global_segment_efforts for an instant and scans only the empty log. The two
+-- CREATE TRIGGERs take the same lock, no scan. Both
 -- CHECKs land NOT VALID and are validated by 20280108154724 in its own
 -- transaction. Policy and function DDL take no scan. The readers keep their
 -- signatures, so `create or replace` keeps every grant; run_park_course_times
@@ -56,12 +61,6 @@ alter table public.global_segment_efforts
   add column state_reason text;
 
 alter table public.global_segment_efforts
-  add column state_decided_by uuid;
-
-alter table public.global_segment_efforts
-  add column state_decided_at timestamptz;
-
-alter table public.global_segment_efforts
   add constraint global_segment_efforts_state_check
     check (state in ('ok', 'excluded', 'under_review')) not valid;
 
@@ -69,17 +68,65 @@ alter table public.global_segment_efforts
   add constraint global_segment_efforts_state_decision_check
     check (
       (state_reason is null or length(btrim(state_reason)) between 1 and 500)
-      and (state = 'ok' or (state_reason is not null and state_decided_at is not null))
+      and (state = 'ok' or state_reason is not null)
     ) not valid;
 
 comment on column public.global_segment_efforts.state is
   'ok | excluded | under_review. Boards, records, badges, notices and challenges count only ok (private.effort_counts_on_boards); a non-ok effort is visible to its owner only. Decisions § 2626.';
 comment on column public.global_segment_efforts.state_reason is
   'The plain sentence the runner is shown for a non-ok state. Required unless state is ok.';
-comment on column public.global_segment_efforts.state_decided_by is
-  'The admin who set the state, or null when the system did. No foreign key: an audit stamp.';
-comment on column public.global_segment_efforts.state_decided_at is
-  'When the state was set. Required unless state is ok.';
+
+-- ─── the decision log ─────────────────────────────────────────────────────
+
+create table private.segment_effort_state_log (
+  id          bigint generated always as identity primary key,
+  effort_id   uuid not null references public.global_segment_efforts(id) on delete cascade,
+  old_state   text,
+  new_state   text not null,
+  reason      text,
+  decided_by  uuid,
+  decided_at  timestamptz not null default now()
+);
+
+create index segment_effort_state_log_effort_id
+  on private.segment_effort_state_log (effort_id);
+
+revoke all on private.segment_effort_state_log from public, anon, authenticated;
+grant select, insert on private.segment_effort_state_log to service_role;
+
+comment on table private.segment_effort_state_log is
+  'Every global_segment_efforts state change: old and new state, reason, decided_by (auth.uid() of the writer; null = service role or system) and when. Not readable by anon or authenticated, so the runner never sees the decider. Rows go with the effort (erasure). Decisions § 2626.';
+
+create or replace function private.log_segment_effort_state()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into private.segment_effort_state_log (effort_id, old_state, new_state, reason, decided_by)
+  values (
+    new.id,
+    case when tg_op = 'UPDATE' then old.state end,
+    new.state,
+    new.state_reason,
+    (select auth.uid())
+  );
+  return null;
+end;
+$$;
+
+create trigger global_segment_efforts_log_state_insert
+  after insert on public.global_segment_efforts
+  for each row
+  when (new.state <> 'ok')
+  execute function private.log_segment_effort_state();
+
+create trigger global_segment_efforts_log_state_update
+  after update of state, state_reason on public.global_segment_efforts
+  for each row
+  when (old.state is distinct from new.state or old.state_reason is distinct from new.state_reason)
+  execute function private.log_segment_effort_state();
 
 -- ─── the one rule every board reader asks ─────────────────────────────────
 
@@ -125,8 +172,6 @@ alter policy "run owner inserts catalogue efforts on their runs" on public.globa
     and not private.global_segment_course_closed(global_segment_efforts.global_segment_id)
     and state = 'ok'
     and state_reason is null
-    and state_decided_by is null
-    and state_decided_at is null
   );
 
 alter policy "catalogue effort owner deletes" on public.global_segment_efforts

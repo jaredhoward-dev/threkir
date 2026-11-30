@@ -6456,6 +6456,9 @@ class ApiClient {
           .select(
               '${GlobalSegmentEffortRow.colId}, ${GlobalSegmentEffortRow.colGlobalSegmentId}')
           .eq(GlobalSegmentEffortRow.colUserId, uid)
+          // The owner can read their own excluded or held efforts; the recap
+          // counts only the times that stand (decisions § 2626).
+          .eq(GlobalSegmentEffortRow.colState, 'ok')
           .gte(GlobalSegmentEffortRow.colStartedAt, start.toUtc().toIso8601String())
           .lt(GlobalSegmentEffortRow.colStartedAt, end.toUtc().toIso8601String()),
     );
