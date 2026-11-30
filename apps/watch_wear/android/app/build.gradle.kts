@@ -303,14 +303,14 @@ dependencies {
 
 
     // Compose
-    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
 
     // Store screenshots (`WearStoreScreenshotTest`, assets/store/wear/).
     // `./gradlew recordRoborazziDebug` writes them; a plain test run renders
     // every screen and writes nothing, so CI keeps the generator compiling and
     // rendering without committing to pixel comparisons.
-    testImplementation("org.robolectric:robolectric:4.18")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
     testImplementation(composeBom)
@@ -382,5 +382,5 @@ dependencies {
     // BuildConfig.SENTRY_DSN so a build without one is a no-op. The Android SDK auto-captures unhandled JVM exceptions;
     // we additionally wire breadcrumbs in long-running paths via
     // Sentry.captureException calls from coroutine catch blocks.
-    implementation("io.sentry:sentry-android:8.64.0")
+    implementation("io.sentry:sentry-android:8.65.0")
 }
