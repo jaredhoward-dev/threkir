@@ -678,6 +678,31 @@ void main() {
       await _unmount(tester);
     });
 
+    for (final brightness in Brightness.values) {
+      testWidgets('the List button is the inverse of the surface in '
+          '${brightness.name} mode, at least 48 dp tall '
+          '(decisions § 2662)', (tester) async {
+        phoneView(tester);
+        final theme = ThemeData(brightness: brightness);
+        await tester.pumpWidget(_host(Theme(
+          data: theme,
+          child: ParksScreen(api: _ParksApi(parks: twoParks)),
+        )));
+        await _settle(tester);
+        final button = find.byKey(const Key('parks-list-button'));
+        final material = tester.widget<Material>(
+          find.descendant(of: button, matching: find.byType(Material)).first,
+        );
+        final scheme = theme.colorScheme;
+        // The body ink as the fill, the surface as the ink: dark on the
+        // light map, light on the dark one.
+        expect(material.color, scheme.onSurface);
+        expect(material.textStyle?.color, scheme.surface);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        await _unmount(tester);
+      });
+    }
+
     testWidgets('List opens the parks grouped by region, each a card with '
         'its courses, count and distance range', (tester) async {
       phoneView(tester);

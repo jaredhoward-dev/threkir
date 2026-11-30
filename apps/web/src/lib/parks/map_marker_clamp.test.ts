@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { chipEdgeShift, clampedCentres, markerBox } from './map_marker_clamp.ts';
+import { chipEdgeShift, clampedCentres, markerBox, stemInset } from './map_marker_clamp.ts';
 import { groupOverlapping } from './park_map.ts';
 
 // A 390 px phone map, an 8 px margin, a 168 px chip whose stem may slide 60 px.
@@ -88,12 +88,12 @@ test('a narrower chip slides inside the widest chip\'s box, so grouping covers e
 });
 
 test('the marker box is the 168 px chip, 48 px tall, at the default text size', () => {
-	assert.deepEqual(markerBox(16), { width: 176, height: 68, chipWidth: 168 });
+	assert.deepEqual(markerBox(16), { width: 176, height: 68, chipWidth: 168, chipHeight: 48 });
 });
 
 test('the marker box grows with the browser text size, so enlarged chips still merge', () => {
 	// At 200 % the chip may be 21rem = 336 px wide and its 2.5rem content outgrows the 48 px floor.
-	assert.deepEqual(markerBox(32), { width: 344, height: 82 + 16 + 10 + 2, chipWidth: 336 });
+	assert.deepEqual(markerBox(32), { width: 344, height: 82 + 16 + 10 + 2, chipWidth: 336, chipHeight: 82 });
 	const big = markerBox(32);
 	const points = [
 		{ x: 100, y: 400 },
@@ -101,4 +101,29 @@ test('the marker box grows with the browser text size, so enlarged chips still m
 	];
 	assert.deepEqual(groupOverlapping(points, markerBox(16)), [[0], [1]], 'the fixed 16 px box would keep them apart');
 	assert.deepEqual(groupOverlapping(points, big), [[0, 1]], 'the 32 px box merges them');
+});
+
+/** How far above the flat underside a pill `height` tall is, `inset` in from its end. */
+const sag = (height: number, inset: number) => {
+	const r = height / 2;
+	return r - Math.sqrt(r * r - (r - inset) ** 2);
+};
+
+test('the stem inset grows with the chip, so the stem meets it near flat at any text size', () => {
+	// 16 px on the 48 px chip, as the first cut fixed it.
+	assert.equal(stemInset(48), 16);
+	assert.ok(sag(48, stemInset(48)) < 2, 'under 2 px from flat at 1x');
+	// At a 32 px root the chip is 82 px: a fixed 16 px inset sits 8.5 px up
+	// the curve; the scaled one keeps it within 3 px (review of § 2662).
+	const tall = markerBox(32).chipHeight;
+	assert.ok(sag(tall, 16) > 8, 'the fixed inset was far off flat');
+	assert.ok(sag(tall, stemInset(tall)) <= 3, `${sag(tall, stemInset(tall))} px from flat at 2x`);
+	assert.ok(sag(96, stemInset(96)) <= 3, 'and on a 96 px chip');
+});
+
+test('at 2x the slide cap is half the chip less the scaled inset', () => {
+	const box = markerBox(32);
+	const inset = stemInset(box.chipHeight);
+	const [c] = clampedCentres([{ x: -400, y: 0 }], box.chipWidth, W, M, inset);
+	assert.ok(Math.abs(c.x - (-400 + box.chipWidth / 2 - inset)) < 1e-9);
 });

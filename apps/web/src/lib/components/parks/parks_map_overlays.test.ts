@@ -86,8 +86,27 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.doesNotMatch(ruleBody(map, ':global(.park-marker-chip) {'), /(^|[^-])height:/);
 	assert.match(map, /markerBox\(parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the grouping box is read from the root font size');
 	assert.match(map, /groupOverlapping\(\s*clampedCentres\(/, 'grouping reads the slid-in chips');
+	// The stem inset follows the chip's height, measured or (for grouping)
+	// the box's, never a fixed 16 px (decisions § 2662).
+	assert.match(map, /stemInset\(chipHeights\[i\] \?\? 0\)/, 'the clamp reads each chip\'s measured height');
+	assert.match(map, /stemInset\(box\.chipHeight\)/, 'grouping reads the box\'s chip height');
+	assert.doesNotMatch(map, /STEM_INSET/);
 	const name = ruleBody(map, ':global(.park-pin-name) {');
 	assert.match(name, /overflow:\s*hidden;/);
 	assert.match(name, /text-overflow:\s*ellipsis;/);
 	assert.match(name, /min-width:\s*0;/);
+});
+
+test('the List button is the inverse of the surface: body ink fill, surface ink, the tap-target height', () => {
+	// Design B (decisions § 2662): the map's one strong action, dark on the
+	// light map and light on the dark one, so both are token pairs that flip
+	// with the theme, never a fixed colour.
+	const page = read('routes/parks/+page.svelte');
+	const button = ruleBody(page, '.list-button {');
+	assert.match(button, /background:\s*var\(--color-text\);/);
+	assert.match(button, /color:\s*var\(--color-surface\);/);
+	assert.match(button, /min-height:\s*var\(--tap-target-min\);/);
+	assert.match(button, /border-radius:\s*var\(--radius-pill\);/);
+	assert.doesNotMatch(button, /#[0-9A-Fa-f]{3,8}\b/, 'no fixed hex');
+	assert.match(ruleBody(page, '.list-button:hover {'), /var\(--color-text\)/);
 });

@@ -956,7 +956,9 @@ platforms:
   over a stem and a dot on the exact point; a park's chip holds its name on
   one line, cut with an ellipsis within 168 px, and a "{n} courses" tag on
   the success tint; a chip near the map's side edge slides in to stay whole
-  while its dot stays on the point (`chipEdgeShift`). The pin sits on the park's stored
+  while its dot stays on the point (`chipEdgeShift`), never further than
+  half the chip less a third of its height, so the stem meets the chip
+  near flat at any text size. The pin sits on the park's stored
   centroid, else the middle of the box round its course lines (most
   catalogue parks carry no centroid; the `park_map` parity pair,
   `parkMarkerPoint`, `fixtures/park_map_cases.json`), and a park with
@@ -1250,20 +1252,27 @@ the screen; the tag shrinks only once the name is gone. A crowd is one chip
 with the count in a primary disc, "parks" (`parksMapGroupNoun`) and a
 zoom-in glyph; #1482's tap-to-zoom is unchanged. Each chip slides sideways
 to stay 8 dp inside the map's edges while its stem and dot stay on the
-point, never more than half the chip less 16 dp (`parkChipShift`, the twin
-of web's `chipEdgeShift`), so a park off screen keeps its chip off screen;
-the marker box is only as wide as that slide, so the map culls a marker
-whose chip could not reach the screen. Grouping runs on where the chips are
-drawn (each slid as the widest chip would be), in a box the widest chip plus
-8 dp wide, and repeats until no two chips overlap, so the clamp can never
-push two separate chips together. There is no selected look: a park opens
+point, never more than half the chip less a third of its height (16 dp on
+the 48 dp chip; `parkChipShift`, the twin of web's `chipEdgeShift`), so a
+park off screen keeps its chip off screen and the stem meets the chip near
+flat at any text size; the marker box is only as wide as that slide, so the
+map culls a marker whose chip could not reach the screen. Grouping runs on
+where the chips are drawn (each slid as the widest chip would be), in a box
+the widest chip plus 8 dp wide and as tall as the chip really lays out
+(`parkChipHeight`: the 48 dp floor until a line of its 14 dp text outgrows
+it, as the web's box follows its 2.5rem content) plus the stem and dot, and
+repeats until no two chips overlap, so the clamp can never push two
+separate chips together. There is no selected look: a park opens
 as a full page, so an inverted chip would only flash through the
 transition. A pressed chip scales to 0.97 and a keyboard-focused one wears
 a 2 dp surface gap and 2 dp primary ring. The List button is the one dark
-pill (text-colour fill, surface ink, 48 dp). `park_course_map_test.dart`
-pins the ellipsis at 168 dp, "1 course", the group chip, no overflow at
-1.0x and 2.0x on a 360 dp screen, the clamp and its cap, the off-screen
-cull, grouping on clamped chips, and a 2x crowd beside an edge-clamped chip.
+pill (text-colour fill, surface ink, 48 dp; `park_courses_screen_test.dart`
+checks both themes). `park_course_map_test.dart` pins the ellipsis at
+168 dp, "1 course", the group chip, no overflow at 1.0x and 2.0x on a 360 dp
+screen, the clamp and its cap, the stem inset growing with the chip, the
+grouping box's height matching the laid-out chip at 1x, 2x and 3.5x, the
+off-screen cull, grouping on clamped chips, and a 2x crowd beside an
+edge-clamped chip.
 
 ## Route guide
 
