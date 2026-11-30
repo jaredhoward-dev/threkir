@@ -127,6 +127,7 @@ select is(
 -- ── Excluded after insert: the live boards drop it ──
 
 -- 6. Before: B's course is a completion.
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000d0002"}';
 select is(
   (select count(*)::int
      from global_segment_completions('d1d1d1d1-0000-0000-0000-0000000000e1'::uuid, 2026)
@@ -134,6 +135,7 @@ select is(
   1,
   'completions board: B counts while the effort is ok'
 );
+set local "request.jwt.claims" = '';
 
 update global_segment_efforts
    set state = 'excluded',
@@ -141,6 +143,7 @@ update global_segment_efforts
  where run_id = 'd2d2d2d2-0000-0000-0000-00000000d002';
 
 -- 7. After: it is not.
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000d0002"}';
 select is(
   (select count(*)::int
      from global_segment_completions('d1d1d1d1-0000-0000-0000-0000000000e1'::uuid, 2026)
@@ -148,6 +151,7 @@ select is(
   0,
   'completions board: excluding the effort after insert removes B'
 );
+set local "request.jwt.claims" = '';
 
 -- 8. The challenge board counts no course for B any more.
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000d0002"}';
