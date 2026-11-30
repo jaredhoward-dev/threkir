@@ -648,7 +648,12 @@ name; it changes nothing.
   fresh times, and given up after five attempts (`20280112100100`). The rules read
   only what they need: an established account stops before rule b reads the
   board, and a new account's time counts the runners faster than it and other
-  runners only as far as the top share needs.
+  runners only as far as the top share needs. The sweep is bounded in time
+  (`20280113100000`, decisions § 2654): it takes no new time once its 20 s
+  budget is spent, a check waits at most 5 s for a lock, the cron run carries
+  a 50 s statement timeout, and a cancel or timeout counts one attempt for that
+  time and ends the run, so a hung check cannot hold the sweep past the minute
+  and the untaken times wait for the next one.
   Existing times are not swept. pgTAP: `segment_effort_outlier_test.sql`.
 - **A decision outlives the run, not the account** (decisions § 2636,
   migration `20280110100000`). Deleting a run used to cascade away an

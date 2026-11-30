@@ -27,11 +27,13 @@
 -- the write nor a check that fails can lose the time (27-32). Since
 -- 20280112100100 a re-score during a sweep is never lost (34-35), and a
 -- failing check is retried, behind fresh rows, and dropped after five tries
--- (36-38).
+-- (36-38). Since 20280113100000 (decisions § 2654) a cancelled check ends
+-- the run, leaving later efforts queued untouched (39), and a sweep whose
+-- time budget is spent takes no effort (40).
 
 begin;
 
-select plan(38);
+select plan(40);
 
 -- ── Fixture ──
 
@@ -536,10 +538,11 @@ select ok(
   exists (select 1 from cron.job
            where jobname = 'segment-effort-outlier-sweep'
              and schedule = '* * * * *'
-             and command ~ 'drain_segment_effort_outlier_queue')
-  and not has_function_privilege('authenticated', 'private.drain_segment_effort_outlier_queue(integer)', 'execute')
-  and not has_function_privilege('anon', 'private.drain_segment_effort_outlier_queue(integer)', 'execute'),
-  'pg_cron runs the sweep every minute and no client role can run it'
+             and command ~ 'drain_segment_effort_outlier_queue'
+             and command ~ 'statement_timeout')
+  and not has_function_privilege('authenticated', 'private.drain_segment_effort_outlier_queue(integer, interval)', 'execute')
+  and not has_function_privilege('anon', 'private.drain_segment_effort_outlier_queue(integer, interval)', 'execute'),
+  'pg_cron runs the sweep every minute under a statement timeout and no client role can run it'
 );
 
 -- The retry of c2 succeeds now that reports accept the reason; clear it.
@@ -654,8 +657,6 @@ do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
-drop trigger outlier_cancel_report on reports;
-
 -- 38.
 select ok(
   private.segment_effort_outlier_max_attempts() = 5
@@ -665,6 +666,52 @@ select ok(
   and (select private.effort_counts_on_boards(e.run_id, e.state) from global_segment_efforts e
         where e.id = 'b0a3b0a3-0000-0000-0000-0000000000d2'),
   'after five failed checks the sweep gives the row up, and the time stays ok on the board'
+);
+
+-- ── A cancel ends the run; a spent budget takes nothing (20280113100000) ──
+
+-- Z is queued again ahead of an effort with no row in global_segment_efforts
+-- (its check finds nothing and would succeed). Z's check is cancelled, which
+-- ends the run: the second effort is not taken.
+insert into private.segment_effort_outlier_queue (effort_id)
+values ('b0a3b0a3-0000-0000-0000-0000000000d2'), ('b0a3b0a3-0000-0000-0000-0000000000f1');
+
+-- The sweep runs in its own statement: a subquery in the asserting statement
+-- would read that statement's snapshot, from before the sweep.
+create temp table outlier_sweep_taken (step text primary key, taken integer);
+insert into outlier_sweep_taken
+select 'cancel', private.drain_segment_effort_outlier_queue();
+
+-- 39.
+select ok(
+  (select taken from outlier_sweep_taken where step = 'cancel') = 1
+  and (select array_agg(attempts) from private.segment_effort_outlier_queue
+        where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000d2') = array[1]
+  and (select array_agg(attempts) from private.segment_effort_outlier_queue
+        where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000f1') = array[0],
+  'a cancelled check ends the run: it counts one attempt and the next effort stays queued untouched'
+);
+
+drop trigger outlier_cancel_report on reports;
+
+-- A second effort queued behind them; a spent budget takes none of the three.
+insert into private.segment_effort_outlier_queue (effort_id)
+values ('b0a3b0a3-0000-0000-0000-0000000000f2');
+
+insert into outlier_sweep_taken
+select 'spent', private.drain_segment_effort_outlier_queue(200, interval '0 seconds');
+create temp table outlier_queue_after_spent as
+select array_agg(attempts order by id) as attempts from private.segment_effort_outlier_queue;
+insert into outlier_sweep_taken
+select 'next', private.drain_segment_effort_outlier_queue();
+
+-- 40.
+select ok(
+  (select taken from outlier_sweep_taken where step = 'spent') = 0
+  and (select attempts from outlier_queue_after_spent) = array[1, 0, 0]
+  and (select taken from outlier_sweep_taken where step = 'next') = 3
+  and not exists (select 1 from private.segment_effort_outlier_queue),
+  'a sweep whose budget is spent takes no effort and leaves every row and attempt as it was; the next sweep takes them'
 );
 
 select * from finish();
