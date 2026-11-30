@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show RunParkCourseTime;
 import '../preferences.dart' show UnitFormat, formatEffortTime;
 import '../screens/park_courses_screen.dart';
+import 'park_course_fix_dialogs.dart';
 import 'single_flight.dart';
 import 'top_banner.dart';
 
@@ -32,6 +33,10 @@ class RunParkCourseAttempts extends StatefulWidget {
   /// The run's metadata, for `import_provenance`.
   final Map<String, dynamic>? metadata;
 
+  /// Saves the run under a new on-foot activity type (the run edit path);
+  /// true when it was saved. Absent, the activity note offers no change.
+  final Future<bool> Function(String activityType)? onChangeActivityType;
+
   const RunParkCourseAttempts({
     super.key,
     required this.api,
@@ -39,6 +44,7 @@ class RunParkCourseAttempts extends StatefulWidget {
     required this.unit,
     this.activityType,
     this.metadata,
+    this.onChangeActivityType,
   });
 
   @override
@@ -49,6 +55,8 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   List<ParkCourseAttempt> _attempts = const [];
   List<RunParkCourseTime> _times = const [];
   final _opening = SingleFlight();
+  final Set<String> _appealed = {};
+  bool _changingActivity = false;
 
   @override
   void initState() {
@@ -115,6 +123,47 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     }
   });
 
+  Future<void> _appeal(StandingAction action) async {
+    final effortId = action.effortId;
+    if (effortId == null) return;
+    final sent = await showParkCourseAppealDialog(
+      context,
+      label: action.label ?? '',
+      submit: (note) =>
+          widget.api.appealSegmentEffort(effortId: effortId, notes: note),
+    );
+    if (!sent || !mounted) return;
+    setState(() => _appealed.add(effortId));
+    showTopBanner(
+      context,
+      AppLocalizations.of(context).runDetailParkCourseAppealSent,
+    );
+  }
+
+  Future<void> _changeActivity() async {
+    final change = widget.onChangeActivityType;
+    if (change == null || _changingActivity) return;
+    final to = await showParkCourseActivityDialog(context);
+    if (to == null || !mounted) return;
+    setState(() => _changingActivity = true);
+    bool saved;
+    try {
+      saved = await change(to);
+    } catch (e) {
+      debugPrint('run park course attempts: activity change failed: $e');
+      saved = false;
+    }
+    if (!mounted) return;
+    setState(() => _changingActivity = false);
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+      context,
+      saved
+          ? l10n.runDetailParkCourseActivitySaved
+          : l10n.runDetailParkCourseActivityFailed,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -124,10 +173,16 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
         l10n,
         _times,
         widget.metadata,
+        widget.activityType,
         activityTypeLabelFor(l10n, widget.activityType),
       ),
       unit: widget.unit,
       onOpen: _open,
+      appealed: _appealed,
+      onAppeal: widget.api.userId == null ? null : _appeal,
+      onActivity: widget.onChangeActivityType == null || _changingActivity
+          ? null
+          : _changeActivity,
     );
   }
 }
@@ -141,12 +196,22 @@ class ParkCourseAttemptCards extends StatelessWidget {
   final DistanceUnit unit;
   final void Function(ParkCourseAttempt attempt) onOpen;
 
+  /// Efforts the runner asked for a review of on this screen.
+  final Set<String> appealed;
+
+  /// The notes' self-fixes (decisions § 2635); absent, a note offers nothing.
+  final void Function(StandingAction action)? onAppeal;
+  final VoidCallback? onActivity;
+
   const ParkCourseAttemptCards({
     super.key,
     required this.attempts,
     this.notes = const [],
     required this.unit,
     required this.onOpen,
+    this.appealed = const {},
+    this.onAppeal,
+    this.onActivity,
   });
 
   @override
@@ -155,7 +220,13 @@ class ParkCourseAttemptCards extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (notes.isNotEmpty) _StandingNotes(notes: notes),
+        if (notes.isNotEmpty)
+          _StandingNotes(
+            notes: notes,
+            appealed: appealed,
+            onAppeal: onAppeal,
+            onActivity: onActivity,
+          ),
         if (attempts.isNotEmpty) _attemptCards(context),
       ],
     );
@@ -200,12 +271,51 @@ class ParkCourseAttemptCards extends StatelessWidget {
   }
 }
 
-/// One card per note saying why a time the run set is off the board. Plain
-/// text: there is nothing to open, and no appeal endpoint exists yet.
+/// One card per note saying why a time the run set is off the board, with
+/// the fix it offers: ask for a review, or change the activity type.
 class _StandingNotes extends StatelessWidget {
   final List<StandingNote> notes;
+  final Set<String> appealed;
+  final void Function(StandingAction action)? onAppeal;
+  final VoidCallback? onActivity;
 
-  const _StandingNotes({required this.notes});
+  const _StandingNotes({
+    required this.notes,
+    required this.appealed,
+    this.onAppeal,
+    this.onActivity,
+  });
+
+  Widget? _fix(AppLocalizations l10n, ThemeData theme, StandingNote n) {
+    final action = n.action;
+    if (action == null) return null;
+    switch (action.kind) {
+      case StandingActionKind.appeal:
+        final appeal = onAppeal;
+        if (appeal == null) return null;
+        if (appealed.contains(action.effortId)) {
+          return Text(
+            l10n.runDetailParkCourseAppealRequested,
+            key: Key('run-park-course-appeal-requested-${n.id}'),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          );
+        }
+        return OutlinedButton(
+          key: Key('run-park-course-appeal-${n.id}'),
+          onPressed: () => appeal(action),
+          child: Text(l10n.runDetailParkCourseAppealAction),
+        );
+      case StandingActionKind.activity:
+        if (onActivity == null) return null;
+        return OutlinedButton(
+          key: const Key('run-park-course-activity'),
+          onPressed: onActivity,
+          child: Text(l10n.runDetailParkCourseActivityAction),
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +338,16 @@ class _StandingNotes extends StatelessWidget {
                 AppInsets.gutter,
                 0,
               ),
-              child: Text(n.text, style: theme.textTheme.bodyLarge),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(n.text, style: theme.textTheme.bodyLarge),
+                  if (_fix(l10n, theme, n) case final fix?) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    fix,
+                  ],
+                ],
+              ),
             ),
         ],
       ),
@@ -334,22 +453,56 @@ RunBoardBlock runBoardBlock(Map<String, dynamic>? metadata) {
   };
 }
 
-/// One note on run detail: the effort id (or `run`) and its sentence.
+/// The activity types the boards count, as `private.is_on_foot_activity`
+/// lists them (decisions § 2617); `scripts/check_shared_constants.mjs` holds
+/// this copy to the SQL. The activity self-fix offers these and nothing else.
+/// Mirrors `ON_FOOT_ACTIVITY_TYPES` in
+/// `apps/web/src/lib/parks/park_course_standing.ts`.
+const List<String> kOnFootActivityTypes = ['run', 'walk', 'hike', 'stroller'];
+
+/// Whether the boards count [activityType]; a missing one is a run.
+bool isOnFootActivity(String? activityType) =>
+    kOnFootActivityTypes.contains(activityType ?? 'run');
+
+enum StandingActionKind { appeal, activity }
+
+/// What a note offers the runner (decisions § 2635): ask for a review of an
+/// excluded or under-review time ([effortId], [label] naming it), or change
+/// the run's activity type.
+class StandingAction {
+  final StandingActionKind kind;
+  final String? effortId;
+  final String? label;
+  const StandingAction.appeal(String this.effortId, String this.label)
+    : kind = StandingActionKind.appeal;
+  const StandingAction.activity()
+    : kind = StandingActionKind.activity,
+      effortId = null,
+      label = null;
+}
+
+/// One note on run detail: the effort id (or `run`), its sentence, and the
+/// fix it offers.
 class StandingNote {
   final String id;
   final String text;
-  const StandingNote(this.id, this.text);
+  final StandingAction? action;
+  const StandingNote(this.id, this.text, {this.action});
 }
 
 /// One note per excluded or under-review time, with the reason the decider
-/// wrote, then one for the whole run when an `ok` time does not count. A
-/// state this build does not know is left out. Mirrors
+/// wrote and an appeal, then one for the whole run when an `ok` time does not
+/// count. A state this build does not know is left out. The run note offers
+/// the activity change only when the activity type is what blocks it; a run
+/// already on foot means the server's read predates a change just made, so
+/// it says the times are being checked again and offers nothing. Mirrors
 /// `parkCourseStandingNotes` in
 /// `apps/web/src/lib/parks/park_course_standing.ts`.
 List<StandingNote> parkCourseStandingNotes(
   AppLocalizations l10n,
   List<RunParkCourseTime> times,
   Map<String, dynamic>? metadata,
+  String? activityType,
   String activityLabel,
 ) {
   final out = <StandingNote>[];
@@ -370,17 +523,38 @@ List<StandingNote> parkCourseStandingNotes(
           : l10n.runDetailParkCourseUnderReview(t.courseName, time, reason),
       _ => null,
     };
-    if (text != null) out.add(StandingNote(t.effortId, text));
+    if (text != null) {
+      out.add(
+        StandingNote(
+          t.effortId,
+          text,
+          action: StandingAction.appeal(t.effortId, '${t.courseName} · $time'),
+        ),
+      );
+    }
   }
   if (runBlocked) {
-    out.add(StandingNote('run', switch (runBoardBlock(metadata)) {
-      RunBoardBlock.activity =>
-        l10n.runDetailParkCourseOffBoardActivity(activityLabel),
-      RunBoardBlock.manual => l10n.runDetailParkCourseOffBoardManual,
-      RunBoardBlock.trainer => l10n.runDetailParkCourseOffBoardTrainer,
-      RunBoardBlock.flagged => l10n.runDetailParkCourseOffBoardFlagged,
-      RunBoardBlock.imported => l10n.runDetailParkCourseOffBoardImported,
-    }));
+    final block = runBoardBlock(metadata);
+    if (block == RunBoardBlock.activity && isOnFootActivity(activityType)) {
+      out.add(StandingNote('run', l10n.runDetailParkCourseRechecking));
+    } else {
+      out.add(
+        StandingNote(
+          'run',
+          switch (block) {
+            RunBoardBlock.activity =>
+              l10n.runDetailParkCourseOffBoardActivity(activityLabel),
+            RunBoardBlock.manual => l10n.runDetailParkCourseOffBoardManual,
+            RunBoardBlock.trainer => l10n.runDetailParkCourseOffBoardTrainer,
+            RunBoardBlock.flagged => l10n.runDetailParkCourseOffBoardFlagged,
+            RunBoardBlock.imported => l10n.runDetailParkCourseOffBoardImported,
+          },
+          action: block == RunBoardBlock.activity
+              ? const StandingAction.activity()
+              : null,
+        ),
+      );
+    }
   }
   return out;
 }

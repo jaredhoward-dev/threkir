@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -575,8 +576,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count Läufe sind auf diesem Gerät gespeichert — das Hochladen in die Cloud hat nicht geklappt. Es wird bei der nächsten Synchronisierung erneut versucht.',
-      one:
-          '1 Lauf ist auf diesem Gerät gespeichert — das Hochladen in die Cloud hat nicht geklappt. Es wird bei der nächsten Synchronisierung erneut versucht.',
+      one: '1 Lauf ist auf diesem Gerät gespeichert — das Hochladen in die Cloud hat nicht geklappt. Es wird bei der nächsten Synchronisierung erneut versucht.',
     );
     return '$_temp0';
   }
@@ -615,8 +615,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count importierte Aktivitäten haben GPS-Karten, die Threkir nicht lesen darf.',
-      one:
-          '1 importierte Aktivität hat eine GPS-Karte, die Threkir nicht lesen darf.',
+      one: '1 importierte Aktivität hat eine GPS-Karte, die Threkir nicht lesen darf.',
     );
     return '$_temp0 Health Connect schützt die Route eines Workouts mit einer eigenen Berechtigung.';
   }
@@ -5668,8 +5667,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count deiner Läufe sind nicht öffentlich und werden hier deshalb nicht aufgeführt.',
-      one:
-          '1 deiner Läufe ist nicht öffentlich und wird hier deshalb nicht aufgeführt.',
+      one: '1 deiner Läufe ist nicht öffentlich und wird hier deshalb nicht aufgeführt.',
     );
     return '$_temp0';
   }
@@ -13582,8 +13580,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Dein Kalender kann abgesagte Termine nicht auslassen – $count abgesagte Termine erscheinen trotzdem.',
-      one:
-          'Dein Kalender kann abgesagte Termine nicht auslassen – 1 abgesagter Termin erscheint trotzdem.',
+      one: 'Dein Kalender kann abgesagte Termine nicht auslassen – 1 abgesagter Termin erscheint trotzdem.',
     );
     return '$_temp0';
   }
@@ -23032,8 +23029,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen $n-mal um die Schleife und komm in der roten Box ins Ziel.',
-      one:
-          'Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen bis zur roten Box.',
+      one: 'Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen bis zur roten Box.',
     );
     return '$_temp0';
   }
@@ -23045,8 +23041,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Starte die Aufzeichnung in der Startbox. Folge den Pfeilen $n-mal um die Schleife und komm in derselben Box ins Ziel.',
-      one:
-          'Starte die Aufzeichnung in der Startbox. Folge den Pfeilen und komm in derselben Box ins Ziel.',
+      one: 'Starte die Aufzeichnung in der Startbox. Folge den Pfeilen und komm in derselben Box ins Ziel.',
     );
     return '$_temp0';
   }
@@ -23074,8 +23069,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Streckenkarte mit $n Kontrollpunkten. Die Legende darunter erklärt jede Markierung.',
-      one:
-          'Streckenkarte mit 1 Kontrollpunkt. Die Legende darunter erklärt jede Markierung.',
+      one: 'Streckenkarte mit 1 Kontrollpunkt. Die Legende darunter erklärt jede Markierung.',
       zero: 'Streckenkarte. Die Legende darunter erklärt jede Markierung.',
     );
     return '$_temp0';
@@ -24578,6 +24572,71 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get runDetailParkCourseOffBoardImported =>
       'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er auf diese Weise importiert wurde. Bestenlisten zählen nur aufgezeichnete Läufe.';
+
+  @override
+  String get runDetailParkCourseRechecking =>
+      'Deine Streckenzeiten werden nach der Änderung der Aktivitätsart erneut geprüft. Das kann ein paar Minuten dauern.';
+
+  @override
+  String get runDetailParkCourseAppealAction => 'Überprüfung anfragen';
+
+  @override
+  String get runDetailParkCourseAppealTitle => 'Überprüfung anfragen?';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'Sag uns, warum diese Zeit stimmt. Eine Person sieht sie sich an und entscheidet. Die Anfrage allein bringt die Zeit nicht zurück in die Bestenliste.';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel => 'Warum stimmt diese Zeit?';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => 'Senden';
+
+  @override
+  String get runDetailParkCourseAppealSent =>
+      'Gesendet. Eine Person sieht sich diese Zeit an.';
+
+  @override
+  String get runDetailParkCourseAppealRequested => 'Überprüfung angefragt';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready =>
+      'Du hast für diese Zeit schon eine Überprüfung angefragt.';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'Für diese Zeit ist keine Überprüfung mehr möglich. Lade die Seite neu, um den aktuellen Stand zu sehen.';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      'Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal.';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'Aktivitätsart ändern';
+
+  @override
+  String get runDetailParkCourseActivityTitle =>
+      'Aktivitätsart dieses Laufs ändern?';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      'Wähle, was du gemacht hast. Danach werden die Streckenzeiten des Laufs für die Bestenlisten erneut geprüft. Das kann ein paar Minuten dauern.';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => 'Ändern';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'Aktivitätsart geändert. Deine Streckenzeiten werden erneut geprüft.';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'Die Aktivitätsart dieses Laufs wurde an anderer Stelle geändert. Prüfe sie und versuch es noch einmal.';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'Die Aktivitätsart konnte nicht geändert werden. Versuch es noch einmal.';
 
   @override
   String runDetailParkCourseAttemptMockedLocation(String course) {

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23090,8 +23091,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone verte. Suivez les flèches sur $n tours de la boucle et terminez dans la zone rouge.',
-      one:
-          'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
+      one: 'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
     );
     return '$_temp0';
   }
@@ -23103,8 +23103,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches sur $n tours de la boucle et terminez dans cette même zone.',
-      one:
-          'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
+      one: 'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
     );
     return '$_temp0';
   }
@@ -24641,6 +24640,72 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runDetailParkCourseOffBoardImported =>
       'Les temps de parcours de cette sortie ne sont pas aux classements en raison de la façon dont elle a été importée. Les classements ne comptent que les sorties enregistrées.';
+
+  @override
+  String get runDetailParkCourseRechecking =>
+      'Vos temps de parcours sont revérifiés après le changement de type d\'activité. Cela peut prendre quelques minutes.';
+
+  @override
+  String get runDetailParkCourseAppealAction => 'Demander un examen';
+
+  @override
+  String get runDetailParkCourseAppealTitle => 'Demander un examen ?';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'Dites-nous pourquoi ce temps est correct. Une personne l\'examine et décide. La demande ne remet pas le temps au classement à elle seule.';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel =>
+      'Pourquoi ce temps est-il correct ?';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => 'Envoyer';
+
+  @override
+  String get runDetailParkCourseAppealSent =>
+      'Envoyé. Une personne va examiner ce temps.';
+
+  @override
+  String get runDetailParkCourseAppealRequested => 'Examen demandé';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready =>
+      'Vous avez déjà demandé un examen de ce temps.';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'Ce temps ne peut plus être examiné. Rechargez la page pour voir où il en est.';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      'Impossible d\'envoyer la demande. Réessayez.';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'Changer le type d\'activité';
+
+  @override
+  String get runDetailParkCourseActivityTitle =>
+      'Changer le type de cette activité ?';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      'Choisissez ce que vous avez fait. Les temps de parcours sont ensuite revérifiés pour les classements, ce qui peut prendre quelques minutes.';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => 'Changer';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'Type d\'activité changé. Vos temps de parcours sont revérifiés.';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'Le type de cette activité a été changé ailleurs. Vérifiez-le et réessayez.';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'Impossible de changer le type d\'activité. Réessayez.';
 
   @override
   String runDetailParkCourseAttemptMockedLocation(String course) {

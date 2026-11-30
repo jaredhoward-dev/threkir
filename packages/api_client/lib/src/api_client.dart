@@ -305,6 +305,22 @@ class ApiClient {
     return result as String;
   }
 
+  /// Ask for a review of the caller's own excluded or under-review park
+  /// course time (issue #1455, decisions § 2635). `appeal_segment_effort`
+  /// holds every rule and changes nothing by itself; an admin decides. Throws
+  /// the [PostgrestException] it refused with: 23505 already asked, P0002 or
+  /// 22023 no longer off the board. Mirrors web `appealSegmentEffort`.
+  Future<String> appealSegmentEffort({
+    required String effortId,
+    required String notes,
+  }) async {
+    final result = await _client.rpc(
+      'appeal_segment_effort',
+      params: {'p_effort_id': effortId, 'p_notes': notes.trim()},
+    );
+    return result as String;
+  }
+
   /// Report a problem with a park course (issue #1346, decisions § 2449)
   /// through the `park-course-report` Edge Function, which files it as the
   /// signed-in user (or signed out, with no session). A refusal throws the
