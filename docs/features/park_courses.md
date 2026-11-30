@@ -550,6 +550,23 @@ provenance is not the runner's to change.
   `questionable_data` reports count towards the threshold, so the owner's
   appeal (decisions § 2635) never does. pgTAP:
   `segment_effort_flags_test.sql`.
+- **Automatic outlier check** (decisions § 2641, migrations
+  `20280111120000` + `20280111120001`). Every newly scored time that counts on
+  the boards, and every re-score that makes one faster, is read against two
+  rules in `private.segment_effort_outlier_reasons`, each threshold a named
+  constant: (a) at least 30 % faster than the runner's own earlier best on
+  that course (`private.segment_effort_outlier_improvement_fraction()`), and
+  (b) within the fastest 1 % of the course's runners
+  (`_top_fraction()`, rounded up), on a course at least 20 others have run
+  (`_min_runners()`), from an account younger than 30 days
+  (`_new_account_days()`) or with fewer than 5 earlier runs
+  (`_few_prior_runs()`). A hit files one pending `segment_effort` report with
+  the `outlier` reason, no reporter (`reports_outlier_check`) and the rules'
+  sentences as its note, so it reaches `/admin/reports` beside flags and
+  appeals, labelled "Automatic outlier check" and linked to the effort panel.
+  It never changes the time's state: the time stays on the board until an
+  admin decides, and the report never counts towards the flag threshold.
+  Existing times are not swept. pgTAP: `segment_effort_outlier_test.sql`.
 - **A decision outlives the run, not the account** (decisions § 2636,
   migration `20280110100000`). Deleting a run used to cascade away an
   excluded or held effort and its state log, so the same activity uploaded or
