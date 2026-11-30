@@ -125,10 +125,11 @@ test('a crossing across a trail_review join is caught once, not hidden by the jo
 	const B = 61;
 	const joined = { ...nodes, [A]: { lat: 0, lon: D * 0.5 }, [B]: { lat: 0.00004, lon: D * 0.5 } };
 	const seq = [1, A, B, 2, 3, 4, 1];
+	/** @type {import('./course_geometry.mjs').SnapshotWay[]} */
 	const joinedWays = [
 		{ id: 11, nodes: [1, A], tags: trail },
 		{ id: 12, nodes: [B, 2, 3, 4, 1], tags: trail },
-		{ id: -1, nodes: [A, B], tags: {}, join: true },
+		{ id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) },
 	];
 	const road = { highway: 'trunk', name: 'Route 5' };
 	const snapshot = {

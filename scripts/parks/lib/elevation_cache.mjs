@@ -96,6 +96,7 @@ export async function fillElevations(missing, { cache, fetchElevations, batchSiz
 			resumed++;
 		}
 	}
+	/** @type {Array<Array<{ lat: number, lon: number, ele?: number }>>} */
 	const queue = [];
 	for (let i = 0; i < pending.length; i += batchSize) queue.push(pending.slice(i, i + batchSize));
 	let fetched = 0;

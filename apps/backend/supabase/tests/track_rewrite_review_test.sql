@@ -38,7 +38,7 @@ values
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, metadata, is_public)
 select ('e7e7e7e7-0000-0000-0000-00000000a00' || k)::uuid,
        '00000000-0000-0000-0000-0000000e7001',
-       '2026-10-15T14:00:00Z'::timestamptz + (k || ' days')::interval,
+       '2026-10-15T14:00:00Z'::timestamptz + make_interval(days => ascii(k) - ascii('a') + 1),
        5000, 1200, 'app', t,
        '00000000-0000-0000-0000-0000000e7001/e7e7e7e7-0000-0000-0000-00000000a00' || k || '.json.gz',
        jsonb_build_object('activity_type', t), true
