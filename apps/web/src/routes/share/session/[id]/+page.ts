@@ -27,7 +27,7 @@ export const load: PageLoad = async ({ params }) => {
 	const siteUrl = siteOrigin(PUBLIC_SITE_URL);
 	return {
 		id: params.id,
-		session: lookup.session,
+		sharedSession: lookup.session,
 		displayName: lookup.displayName,
 		siteUrl,
 	};

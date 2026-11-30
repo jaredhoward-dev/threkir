@@ -102,7 +102,7 @@ import {
 	type DmImageStatus,
 } from '../social/dm_image';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
-import { trimFlagNote } from '../parks/board_flag';
+import { trimFlagNote } from '../parks/flag_time';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import {
 	cancelledOccurrenceRefunds,

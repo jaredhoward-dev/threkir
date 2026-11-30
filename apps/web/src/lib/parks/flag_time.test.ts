@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canFlagEntry, FLAG_NOTE_MAX, flagNoteValid, trimFlagNote } from './board_flag.ts';
+import { canFlagEntry, FLAG_NOTE_MAX, flagNoteValid, trimFlagNote } from './flag_time.ts';
 
 test('canFlagEntry: a signed-in runner may flag another runner', () => {
 	assert.equal(canFlagEntry('runner-a', 'runner-b'), true);

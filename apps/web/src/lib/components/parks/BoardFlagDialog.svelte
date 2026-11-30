@@ -7,7 +7,7 @@
 	import { flagSegmentEffort } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { FLAG_NOTE_MAX, flagNoteValid } from '#lib/parks/board_flag.ts';
+	import { FLAG_NOTE_MAX, flagNoteValid } from '#lib/parks/flag_time.ts';
 
 	interface Props {
 		open: boolean;

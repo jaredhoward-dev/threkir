@@ -6,7 +6,7 @@ import '../l10n/gen/app_localizations.dart';
 /// "Flag this time" on a park course board entry (issue #1455, decisions
 /// § 2634). `flag_segment_effort` holds every rule; these decide whether a
 /// row offers the action and whether the note can be sent, so the button and
-/// the RPC refuse the same things. Mirrors web `parks/board_flag.ts`.
+/// the RPC refuse the same things. Mirrors web `parks/flag_time.ts`.
 
 /// `flag_segment_effort`'s bound on the note, after trimming.
 const int kFlagNoteMax = 500;

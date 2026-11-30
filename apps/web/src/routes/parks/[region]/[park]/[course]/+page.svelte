@@ -79,7 +79,7 @@
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import ParkCourseReportDialog from '#lib/components/parks/ParkCourseReportDialog.svelte';
 	import BoardFlagDialog from '#lib/components/parks/BoardFlagDialog.svelte';
-	import { canFlagEntry } from '#lib/parks/board_flag.ts';
+	import { canFlagEntry } from '#lib/parks/flag_time.ts';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import HeadToHeadDialog from '#lib/components/HeadToHeadDialog.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
