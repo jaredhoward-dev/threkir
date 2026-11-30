@@ -179,6 +179,11 @@
             "at_m": 2019
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 2150
+          },
+          {
             "kind": "checkpoint",
             "at_m": 2500,
             "order": 2,
@@ -211,6 +216,11 @@
             "kind": "surface",
             "surface": "dirt",
             "at_m": 2778
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 3160
           },
           {
             "kind": "checkpoint",
@@ -427,6 +437,11 @@
             "at_m": 2036
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 2167
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Arnold Trail",
@@ -459,6 +474,11 @@
             "at_m": 2857,
             "order": 2,
             "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 3176
           },
           {
             "kind": "climb",
@@ -693,6 +713,11 @@
             "at_m": 2811
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 2876
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Arnold Trail",
@@ -744,6 +769,11 @@
             "turn": "right",
             "name": "Bypass Trail",
             "at_m": 4905
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 5046
           },
           {
             "kind": "junction",
