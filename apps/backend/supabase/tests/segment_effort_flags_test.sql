@@ -236,7 +236,6 @@ set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a00","role":"authenticated"}';
 
 -- 15.
--- refusal: reports are self-read only, so the flagged runner reads no flag
 select is_empty(
   $$ select 1 from reports where target_id = 'f1a3f1a3-0000-0000-0000-0000000000f1' $$,
   'the runner cannot read the flags on their time'
@@ -255,7 +254,6 @@ set local role anon;
 set local "request.jwt.claims" = '{"role":"anon"}';
 
 -- 17.
--- refusal: anon reads no flag
 select is_empty(
   $$ select 1 from reports where target_id = 'f1a3f1a3-0000-0000-0000-0000000000f1' $$,
   'the public cannot read the flags'

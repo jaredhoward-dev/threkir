@@ -218,6 +218,7 @@ select results_eq(
 );
 
 reset role;
+set local "request.jwt.claims" = '';
 
 -- ── An appeal is not a flag ──
 -- Effort E4 is excluded; the owner appeals it; an admin-path restore puts it
