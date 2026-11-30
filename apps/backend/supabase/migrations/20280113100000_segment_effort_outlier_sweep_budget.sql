@@ -90,7 +90,7 @@ begin
   loop
     -- The budget is checked before an effort is taken, never during its
     -- check: an effort left here keeps its rows and attempts untouched.
-    exit when clock_timestamp() - v_started >= p_budget;
+    exit when clock_timestamp() - v_started >= coalesce(p_budget, interval '20 seconds');
 
     -- The rows for this effort that exist now. A row a re-score adds after
     -- this is not among them and stays for the next sweep.
