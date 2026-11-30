@@ -5674,6 +5674,9 @@ void main() {
       'widgets/nutrition_log_sheet.dart::widget.result.name': 1,
       // Submits a rating; Cancel files nothing and a review can be re-rated.
       'widgets/route_review_dialog.dart::l10n.routeDetailRateDialogTitle': 1,
+      // Files a flag a person reviews (decisions § 2634); Cancel files nothing,
+      // and a flag never changes a time by itself below the threshold.
+      'widgets/board_flag_dialog.dart::l10n.boardFlagTitle': 1,
       'screens/nutrition_screen.dart::l10n.nutritionSaveAsMealTitle': 1,
       'screens/nutrition_screen.dart::l10n.nutritionSaveAsRecipeTitle': 1,
       // Copies rather than replaces; the source plan is untouched.
