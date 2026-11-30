@@ -1233,6 +1233,28 @@ platforms:
   map key (without checkpoints, which the public lookup does not carry),
   elevation profile and notices callout.
 
+**Phone map markers (issue #1508, decisions § 2662).** On mobile the parks
+map's markers are design B's one chip family (`ParksMap` in
+`widgets/park_course_map.dart`): each marker is a 44 dp pill chip on the
+surface (hairline edge, soft shadow) over a 2 x 8 dp stem and a 10 dp dot on
+the exact spot. A park's chip holds its name on one line, cut with an
+ellipsis, and a "{n} courses" tag in a soft success tint (success at 12 %
+over the surface, `AppSemanticColors.success` ink); it is at most 168 dp wide
+at 1.0x text and grows with the text size only up to the map's width less
+8 dp each side, so at 2x the name gives way first and the chip never leaves
+the screen; the tag shrinks only once the name is gone. A crowd is one chip
+with the count in a primary disc, "parks" (`parksMapGroupNoun`) and a
+zoom-in glyph; #1482's merging (`groupOverlapping`, now on the chip's own
+box) and tap-to-zoom are unchanged. Each chip is slid sideways just enough
+to stay 8 dp inside the map's edges while its stem and dot stay on the
+point (`_EdgeClamp`). The park whose page is open inverts (text-colour
+fill, surface ink, a translucent tag, a text-colour dot) and is exposed as
+selected; a pressed chip scales to 0.97 and a keyboard-focused one wears a
+2 dp surface gap and 2 dp primary ring. The List button is the one dark
+pill (text-colour fill, surface ink, 44 dp). `park_course_map_test.dart`
+pins the ellipsis at 168 dp, "1 course", the group chip, the selected
+state, no overflow at 1.0x and 2.0x on a 360 dp screen and the edge clamp.
+
 ## Route guide
 
 Issue #1344, [decisions § 2448](../architecture/decisions.md). Each course has

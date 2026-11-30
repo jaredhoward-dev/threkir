@@ -593,17 +593,19 @@ void main() {
       // Framed at zoom 12 the two sit ~30 px apart: one pill for both.
       expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsNothing);
       expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsNothing);
-      expect(find.text('2 parks'), findsOneWidget);
+      final group = find.byKey(const ValueKey('parks-map-group-n1'));
+      expect(group, findsOneWidget);
+      expect(find.text('parks'), findsOneWidget);
       expect(
         find.bySemanticsLabel('2 parks here. Zoom in to see them'),
         findsOneWidget,
       );
       expect(find.text('List · 2 parks'), findsOneWidget);
-      await tester.tap(find.text('2 parks'));
+      await tester.tap(group);
       await _settle(tester);
       expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsOneWidget);
       expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsOneWidget);
-      expect(find.text('2 parks'), findsNothing);
+      expect(group, findsNothing);
       semantics.dispose();
       await _unmount(tester);
     });

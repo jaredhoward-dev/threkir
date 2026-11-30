@@ -23158,6 +23158,18 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String parksMapGroupNoun(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'parques',
+      one: 'parque',
+      zero: 'parques',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -48036,6 +48048,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other: '$n parques',
       one: '$n parque',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksMapGroupNoun(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'parques',
+      one: 'parque',
+      zero: 'parques',
     );
     return '$_temp0';
   }

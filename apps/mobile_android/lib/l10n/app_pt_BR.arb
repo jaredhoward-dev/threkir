@@ -6149,6 +6149,7 @@
   "parksHowItWorks": "Como funcionam os percursos de parques",
   "parksMapLabel": "Mapa de percursos de parques",
   "parksMapGroup": "{n, plural, one {{n} parque} other {{n} parques}}",
+  "parksMapGroupNoun": "{n, plural, =0 {parques} one {parque} other {parques}}",
   "parksMapGroupLabel": "{n, plural, one {{n} parque aqui. Aproxime o mapa para vê-lo} other {{n} parques aqui. Aproxime o mapa para vê-los}}",
   "parksMapMarkerLabel": "{park}, {count}",
   "parksAboutPark": "Sobre este parque",
