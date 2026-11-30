@@ -199,6 +199,49 @@ test('a listed ford way is a ford crossing where its walked line crosses a water
 	assert.deepEqual(guide({ fords: [11], waterways: [] }), guide());
 });
 
+test('a stream crossed inside a trail_review join gap is no ford, though the join reads as the listed way', () => {
+	// Beta split at a near-miss junction: 3-4, a 5.5 m join 4-6, then 6-1.
+	const n2 = { ...nodes, 6: { lat: 0.00095, lon: 0, ele: 10 } };
+	const beta1 = { ...beta, nodes: [3, 4] };
+	const beta2 = { ...beta, id: 14, nodes: [6, 1] };
+	const join = { id: -1, nodes: [4, 6], tags: {}, join: /** @type {true} */ (true) };
+	const pieces = [alpha, beta1, join, beta2];
+	const over = { nodes: n2, sequence: [1, 2, 5, 3, 4, 6, 1], ways: pieces, allWays: [alpha, beta1, beta2], fords: [11, 14] };
+	const inGap = { id: 902, waterway: 'stream', line: [{ lat: 0.000975, lon: -0.0005 }, { lat: 0.000975, lon: 0.0005 }] };
+	const fordsOf = (/** @type {any} */ w) => guide({ ...over, waterways: [w] }).steps.filter((s) => s.crossing === 'ford');
+	assert.deepEqual(fordsOf(inGap), []);
+	// The same stream across the listed way itself is a ford.
+	const onTrail = { ...inGap, line: [{ lat: 0.0015, lon: 0.0005 }, { lat: 0.0005, lon: 0.0005 }] };
+	assert.equal(fordsOf(onTrail).length, 1);
+});
+
+test('a stream crossed on the lead-in is a ford on the way out and on the way back, as well as one on the lap', () => {
+	// A 55.6 m lead-in from node 6 south of the square, run out and back round one lap.
+	const n2 = { ...nodes, 6: { lat: -0.0005, lon: 0, ele: 10 } };
+	const lead = { id: 15, nodes: [6, 1], tags: { highway: 'path', name: 'Gamma Trail' } };
+	const pieces = [alpha, beta, lead];
+	const leadM = haversineM({ lat: -0.0005, lng: 0 }, { lat: 0, lng: 0 });
+	const g = guide({
+		nodes: n2,
+		sequence: [6, 1, 2, 5, 3, 4, 1, 6],
+		ways: pieces,
+		allWays: pieces,
+		lengthM: 444.8 + 2 * leadM,
+		checkpointAtM: [],
+		laps: { count: 1, firstStartM: leadM, lapM: 444.8 },
+		fords: [11, 15],
+		waterways: [
+			{ id: 903, waterway: 'stream', intermittent: true, line: [{ lat: -0.00025, lon: -0.0005 }, { lat: -0.00025, lon: 0.0005 }] },
+			{ id: 904, waterway: 'stream', line: [{ lat: 0.0015, lon: 0.0005 }, { lat: 0.0005, lon: 0.0005 }] },
+		],
+	});
+	const onLap = leadM + 222.4 + haversineM({ lat: 0.001, lng: 0.001 }, { lat: 0.001, lng: 0.0005 });
+	assert.deepEqual(
+		g.steps.filter((s) => s.crossing === 'ford').map((s) => s.at_m),
+		[Math.round(leadM / 2), Math.round(onLap), Math.round(444.8 + 1.5 * leadM)],
+	);
+});
+
 test('a listed ford OSM already tags is not doubled by a waterway crossing', () => {
 	const bridge = { id: 12, nodes: [2, 5], tags: { highway: 'path', bridge: 'yes', layer: '1' } };
 	const n2 = { ...nodes, 5: { lat: 0.0002, lon: 0.001, ele: 12 } };

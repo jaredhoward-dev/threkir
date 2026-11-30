@@ -101,7 +101,7 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at Elkwallow Picnic Area on Skyline Drive (mile 24) and walk east about 130 m to where the Elkwallow Trail meets the Appalachian Trail; the start line is on the Appalachian Trail a few metres north of that junction. The course fords Jeremys Run about 17 times a lap with no bridges: do not run it in high water or after heavy rain.",
+        "getting_there": "Park at Elkwallow Picnic Area on Skyline Drive (mile 24) and walk east about 130 m to where the Elkwallow Trail meets the Appalachian Trail; the start line is on the Appalachian Trail a few metres north of that junction. The course fords Jeremys Run and its side streams 24 times a lap, and one side stream on the way out and again on the way back, all with no bridges: do not run it in high water or after heavy rain.",
         "steps": [
           {
             "kind": "start",
@@ -229,11 +229,6 @@
             "kind": "crossing",
             "crossing": "ford",
             "at_m": 13588
-          },
-          {
-            "kind": "crossing",
-            "crossing": "ford",
-            "at_m": 13619
           },
           {
             "kind": "crossing",
