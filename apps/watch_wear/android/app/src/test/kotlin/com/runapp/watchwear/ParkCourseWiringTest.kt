@@ -69,11 +69,31 @@ class ParkCourseWiringTest {
         val publish = body(vm, "private fun publishCourseEvents(")
         assertTrue(publish.contains("RunRecordingService.courseCue("))
         assertTrue(publish.contains("courseCueAfter("))
-        assertTrue(service.contains("ACTION_COURSE_CUE -> courseCue("))
+        assertTrue(service.contains("ACTION_COURSE_CUE -> when ("))
+        assertTrue(service.contains("else -> courseCue(kind,"))
         val cue = body(service, "private fun courseCue(")
         assertTrue(cue.contains("vibrate("))
         assertTrue(cue.contains("cues?.announceCourse("))
         assertTrue("the buzz and the speech each catch", Regex("catch").findAll(cue).count() >= 2)
+    }
+
+    /// #1438: a checkpoint passed or missed buzzes and speaks through the
+    /// same service path and voice gate, each effect apart, and the timer's
+    /// missed checkpoint is restated so a restarted lap drops an old warning.
+    @Test
+    fun `checkpoint cues buzz and speak through the service, and the missed line follows the timer`() {
+        val publish = body(vm, "private fun publishCourseEvents(")
+        assertTrue(publish.contains("RunRecordingService.courseCheckpointCue(getApplication(), missed = false"))
+        assertTrue(publish.contains("RunRecordingService.courseCheckpointCue(getApplication(), missed = true"))
+        assertTrue(publish.contains(".withMissed(missed)"))
+        assertTrue(body(vm, "private fun advanceCourseTimer(").contains("timer.missedCheckpoint"))
+        assertTrue(service.contains("RACE_CUE_CHECKPOINT, RACE_CUE_MISSED -> courseCheckpointCue("))
+        val cue = body(service, "private fun courseCheckpointCue(")
+        assertTrue(cue.contains("vibratePaceAlert(tooSlow = true)"))
+        assertTrue(cue.contains("vibrate(WorkoutHaptics.STEP"))
+        assertTrue(cue.contains("cues?.announceCourseCheckpoint("))
+        assertTrue("the buzz and the speech each catch", Regex("catch").findAll(cue).count() >= 2)
+        assertTrue(read("ParkCourseBridge.kt").contains("line = waypoints.map { GatePoint(it.lat, it.lng) }"))
     }
 
     @Test

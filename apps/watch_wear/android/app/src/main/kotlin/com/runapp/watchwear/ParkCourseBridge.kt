@@ -180,7 +180,13 @@ internal fun parseParkCourse(el: JsonElement): ParkCourse? {
         routeId = routeId,
         name = name,
         laps = laps,
-        timing = CourseTimingSpec(distanceM = distance, startGate = start, endGate = end, checkpoints = checkpoints),
+        timing = CourseTimingSpec(
+            distanceM = distance,
+            startGate = start,
+            endGate = end,
+            checkpoints = checkpoints,
+            line = waypoints.map { GatePoint(it.lat, it.lng) },
+        ),
         waypoints = waypoints,
     )
 }

@@ -1003,11 +1003,24 @@ struct CourseTimingView: View {
                 .foregroundColor(AppTheme.coral)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-        case .timing:
+        case .timing, .checkpoint, .missed:
             if runEnded {
                 Text("Course not finished")
                     .font(.caption)
                     .foregroundColor(.secondary)
+            } else if case let .missed(number) = display {
+                // The one course line that needs two lines: it says what to do.
+                Text("Missed checkpoint \(number). Go back to it, or this run won't count.")
+                    .font(.footnote)
+                    .foregroundColor(AppTheme.coral)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+            } else if case let .checkpoint(number, count) = display {
+                Text("Checkpoint \(number) of \(count)")
+                    .font(.headline)
+                    .foregroundColor(AppTheme.lilac)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             } else {
                 Text("Timing started")
                     .font(.headline)

@@ -41,9 +41,22 @@ struct ParkCourse: Codable, Equatable {
     }
 
     /// A fresh timer for one run, or nil when the course cannot be box-timed.
-    func makeTimer() -> CourseBoxTimer? {
+    /// `line` is the course line the missed-checkpoint warning follows the
+    /// runner along (#1438); empty, only the finish-box entry can warn.
+    func makeTimer(line: [CourseBox.Point] = []) -> CourseBoxTimer? {
         CourseBoxTimer(startGate: startGate, endGate: endGate, distanceM: distanceMetres,
-                       checkpoints: checkpoints)
+                       checkpoints: checkpoints, line: line)
+    }
+
+    /// The course line, from the armed route. The `park_course` push carries
+    /// no line: the phone arms the course line itself as the route just
+    /// before it (`armParkCourse`), under the segment's name and length. A
+    /// route armed since (a wrist pick does not clear the course) is some
+    /// other line, so only a route with this course's name and length is
+    /// taken; anything else gives none.
+    func line(from route: ArmedRoute?) -> [CourseBox.Point] {
+        guard let route, route.name == name, abs(route.distanceMetres - distanceMetres) < 0.5 else { return [] }
+        return zip(route.latitudes, route.longitudes).map { CourseBox.Point(lat: $0, lng: $1) }
     }
 
     enum Push: Equatable {
@@ -144,6 +157,18 @@ enum ParkCourseStore {
 enum CourseTimingDisplay: Equatable {
     case timing
     case finished(seconds: Double, laps: Int)
+    /// Timing, with the last checkpoint passed: "Checkpoint 2 of 6" (#1438).
+    case checkpoint(number: Int, count: Int)
+    /// Timing, with a checkpoint got past unpassed, until it is passed or the
+    /// lap starts over: "Missed checkpoint 3. Go back to it, or this run
+    /// won't count."
+    case missed(number: Int)
+
+    /// Whether a lap has counted: then nothing replaces the finish.
+    var isFinished: Bool {
+        if case .finished = self { return true }
+        return false
+    }
 
     /// The display after `events`, from `current`.
     static func next(_ current: CourseTimingDisplay?, after events: [CourseTimingEvent]) -> CourseTimingDisplay? {
@@ -153,6 +178,12 @@ enum CourseTimingDisplay: Equatable {
             case .started:
                 if case .finished? = display { continue }
                 display = .timing
+            case let .checkpoint(number, count):
+                if display?.isFinished == true { continue }
+                display = .checkpoint(number: number, count: count)
+            case let .missedCheckpoint(number, _):
+                if display?.isFinished == true { continue }
+                display = .missed(number: number)
             case let .finished(startMs, endMs):
                 let lap = (endMs - startMs) / 1000
                 if case let .finished(best, laps)? = display {
@@ -165,14 +196,28 @@ enum CourseTimingDisplay: Equatable {
         return display
     }
 
+    /// `display` with the timer's current missed checkpoint: a warning still
+    /// on screen after the lap started over (back into the start box and
+    /// out again) gives way to "Timing started".
+    static func reconcile(_ display: CourseTimingDisplay?, missed: Int?) -> CourseTimingDisplay? {
+        if case .missed? = display, missed == nil { return .timing }
+        return display
+    }
+
     /// The buzz for `events`: one per feed, the finish outranking a start,
     /// and no start buzz once a lap has finished (a loop's next lap opens on
     /// the finish itself).
     static func haptic(for events: [CourseTimingEvent], before current: CourseTimingDisplay?) -> CourseTimingHaptic? {
         if events.contains(where: { $0.finishSeconds != nil }) { return .finished }
         if case .finished? = current { return nil }
+        if events.contains(where: { if case .missedCheckpoint = $0 { return true } else { return false } }) {
+            return .missedCheckpoint
+        }
+        if events.contains(where: { if case .checkpoint = $0 { return true } else { return false } }) {
+            return .checkpoint
+        }
         if events.contains(where: { if case .started = $0 { return true } else { return false } }) {
-            return current == .timing ? nil : .started
+            return current == nil ? .started : nil
         }
         return nil
     }
@@ -188,6 +233,10 @@ enum CourseTimingDisplay: Equatable {
         case let .finished(seconds, laps):
             let clock = CourseTimingDisplay.clock(seconds: seconds)
             return laps > 1 ? String(localized: "Finished! Best \(clock)") : String(localized: "Finished! \(clock)")
+        case let .checkpoint(number, count):
+            return String(localized: "Checkpoint \(number) of \(count)")
+        case let .missed(number):
+            return String(localized: "Missed checkpoint \(number). Go back to it, or this run won't count.")
         }
     }
 
@@ -205,4 +254,6 @@ enum CourseTimingDisplay: Equatable {
 enum CourseTimingHaptic: Equatable {
     case started
     case finished
+    case checkpoint
+    case missedCheckpoint
 }

@@ -85,7 +85,8 @@ apps/watch_wear/
             │   ├── RaceResultOutbox.kt      # every event_results write + undo delete for a race, in one order (bank, send, void)
             │   ├── RaceResultStore.kt       # DataStore: race results owed the server, withdrawn finishes still to delete, the cached race and its course, the kept server clock offset (24 h) and an undone finish (decisions § 2450)
             │   ├── CourseGates.kt           # box half of the `course_gates` pair, one-way port: `gateBoxParts`, `gateTimingEdges`, `linesChain` (fixtures/course_gates_cases.json)
-            │   ├── LiveCourseTimer.kt       # live park-course timer (#1446, decisions § 2595): the matcher's box rule streamed fix by fix, `CourseEvent.Started` / `Finished`, `settle` on Stop; held to fixtures/park_course_runs.json
+            │   ├── LiveCourseTimer.kt       # live park-course timer (#1446, decisions § 2595): the matcher's box rule streamed fix by fix, `CourseEvent.Started` / `Finished`, `settle` on Stop; held to fixtures/park_course_runs.json; `Checkpoint` / `MissedCheckpoint` cues (#1438, § 2646)
+            │   ├── CourseLinePlacer.kt      # one-way port of the phone's `CourseLinePlacer`: follows the runner along the course line for the missed-checkpoint warning (decisions § 2642)
             │   ├── ParkCourseBridge.kt      # Wearable Data Layer listener for the park courses the phone puts on the watch (`/park_courses`, fail-closed; fixtures/wear_park_courses_payload.json)
             │   ├── LineCalibration.kt       # debug builds only: the #1304 line-calibration capture + scoring + CSV, Kotlin half of the phone's `line_calibration.dart` (decisions § 2453)
             │   ├── ui/RunWatchApp.kt        # Compose-for-Wear screens
@@ -593,6 +594,25 @@ path and keys held by `DataLayerContractTest`): the courses the runner pressed
 Run this course on, newest first, up to 8 and under ~90 KB, restated at
 phone startup and emptied on sign-out. Wiring pinned by
 `ParkCourseWiringTest`.
+
+**Checkpoint cues (#1438, decisions § 2646).** Before the first finish, the
+timer follows the newest open start and emits `CourseEvent.Checkpoint`
+("Checkpoint 2 of 6", the step buzz) as the matcher's walk passes each
+checkpoint and `CourseEvent.MissedCheckpoint` once per checkpoint ("Missed
+checkpoint 3. Go back to it, or this run won't count.", the pace alert's
+"speed up" buzz) by the phone tracker's rule (§ 2642): `CourseLinePlacer`
+follows the runner along the pushed course line (`CourseTimingSpec.line`, the
+`/park_courses` waypoints), and a checkpoint not passed is missed once the
+furthest placed point is 35 m past it, or the finish box was entered with the
+length guard covered. Both speak through `RunRecordingService.courseCheckpointCue`
+under the same `voice_feedback_enabled` gate as the start and finish, each
+effect in its own catch. The running screen and the tile show them through
+`courseCueLabel` (a finish outranks a missed checkpoint, which outranks the
+last checkpoint passed); `RunViewModel` restates `LiveCourseTimer.missedCheckpoint`
+(`withMissed`), so passing it, or going back into the start box, clears the
+warning. Pinned by `LiveCourseCheckpointCuesTest` (every
+`park_course_runs.json` run warns exactly where the attempt card reports
+`skipped_checkpoint`) and `ParkCourseWiringTest`.
 
 **Post-run Discard is a two-press confirm, like the recovery prompt's.**
 `PostRunScreen`'s bottom-end `×` renders only on the `!synced` branch, and
