@@ -606,7 +606,7 @@ test('the landmark is never a way the runner is on', () => {
 
 test('a lapped lollipop going back out its start stub turns at the lap step, not a turnaround', () => {
 	// A stub from node 6 (~78 m south of node 1) to the square, lapped twice.
-	const lolliNodes = { ...nodes, 6: { lat: -0.0007, lon: 0, ele: 10 } };
+	const lolliNodes = /** @type {Record<number, { lat: number, lon: number, ele: number }>} */ ({ ...nodes, 6: { lat: -0.0007, lon: 0, ele: 10 } });
 	const stub = { id: 14, nodes: [6, 1], tags: { highway: 'path', name: 'Stub Trail' } };
 	const lap = [6, 1, 2, 5, 3, 4, 1, 6];
 	const sequence = [...lap, ...lap.slice(1)];
@@ -636,7 +636,7 @@ test('the lap-boundary rule starts at lap 2: a turn at lap 1 start keeps its tur
 	// start is a turn the runner makes (Poor Farm's half at 173 m, Caledon's at
 	// 372 m), not a lap step, so it stays; the one at lap 2's start (back out
 	// the stub at the end of lap 1) is the lap step's and is not a turnaround.
-	const lolliNodes = { ...nodes, 6: { lat: -0.0007, lon: 0, ele: 10 } };
+	const lolliNodes = /** @type {Record<number, { lat: number, lon: number, ele: number }>} */ ({ ...nodes, 6: { lat: -0.0007, lon: 0, ele: 10 } });
 	const stub = { id: 14, nodes: [6, 1], tags: { highway: 'path', name: 'Stub Trail' } };
 	const legM = (/** @type {number[]} */ seq) => {
 		let m = 0;
