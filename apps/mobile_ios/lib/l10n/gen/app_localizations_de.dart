@@ -23136,6 +23136,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String parksMapGroupNoun(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Parks',
+      one: 'Park',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,

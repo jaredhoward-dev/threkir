@@ -29514,6 +29514,15 @@
       }
     }
   },
+  "parksMapGroupNoun": "{n, plural, one {park} other {parks}}",
+  "@parksMapGroupNoun": {
+    "description": "Parks map (issue #1508, decisions § 2662): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "parksMapGroupLabel": "{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}",
   "@parksMapGroupLabel": {
     "description": "Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.",

@@ -1,5 +1,6 @@
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/course_jump.dart';
@@ -162,5 +163,172 @@ void main() {
     await tester.pump();
     expect(state.camera.zoom, greaterThan(whole));
     await _unmount(tester);
+  });
+
+  group('ParksMap markers (issue #1508, decisions § 2662)', () {
+    const longName = 'Sir Walter Raleigh Memorial State Recreation Area';
+
+    ParkMapPin pin(String id, String name, int courses, double lng) =>
+        ParkMapPin(
+          id: id,
+          name: name,
+          courseCount: courses,
+          point: (lat: 37.4, lng: lng),
+        );
+
+    Future<void> pumpParks(
+      WidgetTester tester,
+      List<ParkMapPin> pins, {
+      double textScale = 1,
+      String? selectedId,
+    }) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, inner) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: inner!,
+        ),
+        home: Scaffold(
+          body: ParksMap(pins: pins, onOpen: (_) {}, selectedId: selectedId),
+        ),
+      ));
+      await _settle(tester);
+    }
+
+    Finder chip(String id) => find.byKey(ValueKey('parks-map-pin-$id'));
+
+    /// Every park and group chip on the map.
+    final chips = find.byWidgetPredicate((w) {
+      final key = w.key;
+      if (key is! ValueKey<String>) return false;
+      final v = key.value;
+      return (v.startsWith('parks-map-pin-') ||
+              v.startsWith('parks-map-group-')) &&
+          !v.contains('-name-');
+    });
+
+    testWidgets('a park chip is one line: the name ellipsized within 168 dp, '
+        'then "{n} courses"', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpParks(tester, [pin('a', longName, 12, -78.4)]);
+      expect(tester.getSize(chip('a')).width, lessThanOrEqualTo(168));
+      expect(tester.getSize(chip('a')).height, 44);
+      final name = tester.renderObject<RenderParagraph>(find.descendant(
+        of: find.byKey(const ValueKey('parks-map-pin-name-a')),
+        matching: find.byType(RichText),
+      ));
+      expect(name.didExceedMaxLines, isTrue);
+      expect(find.text('12 courses'), findsOneWidget);
+      expect(find.bySemanticsLabel('$longName, 12 courses'), findsOneWidget);
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('one course reads "1 course"', (tester) async {
+      await pumpParks(tester, [pin('a', 'Pocahontas', 1, -78.4)]);
+      expect(find.text('1 course'), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('crowded parks share a group chip: the count in its disc, '
+        'then "parks", named for a screen reader', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpParks(tester, [
+        pin('n1', 'North Park', 2, -78.4),
+        pin('n2', 'South Park', 3, -78.401),
+      ]);
+      expect(chip('n1'), findsNothing);
+      expect(find.byKey(const ValueKey('parks-map-group-n2')), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('parks'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2 parks here. Zoom in to see them'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets("the open park's chip inverts and says it is selected",
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpParks(
+        tester,
+        [pin('a', 'Pocahontas', 4, -78.4), pin('b', 'Umstead', 2, -77.4)],
+        selectedId: 'a',
+      );
+      final scheme = Theme.of(tester.element(chip('a'))).colorScheme;
+      Color? ink(String id) => tester
+          .widget<Text>(find.byKey(ValueKey('parks-map-pin-name-$id')))
+          .style
+          ?.color;
+      expect(ink('a'), scheme.surface);
+      expect(ink('b'), scheme.onSurface);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Pocahontas, 4 courses')),
+        matchesSemantics(
+          label: 'Pocahontas, 4 courses',
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('nothing overflows or leaves a 360 dp screen at ${scale}x',
+          (tester) async {
+        await pumpParks(
+          tester,
+          [
+            pin('a', longName, 12, -78.4),
+            pin('b', 'Umstead State Park', 1, -77.4),
+          ],
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        expect(chips, findsWidgets);
+        for (final e in chips.evaluate()) {
+          final r = tester.getRect(find.byWidget(e.widget));
+          expect(r.left, greaterThanOrEqualTo(0), reason: '$r');
+          expect(r.right, lessThanOrEqualTo(360), reason: '$r');
+          expect(r.height, greaterThanOrEqualTo(44), reason: '$r');
+        }
+        await _unmount(tester);
+      });
+    }
+
+    testWidgets('a chip whose park sits near the edge slides inside it, '
+        'its dot left on the spot', (tester) async {
+      // Framed with 56 dp of padding, the two parks land ~56 dp from each
+      // edge: a 168 dp chip centred there would hang off the screen.
+      await pumpParks(tester, [
+        pin('a', longName, 12, -78.4),
+        pin('b', longName, 3, -77.4),
+      ]);
+      final left = tester.getRect(chip('a'));
+      final right = tester.getRect(chip('b'));
+      expect(left.left, closeTo(kParkChipEdgeInset, 0.5));
+      expect(right.right, closeTo(360 - kParkChipEdgeInset, 0.5));
+      // The dot stays on the true point, left of the slid chip's centre.
+      final dot = find.descendant(
+        of: find.ancestor(of: chip('a'), matching: find.byType(Column)).first,
+        matching: find.byWidgetPredicate((w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).shape == BoxShape.circle),
+      );
+      expect(tester.getCenter(dot).dx, lessThan(left.center.dx - 10));
+      await _unmount(tester);
+    });
   });
 }

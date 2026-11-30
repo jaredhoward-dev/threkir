@@ -35991,6 +35991,12 @@ abstract class AppLocalizations {
   /// **'{n, plural, one {{n} park} other {{n} parks}}'**
   String parksMapGroup(int n);
 
+  /// Parks map (issue #1508, decisions § 2662): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one {park} other {parks}}'**
+  String parksMapGroupNoun(int n);
+
   /// Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.
   ///
   /// In en, this message translates to:
