@@ -28,6 +28,8 @@ export const SHARED_USES = ['saturday_morning_group'];
 export const MAX_CHECKPOINTS = 50;
 export const MAX_SOURCE_REF_LENGTH = 8000;
 export const MAX_ATTRIBUTION_LENGTH = 300;
+/** `global_segments_region_len_chk`: every course's region is the park name plus its state. */
+export const MAX_REGION_LENGTH = 80;
 export const MAX_LAPS = 1000;
 
 /** A loop's line must close within this; the build closes it exactly. */
@@ -331,6 +333,11 @@ export function cataloguePayload(manifest, readGeojson) {
 	check(new Set(slugs).size === slugs.length, `course slugs repeat: ${slugs.join(', ')}`);
 
 	const subdivision = park.country_code === 'US' ? US_STATES[park.region_code.slice(3)] : undefined;
+	const region = subdivision ? `${park.name}, ${subdivision}` : park.name;
+	check(
+		region.length <= MAX_REGION_LENGTH,
+		`the course region "${region}" is ${region.length} characters, over the ${MAX_REGION_LENGTH} the database allows; shorten the park name`,
+	);
 	return {
 		park: {
 			slug: park.slug,
@@ -343,7 +350,7 @@ export function cataloguePayload(manifest, readGeojson) {
 			website_url: park.website_url ?? null,
 			nps_park_code: park.nps_park_code ?? null,
 		},
-		region: subdivision ? `${park.name}, ${subdivision}` : park.name,
+		region,
 		attribution: manifest.attribution.trim(),
 		courses,
 	};
