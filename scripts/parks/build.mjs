@@ -168,6 +168,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
 			fords: spec.trail_review?.fords,
+			waterways: snapshot.waterways?.ways,
 		});
 
 		const geojson = {
@@ -288,6 +289,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
 			fords: spec.trail_review?.fords,
+			waterways: snapshot.waterways?.ways,
 		});
 		const startFinish = { lat: waypoints[0].lat, lng: waypoints[0].lng };
 
@@ -454,6 +456,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		roadConnectors: roadConnectorIds(spec.trail_review),
 		roadCrossings: snapshot.road_crossings?.nodes,
 		fords: spec.trail_review?.fords,
+		waterways: snapshot.waterways?.ways,
 	});
 	const start = { lat: waypoints[0].lat, lng: waypoints[0].lng };
 	const last = waypoints[waypoints.length - 1];

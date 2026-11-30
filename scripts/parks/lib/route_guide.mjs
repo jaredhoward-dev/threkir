@@ -18,6 +18,7 @@
 
 import { haversineM, roadConnectorRuns } from './course_geometry.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
+import { fordCrossingsAlong } from './waterways.mjs';
 
 /** @typedef {import('./course_geometry.mjs').SnapshotNode} SnapshotNode */
 /** @typedef {import('./course_geometry.mjs').SnapshotWay} SnapshotWay */
@@ -341,6 +342,7 @@ function mergeShortRuns(runs, cum) {
  *   roadConnectors?: number[],
  *   roadCrossings?: Record<string, CrossingNode>,
  *   fords?: number[],
+ *   waterways?: import('./waterways.mjs').Waterway[],
  *   lang: string,
  *   gettingThere?: string | null,
  * }} GuideInput
@@ -361,8 +363,11 @@ function mergeShortRuns(runs, cum) {
  * park's `trail_review.fords`: the land manager's list of ways that cross
  * water with no bridge. It wins over OSM's tags, as it does in the review, so
  * a listed way OSM draws as a bridge is a `ford` crossing. A listed way OSM
- * marks as neither gives no step: the list says the way crosses water, not
- * where along it, and the guide names no place it cannot place.
+ * marks as neither is a `ford` crossing wherever its walked line crosses one
+ * of `waterways` (the snapshot's streams and rivers around the listed ways,
+ * `lib/waterways.mjs`, decisions § 2664); without a crossing there, or
+ * without `waterways`, it gives no step: the list says the way crosses
+ * water, not where along it, and the guide names no place it cannot place.
  */
 
 /**
@@ -505,6 +510,21 @@ export function buildRouteGuide(input) {
 		if (last && last.crossing === crossing && cum[i] - last.at < CROSSING_MERGE_M) continue;
 		crossings.push({ at: cum[i], crossing });
 	}
+	const listedFords = fordCrossingsAlong({
+		points,
+		cum,
+		isFordEdge: (i) => {
+			const w = edgeWay[i];
+			return !joinEdge[i] && w !== null && fordIds.has(w.id) && waterCrossing(w) === null;
+		},
+		waterways: input.waterways ?? [],
+		mergeM: CROSSING_MERGE_M,
+	});
+	for (const at of listedFords) {
+		if (crossings.some((c) => c.crossing === 'ford' && Math.abs(c.at - at) < CROSSING_MERGE_M)) continue;
+		crossings.push({ at, crossing: 'ford' });
+	}
+	crossings.sort((a, b) => a.at - b.at);
 	for (const c of crossings) raw.push({ kind: 'crossing', at: c.at, crossing: c.crossing });
 
 	// A road on a bridge or in a tunnel is not at grade, and neither is a
