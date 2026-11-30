@@ -5986,6 +5986,8 @@ class ApiClient {
             // The board RPC does not return how an effort was matched; no
             // mobile surface reads it.
             matchedBy: (maps[i]['matched_by'] as String?) ?? 'zone',
+            // The board ranks only `ok` efforts (decisions § 2626).
+            state: 'ok',
           ),
           athlete: PublicProfile(
             id: maps[i]['user_id'] as String,

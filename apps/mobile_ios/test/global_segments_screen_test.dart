@@ -253,6 +253,7 @@ GlobalSegmentLeaderboardEntry _entry(String userId, String name, int rank) =>
         startedAt: DateTime.parse('2026-02-01T00:00:00Z'),
         createdAt: DateTime.parse('2026-02-01T00:00:00Z'),
         matchedBy: 'zone',
+        state: 'ok',
       ),
       athlete: PublicProfile(id: userId, displayName: name),
       rank: rank,

@@ -69,6 +69,7 @@ GlobalSegmentEffortWithSegment _catalogueEffort({int? rank = 4}) =>
         startedAt: DateTime.parse('2026-02-01T00:00:00Z'),
         createdAt: DateTime.parse('2026-02-01T00:00:00Z'),
         matchedBy: 'zone',
+        state: 'ok',
       ),
       segment: GlobalSegmentRow(
         id: 'gs-1',
