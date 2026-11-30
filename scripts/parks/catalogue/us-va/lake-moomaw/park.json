@@ -26,7 +26,7 @@
   "seasonal_closures": [
    {
     "trails": "The whole Bolar Mountain Recreation Area, so the whole course",
-    "closure": "Open in the summer season only: the Forest Service page lists the site closed outside the season, and Recreation.gov gave a tentative 2026 opening of May 15 for its campgrounds and beach, subject to the wastewater-plant replacement; day-use hours when open are 7 a.m. to 9 p.m. Issue #1434 records 2026 road construction at the site (checked 2026-11-30). The NFS Trails layer gives the trails themselves no seasonal closure. Nothing in the build or the load reads this: the course loads open all year.",
+    "closure": "Open in the summer season only: the Forest Service page lists the site closed outside the season, and Recreation.gov gave a tentative 2026 opening of May 15 for its campgrounds and beach, subject to the wastewater-plant replacement; day-use hours when open are 7 a.m. to 9 p.m. Issue #1434 records 2026 road construction at the site (checked 2026-11-30). The NFS Trails layer gives the trails themselves no seasonal closure. No season dates are given yet: the Forest Service page states none (checked 2026-11-30), so this entry stays prose only and the course loads open all year until a dated season (courses, closed_from, reopens_on; decisions § 2659) is added from a source.",
     "source_urls": [
      "https://www.fs.usda.gov/r08/gwj/recreation/bolar-mountain-recreation-area",
      "https://www.recreation.gov/camping/campgrounds/234557"

@@ -61,6 +61,8 @@
       {
         "trails": "Virginia Creeper Trail from Trestle 16 in Damascus (OSM way 15482575, bridge:ref 16) east to Whitetop Station; no course here walks it",
         "closure": "Closed since Hurricane Helene (September 2024) for rebuilding; the Forest Service set the reopening for 2027-03-31. The courses turn on the Abingdon side of Trestle 16 and use only the open Abingdon to Damascus section.",
+        "courses": [],
+        "reopens_on": "2027-03-31",
         "source_urls": [
           "https://visitdamascus.org/2025/10/24/damascus-area-trail-updates/",
           "https://www.wvtf.org/news/2026-07-16/virginia-creeper-trail-to-fully-reopen-next-spring"
