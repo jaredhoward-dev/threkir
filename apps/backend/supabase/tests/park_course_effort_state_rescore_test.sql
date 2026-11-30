@@ -54,14 +54,14 @@ insert into storage.objects (bucket_id, name, version) values
   ('runs', '00000000-0000-0000-0000-0000000d0001/d2d2d2d2-0000-0000-0000-00000000d001.json.gz', 'v1');
 
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at,
-                                    state, state_reason, state_decided_at)
+                                    state, state_reason)
 values
   ('d1d1d1d1-0000-0000-0000-0000000000e1', 'd2d2d2d2-0000-0000-0000-00000000d001',
    '00000000-0000-0000-0000-0000000d0001', 200, '2026-10-15T14:05:00Z',
-   'excluded', 'This time is off the board while the track is checked.', now()),
+   'excluded', 'This time is off the board while the track is checked.'),
   ('d1d1d1d1-0000-0000-0000-0000000000e1', 'd2d2d2d2-0000-0000-0000-00000000d003',
    '00000000-0000-0000-0000-0000000d0003', 260, '2026-10-17T14:05:00Z',
-   'excluded', 'This time is off the board while the track is checked.', now());
+   'excluded', 'This time is off the board while the track is checked.');
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('d1d1d1d1-0000-0000-0000-0000000000e2', 'd2d2d2d2-0000-0000-0000-00000000d001',
@@ -137,8 +137,7 @@ select is(
 
 update global_segment_efforts
    set state = 'excluded',
-       state_reason = 'This time is off the board while the track is checked.',
-       state_decided_at = now()
+       state_reason = 'This time is off the board while the track is checked.'
  where run_id = 'd2d2d2d2-0000-0000-0000-00000000d002';
 
 -- 7. After: it is not.
