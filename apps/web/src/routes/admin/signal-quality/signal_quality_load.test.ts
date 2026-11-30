@@ -1,15 +1,43 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
 
 import type { SignalQualityFlaggedRun, SignalQualityMetricRow } from '#lib/core/data.ts';
 import {
+	SignalQualityLoader,
 	SignalQualityVersionMismatch,
 	latestOnly,
 	readFlaggedPage,
 	summaryVersion,
 	type FlaggedPageRequest,
 } from './signal_quality_load.ts';
+
+/** The two RPCs as the database answers them: a null (or absent) version is
+ *  resolved to the newest version present at the moment of the call; an
+ *  explicit version is that version. `afterSummary` runs once the summary has
+ *  answered, so a test can land a version bump between the two reads. */
+function fakeRpc(opts: { newest: number; afterSummary?: () => void }) {
+	const server = {
+		newest: opts.newest,
+		flaggedCalls: [] as (number | null)[],
+		async summary(detectorVersion: number | null = null): Promise<SignalQualityMetricRow[]> {
+			const v = detectorVersion ?? server.newest;
+			const rows = [metricRow(v), metricRow(v, 'gnss_used_median')];
+			opts.afterSummary?.();
+			return rows;
+		},
+		async flagged(req: {
+			flag: string | null;
+			detectorVersion?: number | null;
+			limit: number;
+			before: unknown;
+		}): Promise<SignalQualityFlaggedRun[]> {
+			server.flaggedCalls.push(req.detectorVersion ?? null);
+			const v = req.detectorVersion ?? server.newest;
+			return [run(`r${v}a`, v), run(`r${v}b`, v)].slice(0, req.limit);
+		},
+	};
+	return server;
+}
 
 function metricRow(version: number, metric = 'accuracy_p90_m'): SignalQualityMetricRow {
 	return {
@@ -70,19 +98,99 @@ test('readFlaggedPage: every read is pinned to the summary version, never left t
 	assert.deepEqual(seen[1].before, { computed_at: '2026-11-30T12:00:00Z', run_id: 'a' });
 });
 
-test('readFlaggedPage: a version bump between the reads cannot put the new version under the old summary', async () => {
-	// The server has moved on to version 2. A read that left the version to
-	// the server would get version 2's runs; a pinned read asks for 1.
-	let newest = 1;
-	const server = async (opts: { detectorVersion: number | null }) => [run('r', opts.detectorVersion ?? newest)];
-	const version = summaryVersion([metricRow(1)]);
-	assert.equal(version, 1);
-	newest = 2;
-	const page = await readFlaggedPage(server, version!, { flag: null, limit: 50, before: null });
+test('fakeRpc: an unpinned flagged read follows the newest version, so the bump is real', async () => {
+	// Guards the test below: if the fake ignored null the race could not show.
+	const server = fakeRpc({ newest: 1 });
+	server.newest = 2;
+	const rows = await server.flagged({ flag: null, detectorVersion: null, limit: 50, before: null });
 	assert.deepEqual(
-		page.runs.map((r) => r.detector_version),
-		[1],
+		rows.map((r) => r.detector_version),
+		[2, 2],
 	);
+});
+
+test('loader: a version bump between the summary and the flagged read cannot mix versions', async () => {
+	const server = fakeRpc({ newest: 1, afterSummary: () => (server.newest = 2) });
+	const loader = new SignalQualityLoader({ summary: () => server.summary(), flagged: server.flagged }, 50);
+
+	const summary = await loader.summary();
+	assert.equal(server.newest, 2, 'the bump landed between the reads');
+	const summaryVersions = new Set(summary.map((r) => r.detector_version));
+	assert.deepEqual([...summaryVersions], [1]);
+
+	const first = await loader.runsPage(null, false);
+	assert.equal(first.kind, 'page', `first page: ${JSON.stringify(first)}`);
+	assert.ok(first.kind === 'page');
+	assert.ok(first.runs.length > 0);
+	assert.deepEqual(new Set(first.runs.map((r) => r.detector_version)), summaryVersions);
+
+	const filtered = await loader.runsPage('poor_accuracy', false);
+	const more = await loader.runsPage('poor_accuracy', true);
+	for (const page of [filtered, more]) {
+		assert.ok(page.kind === 'page');
+		assert.deepEqual(new Set(page.runs.map((r) => r.detector_version)), summaryVersions);
+	}
+	assert.deepEqual(server.flaggedCalls, [1, 1, 1], 'every flagged read named the summary version');
+});
+
+test('loader: "load more" continues from the last row it holds', async () => {
+	const server = fakeRpc({ newest: 3 });
+	const seen: FlaggedPageRequest[] = [];
+	const loader = new SignalQualityLoader(
+		{
+			summary: () => server.summary(),
+			flagged: (req) => {
+				seen.push(req);
+				return server.flagged(req);
+			},
+		},
+		2,
+	);
+	await loader.summary();
+	const first = await loader.runsPage(null, false);
+	assert.ok(first.kind === 'page' && first.hasMore);
+	await loader.runsPage(null, true);
+	assert.deepEqual(seen[1].before, { computed_at: '2026-11-30T12:00:00Z', run_id: 'r3b' });
+});
+
+test('loader: a page a newer request superseded is stale and changes nothing', async () => {
+	const server = fakeRpc({ newest: 1 });
+	let release!: () => void;
+	const gate = new Promise<void>((r) => (release = r));
+	const loader = new SignalQualityLoader(
+		{
+			summary: () => server.summary(),
+			flagged: async (req) => {
+				if (req.flag === 'weak_gnss') await gate;
+				return server.flagged(req);
+			},
+		},
+		50,
+	);
+	await loader.summary();
+	const slow = loader.runsPage('weak_gnss', false);
+	const fast = await loader.runsPage('poor_accuracy', false);
+	release();
+	assert.equal(fast.kind, 'page');
+	assert.deepEqual(await slow, { kind: 'stale' });
+});
+
+test('loader: an empty summary loads no runs', async () => {
+	const loader = new SignalQualityLoader({ summary: async () => [], flagged: async () => assert.fail('no read') }, 50);
+	assert.deepEqual(await loader.summary(), []);
+	assert.equal(loader.version, null);
+	assert.deepEqual(await loader.runsPage(null, false), { kind: 'page', runs: [], hasMore: false });
+});
+
+test('loader: a flagged read that fails is an error, not stale', async () => {
+	const server = fakeRpc({ newest: 1 });
+	const boom = new Error('boom');
+	const loader = new SignalQualityLoader(
+		{ summary: () => server.summary(), flagged: async () => Promise.reject(boom) },
+		50,
+	);
+	await loader.summary();
+	assert.deepEqual(await loader.runsPage(null, false), { kind: 'error', error: boom });
 });
 
 test('readFlaggedPage: rows of another version are refused, not shown under the wrong thresholds', async () => {
@@ -106,14 +214,4 @@ test('latestOnly: a superseded request is no longer current', () => {
 	const second = requests.begin();
 	assert.equal(first(), false);
 	assert.equal(second(), true);
-});
-
-test('the page reads through the pinned loader and drops superseded pages', () => {
-	const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
-	assert.match(page, /readFlaggedPage\(fetchSignalQualityFlagged, version,/);
-	assert.match(page, /version = summaryVersion\(rows\)/);
-	assert.doesNotMatch(page, /summary\[0\]\?\.detector_version/);
-	assert.doesNotMatch(page, /fetchSignalQualityFlagged\(\{/);
-	assert.match(page, /if \(!isCurrent\(\)\) return;/);
-	assert.match(page, /thresholdsFor\(run\.detector_version\)/);
 });

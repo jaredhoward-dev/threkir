@@ -27,7 +27,7 @@
 		type SignalFlag,
 		type SignalMetric,
 	} from './signal_quality.ts';
-	import { latestOnly, readFlaggedPage, summaryVersion } from './signal_quality_load.ts';
+	import { SignalQualityLoader } from './signal_quality_load.ts';
 
 	const PAGE_SIZE = 50;
 
@@ -44,7 +44,10 @@
 	// The version the summary resolved; every flagged-runs page is pinned to it
 	// (decisions § 2657), so a bump between the reads cannot mix versions.
 	let version = $state<number | null>(null);
-	const runsRequests = latestOnly();
+	const loader = new SignalQualityLoader(
+		{ summary: () => fetchSignalQualitySummary(), flagged: fetchSignalQualityFlagged },
+		PAGE_SIZE,
+	);
 	const thresholds = $derived(thresholdsFor(version));
 	const totalRuns = $derived(summary[0]?.runs ?? 0);
 	const metricRows = $derived(summary.filter((r): r is SignalQualityMetricRow & { metric: SignalMetric } => isSignalMetric(r.metric)));
@@ -94,34 +97,26 @@
 	}
 
 	async function loadRuns(append: boolean) {
-		if (version === null) return;
-		const isCurrent = runsRequests.begin();
 		runsLoading = true;
 		runsError = null;
-		try {
-			const last = append ? runs[runs.length - 1] : null;
-			const page = await readFlaggedPage(fetchSignalQualityFlagged, version, {
-				flag: flagFilter || null,
-				limit: PAGE_SIZE,
-				before: last ? { computed_at: last.computed_at, run_id: last.run_id } : null,
+		const result = await loader.runsPage(flagFilter || null, append);
+		if (result.kind === 'stale') return;
+		runsLoading = false;
+		if (result.kind === 'error') {
+			runsError = t('admin.signalQuality.loadFailed', {
+				error: errorCopy(result.error, t, 'admin.signalQuality.loadFailed'),
 			});
-			if (!isCurrent()) return;
-			runs = append ? [...runs, ...page.runs] : page.runs;
-			hasMore = page.hasMore;
-		} catch (e) {
-			if (!isCurrent()) return;
-			runsError = t('admin.signalQuality.loadFailed', { error: errorCopy(e, t, 'admin.signalQuality.loadFailed') });
-		} finally {
-			if (isCurrent()) runsLoading = false;
+		} else {
+			runs = result.runs;
+			hasMore = result.hasMore;
 		}
 	}
 
 	async function load() {
 		loadError = null;
 		try {
-			const rows = await fetchSignalQualitySummary();
-			version = summaryVersion(rows);
-			summary = rows;
+			summary = await loader.summary();
+			version = loader.version;
 		} catch (e) {
 			loadError = t('admin.signalQuality.loadFailed', { error: errorCopy(e, t, 'admin.signalQuality.loadFailed') });
 			return;
