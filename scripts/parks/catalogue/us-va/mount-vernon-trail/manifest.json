@@ -1,0 +1,1425 @@
+{
+  "park": {
+    "slug": "mount-vernon-trail",
+    "name": "Mount Vernon Trail",
+    "kind": "trail",
+    "agency": "nps",
+    "nps_park_code": "gwmp",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/gwmp/planyourvisit/mtvernontrail.htm",
+    "osm_boundary": "relation/1161688"
+  },
+  "release": {
+    "status": "live",
+    "held": [
+      {
+        "course": "mvt-roosevelt-island-to-slaters-lane-10k",
+        "reason": "Go-live gate failed: major_road_crossing, parking. Details in the manifest gate_failures."
+      },
+      {
+        "course": "mvt-gravelly-point-to-fort-hunt-half",
+        "reason": "Go-live gate failed: major_road_crossing, road_connector. Details in the manifest gate_failures."
+      },
+      {
+        "course": "mvt-roosevelt-island-marathon",
+        "reason": "Go-live gate failed: major_road_crossing, road_connector. Details in the manifest gate_failures."
+      }
+    ]
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "mvt-roosevelt-island-to-slaters-lane-10k",
+      "name": "Roosevelt Island to Slaters Lane, 10 km",
+      "race_distance": "10k",
+      "course_shape": "point_to_point",
+      "distance_m": 10000,
+      "start": {
+        "lat": 38.896282,
+        "lng": -77.067076
+      },
+      "finish": {
+        "lat": 38.822247,
+        "lng": -77.040927
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/24776341,way/24792356,way/24792357,way/24792359,way/24792360,way/24792361,way/24792362,way/58673539,way/58673540,way/58673541,way/58673542,way/61214411,way/61214412,way/132581044,way/237518786,way/532410131,way/532410132,way/532435935,way/532435936,way/542285084,way/542285086,way/819943669,way/819943670,way/921778627,way/921778628,way/1022785570,way/1370448514,way/1370448517,way/1370448518,way/1370448519,way/1370448520,way/1420295687,way/1458424477,way/1458424478,way/1493417753,way/1544845418,way/1545154389,way/1545154390",
+      "source_checked_at": "2026-11-30",
+      "geojson": "mvt-roosevelt-island-to-slaters-lane-10k.geojson",
+      "elevation_m": 35,
+      "checkpoints": [
+        {
+          "lat": 38.887694,
+          "lng": -77.05955
+        },
+        {
+          "lat": 38.879278,
+          "lng": -77.050461
+        },
+        {
+          "lat": 38.871177,
+          "lng": -77.041743
+        },
+        {
+          "lat": 38.863557,
+          "lng": -77.042745
+        },
+        {
+          "lat": 38.853282,
+          "lng": -77.046755
+        },
+        {
+          "lat": 38.842427,
+          "lng": -77.048287
+        },
+        {
+          "lat": 38.832314,
+          "lng": -77.043673
+        }
+      ],
+      "waypoint_count": 256,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Theodore Roosevelt Island lot, reached only from the northbound George Washington Memorial Parkway. Walk about 60 m south along the trail to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Vernon Trail"
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 190
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 611
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 753
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 7
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2991
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4973
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 4,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5484
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5786
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5912
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6250,
+            "order": 5,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 6888
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 6,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7623
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8290
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8750,
+            "order": 7,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Marina Drive",
+            "at_m": 8969
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 9406
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9566
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 9829
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses an unnamed primary road (primary) at grade with no traffic signal"
+        },
+        {
+          "check": "parking",
+          "detail": "no public car park within 800 m of the finish"
+        }
+      ]
+    },
+    {
+      "slug": "mvt-belle-haven-5k",
+      "name": "Belle Haven, 5 km",
+      "race_distance": "5k",
+      "course_shape": "out_and_back",
+      "distance_m": 5000,
+      "start_finish": {
+        "lat": 38.778954,
+        "lng": -77.051533
+      },
+      "turn_at_m": 2500,
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/43932377,way/43932378,way/533029313,way/533029320,way/813517443,way/984055917,way/984055918,way/984055919,way/984055920",
+      "source_checked_at": "2026-11-30",
+      "geojson": "mvt-belle-haven-5k.geojson",
+      "elevation_m": 0,
+      "checkpoints": [
+        {
+          "lat": 38.768166,
+          "lng": -77.053142
+        },
+        {
+          "lat": 38.758081,
+          "lng": -77.048735
+        }
+      ],
+      "waypoint_count": 177,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Belle Haven Park on the George Washington Memorial Parkway, south of Alexandria. The start line is on the trail beside the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Vernon Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Dyke Drive",
+            "at_m": 140
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 267
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 1083
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 2
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 1401
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1730
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2416
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 2
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2547
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3263
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 3599
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3917
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4726
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Dyke Drive",
+            "at_m": 4860
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "mvt-gravelly-point-to-fort-hunt-half",
+      "name": "Gravelly Point to Fort Hunt, half-marathon distance",
+      "race_distance": "half",
+      "course_shape": "point_to_point",
+      "distance_m": 21097.5,
+      "start": {
+        "lat": 38.867453,
+        "lng": -77.038484
+      },
+      "finish": {
+        "lat": 38.710152,
+        "lng": -77.058082
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/8823214,way/8823735,way/8824861,way/8835309,way/24723497,way/24723498,way/24792356,way/24792357,way/24792359,way/24792360,way/24792361,way/24792362,way/24961216,way/24961218,way/43932377,way/43932378,way/61214411,way/61214412,way/140350588,way/158106794,way/199138635,way/225984257,way/225984258,way/232403970,way/232594461,way/232594467,way/232594469,way/232594471,way/317261315,way/509055576,way/532410131,way/532410132,way/532435935,way/532435936,way/533029313,way/533029320,way/533029327,way/533029333,way/533029340,way/533029350,way/533029355,way/533029367,way/533029379,way/533029390,way/533029397,way/533029407,way/533472761,way/533472762,way/533472763,way/533472764,way/619593475,way/619593476,way/810618978,way/810618979,way/810618980,way/810618981,way/813517442,way/813517443,way/819943669,way/819943670,way/821112882,way/821112883,way/822235644,way/822235645,way/822235646,way/822235647,way/921778627,way/921778628,way/954335280,way/954335281,way/954335284,way/954335285,way/984055917,way/984055918,way/984055919,way/984055920,way/984055921,way/1022779687,way/1022779688,way/1022788243,way/1022795326,way/1022795327,way/1080649092,way/1149048650,way/1149048679,way/1370448517,way/1370448518,way/1370448519,way/1370448520,way/1420295687,way/1458424477,way/1458424478,way/1493417753,way/1545154389",
+      "source_checked_at": "2026-11-30",
+      "geojson": "mvt-gravelly-point-to-fort-hunt-half.geojson",
+      "elevation_m": 103,
+      "checkpoints": [
+        {
+          "lat": 38.844153,
+          "lng": -77.04884
+        },
+        {
+          "lat": 38.819983,
+          "lng": -77.039853
+        },
+        {
+          "lat": 38.79593,
+          "lng": -77.040206
+        },
+        {
+          "lat": 38.778466,
+          "lng": -77.051401
+        },
+        {
+          "lat": 38.7531,
+          "lng": -77.049768
+        },
+        {
+          "lat": 38.728996,
+          "lng": -77.043262
+        }
+      ],
+      "end_gate": {
+        "lat": 38.710152,
+        "lng": -77.058082,
+        "bearing_deg": 265.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 632,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Gravelly Point, reached only from the northbound George Washington Memorial Parkway. The start line is on the trail beside the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Vernon Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 686
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1197
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1499
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1625
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 2600
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3336
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4003
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Marina Drive",
+            "at_m": 4682
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 5119
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 5278
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 5542
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 5744
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Canal Center Plaza",
+            "at_m": 6699
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Montgomery Street",
+            "at_m": 6825
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Madison Street",
+            "at_m": 6954
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pendleton Street",
+            "at_m": 7210
+          },
+          {
+            "kind": "road",
+            "length_m": 1646,
+            "name": "Pendleton Street",
+            "at_m": 7210
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Union Street",
+            "at_m": 7317
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Oronoco Street",
+            "at_m": 7439
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "South Union Street",
+            "at_m": 7951
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Prince Street",
+            "at_m": 8079
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Duke Street",
+            "at_m": 8209
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wolfe Street",
+            "at_m": 8337
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Franklin Street",
+            "at_m": 8726
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Vernon Trail",
+            "at_m": 8856
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9134
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "signal": true,
+            "at_m": 10256
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10614
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Dyke Drive",
+            "at_m": 12139
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12267
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 13082
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 13401
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13730
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14415
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15108
+          },
+          {
+            "kind": "road",
+            "length_m": 396,
+            "name": "Mount Vernon Trail",
+            "at_m": 15464
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Northdown Road",
+            "at_m": 15523
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alexandria Avenue",
+            "at_m": 15805
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15822
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Vernon Trail",
+            "at_m": 15860
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 16015
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wellington Road",
+            "at_m": 16704
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16924
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Collingwood Road",
+            "at_m": 17523
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18365
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18751
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18825
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Waynewood Boulevard",
+            "at_m": 18973
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19238
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fort Hunt Road",
+            "at_m": 19629
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19702
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Fort Hunt Road",
+            "at_m": 19820
+          },
+          {
+            "kind": "road",
+            "length_m": 78,
+            "name": "Fort Hunt Road",
+            "at_m": 19820
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Mount Vernon Trail",
+            "at_m": 19898
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19996
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20588
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21094
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses an unnamed primary road (primary) at grade with no traffic signal"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 1646 m along Pendleton Street in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 396 m along Mount Vernon Trail in one go, over 250 m"
+        }
+      ]
+    },
+    {
+      "slug": "mvt-roosevelt-island-marathon",
+      "name": "Roosevelt Island, marathon distance",
+      "race_distance": "marathon",
+      "course_shape": "out_and_back",
+      "distance_m": 42195,
+      "start_finish": {
+        "lat": 38.896282,
+        "lng": -77.067076
+      },
+      "turn_at_m": 21097.5,
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/8823214,way/8823735,way/8824861,way/8835309,way/24723497,way/24776341,way/24792356,way/24792357,way/24792359,way/24792360,way/24792361,way/24792362,way/24961216,way/43932377,way/43932378,way/58673539,way/58673540,way/58673541,way/58673542,way/61214411,way/61214412,way/132581044,way/140350588,way/158106794,way/199138635,way/232403970,way/237518786,way/317261315,way/509055576,way/532410131,way/532410132,way/532435935,way/532435936,way/533029313,way/533029320,way/533029327,way/533029333,way/533472761,way/533472762,way/533472763,way/533472764,way/542285084,way/542285086,way/619593475,way/619593476,way/813517442,way/813517443,way/819943669,way/819943670,way/821112882,way/821112883,way/921778627,way/921778628,way/954335280,way/954335281,way/954335284,way/954335285,way/984055917,way/984055918,way/984055919,way/984055920,way/984055921,way/1022779687,way/1022779688,way/1022785570,way/1022788243,way/1022795326,way/1022795327,way/1149048679,way/1370448514,way/1370448517,way/1370448518,way/1370448519,way/1370448520,way/1420295687,way/1458424477,way/1458424478,way/1493417753,way/1544845418,way/1545154389,way/1545154390",
+      "source_checked_at": "2026-11-30",
+      "geojson": "mvt-roosevelt-island-marathon.geojson",
+      "elevation_m": 138,
+      "checkpoints": [
+        {
+          "lat": 38.873029,
+          "lng": -77.042652
+        },
+        {
+          "lat": 38.846534,
+          "lng": -77.048654
+        },
+        {
+          "lat": 38.818066,
+          "lng": -77.039079
+        },
+        {
+          "lat": 38.792596,
+          "lng": -77.044095
+        },
+        {
+          "lat": 38.767768,
+          "lng": -77.053054
+        },
+        {
+          "lat": 38.738373,
+          "lng": -77.048916
+        }
+      ],
+      "waypoint_count": 1127,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Theodore Roosevelt Island lot, reached only from the northbound George Washington Memorial Parkway. Walk about 60 m south along the trail to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Vernon Trail"
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 190
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 611
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 753
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2991
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3516,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4973
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5484
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5786
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5912
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 6888
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7033,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7623
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8290
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Marina Drive",
+            "at_m": 8969
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 9406
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9566
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 9829
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 10031
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Canal Center Plaza",
+            "at_m": 10986
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Montgomery Street",
+            "at_m": 11112
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Madison Street",
+            "at_m": 11241
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pendleton Street",
+            "at_m": 11497
+          },
+          {
+            "kind": "road",
+            "length_m": 1646,
+            "name": "Pendleton Street",
+            "at_m": 11497
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Union Street",
+            "at_m": 11604
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Oronoco Street",
+            "at_m": 11726
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "South Union Street",
+            "at_m": 12238
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Prince Street",
+            "at_m": 12366
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Duke Street",
+            "at_m": 12496
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wolfe Street",
+            "at_m": 12624
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Franklin Street",
+            "at_m": 13013
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Vernon Trail",
+            "at_m": 13143
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13421
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "signal": true,
+            "at_m": 14543
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14901
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Dyke Drive",
+            "at_m": 16426
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16554
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 17369
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17581,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 17688
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18017
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18702
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19395
+          },
+          {
+            "kind": "road",
+            "length_m": 396,
+            "name": "Mount Vernon Trail",
+            "at_m": 19751
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Northdown Road",
+            "at_m": 19810
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alexandria Avenue",
+            "at_m": 20092
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20109
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Vernon Trail",
+            "at_m": 20147
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 20302
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wellington Road",
+            "at_m": 20991
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 21098,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wellington Road",
+            "at_m": 21204
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 21893
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alexandria Avenue",
+            "at_m": 22048
+          },
+          {
+            "kind": "road",
+            "length_m": 396,
+            "name": "Alexandria Avenue",
+            "at_m": 22048
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 22051
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Northdown Road",
+            "at_m": 22103
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Mount Vernon Trail",
+            "at_m": 22385
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 22778
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 23455
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 24172
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 24507
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 24826
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25635
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Dyke Drive",
+            "at_m": 25769
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 27233
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "signal": true,
+            "at_m": 27652
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 28764
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "South Union Street",
+            "at_m": 29052
+          },
+          {
+            "kind": "road",
+            "length_m": 1646,
+            "name": "South Union Street",
+            "at_m": 29052
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Franklin Street",
+            "at_m": 29182
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wolfe Street",
+            "at_m": 29571
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Duke Street",
+            "at_m": 29699
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Prince Street",
+            "at_m": 29829
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "North Union Street",
+            "at_m": 29957
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Oronoco Street",
+            "at_m": 30469
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pendleton Street",
+            "at_m": 30591
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mount Vernon Trail",
+            "at_m": 30698
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Madison Street",
+            "at_m": 30954
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Montgomery Street",
+            "at_m": 31083
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Canal Center Plaza",
+            "at_m": 31209
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 32164
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 32366
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 32629
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 32789
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Marina Drive",
+            "at_m": 33226
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 33892
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34471
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 35307
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36210
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36359
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36618
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37197
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 39114
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 41402
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 41584
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 42005
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses an unnamed primary road (primary) at grade with no traffic signal 2 times"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 1646 m along Pendleton Street in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 396 m along Mount Vernon Trail in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 396 m along Alexandria Avenue in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 1646 m along South Union Street in one go, over 250 m"
+        }
+      ]
+    }
+  ]
+}
