@@ -10,30 +10,44 @@
 -- `{closed_from, reopens_on}` in park-local dates, "MM-DD" for a yearly season
 -- (which may wrap the new year) or "YYYY-MM-DD" for a one-off (whose
 -- closed_from may be null: in force now). `park_courses.season_reopens_on`:
--- while the course is inside a closure, the day it reopens; null otherwise.
+-- the season the job last derived, i.e. while the park's calendar day is
+-- inside the course's closures, the first open day after them (closures that
+-- meet or overlap are chained); null otherwise. It is kept whatever the
+-- status, so it also records where the course stands between boundaries.
 --
 -- The status is derived by the database clock, not at load alone: a course
 -- loaded in summer has to read `seasonal` in winter without a backend
--- release. `private.sync_park_course_seasons` sets `seasonal` (with its
--- reopening day) on an open course inside a closure and `open` on a seasonal
--- one outside every closure, judged on the park's own calendar day. It runs
--- hourly, so the switch lands within the hour after the park's midnight, and
--- once at the end of every catalogue load for the loaded park. It never
--- touches a `closed` course (an operator's, the sync's or the sweep's
--- closure outranks a season) and never a course that has no closures and no
--- reopening day, so a status set by hand is left alone. A seasonal course
--- keeps timing, as before (§ 2465).
+-- release. `private.sync_park_course_seasons` runs hourly (the switch lands
+-- within the hour after the park's midnight) and at the end of every
+-- catalogue load for the loaded park. It acts on boundaries only: when the
+-- derived reopening day differs from the stored one it stores the new one,
+-- and only when the course crosses into its season (none stored, one
+-- derived) does an open course become `seasonal`, and only when it crosses
+-- out (one stored, none derived) does a seasonal course become `open`. So an
+-- operator's change between boundaries (a course opened early in its season,
+-- or marked seasonal out of it) holds until the next boundary, a `closed`
+-- course is never reopened or made seasonal (it still records the boundary),
+-- and a course with no closures is never touched. Each status change is
+-- logged in `park_course_status_actions` with no actor ('close' into a
+-- season, 'reopen' out of one, as the attempt-closures sweep logs its
+-- closes), which the admin history shows and which resets that sweep's
+-- evidence. Every course is locked (`for update`) and its status re-read
+-- before it is changed, so an operator's or a sweep's concurrent closure is
+-- never overwritten. A seasonal course keeps timing, as before (§ 2465).
 --
--- `private.load_park_catalogue` is the 20280107011432 body with three
+-- `private.load_park_catalogue` is the 20280107011432 body with four
 -- changes: it refuses a course whose `seasonal_closures` is malformed, writes
 -- the course's closures (a change reports `updated` and queues no backfill),
--- and calls the season sync for its park before the close loop. The
--- signature does not change.
+-- clears the stored season of a course it reopens after removal (so the
+-- sync treats it as entering its season afresh), and calls the season sync
+-- for its park before the close loop. The signature does not change.
 --
--- Locks (docs/backend/migration_locks.md): two columns added to the small
--- `park_courses` table, the closures one with a constant default and a CHECK
--- added NOT VALID and then validated; three functions created and one
--- replaced; one pg_cron job.
+-- Locks (docs/backend/migration_locks.md): two columns added to
+-- `park_courses`, the closures one with a constant default (metadata only),
+-- then the CHECK added plainly: it scans the table under ACCESS EXCLUSIVE,
+-- which is brief because park_courses holds one row per catalogue course
+-- (well under a thousand), and NOT VALID + VALIDATE in the same file would
+-- buy nothing. Three functions created and one replaced; one pg_cron job.
 
 create function private.park_course_seasonal_closures_ok(p_closures jsonb)
 returns boolean
@@ -95,6 +109,11 @@ comment on function private.park_course_seasonal_closures_ok(jsonb) is
   'MM-DD, never 02-29, not equal) or a one-off (reopens_on YYYY-MM-DD, closed_from a date before it or null). '
   'The CHECK on park_courses.seasonal_closures and the catalogue load (decisions § 2659).';
 
+
+-- A CHECK runs as the writing role, so every role may execute it, as
+-- private.park_course_route_guide_ok.
+grant execute on function private.park_course_seasonal_closures_ok(jsonb) to public;
+
 create function private.park_course_season_reopens_on(p_closures jsonb, p_today date)
 returns date
 language plpgsql
@@ -102,38 +121,51 @@ immutable
 set search_path = pg_catalog, pg_temp
 as $$
 declare
+  v_day date := p_today;
   v_c jsonb;
   v_from text;
   v_reopens text;
-  v_md text := to_char(p_today, 'MM-DD');
+  v_md text;
   v_next date;
-  v_latest date;
+  v_step date;
+  v_hops integer := 0;
 begin
-  for v_c in select * from jsonb_array_elements(coalesce(p_closures, '[]'::jsonb)) loop
-    v_from := v_c ->> 'closed_from';
-    v_reopens := v_c ->> 'reopens_on';
-    v_next := null;
-    if length(v_reopens) = 5 then
-      if (v_from < v_reopens and v_md >= v_from and v_md < v_reopens)
-         or (v_from > v_reopens and (v_md >= v_from or v_md < v_reopens)) then
-        v_next := make_date(extract(year from p_today)::int,
-                            split_part(v_reopens, '-', 1)::int, split_part(v_reopens, '-', 2)::int);
-        if v_next <= p_today then
-          v_next := (v_next + interval '1 year')::date;
+  -- Walk forward: while the day is inside a closure, jump to that closure's
+  -- reopening day; a closure that starts on or before it (back to back, or
+  -- overlapping) carries the walk on. Bounded, so closures that cover every
+  -- day of the year (the build refuses them) cannot loop.
+  loop
+    v_md := to_char(v_day, 'MM-DD');
+    v_step := null;
+    for v_c in select * from jsonb_array_elements(coalesce(p_closures, '[]'::jsonb)) loop
+      v_from := v_c ->> 'closed_from';
+      v_reopens := v_c ->> 'reopens_on';
+      v_next := null;
+      if length(v_reopens) = 5 then
+        if (v_from < v_reopens and v_md >= v_from and v_md < v_reopens)
+           or (v_from > v_reopens and (v_md >= v_from or v_md < v_reopens)) then
+          v_next := make_date(extract(year from v_day)::int,
+                              split_part(v_reopens, '-', 1)::int, split_part(v_reopens, '-', 2)::int);
+          if v_next <= v_day then
+            v_next := (v_next + interval '1 year')::date;
+          end if;
         end if;
+      elsif v_day < v_reopens::date and (v_from is null or v_day >= v_from::date) then
+        v_next := v_reopens::date;
       end if;
-    elsif p_today < v_reopens::date and (v_from is null or p_today >= v_from::date) then
-      v_next := v_reopens::date;
-    end if;
-    v_latest := greatest(v_latest, v_next);
+      v_step := greatest(v_step, v_next);
+    end loop;
+    exit when v_step is null or v_hops >= 50;
+    v_day := v_step;
+    v_hops := v_hops + 1;
   end loop;
-  return v_latest;
+  return case when v_day = p_today then null else v_day end;
 end;
 $$;
 
 comment on function private.park_course_season_reopens_on(jsonb, date) is
-  'The day a course with these seasonal closures reopens when p_today (park-local) is inside one of them, the '
-  'latest such day when several are in force; null when it is inside none (decisions § 2659).';
+  'The first open day after p_today (park-local) for a course with these seasonal closures, chaining closures '
+  'that meet or overlap; null when p_today is inside none (decisions § 2659).';
 
 alter table park_courses
   add column seasonal_closures jsonb not null default '[]'::jsonb,
@@ -141,15 +173,15 @@ alter table park_courses
 
 alter table park_courses
   add constraint park_courses_seasonal_closures_ok
-  check (private.park_course_seasonal_closures_ok(seasonal_closures)) not valid;
-alter table park_courses validate constraint park_courses_seasonal_closures_ok;
+  check (private.park_course_seasonal_closures_ok(seasonal_closures));
 
 comment on column park_courses.seasonal_closures is
   'The course''s dated closures from its park spec, [{closed_from, reopens_on}] in park-local dates (MM-DD '
   'yearly, YYYY-MM-DD one-off). Written by the catalogue load; read by the season sync (decisions § 2659).';
 comment on column park_courses.season_reopens_on is
-  'While the course is seasonal by its closures, the park-local day it reopens; null otherwise. Kept by '
-  'private.sync_park_course_seasons (decisions § 2659).';
+  'The season the sync last derived from the closures: while the park''s day is inside them, the first open '
+  'day after them; null otherwise. Kept whatever the status; the clients show it on a seasonal course. '
+  'Kept by private.sync_park_course_seasons (decisions § 2659).';
 
 create function private.sync_park_course_seasons(p_park_id uuid default null)
 returns integer
@@ -158,36 +190,63 @@ security definer
 set search_path = public, private, pg_temp
 as $$
 declare
-  v_rows integer;
+  v_course record;
+  v_reopens date;
+  v_status text;
+  v_changed integer := 0;
 begin
-  with derived as (
-    select pc.id,
-           private.park_course_season_reopens_on(
-             pc.seasonal_closures, (now() at time zone p.timezone)::date) as reopens_on
+  for v_course in
+    select pc.id, pc.slug, pc.status, pc.season_reopens_on, pc.seasonal_closures, p.timezone
       from park_courses pc
       join parks p on p.id = pc.park_id
-     where pc.status in ('open', 'seasonal')
-       and (jsonb_array_length(pc.seasonal_closures) > 0 or pc.season_reopens_on is not null)
+     where (jsonb_array_length(pc.seasonal_closures) > 0 or pc.season_reopens_on is not null)
        and (p_park_id is null or pc.park_id = p_park_id)
-  )
-  update park_courses pc set
-    status = case when d.reopens_on is null then 'open' else 'seasonal' end,
-    season_reopens_on = d.reopens_on,
-    status_checked_at = now()
-    from derived d
-   where pc.id = d.id
-     and (pc.status, pc.season_reopens_on)
-         is distinct from (case when d.reopens_on is null then 'open' else 'seasonal' end, d.reopens_on);
-  get diagnostics v_rows = row_count;
-  return v_rows;
+     order by pc.id
+       for update of pc
+  loop
+    -- The row lock re-reads a row another transaction changed, so the status
+    -- below is the committed one, an operator's or a sweep's closure included.
+    v_reopens := private.park_course_season_reopens_on(
+      v_course.seasonal_closures, (now() at time zone v_course.timezone)::date);
+    continue when v_reopens is not distinct from v_course.season_reopens_on;
+
+    v_status := case
+      when v_course.status = 'open' and v_course.season_reopens_on is null then 'seasonal'
+      when v_course.status = 'seasonal' and v_reopens is null then 'open'
+      else v_course.status
+    end;
+
+    update park_courses pc set
+      season_reopens_on = v_reopens,
+      status = v_status,
+      status_checked_at = case when v_status <> v_course.status then now() else pc.status_checked_at end
+     where pc.id = v_course.id
+       and pc.status = v_course.status;
+
+    if found and v_status <> v_course.status then
+      insert into park_course_status_actions
+        (park_course_id, course_slug, actor_id, action, status_before, note, reports_resolved)
+      values (
+        v_course.id, v_course.slug, null,
+        case v_status when 'seasonal' then 'close' else 'reopen' end,
+        v_course.status,
+        case v_status when 'seasonal' then 'Seasonal closure: reopens ' || v_reopens::text || '.'
+                      else 'Seasonal closure over.' end,
+        0);
+      v_changed := v_changed + 1;
+    end if;
+  end loop;
+  return v_changed;
 end;
 $$;
 
 comment on function private.sync_park_course_seasons(uuid) is
-  'Sets an open course inside one of its seasonal closures (on the park''s calendar day) to seasonal with its '
-  'reopening day, and a seasonal one outside them all back to open; never touches a closed course or one with '
-  'neither closures nor a reopening day. One park, or every park when null. Returns the courses changed. Run '
-  'hourly by pg_cron and by the catalogue load (decisions § 2659).';
+  'Acts on season boundaries: stores the reopening day the closures give on the park''s calendar day when it '
+  'changes, turns an open course seasonal as it enters its season and a seasonal one open as it leaves, never '
+  'touches a closed course''s status or a course with neither closures nor a stored season, and logs each status '
+  'change in park_course_status_actions with no actor. An operator''s change between boundaries holds. One park, '
+  'or every park when null. Returns the status changes. Run hourly by pg_cron and by the catalogue load '
+  '(decisions § 2659).';
 
 revoke execute on function private.sync_park_course_seasons(uuid) from public, anon, authenticated;
 grant execute on function private.sync_park_course_seasons(uuid) to service_role;
@@ -525,6 +584,9 @@ begin
         shared_use = v_shared_use,
         seasonal_closures = v_closures,
         status = case when pc.status = 'closed' and pc.status_note = c_removed_note then 'open' else pc.status end,
+        -- A course the catalogue reopens takes its season afresh (§ 2659).
+        season_reopens_on = case when pc.status = 'closed' and pc.status_note = c_removed_note then null
+                                 else pc.season_reopens_on end,
         status_note = case when pc.status = 'closed' and pc.status_note = c_removed_note then null
                            else pc.status_note end,
         status_checked_at = case when pc.status = 'closed' and pc.status_note = c_removed_note then now()
