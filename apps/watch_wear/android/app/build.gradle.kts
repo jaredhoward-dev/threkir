@@ -52,10 +52,15 @@ kotlin {
 android {
     namespace = "com.runapp.watchwear"
     // androidx.lifecycle:*-compose 2.11.0 requires compileSdk 37 (AGP 9.2.1
-    // + Gradle 9.6 support it). targetSdk stays 35: at 36 heart rate needs
+    // + Gradle 9.6 support it); Compose 1.13 (BOM 2026.11.01) requires the
+    // 37.1 minor API level. targetSdk stays 35: at 36 heart rate needs
     // READ_HEART_RATE wired, and ManifestPermissionCoverageTest fails until it
     // is (decisions § 2546).
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
