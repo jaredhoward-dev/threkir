@@ -394,9 +394,41 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
   itself lives only in SQL; the clients word the reason
   (`parks/park_course_standing.ts`, `parkCourseStandingNotes` in Dart).
 
-Not built: a "Change activity type" action (no activity-type edit flow exists
-on web or mobile) and "Ask for a review" (no appeal endpoint yet, #1455's
-Appeal line).
+### Fixing a time off the board
+
+Issue #1455, decisions § 2635. Each note offers the fix that applies to it
+(`StandingAction` from `parkCourseStandingNotes` on both platforms):
+
+- **Ask for a review** on an `excluded` or `under_review` time. A required note
+  of 1 to 500 characters goes to `appeal_segment_effort(effort, notes)`
+  (migrations `20280110120000` + `20280110120001`), which files a pending
+  `segment_effort` report with the `appeal` reason. Only the effort's owner,
+  signed in, may file one, and only while the time is off the board: another
+  runner's effort or a missing one answers "not found" (`P0002`), an `ok` time
+  answers `22023`, a second pending appeal on the same time `23505`, and it
+  shares the 10-an-hour `create_report` limit. The appeal changes nothing by
+  itself: it lands in `/admin/reports` like a flag, labelled "Appeal from the
+  runner" and linked to the effort panel, where an admin restores or keeps the
+  time. Appeals never count towards the flag threshold. Web
+  `ParkCourseAppealDialog.svelte`, Dart `showParkCourseAppealDialog`
+  (`widgets/park_course_fix_dialogs.dart`); once sent the button reads "Review
+  requested" for the rest of the visit. pgTAP:
+  `segment_effort_appeals_test.sql`.
+- **Change activity type** on the run note when the activity type is what keeps
+  the times off (no import provenance blocks them). The dialog offers the four
+  on-foot types (`ON_FOOT_ACTIVITY_TYPES` / `kOnFootActivityTypes`, which
+  `scripts/check_shared_constants.mjs` holds to `private.is_on_foot_activity`)
+  and saves through the run edit path: on web `updateRunActivityType`, a
+  compare-and-swap on `activity_type` itself so a change made elsewhere is
+  reported, not overwritten; on Android/iOS the run detail's local write plus
+  `pushPendingRunEdit`, the same path the edit dialog uses. The
+  `runs_activity_type_enqueue_segment_match` trigger (`20280108081455`)
+  re-scores the run. Until it has, the note reads "being checked again"
+  instead of offering the change, because a run on foot whose `ok` time does
+  not count can only be a read from before the change.
+
+The manual, trainer, flagged and unclassified import notes offer no fix: the
+provenance is not the runner's to change.
 
 ## Seasons and boards
 
@@ -448,7 +480,8 @@ Appeal line).
   a badge, a challenge completion or a month notice already sent (awards only
   add), though the live boards drop the time at once. A mocked fix still
   refuses the effort in the matcher and writes no row. Admin exclude /
-  restore and flagging are below; appeal is a later #1455 line. pgTAP:
+  restore and flagging are below, and the runner's appeal is under
+  [Fixing a time off the board](#fixing-a-time-off-the-board). pgTAP:
   `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
 - **A scored track rewritten by its owner goes under review** (issue #1455
   Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`,
@@ -502,7 +535,9 @@ Appeal line).
   runner's `effort_off_board` notice. Flags stay self-read only, so neither the
   runner nor the public learns who flagged. The queue row links to the effort
   panel (`?effort=<id>`), and the report detail opens it, where an admin
-  restores or excludes the time and resolves the flags. pgTAP:
+  restores or excludes the time and resolves the flags. Only
+  `questionable_data` reports count towards the threshold, so the owner's
+  appeal (decisions § 2635) never does. pgTAP:
   `segment_effort_flags_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no

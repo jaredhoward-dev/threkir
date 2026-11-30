@@ -628,6 +628,10 @@ The group error sentences (issue #1365 slice 3, decisions § 2468): each `GroupR
 
 "Flag this time" on a park course board entry (issue #1455, decisions § 2634): `canFlagEntry` offers the action to a signed-in runner on another runner's time only; `trimFlagNote` / `flagNoteValid` hold the server's 1-500 character rule after trimming, counted in code points; the dialog keeps Flag time disabled until a note is written, sends it trimmed and closes reporting a send; Cancel sends nothing; one looped declaration runs each refusal (23505 already flagged, P0002 no longer on the board, anything else) and requires its own sentence with the dialog still up. Nine declarations, 11 cases at run time.
 
+### `apps/mobile_android/test/run_park_course_attempts_test.dart` — 27 tests
+
+Run detail's park course section over an in-file fake `ApiClient`: the "why no time" attempt cards (stopped short, missed checkpoint, off course, wrong way, GPS gap, mocked location) in the runner's unit, opening the course, and silent while loading, signed out or on a failed read; the off-board notes (issue #1455, decisions § 2629) for an excluded or under-review time and for an `ok` time the server says does not count, worded from the provenance or the activity type. The self-fixes (decisions § 2635): an excluded time's "Ask for a review" keeps Send disabled until a note is written, sends it trimmed through `appealSegmentEffort` and then reads "Review requested"; a ride offers "Change activity type" only with an edit path, offering the on-foot types only and handing back the chosen one; a run already on foot says its times are being checked again and offers nothing; a manual import offers neither; `kOnFootActivityTypes` / `isOnFootActivity` match the boards.
+
 ### `apps/mobile_android/test/group_people_picker_test.dart` — 9 tests
 
 `GroupPeoplePicker` (issue #1365 slice 3): both directions of the follow graph offered once each and never the viewer; search narrows the list and says when nothing matches; the selection count follows ticks and unticks; the seat cap counts invitations (`groupSeatsLeft(29, 1)` takes two more, then every unticked row locks, the full notice shows and unticking frees the seat); a full group locks everyone; members and invitees are not offered, and everyone already in reads as nobody to invite; `disabled` locks every row; a failed load says so, distinct from the empty state, and Retry loads again.
@@ -1165,6 +1169,10 @@ Who listed a race and where its course came from. `race_source.ts` takes the cat
 
 The signed-in runner's `show_mascot` outside the settings page. The reading rules live in the rune-free `mascot_pref_read.ts` with the user id and the settings cache passed in; `mascot_pref.ts` wires `auth.user?.id`, `peekCachedSettings` and `loadSettings` (pinned by a source-read case). Covers signed out and a cold cache as unknown, a stored true / false and the device override, the server answer winning, a failed read falling back to the cache, peek and load agreeing on one stored value, and storage that throws (a private window) reading as unknown rather than crashing the empty state or rejecting the load.
 
+### `apps/web/src/lib/parks/park_course_standing.test.ts` — 14 tests
+
+Run detail's off-board notes (issue #1455, decisions § 2629 + § 2635): the provenance-or-activity block, the excluded and under-review sentences with and without a reason, an unknown state left out, the run note after the per-time notes; each excluded or under-review note offers an appeal naming the course and time, the activity note offers the activity change and a provenance note nothing, a run already on foot reads "being checked again" with no action, `ON_FOOT_ACTIVITY_TYPES` / `isOnFootActivity`, and `parkCourseTimesFor` never explains run B with run A's read.
+
 ### `apps/web/src/lib/parks/park_labels.test.ts` — 8 tests
 
 The park and course label maps against their vocabularies: each of `AGENCY_LABEL`, `SHAPE_LABEL`, `STATUS_LABEL`, `DIFFICULTY_LABEL`, `ATTRIBUTION_LABEL` covers exactly the values of the const array `check_constraint_unions.mjs` pins to its CHECK, no two values share a key, and every key is a non-empty, placeholder-free string in every locale. Also `labelKey` (unknown, empty and inherited values are null), `courseCredit` (course text, else the source label, else nothing), and `parkTypeKey` (was 6: a trail reads "Trail" whoever runs it, a park its agency, and the Trail label is in every locale; decisions § 2581).
@@ -1490,6 +1498,10 @@ Slice 1 of issue #1365 ([decisions § 2461](../architecture/decisions.md)). The 
 ### `apps/backend/supabase/tests/search_public_events_byday_series_test.sql` — 13 tests
 
 Discover's `p_byday` over series ([decisions § 1921](../architecture/decisions.md), `20270808000042`), each fixture straddling the UTC date line: stored days list under exactly those days; a weekly series with an empty byday and a biweekly one with a null byday list under their start's local weekday and no other; a monthly series, with or without a stale byday, lists under none; a one-off under its local weekday; a zone-less legacy series reads its weekday on UTC; an unfiltered search returns all seven, so each zero is the filter; and the defaulted weekday follows the event under a non-UTC session. Against the 20270527_002 body, 8 of the 13 fail.
+
+### `apps/backend/supabase/tests/segment_effort_appeals_test.sql` — 15 tests
+
+"Ask for a review" (issue #1455, decisions § 2635, `20280110120000`): anonymous callers, another runner, a blank note, a second pending appeal, an `ok` time and a missing effort are refused with their own codes; the owner appeals an excluded and an under-review time, reads the appeal back as a pending `segment_effort` report with the `appeal` reason and the trimmed note; no effort state moves; `reports_segment_effort_check` refuses `appeal` on another kind and `submit_report` still refuses the kind; an admin sees the appeal in `fetch_pending_reports` under its reason, linked to the effort, and in `fetch_reports_for_target` with its note.
 
 ### `apps/backend/supabase/tests/gym_repeated_exercise_key_test.sql` — 9 tests
 
