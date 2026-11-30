@@ -9724,9 +9724,9 @@ export type Database = {
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
+          counts_on_boards: boolean
           course_name: string
           course_slug: string
-          counts_on_boards: boolean
           effort_id: string
           global_segment_id: string
           month: number
