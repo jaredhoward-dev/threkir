@@ -422,6 +422,40 @@ export function parseStringList(src, declName) {
 	return inner === null ? [] : [...inner.matchAll(/'([^']*)'/g)].map((m) => m[1]);
 }
 
+// ── Entry: the park course route guide step kinds ──────────────────────────
+
+export const ROUTE_GUIDE_GENERATOR = 'scripts/parks/lib/route_guide.mjs';
+export const WEB_ROUTE_GUIDE = 'apps/web/src/lib/parks/route_guide.ts';
+export const ANDROID_ROUTE_GUIDE = 'apps/mobile_android/lib/route_guide.dart';
+export const IOS_ROUTE_GUIDE = 'apps/mobile_ios/lib/route_guide.dart';
+export const ROUTE_GUIDE_CHECK_FN = 'private.park_course_route_guide_ok';
+
+/**
+ * A string list that may be wrapped in `Object.freeze(...)`, which the
+ * generator writes and `bracketList` does not read past.
+ *
+ * @param {string} src @param {string} declName @returns {string[]}
+ */
+export function parseFrozenStringList(src, declName) {
+	const decl = new RegExp(`\\b${declName}\\b[^=\\n]*=\\s*(?:Object\\.freeze\\(\\s*)?(?:<[^>]*>\\s*)?\\[([^\\]]*)\\]`).exec(src);
+	return decl === null ? [] : [...decl[1].matchAll(/'([^']*)'/g)].map((m) => m[1]);
+}
+
+/**
+ * The kinds the guide CHECK accepts: the `when '<kind>' then` arms of its
+ * `case v_kind` (each arm names the keys that kind may carry; a kind with no
+ * arm reads null and is refused).
+ *
+ * @param {string} body @returns {string[]}
+ */
+export function parseGuideKindCase(body) {
+	const start = body.search(/\bcase\s+v_kind\b/i);
+	if (start === -1) return [];
+	const end = body.slice(start).search(/\bend\s*;/i);
+	const arms = end === -1 ? '' : body.slice(start, start + end);
+	return [...arms.matchAll(/\bwhen\s+'([^']+)'\s+then\b/gi)].map((m) => m[1]);
+}
+
 // ── Entry: the content type a track is uploaded to the `runs` bucket under ──
 
 // Read as every upload call into the bucket rather than as one named constant,
@@ -2338,6 +2372,51 @@ export const REGISTRY = [
 						),
 					},
 				],
+			},
+		],
+	},
+	{
+		name: 'park course route guide step kinds',
+		why:
+			'Since decisions § 2655 the web and phone readers skip a step whose kind ' +
+			'they do not know rather than hide the guide, so a kind the generator ' +
+			'writes and the CHECK accepts but a reader list lacks is dropped from ' +
+			'every guide without an error: a runner is silently not told about that ' +
+			'turn. And a kind the generator writes that the CHECK lacks fails the sync.',
+		match: 'all',
+		compare: 'set',
+		rails: [
+			{
+				label: `generator (${ROUTE_GUIDE_GENERATOR})`,
+				sites: (ctx) => [
+					{ key: 'kinds', where: 'STEP_KINDS', values: parseFrozenStringList(ctx.read(ROUTE_GUIDE_GENERATOR), 'STEP_KINDS') },
+				],
+			},
+			{
+				label: `web (${WEB_ROUTE_GUIDE})`,
+				sites: (ctx) => [
+					{ key: 'kinds', where: 'GUIDE_STEP_KINDS', values: parseStringList(ctx.read(WEB_ROUTE_GUIDE), 'GUIDE_STEP_KINDS') },
+				],
+			},
+			{
+				label: `android (${ANDROID_ROUTE_GUIDE})`,
+				sites: (ctx) => [
+					{ key: 'kinds', where: 'kGuideStepKinds', values: parseStringList(ctx.read(ANDROID_ROUTE_GUIDE), 'kGuideStepKinds') },
+				],
+			},
+			{
+				label: `ios (${IOS_ROUTE_GUIDE})`,
+				sites: (ctx) => [
+					{ key: 'kinds', where: 'kGuideStepKinds', values: parseStringList(ctx.read(IOS_ROUTE_GUIDE), 'kGuideStepKinds') },
+				],
+			},
+			{
+				label: `sql (${ROUTE_GUIDE_CHECK_FN}, the live body)`,
+				sites: (ctx) => {
+					const fn = ctx.sql.live.get(ROUTE_GUIDE_CHECK_FN);
+					if (!fn) return [];
+					return [{ key: 'kinds', where: `${ROUTE_GUIDE_CHECK_FN}() in ${fn.file}`, values: parseGuideKindCase(fn.sql) }];
+				},
 			},
 		],
 	},

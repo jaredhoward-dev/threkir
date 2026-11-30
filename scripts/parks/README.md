@@ -129,8 +129,11 @@ Per course in `park.json`:
 
 A `turnaround` step marks where an out-and-back stretch doubles back: the
 walked node sequence reverses (… A, B, A …) and retraces at least 60 m of
-the published course either side, away from a lap boundary (decisions
-§ 2655). It carries a
+the published course either side, and is not within 15 m of the start of
+lap 2 or a later lap, where the lap step already says to go back out
+(decisions § 2655). Lap 1's start is not such a boundary: a course whose
+lead-in turns where lap 1 begins (Poor Farm's half at 173 m, Caledon's half
+at 372 m) keeps that turnaround. It carries a
 `landmark` only when another named way the runner is not on meets the course
 at that node. When
 you check a guide on the ground, check the turn is where the course really
