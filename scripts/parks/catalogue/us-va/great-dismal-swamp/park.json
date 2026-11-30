@@ -26,7 +26,8 @@
     "foot_confirmed": {},
     "access_notes": [
       "Washington Ditch Road (OSM ways 828685843, 20615842, 828685844) is the refuge's Washington Ditch Trail, OSM route relation 11340473 (operator Fish and Wildlife Service): a dirt and gravel ditch road closed to vehicles (vehicle=no), open on foot and by bike, 7.2 km from the Washington Ditch entrance to Lake Drummond (checked 2026-11-30).",
-      "Issue #1432 records that the refuge calls its ditch roads recommended for running; that the refuge is open sunrise to sunset and free; that the road is dirt that gets muddy, with no water, and bugs from May to September; and that organised events need a refuge special use permit. The refuge's pages did not render their text to a plain fetch on 2026-11-30, so these were not re-checked there."
+      "Issue #1432 records that the refuge calls its ditch roads recommended for running; that the refuge is open sunrise to sunset and free; that the road is dirt that gets muddy, with no water, and bugs from May to September; and that organised events need a refuge special use permit. The refuge's pages did not render their text to a plain fetch on 2026-11-30, so these were not re-checked there.",
+      "OSM maps no car park within 2.5 km of the start and no road within 300 m of it (Overpass, 2026-11-30): the Washington Ditch entrance lot off White Marsh Road is not in OSM, so the go-live gate stages the park on parking until the lot is mapped and course ends are fetched again."
     ],
     "seasonal_closures": [
       {
