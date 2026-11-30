@@ -293,7 +293,7 @@ class ApiClient {
   /// (issue #1455, decisions § 2634). `flag_segment_effort` holds every rule
   /// and puts the time under review once enough distinct runners flag it.
   /// Throws the [PostgrestException] it refused with: 23505 already flagged,
-  /// 02000 no longer on the board. Mirrors web `flagSegmentEffort`.
+  /// P0002 no longer on the board. Mirrors web `flagSegmentEffort`.
   Future<String> flagSegmentEffort({
     required String effortId,
     required String notes,

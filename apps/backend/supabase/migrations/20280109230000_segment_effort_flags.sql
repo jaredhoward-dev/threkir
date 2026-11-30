@@ -9,8 +9,9 @@
 --
 -- 2. public.flag_segment_effort(effort, notes) is the only way to file one.
 --    submit_report keeps refusing the kind. The caller must be signed in;
---    the effort must be one the public board shows (ok and counting on
---    boards: anything else answers "not found", as the board does not show
+--    the effort must be one the board shows the caller (ok, counting on
+--    boards, and on a run private.is_run_visible_to admits for them:
+--    anything else answers "not found" (P0002), as the board does not show
 --    it); a runner cannot flag their own time; the note (what looks wrong)
 --    is required, 1 to 500 characters after trimming. It shares the
 --    'create_report' rate limit with every other report (10 an hour), and
@@ -117,9 +118,11 @@ begin
    where id = p_effort_id
    for update;
 
-  if not found or not private.effort_counts_on_boards(v_effort.run_id, v_effort.state) then
+  if not found
+     or not private.effort_counts_on_boards(v_effort.run_id, v_effort.state)
+     or not private.is_run_visible_to(v_effort.run_id, v_reporter) then
     raise exception 'flag_segment_effort: time not found'
-      using errcode = '02000';
+      using errcode = 'P0002';
   end if;
 
   if v_effort.user_id = v_reporter then
@@ -153,7 +156,7 @@ begin
    where r.target_kind = 'segment_effort'
      and r.target_id = p_effort_id
      and r.status = 'pending'
-     and (v_since is null or r.created_at > v_since);
+     and (v_since is null or r.created_at >= v_since);
 
   if v_flaggers >= private.segment_effort_flag_threshold() then
     perform set_config('threkir.effort_state_system', 'on', true);

@@ -94,7 +94,7 @@ class _BoardFlagDialogState extends State<BoardFlagDialog> {
       setState(
         () => _error = switch (e.code) {
           '23505' => l10n.boardFlagErrorAlreadyFlagged,
-          '02000' => l10n.boardFlagErrorGone,
+          'P0002' => l10n.boardFlagErrorGone,
           _ => l10n.boardFlagErrorFailed,
         },
       );

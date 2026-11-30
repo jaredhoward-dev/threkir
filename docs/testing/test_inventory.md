@@ -626,7 +626,7 @@ The group error sentences (issue #1365 slice 3, decisions § 2468): each `GroupR
 
 ### `apps/mobile_android/test/board_flag_dialog_test.dart` — 9 tests
 
-"Flag this time" on a park course board entry (issue #1455, decisions § 2634): `canFlagEntry` offers the action to a signed-in runner on another runner's time only; `trimFlagNote` / `flagNoteValid` hold the server's 1-500 character rule after trimming, counted in code points; the dialog keeps Flag time disabled until a note is written, sends it trimmed and closes reporting a send; Cancel sends nothing; one looped declaration runs each refusal (23505 already flagged, 02000 no longer on the board, anything else) and requires its own sentence with the dialog still up. Nine declarations, 11 cases at run time.
+"Flag this time" on a park course board entry (issue #1455, decisions § 2634): `canFlagEntry` offers the action to a signed-in runner on another runner's time only; `trimFlagNote` / `flagNoteValid` hold the server's 1-500 character rule after trimming, counted in code points; the dialog keeps Flag time disabled until a note is written, sends it trimmed and closes reporting a send; Cancel sends nothing; one looped declaration runs each refusal (23505 already flagged, P0002 no longer on the board, anything else) and requires its own sentence with the dialog still up. Nine declarations, 11 cases at run time.
 
 ### `apps/mobile_android/test/group_people_picker_test.dart` — 9 tests
 
