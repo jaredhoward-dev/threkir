@@ -288,6 +288,24 @@ void main() {
       expect(run.metadata![MetadataKeys.trackComplete], isTrue);
     });
 
+    test('keeps the wrist\'s mock-location flag on the fix it marked', () {
+      final raw = _basePayload()
+        ..['track'] = [
+          {'lat': 40.0, 'lng': -75.0, 'ts': '2026-04-15T07:30:00Z', 'distM': 0},
+          {
+            'lat': 40.0001,
+            'lng': -75.0,
+            'ts': '2026-04-15T07:30:01Z',
+            'distM': 11.1,
+            'mocked': true,
+          },
+          {'lat': 40.0002, 'lng': -75.0, 'ts': '2026-04-15T07:30:02Z', 'distM': 22.2},
+        ];
+      final run = runFromWatchPayload(raw);
+      expect(run.track.map((w) => w.mocked), [false, true, false]);
+      expect(run.track[1].cumulativeDistanceMetres, 11.1);
+    });
+
     test('keeps a segment-start fix marked, in order, as the watch wrote it',
         () {
       final raw = _basePayload()

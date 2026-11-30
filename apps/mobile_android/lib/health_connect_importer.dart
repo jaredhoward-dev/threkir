@@ -89,7 +89,17 @@ Future<bool> requestHealthRoutePermission({required bool isAndroid}) async {
 /// when it doesn't the run imports exactly as it did before, with an empty
 /// track and nothing claiming otherwise.
 class HealthConnectImporter {
-  static final _health = Health();
+  static Health _health = Health();
+
+  /// Test-only: swap the plugin for a stub, so the importer's own mapping
+  /// (metadata, provenance) runs against canned data points.
+  @visibleForTesting
+  static set debugHealth(Health health) => _health = health;
+
+  /// Test-only: stand in for `!Platform.isIOS` as the treadmill-name
+  /// reliability flag; null (the default) reads the real platform.
+  @visibleForTesting
+  static bool? debugTreadmillTypeReliable;
 
   /// Request permission to read workouts from Health Connect.
   /// Returns true if permission was granted.
@@ -192,7 +202,8 @@ class HealthConnectImporter {
         final provenance = importProvenanceFor(
           recordingMethod: point.recordingMethod,
           workoutType: value.workoutActivityType,
-          treadmillTypeReliable: !Platform.isIOS,
+          treadmillTypeReliable:
+              debugTreadmillTypeReliable ?? !Platform.isIOS,
         );
         if (provenance != null) {
           metadata[MetadataKeys.importProvenance] = provenance;
