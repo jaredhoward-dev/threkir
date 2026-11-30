@@ -6,24 +6,28 @@
 -- on OK, a blank note, another runner O's appeal on EX and an anonymous one
 -- are refused. The appeal is a pending segment_effort report with the
 -- 'appeal' reason; it changes no state; an admin sees it in the queue,
--- linked to the effort.
+-- linked to the effort. An appeal is not a flag: on a restored time, the
+-- owner's appeal plus two flags filed since the restore leave it ok, and a
+-- third distinct flag holds it.
 
 begin;
 
-select plan(15);
+select plan(24);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
   ('00000000-0000-0000-0000-0000000ae900', 'authenticated', 'authenticated', 'appealx-runner@sea.local', '', now(), now()),
   ('00000000-0000-0000-0000-0000000ae901', 'authenticated', 'authenticated', 'appealx-other@sea.local', '', now(), now()),
-  ('00000000-0000-0000-0000-0000000ae902', 'authenticated', 'authenticated', 'appealx-admin@sea.local', '', now(), now());
+  ('00000000-0000-0000-0000-0000000ae902', 'authenticated', 'authenticated', 'appealx-admin@sea.local', '', now(), now()),
+  ('00000000-0000-0000-0000-0000000ae903', 'authenticated', 'authenticated', 'appealx-third@sea.local', '', now(), now());
 
 insert into user_profiles (id, display_name)
 values
   ('00000000-0000-0000-0000-0000000ae900', 'Appealx Runner'),
   ('00000000-0000-0000-0000-0000000ae901', 'Appealx Other'),
-  ('00000000-0000-0000-0000-0000000ae902', 'Appealx Admin');
+  ('00000000-0000-0000-0000-0000000ae902', 'Appealx Admin'),
+  ('00000000-0000-0000-0000-0000000ae903', 'Appealx Third');
 
 insert into app_admins (user_id) values ('00000000-0000-0000-0000-0000000ae902');
 
@@ -204,6 +208,107 @@ select results_eq(
 );
 
 reset role;
+
+-- ── An appeal is not a flag ──
+-- Effort E4 is excluded; the owner appeals it; an admin-path restore puts it
+-- back on the board. Every write below shares this transaction's now(), so
+-- the appeal and the flags are all filed at or after the restore: if the
+-- appeal counted, two flags would reach the threshold of three.
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, is_public, metadata)
+values ('ae9bae9b-0000-0000-0000-00000000a004', '00000000-0000-0000-0000-0000000ae900', '2026-10-18T14:00:00Z',
+        5000, 1200, 'app', 'run', true, '{"activity_type":"run"}');
+
+insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at, state, state_reason)
+values ('ae9cae9c-0000-0000-0000-0000000000e4', 'ae9aae9a-0000-0000-0000-0000000000e1',
+        'ae9bae9b-0000-0000-0000-00000000a004', '00000000-0000-0000-0000-0000000ae900', 330, '2026-10-18T14:05:00Z',
+        'excluded', 'This time is off the board: it looks like it was recorded on a bike.');
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae900","role":"authenticated"}';
+
+-- 16.
+select lives_ok(
+  $$ select appeal_segment_effort('ae9cae9c-0000-0000-0000-0000000000e4', 'This was on foot.') $$,
+  'appeal_segment_effort: the owner appeals E4 while it is excluded'
+);
+
+reset role;
+
+-- 17.
+select is(
+  private.set_segment_effort_state('ae9cae9c-0000-0000-0000-0000000000e4', 'ok', 'Checked: the time is real.'),
+  'ok',
+  'an admin-path restore returns E4 to the board'
+);
+
+-- 18. The appeal is still pending and falls inside the flag window.
+select ok(
+  (select r.status = 'pending'
+          and r.created_at >= (select max(l.decided_at) from private.segment_effort_state_log l
+                                where l.effort_id = 'ae9cae9c-0000-0000-0000-0000000000e4'
+                                  and l.new_state = 'ok')
+     from reports r
+    where r.target_id = 'ae9cae9c-0000-0000-0000-0000000000e4' and r.reason = 'appeal'),
+  'the appeal on E4 is pending and filed at or after the restore'
+);
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae901","role":"authenticated"}';
+
+-- 19.
+select lives_ok(
+  $$ select flag_segment_effort('ae9cae9c-0000-0000-0000-0000000000e4', 'Faster than the course record.') $$,
+  'flag_segment_effort: a first runner flags the restored E4'
+);
+
+reset role;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae902","role":"authenticated"}';
+
+-- 20.
+select lives_ok(
+  $$ select flag_segment_effort('ae9cae9c-0000-0000-0000-0000000000e4', 'Looks like a ride.') $$,
+  'flag_segment_effort: a second runner flags the restored E4'
+);
+
+reset role;
+
+-- 21.
+select is(
+  (select state from global_segment_efforts where id = 'ae9cae9c-0000-0000-0000-0000000000e4'),
+  'ok',
+  'the owner''s appeal plus two flags does not reach the threshold: E4 stays ok'
+);
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae903","role":"authenticated"}';
+
+-- 22.
+select lives_ok(
+  $$ select flag_segment_effort('ae9cae9c-0000-0000-0000-0000000000e4', 'Too fast for this hill.') $$,
+  'flag_segment_effort: a third runner flags E4'
+);
+
+reset role;
+
+-- 23.
+select is(
+  (select state from global_segment_efforts where id = 'ae9cae9c-0000-0000-0000-0000000000e4'),
+  'under_review',
+  'the third distinct flag holds E4 for review'
+);
+
+-- 24. The three flags landed beside the appeal, each its own pending report.
+select results_eq(
+  $$ select reason, count(*)::int from reports
+      where target_kind = 'segment_effort'
+        and target_id = 'ae9cae9c-0000-0000-0000-0000000000e4'
+        and status = 'pending'
+      group by reason order by reason $$,
+  $$ values ('appeal'::text, 1), ('questionable_data'::text, 3) $$,
+  'E4 holds one pending appeal and three pending flags'
+);
 
 select * from finish();
 rollback;
