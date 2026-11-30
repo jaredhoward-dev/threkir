@@ -1,5 +1,7 @@
 -- Admin exclude / restore of a catalogue effort (issue #1455 Phase 2,
--- decisions § 2630, migrations 20280108170000 + 20280108170100).
+-- decisions § 2630, migrations 20280108170000 + 20280108170100), and the
+-- restore flag that limits the admin's recompute to that path (decisions
+-- § 2633, migration 20280109220000).
 --
 -- One park with two courses (C1, C2), October 2026, America/New_York. Runner R
 -- has an ok effort on each, so R holds park_courses bronze (one course is
@@ -14,7 +16,7 @@
 
 begin;
 
-select plan(21);
+select plan(26);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -274,6 +276,69 @@ select is(
     where user_id = '00000000-0000-0000-0000-0000000ae002' and kind = 'effort_back_on_board'),
   1,
   'restore enqueues the runner''s effort_back_on_board notice'
+);
+
+-- ── The admin's recompute is limited to the restore path (§ 2633) ──
+
+-- 22. The restore cleared its flag, so nothing later in the transaction
+-- inherits it.
+select is(
+  coalesce(current_setting('threkir.effort_state_restore', true), ''),
+  '',
+  'the restore clears threkir.effort_state_restore when it is done'
+);
+
+-- Take the goal-2 award back by hand, so a recompute for R would award it.
+delete from challenge_badges
+ where user_id = '00000000-0000-0000-0000-0000000ae002'
+   and challenge_id = 'aea4aea4-0000-0000-0000-0000000000b2';
+update challenge_participants set completed_at = null
+ where user_id = '00000000-0000-0000-0000-0000000ae002'
+   and challenge_id = 'aea4aea4-0000-0000-0000-0000000000b2';
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae001","role":"authenticated"}';
+
+-- 23.
+select throws_ok(
+  $$ select recompute_challenge_completion('aea4aea4-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000ae002') $$,
+  '42501', null,
+  'recompute_challenge_completion: an admin calling directly for another user is refused'
+);
+
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae003","role":"authenticated"}';
+select set_config('threkir.effort_state_restore', '00000000-0000-0000-0000-0000000ae002', true);
+
+-- 24. The flag alone is not enough: the caller must also be an admin.
+select throws_ok(
+  $$ select recompute_challenge_completion('aea4aea4-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000ae002') $$,
+  '42501', null,
+  'recompute_challenge_completion: a non-admin is refused even with the restore flag set'
+);
+
+reset role;
+select set_config('threkir.effort_state_restore', '', true);
+
+-- 25. Neither refused call awarded anything.
+select is(
+  (select count(*)::int from challenge_badges
+    where user_id = '00000000-0000-0000-0000-0000000ae002'
+      and challenge_id = 'aea4aea4-0000-0000-0000-0000000000b2'),
+  0,
+  'the refused recompute calls award no goal-2 badge'
+);
+
+-- 26. Positive control: the same recompute on the server path awards it, so
+-- the count above is a refusal and not a fixture that could not award.
+-- `reset role` leaves the claims in place; clear them so auth.uid() is null.
+set local "request.jwt.claims" = '{}';
+select recompute_challenge_completion('aea4aea4-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000ae002');
+select is(
+  (select count(*)::int from challenge_badges
+    where user_id = '00000000-0000-0000-0000-0000000ae002'
+      and challenge_id = 'aea4aea4-0000-0000-0000-0000000000b2'),
+  1,
+  'the server-path recompute awards the goal-2 badge the refused calls did not'
 );
 
 select * from finish();

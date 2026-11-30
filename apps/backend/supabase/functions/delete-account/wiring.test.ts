@@ -478,6 +478,13 @@ Deno.test('the rate-limit slot is spent with a ticket, fail-closed, and refunded
 	const spendCall = SRC.slice(spend, SRC.indexOf(');', spend));
 	assert(/failClosed:\s*true/.test(spendCall), 'the spend must stay fail-closed');
 	assert(/\b3,\s*3600\b/.test(spendCall), 'the budget stays 3 per hour');
+	// failClosed only shapes what the spend returns; the handler must return
+	// that deny Response, in the very next statement, or nothing is throttled.
+	const afterSpend = SRC.slice(SRC.indexOf(');', spend) + 2).trimStart();
+	assert(
+		afterSpend.startsWith('if (denied) return denied;'),
+		'the spend\'s deny result must be returned right after the spend',
+	);
 
 	const erase = SRC.indexOf('res = await eraseAccount(');
 	assert(erase !== -1 && spend < erase, 'the spend must precede the erasure');
