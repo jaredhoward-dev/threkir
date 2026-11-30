@@ -451,20 +451,24 @@ Appeal line).
   restore, flagging and appeal are later #1455 lines. pgTAP:
   `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
 - **A scored track rewritten by its owner goes under review** (issue #1455
-  Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`).
+  Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`,
+  `20280108200000`).
   Each scoring pass keeps the Storage version and eTag (the MD5 storage-api
-  stamps) of the bytes it scored in `private.run_track_scored_hash`. When a
-  write made with the owner's JWT puts different bytes at a scored run's
-  track path, every `ok` effort of that run with a board place goes to
-  `under_review`, with a reason naming the track change; the state log
-  records it with a null (system) decider. The run is marked rewritten after
+  stamps) of the bytes it scored in `private.run_track_scored_hash`. When an
+  owner's write (their JWT, or a signed upload URL they created) puts
+  different bytes at a scored run's track path, every `ok` effort of that
+  run with a board place is held through `private.set_segment_effort_state`
+  as `under_review`, with a reason naming the track change: the state log
+  records a null (system) decider, the badges it alone earned are revoked
+  and the runner gets one `effort_off_board` notice. The run is marked rewritten after
   scoring, and any effort a later pass newly matches on it is inserted
   `under_review` too. The re-score still runs and keeps the state while
   taking the new time, so the reviewer sees what the new bytes give. Not
   reviewed: the first upload, a re-upload of the same bytes (mobile sync),
   and service-role rewrites (the worker's HR erase, Strava re-sync). There is
   no owner trim or privacy-zone path that rewrites the stored track; privacy
-  zones are clipped on read. pgTAP: `track_rewrite_review_test.sql`.
+  zones are clipped on read. pgTAP: `track_rewrite_review_test.sql`,
+  `track_rewrite_review_owner_test.sql`.
 - **Admin exclude / restore** (decisions § 2630). An admin opens a time on
   `/admin/reports` (the effort-id lookup, or `?effort=<id>`), sees its state,
   reason and decision history, and excludes it, holds it for review or
