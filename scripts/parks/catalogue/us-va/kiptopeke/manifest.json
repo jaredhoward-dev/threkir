@@ -1,0 +1,323 @@
+{
+  "park": {
+    "slug": "kiptopeke",
+    "name": "Kiptopeke State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/kiptopeke",
+    "osm_boundary": "way/424677235"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "kiptopeke-5k",
+      "name": "Kiptopeke State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4934,
+      "lead_in_m": 144,
+      "start_line_from_lead_in_start_m": 111,
+      "start_finish": {
+        "lat": 37.167324,
+        "lng": -75.979459
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/424677253,way/424677255,way/424677272,way/424854028,way/424854029,way/1450989927,way/1450989941",
+      "source_checked_at": "2026-11-30",
+      "geojson": "kiptopeke-5k.geojson",
+      "elevation_m": 3,
+      "checkpoints": [
+        {
+          "lat": 37.162259,
+          "lng": -75.980276
+        },
+        {
+          "lat": 37.1582,
+          "lng": -75.973064
+        },
+        {
+          "lat": 37.16251,
+          "lng": -75.971786
+        }
+      ],
+      "waypoint_count": 174,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the cabins and lodges area off Kiptopeke Drive and walk onto the Wren Trail toward the Baywoods Trail; the start line is on the Wren Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Wren Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Baywoods Trail",
+            "at_m": 33
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1060
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2265
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Songbird Trail",
+            "at_m": 2465
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4099
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Raptor Trail",
+            "at_m": 4141
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Baywoods Trail",
+            "at_m": 4595
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Wren Trail",
+            "at_m": 4967
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "kiptopeke-10k",
+      "name": "Kiptopeke State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4934,
+      "lead_in_m": 144,
+      "start_line_from_lead_in_start_m": 78.1,
+      "start_finish": {
+        "lat": 37.167361,
+        "lng": -75.979091
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/424677253,way/424677255,way/424677272,way/424854028,way/424854029,way/1450989927,way/1450989941",
+      "source_checked_at": "2026-11-30",
+      "geojson": "kiptopeke-10k.geojson",
+      "elevation_m": 6,
+      "checkpoints": [
+        {
+          "lat": 37.161224,
+          "lng": -75.979389
+        },
+        {
+          "lat": 37.155769,
+          "lng": -75.971904
+        },
+        {
+          "lat": 37.163726,
+          "lng": -75.975238
+        },
+        {
+          "lat": 37.166051,
+          "lng": -75.982436
+        },
+        {
+          "lat": 37.156525,
+          "lng": -75.97531
+        },
+        {
+          "lat": 37.161324,
+          "lng": -75.971716
+        }
+      ],
+      "waypoint_count": 347,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the cabins and lodges area off Kiptopeke Drive and walk onto the Wren Trail toward the Baywoods Trail; the start line is on the Wren Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Wren Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Baywoods Trail",
+            "at_m": 66
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1093
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2298
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Songbird Trail",
+            "at_m": 2497
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4132
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Raptor Trail",
+            "at_m": 4174
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Baywoods Trail",
+            "at_m": 4628
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Wren Trail",
+            "at_m": 9934
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
