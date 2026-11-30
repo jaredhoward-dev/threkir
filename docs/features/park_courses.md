@@ -504,6 +504,17 @@ Appeal line).
   panel (`?effort=<id>`), and the report detail opens it, where an admin
   restores or excludes the time and resolves the flags. pgTAP:
   `segment_effort_flags_test.sql`.
+- **A decision outlives the run, not the account** (decisions § 2636,
+  migration `20280110100000`). Deleting a run used to cascade away an
+  excluded or held effort and its state log, so the same activity uploaded or
+  imported again scored `ok`. Now deleting a non-ok effort writes a row to
+  `private.segment_effort_decision_tombstones` (runner, segment, start, time,
+  state, reason, when decided), and a new effort for the same runner and
+  segment starting within 60 s and timed within 2 s of one takes that state
+  back as a system decision, with a reason naming the earlier decision's date
+  and repeating its reason; the tombstone is then used up. Tombstones go with
+  the account and the segment, and are never written during either deletion.
+  pgTAP: `segment_effort_decision_tombstones_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
