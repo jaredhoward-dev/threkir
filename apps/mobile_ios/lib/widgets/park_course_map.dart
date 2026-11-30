@@ -1091,20 +1091,17 @@ class ParkMapPin {
 /// Every park on one map: a chip per park with its name and a "{n} courses"
 /// tag over a dot on the spot, which opens the park (decisions § 2662).
 /// Frames the pins until the reader moves the map, and reports every settled
-/// view so the page can count the parks in it. [selectedId] is the park whose
-/// page is open: its chip inverts.
+/// view so the page can count the parks in it.
 class ParksMap extends StatefulWidget {
   final List<ParkMapPin> pins;
   final ValueChanged<String> onOpen;
   final ValueChanged<ParkMapBounds>? onView;
-  final String? selectedId;
 
   const ParksMap({
     super.key,
     required this.pins,
     required this.onOpen,
     this.onView,
-    this.selectedId,
   });
 
   @override
@@ -1227,7 +1224,6 @@ class ParksMapState extends State<ParksMap> {
           basemapTileLayer(urlTemplate: currentTileUrl(context)),
           _ParkPinsLayer(
             pins: widget.pins,
-            selectedId: widget.selectedId,
             onOpen: widget.onOpen,
             onOpenGroup: _openGroup,
           ),
@@ -1254,6 +1250,33 @@ const double _kParkDotSize = 10;
 /// stem and dot stay on the true point.
 const double kParkChipEdgeInset = 8;
 
+/// The edge clamp never slides a chip so far that its stem leaves the chip's
+/// flat underside: at most half the chip less this inset (16 dp into a 24 dp
+/// radius), the web's rule (decisions § 2662).
+const double kParkChipStemInset = 16;
+
+/// The air left between two chips the grouping keeps apart, as on the web
+/// (its 176 px box is the 168 px chip plus this).
+const double _kParkChipGap = 8;
+
+/// How far the chip of a marker at [pointX] slides sideways, its dot left on
+/// the point (decisions § 2662, the Dart twin of web's `chipEdgeShift`):
+/// centred when it fits, else pushed to [kParkChipEdgeInset] from the nearer
+/// edge, and centred in the map when wider than the room between the
+/// margins; never more than half the chip less [kParkChipStemInset], so a
+/// park whose point is off screen keeps its chip off screen too.
+@visibleForTesting
+double parkChipShift(double pointX, double chipWidth, double viewWidth) {
+  final left = pointX - chipWidth / 2;
+  const lo = kParkChipEdgeInset;
+  final hi = viewWidth - kParkChipEdgeInset - chipWidth;
+  final target = hi < lo
+      ? (viewWidth - chipWidth) / 2
+      : math.min(hi, math.max(lo, left));
+  final limit = math.max(0.0, chipWidth / 2 - kParkChipStemInset);
+  return math.min(limit, math.max(-limit, target - left));
+}
+
 /// The parks' markers at the map's current zoom: a chip per park where it has
 /// room, and where chips would overlap, one "N parks" chip for the crowd that
 /// zooms in on it ([groupOverlapping], issue #1482, decisions § 2614). Parks
@@ -1261,13 +1284,11 @@ const double kParkChipEdgeInset = 8;
 /// with the camera.
 class _ParkPinsLayer extends StatelessWidget {
   final List<ParkMapPin> pins;
-  final String? selectedId;
   final ValueChanged<String> onOpen;
   final ValueChanged<List<ParkMapPin>> onOpenGroup;
 
   const _ParkPinsLayer({
     required this.pins,
-    required this.selectedId,
     required this.onOpen,
     required this.onOpenGroup,
   });
@@ -1289,9 +1310,11 @@ class _ParkPinsLayer extends StatelessWidget {
     final chipHeight =
         math.max(_kParkChipHeight, scaler.scale(_kParkChipHeight));
     final markerHeight = chipHeight + _kParkStemHeight + _kParkDotSize;
-    // The marker box is wide enough for its chip to slide a whole half-chip
-    // either way, which is as far as the edge clamp ever moves it on screen.
-    final markerWidth = 2 * (chipMax + kParkChipEdgeInset);
+    // The marker box holds its chip slid as far as the clamp ever slides it
+    // (half the chip less the stem inset either way) and no further, so the
+    // map culls a marker once its chip would be wholly off screen.
+    final markerWidth =
+        math.max(chipMax, 2 * (chipMax - kParkChipStemInset));
     final ordered = [...pins]..sort((a, b) {
         final byCount = b.courseCount.compareTo(a.courseCount);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
@@ -1300,15 +1323,14 @@ class _ParkPinsLayer extends StatelessWidget {
         ? [
             for (var i = 0; i < ordered.length; i++) [i],
           ]
-        : groupOverlapping(
+        : _groupClamped(
             [
               for (final p in ordered)
-                if (camera.projectAtZoom(LatLng(p.point.lat, p.point.lng))
-                    case final o)
-                  (x: o.dx, y: o.dy),
+                camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng)),
             ],
-            width: chipMax,
-            height: markerHeight,
+            chipWidth: chipMax,
+            viewWidth: viewWidth,
+            height: markerHeight + 2,
           );
     Marker marker(LatLng point, Widget chip, Color dot) => Marker(
           point: point,
@@ -1334,16 +1356,14 @@ class _ParkPinsLayer extends StatelessWidget {
           if (g.length == 1)
             () {
               final pin = ordered[g.first];
-              final selected = pin.id == selectedId;
               return marker(
                 LatLng(pin.point.lat, pin.point.lng),
                 _ParkPinChip(
                   key: ValueKey('parks-map-pin-${pin.id}'),
                   pin: pin,
-                  selected: selected,
                   onTap: () => onOpen(pin.id),
                 ),
-                selected ? theme.colorScheme.onSurface : semantic.success,
+                semantic.success,
               );
             }()
           else
@@ -1365,6 +1385,44 @@ class _ParkPinsLayer extends StatelessWidget {
             }(),
       ],
     );
+  }
+}
+
+/// Groups markers on where their chips are drawn, not where their points
+/// are, so the grouping and the edge clamp agree (decisions § 2662): each
+/// marker's chip is taken at the widest a chip may be ([chipWidth]) and
+/// slid by [parkChipShift], and two chips closer than that width plus the
+/// gap on both axes ([height]) share a group. A group's chip sits on its
+/// members' mean point, so a crowd that now overlaps another marker is merged
+/// again until no two chips overlap ([groupOverlapping] per pass; the widest
+/// chip's slid box holds any narrower chip's).
+List<List<int>> _groupClamped(
+  List<Offset> points, {
+  required double chipWidth,
+  required double viewWidth,
+  required double height,
+}) {
+  var groups = [
+    for (var i = 0; i < points.length; i++) [i],
+  ];
+  while (true) {
+    final anchors = [
+      for (final g in groups)
+        () {
+          final x = g.fold<double>(0, (s, i) => s + points[i].dx) / g.length;
+          final y = g.fold<double>(0, (s, i) => s + points[i].dy) / g.length;
+          return (x: x + parkChipShift(x, chipWidth, viewWidth), y: y);
+        }(),
+    ];
+    final merged = groupOverlapping(
+      anchors,
+      width: chipWidth + _kParkChipGap,
+      height: height,
+    );
+    if (merged.length == groups.length) return groups;
+    groups = [
+      for (final m in merged) [for (final k in m) ...groups[k]],
+    ];
   }
 }
 
@@ -1422,8 +1480,8 @@ class _ParkMarker extends StatelessWidget {
 }
 
 /// Lays its chip out at its own width and centres it over the marker's point,
-/// then slides it sideways only as far as keeps it [kParkChipEdgeInset] inside
-/// a map [viewWidth] wide (issue #1508: chips ran off the screen).
+/// then slides it by [parkChipShift] to stay [kParkChipEdgeInset] inside a map
+/// [viewWidth] wide (issue #1508: chips ran off the screen).
 class _EdgeClamp extends SingleChildRenderObjectWidget {
   final double pointX;
   final double viewWidth;
@@ -1474,11 +1532,7 @@ class _RenderEdgeClamp extends RenderShiftedBox {
     size = constraints.constrain(Size(constraints.maxWidth, c.size.height));
     final w = c.size.width;
     final centred = (size.width - w) / 2;
-    // Where the centred chip's left edge lands on the map, and where it may.
-    final screenLeft = _pointX - w / 2;
-    const lo = kParkChipEdgeInset;
-    final hi = math.max(lo, _viewWidth - kParkChipEdgeInset - w);
-    final shift = math.min(math.max(screenLeft, lo), hi) - screenLeft;
+    final shift = parkChipShift(_pointX, w, _viewWidth);
     final dx =
         math.min(math.max(centred + shift, 0.0), math.max(0.0, size.width - w));
     (c.parentData! as BoxParentData).offset = Offset(dx, 0);
@@ -1494,7 +1548,6 @@ class _MarkerChip extends StatefulWidget {
   final Color edge;
   final EdgeInsetsGeometry padding;
   final String label;
-  final bool? selected;
   final VoidCallback onTap;
   final Widget child;
 
@@ -1505,7 +1558,6 @@ class _MarkerChip extends StatefulWidget {
     required this.label,
     required this.onTap,
     required this.child,
-    this.selected,
   });
 
   @override
@@ -1522,7 +1574,6 @@ class _MarkerChipState extends State<_MarkerChip> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
-      selected: widget.selected,
       label: widget.label,
       onTap: widget.onTap,
       excludeSemantics: true,
@@ -1644,17 +1695,17 @@ class _ParkGroupChip extends StatelessWidget {
 }
 
 /// A park: its name on one line, cut with an ellipsis before the chip grows
-/// past [kParkChipMaxWidth], and a "{n} courses" tag; opens the park. While
-/// [selected] (its page is open) the chip inverts to the text colour.
+/// past [kParkChipMaxWidth], and a "{n} courses" tag; opens the park. There
+/// is no selected look: a park opens as a full page over the map, so an
+/// inverted chip would only flash through the route's transition
+/// (decisions § 2662).
 class _ParkPinChip extends StatelessWidget {
   final ParkMapPin pin;
-  final bool selected;
   final VoidCallback onTap;
 
   const _ParkPinChip({
     super.key,
     required this.pin,
-    required this.selected,
     required this.onTap,
   });
 
@@ -1665,16 +1716,12 @@ class _ParkPinChip extends StatelessWidget {
     final scheme = theme.colorScheme;
     final semantic = AppSemanticColors.of(context);
     final base = theme.textTheme.labelLarge;
-    final ink = selected ? scheme.surface : scheme.onSurface;
     final courses = l10n.parksCourseCount(pin.courseCount);
     return _MarkerChip(
-      fill: selected ? scheme.onSurface : scheme.surface,
-      edge: selected
-          ? scheme.onSurface
-          : scheme.onSurface.withValues(alpha: 0.10),
+      fill: scheme.surface,
+      edge: scheme.onSurface.withValues(alpha: 0.10),
       padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
       label: l10n.parksMapMarkerLabel(pin.name, courses),
-      selected: selected,
       onTap: onTap,
       // The name gives way first, the tag only once the name is gone, so
       // neither ever overflows the chip.
@@ -1694,7 +1741,7 @@ class _ParkPinChip extends StatelessWidget {
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.14,
-                    color: ink,
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
@@ -1708,13 +1755,11 @@ class _ParkPinChip extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: ShapeDecoration(
                   // The soft success tint: success over the surface, as web's
-                  // --color-success-light; inverted, a translucent light pill.
-                  color: selected
-                      ? scheme.surface.withValues(alpha: 0.16)
-                      : Color.alphaBlend(
-                          semantic.success.withValues(alpha: 0.12),
-                          scheme.surface,
-                        ),
+                  // --color-success-light.
+                  color: Color.alphaBlend(
+                    semantic.success.withValues(alpha: 0.12),
+                    scheme.surface,
+                  ),
                   shape: const StadiumBorder(),
                 ),
                 child: Text(
@@ -1725,7 +1770,7 @@ class _ParkPinChip extends StatelessWidget {
                   style: base?.copyWith(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: selected ? scheme.surface : semantic.success,
+                    color: semantic.success,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),

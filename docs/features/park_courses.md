@@ -1248,16 +1248,22 @@ at 1.0x text and grows with the text size only up to the map's width less
 8 dp each side, so at 2x the name gives way first and the chip never leaves
 the screen; the tag shrinks only once the name is gone. A crowd is one chip
 with the count in a primary disc, "parks" (`parksMapGroupNoun`) and a
-zoom-in glyph; #1482's merging (`groupOverlapping`, now on the chip's own
-box) and tap-to-zoom are unchanged. Each chip is slid sideways just enough
+zoom-in glyph; #1482's tap-to-zoom is unchanged. Each chip slides sideways
 to stay 8 dp inside the map's edges while its stem and dot stay on the
-point (`_EdgeClamp`). The park whose page is open inverts (text-colour
-fill, surface ink, a translucent tag, a text-colour dot) and is exposed as
-selected; a pressed chip scales to 0.97 and a keyboard-focused one wears a
-2 dp surface gap and 2 dp primary ring. The List button is the one dark
+point, never more than half the chip less 16 dp (`parkChipShift`, the twin
+of web's `chipEdgeShift`), so a park off screen keeps its chip off screen;
+the marker box is only as wide as that slide, so the map culls a marker
+whose chip could not reach the screen. Grouping runs on where the chips are
+drawn (each slid as the widest chip would be), in a box the widest chip plus
+8 dp wide, and repeats until no two chips overlap, so the clamp can never
+push two separate chips together. There is no selected look: a park opens
+as a full page, so an inverted chip would only flash through the
+transition. A pressed chip scales to 0.97 and a keyboard-focused one wears
+a 2 dp surface gap and 2 dp primary ring. The List button is the one dark
 pill (text-colour fill, surface ink, 48 dp). `park_course_map_test.dart`
-pins the ellipsis at 168 dp, "1 course", the group chip, the selected
-state, no overflow at 1.0x and 2.0x on a 360 dp screen and the edge clamp.
+pins the ellipsis at 168 dp, "1 course", the group chip, no overflow at
+1.0x and 2.0x on a 360 dp screen, the clamp and its cap, the off-screen
+cull, grouping on clamped chips, and a 2x crowd beside an edge-clamped chip.
 
 ## Route guide
 
