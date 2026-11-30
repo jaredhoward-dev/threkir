@@ -753,9 +753,13 @@ select ok(
 -- job role's session default before the command string runs, so the SET in
 -- the cron command never applies there (decisions § 2658). The suite runs
 -- as postgres, which reads this superuser-only setting through pg_monitor's
--- pg_read_all_settings.
+-- pg_read_all_settings. missing_ok keeps a stack without pg_cron preloaded
+-- to this one failure (null is not 'off') rather than aborting the file. It
+-- checks the CLI's Docker image that CI runs, which matches hosted Supabase;
+-- the CLI's native (non-Docker) stack turns background workers on, so this
+-- test fails there on purpose.
 select is(
-  current_setting('cron.use_background_workers'),
+  current_setting('cron.use_background_workers', true),
   'off',
   'pg_cron runs jobs over libpq, so the sweep''s set statement_timeout = ''50s'' bounds the drain call'
 );
