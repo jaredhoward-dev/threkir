@@ -6148,7 +6148,6 @@
   "parksListButton": "{n, plural, one {Liste · {n} Park} other {Liste · {n} Parks}}",
   "parksHowItWorks": "So funktionieren Parkstrecken",
   "parksMapLabel": "Karte der Parkstrecken",
-  "parksMapGroup": "{n, plural, one {{n} Park} other {{n} Parks}}",
   "parksMapGroupNoun": "{n, plural, one {Park} other {Parks}}",
   "parksMapGroupLabel": "{n, plural, one {{n} Park hier. Zum Anzeigen hineinzoomen} other {{n} Parks hier. Zum Anzeigen hineinzoomen}}",
   "parksMapMarkerLabel": "{park}, {count}",

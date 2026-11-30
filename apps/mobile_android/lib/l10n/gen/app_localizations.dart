@@ -35985,12 +35985,6 @@ abstract class AppLocalizations {
   /// **'Map of park courses'**
   String get parksMapLabel;
 
-  /// Parks map (decisions § 2612): the pill standing for several parks whose own pills would overlap at this zoom; tapping it zooms in on them. n is how many parks. Web key parks.mapGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park} other {{n} parks}}'**
-  String parksMapGroup(int n);
-
   /// Parks map (issue #1508, decisions § 2662): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
   ///
   /// In en, this message translates to:

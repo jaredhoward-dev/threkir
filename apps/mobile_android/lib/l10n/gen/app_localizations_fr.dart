@@ -23185,17 +23185,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksMapLabel => 'Carte des parcours des parcs';
 
   @override
-  String parksMapGroup(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs',
-      one: '$n parc',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupNoun(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,

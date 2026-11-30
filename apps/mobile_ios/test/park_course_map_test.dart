@@ -218,7 +218,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpParks(tester, [pin('a', longName, 12, -78.4)]);
       expect(tester.getSize(chip('a')).width, lessThanOrEqualTo(168));
-      expect(tester.getSize(chip('a')).height, 44);
+      expect(tester.getSize(chip('a')).height, 48);
       final name = tester.renderObject<RenderParagraph>(find.descendant(
         of: find.byKey(const ValueKey('parks-map-pin-name-a')),
         matching: find.byType(RichText),
@@ -301,7 +301,7 @@ void main() {
           final r = tester.getRect(find.byWidget(e.widget));
           expect(r.left, greaterThanOrEqualTo(0), reason: '$r');
           expect(r.right, lessThanOrEqualTo(360), reason: '$r');
-          expect(r.height, greaterThanOrEqualTo(44), reason: '$r');
+          expect(r.height, greaterThanOrEqualTo(48), reason: '$r');
         }
         await _unmount(tester);
       });

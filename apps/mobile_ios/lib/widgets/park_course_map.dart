@@ -1242,11 +1242,11 @@ class ParksMapState extends State<ParksMap> {
 const double _kParkPinsUngroupZoom = 14;
 
 /// The parks map's markers (issue #1508, decisions § 2662, design B "one chip
-/// family"): a 44 dp pill chip over an 8 dp stem and a 10 dp dot on the exact
+/// family"): a 48 dp pill chip over an 8 dp stem and a 10 dp dot on the exact
 /// spot. A park's chip is at most this wide at 1.0x text, its name cut with an
 /// ellipsis first; the width grows with the text size up to the map's width.
 const double kParkChipMaxWidth = 168;
-const double _kParkChipHeight = 44;
+const double _kParkChipHeight = 48;
 const double _kParkStemHeight = 8;
 const double _kParkDotSize = 10;
 
@@ -1485,7 +1485,7 @@ class _RenderEdgeClamp extends RenderShiftedBox {
   }
 }
 
-/// The chip both marker kinds share: a 44 dp pill on the surface with a
+/// The chip both marker kinds share: a 48 dp pill on the surface with a
 /// hairline edge and a soft two-layer shadow, which shrinks to 0.97 while
 /// pressed and wears a focus ring (2 dp surface gap, 2 dp primary) when a
 /// keyboard reaches it.

@@ -29505,15 +29505,6 @@
   "@parksMapLabel": {
     "description": "Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel."
   },
-  "parksMapGroup": "{n, plural, one {{n} park} other {{n} parks}}",
-  "@parksMapGroup": {
-    "description": "Parks map (decisions § 2612): the pill standing for several parks whose own pills would overlap at this zoom; tapping it zooms in on them. n is how many parks. Web key parks.mapGroup.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "parksMapGroupNoun": "{n, plural, one {park} other {parks}}",
   "@parksMapGroupNoun": {
     "description": "Parks map (issue #1508, decisions § 2662): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.",
