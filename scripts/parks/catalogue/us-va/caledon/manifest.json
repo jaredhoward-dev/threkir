@@ -1,0 +1,859 @@
+{
+  "park": {
+    "slug": "caledon",
+    "name": "Caledon State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/caledon",
+    "osm_boundary": "relation/6259381"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "caledon-5k",
+      "name": "Caledon State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4621.2,
+      "lead_in_m": 428.6,
+      "start_line_from_lead_in_start_m": 239.2,
+      "start_finish": {
+        "lat": 38.334335,
+        "lng": -77.142484
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            4214688736,
+            10309643701
+          ],
+          "gap_m": 5.1
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/345594892,way/345594901,way/421713174,way/1127611828,way/1127611830,way/1127611831,way/1127611832,way/1127611835,way/1127611836,way/1127611837,way/1127611838",
+      "source_checked_at": "2026-11-30",
+      "geojson": "caledon-5k.geojson",
+      "elevation_m": 132,
+      "checkpoints": [
+        {
+          "lat": 38.337198,
+          "lng": -77.149232
+        },
+        {
+          "lat": 38.333803,
+          "lng": -77.158979
+        },
+        {
+          "lat": 38.333811,
+          "lng": -77.152595
+        }
+      ],
+      "start_gate": {
+        "lat": 38.334335,
+        "lng": -77.142484,
+        "bearing_deg": 152.6,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.334335,
+        "lng": -77.142484,
+        "bearing_deg": 332.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 235,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the visitor center lot on Caledon Road and walk onto the Smoot Trail behind the visitor center; the start line is on it, near where the trail to Fern Hollow leaves it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Smoot Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 13
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 89
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 89
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Poplar Grove",
+            "at_m": 1010
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Laurel Glen",
+            "at_m": 1506
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 150,
+            "at_m": 1506
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Benchmark",
+            "at_m": 2041
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Belmont Trail",
+            "at_m": 2314
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 260,
+            "at_m": 2457
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 390,
+            "at_m": 2832
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Benchmark",
+            "at_m": 2990
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 110,
+            "at_m": 3359
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 370,
+            "at_m": 3633
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Laurel Glen",
+            "at_m": 3663
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Poplar Grove",
+            "at_m": 4110
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 4426
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 4911
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4916
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Smoot Trail",
+            "at_m": 4987
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "caledon-10k",
+      "name": "Caledon State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4621.2,
+      "lead_in_m": 428.6,
+      "start_line_from_lead_in_start_m": 49.8,
+      "start_finish": {
+        "lat": 38.335741,
+        "lng": -77.142547
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            4214688736,
+            10309643701
+          ],
+          "gap_m": 5.1
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/345594892,way/345594901,way/421713174,way/1127611828,way/1127611830,way/1127611831,way/1127611832,way/1127611835,way/1127611836,way/1127611837,way/1127611838",
+      "source_checked_at": "2026-11-30",
+      "geojson": "caledon-10k.geojson",
+      "elevation_m": 265,
+      "checkpoints": [
+        {
+          "lat": 38.337113,
+          "lng": -77.149171
+        },
+        {
+          "lat": 38.332544,
+          "lng": -77.1583
+        },
+        {
+          "lat": 38.333446,
+          "lng": -77.150138
+        },
+        {
+          "lat": 38.335972,
+          "lng": -77.146902
+        },
+        {
+          "lat": 38.334608,
+          "lng": -77.158167
+        },
+        {
+          "lat": 38.333874,
+          "lng": -77.1525
+        }
+      ],
+      "start_gate": {
+        "lat": 38.335741,
+        "lng": -77.142547,
+        "bearing_deg": 266,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.335741,
+        "lng": -77.142547,
+        "bearing_deg": 86,
+        "half_width_m": 15
+      },
+      "waypoint_count": 476,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the visitor center lot on Caledon Road and walk onto the Smoot Trail behind the visitor center; the start line is on it, near where the trail to Fern Hollow leaves it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Smoot Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 203
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 279
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 279
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Poplar Grove",
+            "at_m": 1199
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Laurel Glen",
+            "at_m": 1696
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 150,
+            "at_m": 1696
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Benchmark",
+            "at_m": 2230
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Belmont Trail",
+            "at_m": 2503
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 260,
+            "at_m": 2647
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 390,
+            "at_m": 3021
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Benchmark",
+            "at_m": 3180
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 110,
+            "at_m": 3548
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 370,
+            "at_m": 3822
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Laurel Glen",
+            "at_m": 3852
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Poplar Grove",
+            "at_m": 4299
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 4616
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 9721
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 9727
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Smoot Trail",
+            "at_m": 9797
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "caledon-half",
+      "name": "Caledon State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6784.4,
+      "lead_in_m": 428.6,
+      "start_line_from_lead_in_start_m": 56.4,
+      "start_finish": {
+        "lat": 38.335732,
+        "lng": -77.142612
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            4214688736,
+            10309643701
+          ],
+          "gap_m": 5.1
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/345594892,way/345594901,way/421713174,way/1127611828,way/1127611830,way/1127611831,way/1127611832,way/1127611835,way/1127611836,way/1127611837,way/1127611838,way/1127611840",
+      "source_checked_at": "2026-11-30",
+      "geojson": "caledon-half.geojson",
+      "elevation_m": 673,
+      "checkpoints": [
+        {
+          "lat": 38.336446,
+          "lng": -77.14894
+        },
+        {
+          "lat": 38.329879,
+          "lng": -77.161736
+        },
+        {
+          "lat": 38.332945,
+          "lng": -77.150675
+        },
+        {
+          "lat": 38.337187,
+          "lng": -77.146344
+        },
+        {
+          "lat": 38.331618,
+          "lng": -77.158039
+        },
+        {
+          "lat": 38.332116,
+          "lng": -77.153139
+        },
+        {
+          "lat": 38.334331,
+          "lng": -77.144164
+        },
+        {
+          "lat": 38.3346,
+          "lng": -77.158285
+        },
+        {
+          "lat": 38.330269,
+          "lng": -77.156431
+        }
+      ],
+      "start_gate": {
+        "lat": 38.335732,
+        "lng": -77.142612,
+        "bearing_deg": 228.1,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.335732,
+        "lng": -77.142612,
+        "bearing_deg": 48.1,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1018,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the visitor center lot on Caledon Road and walk onto the Smoot Trail behind the visitor center; the start line is on it, near where the trail to Fern Hollow leaves it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Smoot Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 196
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 272
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 272
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 150,
+            "at_m": 372
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 472
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 478
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Smoot Trail",
+            "at_m": 548
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 270,
+            "at_m": 735
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 980
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 1056
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 1056
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Poplar Grove",
+            "at_m": 1977
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Laurel Glen",
+            "at_m": 2473
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 150,
+            "at_m": 2473
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Benchmark",
+            "at_m": 3008
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Belmont Trail",
+            "at_m": 3281
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 260,
+            "at_m": 3424
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cedar Ridge",
+            "at_m": 3753
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 340,
+            "at_m": 4162
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 150,
+            "at_m": 4683
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 160,
+            "at_m": 5083
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Belmont Trail",
+            "at_m": 5246
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Benchmark",
+            "at_m": 5336
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 230,
+            "at_m": 5336
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 110,
+            "at_m": 5705
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 370,
+            "at_m": 5979
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Laurel Glen",
+            "at_m": 6008
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Poplar Grove",
+            "at_m": 6456
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Fern Hollow",
+            "at_m": 6772
+          },
+          {
+            "kind": "lap",
+            "at_m": 7157,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13941,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boyd's Hole Trail",
+            "at_m": 20826
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 20831
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Smoot Trail",
+            "at_m": 20901
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
