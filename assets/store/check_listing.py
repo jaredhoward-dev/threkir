@@ -115,9 +115,9 @@ def check_locale(locale: str, data: dict) -> list[str]:
             problems.append(f"{where} is {n} {unit}, over the {limit} {unit} limit")
         if text != text.strip() or "  " in text:
             problems.append(f"{where} has stray whitespace")
-        if re.search(OTHER_APPS, text, re.I):
+        if re.search(rf"\b(?:{OTHER_APPS})\b", text, re.I):
             problems.append(f"{where} names another app or company")
-        if re.search(OTHER_PLATFORM[store], text, re.I):
+        if re.search(rf"\b(?:{OTHER_PLATFORM[store]})\b", text, re.I):
             problems.append(f"{where} names another store's platform")
         for pattern, why in CLAIMS:
             if re.search(pattern, text, re.I):

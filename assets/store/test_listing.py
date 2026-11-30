@@ -75,6 +75,13 @@ class ListingTest(unittest.TestCase):
         self.assertIn("play.full_description names another store's platform", problems)
         self.assertIn("play.full_description names another app", problems)
 
+    def test_platform_and_app_names_match_whole_words_only(self):
+        d = en()
+        d["play"]["full_description"] = d["play"]["full_description"] + ["Ejercicios, servicios y anuncios: bipolar no, polaridad no."]
+        problems = "\n".join(cl.check_locale("en", d))
+        self.assertNotIn("names another store's platform", problems)
+        self.assertNotIn("names another app", problems)
+
     def test_claims_the_product_cannot_back_fail(self):
         d = en()
         d["app_store"]["promotional_text"] = "Unlimited coaching for every runner."
