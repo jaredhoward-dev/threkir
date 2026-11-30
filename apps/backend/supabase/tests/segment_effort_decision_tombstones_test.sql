@@ -158,6 +158,7 @@ select lives_ok(
 );
 
 reset role;
+set local "request.jwt.claims" = '';
 
 -- 10.
 select results_eq(
