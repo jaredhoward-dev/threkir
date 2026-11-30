@@ -3,8 +3,13 @@ name: Advance the Play production rollout
 # Walks a staged production rollout of com.threkir.app up the ramp in
 # scripts/play_release.mjs (1%, 2%, 5%, 10%, 20%, 50%, then completed), one
 # step a day, the Android counterpart of the App Store's 7-day phased release
-# (decisions § 2478). release-android.yml starts the rollout at 1%; this only
-# moves one already published. It does nothing while the release is in review
+# (decisions § 2478). The phone's production track and Wear OS's
+# (`wear:production`) each roll out on their own. release-android.yml and
+# release-watch-wear.yml start the rollout at 1%; this only moves one already
+# published. It also sends a Wear build its release job left on the internal
+# track, because Play was busy with the phone's review, to Wear OS production
+# (decisions § 2659): a build that job's production approval already
+# covered. It does nothing while the release is in review
 # or waiting to be published, while other changes are in review, or when the
 # rollout is halted: a halt in Play Console is the brake, and only Play
 # Console lifts it.
@@ -41,7 +46,7 @@ concurrency:
 
 jobs:
   advance:
-    name: Move the staged rollout one step
+    name: Move the staged rollouts one step
     runs-on: ubuntu-latest
     environment: play-rollout
     permissions:
@@ -60,6 +65,20 @@ jobs:
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: node scripts/play_release.mjs advance
+
+      # Each step runs whatever the one before it did, so a phone failure
+      # never holds the watch back; any red step still fails the job.
+      - name: Advance the Wear OS rollout
+        if: ${{ !cancelled() }}
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play_release.mjs advance --form-factor wear
+
+      - name: Send a Wear OS build left on the internal track to production
+        if: ${{ !cancelled() }}
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play_release.mjs promote-pending --form-factor wear
 
   report:
     name: Surface a failed advance
