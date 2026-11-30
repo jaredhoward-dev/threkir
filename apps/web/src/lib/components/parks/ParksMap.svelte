@@ -1,13 +1,15 @@
 <script lang="ts">
-	// Every park on one map (decisions § 2612): a pill per park with its course
-	// count in a green circle and its name, a link to the park. The pills are
-	// real links in the DOM, so a keyboard, a screen reader and a crawler reach
-	// every park the map shows whole. Where pills would overlap at the current
-	// zoom, one "N parks" button stands for the crowd and zooms in on it
-	// (groupOverlapping); parks with more courses are placed first, so they keep
-	// their own pill. The camera frames the parks shown until the
-	// reader moves the map; every settled view reports its bounds so the page
-	// can count the parks in it.
+	// Every park on one map (decisions § 2612): a marker per park, a link to
+	// the park. Each marker is a chip (name and "N courses") over a stem and a
+	// dot on the park's point (design B, decisions § 2662). The markers are
+	// real links in the DOM, so a keyboard, a screen reader and a crawler
+	// reach every park the map shows whole. Where chips would overlap at the
+	// current zoom, one "N parks" marker stands for the crowd and zooms in on
+	// it (groupOverlapping); parks with more courses are placed first, so they
+	// keep their own chip. A chip near the map's edge slides in to stay whole
+	// while its dot stays on the point (chipEdgeShift). The camera frames the
+	// parks shown until the reader moves the map; every settled view reports
+	// its bounds so the page can count the parks in it.
 	import { onDestroy, untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
@@ -17,11 +19,18 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { groupOverlapping, type LatLng, type MapBounds } from '#lib/parks/park_map.ts';
+	import { chipEdgeShift } from '#lib/parks/map_marker_clamp.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
-	/** The screen box one pill may take (its max-width, two lines of name). */
-	const PIN_BOX = { width: 224, height: 60 };
+	/** The screen box one marker may take: the chip's 168 px max-width and
+	 *  the 48 + 8 + 10 px column of chip, stem and dot, with a little air. */
+	const PIN_BOX = { width: 176, height: 68 };
+	/** How close a chip may come to the map's side edges. */
+	const EDGE_MARGIN = 8;
+	/** How near a chip's end its stem may sit: inside the pill's 24 px
+	 *  rounding, where the underside is still within 2 px of flat. */
+	const STEM_INSET = 16;
 	/** From this zoom up every park gets its own pill: a crowd's button zooms
 	 *  to here at most, so it always parts. */
 	const UNGROUP_ZOOM = 14;
@@ -55,31 +64,50 @@
 	let stopResize: (() => void) | null = null;
 	let markers: maplibregl.Marker[] = [];
 
+	function span(className: string, text?: string): HTMLSpanElement {
+		const el = document.createElement('span');
+		el.className = className;
+		if (text !== undefined) el.textContent = text;
+		return el;
+	}
+
+	/** The stem and the dot under a chip; the dot marks the exact point. */
+	function foot(dotClass: string): HTMLSpanElement[] {
+		const stem = span('park-marker-stem');
+		const dot = span(`park-marker-dot ${dotClass}`);
+		stem.setAttribute('aria-hidden', 'true');
+		dot.setAttribute('aria-hidden', 'true');
+		return [stem, dot];
+	}
+
 	function pill(p: ParkPin): HTMLAnchorElement {
 		const a = document.createElement('a');
-		a.className = 'park-pin';
+		a.className = 'park-marker park-pin';
 		a.href = p.href;
 		a.dataset.testid = 'parks-map-pin';
-		a.setAttribute('aria-label', m('parks.markerLabel', { park: p.name, count: m('parks.courseCount', { n: p.count }) }));
-		const count = document.createElement('span');
-		count.className = 'park-pin-count';
-		count.setAttribute('aria-hidden', 'true');
-		count.textContent = String(p.count);
-		const name = document.createElement('span');
-		name.className = 'park-pin-name';
-		name.setAttribute('aria-hidden', 'true');
-		name.textContent = p.name;
-		a.append(count, name);
+		const courses = m('parks.courseCount', { n: p.count });
+		a.setAttribute('aria-label', m('parks.markerLabel', { park: p.name, count: courses }));
+		const chip = span('park-marker-chip park-pin-chip');
+		chip.append(span('park-pin-name', p.name), span('park-pin-count', courses));
+		a.append(chip, ...foot('park-marker-dot-park'));
 		return a;
 	}
 
 	function groupButton(members: ParkPin[]): HTMLButtonElement {
 		const b = document.createElement('button');
 		b.type = 'button';
-		b.className = 'park-group';
+		b.className = 'park-marker park-group';
 		b.dataset.testid = 'parks-map-group';
 		b.setAttribute('aria-label', m('parks.mapGroupLabel', { n: members.length }));
-		b.textContent = m('parks.mapGroup', { n: members.length });
+		const chip = span('park-marker-chip park-group-chip');
+		const glyph = span('material-symbols park-group-zoom', 'zoom_in');
+		glyph.setAttribute('aria-hidden', 'true');
+		chip.append(
+			span('park-group-count', String(members.length)),
+			span('park-group-noun', m('parks.mapGroupNoun', { n: members.length })),
+			glyph,
+		);
+		b.append(chip, ...foot('park-marker-dot-group'));
 		b.addEventListener('click', () => {
 			if (!map) return;
 			readerMoved = true;
@@ -94,6 +122,20 @@
 			);
 		});
 		return b;
+	}
+
+	/** Slides each chip in from the map's side edges (decisions § 2662). */
+	function clampChips() {
+		if (!map) return;
+		const width = map.getContainer().clientWidth;
+		for (const marker of markers) {
+			const chip = marker.getElement().firstElementChild as HTMLElement | null;
+			if (!chip) continue;
+			const x = map.project(marker.getLngLat()).x;
+			const w = chip.offsetWidth;
+			const shift = chipEdgeShift(x, w, width, EDGE_MARGIN, w / 2 - STEM_INSET);
+			chip.style.translate = shift === 0 ? '' : `${shift}px 0`;
+		}
 	}
 
 	function placePins() {
@@ -115,6 +157,7 @@
 			const lat = members.reduce((sum, p) => sum + p.point.lat, 0) / members.length;
 			markers.push(new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(map));
 		}
+		clampChips();
 	}
 
 	function frame(animate: boolean) {
@@ -171,7 +214,9 @@
 		}
 		map.on('resize', () => {
 			if (!readerMoved) frame(false);
+			clampChips();
 		});
+		map.on('move', clampChips);
 		map.on('moveend', report);
 		map.on('zoomend', () => {
 			if (ready) placePins();
@@ -236,77 +281,119 @@
 		margin: 0;
 		max-width: var(--page-measure);
 	}
-	:global(.park-pin) {
+	/* Design B (decisions § 2662, issue #1508): one chip family. A marker is
+	   a column of chip, stem and dot, anchored bottom-centre on its point. */
+	:global(.park-marker) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	:global(.park-marker:focus-visible) {
+		outline: none;
+		z-index: 2;
+	}
+	:global(.park-marker-chip) {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-xs);
-		max-width: 14rem;
-		min-height: var(--tap-target-min);
 		box-sizing: border-box;
-		padding: var(--space-2xs) var(--space-sm) var(--space-2xs) var(--space-2xs);
-		border: 1px solid var(--color-border);
+		height: var(--tap-target-min);
+		border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-md);
-		color: var(--color-text);
-		font-size: 0.85rem;
-		font-weight: 600;
+		font-size: 0.875rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
 		line-height: 1.2;
-		text-decoration: none;
+		white-space: nowrap;
 	}
-	:global(.park-pin:hover) {
+	:global(.park-marker:hover .park-marker-chip) {
 		border-color: var(--color-primary);
 	}
-	:global(.park-pin:focus-visible) {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-		z-index: 2;
+	:global(.park-marker:focus-visible .park-marker-chip) {
+		box-shadow:
+			0 0 0 2px var(--color-surface),
+			0 0 0 4px var(--color-primary);
+	}
+	:global(.park-marker:active .park-marker-chip) {
+		scale: 0.97;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		:global(.park-marker-chip) {
+			transition: scale var(--transition-fast);
+		}
+	}
+	:global(.park-marker-stem) {
+		width: 2px;
+		height: var(--space-sm);
+		background: color-mix(in srgb, var(--color-text) 28%, transparent);
+	}
+	:global(.park-marker-dot) {
+		box-sizing: border-box;
+		width: 10px;
+		height: 10px;
+		border: 2px solid var(--color-surface);
+		border-radius: var(--radius-pill);
+		box-shadow: var(--shadow-sm);
+	}
+	:global(.park-marker-dot-park) {
+		background: var(--color-success-strong);
+	}
+	:global(.park-marker-dot-group) {
+		background: var(--color-primary);
+	}
+	:global(.park-pin-chip) {
+		gap: var(--space-sm);
+		max-width: 10.5rem;
+		padding-inline: 0.875rem 0.375rem;
+	}
+	:global(.park-pin-name) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	:global(.park-pin-count) {
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
 		flex-shrink: 0;
-		min-width: 1.6rem;
-		height: 1.6rem;
-		padding: 0 0.3rem;
-		box-sizing: border-box;
+		height: 1.875rem;
+		padding-inline: 0.625rem;
 		border-radius: var(--radius-pill);
-		/* White on --color-success-strong is 5.13:1, as the success toast. */
-		background: var(--color-success-strong);
-		color: white;
+		background: var(--color-success-light);
+		color: var(--color-success-text);
+		font-size: 0.75rem;
+		font-weight: 800;
+		letter-spacing: 0;
 		font-variant-numeric: tabular-nums;
 	}
-	:global(.park-group) {
+	:global(.park-group-chip) {
+		gap: 0.625rem;
+		padding-inline: 0.375rem var(--space-md);
+	}
+	:global(.park-group-count) {
 		display: inline-flex;
 		align-items: center;
-		min-height: var(--tap-target-min);
+		justify-content: center;
+		flex-shrink: 0;
+		min-width: 2rem;
+		height: 2rem;
+		padding-inline: var(--space-xs);
 		box-sizing: border-box;
-		padding: var(--space-2xs) var(--space-md);
-		border: 1px solid var(--color-border);
 		border-radius: var(--radius-pill);
-		/* The primary tint is 10-14% alpha, so on its own the map's labels
-		   read through it (issue #1485): it is laid over the opaque surface
-		   colour, which keeps the tint and hides what is under the pill. */
-		background:
-			linear-gradient(var(--color-primary-light), var(--color-primary-light)),
-			var(--color-surface);
-		box-shadow: var(--shadow-md);
-		color: var(--color-text);
-		font: inherit;
-		font-size: 0.85rem;
-		font-weight: 700;
-		cursor: pointer;
+		background: var(--color-primary);
+		color: var(--color-on-primary);
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
 	}
-	:global(.park-group:hover) {
-		border-color: var(--color-primary);
-	}
-	:global(.park-group:focus-visible) {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-		z-index: 2;
-	}
-	:global(.park-pin-name) {
-		overflow-wrap: anywhere;
+	:global(.park-group-zoom) {
+		color: var(--color-text-tertiary);
+		font-size: 1rem;
 	}
 </style>

@@ -59,16 +59,28 @@ test('the parks map keeps MapLibre\'s credit (it is never switched off there)', 
 	assert.doesNotMatch(map, /attributionControl:\s*false/);
 });
 
-test('the "N parks" pill is filled opaque: the primary tint laid over the surface colour', () => {
+test('every marker chip is filled opaque with the surface colour', () => {
+	// Design B (decisions § 2662): one chip family, the park chip and the
+	// "N parks" chip alike, so the map's labels never read through either
+	// (issue #1485).
 	const map = read('lib/components/parks/ParksMap.svelte');
-	const body = ruleBody(map, ':global(.park-group) {');
-	assert.match(
-		body,
-		/background:\s*linear-gradient\(var\(--color-primary-light\), var\(--color-primary-light\)\),\s*var\(--color-surface\);/,
-	);
-	// --color-surface is a solid colour in both themes, so the layered fill is opaque.
+	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /background:\s*var\(--color-surface\);/);
+	assert.match(map, /span\('park-marker-chip park-pin-chip'\)/, 'the park chip is a marker chip');
+	assert.match(map, /span\('park-marker-chip park-group-chip'\)/, 'and so is the group chip');
+	// --color-surface is a solid colour in both themes, so the fill is opaque.
 	const css = read('app.css');
 	const surfaces = [...css.matchAll(/--color-surface:\s*([^;]+);/g)].map((x) => x[1].trim());
 	assert.ok(surfaces.length >= 2, 'light and dark surface tokens found');
 	for (const v of surfaces) assert.match(v, /^#[0-9A-Fa-f]{6}$/, `--color-surface ${v} is opaque`);
+});
+
+test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis', () => {
+	// Issue #1508: "First Landing State Park" wrapped to two lines and ran off the screen.
+	const map = read('lib/components/parks/ParksMap.svelte');
+	assert.match(ruleBody(map, ':global(.park-pin-chip) {'), /max-width:\s*10\.5rem;/);
+	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /white-space:\s*nowrap;/);
+	const name = ruleBody(map, ':global(.park-pin-name) {');
+	assert.match(name, /overflow:\s*hidden;/);
+	assert.match(name, /text-overflow:\s*ellipsis;/);
+	assert.match(name, /min-width:\s*0;/);
 });

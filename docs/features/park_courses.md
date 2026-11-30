@@ -950,28 +950,32 @@ The owner reads at a large OS text size and found the list and the park page
 too compact; from clickable previews they picked map-first pages. Both
 platforms:
 
-- **Parks index = a map of parks.** One pin per park: its course count in a
-  green circle and its name, a link (web `<a>`) or button (mobile) to the
-  park, named "{park}, {n} courses". The pin sits on the park's stored
+- **Parks index = a map of parks.** One marker per park, a link (web `<a>`)
+  or button (mobile) to the park, named "{park}, {n} courses". Markers are
+  one chip family (design B, decisions § 2662, issue #1508): a 48 px chip
+  over a stem and a dot on the exact point; a park's chip holds its name on
+  one line, cut with an ellipsis within 168 px, and a "{n} courses" tag on
+  the success tint; a chip near the map's side edge slides in to stay whole
+  while its dot stays on the point (`chipEdgeShift`). The pin sits on the park's stored
   centroid, else the middle of the box round its course lines (most
   catalogue parks carry no centroid; the `park_map` parity pair,
   `parkMarkerPoint`, `fixtures/park_map_cases.json`), and a park with
   neither has no pin but stays in the list. Where pins would overlap at the
-  current zoom (a 200 x 60 px box on mobile, 224 x 60 on web), one **N
-  parks** pill stands for the crowd and zooms in on it, at most to zoom 14,
+  current zoom (a 176 x 68 px box, § 2662), one **N
+  parks** chip (the count in a primary disc, the word, a zoom-in glyph)
+  stands for the crowd and zooms in on it, at most to zoom 14,
   from which every park gets its own pin (`groupOverlapping`, same pair;
   parks with more courses are placed first so they keep their pill). The
   first cut drew every pill at every zoom, and a regional view of Virginia
-  stacked them into an unreadable pile. The N parks pill is filled opaque
-  (web: the primary tint laid over `--color-surface`; mobile:
-  `primaryContainer`), so the map's labels never read through it (issue
+  stacked them into an unreadable pile. Every chip is filled opaque with
+  the surface colour, so the map's labels never read through it (issue
   #1485). The search filters the pins and
   the list together (same `parkSearchMatches` rule; on mobile it sits on the
   map's top edge in the solid header, because a floating field covered Near
   me and the List button at 2x text on a 320 dp phone). **Near me** centres
   the map on a browse fix (web `navigator.geolocation`, mobile
   `locateForBrowse`; no new permission flow). A bottom-centre **List · N
-  parks** button (ICU plural; N is the parks inside the map's current view,
+  parks** button (a dark pill of the marker family, § 2662) (ICU plural; N is the parks inside the map's current view,
   `countInView`) opens the grouped-by-region list: web `/parks?view=list`, so
   the browser's back returns to the map, and its own Map button; mobile
   `ParksListScreen`, a pushed page sharing the map's search. The basemap
@@ -1926,11 +1930,15 @@ These gate going live, not the code:
   the view count; apart, overlapping, touching, order and no-snowball for
   `groupOverlapping`); `park_courses_screen_test.dart` pins the "2 parks"
   pill and its zoom-in; `parks/park_course_colours.test.ts` holds the web course
-  colours to app.css's `--kind-*` marks. Playwright
+  colours to app.css's `--kind-*` marks; `parks/map_marker_clamp.test.ts`
+  the edge clamp and `components/parks/parks_map_overlays.test.ts` the
+  opaque chips and the one-line name (§ 2662). Playwright
   `parks/parks-map-first.spec.ts` at 390 px: the index is a map, List opens
   `?view=list` and back returns to the map, a pin names its park and course
-  count and opens it, two crowded parks share a "2 parks" button that zooms
-  in until each has its own pin, a park opens on its map with the whole long name on
+  count and opens it with a "2 courses" tag, two crowded parks share a "2
+  parks" chip that zooms in until each has its own pin, a long park name
+  ellipsizes and its chip stays inside the viewport with its point dragged
+  near the right edge (§ 2662), a park opens on its map with the whole long name on
   its card, a card previews with Board (and no See the route without an
   official route), About this park holds the description, website and
   notices, and nothing scrolls sideways at 320 px. Flutter
