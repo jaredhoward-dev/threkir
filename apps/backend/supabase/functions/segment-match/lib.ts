@@ -28,6 +28,7 @@ import {
   parseCourseCheckpoints,
   trackExtent,
 } from '../_shared/segment_matcher.generated.js';
+import { assessSignalQuality } from './signal_quality.ts';
 
 /// Runs one backfill batch scores. Each costs a track download and a matcher
 /// pass, so 20 keeps a batch well inside the request clock; the next batch is
@@ -466,6 +467,33 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
     if (attStatus === 'missing') return none('missing');
   } catch (e) {
     console.error('segment-match: park course attempts not recorded:', e instanceof Error ? e.message : 'unknown');
+  }
+
+  // Signal-quality findings (issue #1455, decisions § 2640), LOG-ONLY: kept
+  // for tuning, read by nothing that decides an effort. Only for a run near a
+  // catalogue segment, and an auxiliary write like the attempts above, so a
+  // failure here never costs the run its times.
+  if (ids.length > 0) {
+    try {
+      const meta = src.metadata && typeof src.metadata === 'object' && !Array.isArray(src.metadata)
+        ? src.metadata as Record<string, unknown>
+        : {};
+      const metaActivity = typeof meta.activity_type === 'string' ? meta.activity_type : null;
+      const quality = assessSignalQuality(points, src.metadata, activityType ?? metaActivity);
+      const { error: sqErr } = await client.rpc('record_run_signal_quality', {
+        p_run_id: runId,
+        p_track_version: src.track_version,
+        p_detector_version: quality.version,
+        p_findings: quality.findings,
+        p_flags: quality.flags,
+      });
+      if (sqErr) throw new Error(`signal quality write failed (${sqErr.code ?? 'unknown'})`);
+      if (quality.flags.length > 0) {
+        console.info(`segment-match: signal-quality flags (log-only): ${quality.flags.join(',')}`);
+      }
+    } catch (e) {
+      console.error('segment-match: signal quality not recorded:', e instanceof Error ? e.message : 'unknown');
+    }
   }
   return { outcome: 'recorded', matched: efforts.length };
 }

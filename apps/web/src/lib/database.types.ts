@@ -9457,6 +9457,16 @@ export type Database = {
           seen: number
         }[]
       }
+      record_run_signal_quality: {
+        Args: {
+          p_detector_version: number
+          p_findings: Json
+          p_flags: string[]
+          p_run_id: string
+          p_track_version: string
+        }
+        Returns: string
+      }
       record_segment_match: {
         Args: {
           p_candidates: string[]
