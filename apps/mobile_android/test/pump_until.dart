@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/local_run_store.dart';
@@ -55,6 +56,36 @@ Future<void> pumpUntilInProgressSettles(
     () => settled,
     describe: 'the in-progress recording write to finish',
   );
+}
+
+final _storesToSettle = <LocalRunStore>[];
+
+/// Have the running [recordingWidgetTest] wait on [store]'s in-progress
+/// recording path once its body returns. Call it wherever the case builds a
+/// store that writes into a directory the suite's `tearDown` deletes.
+void settleInProgressAfterTest(LocalRunStore store) =>
+    _storesToSettle.add(store);
+
+/// A [testWidgets] that unmounts the tree, and waits for every store handed to
+/// [settleInProgressAfterTest], before the suite's `tearDown` runs.
+///
+/// The framework unmounts only after the body returns, and a `RunScreen`
+/// unmounted mid-run checkpoints the run from `dispose` (decisions § 2352)
+/// through a `compute` isolate. That append runs on its own thread, so it lands
+/// whenever it lands, and a `tearDown` cannot pump to see it finish: left to
+/// the framework, a `deleteSync` of the store's directory races it and fails
+/// with "Directory not empty" when the file appears mid-delete. So the unmount
+/// happens here, inside the test, while the tester can still pump.
+void recordingWidgetTest(String description, WidgetTesterCallback body) {
+  testWidgets(description, (tester) async {
+    _storesToSettle.clear();
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    for (final store in List.of(_storesToSettle)) {
+      await pumpUntilInProgressSettles(tester, store);
+    }
+    _storesToSettle.clear();
+  });
 }
 
 /// Complete a Finish hold on a mounted `RunScreen`, then wait for the stop
