@@ -144,10 +144,10 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000e0003"}
 
 -- 7. The manual entry keeps its time in its owner's history, with no place.
 select results_eq(
-  $$ select time_seconds, season_rank, month_rank
+  $$ select time_seconds, season_rank, month_rank, counts_on_boards
      from run_park_course_times('e2e2e2e2-0000-0000-0000-000000000003') $$,
-  $$ values (200, null::integer, null::integer) $$,
-  'run_park_course_times: the manual entry keeps its time and has no place'
+  $$ values (200, null::integer, null::integer, false) $$,
+  'run_park_course_times: the manual entry keeps its time, has no place and says it does not count'
 );
 
 reset role;

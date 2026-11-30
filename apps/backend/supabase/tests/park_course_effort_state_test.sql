@@ -170,10 +170,10 @@ select results_eq(
 
 -- 12. Run detail keeps the time, with no place, and says why.
 select results_eq(
-  $$ select time_seconds, season_rank, month_rank, state, state_reason
+  $$ select time_seconds, season_rank, month_rank, state, state_reason, counts_on_boards
      from run_park_course_times('f2f2f2f2-0000-0000-0000-00000000f002') $$,
   $$ values (200, null::integer, null::integer, 'excluded'::text,
-             'This time is off the board because the track jumps 2 km between two points.'::text) $$,
+             'This time is off the board because the track jumps 2 km between two points.'::text, false) $$,
   'run_park_course_times: the excluded effort keeps its time, has no place and carries its reason'
 );
 
