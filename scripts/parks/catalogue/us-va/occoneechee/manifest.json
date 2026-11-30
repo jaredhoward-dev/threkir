@@ -199,6 +199,304 @@
       },
       "route_guide_checked_at": null,
       "gate_failures": []
+    },
+    {
+      "slug": "occoneechee-10k",
+      "name": "Occoneechee State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9981.6,
+      "lead_in_m": 379.7,
+      "start_line_from_lead_in_start_m": 370.5,
+      "start_finish": {
+        "lat": 36.617113,
+        "lng": -78.501943
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/1378152505,way/20359776,way/254430350,way/1378123392,way/1378152502",
+      "source_checked_at": "2026-11-30",
+      "geojson": "occoneechee-10k.geojson",
+      "elevation_m": 64,
+      "checkpoints": [
+        {
+          "lat": 36.609978,
+          "lng": -78.489765
+        },
+        {
+          "lat": 36.610701,
+          "lng": -78.494584
+        },
+        {
+          "lat": 36.615641,
+          "lng": -78.500391
+        }
+      ],
+      "start_gate": {
+        "lat": 36.617113,
+        "lng": -78.501943,
+        "bearing_deg": 106.8,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 36.617113,
+        "lng": -78.501943,
+        "bearing_deg": 286.8,
+        "half_width_m": 15
+      },
+      "waypoint_count": 395,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The nearest mapped car park is about 600 m north-west of the start line, about 200 m west of where the Panhandle Multi-use Trail begins. Walk east on the Panhandle Multi-use Trail; the start line is on it, about 370 m in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Panhandle Multi-use Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Panhandle Multi-use Trail Loop",
+            "at_m": 3097
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 3749
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Panhandle Multi-use Trail Loop",
+            "at_m": 4685
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 9991
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "occoneechee-marathon",
+      "name": "Occoneechee State Park, marathon",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 3,
+      "lap_m": 14028.2,
+      "lead_in_m": 379.7,
+      "start_line_from_lead_in_start_m": 324.4,
+      "start_finish": {
+        "lat": 36.617235,
+        "lng": -78.502436
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/1378152505,way/20359776,way/250255420,way/1378123392,way/1378152503",
+      "source_checked_at": "2026-11-30",
+      "geojson": "occoneechee-marathon.geojson",
+      "elevation_m": 304,
+      "checkpoints": [
+        {
+          "lat": 36.600023,
+          "lng": -78.466856
+        },
+        {
+          "lat": 36.609771,
+          "lng": -78.488325
+        },
+        {
+          "lat": 36.615625,
+          "lng": -78.50279
+        },
+        {
+          "lat": 36.60705,
+          "lng": -78.476993
+        },
+        {
+          "lat": 36.609137,
+          "lng": -78.479067
+        },
+        {
+          "lat": 36.613752,
+          "lng": -78.500579
+        },
+        {
+          "lat": 36.609984,
+          "lng": -78.490225
+        },
+        {
+          "lat": 36.607059,
+          "lng": -78.471633
+        },
+        {
+          "lat": 36.612046,
+          "lng": -78.497394
+        }
+      ],
+      "waypoint_count": 1461,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The nearest mapped car park is about 550 m north-west of the start line, about 200 m west of where the Panhandle Multi-use Trail begins. Walk east on the Panhandle Multi-use Trail; the start line is on it, about 320 m in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Panhandle Multi-use Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Panhandle Multi-use Trail Loop",
+            "at_m": 5143
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 7544
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Panhandle Multi-use Trail Loop",
+            "at_m": 8778
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14083,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 14083
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 21098,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25317,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 28112,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 28112
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 29537,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33756,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37976,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 42140
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
     }
   ]
 }
