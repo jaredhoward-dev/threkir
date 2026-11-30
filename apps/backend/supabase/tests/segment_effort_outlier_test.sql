@@ -24,11 +24,14 @@
 -- would between them. The rewritten rules give the same sentences as
 -- 20280111120000's on every time in the fixture (25, against that body kept
 -- here as pg_temp.outlier_reasons_reference). Neither a queue that refuses
--- the write nor a check that fails can lose the time (27-31).
+-- the write nor a check that fails can lose the time (27-32). Since
+-- 20280112100100 a re-score during a sweep is never lost (34-35), and a
+-- failing check is retried, behind fresh rows, and dropped after five tries
+-- (36-38).
 
 begin;
 
-select plan(33);
+select plan(38);
 
 -- ── Fixture ──
 
@@ -523,8 +526,9 @@ select ok(
   (select e.time_seconds = 200 and private.effort_counts_on_boards(e.run_id, e.state)
      from global_segment_efforts e where e.id = 'b0a3b0a3-0000-0000-0000-0000000000c2')
   and not exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000c2')
-  and not exists (select 1 from private.segment_effort_outlier_queue),
-  'check fails, time kept: the re-scored time stays ok on the board, no report, the queue moves on'
+  and (select array_agg(attempts) from private.segment_effort_outlier_queue
+        where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000c2') = array[1],
+  'check fails, time kept: the re-scored time stays ok on the board, no report, and its row waits for a retry'
 );
 
 -- 33. The sweep is scheduled and only the server reaches it.
@@ -536,6 +540,131 @@ select ok(
   and not has_function_privilege('authenticated', 'private.drain_segment_effort_outlier_queue(integer)', 'execute')
   and not has_function_privilege('anon', 'private.drain_segment_effort_outlier_queue(integer)', 'execute'),
   'pg_cron runs the sweep every minute and no client role can run it'
+);
+
+-- The retry of c2 succeeds now that reports accept the reason; clear it.
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+
+-- ── A re-score during a sweep is not lost (20280112100100) ──
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, is_public, metadata)
+values
+  ('b0a2b0a2-0000-0000-0000-00000000a008', '00000000-0000-0000-0000-0000b0a1a001', '2026-10-08T14:00:00Z', 5000, 1800, 'app', 'run', true, '{"activity_type":"run"}'),
+  ('b0a2b0a2-0000-0000-0000-00000000a009', '00000000-0000-0000-0000-0000b0a1a001', '2026-10-09T14:00:00Z', 5000, 1800, 'app', 'run', true, '{"activity_type":"run"}'),
+  ('b0a2b0a2-0000-0000-0000-00000000a00a', '00000000-0000-0000-0000-0000b0a1a001', '2026-10-10T14:00:00Z', 5000, 1800, 'app', 'run', true, '{"activity_type":"run"}');
+
+-- The scorer lowers X's time in the window between the sweep checking X's
+-- old time and deleting the rows it took: a BEFORE DELETE hook on the queue
+-- makes that re-score, whose trigger queues X again.
+create function tests.outlier_rescore_mid_sweep()
+returns trigger
+language plpgsql
+set search_path = public, private, pg_temp
+as $fn$
+begin
+  if old.effort_id = 'b0a3b0a3-0000-0000-0000-0000000000d1'
+     and (select time_seconds from global_segment_efforts
+           where id = 'b0a3b0a3-0000-0000-0000-0000000000d1') = 190 then
+    update global_segment_efforts set time_seconds = 100
+     where id = 'b0a3b0a3-0000-0000-0000-0000000000d1';
+  end if;
+  return old;
+end;
+$fn$;
+
+create trigger outlier_rescore_mid_sweep
+  before delete on private.segment_effort_outlier_queue
+  for each row execute function tests.outlier_rescore_mid_sweep();
+
+-- X: 190 s after R's 200 s best is no outlier; 100 s would be.
+insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
+values ('b0a3b0a3-0000-0000-0000-0000000000d1', 'b0a1b0a1-0000-0000-0000-0000000000e1',
+        'b0a2b0a2-0000-0000-0000-00000000a008', '00000000-0000-0000-0000-0000b0a1a001', 190, '2026-10-08T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+
+drop trigger outlier_rescore_mid_sweep on private.segment_effort_outlier_queue;
+
+-- 34.
+select ok(
+  (select time_seconds from global_segment_efforts where id = 'b0a3b0a3-0000-0000-0000-0000000000d1') = 100
+  and not exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000d1')
+  and (select count(*) from private.segment_effort_outlier_queue
+        where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000d1') = 1,
+  'a re-score while the sweep checks the old time leaves its own row queued: the sweep deleted only the rows it took'
+);
+
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+
+-- 35.
+select is(
+  (select notes from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000d1' and reason = 'outlier'),
+  'Automatic check. Sudden improvement: 50% faster than this runner''s earlier best on this course (200.0 s before, 100.0 s now).',
+  'the next sweep checks the faster time and files its report'
+);
+
+-- ── A failing check is retried, behind fresh rows, then dropped ──
+
+-- Z's check is cancelled every time it files its report (query_canceled,
+-- which OTHERS does not catch).
+create function tests.outlier_cancel_report()
+returns trigger
+language plpgsql
+set search_path = public, private, pg_temp
+as $fn$
+begin
+  if new.target_id = 'b0a3b0a3-0000-0000-0000-0000000000d2' then
+    raise exception 'test: cancel this check' using errcode = 'query_canceled';
+  end if;
+  return new;
+end;
+$fn$;
+
+create trigger outlier_cancel_report
+  before insert on reports
+  for each row execute function tests.outlier_cancel_report();
+
+-- Z (50 s after the 100 s best) is queued before W (30 s after Z's 50 s).
+insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
+values ('b0a3b0a3-0000-0000-0000-0000000000d2', 'b0a1b0a1-0000-0000-0000-0000000000e1',
+        'b0a2b0a2-0000-0000-0000-00000000a009', '00000000-0000-0000-0000-0000b0a1a001', 50, '2026-10-09T14:05:00Z');
+insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
+values ('b0a3b0a3-0000-0000-0000-0000000000d3', 'b0a1b0a1-0000-0000-0000-0000000000e1',
+        'b0a2b0a2-0000-0000-0000-00000000a00a', '00000000-0000-0000-0000-0000b0a1a001', 30, '2026-10-10T14:05:00Z');
+
+-- 36.
+select lives_ok(
+  $$ select private.drain_segment_effort_outlier_queue(1) $$,
+  'a cancelled check does not abort the sweep'
+);
+
+-- 37. The next sweep of one takes W, not the failed Z again.
+do $$ begin perform private.drain_segment_effort_outlier_queue(1); end $$;
+select ok(
+  (select array_agg(attempts) from private.segment_effort_outlier_queue
+    where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000d2') = array[1]
+  and exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000d3' and reason = 'outlier')
+  and not exists (select 1 from private.segment_effort_outlier_queue
+                   where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000d3'),
+  'a failed row waits behind fresh ones: Z keeps its row at one attempt and the next sweep checks W'
+);
+
+-- Four more failures make five.
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
+
+drop trigger outlier_cancel_report on reports;
+
+-- 38.
+select ok(
+  private.segment_effort_outlier_max_attempts() = 5
+  and not exists (select 1 from private.segment_effort_outlier_queue
+                   where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000d2')
+  and not exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000d2')
+  and (select private.effort_counts_on_boards(e.run_id, e.state) from global_segment_efforts e
+        where e.id = 'b0a3b0a3-0000-0000-0000-0000000000d2'),
+  'after five failed checks the sweep gives the row up, and the time stays ok on the board'
 );
 
 select * from finish();

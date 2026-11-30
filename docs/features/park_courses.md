@@ -642,8 +642,10 @@ name; it changes nothing.
   `segment-effort-outlier-sweep` (`private.drain_segment_effort_outlier_queue`)
   checks the queued times every minute, so a report lands a minute or two
   after the time and rule b reads the board as it stands then. Neither a
-  failed enqueue, a failed check nor a timeout can lose the scored time; a
-  cancelled sweep leaves its batch queued for the next minute. The rules read
+  failed enqueue, a failed check nor a timeout can lose the scored time. A
+  re-score during a sweep adds its own queue row, which the sweep leaves for
+  the next minute; a check that fails (a deadlock, a cancel) is retried, behind
+  fresh times, and given up after five attempts (`20280112100100`). The rules read
   only what they need: an established account stops before rule b reads the
   board, and a new account's time counts the runners faster than it and other
   runners only as far as the top share needs.
