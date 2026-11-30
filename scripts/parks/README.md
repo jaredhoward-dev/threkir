@@ -21,6 +21,7 @@ scripts/parks/
   lib/catalogue_release.mjs      pure: a manifest's release (live, or staged with a reason)
   lib/third_party_marks.mjs      pure: refuses parkrun / parkwalk in any spec or manifest string
   lib/fetch_retry.mjs            the network steps' retried JSON request (backoff, jitter, Retry-After)
+  lib/overpass.mjs               the network steps' Overpass query, failing over between public instances
   lib/elevation_cache.mjs        fetch_snapshot's resumable elevation progress (snapshot.elevations.partial.jsonl)
   lib/elevation_3dep.mjs         fetch_snapshot's batched USGS 3DEP getSamples elevations, EPQS for any point it lacks
   sync.mjs                       the release sync's park stage (and its manual fallback)
@@ -34,6 +35,18 @@ scripts/parks/
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
 ```
+
+## Overpass instances
+
+`scout.mjs` and every Overpass query in `fetch_snapshot.mjs` go through `lib/overpass.mjs`, which tries public Overpass instances in order and moves to the next on a 429, a 5xx, a connection error, a timeout, an HTML error page or a partial answer (a `remark` reporting a runtime error), with `lib/fetch_retry.mjs`'s backoff between passes. An instance that sent `Retry-After`, or a 429 (at least the 30 s the Overpass usage policy asks for), is not asked again before that wait is over. A 400 is thrown at once, since a bad query fails everywhere. The default list is VK Maps then Private.coffee, the two public instances whose terms allow use in any project; overpass-api.de is left out because its policy asks commercial users for a self-hosted or paid server. The policies and their sources are in the file's header comment (decisions § 2660).
+
+To use another instance for one run (a keyed or self-hosted one, or overpass-api.de by hand), set `PARKS_OVERPASS_URL` to its interpreter URL, or several comma-separated, which replace the list:
+
+```
+PARKS_OVERPASS_URL=https://overpass.example/api/interpreter node scripts/parks/fetch_snapshot.mjs --road-crossings-only scripts/parks/catalogue/<region>/<park>
+```
+
+Each instance holds its own copy of the same OSM planet, so the one thing that depends on which answered is the data date. `road_crossings` and `course_ends` record both: `overpass_endpoint` (the instance) and `osm_base` (its `osm3s.timestamp_osm_base`, null when it sends none). `scout.mjs` prints them.
 
 ## Scouting a park
 
