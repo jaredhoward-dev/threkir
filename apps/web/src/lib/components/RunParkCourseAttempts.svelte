@@ -39,7 +39,7 @@
 							<button
 								type="button"
 								class="btn btn-secondary btn-sm fix"
-								onclick={() => onappeal(action.effortId, action.label)}
+								onclick={() => onappeal?.(action.effortId, action.label)}
 								data-testid="run-park-course-appeal">{m('runDetail.parkCourseAppealAction')}</button
 							>
 						{/if}
