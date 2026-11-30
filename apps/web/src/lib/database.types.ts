@@ -2578,6 +2578,7 @@ export type Database = {
           id: string
           matched_by: string
           run_id: string
+          server_matched_at: string | null
           started_at: string
           state: string
           state_reason: string | null
@@ -2590,6 +2591,7 @@ export type Database = {
           id?: string
           matched_by?: string
           run_id: string
+          server_matched_at?: string | null
           started_at: string
           state?: string
           state_reason?: string | null
@@ -2602,6 +2604,7 @@ export type Database = {
           id?: string
           matched_by?: string
           run_id?: string
+          server_matched_at?: string | null
           started_at?: string
           state?: string
           state_reason?: string | null

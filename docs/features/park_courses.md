@@ -507,10 +507,14 @@ it: a false negative, never a false positive.
   key, a segment-match pass scored the track since the scored-track hash
   shipped (the same release whose matcher refuses a mocked fix in the timing
   window, § 2624), the owner never rewrote that track (§ 2631), and the
-  effort row existed when that pass ran (a client insert's `created_at` is
-  the server's clock). An unverified time keeps its place; the board shows a
+  effort carries `server_matched_at`, which only `record_segment_match`
+  writes on the efforts it matched (a client write never sets it; migrations
+  `20280111100100`, `20280111100101`), so a web-fallback effort on a course
+  the matcher never considered stays unverified. An unverified time keeps its place; the board shows a
   "Verified" badge beside the verified ones (web course page and segment
-  page, both phone twins). App attestation does not exist yet, so `source`
+  page, both phone twins). Records, awards and notices still follow the
+  board rule, not the verified tier, until the re-score has stamped stored
+  efforts (§ 2639). App attestation does not exist yet, so `source`
   is still the client's own word at insert; Play Integrity / App Attest is
   the follow-up that makes the tier tamper-evident. pgTAP:
   `park_course_verified_test.sql`.
