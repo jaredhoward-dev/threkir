@@ -128,6 +128,37 @@ void main() {
       expect(prefs.audioCues, isFalse);
       expect(prefs.audioCuesKnown, isTrue);
     });
+
+    // The applyVoiceCueTypes path: what decides whether `park_course_voice`
+    // reaches the Wear watch before a server-hydrated sync.
+    test('a per-cue value a bag names is known even unhydrated', () async {
+      final prefs = await freshPrefs();
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(universalBag: {
+          SettingsKeys.voiceCueTypes: {VoiceCue.parkCourse: false},
+        }, serverHydrated: false),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.voiceCueEnabled(VoiceCue.parkCourse), isFalse);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isTrue);
+      expect(prefs.audioCuesKnown, isFalse, reason: 'the bag named no master');
+    });
+
+    test('a bag that does not name park_course leaves it unknown', () async {
+      final prefs = await freshPrefs();
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(universalBag: {
+          SettingsKeys.voiceCueTypes: {VoiceCue.splits: false},
+        }, serverHydrated: false),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.voiceCueKnown(VoiceCue.splits), isTrue);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isFalse);
+    });
   });
 
   group('time_zone sync on sign-in (issue #1182)', () {

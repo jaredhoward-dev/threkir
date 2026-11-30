@@ -293,7 +293,7 @@ Comprehensive coverage for `StravaImporter.importFromZip`. Complements the small
 
 **Metadata + compression (3 tests):** `imported_from`/`strava_activity_type`/`title`/`activity_type`/`imported_at` populate, blank activity name falls back to "Strava import", `.gpx.gz` is decompressed before parsing.
 
-### `apps/mobile_android/test/settings_sync_test.dart` — 53 tests
+### `apps/mobile_android/test/settings_sync_test.dart` — 55 tests
 
 Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` via two new `@visibleForTesting` delegates (`debugApplyUniversal`, `debugApplyDevice`). The applied-bag flow is the substantive logic — `pushX` / `updateX` are passthroughs to `SettingsService` which needs Supabase to test. Uses a real `Preferences` instance backed by `SharedPreferences.setMockInitialValues({})`.
 
@@ -301,7 +301,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Device bag (14 tests):** `voice_feedback_enabled` flips `audioCues`, `voice_feedback_interval_km` maps to `splitIntervalMetres` for both double and integer-typed values, non-bool `voice_feedback_enabled` is ignored, `keep_screen_on` round-trips, empty device bag is a no-op, and the `voice_cue_types` map overlay — absent ids stay on, a locally-toggled id the bag omits survives the merge, a **universal** map reaches the recorder (the web settings page can only write that bag), and a device entry overrides the universal one per cue ([decisions.md § 469](../architecture/decisions.md)). The master gate mirrors that shape since its own `UD` promotion ([decisions.md § 472](../architecture/decisions.md)): a **universal** `voice_feedback_enabled` reaches the recorder, a device value overrides the universal one, absent in both bags keeps the local default (on), and a non-bool universal value is dropped in both directions — never coerced on the recording stack's master cue gate.
 
-**Voice values known to the phone (3 tests, decisions § 2656):** a server-hydrated sign-in marks every voice value known, a cache-only load leaves them unknown, and a value a bag names is known even unhydrated; what `WatchParkCourses` may send the Wear watch.
+**Voice values known to the phone (5 tests, decisions § 2656):** a server-hydrated sign-in marks every voice value known, a cache-only load leaves them unknown, and a value a bag names is known even unhydrated, the master switch and a per-cue `park_course` value alike, while a bag naming only another cue leaves `park_course` unknown; what `WatchParkCourses` may send the Wear watch.
 
 **Apple Watch zone mirror (3 tests, #950):** sign-in derives the wrist's `hr_zone_cutoffs` ladder from the bag (a `max_hr_bpm` of 200 → `[120, 140, 160, 180, 200]`) and pushes it; an edit through `updateUniversal` reaches the wrist without a relaunch, with no signal an explicit EMPTY ladder rather than the legacy 190 one, and a cleared `hr_zones` clearing it again; and a service that cannot answer `effective` does not fail the bag write it follows (L4).
 
