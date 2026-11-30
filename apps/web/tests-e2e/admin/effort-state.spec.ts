@@ -12,7 +12,8 @@ import { USER_A, USER_B } from '../fixtures/users';
  * through the service role. The database is the authorization boundary and
  * the revocation rules are pinned by admin_effort_state_test.sql; this pins
  * the panel: state, reason, history, exclude and restore behind a confirm,
- * and the runner's notice.
+ * and the runner's notice. An automatic outlier report (no reporter,
+ * 20280111120000) reads as the check's, not as a deleted reporter's.
  */
 
 const uniq = () => Math.random().toString(36).slice(2, 10);
@@ -50,8 +51,9 @@ async function plantEffort(): Promise<{ segmentId: string; effortId: string }> {
 	return { segmentId: seg.id, effortId: effort.id };
 }
 
-async function cleanUp(segmentId: string | null) {
+async function cleanUp(segmentId: string | null, effortId: string | null = null) {
 	const admin = getAdminClient();
+	if (effortId) await admin.from('reports').delete().eq('target_kind', 'segment_effort').eq('target_id', effortId);
 	await admin
 		.from('notifications')
 		.delete()
@@ -106,6 +108,44 @@ test.describe('admin effort decisions', () => {
 			await expect(panel.getByTestId('admin-effort-history')).toContainText('Checked the watch file');
 		} finally {
 			await cleanUp(segmentId);
+		}
+	});
+
+	test('an automatic outlier report names the check, not a reporter', async ({ page }) => {
+		let segmentId: string | null = null;
+		let effortId: string | null = null;
+		try {
+			const planted = await plantEffort();
+			segmentId = planted.segmentId;
+			effortId = planted.effortId;
+			// As private.check_segment_effort_outlier files it: no reporter,
+			// the rules that fired as its note (reports_outlier_check).
+			const { error } = await getAdminClient().from('reports').insert({
+				reporter_id: null,
+				target_kind: 'segment_effort',
+				target_id: planted.effortId,
+				reason: 'outlier',
+				notes: 'Automatic check. This time is far faster than the runner has run this course before.',
+				status: 'pending',
+			});
+			if (error) throw error;
+
+			await page.goto('/admin/reports');
+			const row = page.getByTestId('admin-queue-row').filter({ hasText: planted.effortId.slice(0, 8) });
+			await expect(row).toBeVisible();
+			await expect(row).toContainText('Automatic outlier check · 1');
+			await row.getByTestId('admin-queue-review').click();
+
+			const modal = page.getByTestId('admin-detail-modal');
+			await expect(modal).toBeVisible();
+			const report = modal.locator('li.report');
+			await expect(report).toHaveCount(1);
+			await expect(report.locator('.reason')).toHaveText('Automatic outlier check');
+			await expect(report.locator('.report-by')).toHaveText('Filed by the automatic outlier check');
+			await expect(report.locator('.notes')).toContainText('far faster than the runner has run');
+			await expect(modal.getByTestId('admin-flagged-effort-panel')).toBeVisible();
+		} finally {
+			await cleanUp(segmentId, effortId);
 		}
 	});
 });
