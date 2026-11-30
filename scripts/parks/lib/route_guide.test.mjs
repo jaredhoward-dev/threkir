@@ -629,3 +629,40 @@ test('a lapped lollipop going back out its start stub turns at the lap step, not
 	// Without the lap the same reversal is a turnaround, so the lap is what removes it.
 	assert.equal(turnarounds(buildRouteGuide(input)).length, 1);
 });
+
+test('the lap-boundary rule starts at lap 2: a turn at lap 1 start keeps its turnaround', () => {
+	// A lead-in out a stub from node 1 to node 6 (~78 m south), turning at 6,
+	// where lap 1 starts; each lap goes 6-1-square-1-6. The reversal at lap 1's
+	// start is a turn the runner makes (Poor Farm's half at 173 m, Caledon's at
+	// 372 m), not a lap step, so it stays; the one at lap 2's start (back out
+	// the stub at the end of lap 1) is the lap step's and is not a turnaround.
+	const lolliNodes = { ...nodes, 6: { lat: -0.0007, lon: 0, ele: 10 } };
+	const stub = { id: 14, nodes: [6, 1], tags: { highway: 'path', name: 'Stub Trail' } };
+	const legM = (/** @type {number[]} */ seq) => {
+		let m = 0;
+		for (let i = 1; i < seq.length; i++) {
+			const a = lolliNodes[seq[i - 1]];
+			const b = lolliNodes[seq[i]];
+			m += haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
+		}
+		return m;
+	};
+	const leadIn = [1, 6];
+	const lap = [6, 1, 2, 5, 3, 4, 1, 6];
+	const firstStartM = legM(leadIn);
+	const lapM = legM(lap);
+	assert.ok(firstStartM >= TURNAROUND_MIN_M);
+	const g = buildRouteGuide({
+		sequence: [...leadIn, ...lap.slice(1), ...lap.slice(1)],
+		nodes: lolliNodes,
+		ways: [alpha, beta, stub],
+		allWays: [alpha, beta, stub],
+		lengthM: firstStartM + 2 * lapM,
+		checkpointAtM: [],
+		laps: { count: 2, firstStartM, lapM },
+		lang: 'en',
+	});
+	assert.deepEqual(turnarounds(g), [{ kind: 'turnaround', at_m: Math.round(firstStartM) }]);
+	assert.ok(g.steps.some((s) => s.kind === 'lap' && Math.abs(Number(s.at_m) - (firstStartM + lapM)) <= 1));
+	assert.equal(routeGuideRefusal(g), null);
+});
