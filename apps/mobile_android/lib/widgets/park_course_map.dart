@@ -1251,9 +1251,41 @@ const double _kParkDotSize = 10;
 const double kParkChipEdgeInset = 8;
 
 /// The edge clamp never slides a chip so far that its stem leaves the chip's
-/// flat underside: at most half the chip less this inset (16 dp into a 24 dp
-/// radius), the web's rule (decisions § 2662).
+/// flat underside: at most half the chip less this inset on the 48 dp chip
+/// (16 dp into its 24 dp radius, 1.4 dp from flat), the web's rule
+/// (decisions § 2662). A taller chip has rounder ends, so the inset grows
+/// with it ([parkChipStemInset]).
 const double kParkChipStemInset = 16;
+
+/// How near the end of a chip [chipHeight] tall its stem may sit: a third
+/// of the height, [kParkChipStemInset] on the 48 dp chip, so the stem meets
+/// the same fraction of the rounding at any text size (2.4 dp from flat on
+/// an 82 dp chip, where a fixed 16 dp would sit 8.5 dp up the curve).
+@visibleForTesting
+double parkChipStemInset(double chipHeight) =>
+    chipHeight * kParkChipStemInset / _kParkChipHeight;
+
+/// How tall a marker chip is at [scaler]: the 48 dp floor, or its tallest
+/// content once the text outgrows it, a line of the 14 dp chip text (the
+/// name, or the count in the crowd's 32 dp disc) in [base]. The chips have
+/// no vertical padding, so this is the height they lay out at, the web's
+/// `markerBox` rule (decisions § 2662).
+@visibleForTesting
+double parkChipHeight(TextStyle? base, TextScaler scaler) {
+  final line = TextPainter(
+    text: TextSpan(
+      text: 'Hg',
+      style: base?.copyWith(fontSize: 14, fontWeight: FontWeight.w800) ??
+          const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+    ),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+    maxLines: 1,
+  )..layout();
+  final height = line.height;
+  line.dispose();
+  return math.max(_kParkChipHeight, math.max(32.0, height));
+}
 
 /// The air left between two chips the grouping keeps apart, as on the web
 /// (its 176 px box is the 168 px chip plus this).
@@ -1263,17 +1295,24 @@ const double _kParkChipGap = 8;
 /// the point (decisions § 2662, the Dart twin of web's `chipEdgeShift`):
 /// centred when it fits, else pushed to [kParkChipEdgeInset] from the nearer
 /// edge, and centred in the map when wider than the room between the
-/// margins; never more than half the chip less [kParkChipStemInset], so a
-/// park whose point is off screen keeps its chip off screen too.
+/// margins; never more than half the chip less the stem inset for a chip
+/// [chipHeight] tall ([parkChipStemInset]), so a park whose point is off
+/// screen keeps its chip off screen too.
 @visibleForTesting
-double parkChipShift(double pointX, double chipWidth, double viewWidth) {
+double parkChipShift(
+  double pointX,
+  double chipWidth,
+  double viewWidth, {
+  double chipHeight = _kParkChipHeight,
+}) {
   final left = pointX - chipWidth / 2;
   const lo = kParkChipEdgeInset;
   final hi = viewWidth - kParkChipEdgeInset - chipWidth;
   final target = hi < lo
       ? (viewWidth - chipWidth) / 2
       : math.min(hi, math.max(lo, left));
-  final limit = math.max(0.0, chipWidth / 2 - kParkChipStemInset);
+  final limit =
+      math.max(0.0, chipWidth / 2 - parkChipStemInset(chipHeight));
   return math.min(limit, math.max(-limit, target - left));
 }
 
@@ -1307,14 +1346,18 @@ class _ParkPinsLayer extends StatelessWidget {
         viewWidth - 2 * kParkChipEdgeInset,
       ),
     );
+    // The chip's real height, as the web's box follows its content: the
+    // 48 dp floor until the text outgrows it.
     final chipHeight =
-        math.max(_kParkChipHeight, scaler.scale(_kParkChipHeight));
+        parkChipHeight(Theme.of(context).textTheme.labelLarge, scaler);
     final markerHeight = chipHeight + _kParkStemHeight + _kParkDotSize;
     // The marker box holds its chip slid as far as the clamp ever slides it
     // (half the chip less the stem inset either way) and no further, so the
     // map culls a marker once its chip would be wholly off screen.
-    final markerWidth =
-        math.max(chipMax, 2 * (chipMax - kParkChipStemInset));
+    final markerWidth = math.max(
+      chipMax,
+      2 * (chipMax - parkChipStemInset(chipHeight)),
+    );
     final ordered = [...pins]..sort((a, b) {
         final byCount = b.courseCount.compareTo(a.courseCount);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
@@ -1329,6 +1372,7 @@ class _ParkPinsLayer extends StatelessWidget {
                 camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng)),
             ],
             chipWidth: chipMax,
+            chipHeight: chipHeight,
             viewWidth: viewWidth,
             height: markerHeight + 2,
           );
@@ -1399,6 +1443,7 @@ class _ParkPinsLayer extends StatelessWidget {
 List<List<int>> _groupClamped(
   List<Offset> points, {
   required double chipWidth,
+  required double chipHeight,
   required double viewWidth,
   required double height,
 }) {
@@ -1411,7 +1456,13 @@ List<List<int>> _groupClamped(
         () {
           final x = g.fold<double>(0, (s, i) => s + points[i].dx) / g.length;
           final y = g.fold<double>(0, (s, i) => s + points[i].dy) / g.length;
-          return (x: x + parkChipShift(x, chipWidth, viewWidth), y: y);
+          final shift = parkChipShift(
+            x,
+            chipWidth,
+            viewWidth,
+            chipHeight: chipHeight,
+          );
+          return (x: x + shift, y: y);
         }(),
     ];
     final merged = groupOverlapping(
@@ -1532,7 +1583,8 @@ class _RenderEdgeClamp extends RenderShiftedBox {
     size = constraints.constrain(Size(constraints.maxWidth, c.size.height));
     final w = c.size.width;
     final centred = (size.width - w) / 2;
-    final shift = parkChipShift(_pointX, w, _viewWidth);
+    final shift =
+        parkChipShift(_pointX, w, _viewWidth, chipHeight: c.size.height);
     final dx =
         math.min(math.max(centred + shift, 0.0), math.max(0.0, size.width - w));
     (c.parentData! as BoxParentData).offset = Offset(dx, 0);

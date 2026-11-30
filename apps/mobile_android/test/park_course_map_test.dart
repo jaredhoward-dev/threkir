@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -322,6 +324,45 @@ void main() {
       // Wider than the room between the margins: centred in the map.
       expect(parkChipShift(180, 350, 360), 0);
     });
+
+    /// How far above the flat underside a pill [height] tall is, [inset] in
+    /// from its end.
+    double sag(double height, double inset) {
+      final r = height / 2;
+      return r - math.sqrt(r * r - (r - inset) * (r - inset));
+    }
+
+    test('the stem inset grows with the chip, so the stem meets it near flat '
+        'at any text size', () {
+      expect(parkChipStemInset(48), kParkChipStemInset);
+      expect(sag(48, parkChipStemInset(48)), lessThan(2));
+      // A 96 dp chip (its text at about 3.4x): a fixed 16 dp inset sits
+      // 12 dp up the curve, the scaled one within 3 dp of flat.
+      expect(sag(96, 16), greaterThan(10));
+      expect(sag(96, parkChipStemInset(96)), lessThanOrEqualTo(3));
+      // The slide cap is half the chip less that inset: 84 - 32.
+      expect(parkChipShift(-120, 168, 360, chipHeight: 96), 52);
+    });
+
+    for (final scale in [1.0, 2.0, 3.5]) {
+      testWidgets('at ${scale}x the grouping box takes the chip\'s real '
+          'height', (tester) async {
+        await pumpParks(
+          tester,
+          [pin('a', 'Pocahontas', 3, -78.4)],
+          textScale: scale,
+        );
+        final context = tester.element(chip('a'));
+        final expected = parkChipHeight(
+          Theme.of(context).textTheme.labelLarge,
+          MediaQuery.textScalerOf(context),
+        );
+        expect(tester.getSize(chip('a')).height, closeTo(expected, 0.5));
+        if (scale <= 2) expect(expected, 48);
+        if (scale > 3) expect(expected, greaterThan(48));
+        await _unmount(tester);
+      });
+    }
 
     testWidgets('a park off screen keeps its chip off screen, and one far '
         'off is not drawn', (tester) async {

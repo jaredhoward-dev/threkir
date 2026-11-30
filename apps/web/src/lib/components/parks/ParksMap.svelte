@@ -19,15 +19,12 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { groupOverlapping, type LatLng, type MapBounds } from '#lib/parks/park_map.ts';
-	import { chipEdgeShift, clampedCentres, markerBox } from '#lib/parks/map_marker_clamp.ts';
+	import { chipEdgeShift, clampedCentres, markerBox, stemInset } from '#lib/parks/map_marker_clamp.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
 	/** How close a chip may come to the map's side edges. */
 	const EDGE_MARGIN = 8;
-	/** How near a chip's end its stem may sit: inside the pill's 24 px
-	 *  rounding, where the underside is still within 2 px of flat. */
-	const STEM_INSET = 16;
 	/** From this zoom up every park gets its own pill: a crowd's button zooms
 	 *  to here at most, so it always parts. */
 	const UNGROUP_ZOOM = 14;
@@ -60,9 +57,11 @@
 	let readerMoved = false;
 	let stopResize: (() => void) | null = null;
 	let markers: maplibregl.Marker[] = [];
-	/** Each marker's chip width, read once per layout (placing, a resize, the
-	 *  icon font arriving) so a camera move only projects and writes. */
+	/** Each marker's chip width and height, read once per layout (placing, a
+	 *  resize, the icon font arriving) so a camera move only projects and
+	 *  writes. */
 	let chipWidths: number[] = [];
+	let chipHeights: number[] = [];
 
 	function span(className: string, text?: string): HTMLSpanElement {
 		const el = document.createElement('span');
@@ -126,9 +125,11 @@
 
 	const chipOf = (marker: maplibregl.Marker) => marker.getElement().firstElementChild as HTMLElement | null;
 
-	/** Reads every chip's width in one pass, before any chip is written. */
+	/** Reads every chip's width and height in one pass, before any chip is
+	 *  written; the height sets how near its end the stem may sit. */
 	function measureChips() {
 		chipWidths = markers.map((marker) => chipOf(marker)?.offsetWidth ?? 0);
+		chipHeights = markers.map((marker) => chipOf(marker)?.offsetHeight ?? 0);
 	}
 
 	/** Slides each chip in from the map's side edges (decisions § 2662). Runs
@@ -139,7 +140,8 @@
 		const width = map.getContainer().clientWidth;
 		const shifts = markers.map((marker, i) => {
 			const w = chipWidths[i] ?? 0;
-			return chipEdgeShift(map!.project(marker.getLngLat()).x, w, width, EDGE_MARGIN, w / 2 - STEM_INSET);
+			const inset = stemInset(chipHeights[i] ?? 0);
+			return chipEdgeShift(map!.project(marker.getLngLat()).x, w, width, EDGE_MARGIN, w / 2 - inset);
 		});
 		markers.forEach((marker, i) => {
 			const chip = chipOf(marker);
@@ -156,6 +158,7 @@
 		for (const marker of markers) marker.remove();
 		markers = [];
 		chipWidths = [];
+		chipHeights = [];
 		if (!map) return;
 		const ordered = [...parks].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 		// Grouped on where the chips will be once slid in from the edges, with
@@ -170,7 +173,7 @@
 							box.chipWidth,
 							map.getContainer().clientWidth,
 							EDGE_MARGIN,
-							STEM_INSET,
+							stemInset(box.chipHeight),
 						),
 						box,
 					);
