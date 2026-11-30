@@ -1,10 +1,13 @@
 /// Shaping for the operator's signal-quality tuning page
-/// (/admin/signal-quality, issue #1455, decisions § 2650).
+/// (/admin/signal-quality, issue #1455, decisions § 2650, § 2653).
 ///
-/// The thresholds are segment-match's (`segment-match/signal_quality.ts`,
-/// detector version 1). SQL deliberately holds no copy; this one is pinned to
-/// that file by `signal_quality.test.ts`, so a tuned constant that is not
-/// copied here fails the unit job.
+/// The thresholds are segment-match's, one row per detector version
+/// (`segment-match/signal_quality_thresholds.ts`). SQL deliberately holds no
+/// copy; this one is pinned to that file, version by version, by
+/// `signal_quality.test.ts`, so a tuned version that is not copied here fails
+/// the unit job. A version the page does not know (a detector deployed ahead
+/// of the web) has no thresholds here, and the page says so rather than
+/// comparing its percentiles against another version's cuts.
 
 export type SignalMetric =
 	| 'accuracy_p90_m'
@@ -36,37 +39,63 @@ export type ThresholdSide = 'gt' | 'gte' | 'lt';
 
 export type MetricUnit = 'm' | 'count' | 'dbhz' | 'spm' | 'mps' | 'share' | 'ratio';
 
+export const METRIC_UNITS: Record<SignalMetric, MetricUnit> = {
+	accuracy_p90_m: 'm',
+	gnss_used_median: 'count',
+	gnss_cn0_median_dbhz: 'dbhz',
+	cadence_spm: 'spm',
+	cadence_speed_mps: 'mps',
+	timing_mode_share: 'share',
+	timing_hop_speed_cv: 'ratio',
+	line_straight_share: 'share',
+};
+
 export interface MetricThreshold {
-	/** The constant's name in segment-match/signal_quality.ts. */
+	/** The field's name in segment-match's `SignalThresholds`. */
 	constant: string;
 	value: number;
 	side: ThresholdSide;
-	unit: MetricUnit;
 }
 
-export const METRIC_THRESHOLDS: Record<SignalMetric, MetricThreshold> = {
-	accuracy_p90_m: { constant: 'ACCURACY_P90_SUSPECT_M', value: 25, side: 'gt', unit: 'm' },
-	gnss_used_median: { constant: 'GNSS_USED_MEDIAN_SUSPECT', value: 4, side: 'lt', unit: 'count' },
-	gnss_cn0_median_dbhz: { constant: 'GNSS_CN0_MEDIAN_SUSPECT_DBHZ', value: 25, side: 'lt', unit: 'dbhz' },
-	cadence_spm: { constant: 'CADENCE_WALKING_MAX_SPM', value: 140, side: 'lt', unit: 'spm' },
-	cadence_speed_mps: { constant: 'CADENCE_CHECK_MIN_SPEED_MPS', value: 4.0, side: 'gte', unit: 'mps' },
-	timing_mode_share: { constant: 'TIMESTAMP_MODE_SHARE_SUSPECT', value: 0.98, side: 'gte', unit: 'share' },
-	timing_hop_speed_cv: { constant: 'HOP_SPEED_CV_SUSPECT', value: 0.03, side: 'lt', unit: 'ratio' },
-	line_straight_share: { constant: 'STRAIGHT_SHARE_SUSPECT', value: 0.8, side: 'gte', unit: 'share' },
+export type VersionThresholds = Record<SignalMetric, MetricThreshold>;
+
+/** Each detector version's thresholds, keyed by `SIGNAL_QUALITY_VERSION`. */
+export const THRESHOLDS_BY_VERSION: Readonly<Record<number, VersionThresholds>> = {
+	1: {
+		accuracy_p90_m: { constant: 'ACCURACY_P90_SUSPECT_M', value: 25, side: 'gt' },
+		gnss_used_median: { constant: 'GNSS_USED_MEDIAN_SUSPECT', value: 4, side: 'lt' },
+		gnss_cn0_median_dbhz: { constant: 'GNSS_CN0_MEDIAN_SUSPECT_DBHZ', value: 25, side: 'lt' },
+		cadence_spm: { constant: 'CADENCE_WALKING_MAX_SPM', value: 140, side: 'lt' },
+		cadence_speed_mps: { constant: 'CADENCE_CHECK_MIN_SPEED_MPS', value: 4.0, side: 'gte' },
+		timing_mode_share: { constant: 'TIMESTAMP_MODE_SHARE_SUSPECT', value: 0.98, side: 'gte' },
+		timing_hop_speed_cv: { constant: 'HOP_SPEED_CV_SUSPECT', value: 0.03, side: 'lt' },
+		line_straight_share: { constant: 'STRAIGHT_SHARE_SUSPECT', value: 0.8, side: 'gte' },
+	},
 };
 
+/** A version's thresholds, or null for a version this page does not know. */
+export function thresholdsFor(version: number | null): VersionThresholds | null {
+	if (version === null || !Object.hasOwn(THRESHOLDS_BY_VERSION, version)) return null;
+	return THRESHOLDS_BY_VERSION[version];
+}
+
 export function isSignalMetric(metric: string): metric is SignalMetric {
-	return Object.hasOwn(METRIC_THRESHOLDS, metric);
+	return Object.hasOwn(METRIC_UNITS, metric);
 }
 
 export function isSignalFlag(flag: string): flag is SignalFlag {
 	return (SIGNAL_FLAGS as readonly string[]).includes(flag);
 }
 
-/** Whether a measured value lies on the flagging side of its threshold. */
-export function beyondThreshold(metric: SignalMetric, value: number | null): boolean {
-	if (value === null || !Number.isFinite(value)) return false;
-	const t = METRIC_THRESHOLDS[metric];
+/** Whether a measured value lies on the flagging side of its threshold;
+ *  never, when the version's thresholds are unknown. */
+export function beyondThreshold(
+	thresholds: VersionThresholds | null,
+	metric: SignalMetric,
+	value: number | null,
+): boolean {
+	if (!thresholds || value === null || !Number.isFinite(value)) return false;
+	const t = thresholds[metric];
 	if (t.side === 'gt') return value > t.value;
 	if (t.side === 'gte') return value >= t.value;
 	return value < t.value;
@@ -75,7 +104,7 @@ export function beyondThreshold(metric: SignalMetric, value: number | null): boo
 /** A measured value in its unit, in the reader's locale; null stays null. */
 export function formatMetricValue(metric: SignalMetric, value: number | null, locale: string): string | null {
 	if (value === null || !Number.isFinite(value)) return null;
-	const unit = METRIC_THRESHOLDS[metric].unit;
+	const unit = METRIC_UNITS[metric];
 	if (unit === 'share') {
 		return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(value);
 	}
@@ -95,9 +124,15 @@ export function formatMetricValue(metric: SignalMetric, value: number | null, lo
 	}
 }
 
-/** The threshold as the operator reads it: "> 25 m", "< 4", ">= 98 %". */
-export function formatThreshold(metric: SignalMetric, locale: string): string {
-	const t = METRIC_THRESHOLDS[metric];
+/** The threshold as the operator reads it: "> 25 m", "< 4", ">= 98 %"; null
+ *  when the version's thresholds are unknown. */
+export function formatThreshold(
+	thresholds: VersionThresholds | null,
+	metric: SignalMetric,
+	locale: string,
+): string | null {
+	if (!thresholds) return null;
+	const t = thresholds[metric];
 	const sign = t.side === 'gt' ? '>' : t.side === 'gte' ? '≥' : '<';
 	return `${sign} ${formatMetricValue(metric, t.value, locale)}`;
 }

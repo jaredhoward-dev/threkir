@@ -7202,6 +7202,7 @@ export const messages = {
 	"admin.signalQuality.summaryHeading": "Distribución por valor medido",
 	"admin.signalQuality.summaryHint": "De las carreras comprobadas, cuántas tenían el valor; de esas, cuántas llevan su marca, con su porcentaje sobre las que tenían el valor (una marca que se lee de dos valores, como GNSS débil del número de satélites o del C/N0, puede venir del otro); y los percentiles 10, 50, 90 y 99.",
 	"admin.signalQuality.beyondNote": "Un percentil en rojo está del lado que marca de su umbral. Los umbrales son constantes de la función segment-match; cámbialos allí.",
+	"admin.signalQuality.thresholdsUnknown": "Los umbrales de la versión {version} del detector aún no están en esta página, así que no se muestra ningún umbral ni se marca ningún percentil. Copia la fila de esa versión de segment-match a la página.",
 	"admin.signalQuality.colMetric": "Valor medido",
 	"admin.signalQuality.colThreshold": "Umbral",
 	"admin.signalQuality.colMeasured": "Medidas",

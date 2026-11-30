@@ -7201,6 +7201,7 @@ export const messages = {
 	"admin.signalQuality.summaryHeading": "Distribuição por valor medido",
 	"admin.signalQuality.summaryHint": "Das corridas verificadas, quantas tinham o valor; dessas, quantas têm a marcação, com a percentagem sobre as que tinham o valor (uma marcação lida de dois valores, como GNSS fraco pelo número de satélites ou pelo C/N0, pode vir do outro); e os percentis 10, 50, 90 e 99.",
 	"admin.signalQuality.beyondNote": "Um percentil a vermelho está do lado que marca do seu limiar. Os limiares são constantes da função segment-match; altere-os aí.",
+	"admin.signalQuality.thresholdsUnknown": "Os limiares da versão {version} do detetor ainda não estão nesta página, por isso nenhum limiar é mostrado e nenhum percentil é marcado. Copie a linha dessa versão do segment-match para a página.",
 	"admin.signalQuality.colMetric": "Valor medido",
 	"admin.signalQuality.colThreshold": "Limiar",
 	"admin.signalQuality.colMeasured": "Medidas",
