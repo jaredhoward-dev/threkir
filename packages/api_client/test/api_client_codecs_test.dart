@@ -234,6 +234,27 @@ void main() {
       );
     });
 
+    test('a mock-location fix round-trips as mocked: true, a real one omits it',
+        () {
+      const w = Waypoint(
+          lat: 47.37, lng: 8.54, cumulativeDistanceMetres: 90, mocked: true);
+      final json = ApiClient.debugWaypointToJson(w);
+      expect(json['mocked'], isTrue);
+      final back = ApiClient.debugWaypointFromJson(
+          jsonDecode(jsonEncode(json)) as Map<String, dynamic>);
+      expect(back.mocked, isTrue);
+      expect(back.cumulativeDistanceMetres, 90);
+      expect(
+        ApiClient.debugWaypointToJson(const Waypoint(lat: 1, lng: 2))
+            .containsKey('mocked'),
+        isFalse,
+      );
+      expect(
+        ApiClient.debugWaypointFromJson(const {'lat': 1, 'lng': 2}).mocked,
+        isFalse,
+      );
+    });
+
     test('the uploaded track blob keeps off-track fixes in order, flagged', () {
       final blob = ApiClient.debugTrackBlobJson(const [
         Waypoint(lat: 47.37, lng: 8.54, cumulativeDistanceMetres: 0),
