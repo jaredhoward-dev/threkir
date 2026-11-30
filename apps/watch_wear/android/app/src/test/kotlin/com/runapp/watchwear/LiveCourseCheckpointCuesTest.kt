@@ -260,4 +260,68 @@ class LiveCourseCheckpointCuesTest {
         )
         assertEquals("Finished! 10:00", courseCueLabel(CourseCueView(600.0, laps = 1, missed = 3), get))
     }
+
+    // The three measurements decisions § 2648 aligned with the attempt card.
+
+    /// A fix at (north, east) metres at second [t].
+    private fun fix(north: Double, east: Double, t: Double): Fix {
+        val p = at(north, east)
+        return Fix(p.lat, p.lng, t * 1000.0)
+    }
+
+    @Test
+    fun `a fix on a repeated timestamp is placed on the course line, as the card places it`() {
+        // Round checkpoint 2 and back near the line at 520 m, 30 m east (36 m
+        // from the checkpoint, so not passed, and placed short of 535 m).
+        // Two fixes on the next fix's timestamp sit at 560 and 600 m on the
+        // line: the timer skips them, the card does not, and 600 m is past
+        // checkpoint 2 by more than the tolerance.
+        val fixes = path(-30.0 to 0.0, 400.0 to 0.0, 460.0 to 100.0, 520.0 to 30.0).toMutableList()
+        val t = fixes.last().tMs
+        fixes += Fix(at(560.0).lat, at(560.0).lng, t)
+        fixes += Fix(at(600.0).lat, at(600.0).lng, t)
+        fixes += fix(520.0, 30.0, t / 1000.0 + 15)
+        val timer = LiveCourseTimer(straight)
+        val events = feed(timer, fixes)
+        assertEquals(listOf(2), events.filterIsInstance<CourseEvent.MissedCheckpoint>().map { it.number })
+        // Without the two, nothing places the runner past it.
+        val without = feed(LiveCourseTimer(straight), fixes.filterIndexed { k, _ -> k != fixes.size - 3 && k != fixes.size - 2 })
+        assertTrue(without.none { it is CourseEvent.MissedCheckpoint })
+    }
+
+    /// Checkpoint 3 off the straight path, so a straight run never passes it,
+    /// and no line, so only the finish entry can warn.
+    private val offPath = straight.copy(checkpoints = listOf(at(250.0), at(500.0), at(750.0, 60.0)), line = emptyList())
+
+    @Test
+    fun `the length guard runs from the start crossing to the finish crossing, as the card measures`() {
+        // Fixes every 9 s: 38 m behind the start line, 2 m past it, on in
+        // 40 m steps to 962 m, then 999 m and 1037 m. The card measures start
+        // edge to finish edge, 1000 m; the fix after the start to the fix
+        // after the finish would be 1035 m. A lower bound of 1020 m is
+        // between the two: the card does not report the miss, so the wrist
+        // must not either; at 990 m both do.
+        val north = listOf(-38.0) + (0..24).map { 2.0 + 40.0 * it } + listOf(999.0, 1037.0)
+        val fixes = north.mapIndexed { k, n -> fix(n, 0.0, 9.0 * k) }
+        fun missed(bound: Double) = feed(
+            LiveCourseTimer(offPath.copy(distanceM = bound / (1 - COURSE_LENGTH_TOLERANCE))),
+            fixes,
+        ).also { ev ->
+            assertTrue(ev.any { it is CourseEvent.Started })
+            assertTrue(ev.none { it is CourseEvent.Finished })
+        }.filterIsInstance<CourseEvent.MissedCheckpoint>().map { it.number }
+        assertEquals(emptyList<Int>(), missed(1020.0))
+        assertEquals(listOf(3), missed(990.0))
+    }
+
+    @Test
+    fun `a finish entered across a GPS dropout without the last checkpoint warns`() {
+        // 4 m/s to 900 m, then 90 s with no fix, then 30 m past the finish
+        // line: past the box's depth, across a gap the line rule refuses.
+        val fixes = path(-30.0 to 0.0, 900.0 to 0.0).toMutableList()
+        fixes += fix(1030.0, 0.0, fixes.last().tMs / 1000.0 + 90)
+        val events = feed(LiveCourseTimer(offPath), fixes)
+        assertTrue(events.none { it is CourseEvent.Finished })
+        assertEquals(listOf(3), events.filterIsInstance<CourseEvent.MissedCheckpoint>().map { it.number })
+    }
 }
