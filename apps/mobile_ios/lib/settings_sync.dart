@@ -97,6 +97,12 @@ class SettingsSyncService extends ChangeNotifier {
       _applyDevice(loaded.device);
       _mirrorAppleWatchHrZones(loaded);
       _synced = true;
+      // Only a bag the server returned makes an absent voice key mean "on":
+      // a cache-only load after a reinstall is empty, not the runner's
+      // choice (decisions § 2656).
+      if (loaded.isServerHydrated) {
+        await preferences.markVoiceSettingsSynced();
+      }
       await _syncTimeZone(loaded);
     } catch (e) {
       debugPrint('[SettingsSyncService] settings load failed: $e');

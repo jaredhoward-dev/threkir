@@ -14,7 +14,8 @@
   "rejected_courses": "{name, course}: a course the watch refuses whole. `repeat` {field, point, count}, when present, fills that array with count copies of point before reading",
   "dropped_payloads": "{name, payload_version, courses_json}: a delivery the watch ignores (null, never an empty list)",
   "voice": "{key, cases}: `key` is the DataMap key the phone writes its effective park course voice switch under (a bool, or left out); each case {name, phone (bool or null for absent), universal (the watch's universal-bag read), expected} is whether the watch speaks course lines. Additive, so payload_version stays 1 (decisions § 2652)",
-  "master_voice": "{key, cases}: as `voice`, for the phone's effective master voice switch (`voice_feedback_enabled`, universal then device bag); expected is whether the watch speaks at all. Additive, so payload_version stays 1 (decisions § 2656)"
+  "master_voice": "{key, cases}: as `voice`, for the phone's effective master voice switch (`voice_feedback_enabled`, universal then device bag); expected is whether the watch speaks at all. Additive, so payload_version stays 1 (decisions § 2656)",
+  "phone_known": "{name, server_synced, set_on_phone, sent}: when the phone writes `voice.key` and `master_voice.key` at all. Each is sent only once the phone knows the value (a server-hydrated settings sync has been applied, or the runner set that switch on this phone); before that, a fresh install's launch default would override the runner's real choice, so the key is left out and the watch keeps its universal-bag read (the `phone: null` cases above). Decisions § 2656"
  },
  "cases": [
   {
@@ -1479,5 +1480,25 @@
     "expected": true
    }
   ]
- }
+ },
+ "phone_known": [
+  {
+   "name": "a fresh install before its first sync omits the key",
+   "server_synced": false,
+   "set_on_phone": false,
+   "sent": false
+  },
+  {
+   "name": "after a server-hydrated sync the effective value is sent",
+   "server_synced": true,
+   "set_on_phone": false,
+   "sent": true
+  },
+  {
+   "name": "a switch set on this phone is sent before any sync",
+   "server_synced": false,
+   "set_on_phone": true,
+   "sent": true
+  }
+ ]
 }
