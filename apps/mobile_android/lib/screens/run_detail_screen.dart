@@ -1121,6 +1121,40 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  /// The park course self-fix (decisions § 2635): the same local write and
+  /// compare-and-swap push as the edit dialog, for the activity type alone.
+  /// The server's re-score trigger on activity_type queues the run's segment
+  /// match again. True when the local copy was saved.
+  Future<bool> _changeActivityType(String type) async {
+    final metadata = Map<String, dynamic>.from(run.metadata ?? const {});
+    metadata[MetadataKeys.activityType] = type;
+    final updated = Run(
+      id: run.id,
+      startedAt: run.startedAt,
+      duration: run.duration,
+      distanceMetres: run.distanceMetres,
+      track: run.track,
+      routeId: run.routeId,
+      source: run.source,
+      externalId: run.externalId,
+      metadata: metadata,
+      createdAt: run.createdAt,
+    );
+    try {
+      await widget.runStore.update(updated);
+    } catch (e) {
+      debugPrint('activity type change failed for ${run.id}: $e');
+      return false;
+    }
+    if (!mounted) return true;
+    setState(() => run = updated);
+    final api = widget.apiClient;
+    if (api != null) {
+      await pushPendingRunEdit(api, widget.runStore, updated.id);
+    }
+    return true;
+  }
+
   Widget _durationSubField(
     TextEditingController ctl,
     String suffix,
@@ -1747,6 +1781,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           unit: unit,
           activityType: run.metadata?[MetadataKeys.activityType] as String?,
           metadata: run.metadata,
+          onChangeActivityType: _changeActivityType,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),

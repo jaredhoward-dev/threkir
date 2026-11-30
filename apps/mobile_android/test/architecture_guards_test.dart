@@ -5758,6 +5758,12 @@ void main() {
       // (decisions § 2514). Cancel logs nothing; "Review consent" only opens
       // the consent screen. Nothing is discarded either way.
       'health_consent_gate.dart::l10n.healthConsentFoodTitle': 1,
+      // The park course self-fixes (decisions § 2635). Send files an appeal a
+      // person decides, changing nothing; Change saves the activity type
+      // through the run edit path, which the runner can change back. Cancel
+      // does nothing in either.
+      'widgets/park_course_fix_dialogs.dart::l10n.runDetailParkCourseAppealTitle': 1,
+      'widgets/park_course_fix_dialogs.dart::l10n.runDetailParkCourseActivityTitle': 1,
     };
 
     test('no AlertDialog outside the reviewed set omits error emphasis', () {

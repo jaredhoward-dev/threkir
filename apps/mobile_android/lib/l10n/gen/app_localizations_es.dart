@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -575,8 +576,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           '$count carreras están guardadas en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
-      one:
-          '1 carrera está guardada en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
+      one: '1 carrera está guardada en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
     );
     return '$_temp0';
   }
@@ -13576,8 +13576,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Tu calendario no puede omitir las fechas canceladas: $count fechas canceladas seguirán apareciendo.',
-      one:
-          'Tu calendario no puede omitir las fechas canceladas: 1 fecha cancelada seguirá apareciendo.',
+      one: 'Tu calendario no puede omitir las fechas canceladas: 1 fecha cancelada seguirá apareciendo.',
     );
     return '$_temp0';
   }
@@ -23026,8 +23025,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Empieza a grabar en el recuadro verde. Sigue las flechas $n vueltas al circuito y termina en el recuadro rojo.',
-      one:
-          'Empieza a grabar en el recuadro verde. Sigue las flechas hasta el recuadro rojo.',
+      one: 'Empieza a grabar en el recuadro verde. Sigue las flechas hasta el recuadro rojo.',
     );
     return '$_temp0';
   }
@@ -23039,8 +23037,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Empieza a grabar en el recuadro de salida. Sigue las flechas $n vueltas al circuito y termina en el mismo recuadro.',
-      one:
-          'Empieza a grabar en el recuadro de salida. Sigue las flechas y termina en el mismo recuadro.',
+      one: 'Empieza a grabar en el recuadro de salida. Sigue las flechas y termina en el mismo recuadro.',
     );
     return '$_temp0';
   }
@@ -23069,8 +23066,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Mapa del recorrido con $n puntos de control. La leyenda de abajo explica cada marca.',
-      one:
-          'Mapa del recorrido con 1 punto de control. La leyenda de abajo explica cada marca.',
+      one: 'Mapa del recorrido con 1 punto de control. La leyenda de abajo explica cada marca.',
       zero: 'Mapa del recorrido. La leyenda de abajo explica cada marca.',
     );
     return '$_temp0';
@@ -24578,6 +24574,72 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get runDetailParkCourseOffBoardImported =>
       'Los tiempos de recorrido de esta actividad no están en las clasificaciones por la forma en que se importó. Las clasificaciones solo cuentan actividades grabadas.';
+
+  @override
+  String get runDetailParkCourseRechecking =>
+      'Tus tiempos de recorrido se están revisando de nuevo tras el cambio de tipo de actividad. Puede tardar unos minutos.';
+
+  @override
+  String get runDetailParkCourseAppealAction => 'Pedir una revisión';
+
+  @override
+  String get runDetailParkCourseAppealTitle => '¿Pedir una revisión?';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'Cuéntanos por qué este tiempo es correcto. Una persona lo revisa y decide. Pedirlo no devuelve el tiempo a la clasificación por sí solo.';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel =>
+      '¿Por qué es correcto este tiempo?';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => 'Enviar';
+
+  @override
+  String get runDetailParkCourseAppealSent =>
+      'Enviado. Una persona revisará este tiempo.';
+
+  @override
+  String get runDetailParkCourseAppealRequested => 'Revisión pedida';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready =>
+      'Ya pediste una revisión de este tiempo.';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'Este tiempo ya no se puede revisar. Recarga la página para ver su estado.';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      'No se pudo enviar la solicitud. Inténtalo de nuevo.';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'Cambiar tipo de actividad';
+
+  @override
+  String get runDetailParkCourseActivityTitle =>
+      '¿Cambiar el tipo de esta actividad?';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      'Elige lo que hiciste. Después se revisan de nuevo los tiempos de recorrido para las clasificaciones, lo que puede tardar unos minutos.';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => 'Cambiar';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'Tipo de actividad cambiado. Tus tiempos de recorrido se están revisando de nuevo.';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'El tipo de esta actividad se cambió en otro sitio. Revísalo e inténtalo de nuevo.';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'No se pudo cambiar el tipo de actividad. Inténtalo de nuevo.';
 
   @override
   String runDetailParkCourseAttemptMockedLocation(String course) {

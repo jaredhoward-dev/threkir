@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -22908,6 +22909,68 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get runDetailParkCourseOffBoardImported =>
       'インポートの方法により、このアクティビティのコースタイムはランキングに載りません。ランキングの対象は記録されたアクティビティのみです。';
+
+  @override
+  String get runDetailParkCourseRechecking =>
+      'アクティビティの種類を変更したため、コースタイムを再確認しています。数分かかることがあります。';
+
+  @override
+  String get runDetailParkCourseAppealAction => '確認を依頼する';
+
+  @override
+  String get runDetailParkCourseAppealTitle => '確認を依頼しますか？';
+
+  @override
+  String get runDetailParkCourseAppealBody =>
+      'このタイムが正しい理由を教えてください。担当者が確認して判断します。依頼しただけではタイムはランキングに戻りません。';
+
+  @override
+  String get runDetailParkCourseAppealNoteLabel => 'このタイムが正しい理由';
+
+  @override
+  String get runDetailParkCourseAppealSubmit => '送信';
+
+  @override
+  String get runDetailParkCourseAppealSent => '送信しました。担当者がこのタイムを確認します。';
+
+  @override
+  String get runDetailParkCourseAppealRequested => '確認を依頼済み';
+
+  @override
+  String get runDetailParkCourseAppealErrorAlready => 'このタイムの確認はすでに依頼済みです。';
+
+  @override
+  String get runDetailParkCourseAppealErrorGone =>
+      'このタイムはもう確認を依頼できません。再読み込みして状態を確認してください。';
+
+  @override
+  String get runDetailParkCourseAppealErrorFailed =>
+      '依頼を送信できませんでした。もう一度お試しください。';
+
+  @override
+  String get runDetailParkCourseActivityAction => 'アクティビティの種類を変更';
+
+  @override
+  String get runDetailParkCourseActivityTitle => 'このアクティビティの種類を変更しますか？';
+
+  @override
+  String get runDetailParkCourseActivityBody =>
+      '実際に行ったものを選んでください。その後、コースタイムがランキング用に再確認されます。数分かかることがあります。';
+
+  @override
+  String get runDetailParkCourseActivitySubmit => '変更';
+
+  @override
+  String get runDetailParkCourseActivitySaved =>
+      'アクティビティの種類を変更しました。コースタイムを再確認しています。';
+
+  @override
+  String get runDetailParkCourseActivityConflict =>
+      'このアクティビティの種類は別の場所で変更されました。確認してからもう一度お試しください。';
+
+  @override
+  String get runDetailParkCourseActivityFailed =>
+      'アクティビティの種類を変更できませんでした。もう一度お試しください。';
 
   @override
   String runDetailParkCourseAttemptMockedLocation(String course) {

@@ -4,10 +4,16 @@ import { en } from '../i18n/locales/en.ts';
 import { interpolate } from '../i18n/interpolate.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import type { RunParkCourseTime } from './park_courses.ts';
-import { parkCourseStandingNotes, parkCourseTimesFor, runBoardBlock } from './park_course_standing.ts';
+import {
+	ON_FOOT_ACTIVITY_TYPES,
+	isOnFootActivity,
+	parkCourseStandingNotes,
+	parkCourseTimesFor,
+	runBoardBlock,
+} from './park_course_standing.ts';
 
 const t = (key: MessageKey, params?: Record<string, string | number>) => interpolate(en[key], params, 'en');
-const opts = { activityLabel: 'Ride', formatTime: (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` };
+const opts = { activityType: 'cycle', activityLabel: 'Ride', formatTime: (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` };
 
 function time(over: Partial<RunParkCourseTime> = {}): RunParkCourseTime {
 	return {
@@ -52,7 +58,11 @@ test('an excluded time names the course, the time and the reason the decider wro
 		t,
 	);
 	assert.deepEqual(notes, [
-		{ id: 'e1', text: "Lake Loop: your 21:42 isn't on the board. The pace on this stretch is faster than a person can run." },
+		{
+			id: 'e1',
+			text: "Lake Loop: your 21:42 isn't on the board. The pace on this stretch is faster than a person can run.",
+			action: { kind: 'appeal', effortId: 'e1', label: 'Lake Loop · 21:42' },
+		},
 	]);
 });
 
@@ -110,6 +120,48 @@ test('each provenance reason has its own sentence', () => {
 test('a run with no course time, or only counted ones, gets no run-level note', () => {
 	assert.deepEqual(parkCourseStandingNotes([], { import_provenance: 'manual' }, opts, t), []);
 	assert.deepEqual(parkCourseStandingNotes([time()], { import_provenance: 'manual' }, opts, t), []);
+});
+
+test('an excluded or under-review time offers an appeal; an ok one does not', () => {
+	const notes = parkCourseStandingNotes(
+		[time({ state: 'under_review' }), time({ effort_id: 'e2' }), time({ effort_id: 'e3', state: 'excluded' })],
+		{},
+		opts,
+		t,
+	);
+	assert.deepEqual(
+		notes.map((n) => [n.id, n.action?.kind]),
+		[
+			['e1', 'appeal'],
+			['e3', 'appeal'],
+		],
+	);
+});
+
+test('the activity note offers the activity change; a provenance note offers nothing', () => {
+	const [activity] = parkCourseStandingNotes([time({ counts_on_boards: false })], {}, opts, t);
+	assert.deepEqual(activity.action, { kind: 'activity' });
+	for (const provenance of ['manual', 'trainer', 'flagged', 'gps_watch']) {
+		const [note] = parkCourseStandingNotes([time({ counts_on_boards: false })], { import_provenance: provenance }, opts, t);
+		assert.equal(note.action, undefined);
+	}
+});
+
+test('a run already on foot says its times are being checked again and offers nothing', () => {
+	for (const activityType of [...ON_FOOT_ACTIVITY_TYPES, null]) {
+		const [note] = parkCourseStandingNotes([time({ counts_on_boards: false })], {}, { ...opts, activityType }, t);
+		assert.equal(note.action, undefined);
+		assert.equal(note.text, en['runDetail.parkCourseRechecking']);
+	}
+});
+
+test('isOnFootActivity: the four on-foot types and a missing type count; a ride does not', () => {
+	assert.deepEqual(ON_FOOT_ACTIVITY_TYPES, ['run', 'walk', 'hike', 'stroller']);
+	assert.equal(isOnFootActivity(null), true);
+	assert.equal(isOnFootActivity(undefined), true);
+	assert.equal(isOnFootActivity('hike'), true);
+	assert.equal(isOnFootActivity('cycle'), false);
+	assert.equal(isOnFootActivity('ski'), false);
 });
 
 test("parkCourseTimesFor: run A's read never explains run B", () => {

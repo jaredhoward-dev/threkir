@@ -38083,6 +38083,114 @@ abstract class AppLocalizations {
   /// **'This run\'s course times aren\'t on the boards because of how it was imported. Boards count only recorded runs.'**
   String get runDetailParkCourseOffBoardImported;
 
+  /// Run detail: the run's activity type is now on foot but the boards have not re-scored its course times yet
+  ///
+  /// In en, this message translates to:
+  /// **'Your course times are being checked again after the activity type change. This can take a few minutes.'**
+  String get runDetailParkCourseRechecking;
+
+  /// Run detail: button on an off-board park course time asking a person to review it
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a review'**
+  String get runDetailParkCourseAppealAction;
+
+  /// Title of the dialog asking for a review of an off-board park course time
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a review?'**
+  String get runDetailParkCourseAppealTitle;
+
+  /// Body of the review request dialog: a person decides, asking changes nothing by itself
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us why this time is right. A person looks at it and decides. Asking doesn\'t put the time back on the board by itself.'**
+  String get runDetailParkCourseAppealBody;
+
+  /// Label of the required note in the review request dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Why is this time right?'**
+  String get runDetailParkCourseAppealNoteLabel;
+
+  /// Send button of the review request dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get runDetailParkCourseAppealSubmit;
+
+  /// Confirmation after a review request was sent
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. A person will look at this time.'**
+  String get runDetailParkCourseAppealSent;
+
+  /// Shown in place of the button once a review was requested
+  ///
+  /// In en, this message translates to:
+  /// **'Review requested'**
+  String get runDetailParkCourseAppealRequested;
+
+  /// Error: the runner already has a pending review request on this time
+  ///
+  /// In en, this message translates to:
+  /// **'You already asked for a review of this time.'**
+  String get runDetailParkCourseAppealErrorAlready;
+
+  /// Error: the time is no longer off the board or no longer exists
+  ///
+  /// In en, this message translates to:
+  /// **'This time can\'t be reviewed any more. Reload the page to see where it stands.'**
+  String get runDetailParkCourseAppealErrorGone;
+
+  /// Error: the review request could not be sent
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the request. Try again.'**
+  String get runDetailParkCourseAppealErrorFailed;
+
+  /// Run detail: button changing the run's activity type when that keeps its course times off the boards
+  ///
+  /// In en, this message translates to:
+  /// **'Change activity type'**
+  String get runDetailParkCourseActivityAction;
+
+  /// Title of the dialog changing the run's activity type
+  ///
+  /// In en, this message translates to:
+  /// **'Change this run\'s activity type?'**
+  String get runDetailParkCourseActivityTitle;
+
+  /// Body of the activity type dialog: the course times are re-checked after the change
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what you did. The run\'s course times are then checked again for the boards, which can take a few minutes.'**
+  String get runDetailParkCourseActivityBody;
+
+  /// Confirm button of the activity type dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get runDetailParkCourseActivitySubmit;
+
+  /// Confirmation after the run's activity type changed
+  ///
+  /// In en, this message translates to:
+  /// **'Activity type changed. Your course times are being checked again.'**
+  String get runDetailParkCourseActivitySaved;
+
+  /// Error: the activity type changed elsewhere since the page loaded
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s activity type was changed somewhere else. Check it and try again.'**
+  String get runDetailParkCourseActivityConflict;
+
+  /// Error: the activity type could not be changed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change the activity type. Try again.'**
+  String get runDetailParkCourseActivityFailed;
+
   /// Run detail park course attempt card: the course was completed but a fix inside it came from a mock-location app, so it was refused
   ///
   /// In en, this message translates to:

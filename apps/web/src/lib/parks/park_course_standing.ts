@@ -41,23 +41,49 @@ const BLOCK_KEY = {
 	imported: 'runDetail.parkCourseOffBoardImported',
 } as const satisfies Record<RunBoardBlock, MessageKey>;
 
+/**
+ * The activity types the boards count, as `private.is_on_foot_activity`
+ * lists them (decisions § 2617); `scripts/check_shared_constants.mjs` holds
+ * this copy to the SQL. The activity self-fix offers these and nothing else.
+ */
+export const ON_FOOT_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'stroller'] as const;
+
+/** Whether the boards count [activityType]; a missing one is a run, as the column defaults. */
+export function isOnFootActivity(activityType: string | null | undefined): boolean {
+	return (ON_FOOT_ACTIVITY_TYPES as readonly string[]).includes(activityType ?? 'run');
+}
+
+/**
+ * What a note offers the runner (decisions § 2635): ask for a review of an
+ * excluded or under-review time, or change the run's activity type when that
+ * is what keeps its times off.
+ */
+export type StandingAction = { kind: 'appeal'; effortId: string; label: string } | { kind: 'activity' };
+
 export interface StandingNote {
 	/** Stable per note: the effort id, or `run` for the run-level note. */
 	id: string;
 	text: string;
+	action?: StandingAction;
 }
 
 /**
  * The notes run detail shows its owner: one per course time that is
- * excluded or under review, with the reason the decider wrote, then one for
- * the whole run when an `ok` time does not count. A counted `ok` time says
- * nothing. A state this build does not know is left out rather than guessed
- * at.
+ * excluded or under review, with the reason the decider wrote and an appeal,
+ * then one for the whole run when an `ok` time does not count. A counted
+ * `ok` time says nothing. A state this build does not know is left out
+ * rather than guessed at.
+ *
+ * The run note offers the activity change only when the activity type is
+ * what blocks it. When the run's type is already on foot, the server's
+ * "does not count" predates a change the runner just made (the re-score is
+ * a queued job), so the note says the times are being checked again and
+ * offers nothing.
  */
 export function parkCourseStandingNotes(
 	times: readonly RunParkCourseTime[],
 	metadata: unknown,
-	opts: { activityLabel: string; formatTime: (seconds: number) => string },
+	opts: { activityType: string | null; activityLabel: string; formatTime: (seconds: number) => string },
 	t: Translate,
 ): StandingNote[] {
 	const out: StandingNote[] = [];
@@ -81,10 +107,25 @@ export function parkCourseStandingNotes(
 				: params.reason
 					? 'runDetail.parkCourseUnderReview'
 					: 'runDetail.parkCourseUnderReviewNoReason';
-		out.push({ id: time.effort_id, text: t(key, params) });
+		out.push({
+			id: time.effort_id,
+			text: t(key, params),
+			action: { kind: 'appeal', effortId: time.effort_id, label: `${time.course_name} · ${params.time}` },
+		});
 	}
 	if (runBlocked) {
-		out.push({ id: 'run', text: t(BLOCK_KEY[runBoardBlock(metadata)], { activity: opts.activityLabel }) });
+		const block = runBoardBlock(metadata);
+		if (block !== 'activity') {
+			out.push({ id: 'run', text: t(BLOCK_KEY[block]) });
+		} else if (isOnFootActivity(opts.activityType)) {
+			out.push({ id: 'run', text: t('runDetail.parkCourseRechecking') });
+		} else {
+			out.push({
+				id: 'run',
+				text: t(BLOCK_KEY.activity, { activity: opts.activityLabel }),
+				action: { kind: 'activity' },
+			});
+		}
 	}
 	return out;
 }

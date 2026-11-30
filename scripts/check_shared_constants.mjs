@@ -221,6 +221,9 @@ function runsSourceFilterSites(ctx) {
 /** @type {readonly string[]} */
 export const NOT_ON_FOOT_ACTIVITIES = ['cycle'];
 
+export const ON_FOOT_WEB = 'apps/web/src/lib/parks/park_course_standing.ts';
+export const ON_FOOT_MOBILE = 'apps/mobile_android/lib/widgets/run_park_course_attempts.dart';
+
 /**
  * The live readers of global_segment_efforts that rank, record or award, and
  * head_to_head, whose catalogue branch counts as a board for provenance
@@ -1546,6 +1549,28 @@ export const REGISTRY = [
 			{ label: 'private.is_on_foot_activity (the rule)', sites: onFootRuleSites },
 			{ label: 'runs_activity_type_check minus NOT_ON_FOOT_ACTIVITIES', sites: onFootActivityCheckSites },
 			{ label: 'board readers calling the rule', sites: onFootBoardReaderSites },
+			// The run-detail activity self-fix offers these and reads a run on one
+			// of them as already counting (decisions § 2635).
+			{
+				label: 'web (apps/web/src/lib/parks/park_course_standing.ts)',
+				sites: (ctx) => [
+					{
+						key: 'on-foot',
+						where: 'ON_FOOT_ACTIVITY_TYPES',
+						values: parseStringList(ctx.read(ON_FOOT_WEB), 'ON_FOOT_ACTIVITY_TYPES'),
+					},
+				],
+			},
+			{
+				label: 'mobile (apps/mobile_android/lib/widgets/run_park_course_attempts.dart)',
+				sites: (ctx) => [
+					{
+						key: 'on-foot',
+						where: 'kOnFootActivityTypes',
+						values: parseStringList(ctx.read(ON_FOOT_MOBILE), 'kOnFootActivityTypes'),
+					},
+				],
+			},
 		],
 	},
 	{

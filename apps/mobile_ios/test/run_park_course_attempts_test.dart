@@ -48,6 +48,16 @@ class _FakeApi extends ApiClient {
   final bool resolves;
   int reads = 0;
   final opened = <String>[];
+  final appeals = <String>[];
+
+  @override
+  Future<String> appealSegmentEffort({
+    required String effortId,
+    required String notes,
+  }) async {
+    appeals.add('$effortId: $notes');
+    return 'report-1';
+  }
 
   @override
   String? get userId => viewerId;
@@ -124,6 +134,7 @@ Future<void> _pump(
   DistanceUnit unit = DistanceUnit.km,
   String? activityType,
   Map<String, dynamic>? metadata,
+  Future<bool> Function(String activityType)? onChangeActivityType,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -136,6 +147,7 @@ Future<void> _pump(
           unit: unit,
           activityType: activityType,
           metadata: metadata,
+          onChangeActivityType: onChangeActivityType,
         ),
       ),
     ),
@@ -505,6 +517,100 @@ void main() {
         metadata: {'import_provenance': 'manual'},
       );
       expect(find.byKey(const Key('run-park-course-standing')), findsNothing);
+    });
+
+    testWidgets('an excluded time offers a review; sending it files the appeal', (
+      tester,
+    ) async {
+      final api = _FakeApi(times: [_time(state: 'excluded', reason: 'Too fast.')]);
+      await _pump(tester, api);
+      await tester.tap(find.byKey(const Key('run-park-course-appeal-effort-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ask for a review?'), findsOneWidget);
+      expect(find.text('Beaver Lake Trail · 21:42'), findsOneWidget);
+      final submit = find.byKey(const Key('park-course-appeal-submit'));
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      await tester.enterText(
+        find.byKey(const Key('park-course-appeal-note')),
+        '  I ran it on foot.  ',
+      );
+      await tester.pump();
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump();
+      expect(api.appeals, ['effort-1: I ran it on foot.']);
+      expect(
+        find.byKey(const Key('run-park-course-appeal-requested-effort-1')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('run-park-course-appeal-effort-1')), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a ride offers the activity change and saves the chosen type', (
+      tester,
+    ) async {
+      final changed = <String>[];
+      await _pump(
+        tester,
+        _FakeApi(times: [_time(counts: false)]),
+        activityType: 'cycle',
+        onChangeActivityType: (type) async {
+          changed.add(type);
+          return true;
+        },
+      );
+      await tester.tap(find.byKey(const Key('run-park-course-activity')));
+      await tester.pumpAndSettle();
+      expect(find.text("Change this run's activity type?"), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-activity-cycle')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('park-course-activity-walk')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('park-course-activity-submit')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(changed, ['walk']);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a ride with no edit path offers no change', (tester) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time(counts: false)]),
+        activityType: 'cycle',
+      );
+      expect(find.byKey(const Key('run-park-course-activity')), findsNothing);
+    });
+
+    testWidgets('a run already on foot says its times are being checked again', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time(counts: false)]),
+        activityType: 'run',
+        onChangeActivityType: (_) async => true,
+      );
+      expect(find.textContaining('being checked again'), findsOneWidget);
+      expect(find.byKey(const Key('run-park-course-activity')), findsNothing);
+    });
+
+    testWidgets('a manual import offers neither fix', (tester) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time(counts: false)]),
+        activityType: 'cycle',
+        metadata: {'import_provenance': 'manual'},
+        onChangeActivityType: (_) async => true,
+      );
+      expect(find.byKey(const Key('run-park-course-activity')), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+    });
+
+    test('the on-foot types match the boards; a missing type is a run', () {
+      expect(kOnFootActivityTypes, ['run', 'walk', 'hike', 'stroller']);
+      expect(isOnFootActivity(null), isTrue);
+      expect(isOnFootActivity('stroller'), isTrue);
+      expect(isOnFootActivity('cycle'), isFalse);
     });
 
     test('provenance names its own reason, else the activity type', () {
