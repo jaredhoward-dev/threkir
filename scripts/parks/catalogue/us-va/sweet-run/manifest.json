@@ -164,7 +164,7 @@
           },
           {
             "kind": "crossing",
-            "crossing": "bridge",
+            "crossing": "ford",
             "at_m": 2006
           },
           {
@@ -412,7 +412,7 @@
           },
           {
             "kind": "crossing",
-            "crossing": "bridge",
+            "crossing": "ford",
             "at_m": 2022
           },
           {
