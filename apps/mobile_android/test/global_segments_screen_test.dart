@@ -14,6 +14,7 @@ import '../lib/screens/park_courses_screen.dart';
 import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/routes_views.dart';
+import '../lib/widgets/verified_effort_badge.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -242,7 +243,12 @@ class _ThrowingBoardApi extends _CatalogueApi {
       throw StateError('leaderboard network down');
 }
 
-GlobalSegmentLeaderboardEntry _entry(String userId, String name, int rank) =>
+GlobalSegmentLeaderboardEntry _entry(
+  String userId,
+  String name,
+  int rank, {
+  bool verified = false,
+}) =>
     GlobalSegmentLeaderboardEntry(
       effort: GlobalSegmentEffortRow(
         id: 'e-$userId',
@@ -257,6 +263,7 @@ GlobalSegmentLeaderboardEntry _entry(String userId, String name, int rank) =>
       ),
       athlete: PublicProfile(id: userId, displayName: name),
       rank: rank,
+      verified: verified,
     );
 
 Widget _host(Widget child) => MaterialApp(
@@ -587,6 +594,35 @@ void main() {
       expect(find.text('You'), findsOneWidget);
       expect(find.text('#2'), findsOneWidget);
       expect(find.byIcon(Icons.emoji_events), findsOneWidget);
+    });
+
+    testWidgets(
+        'a verified time carries the verified badge on its board row; an '
+        'unverified one does not (decisions § 2639)', (tester) async {
+      final api = _BoardApi(
+        [_segment(id: 'a', name: 'Harlem Hill')],
+        [
+          _entry('other-1', 'Rival', 1, verified: true),
+          _entry('viewer-1', 'Me', 2),
+        ],
+      );
+      await tester.pumpWidget(
+        _host(GlobalSegmentDetailScreen(api: api, segmentId: 'a')),
+      );
+      await tester.pumpAndSettle();
+      Finder rowOf(String name) =>
+          find.ancestor(of: find.text(name), matching: find.byType(Row)).first;
+      expect(find.byType(VerifiedEffortBadge), findsOneWidget);
+      expect(
+        find.descendant(
+            of: rowOf('Rival'), matching: find.byType(VerifiedEffortBadge)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+            of: rowOf('Me'), matching: find.byType(VerifiedEffortBadge)),
+        findsNothing,
+      );
     });
 
     testWidgets('the viewer holding rank 1 sees the crown banner',
