@@ -254,6 +254,12 @@ test('a curated line is refused where the gate columns would refuse it, or off i
 	assert.throws(withGate({ ...gate, lat: 0.0001 }, 'end_gate'), /square: end_gate sits 11\.1 m from its end of the course line/);
 });
 
+test('a park name that fills the region to exactly 80 characters still loads', () => {
+	const m = manifest();
+	m.park.name = 'x'.repeat(70);
+	assert.equal(cataloguePayload(m, squareOnly).region.length, 80);
+});
+
 test('a region outside the US is labelled by the park alone', () => {
 	const m = manifest();
 	m.park.region_code = 'GB-ENG';
@@ -296,6 +302,7 @@ test('the manifest is refused where the database would refuse it', () => {
 	assert.throws(refused((m) => (m.park.website_url = 'http://example.org')), /https/);
 	assert.throws(refused((m) => (m.attribution = ' ')), /no attribution/);
 	assert.throws(refused((m) => (m.attribution = 'x'.repeat(301))), /attribution is longer than 300 characters/);
+	assert.throws(refused((m) => (m.park.name = 'x'.repeat(71))), /is 81 characters, over the 80 the database allows/);
 	assert.throws(refused((m) => (m.courses[0].laps = 0)), /square: laps must be a whole number from 1 to 1000/);
 	assert.throws(refused((m) => (m.courses[0].laps = 1.5)), /square: laps must be a whole number/);
 	assert.throws(refused((m) => (m.courses[0].laps = '2')), /square: laps must be a whole number/);
@@ -530,6 +537,17 @@ test('every committed manifest and spec is free of third-party event marks', () 
 			for (const file of ['park.json', 'manifest.json']) {
 				assertNoThirdPartyMarks(JSON.parse(fs.readFileSync(path.join(root, region, park, file), 'utf8')), `${region}/${park}/${file}`);
 			}
+		}
+	}
+});
+
+test('every committed park builds the payload the production sync loads', () => {
+	const root = path.join(POCAHONTAS, '..', '..');
+	for (const region of fs.readdirSync(root)) {
+		for (const park of fs.readdirSync(path.join(root, region))) {
+			const dir = path.join(root, region, park);
+			if (!fs.existsSync(path.join(dir, 'manifest.json'))) continue;
+			assert.doesNotThrow(() => readPayload(dir), `${region}/${park}`);
 		}
 	}
 });
