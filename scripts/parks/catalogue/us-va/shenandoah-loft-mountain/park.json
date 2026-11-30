@@ -30,15 +30,14 @@
         1415498127,
         1415498129
       ],
-      "loop_via": [
-        13007472415,
-        13007472416,
-        1351939595,
-        11285104041,
+      "lead_in_via": [
         3705511906,
         11285104041,
         1351939595,
         1351939596,
+        13007472415
+      ],
+      "loop_via": [
         13007472415,
         13007472429,
         13007472428,
@@ -64,11 +63,15 @@
         13007472391,
         13007472438,
         13007472397,
+        13007472415,
+        13007472416,
+        1351939595,
+        1351939596,
         13007472415
       ],
-      "start_note": "Start and finish on the Frazier Discovery Trail by the trailhead parking at Loft Mountain (Skyline Drive mile 79.5). One 5.0 km lap: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground and back along the campground trails. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
+      "start_note": "Start and finish on the path from Amphitheater Parking at Loft Mountain (Skyline Drive mile 79.5). One 5.0 km lap: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground and back along the campground trails. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
       "route_guide": {
-        "getting_there": "Park at the Frazier Discovery Trail parking on Skyline Drive (mile 79.5), opposite Loft Mountain Wayside; the start line is on the trail by the parking.",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 240 m along.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 3
@@ -90,15 +93,14 @@
         1415498127,
         1415498129
       ],
-      "loop_via": [
-        13007472415,
-        13007472416,
-        1351939595,
-        11285104041,
+      "lead_in_via": [
         3705511906,
         11285104041,
         1351939595,
         1351939596,
+        13007472415
+      ],
+      "loop_via": [
         13007472415,
         13007472429,
         13007472428,
@@ -124,11 +126,15 @@
         13007472391,
         13007472438,
         13007472397,
+        13007472415,
+        13007472416,
+        1351939595,
+        1351939596,
         13007472415
       ],
-      "start_note": "Start and finish on the Frazier Discovery Trail by the trailhead parking at Loft Mountain (Skyline Drive mile 79.5). Two laps of the 5.0 km loop: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground and back along the campground trails. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
+      "start_note": "Start and finish on the path from Amphitheater Parking at Loft Mountain (Skyline Drive mile 79.5). Two laps of the 5.0 km loop: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground and back along the campground trails. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
       "route_guide": {
-        "getting_there": "Park at the Frazier Discovery Trail parking on Skyline Drive (mile 79.5), opposite Loft Mountain Wayside; the start line is on the trail by the parking.",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 220 m along.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 3
@@ -239,7 +245,7 @@
       ],
       "start_note": "Start and finish on the Appalachian Trail near Browns Gap parking on Skyline Drive (mile 83). Down the Big Run Loop Trail into Big Run, one 17.8 km lap of the Big Run valley (the Big Run Portal, Rockytop and Big Run Loop trails), and back up the same way. A mountain course with a lot of climb, remote from help, with stream crossings in Big Run; the Big Run Portal Trail is shared with horses. Entrance fee applies; no bikes on trails.",
       "route_guide": {
-        "getting_there": "Park at Browns Gap parking on Skyline Drive (mile 83) and walk onto the Appalachian Trail heading north; the start line is on the trail a short way along.",
+        "getting_there": "Park at Browns Gap parking on Skyline Drive (mile 83) and walk onto the Appalachian Trail towards the Big Run Loop Trail; the start line is on the Appalachian Trail about 230 m along.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 6
@@ -276,12 +282,15 @@
         1040977372,
         1418119576
       ],
-      "loop_via": [
-        2901787649,
-        12999517223,
+      "lead_in_via": [
+        12999517224,
         8180522501,
         8180522500,
+        12999517223,
         2901787649,
+        2902085753
+      ],
+      "loop_via": [
         2902085753,
         12999517190,
         12999517219,
@@ -414,11 +423,12 @@
         10794434754,
         2901787232,
         2902085743,
-        2901787649
+        2901787649,
+        2902085753
       ],
-      "start_note": "Start and finish by Blackrock Summit Parking on Skyline Drive (mile 84.8). One 42.2 km lap through the south district's backcountry: the Appalachian Trail, the Trayfoot Mountain, Furnace Mountain, Madison Run Fire Road, Austin Mountain, Rockytop, Big Run Portal and Big Run Loop trails, and the Doyles River and Jones Run trails. A mountain course with a lot of climb, remote from help, with stream crossings in Big Run; the Big Run Portal Trail and Madison Run Fire Road are shared with horses. Entrance fee applies; no bikes on trails.",
+      "start_note": "Start and finish on the access trail from Blackrock Summit Parking on Skyline Drive (mile 84.8). One 42.2 km lap through the south district's backcountry: the Appalachian Trail, the Trayfoot Mountain, Furnace Mountain, Madison Run Fire Road, Austin Mountain, Rockytop, Big Run Portal and Big Run Loop trails, and the Doyles River and Jones Run trails. A mountain course with a lot of climb, remote from help, with stream crossings in Big Run; the Big Run Portal Trail and Madison Run Fire Road are shared with horses. Entrance fee applies; no bikes on trails.",
       "route_guide": {
-        "getting_there": "Park at Blackrock Summit Parking on Skyline Drive (mile 84.8); the start line is on the trail by the parking.",
+        "getting_there": "Park at Blackrock Summit Parking on Skyline Drive (mile 84.8) and take the access trail to the Appalachian Trail; the start line is about 30 m along.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 8

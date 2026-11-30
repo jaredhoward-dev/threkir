@@ -1,0 +1,943 @@
+{
+  "park": {
+    "slug": "shenandoah-loft-mountain",
+    "name": "Shenandoah National Park: Loft Mountain and Big Run",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "shen",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/shen/planyourvisit/maps.htm",
+    "osm_boundary": "relation/5548542"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "shenandoah-loft-mountain-5k",
+      "name": "Shenandoah National Park, Loft Mountain 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4963.6,
+      "lead_in_m": 260,
+      "start_line_from_lead_in_start_m": 241.8,
+      "start_finish": {
+        "lat": 38.250864,
+        "lng": -78.667113
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20501463,way/603515404,way/603515405,way/819966310,way/846246104,way/1112412195,way/1415498127,way/1415498129",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-loft-mountain-5k.geojson",
+      "elevation_m": 202,
+      "checkpoints": [
+        {
+          "lat": 38.256752,
+          "lng": -78.65778
+        },
+        {
+          "lat": 38.262308,
+          "lng": -78.655128
+        },
+        {
+          "lat": 38.256293,
+          "lng": -78.662066
+        }
+      ],
+      "start_gate": {
+        "lat": 38.250864,
+        "lng": -78.667113,
+        "bearing_deg": 43.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 232,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 240 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Loft Mountain Campground Trail 1"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 18
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachian Trail",
+            "at_m": 158
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 158
+          },
+          {
+            "kind": "climb",
+            "gain_m": 86,
+            "length_m": 960,
+            "at_m": 1053
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Frazier Discovery Trail",
+            "at_m": 2159
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Loft Mountain Campground Trail 1",
+            "at_m": 3018
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3018
+          },
+          {
+            "kind": "climb",
+            "gain_m": 117,
+            "length_m": 1730,
+            "at_m": 3018
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 4571
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4743
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 4916
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 240,
+            "at_m": 4982
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "shenandoah-loft-mountain-10k",
+      "name": "Shenandoah National Park, Loft Mountain 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4963.6,
+      "lead_in_m": 260,
+      "start_line_from_lead_in_start_m": 223.6,
+      "start_finish": {
+        "lat": 38.25076,
+        "lng": -78.667273
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20501463,way/603515404,way/603515405,way/819966310,way/846246104,way/1112412195,way/1415498127,way/1415498129",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-loft-mountain-10k.geojson",
+      "elevation_m": 405,
+      "checkpoints": [
+        {
+          "lat": 38.257219,
+          "lng": -78.656125
+        },
+        {
+          "lat": 38.262555,
+          "lng": -78.657742
+        },
+        {
+          "lat": 38.2529,
+          "lng": -78.666034
+        },
+        {
+          "lat": 38.253502,
+          "lng": -78.661257
+        },
+        {
+          "lat": 38.260774,
+          "lng": -78.654534
+        },
+        {
+          "lat": 38.257632,
+          "lng": -78.661448
+        }
+      ],
+      "waypoint_count": 463,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 220 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Loft Mountain Campground Trail 1"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 36
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachian Trail",
+            "at_m": 177
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 177
+          },
+          {
+            "kind": "climb",
+            "gain_m": 86,
+            "length_m": 960,
+            "at_m": 1071
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Frazier Discovery Trail",
+            "at_m": 2177
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Loft Mountain Campground Trail 1",
+            "at_m": 3036
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3036
+          },
+          {
+            "kind": "climb",
+            "gain_m": 117,
+            "length_m": 1730,
+            "at_m": 3036
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 4589
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4761
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 4934
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 240,
+            "at_m": 9964
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "shenandoah-loft-mountain-half",
+      "name": "Shenandoah National Park, Big Run half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 17788.7,
+      "lead_in_m": 1884.4,
+      "start_line_from_lead_in_start_m": 230,
+      "start_finish": {
+        "lat": 38.242244,
+        "lng": -78.711023
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/286498119,way/603526911,way/603526912,way/603526913,way/603526914,way/603526915,way/603526927,way/603526932,way/880005076,way/908200349,way/1418119576",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-loft-mountain-half.geojson",
+      "elevation_m": 735,
+      "checkpoints": [
+        {
+          "lat": 38.259492,
+          "lng": -78.722594
+        },
+        {
+          "lat": 38.280989,
+          "lng": -78.712168
+        },
+        {
+          "lat": 38.29973,
+          "lng": -78.709696
+        },
+        {
+          "lat": 38.301439,
+          "lng": -78.701219
+        },
+        {
+          "lat": 38.276487,
+          "lng": -78.695781
+        },
+        {
+          "lat": 38.254631,
+          "lng": -78.705259
+        }
+      ],
+      "waypoint_count": 762,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Browns Gap parking on Skyline Drive (mile 83) and walk onto the Appalachian Trail towards the Big Run Loop Trail; the start line is on the Appalachian Trail about 230 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Appalachian Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Run Loop Trail",
+            "at_m": 634
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 200,
+            "at_m": 1645
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Rockytop Trail",
+            "at_m": 1654
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 200,
+            "at_m": 1943
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 340,
+            "at_m": 3645
+          },
+          {
+            "kind": "climb",
+            "gain_m": 46,
+            "length_m": 340,
+            "at_m": 4020
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 420,
+            "at_m": 4626
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 370,
+            "at_m": 6515
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 320,
+            "at_m": 7311
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Big Run Portal Trail",
+            "at_m": 10596
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 10596
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11335
+          },
+          {
+            "kind": "climb",
+            "gain_m": 494,
+            "length_m": 9040,
+            "at_m": 11335
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 11353
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Big Run Loop Trail North",
+            "at_m": 17407
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Run Loop Trail",
+            "at_m": 19443
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Appalachian Trail",
+            "at_m": 20463
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "shenandoah-loft-mountain-marathon",
+      "name": "Shenandoah National Park, Blackrock and Big Run marathon",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 1,
+      "lap_m": 42153.7,
+      "lead_in_m": 51.2,
+      "start_line_from_lead_in_start_m": 30.5,
+      "start_finish": {
+        "lat": 38.223138,
+        "lng": -78.733604
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20480571,way/213842147,way/286498099,way/286498119,way/286526611,way/286526612,way/286526613,way/319751620,way/319751621,way/319751622,way/603526911,way/603526912,way/603526913,way/603526914,way/603526915,way/603526930,way/603526931,way/603526932,way/879396941,way/880005076,way/908200349,way/1040977372,way/1418119576",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-loft-mountain-marathon.geojson",
+      "elevation_m": 1820,
+      "checkpoints": [
+        {
+          "lat": 38.24171,
+          "lng": -78.762868
+        },
+        {
+          "lat": 38.25975,
+          "lng": -78.756579
+        },
+        {
+          "lat": 38.260863,
+          "lng": -78.723344
+        },
+        {
+          "lat": 38.292124,
+          "lng": -78.714169
+        },
+        {
+          "lat": 38.297517,
+          "lng": -78.699432
+        },
+        {
+          "lat": 38.259776,
+          "lng": -78.703258
+        },
+        {
+          "lat": 38.247995,
+          "lng": -78.69107
+        },
+        {
+          "lat": 38.230144,
+          "lng": -78.697037
+        }
+      ],
+      "waypoint_count": 1513,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Blackrock Summit Parking on Skyline Drive (mile 84.8) and take the access trail to the Appalachian Trail; the start line is about 30 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Appalachian Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Blackrock Spur Trail",
+            "at_m": 854
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Trayfoot Mountain Trail",
+            "at_m": 1187
+          },
+          {
+            "kind": "climb",
+            "gain_m": 92,
+            "length_m": 780,
+            "at_m": 1252
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Furnace Mountain Trail",
+            "at_m": 2028
+          },
+          {
+            "kind": "climb",
+            "gain_m": 40,
+            "length_m": 570,
+            "at_m": 3640
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 314,
+            "length_m": 2800,
+            "at_m": 7027
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Madison Run Fire Road",
+            "at_m": 7194
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 7194
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 8261
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8261
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Austin Mountain Trail",
+            "at_m": 9035
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 200,
+            "at_m": 10856
+          },
+          {
+            "kind": "climb",
+            "gain_m": 154,
+            "length_m": 1690,
+            "at_m": 11376
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rockytop Trail",
+            "at_m": 13164
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 340,
+            "at_m": 14528
+          },
+          {
+            "kind": "climb",
+            "gain_m": 46,
+            "length_m": 340,
+            "at_m": 14903
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 420,
+            "at_m": 15509
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 370,
+            "at_m": 17398
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 320,
+            "at_m": 18194
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Big Run Portal Trail",
+            "at_m": 21479
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 21479
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 22218
+          },
+          {
+            "kind": "climb",
+            "gain_m": 494,
+            "length_m": 9040,
+            "at_m": 22218
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 22235
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 23442,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 28130,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Big Run Loop Trail North",
+            "at_m": 28290
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Run Loop Trail",
+            "at_m": 30326
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachian Trail",
+            "at_m": 31346
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 370,
+            "at_m": 31720
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Skyline Drive",
+            "at_m": 31904
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 320,
+            "at_m": 32488
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 32818,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 230,
+            "at_m": 33246
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 100,
+            "at_m": 33753
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Doyles River Trail",
+            "at_m": 33850
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36626
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Jones Run Trail",
+            "at_m": 37244
+          },
+          {
+            "kind": "climb",
+            "gain_m": 142,
+            "length_m": 1060,
+            "at_m": 37244
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37507,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 80,
+            "at_m": 38338
+          },
+          {
+            "kind": "climb",
+            "gain_m": 280,
+            "length_m": 3280,
+            "at_m": 38459
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Appalachian Trail",
+            "at_m": 41077
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Skyline Drive",
+            "at_m": 41337
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 290,
+            "at_m": 41889
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
