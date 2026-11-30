@@ -32,11 +32,14 @@
    1443542466
   ],
   "refused": {},
-  "fords": [],
+  "fords": [
+   1443542466
+  ],
   "access_notes": [
    "Every walked way matches a George Washington & Jefferson NF system trail in the Forest Service's NFS Trails layer (Sidewinder 558, Tuscarora-Bear Wallow 405.2, Mud Hole Gap 564, Bear Wallow Spur 562, Massanutten 408): hiker use managed all year, none in a special management area (checked 2026-11-29).",
    "USFS rules from fs.usda.gov as recorded in issue #1434 (checked 2026-11-18): any organised race needs an event permit regardless of size, proposals due Feb 15; races are banned in Wilderness and limited to designated Appalachian Trail crossings. These courses touch neither.",
-   "Ways in the area not on the Forest Service trail map (Old Strasburg Reservoir Road spur, FS 479, FS 470, unnamed paths) were left out of the scout before picking the loops."
+   "Ways in the area not on the Forest Service trail map (Old Strasburg Reservoir Road spur, FS 479, FS 470, unnamed paths) were left out of the scout before picking the loops.",
+   "Ford: the Tuscarora-Bear Wallow Trail (way 1443542466) crosses Little Passage Creek with no bridge in OSM (the stream is mapped intermittent), on the half and marathon. The other walked trails cross only small unnamed intermittent streams, none mapped as a ford (OSM waterways checked 2026-11-29)."
   ]
  },
  "courses": [],
@@ -57,12 +60,12 @@
    "lead_in_via": [
     11778867246,
     11778867245,
-    3971802234,
     3971802233,
-    3971802246,
+    3971802234,
     219001798,
-    12195285712,
+    3971802246,
     3670532006,
+    12195285712,
     219001795,
     11778867122,
     3971802430,
@@ -111,12 +114,12 @@
    "lead_in_via": [
     11778867246,
     11778867245,
-    3971802234,
     3971802233,
-    3971802246,
+    3971802234,
     219001798,
-    12195285712,
+    3971802246,
     3670532006,
+    12195285712,
     219001795,
     11778867122,
     3971802430,
@@ -174,12 +177,12 @@
    "lead_in_via": [
     11778867246,
     11778867245,
-    3971802234,
     3971802233,
-    3971802246,
+    3971802234,
     219001798,
-    12195285712,
+    3971802246,
     3670532006,
+    12195285712,
     219001795,
     11778867122,
     3971802430,
@@ -268,7 +271,7 @@
     12195285769,
     3808938970
    ],
-   "start_note": "Start and finish on the Mudhole Gap Trail by the Picket Spring lot. One lap up the Mudhole Gap Trail and the Massanutten Trail, along the ridge and back on the Tuscarora-Bear Wallow Trail, with an out-and-back on its lower half: very rocky, with long climbs. Trails are shared with bikes and horses.",
+   "start_note": "Start and finish on the Mudhole Gap Trail by the Picket Spring lot. One lap up the Mudhole Gap Trail and the Massanutten Trail, along the ridge past the Signal Knob overlook and back on the Tuscarora-Bear Wallow Trail, with an out-and-back on its lower half: very rocky, with long climbs. Trails are shared with bikes and horses.",
    "route_guide": {
     "getting_there": "Park at the Picket Spring lot in the Elizabeth Furnace area and walk onto the east end of the Mudhole Gap Trail beside it; the start line is on that trail.",
     "ground_checked_at": null
@@ -300,12 +303,12 @@
    "lead_in_via": [
     11778867246,
     11778867245,
-    3971802234,
     3971802233,
-    3971802246,
+    3971802234,
     219001798,
-    12195285712,
+    3971802246,
     3670532006,
+    12195285712,
     219001795,
     11778867122,
     3971802430,
@@ -394,7 +397,7 @@
     12195285769,
     3808938970
    ],
-   "start_note": "Start and finish on the Mudhole Gap Trail by the Picket Spring lot. Two laps up the Mudhole Gap Trail and the Massanutten Trail, along the ridge and back on the Tuscarora-Bear Wallow Trail, with an out-and-back on its lower half: very rocky, with long climbs every lap. Trails are shared with bikes and horses.",
+   "start_note": "Start and finish on the Mudhole Gap Trail by the Picket Spring lot. Two laps up the Mudhole Gap Trail and the Massanutten Trail, along the ridge past the Signal Knob overlook and back on the Tuscarora-Bear Wallow Trail, with an out-and-back on its lower half: very rocky, with long climbs every lap. Trails are shared with bikes and horses.",
    "route_guide": {
     "getting_there": "Park at the Picket Spring lot in the Elizabeth Furnace area and walk onto the east end of the Mudhole Gap Trail beside it; the start line is on that trail.",
     "ground_checked_at": null
