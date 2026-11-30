@@ -262,8 +262,13 @@ data class UiState(
     /// `voice_cue_types.workout_steps` from the universal bag (absent = on).
     val workoutStepCuesEnabled: Boolean = true,
     /// `voice_cue_types.park_course` from the universal bag (absent = on):
-    /// whether a live park course's start, checkpoint and finish lines speak.
+    /// whether a live park course's start, checkpoint and finish lines speak,
+    /// unless the phone's own switch ([phoneParkCourseVoice]) says otherwise.
     val parkCourseCuesEnabled: Boolean = true,
+    /// The phone's effective park course voice switch, from the last
+    /// `/park_courses` push; null from a phone that does not send it. Wins
+    /// over [parkCourseCuesEnabled] at the start (decisions § 2652).
+    val phoneParkCourseVoice: Boolean? = null,
     /// Distance-display unit resolved from `user_settings.prefs
     /// .preferred_unit`. Drives the distance / pace read-outs on the
     /// running + post-run screens and the route "to go" badge. Defaults
@@ -769,6 +774,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = _state.value.copy(
             courses = push.courses,
             selectedRoute = if (stillOffered) selected else null,
+            phoneParkCourseVoice = push.parkCourseVoice,
         )
     }
 
@@ -2072,7 +2078,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             voiceFeedbackEnabled = _state.value.voiceFeedbackEnabled,
             voiceFeedbackVerbosity = _state.value.voiceFeedbackVerbosity,
             workoutStepCuesEnabled = _state.value.workoutStepCuesEnabled,
-            parkCourseCuesEnabled = _state.value.parkCourseCuesEnabled,
+            parkCourseCuesEnabled = parkCourseCuesEnabled(
+                phoneVoice = _state.value.phoneParkCourseVoice,
+                universal = _state.value.parkCourseCuesEnabled,
+            ),
             workoutJson = workoutJson,
         )
     }

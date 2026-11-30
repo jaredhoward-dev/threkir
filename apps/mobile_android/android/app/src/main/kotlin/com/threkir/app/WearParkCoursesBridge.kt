@@ -42,6 +42,12 @@ class WearParkCoursesBridge(context: Context, messenger: BinaryMessenger) :
                     dataMap.putInt("payload_version", PAYLOAD_VERSION)
                     dataMap.putString("courses_json", parsed.coursesJson)
                     dataMap.putLong("updated_at_ms", parsed.updatedAtMs)
+                    // The phone's own park course voice switch, the
+                    // effective `voice_cue_types.park_course` (decisions
+                    // § 2652). Optional and additive, so PAYLOAD_VERSION
+                    // stays: an older watch ignores it, and absent leaves
+                    // the watch on its universal bag.
+                    parsed.parkCourseVoice?.let { dataMap.putBoolean("park_course_voice", it) }
                 }
                 dataClient.putDataItem(req.asPutDataRequest().setUrgent())
                     .addOnSuccessListener { result.success(null) }
@@ -63,6 +69,7 @@ class WearParkCoursesBridge(context: Context, messenger: BinaryMessenger) :
 data class WearParkCoursesPushArgs(
     val coursesJson: String,
     val updatedAtMs: Long,
+    val parkCourseVoice: Boolean? = null,
 )
 
 /// Pure arg parser for `run_app/wear_park_courses` `push`.
@@ -71,7 +78,9 @@ data class WearParkCoursesPushArgs(
 /// defaulted: the watch drops such an item whole, and an empty list has its
 /// own meaning (clear) that this side must never invent. `updated_at_ms`
 /// falls back to [nowMs], as the other bridges' do, so the watch's
-/// stale-push gate still has an order to keep.
+/// stale-push gate still has an order to keep. `park_course_voice` is kept
+/// only as a real bool: anything else is left out, never coerced, so a bad
+/// value neither mutes the wrist nor un-mutes an explicit off.
 internal fun parseWearParkCoursesPushArgs(
     args: Map<String, Any?>?,
     nowMs: Long,
@@ -80,5 +89,5 @@ internal fun parseWearParkCoursesPushArgs(
     val json = args["courses_json"] as? String ?: return null
     if (!json.trimStart().startsWith("[")) return null
     val updatedAtMs = (args["updated_at_ms"] as? Number)?.toLong() ?: nowMs
-    return WearParkCoursesPushArgs(json, updatedAtMs)
+    return WearParkCoursesPushArgs(json, updatedAtMs, args["park_course_voice"] as? Boolean)
 }

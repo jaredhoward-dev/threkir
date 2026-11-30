@@ -637,6 +637,24 @@ final class CourseBoxTimerTests: XCTestCase {
         XCTAssertEqual(course.line(from: nil), [])
     }
 
+    /// Decisions § 2652: a push that carries the course line is followed by
+    /// it, whatever route the wrist has armed since.
+    func testThePushedCourseLineWinsOverAnyArmedRoute() {
+        let course = ParkCourse(id: "c1", name: "Straight", distanceMetres: 400,
+                                startGate: straightStart, endGate: straightFinish,
+                                checkpointLatitudes: [], checkpointLongitudes: [],
+                                lineLatitudes: [37.5, 37.5, 37.5], lineLongitudes: [-77.5, east(200), east(400)])
+        let line = [CourseBox.Point(lat: 37.5, lng: -77.5), CourseBox.Point(lat: 37.5, lng: east(200)),
+                    CourseBox.Point(lat: 37.5, lng: east(400))]
+        XCTAssertEqual(course.line(from: nil), line)
+        let other = ArmedRoute(id: "r2", name: "Other", distanceMetres: 900,
+                               latitudes: [38.0, 38.1], longitudes: [-77.0, -77.1])
+        XCTAssertEqual(course.line(from: other), line)
+        let same = ArmedRoute(id: "r1", name: "Straight", distanceMetres: 400,
+                              latitudes: [37.5, 37.5], longitudes: [-77.5, east(400)])
+        XCTAssertEqual(course.line(from: same), line, "the pushed line, not the 2-point route")
+    }
+
     // MARK: - The three measurements decisions § 2648 aligned with the card
 
     private func feed(_ timer: CourseBoxTimer, _ fixes: [Fix]) -> [CourseTimingEvent] {

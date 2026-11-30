@@ -592,8 +592,14 @@ is the server matcher's (`LiveCourseTimerTest` replays
 `WearParkCoursesBridge.kt`, contract `fixtures/wear_park_courses_payload.json`,
 path and keys held by `DataLayerContractTest`): the courses the runner pressed
 Run this course on, newest first, up to 8 and under ~90 KB, restated at
-phone startup and emptied on sign-out. Wiring pinned by
-`ParkCourseWiringTest`.
+phone startup and emptied on sign-out. The item also carries
+`park_course_voice` (bool, optional): the phone's effective
+`voice_cue_types.park_course`, re-sent when the phone's "Park courses" switch
+changes, because that switch writes the phone's device bag, which the watch
+never reads. `parkCourseCuesEnabled(phoneVoice, universal)` prefers it and
+falls back to the universal bag for a phone that does not send it; the
+result is what `start()` carries through `ACTION_START` (decisions § 2652,
+the fixture's `voice` cases). Wiring pinned by `ParkCourseWiringTest`.
 
 **Checkpoint cues (#1438, decisions § 2646).** Before the first finish, the
 timer follows the newest open start and emits `CourseEvent.Checkpoint`
@@ -607,7 +613,7 @@ included), and a checkpoint not passed is missed once the furthest placed
 point is 35 m past it, or the finish was entered as the attempt card reads it
 (the edge crossed forward, or the lane reached across a GPS gap) with the
 length guard covered from the interpolated start crossing (decisions § 2648). Both speak through `RunRecordingService.courseCheckpointCue`
-under the same `voice_feedback_enabled` gate as the start and finish, each
+under the same `voice_feedback_enabled` and `park_course` cue gates as the start and finish, each
 effect in its own catch. The running screen and the tile show them through
 `courseCueLabel` (a finish outranks a missed checkpoint, which outranks the
 last checkpoint passed); `RunViewModel` restates `LiveCourseTimer.missedCheckpoint`

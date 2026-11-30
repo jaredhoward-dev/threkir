@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'apple_watch_route_bridge.dart' show AppleWatchRouteBridge;
 import 'gate_crossing.dart' show Gate;
 import 'live_course_timing.dart' show liveCourseGeometry;
+import 'preferences.dart' show Preferences, VoiceCue;
 import 'route_simplify.dart' show simplifyToBudget;
 
 /// Courses one `/park_courses` push carries. Under the watch's own
@@ -171,6 +172,13 @@ List<Map<String, Object?>> pickWearParkCourses(
 /// list a failed push left behind, catches up), and on sign-out, which
 /// empties the list on both wrists: which parks someone runs is theirs.
 ///
+/// **The voice switch.** Every Wear OS push also carries the phone's
+/// effective `voice_cue_types.park_course` (`park_course_voice`), and a
+/// change of it re-sends the list: the phone's "Park courses" switch writes
+/// the phone's device bag, which the watch never reads, so without it a mute
+/// on the phone would not reach the wrist (decisions § 2652). The watch
+/// prefers it to its universal-bag read.
+///
 /// Fire-and-forget throughout. Nothing on the phone waits on it, and every
 /// failure is logged and left for the next push; recording and the run
 /// screen never touch it.
@@ -189,16 +197,42 @@ class WatchParkCourses {
 
   static const _wear = MethodChannel(wearChannelName);
 
-  /// The last `courses_json` that reached the native side.
+  /// The last `courses_json` and voice value that reached the native side.
   String? _lastPushed;
+  bool? _lastVoice;
+
+  Preferences? _preferences;
 
   @visibleForTesting
-  void resetForTest() => _lastPushed = null;
-
-  /// State the stored list to the Wear OS watch. Called once at startup.
-  Future<void> attach() async {
+  void resetForTest() {
+    _preferences?.removeListener(_onPreferences);
+    _preferences = null;
     _lastPushed = null;
+    _lastVoice = null;
+  }
+
+  /// State the stored list to the Wear OS watch, and follow [preferences]'s
+  /// park course voice switch from now on. Called once at startup.
+  Future<void> attach({Preferences? preferences}) async {
+    if (preferences != null && !identical(preferences, _preferences)) {
+      _preferences?.removeListener(_onPreferences);
+      _preferences = preferences..addListener(_onPreferences);
+    }
+    _lastPushed = null;
+    _lastVoice = null;
     await _publishWear(await _load());
+  }
+
+  /// The phone's effective park course voice switch: universal then device
+  /// bag as `SettingsSyncService` applied them, absent = on. Null with no
+  /// [Preferences] attached, which leaves the watch on its own bag read.
+  bool? get _voice => _preferences?.voiceCueEnabled(VoiceCue.parkCourse);
+
+  /// Any preference change: re-send only when the voice switch moved.
+  void _onPreferences() {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (_lastPushed == null || _voice == _lastVoice) return;
+    unawaited(_load().then(_publishWear));
   }
 
   /// The runner pressed "Run this course" on [listing].
@@ -271,13 +305,16 @@ class WatchParkCourses {
   Future<void> _publishWear(List<Map<String, Object?>> list) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     final json = jsonEncode(list);
-    if (json == _lastPushed) return;
+    final voice = _voice;
+    if (json == _lastPushed && voice == _lastVoice) return;
     try {
       await _wear.invokeMethod<void>('push', {
         'courses_json': json,
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
+        'park_course_voice': ?voice,
       });
       _lastPushed = json;
+      _lastVoice = voice;
     } on MissingPluginException catch (e) {
       debugPrint('wear park courses push has no native side: $e');
     } on PlatformException catch (e) {

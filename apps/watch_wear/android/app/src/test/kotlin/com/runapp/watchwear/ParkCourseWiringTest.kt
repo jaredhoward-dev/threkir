@@ -97,14 +97,21 @@ class ParkCourseWiringTest {
     }
 
     /// The phone's "Park courses" voice toggle (`voice_cue_types.park_course`)
-    /// reaches the wrist: read from the universal bag, carried through
+    /// reaches the wrist: read from the universal bag, overridden by the
+    /// phone's own value on the `/park_courses` push, carried through
     /// ACTION_START, and every spoken course line (start, checkpoint, missed,
     /// finish) goes through the gated announcer while the buzzes do not.
     @Test
     fun `every spoken course line is gated on the park_course cue toggle, and no buzz is`() {
         val settings = body(vm, "private fun applyUniversalPrefsAsync(")
         assertTrue(settings.contains("parkCourseCuesEnabled = settings.parkCourseCuesEnabled"))
-        assertTrue(body(vm, "fun start(").contains("parkCourseCuesEnabled = _state.value.parkCourseCuesEnabled"))
+        // The phone's own switch, carried by the `/park_courses` push, wins
+        // over the universal bag at the start (decisions § 2652).
+        assertTrue(body(vm, "private fun applyParkCourses(").contains("phoneParkCourseVoice = push.parkCourseVoice"))
+        val start = body(vm, "fun start(")
+        assertTrue(start.contains("parkCourseCuesEnabled = parkCourseCuesEnabled("))
+        assertTrue(start.contains("phoneVoice = _state.value.phoneParkCourseVoice"))
+        assertTrue(start.contains("universal = _state.value.parkCourseCuesEnabled"))
         assertTrue(service.contains("parkCourseCuesEnabled = intent.getBooleanExtra(EXTRA_PARK_COURSE_CUES, true)"))
         assertTrue(service.contains("putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)"))
         assertTrue(Regex("""get\(\) = if \(parkCourseCuesEnabled\) cues else null""").containsMatchIn(service))

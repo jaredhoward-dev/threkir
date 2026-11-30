@@ -5,14 +5,15 @@
   "apps/watch_wear/android/app/src/test/kotlin/com/runapp/watchwear/ParkCourseBridgeTest.kt",
   "apps/mobile_android/test/watch_park_courses_test.dart"
  ],
- "writer": "apps/mobile_android/lib/watch_park_courses.dart (wearParkCourseFor, pickWearParkCourses) through WearParkCoursesBridge.kt; watch_park_courses_test.dart holds its readable rule to `cases` and `rejected_courses` and builds the first case's courses from the rows key for key",
+ "writer": "apps/mobile_android/lib/watch_park_courses.dart (wearParkCourseFor, pickWearParkCourses) through WearParkCoursesBridge.kt; watch_park_courses_test.dart holds its readable rule to `cases` and `rejected_courses` and builds the first case's courses from the rows key for key; it also holds `voice.key` to the key WatchParkCourses pushes with the phone's switch",
  "schema": {
   "path": "the Wearable Data Layer path, /park_courses",
-  "dataMap": "{payload_version: int, courses_json: string (a JSON array of courses), updated_at_ms: long}. A payload_version other than 1, or a courses_json that is not a JSON array, is dropped whole and never read as no courses",
+  "dataMap": "{payload_version: int, courses_json: string (a JSON array of courses), updated_at_ms: long, park_course_voice: bool (optional, the phone's effective voice_cue_types.park_course; see `voice`)}. A payload_version other than 1, or a courses_json that is not a JSON array, is dropped whole and never read as no courses",
   "course": "{id, route_id (string or null), name, distance_m (the catalogue segment's stored length, 0 < d <= 1000000), laps (1..1000 or null), start_gate and end_gate ({lat, lng, bearing_deg, half_width_m 5..100}, the segment's start and end lines), checkpoints ([{lat, lng}], at most 50, in order), waypoints ([{lat, lng}], the course route line, 2..1000 points)}",
   "cases": "{name, courses_json, expected}: expected is the ids the watch keeps, in order. `repeat_course` {course, count}, when present, appends count copies of course to courses_json, the i-th with id course.id + i",
   "rejected_courses": "{name, course}: a course the watch refuses whole. `repeat` {field, point, count}, when present, fills that array with count copies of point before reading",
-  "dropped_payloads": "{name, payload_version, courses_json}: a delivery the watch ignores (null, never an empty list)"
+  "dropped_payloads": "{name, payload_version, courses_json}: a delivery the watch ignores (null, never an empty list)",
+  "voice": "{key, cases}: `key` is the DataMap key the phone writes its effective park course voice switch under (a bool, or left out); each case {name, phone (bool or null for absent), universal (the watch's universal-bag read), expected} is whether the watch speaks course lines. Additive, so payload_version stays 1 (decisions § 2652)"
  },
  "cases": [
   {
@@ -1419,5 +1420,34 @@
    "payload_version": 1,
    "courses_json": "not json"
   }
- ]
+ ],
+ "voice": {
+  "key": "park_course_voice",
+  "cases": [
+   {
+    "name": "the phone's switch off mutes the wrist, whatever the universal bag says",
+    "phone": false,
+    "universal": true,
+    "expected": false
+   },
+   {
+    "name": "the phone's switch on speaks, over a universal off",
+    "phone": true,
+    "universal": false,
+    "expected": true
+   },
+   {
+    "name": "an older phone sends none: the universal bag decides (off)",
+    "phone": null,
+    "universal": false,
+    "expected": false
+   },
+   {
+    "name": "an older phone sends none: the universal bag decides (on)",
+    "phone": null,
+    "universal": true,
+    "expected": true
+   }
+  ]
+ }
 }
