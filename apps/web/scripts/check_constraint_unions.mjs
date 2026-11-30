@@ -964,6 +964,11 @@ export const PAIRS = [
 		clients: [{ file: TS_TYPES, decl: 'SegmentGateSource', shape: 'union' }],
 	},
 	{
+		tableColumn: 'global_segment_efforts.state',
+		clients: [],
+		note: 'effort state (migration 20280108154723, decisions § 2626): written only by the service role (a future admin exclude / restore and flag threshold); boards filter on it server-side and run_park_course_times hands the owner the value, so no client enumerates the set until the runner-facing explanation lands.',
+	},
+	{
 		tableColumn: 'global_segment_efforts.matched_by',
 		clients: [
 			{ file: TS_TYPES, decl: 'GlobalSegmentMatchedBy', shape: 'union' },

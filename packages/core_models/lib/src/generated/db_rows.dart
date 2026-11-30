@@ -3594,6 +3594,10 @@ class GlobalSegmentEffortRow {
   static const String colStartedAt = 'started_at';
   static const String colCreatedAt = 'created_at';
   static const String colMatchedBy = 'matched_by';
+  static const String colState = 'state';
+  static const String colStateReason = 'state_reason';
+  static const String colStateDecidedBy = 'state_decided_by';
+  static const String colStateDecidedAt = 'state_decided_at';
 
   final String id;
   final String globalSegmentId;
@@ -3603,6 +3607,10 @@ class GlobalSegmentEffortRow {
   final DateTime startedAt;
   final DateTime createdAt;
   final String matchedBy;
+  final String state;
+  final String? stateReason;
+  final String? stateDecidedBy;
+  final DateTime? stateDecidedAt;
 
   const GlobalSegmentEffortRow({
     required this.id,
@@ -3613,6 +3621,10 @@ class GlobalSegmentEffortRow {
     required this.startedAt,
     required this.createdAt,
     required this.matchedBy,
+    required this.state,
+    this.stateReason,
+    this.stateDecidedBy,
+    this.stateDecidedAt,
   });
 
   factory GlobalSegmentEffortRow.fromJson(Map<String, dynamic> json) => GlobalSegmentEffortRow(
@@ -3624,6 +3636,10 @@ class GlobalSegmentEffortRow {
     startedAt: parseIsoStrictRequired(json['started_at'], 'started_at'),
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     matchedBy: json['matched_by'] as String,
+    state: json['state'] as String,
+    stateReason: json['state_reason'] as String?,
+    stateDecidedBy: json['state_decided_by'] as String?,
+    stateDecidedAt: parseIsoStrictValue(json['state_decided_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3635,6 +3651,10 @@ class GlobalSegmentEffortRow {
     colStartedAt: startedAt.toIso8601String(),
     colCreatedAt: createdAt.toIso8601String(),
     colMatchedBy: matchedBy,
+    colState: state,
+    colStateReason: stateReason,
+    colStateDecidedBy: stateDecidedBy,
+    colStateDecidedAt: stateDecidedAt?.toIso8601String(),
   };
 
   GlobalSegmentEffortRow copyWith({
@@ -3646,6 +3666,10 @@ class GlobalSegmentEffortRow {
     DateTime? startedAt,
     DateTime? createdAt,
     String? matchedBy,
+    String? state,
+    String? stateReason,
+    String? stateDecidedBy,
+    DateTime? stateDecidedAt,
   }) => GlobalSegmentEffortRow(
     id: id ?? this.id,
     globalSegmentId: globalSegmentId ?? this.globalSegmentId,
@@ -3655,6 +3679,10 @@ class GlobalSegmentEffortRow {
     startedAt: startedAt ?? this.startedAt,
     createdAt: createdAt ?? this.createdAt,
     matchedBy: matchedBy ?? this.matchedBy,
+    state: state ?? this.state,
+    stateReason: stateReason ?? this.stateReason,
+    stateDecidedBy: stateDecidedBy ?? this.stateDecidedBy,
+    stateDecidedAt: stateDecidedAt ?? this.stateDecidedAt,
   );
 }
 
