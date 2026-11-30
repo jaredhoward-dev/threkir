@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -6,11 +7,15 @@ import '../../lib/hr_zones.dart' show bpmStatsOf;
 import '../../lib/l10n/gen/app_localizations.dart';
 import '../../lib/l10n/locale_support.dart' show activeLocaleTag;
 import '../../lib/l10n/number_format.dart' show formatFixed;
+import '../../lib/local_routine_store.dart' show StoredRoutine;
 import '../../lib/pace_analysis.dart';
 import '../../lib/preferences.dart' show UnitFormat, formatDistanceForPref;
 import '../../lib/race_predictor.dart';
 import '../../lib/run_altitude.dart';
 import '../../lib/run_stats.dart';
+import '../../lib/screens/session_detail_screen.dart' show sessionKindFromString;
+import '../../lib/session_step_label.dart';
+import '../../lib/session_steps.dart';
 import '../../lib/training.dart' show PredictionConfidence, fmtHms;
 import '../../lib/training_service.dart';
 import '../../lib/widgets/race_predictor_card.dart' show raceLadderSlug;
@@ -217,6 +222,76 @@ Future<Map<String, Object?>> planNumbers(
     'goal_distance_m': distance,
     'vdot': vdotText,
     'race_name': p.name,
+  };
+}
+
+/// Read while the session-plan capture is on screen: the plan's steps as
+/// the screen expands them (`expandSessionSteps`, a per-side item becoming
+/// a left and a right step), failing unless the title and the first step's
+/// row are what the screen shows.
+Future<Map<String, Object?>> sessionPlanNumbers(
+    WidgetTester tester, ApiClient api, String planId, AppLocalizations l10n) async {
+  final data = await api.fetchSessionPlan(planId);
+  if (data == null) fail('the demo session plan $planId did not load');
+  final steps = expandSessionSteps(SessionPlanInput(
+    blocks: [
+      for (final b in data.blocks)
+        SessionPlanBlockInput(id: b.id, position: b.position, name: b.name),
+    ],
+    items: [
+      for (final it in data.items)
+        SessionPlanItemInput(
+          id: it.id,
+          blockId: it.blockId,
+          position: it.position,
+          movementName: it.movementName,
+          kind: sessionKindFromString(it.kind),
+          durationS: it.durationS,
+          reps: it.reps,
+          perSide: it.perSide,
+          tempo: it.tempo,
+          cue: it.cue,
+        ),
+    ],
+  )).steps;
+  if (steps.isEmpty) fail('the demo session plan expands to no steps');
+  final hero = textsUnder(tester, StoreSelectors.sessionHero);
+  if (!hero.contains(data.plan.title)) {
+    fail('the session hero reads "${hero.join(' | ')}", not "${data.plan.title}"');
+  }
+  final first = sessionStepLabel(l10n, steps.first);
+  final rows = StoreSelectors.sessionStepRows;
+  if (!textsUnder(tester, rows.first).contains(first)) {
+    fail('the first step row does not read "$first"');
+  }
+  return {
+    'title': data.plan.title,
+    'discipline': data.plan.discipline,
+    'steps': steps.length,
+    'rows_on_screen': rows.evaluate().length,
+    'sided': steps.any((s) => s.side != null),
+    'kinds': ({for (final s in steps) s.kind.name}.toList()..sort()),
+  };
+}
+
+/// Read while the gym-routine capture is on screen: the routine's
+/// exercises and their planned sets, failing unless the hero's exercise
+/// count is the screen's.
+Map<String, Object?> routineNumbers(
+    WidgetTester tester, StoredRoutine routine, AppLocalizations l10n) {
+  final count = l10n.gymRoutineExerciseCount(routine.exerciseCount);
+  final hero = textsUnder(tester, StoreSelectors.routineHero);
+  if (!hero.contains(count) || !hero.contains(routine.title)) {
+    fail('the routine hero reads "${hero.join(' | ')}"; the routine is '
+        '"${routine.title}", $count');
+  }
+  return {
+    'title': routine.title,
+    'exercise_count': routine.exerciseCount,
+    'exercises': [
+      for (final e in routine.exercises)
+        {'name': e.exerciseName, 'modality': e.modality, 'sets': e.sets.length},
+    ],
   };
 }
 

@@ -867,10 +867,15 @@ def panel_sets(config: dict, targets: list[str]):
     """(target, output dir name, [panel, ...]) for the listing and each variant."""
     by_id = {p["id"]: p for p in config["panels"] + config.get("alternates", [])}
     for target in targets:
-        yield target, target, config["panels"]
+        listing = [p for p in config["panels"] if target in p.get("targets", [target])]
+        limit = config["targets"][target].get("max_panels")
+        if limit is not None and len(listing) > limit:
+            raise RenderError(f"{target} takes at most {limit} screenshots and panels.json lists "
+                              f"{len(listing)} for it; limit a panel with \"targets\"")
+        yield target, target, listing
         for variant in config.get("variants", []):
             if target in variant["targets"]:
-                swapped = [by_id[variant["replace"].get(p["id"], p["id"])] for p in config["panels"]]
+                swapped = [by_id[variant["replace"].get(p["id"], p["id"])] for p in listing]
                 yield target, f"{target}-{variant['name']}", swapped
 
 

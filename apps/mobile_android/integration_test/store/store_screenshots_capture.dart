@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
 import '../../lib/main.dart';
 import '../../lib/screens/plan_detail_screen.dart';
@@ -41,7 +42,8 @@ import 'store_selectors.dart';
 // makes fails closed instead of reaching production.
 //
 // Each capture is named for what assets/store/panels.json crops from it
-// (run-zones, run-splits, run-pacing, progress, plan, coach) and is the
+// (run-zones, run-splits, run-pacing, progress, plan, coach, session-plan,
+// gym-routine) and is the
 // pushed screen's own layer rather than a platform screenshot
 // (store_capture_kit.dart), so the Android emulator and the iOS simulator
 // produce the same files: the PNGs, bounds.json (where each section sits)
@@ -302,6 +304,44 @@ void main() {
         forbidden: StoreSelectors.coachForbidden));
     await close();
 
+    // ---- the yoga session plan, device width, light: shown whole in the
+    // device frame, so the sections only prove what loaded.
+    await open(StoreSelectors.sessionPlan(app), StoreSelectors.sessionHero,
+        theme: ThemeMode.light);
+    final session =
+        await sessionPlanNumbers(tester, api, kDemoSessionPlanId, l10n);
+    shots.captures.add(await captureScreen(tester,
+        name: 'session-plan',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'session-hero': [StoreSelectors.sessionHero],
+          'session-first-step': [StoreSelectors.sessionStepRows.first],
+        }));
+    await close();
+
+    // ---- the gym routine, device width, dark, also whole. Written into the
+    // device's routine store as the routine editor writes one; the store
+    // syncs it up like any routine the runner builds.
+    final routines = LocalRoutineStore();
+    await routines.init();
+    final created = await routines.createLocal(
+        title: kDemoRoutineTitle,
+        notes: kDemoRoutineNotes,
+        exercises: demoRoutineExercises());
+    await open(StoreSelectors.gymRoutine(app, routines, created.id),
+        StoreSelectors.routineHero,
+        theme: ThemeMode.dark);
+    final routine = routineNumbers(tester, routines.byId(created.id)!, l10n);
+    shots.captures.add(await captureScreen(tester,
+        name: 'gym-routine',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'routine-hero': [StoreSelectors.routineHero],
+        }));
+    await close();
+
     // The same read the coach uses to pick its daily allowance.
     final tier = await api.isPro() ? 'pro' : 'free';
 
@@ -312,6 +352,7 @@ void main() {
       'run': run,
       'predictor': predictor,
       'plan': plan,
+      'screens': {'session': session, 'routine': routine},
     });
   });
 }

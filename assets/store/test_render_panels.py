@@ -74,6 +74,25 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual((v["slowest.km"], v["slowest.raw"], v["slowest.gap"]), ("6", "5:55", "5:08"))
         self.assertEqual((v["plan.goal_hm"], v["predictor.half_hm"], v["plan.weeks"]), ("1:45", "1:45", "12"))
 
+    def test_screen_claims_refuse_a_screen_that_does_not_show_them(self):
+        raw = numbers_raw()
+        del raw["screens"]
+        n = Numbers(raw)
+        self.assertIn("no screens.session", n.check("session_plan_yoga_steps"))
+        self.assertIn("no screens.routine", n.check("routine_sets_planned"))
+        raw = numbers_raw()
+        raw["screens"]["session"]["discipline"] = "Pilates"
+        self.assertIn("says yoga", Numbers(raw).check("session_plan_yoga_steps"))
+        raw = numbers_raw()
+        raw["screens"]["session"]["sided"] = False
+        self.assertIn("per side", Numbers(raw).check("session_plan_yoga_steps"))
+        raw = numbers_raw()
+        raw["screens"]["routine"]["exercises"][4]["sets"] = 1
+        self.assertIn("Plank", Numbers(raw).check("routine_sets_planned"))
+        raw = numbers_raw()
+        raw["screens"]["routine"]["exercise_count"] = 6
+        self.assertIn("count of 6", Numbers(raw).check("routine_sets_planned"))
+
     def test_slowest_index_must_match_splits(self):
         raw = numbers_raw()
         raw["run"]["slowest_km"] = 5
@@ -259,10 +278,19 @@ class LayoutTest(unittest.TestCase):
             return out
 
     def test_every_panel_composes_at_both_sizes(self):
-        for target in ("play-phone", "appstore-6.9"):
+        for target, count in (("play-phone", 8), ("appstore-6.9", 9)):
             out = self.compose_all(target=target)
-            self.assertEqual(len([k for k in out if k[0] == target]), 7)
-        self.assertIn(("play-phone-variant-b", "slowest-km-alt"), self.compose_all())
+            self.assertEqual(len([k for k in out if k[0] == target]), count)
+        play = self.compose_all()
+        self.assertIn(("play-phone-variant-b", "slowest-km-alt"), play)
+        self.assertNotIn(("play-phone", "pacing"), play)
+        self.assertIn(("play-phone", "gym-routine"), play)
+
+    def test_a_target_refuses_more_panels_than_its_store_takes(self):
+        config = rp.load_config()
+        config["targets"]["play-phone"]["max_panels"] = 3
+        with self.assertRaisesRegex(rp.RenderError, "at most 3 screenshots"):
+            list(rp.panel_sets(config, ["play-phone"]))
 
     def test_layout_follows_the_spec(self):
         out = self.compose_all()

@@ -60,5 +60,18 @@
       "ton plan et",
       "tes sorties."
     ]
+  },
+  "session-plan": {
+    "headline": [
+      "Le yoga des",
+      "coureurs, étape",
+      "par étape."
+    ]
+  },
+  "gym-routine": {
+    "headline": [
+      "La muscu,",
+      "série par série."
+    ]
   }
 }

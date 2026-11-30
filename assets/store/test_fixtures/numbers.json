@@ -143,5 +143,50 @@
   "goal_distance_m": 21097.5,
   "vdot": "42.6",
   "race_name": "Fixture Half"
+ },
+ "screens": {
+  "session": {
+   "title": "Runner's yoga: hips and hamstrings",
+   "discipline": "Yoga",
+   "steps": 11,
+   "rows_on_screen": 11,
+   "sided": true,
+   "kinds": [
+    "flow",
+    "hold",
+    "reps"
+   ]
+  },
+  "routine": {
+   "title": "Runner strength A",
+   "exercise_count": 5,
+   "exercises": [
+    {
+     "name": "Goblet squat",
+     "modality": "weight_reps",
+     "sets": 3
+    },
+    {
+     "name": "Romanian deadlift",
+     "modality": "weight_reps",
+     "sets": 3
+    },
+    {
+     "name": "Bulgarian split squat",
+     "modality": "weight_reps",
+     "sets": 3
+    },
+    {
+     "name": "Single-leg calf raise",
+     "modality": "bodyweight_reps",
+     "sets": 3
+    },
+    {
+     "name": "Plank",
+     "modality": "time",
+     "sets": 3
+    }
+   ]
+  }
  }
 }

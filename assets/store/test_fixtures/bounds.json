@@ -246,6 +246,46 @@
     1080,
     2337
    ]
+  },
+  "session-plan": {
+   "file": "session-plan.png",
+   "theme": "light",
+   "dpr": 2.625,
+   "sections": {
+    "session-hero": [
+     42,
+     300,
+     996,
+     160
+    ],
+    "session-first-step": [
+     42,
+     560,
+     996,
+     150
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "gym-routine": {
+   "file": "gym-routine.png",
+   "theme": "dark",
+   "dpr": 2.625,
+   "sections": {
+    "routine-hero": [
+     42,
+     300,
+     996,
+     260
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
   }
  }
 }
