@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75260,
-		"sha256": "df1fc0c3f7a63a68189791db98b300578951ee69ea43cd4edfca8c2b417857a0",
-		"glyphs": 341,
-		"ligatures": 458
+		"bytes": 75692,
+		"sha256": "0772089bbad6524d271a6c57fa35edd37a7d8c05eeec858a93be72d351fbf409",
+		"glyphs": 343,
+		"ligatures": 460
 	},
 	"icons": [
 		"10k",
@@ -67,6 +67,7 @@
 		"browse",
 		"bubble",
 		"build",
+		"cadence",
 		"calendar_add_on",
 		"calendar_month",
 		"calendar_today",
@@ -377,6 +378,7 @@
 		"woman",
 		"work",
 		"workspace_premium",
+		"zoom_in",
 		"zoom_out",
 		"zoom_out_map"
 	]
