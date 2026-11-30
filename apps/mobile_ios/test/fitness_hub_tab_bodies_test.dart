@@ -251,14 +251,16 @@ void main() {
   });
 
   // Routes' views are one menu (decisions § 2611): over Mine it heads a
-  // FilterBar of its own above Mine's, and Explore's map carries it with no
+  // FilterBar of its own, with Import and Sync at its end, above Mine's
+  // search once there are routes to search (none here, so the view row is
+  // the only bar: issue #1509), and Explore's map carries it with no
   // control row at all.
   testWidgets('Routes is the view menu over Mine\'s FilterBar, and on '
       'Explore\'s map', (tester) async {
     await pumpHub(tester);
     await openTab(tester, 'Routes');
     expect(find.byKey(const ValueKey('routes-view-bar')), findsOneWidget);
-    expect(find.byType(FilterBar), findsNWidgets(2));
+    expect(find.byType(FilterBar), findsOneWidget);
     final menu =
         find.byKey(const ValueKey('routes-view-menu')).hitTestable().first;
     await tester.ensureVisible(menu);
