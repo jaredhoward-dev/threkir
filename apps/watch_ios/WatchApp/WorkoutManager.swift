@@ -552,8 +552,11 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func publishCourseTiming(_ events: [CourseTimingEvent], buzz: Bool = true) {
         guard !events.isEmpty else { return }
         let haptic = CourseTimingDisplay.haptic(for: events, before: courseTiming)
+        let before = courseTiming
         courseTiming = CourseTimingDisplay.next(courseTiming, after: events)
         if buzz, let haptic { courseHaptic(haptic) }
+        // The same words on the complication (#1438), only when they change.
+        if courseTiming != before { publishComplicationSnapshot() }
     }
 
     /// `priorSteps` is what a continued run had counted before the app was
@@ -957,6 +960,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             distanceMeters: distanceMetres,
             paceSecPerKm: currentPace,
             lastUpdatedEpoch: Date().timeIntervalSince1970,
+            courseLine: isActive ? courseTiming?.glanceLine : nil
         )
         ActiveRunBridge.write(snapshot)
         WidgetCenter.shared.reloadTimelines(ofKind: ActiveRunBridge.complicationKind)

@@ -504,3 +504,69 @@ final class TodayComplicationTests: XCTestCase {
         XCTAssertNil(ActiveRunBridge.readToday())
     }
 }
+
+/// The park course line on the complication (#1438): after the course buzz
+/// the face says the words the running screen and the phone say.
+final class ActiveRunCourseLineTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func snapshot(isActive: Bool = true, ageSeconds: TimeInterval = 5, courseLine: String?) -> ActiveRunSnapshot {
+        ActiveRunSnapshot(
+            isActive: isActive,
+            elapsedSeconds: 600,
+            distanceMeters: 2000,
+            paceSecPerKm: 300,
+            lastUpdatedEpoch: now.timeIntervalSince1970 - ageSeconds,
+            courseLine: courseLine,
+        )
+    }
+
+    func testALiveRunCarriesTheCourseLineToEveryEntry() {
+        let entries = ActiveRunTimeline.entries(from: snapshot(courseLine: "Finished! 21:42"), now: now)
+        XCTAssertEqual(entries.count, ActiveRunTimeline.activeEntryCount)
+        XCTAssertTrue(entries.allSatisfy { $0.courseLine == "Finished! 21:42" })
+    }
+
+    func testOffACourseThereIsNoLine() {
+        XCTAssertNil(ActiveRunTimeline.entry(from: snapshot(courseLine: nil), now: now).courseLine)
+    }
+
+    func testAStaleOrStoppedRunDropsTheLine() {
+        let stale = ActiveRunTimeline.entry(
+            from: snapshot(ageSeconds: ActiveRunTimeline.staleAfter + 1, courseLine: "Timing started"), now: now)
+        XCTAssertNil(stale.courseLine)
+        let stopped = ActiveRunTimeline.entry(from: snapshot(isActive: false, courseLine: "Timing started"), now: now)
+        XCTAssertNil(stopped.courseLine)
+    }
+
+    func testTheLineSurvivesTheSharedStore() throws {
+        let data = try JSONEncoder().encode(snapshot(courseLine: "Timing started"))
+        XCTAssertEqual(try JSONDecoder().decode(ActiveRunSnapshot.self, from: data).courseLine, "Timing started")
+    }
+
+    func testASnapshotWrittenBeforeTheFieldDecodesWithNoLine() throws {
+        let old = #"{"isActive":true,"elapsedSeconds":60,"distanceMeters":200,"paceSecPerKm":300,"lastUpdatedEpoch":1700000000}"#
+        let snap = try JSONDecoder().decode(ActiveRunSnapshot.self, from: Data(old.utf8))
+        XCTAssertTrue(snap.isActive)
+        XCTAssertNil(snap.courseLine)
+    }
+
+    /// The same catalogue keys as `CourseTimingView`, so the face is
+    /// localized wherever the screen is (the suite also runs in ja).
+    func testTheGlanceLineIsTheRunningScreensWords() {
+        XCTAssertEqual(CourseTimingDisplay.timing.glanceLine, String(localized: "Timing started"))
+        let one = CourseTimingDisplay.finished(seconds: 1302, laps: 1).glanceLine
+        XCTAssertEqual(one, String(localized: "Finished! \("21:42")"))
+        XCTAssertTrue(one.contains("21:42"))
+        let best = CourseTimingDisplay.finished(seconds: 1302, laps: 2).glanceLine
+        XCTAssertEqual(best, String(localized: "Finished! Best \("21:42")"))
+        XCTAssertNotEqual(one, best)
+    }
+
+    func testTheManagerPublishesTheLineWithTheBuzz() throws {
+        let src = try String(contentsOfFile: "\(#filePath)".replacingOccurrences(
+            of: "WatchAppTests/ActiveRunComplicationTests.swift", with: "WatchApp/WorkoutManager.swift"), encoding: .utf8)
+        XCTAssertTrue(src.contains("courseLine: isActive ? courseTiming?.glanceLine : nil"))
+        XCTAssertTrue(src.contains("if courseTiming != before { publishComplicationSnapshot() }"))
+    }
+}
