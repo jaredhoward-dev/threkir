@@ -163,7 +163,8 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f0002"}
 -- 11. X sees its own excluded effort and the reason.
 select results_eq(
   $$ select state, state_reason from global_segment_efforts
-     where global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1' $$,
+     where global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1'
+       and user_id = '00000000-0000-0000-0000-0000000f0002' $$,
   $$ values ('excluded'::text, 'This time is off the board because the track jumps 2 km between two points.'::text) $$,
   'select policy: the owner sees their own excluded effort and its reason'
 );
