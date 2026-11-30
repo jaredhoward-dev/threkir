@@ -539,7 +539,7 @@ is not a denial — `POST_NOTIFICATIONS` is only requested from API 33
 `tiles/ActiveRunTileService.kt` is a `TileService` (Wear Tiles + ProtoLayout) that renders a glanceable summary of the live run on the watch face's tile carousel. Two states:
 
 - **Idle** — single "Tap to start" prompt that launches `MainActivity` (deliberate: a one-tap "this starts a run NOW" tile would be a foot-gun for a casual swipe).
-- **Active** (Recording or Paused) — three-line layout: status pip ("RUNNING" / "PAUSED"), elapsed time as the headline (`mm:ss` under an hour, `h:mm:ss` over), and a stats row "5.12 km · 5:30/km".
+- **Active** (Recording or Paused) — three-line layout: status pip ("RUNNING" / "PAUSED", or on a park course the running screen's course line, "Timing started" / "Finished! 21:42", from `Metrics.courseCue` through `activeStatusLabel`; #1438, decisions § 2643), elapsed time as the headline (`mm:ss` under an hour, `h:mm:ss` over), and a stats row "5.12 km · 5:30/km".
 
 Pure formatters (`formatElapsed`, `formatStatRow`, `formatPaceSecPerKm`) are the only testable surface — the layouts themselves can't be unit-tested without Robolectric. 7 tests in `test/.../tiles/ActiveRunTileFormattersTest.kt` cover the boundary cases (zero-elapsed, sub-/over-hour crossover, negative-clamp, distance decimals at the 10 km cutoff, null/non-finite/non-positive pace).
 
