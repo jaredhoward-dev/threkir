@@ -24808,11 +24808,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Habla mientras corres un recorrido del parque: cuando empieza tu tiempo al salir de la caja verde de salida, en cada punto de control, y tu tiempo del recorrido al entrar en la caja roja de meta. Ejemplo: «Punto de control 2 de 6.»';
+      'Habla mientras corres un recorrido del parque: cuando empieza tu tiempo al salir de la caja verde de salida, en cada punto de control, y tu tiempo del recorrido al entrar en la caja roja de meta. Ejemplo: «Punto de control 2 de 6.» Si pasas de largo un punto de control sin cruzarlo, te avisa de que la carrera no contará a menos que vuelvas.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
     return 'Punto de control $number de $count';
+  }
+
+  @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Te has saltado el punto de control $number. Vuelve a él o esta carrera no contará.';
   }
 
   @override

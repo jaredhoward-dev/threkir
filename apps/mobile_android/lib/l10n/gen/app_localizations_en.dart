@@ -24550,11 +24550,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”';
+      'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.” If you get past a checkpoint without passing it, it warns you that the run won\'t count unless you go back.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
     return 'Checkpoint $number of $count';
+  }
+
+  @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Missed checkpoint $number. Go back to it, or this run won\'t count.';
   }
 
   @override

@@ -839,6 +839,48 @@ void main() {
     await unmount(tester);
   });
 
+  const missed1 = "Missed checkpoint 1. Go back to it, or this run won't count.";
+
+  testWidgets(
+      'getting past a checkpoint without passing it warns once: spoken, a '
+      'card and a buzz, and the recording carries on', (tester) async {
+    final s = await pumpRunScreen(tester, course: _courseWithCheckpoints);
+    await startRecording(tester);
+    await runEast(tester, -20, 40);
+    expect(find.text('Timing started'), findsOneWidget);
+    // Round checkpoint 1 (100 m) 50 m to the north, back on the line at
+    // 150 m, and on up it with some jitter.
+    await runThrough(tester, [(40, 0), (70, 50), (140, 50), (150, 0)]);
+    await runThrough(tester, [(150, 0), (140, 0), (156, 0)]);
+
+    expect(s.cues.spoken.where((t) => t == missed1), hasLength(1));
+    expect(find.text(missed1), findsOneWidget);
+    expect(haptics, contains('pace_speed_up'));
+    expect(s.cues.spoken.where((t) => t.startsWith('Checkpoint ')), isEmpty);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'with the park course cue off, the missed-checkpoint warning is shown '
+      'and buzzed, not spoken', (tester) async {
+    final s = await pumpRunScreen(tester,
+        course: _courseWithCheckpoints,
+        voiceCues: const {VoiceCue.parkCourse: false});
+    await startRecording(tester);
+    await runEast(tester, -20, 40);
+    await runThrough(tester, [(40, 0), (70, 50), (140, 50), (150, 0)]);
+
+    expect(s.cues.spoken, isNot(contains(missed1)));
+    expect(find.text(missed1), findsOneWidget);
+    expect(haptics, contains('pace_speed_up'));
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
   testWidgets(
       'with the park course cue off, nothing about the course is spoken; the '
       'card and the buzz stay', (tester) async {

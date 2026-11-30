@@ -274,6 +274,33 @@ void main() {
       });
     }
 
+    // #1438: the missed-checkpoint warning agrees with the run's attempt
+    // card. A recording the board times is never warned (a lapped loop, two
+    // passes and an out-and-back included, where position alone would warn
+    // falsely), and a warning names the checkpoint the card names.
+    for (final c in cases) {
+      test('${c['name']}: the missed-checkpoint warning agrees with the card',
+          () {
+        final segment = bySlug[c['course'] as String]!;
+        final track = _decodeRun(c['track'] as Map<String, dynamic>, base);
+        final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+        final missed = [
+          for (final e in fed.events)
+            if (e.kind == LiveCourseEventKind.missedCheckpoint) e.checkpoint!,
+        ];
+        final attempt = diagnoseGlobalSegmentAttempt(track, segment);
+        expect(
+            missed,
+            attempt?.outcome == ParkCourseAttemptOutcome.skippedCheckpoint
+                ? [attempt!.missedCheckpoint]
+                : isEmpty);
+        if (computeGlobalSegmentEffort(track, segment) != null) {
+          expect(missed, isEmpty,
+              reason: 'warned on a recording the board times');
+        }
+      });
+    }
+
     test('a shortcut is started and never finished', () {
       final c = cases.firstWhere((c) => c['key'] == 'beaver_shortcut');
       final track = _decodeRun(c['track'] as Map<String, dynamic>, base);
@@ -683,6 +710,106 @@ void main() {
       expect(fed.tracker.phase, LiveCoursePhase.waiting);
       expect(fed.tracker.offCourse, isFalse);
       expect(fed.tracker.checkpointsPassed, 0);
+    });
+
+    List<(int, int)> missedSaid(List<LiveCourseEvent> events) => [
+          for (final e in events)
+            if (e.kind == LiveCourseEventKind.missedCheckpoint)
+              (e.checkpoint!, e.checkpointCount!),
+        ];
+
+    test(
+        'getting past a checkpoint without passing it warns once, naming it '
+        '(#1438)', () {
+      // Round checkpoint 1 at 200 m, 60 m to the east, then on up the line.
+      final fed = _feed(
+        LiveCourseTracker.forSegment(segment)!,
+        path([(-10, 0), (150, 0), (170, 60), (230, 60), (250, 0), (350, 0)]),
+      );
+      expect(missedSaid(fed.events), [(1, 2)]);
+      expect(fed.tracker.missedCheckpoint, 1);
+      expect(_checkpointsSaid(fed.events), isEmpty,
+          reason: 'the walk is in order, so checkpoint 2 is not passed');
+      expect(fed.tracker.phase, LiveCoursePhase.timing);
+    });
+
+    test('the warning waits until the runner is past the checkpoint', () {
+      // Off to the side level with checkpoint 1, not yet past it along the
+      // line: no warning, since they may still step across to it.
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!,
+          path([(-10, 0), (150, 0), (170, 60), (215, 60)]));
+      expect(missedSaid(fed.events), isEmpty);
+    });
+
+    test('entering the finish box without the last checkpoint warns', () {
+      // Round checkpoint 2 at 400 m, rejoining only inside the finish box.
+      final fed = _feed(
+        LiveCourseTracker.forSegment(segment)!,
+        path([(-10, 0), (350, 0), (370, 60), (590, 60), (605, 0)]),
+      );
+      expect(missedSaid(fed.events), [(2, 2)]);
+      expect(fed.events.map((e) => e.kind),
+          isNot(contains(LiveCourseEventKind.finished)));
+    });
+
+    test('jitter past the checkpoint does not say it again', () {
+      final fed = _feed(
+        LiveCourseTracker.forSegment(segment)!,
+        path([
+          (-10, 0),
+          (150, 0),
+          (170, 60),
+          (250, 60),
+          for (var k = 0; k < 10; k++) ...[(260.0 + 6 * k, 2), (263.0 + 6 * k, -2)],
+        ]),
+      );
+      expect(missedSaid(fed.events), [(1, 2)]);
+    });
+
+    test('going back for it clears the warning and ticks on in order', () {
+      final fed = _feed(
+        LiveCourseTracker.forSegment(segment)!,
+        path([
+          (-10, 0),
+          (150, 0),
+          (170, 60),
+          (250, 60),
+          (260, 0),
+          (200, 0),
+          (620, 0),
+        ]),
+      );
+      expect(missedSaid(fed.events), [(1, 2)]);
+      // (The detour and the way back take the run past the 25 % length
+      // guard, so this one is not timed; the warning is what it tests.)
+      expect(_checkpointsSaid(fed.events), [1, 2]);
+      expect(fed.tracker.missedCheckpoint, isNull);
+    });
+
+    test('a clean run says no warning', () {
+      final fed = _feed(
+          LiveCourseTracker.forSegment(segment)!, path([(-10, 0), (620, 0)]));
+      expect(missedSaid(fed.events), isEmpty);
+    });
+
+    test('back into the start box starts the warning over', () {
+      final fed = _feed(
+        LiveCourseTracker.forSegment(segment)!,
+        path([
+          (-10, 0),
+          (150, 0),
+          (170, 60),
+          (250, 60),
+          (250, 0),
+          (-10, 0),
+          (-30, 0),
+          (150, 0),
+          (170, 60),
+          (250, 60),
+          (260, 0),
+        ]),
+      );
+      expect(missedSaid(fed.events), [(1, 2), (1, 2)]);
     });
 
     test('the resumable walk agrees with one walk over the whole line', () {

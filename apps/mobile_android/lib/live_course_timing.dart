@@ -15,8 +15,12 @@
 /// While timing, the tracker also walks the course's checkpoints by the
 /// matcher's own rule ([advanceCheckpointWalk]) for the live map's ticks,
 /// and measures the runner against the course line for the off-course
-/// warning, which names the next checkpoint. [LiveCourseDetector] finds a
-/// course the runner starts without having picked it.
+/// warning, which names the next checkpoint. It follows the runner along the
+/// course line by the attempt diagnosis's own rule ([CourseLinePlacer]) and
+/// warns once when they get past a checkpoint they have not passed, so they
+/// know before the finish that the board will not time the run (#1438).
+/// [LiveCourseDetector] finds a course the runner starts without having
+/// picked it.
 library;
 
 import 'dart:math' as math;
@@ -105,6 +109,12 @@ enum LiveCourseEventKind {
   /// [LiveCourseEvent.checkpoint] of [LiveCourseEvent.checkpointCount]
   /// (#1438). Several passed on one fix say only the last.
   checkpoint,
+
+  /// Timing, and the runner got past checkpoint [LiveCourseEvent.checkpoint]
+  /// without passing it in order, or entered the finish box without it: the
+  /// diagnosis's `skipped_checkpoint` rule, so the board will not time the
+  /// run unless they go back to it (#1438). Said once per checkpoint.
+  missedCheckpoint,
 }
 
 class LiveCourseEvent {
@@ -130,6 +140,10 @@ class LiveCourseEvent {
   const LiveCourseEvent.checkpoint(int this.checkpoint, int this.checkpointCount)
       : kind = LiveCourseEventKind.checkpoint,
         timeSeconds = null;
+  const LiveCourseEvent.missedCheckpoint(
+      int this.checkpoint, int this.checkpointCount)
+      : kind = LiveCourseEventKind.missedCheckpoint,
+        timeSeconds = null;
 
   final LiveCourseEventKind kind;
 
@@ -137,7 +151,8 @@ class LiveCourseEvent {
   final double? timeSeconds;
 
   /// The checkpoint passed, counted from 1, for
-  /// [LiveCourseEventKind.checkpoint].
+  /// [LiveCourseEventKind.checkpoint]; the one missed, for
+  /// [LiveCourseEventKind.missedCheckpoint].
   final int? checkpoint;
 
   /// How many checkpoints the course has, with [checkpoint].
@@ -218,6 +233,27 @@ class LiveCourseTracker {
 
   /// The fixes read so far, in order: the line the checkpoint walk reads.
   final List<Waypoint> _fixes = [];
+
+  /// The distance covered at each of [_fixes], for the course line placer.
+  final List<double> _fixCoveredM = [];
+
+  /// Follows the runner along the course line while timing; null otherwise.
+  CourseLinePlacer? _placer;
+
+  /// The highest checkpoint the missed warning has named this attempt; 0
+  /// when none.
+  int _missedWarned = 0;
+
+  /// This fix entered the finish box while timing, untimed, having covered
+  /// the length guard's lower bound: the diagnosis's `entered`.
+  bool _enteredUntimed = false;
+
+  /// The checkpoint the runner got past without passing, 1-based, while it
+  /// is still not passed; null otherwise.
+  int? get missedCheckpoint =>
+      _missedWarned > _checkpointsPassed && _phase == LiveCoursePhase.timing
+          ? _missedWarned
+          : null;
 
   int _checkpointsPassed = 0;
   int _walkFrom = 0;
@@ -324,6 +360,7 @@ class LiveCourseTracker {
     _prevFix = null;
     _wasInFinish = false;
     _fixes.clear();
+    _fixCoveredM.clear();
     _clearAttempt();
   }
 
@@ -332,6 +369,9 @@ class LiveCourseTracker {
     _walkFrom = 0;
     _offsetM = null;
     _offCourse = false;
+    _placer = null;
+    _missedWarned = 0;
+    _enteredUntimed = false;
   }
 
   /// Walks the checkpoints over the fixes since the last walk and measures
@@ -352,6 +392,7 @@ class LiveCourseTracker {
     if (walk.passed > before) {
       events.add(LiveCourseEvent.checkpoint(walk.passed, count));
     }
+    _watchForMissed(lat, lng, events);
     final offset = snapToPolyline((lng: lng, lat: lat), _courseCoords)?.offsetM;
     _offsetM = offset;
     if (offset == null) return;
@@ -361,6 +402,27 @@ class LiveCourseTracker {
     } else if (_offCourse && offset < kLiveCourseBackOnCourseM) {
       _offCourse = false;
       events.add(const LiveCourseEvent.backOnCourse());
+    }
+  }
+
+  /// The diagnosis's `skipped_checkpoint` rule, live: the next checkpoint
+  /// is not passed and the runner is placed further along the course line
+  /// than it (plus the tolerance), or entered the finish box without it.
+  /// Said once per checkpoint, so jitter cannot repeat it; going back and
+  /// passing it, then missing a later one, warns again for that one.
+  void _watchForMissed(double lat, double lng, List<LiveCourseEvent> events) {
+    final placer = _placer;
+    if (placer == null) return;
+    placer.place(lat, lng, _coveredM);
+    final count = segment.checkpoints.length;
+    final passed = _checkpointsPassed;
+    final entered = _enteredUntimed;
+    _enteredUntimed = false;
+    if (passed >= count || passed + 1 <= _missedWarned) return;
+    final cap = placer.checkpointAlongM(passed) + kGlobalSegmentToleranceM;
+    if (entered || placer.furthestM > cap) {
+      _missedWarned = passed + 1;
+      events.add(LiveCourseEvent.missedCheckpoint(passed + 1, count));
     }
   }
 
@@ -388,6 +450,7 @@ class LiveCourseTracker {
     _prevMs = tMs;
     final first = _fixes.isEmpty;
     _fixes.add(p);
+    _fixCoveredM.add(_coveredM);
 
     final fix = GateFix(lat: lat, lng: lng, tMs: tMs, coveredM: _coveredM);
     final startCrossing = _startDetector.offer(fix);
@@ -410,6 +473,8 @@ class LiveCourseTracker {
         _clearAttempt();
         return LiveCourseEvent.finished(effort.timeSeconds);
       }
+      _enteredUntimed = _coveredM - _coveredAtStartM >=
+          segment.distanceM * (1 - kGlobalSegmentLengthTolerance);
     }
 
     if (startCrossing != null) {
@@ -444,6 +509,17 @@ class LiveCourseTracker {
     _clearAttempt();
     _walkFrom = fromIdx < 0 ? 0 : fromIdx;
     _coveredAtStartM = _coveredM;
+    if (segment.checkpoints.isNotEmpty) {
+      _placer = CourseLinePlacer(segment,
+          fromCoveredM: _fixCoveredM[_walkFrom],
+          toleranceM: kGlobalSegmentToleranceM);
+      // The fix before the crossing opens the attempt, as the diagnosis
+      // places it; the current fix is placed by [_follow].
+      if (_walkFrom < _fixes.length - 1) {
+        final from = _fixes[_walkFrom];
+        _placer!.place(from.lineLat, from.lineLng, _fixCoveredM[_walkFrom]);
+      }
+    }
   }
 }
 

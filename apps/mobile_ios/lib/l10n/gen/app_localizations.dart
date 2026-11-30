@@ -38440,7 +38440,7 @@ abstract class AppLocalizations {
   /// Info sheet text for the park course voice cue toggle. The green start box and red finish box are the boxes drawn on the course map.
   ///
   /// In en, this message translates to:
-  /// **'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”'**
+  /// **'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.” If you get past a checkpoint without passing it, it warns you that the run won\'t count unless you go back.'**
   String get prefsCueParkCourseInfo;
 
   /// Spoken on the recording screen when the runner timing a park course passes a checkpoint, in order. Counted from 1.
@@ -38448,6 +38448,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Checkpoint {number} of {count}'**
   String runCourseCheckpoint(int number, int count);
+
+  /// Spoken and shown on the recording screen when the runner timing a park course gets past a checkpoint without passing it (or reaches the finish box without it): the leaderboard will not time the run unless they go back to it. Counted from 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Missed checkpoint {number}. Go back to it, or this run won\'t count.'**
+  String runCourseMissedCheckpoint(int number);
 
   /// Tooltip of the flag button on a park course board row
   ///
