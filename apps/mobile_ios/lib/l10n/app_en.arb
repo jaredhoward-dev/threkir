@@ -5197,6 +5197,10 @@
   "@routesEmptyBody": {
     "description": "Empty-state body shown when the route library is empty"
   },
+  "routesEmptyBodyImportOnly": "Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.",
+  "@routesEmptyBodyImportOnly": {
+    "description": "Empty-state body when the route library is empty and Import is the only way in (no account connection, so no Build): names Import and every format the picker takes."
+  },
   "routesBuild": "Build",
   "@routesBuild": {
     "description": "Label on the build-route FAB and the empty-state legend reminder"

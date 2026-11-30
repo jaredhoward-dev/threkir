@@ -3958,6 +3958,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap Build to draw a route on the map, or Import a GPX, KML, KMZ, GeoJSON, or TCX file.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.';
+
+  @override
   String get routesBuild => 'Build';
 
   @override

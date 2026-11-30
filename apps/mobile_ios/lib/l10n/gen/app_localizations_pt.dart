@@ -4013,6 +4013,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Toque em Criar para desenhar uma rota no mapa ou importe um ficheiro GPX, KML, KMZ, GeoJSON ou TCX.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Toque em Importar para adicionar um ficheiro GPX, KML, KMZ, GeoJSON ou TCX.';
+
+  @override
   String get routesBuild => 'Criar';
 
   @override
@@ -28907,6 +28911,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routesEmptyBody =>
       'Toque em Criar para desenhar uma rota no mapa ou importe um arquivo GPX, KML, KMZ, GeoJSON ou TCX.';
+
+  @override
+  String get routesEmptyBodyImportOnly =>
+      'Toque em Importar para adicionar um arquivo GPX, KML, KMZ, GeoJSON ou TCX.';
 
   @override
   String get routesBuild => 'Criar';

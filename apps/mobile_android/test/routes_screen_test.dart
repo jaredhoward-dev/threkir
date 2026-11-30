@@ -240,6 +240,21 @@ void main() {
     });
 
     testWidgets(
+        'with no api client the empty state names Import, the FAB, not Build',
+        (tester) async {
+      final prefs = await _makePrefs();
+      await _pump(tester, prefs: prefs);
+      await tester.pump();
+      expect(find.widgetWithText(FloatingActionButton, 'Import'),
+          findsOneWidget);
+      expect(
+          find.text('Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.'),
+          findsOneWidget);
+      expect(find.textContaining('Tap Build'), findsNothing,
+          reason: 'there is no Build without an api client');
+    });
+
+    testWidgets(
         "a failed read of Explore's map says so with Retry, not an empty map "
         '(FS-10)', (tester) async {
       final prefs = await _makePrefs();
@@ -316,14 +331,12 @@ void main() {
 
     testWidgets('shows the empty state when there are no routes',
         (tester) async {
-      // Empty-state copy now mentions BOTH the Build affordance and
-      // the Import affordance so a first-time user finds both
-      // FABs. The original copy said "Tap Import to add a GPX
-      // or KML file" — Build wasn't surfaced at all, even though
-      // it's the canonical "create from scratch" path on this
-      // screen.
+      // With an api client the empty-state copy names BOTH Build (the
+      // FAB) and Import (the view row) so a first-time user finds both.
+      // Without one Build is absent and the copy names Import alone (the
+      // no-api-client case below).
       final prefs = await _makePrefs();
-      await _pump(tester, prefs: prefs);
+      await _pump(tester, prefs: prefs, api: _FakeApi());
       await tester.pump();
       expect(find.text('No routes yet'), findsOneWidget);
       // Match the new copy.
