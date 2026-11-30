@@ -534,7 +534,8 @@ var ATTEMPT_OUTCOME_RANK = {
   off_course: 1,
   gps_gap: 2,
   skipped_checkpoint: 3,
-  wrong_direction: 4
+  wrong_direction: 4,
+  mocked_location: 5
 };
 function diagnoseGlobalSegmentAttempts(track, segments, toleranceM = 35, refused = []) {
   const out = new Array(segments.length).fill(null);
