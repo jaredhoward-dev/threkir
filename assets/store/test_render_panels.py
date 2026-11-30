@@ -172,7 +172,7 @@ class LayoutTest(unittest.TestCase):
     def test_every_panel_composes_at_both_sizes(self):
         for target in ("play-phone", "appstore-6.9"):
             out = self.compose_all(target=target)
-            self.assertEqual(len([k for k in out if k[0] == target]), 6)
+            self.assertEqual(len([k for k in out if k[0] == target]), 7)
         self.assertIn(("play-phone-variant-b", "slowest-km-alt"), self.compose_all())
 
     def test_layout_follows_the_spec(self):
@@ -210,7 +210,7 @@ class LayoutTest(unittest.TestCase):
         config = rp.load_config()
         with CaptureDir(bounds=bounds) as d:
             captures, n = rp.load_capture_dir(d)
-            panel = config["panels"][0]
+            panel = next(p for p in config["panels"] if p["id"] == "slowest-km")
             pieces = rp.build_stack(panel, "play-phone", captures, n.placeholders(), 960, 1)
         images = [p for p in pieces if isinstance(p, rp.ImagePiece)]
         kept = sum(p.y1 - p.y0 for p in images)
@@ -276,6 +276,125 @@ class LayoutTest(unittest.TestCase):
         self.assertAlmostEqual(r * 255, 0x12, delta=1)
 
 
+def device_panel(**screen) -> dict:
+    return {"id": "plan-device", "kind": "device", "ground": "light", "theme": "light", "numbers": [],
+            "screen": {"capture": "plan", **screen}}
+
+
+class DeviceTest(unittest.TestCase):
+    caption = {"headline": ["Twelve weeks", "to race day."], "accent": []}
+
+    def compose(self, panel, bounds=None, target="play-phone"):
+        config = rp.load_config()
+        with CaptureDir(bounds=bounds) as d:
+            captures, n = rp.load_capture_dir(d)
+            return rp.compose(panel, target, config["targets"][target], self.caption, captures, n, {})
+
+    def test_frame_source_and_export_agree(self):
+        frame = rp.load_frame()
+        self.assertEqual((frame["width"], frame["height"]), (1000, 2134))
+        sx, sy, sw, sh = frame["screen"]
+        self.assertAlmostEqual(sw / sh, 9 / 20, places=3)  # the Pixel 6 captures' 1080x2400
+        self.assertLessEqual(sx + sw, frame["width"])
+        self.assertLessEqual(sy + sh, frame["height"])
+        w, h, depth, colour = rp.png_header(rp.FRAME_PNG)
+        self.assertEqual((w, h, depth, colour), (2000, 4268, 8, 6))  # 2x, RGBA
+
+    def test_composites_the_capture_into_the_frame(self):
+        svg, report = self.compose(device_panel())
+        x, y, w, h = report["device"]
+        self.assertEqual(y, 470)                       # where a card would start
+        self.assertEqual(y + h, 1920 - 80)             # as tall as the room allows
+        self.assertAlmostEqual(w / h, 1000 / 2134, places=2)
+        self.assertAlmostEqual(x, (1080 - w) / 2, delta=1)
+        self.assertEqual(report["screen_from_px"], 0)
+        self.assertIn('clip-path="url(#screen)"', svg)
+        self.assertIn("plan.png", svg)
+        # The frame is drawn over the capture, so its bezel hides the clip edge.
+        self.assertLess(svg.index("plan.png"), svg.index("device-frame.png"))
+        self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_width_is_capped_on_a_short_panel(self):
+        _, report = self.compose(device_panel(), target="appstore-6.9")
+        self.assertLessEqual(report["device"][2], rp.DEVICE_MAX_W * 1320 + 1)
+
+    def test_scrolls_to_a_section_and_clamps_at_the_end(self):
+        bounds = json.loads((FIXTURES / "bounds.json").read_text())
+        week = bounds["captures"]["plan"]["sections"]["plan-week"]
+        _, report = self.compose(device_panel(**{"from": "plan-week"}), bounds)
+        # The fixture capture is shorter than a screen past plan-week, so the
+        # window stops at the capture's bottom instead of showing empty screen.
+        self.assertLessEqual(report["screen_from_px"], week[1])
+        bounds["captures"]["plan"]["size"][1] = 6000
+        _, report = self.compose(device_panel(**{"from": "plan-week", "pad_top_dp": 8}), bounds)
+        self.assertEqual(report["screen_from_px"], round(week[1] - 8 * 2.625))
+
+    def test_refuses_a_missing_section_a_wrong_theme_or_a_forbidden_widget(self):
+        with self.assertRaisesRegex(rp.RenderError, "no section 'nope'"):
+            self.compose(device_panel(**{"from": "nope"}))
+        panel = device_panel()
+        panel["theme"] = panel["ground"] = "dark"
+        with self.assertRaisesRegex(rp.RenderError, "is light, the panel needs dark"):
+            self.compose(panel)
+        bounds = json.loads((FIXTURES / "bounds.json").read_text())
+        bounds["captures"]["plan"]["forbidden"] = {"usage-banner": [0, 300, 1080, 40]}
+        with self.assertRaisesRegex(rp.RenderError, "shows usage-banner"):
+            self.compose(device_panel(), bounds)
+
+    def test_unknown_kind_fails(self):
+        panel = device_panel()
+        panel["kind"] = "tablet"
+        with self.assertRaisesRegex(rp.RenderError, "unknown panel kind 'tablet'"):
+            self.compose(panel)
+
+    @unittest.skipUnless(shutil.which("magick"), "needs ImageMagick 7")
+    def test_export_is_current_with_its_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp) / "frame.png"
+            subprocess.run(["bash", str(HERE / "gen-device-frame.sh"), str(fresh)], check=True,
+                           capture_output=True)
+            diff = subprocess.run(["magick", "compare", "-metric", "AE", "-fuzz", "2%", str(fresh),
+                                   str(rp.FRAME_PNG), "null:"], capture_output=True, text=True)
+            self.assertEqual(diff.stderr.split()[0], "0", "device-frame.png is stale: run gen-device-frame.sh")
+
+
+class OpenerTest(unittest.TestCase):
+    def compose(self, target="play-phone"):
+        config = rp.load_config()
+        panel = next(p for p in config["panels"] if p["id"] == "opener")
+        captions = json.loads((HERE / "captions" / "en.json").read_text())
+        caption = resolve_caption("opener", captions["opener"], [], {})
+        return rp.compose(panel, target, config["targets"][target], caption, {}, None, {})
+
+    def test_opens_the_listing(self):
+        config = rp.load_config()
+        opener = config["panels"][0]
+        self.assertEqual((opener["id"], opener["kind"], opener["ground"]), ("opener", "opener", "ramp"))
+        self.assertNotIn("crops", opener)
+
+    def test_mark_wordmark_and_headline_without_a_capture(self):
+        for target, W, H in (("play-phone", 1080, 1920), ("appstore-6.9", 1320, 2868)):
+            svg, report = self.compose(target)
+            self.assertNotIn("<image", svg)
+            self.assertIn(f'<path d="{rp.mark_path()}"/>', svg)
+            self.assertIn(f">{rp.WORDMARK}</text>", svg)
+            self.assertIn("Together.", svg)
+            x, y, w, h = report["mark"]
+            self.assertEqual(x, round(rp.MARGIN * W / 1080))  # on the headline's margin
+            self.assertEqual(h, round(rp.MARK_H * W))
+            # The block sits a little above centre: more ground below it than above.
+            self.assertGreater(H - y - h, y)
+            self.assertEqual(set(report["contrast"]), {"headline", "mark", "wordmark"})
+            self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_mark_comes_from_the_app_icon(self):
+        icon = (HERE.parent / "icon.svg").read_text()
+        self.assertIn(f'd="{rp.mark_path()}"', icon)
+        # MARK_BOX is the path's bounds: the bar from x 30, the bowl's arc to 58 + 21.
+        self.assertTrue(rp.mark_path().startswith("M30 10 H44 V90"))
+        self.assertEqual(rp.MARK_BOX, (30.0, 10.0, 79.0 - 30.0, 90.0 - 10.0))
+
+
 class TargetsTest(unittest.TestCase):
     def test_missing_ios_captures_fail_without_the_flag(self):
         config = rp.load_config()
@@ -296,9 +415,10 @@ class RenderTest(unittest.TestCase):
                  "--appstore-from-android", "--out", out], capture_output=True, text=True, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             files = sorted(p.relative_to(out).as_posix() for p in Path(out).rglob("*.png"))
-            self.assertEqual(len(files), 24)
-            self.assertIn("en/appstore-6.3/01-slowest-km.png", files)
-            self.assertIn("en/play-phone-variant-b/01-slowest-km-alt.png", files)
+            self.assertEqual(len(files), 28)
+            self.assertIn("en/appstore-6.3/01-opener.png", files)
+            self.assertIn("en/appstore-6.3/02-slowest-km.png", files)
+            self.assertIn("en/play-phone-variant-b/02-slowest-km-alt.png", files)
             self.assertIn("::warning::appstore-6.9", result.stderr)
 
 

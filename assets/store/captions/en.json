@@ -1,4 +1,7 @@
 {
+  "opener": {
+    "headline": ["Run. Train.", "Together."]
+  },
   "slowest-km": {
     "kicker": "Your slowest km",
     "headline": ["{slowest.raw} up the hill.", "{slowest.gap} on the flat."],
