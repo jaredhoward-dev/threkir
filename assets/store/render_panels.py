@@ -22,7 +22,8 @@ not support (store_numbers.py), breaks a store listing rule, needs a headline
 smaller than 0.094 of the panel width to fit, or puts text on a ground at
 under 4.5:1. Every PNG is checked for the exact target size and 8-bit RGB
 with no alpha before the script exits 0. Run it through
-gen-store-screenshots.sh, which points fontconfig at the repo's Manrope.
+gen-store-screenshots.sh, which points fontconfig at the repo's Manrope and
+the Japanese fallback face in fonts/ (panels.json's locale_fonts).
 
 Standard library only:
   python3 assets/store/render_panels.py --captures play-phone=DIR \\
@@ -128,9 +129,13 @@ def f1(v: float) -> str:
     return f"{v:.1f}"
 
 
-def text(x, y, s, size, weight, fill, anchor="start", tracking=0.0):
+def font_family(fallback: str | None) -> str:
+    return f"Manrope, '{fallback}'" if fallback else "Manrope"
+
+
+def text(x, y, s, size, weight, fill, anchor="start", tracking=0.0, fallback=None):
     ls = f' letter-spacing="{tracking:.2f}"' if tracking else ""
-    return (f'<text x="{f1(x)}" y="{f1(y)}" font-family="Manrope" font-size="{f1(size)}" '
+    return (f'<text x="{f1(x)}" y="{f1(y)}" font-family="{font_family(fallback)}" font-size="{f1(size)}" '
             f'font-weight="{weight}" fill="{fill}" text-anchor="{anchor}"{ls}>{escape(s)}</text>')
 
 
@@ -556,14 +561,18 @@ def predictor_callout(piece: CalloutPiece, top: float, x: float, w: float, mag: 
 def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict, first: float | None = None):
     """The left-aligned headline (Manrope 800) with its accent spans, the
     optional kicker above it and subline below, its first baseline at
-    FIRST_BASELINE unless `first` moves it. Returns (svg, text bottom)."""
+    FIRST_BASELINE unless `first` moves it. Characters Manrope cannot draw
+    come from the locale's fallback face (prepare() puts it on the caption as
+    `font_fallback`). Returns (svg, text bottom)."""
+    fb = caption.get("font_fallback")
+    family = font_family(fb)
     k = W / 1080
     size = round(W * HEAD_W)
     track = -0.02 * size
     x = MARGIN * k
     max_w = W - 2 * x
     lines = caption["headline"]
-    widest = max(text_width(line, size, 800, track) for line in lines)
+    widest = max(text_width(line, size, 800, track, fb) for line in lines)
     if widest > max_w:
         size = math.floor(size * max_w / widest)
         track = -0.02 * size
@@ -571,7 +580,7 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict, first
             raise RenderError(f"{report['id']}: the headline only fits at {size} px "
                               f"({size / W:.3f} W, floor {HEAD_MIN_W} W); rewrite the line rather than shrink it")
     report["headline_px"] = size
-    report["widest_line_px"] = round(max(text_width(line, size, 800, track) for line in lines))
+    report["widest_line_px"] = round(max(text_width(line, size, 800, track, fb) for line in lines))
     colours = GROUND_TEXT[ground]
     if caption["accent"] and not colours["accent"]:
         raise RenderError(f"{report['id']}: a {ground} ground has no accent colour; drop the caption's accent")
@@ -580,8 +589,8 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict, first
     if caption.get("kicker"):
         ks = round(W * KICKER_W)
         kb = first - size * KICKER_RISE
-        out.append(text(x, kb, caption["kicker"], ks, 700, colours["kicker"]))
-        boxes.append(("kicker", colours["kicker"], (x, kb - ks * 0.76, text_width(caption["kicker"], ks, 700), ks)))
+        out.append(text(x, kb, caption["kicker"], ks, 700, colours["kicker"], fallback=fb))
+        boxes.append(("kicker", colours["kicker"], (x, kb - ks * 0.76, text_width(caption["kicker"], ks, 700, fallback=fb), ks)))
     step = size * LEAD
     for i, line in enumerate(lines):
         y = first + i * step
@@ -598,20 +607,20 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict, first
             spans.append((line[cursor:], colours["headline"]))
         tspans, prefix = [], ""
         for chunk, colour in spans:
-            cw = text_width(chunk, size, 800, track)
-            px = x + text_width(prefix, size, 800, track) + (track if prefix else 0)
+            cw = text_width(chunk, size, 800, track, fb)
+            px = x + text_width(prefix, size, 800, track, fb) + (track if prefix else 0)
             boxes.append(("accent" if colour != colours["headline"] else "headline", colour,
                           (px, y - size * 0.74, cw, size * 0.98)))
             prefix += chunk
             tspans.append(f'<tspan fill="{colour}">{escape(chunk)}</tspan>')
-        out.append(f'<text x="{f1(x)}" y="{f1(y)}" font-family="Manrope" font-size="{size}" font-weight="800" '
+        out.append(f'<text x="{f1(x)}" y="{f1(y)}" font-family="{family}" font-size="{size}" font-weight="800" '
                    f'letter-spacing="{track:.2f}" xml:space="preserve">{"".join(tspans)}</text>')
     bottom = first + (len(lines) - 1) * step + size * 0.24
     if caption.get("subline"):
         ss = round(W * SUBLINE_W)
         sb = bottom + 0.035 * W + ss
-        out.append(text(x, sb, caption["subline"], ss, 500, colours["headline"]))
-        boxes.append(("subline", colours["headline"], (x, sb - ss * 0.76, text_width(caption["subline"], ss, 500), ss)))
+        out.append(text(x, sb, caption["subline"], ss, 500, colours["headline"], fallback=fb))
+        boxes.append(("subline", colours["headline"], (x, sb - ss * 0.76, text_width(caption["subline"], ss, 500, fallback=fb), ss)))
         bottom = sb + ss * 0.3
     report["contrast"] = {}
     for name, colour, box in boxes:
@@ -865,9 +874,14 @@ def panel_sets(config: dict, targets: list[str]):
                 yield target, f"{target}-{variant['name']}", swapped
 
 
-def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels: list[dict]):
-    """Resolve and check every caption of a panel set before anything renders."""
+def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels: list[dict],
+            locale: str | None = None):
+    """Resolve and check every caption of a panel set before anything renders.
+    A locale panels.json's locale_fonts names draws what Manrope cannot in
+    that fallback face; every other locale is Manrope only."""
     problems = []
+    fallback = config.get("locale_fonts", {}).get(locale)
+    face = f"Manrope or {fallback}" if fallback else "Manrope"
     values = numbers.placeholders()
     resolved = {}
     for panel in panels:
@@ -885,10 +899,13 @@ def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels:
             problems.append(str(e))
             continue
         out = resolved[panel["id"]]
-        for t in out["headline"] + [out.get("kicker"), out.get("subline")]:
-            missing = missing_glyphs(t or "")
+        if fallback:
+            out["font_fallback"] = fallback
+        for t, weight in [(line, 800) for line in out["headline"]] + [(out.get("kicker"), 700),
+                                                                     (out.get("subline"), 500)]:
+            missing = missing_glyphs(t or "", weight, fallback)
             if missing:
-                problems.append(f"{panel['id']}: Manrope has no glyph for {''.join(missing)!r} in {t!r}")
+                problems.append(f"{panel['id']}: {face} has no glyph for {''.join(missing)!r} in {t!r}")
     return resolved, values, problems
 
 
@@ -982,7 +999,7 @@ def main(argv=None) -> int:
         captions = json.loads(source.read_text())
         for target, out_name, panels in panel_sets(config, targets):
             captures, numbers = loaded[target]
-            resolved, values, found = prepare(config, captions, numbers, target, panels)
+            resolved, values, found = prepare(config, captions, numbers, target, panels, locale)
             problems += [f"{locale}: {p}" for p in found]
             for index, panel in enumerate(panels, start=1):
                 if panel["id"] in resolved:
