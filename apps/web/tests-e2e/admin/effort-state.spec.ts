@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { USER_A, USER_B } from '../fixtures/users';
@@ -85,13 +86,16 @@ test.describe('admin effort decisions', () => {
 			await expect(panel.getByTestId('admin-effort-history')).toContainText('Excluded');
 
 			const admin = getAdminClient();
-			const { data: offNotices } = await admin
-				.from('notifications')
-				.select('kind')
-				.eq('user_id', USER_A.id)
-				.eq('run_id', RUNNER_PUBLIC_RUN_ID)
-				.eq('kind', 'effort_off_board');
-			expect(offNotices ?? []).toHaveLength(1);
+			const offNotices = await readRows(
+				'the effort_off_board notice the exclusion placed',
+				admin
+					.from('notifications')
+					.select('kind')
+					.eq('user_id', USER_A.id)
+					.eq('run_id', RUNNER_PUBLIC_RUN_ID)
+					.eq('kind', 'effort_off_board'),
+			);
+			expect(offNotices).toHaveLength(1);
 
 			await panel.getByTestId('admin-effort-reason').fill('Checked the watch file: it was a run.');
 			await panel.getByTestId('admin-effort-ok').click();
