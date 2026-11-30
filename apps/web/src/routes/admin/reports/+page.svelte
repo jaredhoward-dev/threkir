@@ -1348,17 +1348,17 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: end;
-		gap: var(--space-2);
-		margin-bottom: var(--space-3);
+		gap: var(--space-sm);
+		margin-bottom: var(--space-md);
 	}
 	.effort-lookup label {
 		display: grid;
-		gap: var(--space-1);
+		gap: var(--space-xs);
 		flex: 1 1 18rem;
 		max-width: 28rem;
 	}
 	.effort-card {
-		padding: var(--space-3);
-		margin-bottom: var(--space-3);
+		padding: var(--space-md);
+		margin-bottom: var(--space-md);
 	}
 </style>

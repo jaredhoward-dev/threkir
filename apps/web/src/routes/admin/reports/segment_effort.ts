@@ -32,9 +32,23 @@ export function effortActions(current: SegmentEffortState): EffortAction[] {
 	return (['excluded', 'under_review', 'ok'] as const).filter((s) => s !== current).map((s) => ACTIONS[s]);
 }
 
+/**
+ * The reason as the server stores it: trimmed with the same whitespace class
+ * as `private.set_segment_effort_state` (`^\s+|\s+$`), so a reason the button
+ * accepts is one the RPC accepts.
+ */
+export function trimEffortReason(reason: string): string {
+	return reason.replace(/^\s+|\s+$/g, '');
+}
+
+/**
+ * 1-500 characters after trimming. Counted in code points (`[...s]`), as
+ * Postgres `length()` counts characters, so an emoji is one, not two UTF-16
+ * units.
+ */
 export function effortReasonValid(reason: string): boolean {
-	const trimmed = reason.trim();
-	return trimmed.length >= 1 && trimmed.length <= EFFORT_REASON_MAX;
+	const chars = [...trimEffortReason(reason)].length;
+	return chars >= 1 && chars <= EFFORT_REASON_MAX;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

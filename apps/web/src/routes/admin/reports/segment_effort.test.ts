@@ -5,6 +5,7 @@ import {
 	EFFORT_STATE_LABELS,
 	effortActions,
 	effortReasonValid,
+	trimEffortReason,
 	parseEffortId,
 } from './segment_effort.ts';
 
@@ -39,6 +40,18 @@ test('effortReasonValid: the server bound, after trimming', () => {
 	assert.equal(effortReasonValid('x'.repeat(EFFORT_REASON_MAX)), true);
 	assert.equal(effortReasonValid(`  ${'x'.repeat(EFFORT_REASON_MAX)}  `), true);
 	assert.equal(effortReasonValid('x'.repeat(EFFORT_REASON_MAX + 1)), false);
+});
+
+test('effortReasonValid: counts characters, not UTF-16 units', () => {
+	// Each emoji is two UTF-16 units; the server's length() counts one.
+	assert.equal(effortReasonValid('\u{1F3C3}'.repeat(EFFORT_REASON_MAX)), true);
+	assert.equal(effortReasonValid('\u{1F3C3}'.repeat(EFFORT_REASON_MAX + 1)), false);
+});
+
+test('trimEffortReason: trims tabs and newlines, keeps inner whitespace', () => {
+	assert.equal(trimEffortReason('\t\n Recorded as a ride. \r\n'), 'Recorded as a ride.');
+	assert.equal(trimEffortReason('two  words'), 'two  words');
+	assert.equal(effortReasonValid('\t\n\r '), false);
 });
 
 test('parseEffortId: a uuid, trimmed and lowercased, or null', () => {

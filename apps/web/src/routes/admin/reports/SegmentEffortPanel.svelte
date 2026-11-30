@@ -21,6 +21,7 @@
 		EFFORT_STATE_LABELS,
 		effortActions,
 		effortReasonValid,
+		trimEffortReason,
 		type EffortAction,
 	} from './segment_effort.ts';
 
@@ -61,7 +62,7 @@
 		if (!effort || busy || !effortReasonValid(reason)) return;
 		busy = true;
 		try {
-			const result = await adminSetSegmentEffortState(effort.effort_id, state, reason);
+			const result = await adminSetSegmentEffortState(effort.effort_id, state, trimEffortReason(reason));
 			showToast(
 				t(result === 'unchanged' ? 'admin.reports.effort.unchanged' : 'admin.reports.effort.saved'),
 				'success',
@@ -155,7 +156,7 @@
 <style>
 	.effort-panel {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-sm);
 	}
 	.effort-panel p {
 		margin: 0;
@@ -165,24 +166,24 @@
 	}
 	.reason {
 		display: grid;
-		gap: var(--space-1);
+		gap: var(--space-xs);
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
+		gap: var(--space-sm);
 	}
 	.history {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-sm);
 	}
 	.notes {
 		white-space: pre-wrap;
 	}
 	.target-link {
-		margin-left: var(--space-2);
+		margin-inline-start: var(--space-sm);
 	}
 </style>
