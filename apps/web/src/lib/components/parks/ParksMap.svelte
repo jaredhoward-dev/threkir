@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Every park on one map (decisions § 2612): a marker per park, a link to
 	// the park. Each marker is a chip (name and "N courses") over a stem and a
-	// dot on the park's point (design B, decisions § 2662). The markers are
+	// dot on the park's point (design B, decisions § 2663). The markers are
 	// real links in the DOM, so a keyboard, a screen reader and a crawler
 	// reach every park the map shows whole. Where chips would overlap at the
 	// current zoom, one "N parks" marker stands for the crowd and zooms in on
@@ -132,7 +132,7 @@
 		chipHeights = markers.map((marker) => chipOf(marker)?.offsetHeight ?? 0);
 	}
 
-	/** Slides each chip in from the map's side edges (decisions § 2662). Runs
+	/** Slides each chip in from the map's side edges (decisions § 2663). Runs
 	 *  on every camera move, so it reads no layout: widths come from
 	 *  measureChips and positions from the map's own projection. */
 	function clampChips() {
@@ -162,7 +162,7 @@
 		if (!map) return;
 		const ordered = [...parks].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 		// Grouped on where the chips will be once slid in from the edges, with
-		// boxes sized from the reader's text size (decisions § 2662).
+		// boxes sized from the reader's text size (decisions § 2663).
 		const box = markerBox(parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 		const groups =
 			map.getZoom() >= UNGROUP_ZOOM
@@ -314,7 +314,7 @@
 		margin: 0;
 		max-width: var(--page-measure);
 	}
-	/* Design B (decisions § 2662, issue #1508): one chip family. A marker is
+	/* Design B (decisions § 2663, issue #1508): one chip family. A marker is
 	   a column of chip, stem and dot, anchored bottom-centre on its point. */
 	:global(.park-marker) {
 		display: flex;

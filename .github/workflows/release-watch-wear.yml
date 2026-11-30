@@ -1,10 +1,20 @@
 name: Release Wear OS
 
-# Tag: `watch_wear@1.2.3`. Builds a signed release AAB and puts it on the
-# Wear OS internal testing track of the PHONE app's package, `com.threkir.app`:
-# Wear OS is a form factor of the phone's Play listing, not an app of its own
-# (decisions § 2529). Promotion to Wear OS production stays a Play Console step
-# after a real-watch smoke test.
+# Tag: `watch_wear@1.2.3`. Builds a signed release AAB, puts it on the Wear OS
+# internal testing track of the PHONE app's package, `com.threkir.app` (Wear OS
+# is a form factor of the phone's Play listing, not an app of its own,
+# decisions § 2529), and sends it to Wear OS production as a staged rollout at
+# 1% that play-rollout.yml widens daily, the way release-android.yml does for
+# the phone (decisions § 2659). The `production` environment's approval
+# is the gate. The Release must carry an owner-written `## What's New` of at
+# most 500 characters, which becomes the en-US Play release notes; the job
+# fails in its first minute without one.
+#
+# The phone and the watch share one app, and a commit that would cancel a
+# review in progress is refused (ERROR_IF_IN_REVIEW). When the phone's release
+# is in review, or the previous Wear rollout is still running, the build is
+# left on the internal track with a notice, and play-rollout.yml's
+# `promote-pending` sends it to production once Play is free.
 #
 # One package means one app signing key and one upload key, so this signs with
 # the phone app's upload keystore, and one set of version codes across every
@@ -45,7 +55,7 @@ env:
 
 jobs:
   release:
-    name: Build, sign, upload Wear AAB
+    name: Build, sign, upload to Play and send to Wear OS production
     runs-on: ubuntu-latest
     # Guard: `on: release` fires for every published release in the repo,
     # so only act on watch_wear@* releases.
@@ -63,6 +73,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      # Before the build, so a Release with no note fails in seconds. Read
+      # through the API rather than the event payload, which is frozen at
+      # publish time: editing the Release and re-running the job picks the
+      # edit up. Never falls back to the generated notes (decisions § 2040).
+      - name: The GitHub Release carries a What's New for Google Play
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.body // ""' > "$RUNNER_TEMP/release-body.md"
+          node scripts/play_release.mjs notes "$RUNNER_TEMP/release-body.md" "$RUNNER_TEMP/play-notes.txt"
 
       - name: Parse version from tag
         id: version
@@ -208,12 +230,28 @@ jobs:
       # CANCEL_IN_REVIEW_AND_SUBMIT, and under one package a phone release in
       # review is exactly what a Wear upload would cancel and resubmit. The
       # script commits with ERROR_IF_IN_REVIEW, skips an upload Play already
-      # holds (a re-run), and finds the Wear internal track by name.
+      # holds (a re-run), and finds the Wear internal track by name. The notes
+      # and the tag ride on the internal release: promote-pending promotes
+      # only a release named with its tag, one this approved job uploaded.
       - name: Upload to the Wear OS internal track
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           node scripts/play_release.mjs upload --package com.threkir.app --form-factor wear \
             --version-code "$VERSION_CODE" \
-            --bundle apps/watch_wear/android/app/build/outputs/bundle/release/app-release.aab
+            --bundle apps/watch_wear/android/app/build/outputs/bundle/release/app-release.aab \
+            --notes "$RUNNER_TEMP/play-notes.txt" --release-name "$TAG"
+
+      # wear:production, at 1% (or in full for that track's first release).
+      # Already there is a no-op. Play busy (the phone's release in review, or
+      # the last Wear rollout still running) ends the step green with a notice
+      # and leaves the build for play-rollout.yml's promote-pending.
+      - name: Send the build to Wear OS production as a staged rollout
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          node scripts/play_release.mjs promote --package com.threkir.app --form-factor wear \
+            --version-code "$VERSION_CODE" --notes "$RUNNER_TEMP/play-notes.txt" --when-busy leave

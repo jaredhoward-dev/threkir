@@ -1,4 +1,4 @@
-// A park's seasonal closures (decisions § 2659): `trail_review.seasonal_closures`
+// A park's seasonal closures (decisions § 2660): `trail_review.seasonal_closures`
 // in its park.json, carried by the build into each course's manifest entry, by
 // the payload into `private.load_park_catalogue`, and stored on
 // `park_courses.seasonal_closures`, from which the database derives the

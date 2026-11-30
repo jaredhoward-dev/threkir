@@ -1,4 +1,4 @@
--- Seasonal closures on park courses (decisions § 2659).
+-- Seasonal closures on park courses (decisions § 2660).
 --
 -- A park's spec records its closures in `trail_review.seasonal_closures`; a
 -- dated one (a yearly season such as "closed 11-01, reopens 05-15", or a
@@ -107,7 +107,7 @@ $$;
 comment on function private.park_course_seasonal_closures_ok(jsonb) is
   'True when the value is an array of at most 20 {closed_from, reopens_on} closures: a yearly season (both '
   'MM-DD, never 02-29, not equal) or a one-off (reopens_on YYYY-MM-DD, closed_from a date before it or null). '
-  'The CHECK on park_courses.seasonal_closures and the catalogue load (decisions § 2659).';
+  'The CHECK on park_courses.seasonal_closures and the catalogue load (decisions § 2660).';
 
 
 -- A CHECK runs as the writing role, so every role may execute it, as
@@ -165,7 +165,7 @@ $$;
 
 comment on function private.park_course_season_reopens_on(jsonb, date) is
   'The first open day after p_today (park-local) for a course with these seasonal closures, chaining closures '
-  'that meet or overlap; null when p_today is inside none (decisions § 2659).';
+  'that meet or overlap; null when p_today is inside none (decisions § 2660).';
 
 alter table park_courses
   add column seasonal_closures jsonb not null default '[]'::jsonb,
@@ -177,11 +177,11 @@ alter table park_courses
 
 comment on column park_courses.seasonal_closures is
   'The course''s dated closures from its park spec, [{closed_from, reopens_on}] in park-local dates (MM-DD '
-  'yearly, YYYY-MM-DD one-off). Written by the catalogue load; read by the season sync (decisions § 2659).';
+  'yearly, YYYY-MM-DD one-off). Written by the catalogue load; read by the season sync (decisions § 2660).';
 comment on column park_courses.season_reopens_on is
   'The season the sync last derived from the closures: while the park''s day is inside them, the first open '
   'day after them; null otherwise. Kept whatever the status; the clients show it on a seasonal course. '
-  'Kept by private.sync_park_course_seasons (decisions § 2659).';
+  'Kept by private.sync_park_course_seasons (decisions § 2660).';
 
 create function private.sync_park_course_seasons(p_park_id uuid default null)
 returns integer
@@ -246,7 +246,7 @@ comment on function private.sync_park_course_seasons(uuid) is
   'touches a closed course''s status or a course with neither closures nor a stored season, and logs each status '
   'change in park_course_status_actions with no actor. An operator''s change between boundaries holds. One park, '
   'or every park when null. Returns the status changes. Run hourly by pg_cron and by the catalogue load '
-  '(decisions § 2659).';
+  '(decisions § 2660).';
 
 revoke execute on function private.sync_park_course_seasons(uuid) from public, anon, authenticated;
 grant execute on function private.sync_park_course_seasons(uuid) to service_role;
@@ -584,7 +584,7 @@ begin
         shared_use = v_shared_use,
         seasonal_closures = v_closures,
         status = case when pc.status = 'closed' and pc.status_note = c_removed_note then 'open' else pc.status end,
-        -- A course the catalogue reopens takes its season afresh (§ 2659).
+        -- A course the catalogue reopens takes its season afresh (§ 2660).
         season_reopens_on = case when pc.status = 'closed' and pc.status_note = c_removed_note then null
                                  else pc.season_reopens_on end,
         status_note = case when pc.status = 'closed' and pc.status_note = c_removed_note then null
@@ -630,7 +630,7 @@ begin
     return next;
   end loop;
 
-  -- The loaded courses take the status their closures give today (§ 2659).
+  -- The loaded courses take the status their closures give today (§ 2660).
   perform private.sync_park_course_seasons(v_park_id);
 
   for v_closed in
@@ -672,7 +672,7 @@ comment on function private.load_park_catalogue(jsonb, uuid, uuid, boolean) is
   'park_courses.seasonal_closures (then syncing the park''s seasonal statuses), none of which queues a backfill; the '
   'park''s NPS park code to parks.nps_park_code, and its kind (park or trail) to parks.kind. '
   'Service role only; refuses an author who is not an official publisher of the club (decisions § 2425, '
-  '§ 2429, § 2438, § 2448, § 2454, § 2460, § 2581, § 2602, § 2659).';
+  '§ 2429, § 2438, § 2448, § 2454, § 2460, § 2581, § 2602, § 2660).';
 
 revoke execute on function private.load_park_catalogue(jsonb, uuid, uuid, boolean) from public, anon, authenticated;
 grant execute on function private.load_park_catalogue(jsonb, uuid, uuid, boolean) to service_role;

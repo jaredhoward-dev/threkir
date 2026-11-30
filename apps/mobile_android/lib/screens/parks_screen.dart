@@ -338,7 +338,7 @@ class _ParksScreenState extends State<ParksScreen> {
         ),
       ],
       // The screen's one strong action: a dark pill in the text colour with
-      // surface ink, 48 dp tall (decisions § 2662).
+      // surface ink, 48 dp tall (decisions § 2663).
       footer: Center(
         child: FilledButton.icon(
           key: const Key('parks-list-button'),

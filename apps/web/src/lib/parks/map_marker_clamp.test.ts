@@ -44,7 +44,7 @@ test('a chip wider than the room between the margins is centred in the map', () 
 const INSET = 16;
 
 test('grouping reads the slid-in chips: two that meet only after sliding merge', () => {
-	// Review of § 2662: A at x=40 slides to 8-176, B at x=216 spans 132-300.
+	// Review of § 2663: A at x=40 slides to 8-176, B at x=216 spans 132-300.
 	// On the raw points they are exactly a box apart and stay separate.
 	const box = markerBox(16);
 	const points = [
@@ -114,7 +114,7 @@ test('the stem inset grows with the chip, so the stem meets it near flat at any 
 	assert.equal(stemInset(48), 16);
 	assert.ok(sag(48, stemInset(48)) < 2, 'under 2 px from flat at 1x');
 	// At a 32 px root the chip is 82 px: a fixed 16 px inset sits 8.5 px up
-	// the curve; the scaled one keeps it within 3 px (review of § 2662).
+	// the curve; the scaled one keeps it within 3 px (review of § 2663).
 	const tall = markerBox(32).chipHeight;
 	assert.ok(sag(tall, 16) > 8, 'the fixed inset was far off flat');
 	assert.ok(sag(tall, stemInset(tall)) <= 3, `${sag(tall, stemInset(tall))} px from flat at 2x`);

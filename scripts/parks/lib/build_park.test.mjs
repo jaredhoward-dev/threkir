@@ -268,7 +268,7 @@ test('every committed park rebuilds byte for byte from its spec and snapshot', (
 
 test('a dated seasonal closure lands on the loop and race courses it names, and a course it skips gets no key', () => {
 	// A committed park with a loop course and race courses, built in a copy
-	// with dated closures added to its trail_review (decisions § 2659).
+	// with dated closures added to its trail_review (decisions § 2660).
 	const source = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'catalogue', 'us-va', 'pocahontas');
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-seasons-'));
 	try {

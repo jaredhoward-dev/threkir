@@ -564,7 +564,7 @@ test('a course may name when an organised group shares its paths, from the vocab
 	assert.throws(() => cataloguePayload(manifest({ courses: [{ ...course, shared_use: 'Saturday 8am group' }] }), squareOnly), /shared_use Saturday 8am group is not one of/);
 });
 
-test('a course carries its seasonal closures to the load, checked again (decisions § 2659)', () => {
+test('a course carries its seasonal closures to the load, checked again (decisions § 2660)', () => {
 	const course = manifest().courses[0];
 	const season = { closed_from: '11-01', reopens_on: '05-15' };
 	assert.deepEqual(

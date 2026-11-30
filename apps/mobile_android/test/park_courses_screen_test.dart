@@ -681,7 +681,7 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('the List button is the inverse of the surface in '
           '${brightness.name} mode, at least 48 dp tall '
-          '(decisions § 2662)', (tester) async {
+          '(decisions § 2663)', (tester) async {
         phoneView(tester);
         final theme = ThemeData(brightness: brightness);
         await tester.pumpWidget(_host(Theme(

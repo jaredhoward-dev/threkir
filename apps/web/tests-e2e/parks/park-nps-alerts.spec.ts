@@ -12,7 +12,7 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
  * closes the course from a flag with the note the course page shows, or
  * dismisses one; a flag never changes a course by itself; a runner is refused.
  * A seasonal course's page reads its reopening day, with its note on its own
- * line (decisions § 2659).
+ * line (decisions § 2660).
  */
 
 const TAG = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

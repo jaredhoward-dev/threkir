@@ -167,7 +167,7 @@ void main() {
     await _unmount(tester);
   });
 
-  group('ParksMap markers (issue #1508, decisions § 2662)', () {
+  group('ParksMap markers (issue #1508, decisions § 2663)', () {
     const longName = 'Sir Walter Raleigh Memorial State Recreation Area';
 
     ParkMapPin pin(

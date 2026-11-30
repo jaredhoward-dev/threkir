@@ -60,7 +60,7 @@ test('the parks map keeps MapLibre\'s credit (it is never switched off there)', 
 });
 
 test('every marker chip is filled opaque with the surface colour', () => {
-	// Design B (decisions § 2662): one chip family, the park chip and the
+	// Design B (decisions § 2663): one chip family, the park chip and the
 	// "N parks" chip alike, so the map's labels never read through either
 	// (issue #1485).
 	const map = read('lib/components/parks/ParksMap.svelte');
@@ -87,7 +87,7 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.match(map, /markerBox\(parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the grouping box is read from the root font size');
 	assert.match(map, /groupOverlapping\(\s*clampedCentres\(/, 'grouping reads the slid-in chips');
 	// The stem inset follows the chip's height, measured or (for grouping)
-	// the box's, never a fixed 16 px (decisions § 2662).
+	// the box's, never a fixed 16 px (decisions § 2663).
 	assert.match(map, /stemInset\(chipHeights\[i\] \?\? 0\)/, 'the clamp reads each chip\'s measured height');
 	assert.match(map, /stemInset\(box\.chipHeight\)/, 'grouping reads the box\'s chip height');
 	assert.doesNotMatch(map, /STEM_INSET/);
@@ -98,7 +98,7 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 });
 
 test('the List button is the inverse of the surface: body ink fill, surface ink, the tap-target height', () => {
-	// Design B (decisions § 2662): the map's one strong action, dark on the
+	// Design B (decisions § 2663): the map's one strong action, dark on the
 	// light map and light on the dark one, so both are token pairs that flip
 	// with the theme, never a fixed colour.
 	const page = read('routes/parks/+page.svelte');

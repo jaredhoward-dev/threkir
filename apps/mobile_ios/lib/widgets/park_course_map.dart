@@ -1089,7 +1089,7 @@ class ParkMapPin {
 }
 
 /// Every park on one map: a chip per park with its name and a "{n} courses"
-/// tag over a dot on the spot, which opens the park (decisions § 2662).
+/// tag over a dot on the spot, which opens the park (decisions § 2663).
 /// Frames the pins until the reader moves the map, and reports every settled
 /// view so the page can count the parks in it.
 class ParksMap extends StatefulWidget {
@@ -1237,7 +1237,7 @@ class ParksMapState extends State<ParksMap> {
 /// crowded group's tap zooms to here at most, so it always parts.
 const double _kParkPinsUngroupZoom = 14;
 
-/// The parks map's markers (issue #1508, decisions § 2662, design B "one chip
+/// The parks map's markers (issue #1508, decisions § 2663, design B "one chip
 /// family"): a 48 dp pill chip over an 8 dp stem and a 10 dp dot on the exact
 /// spot. A park's chip is at most this wide at 1.0x text, its name cut with an
 /// ellipsis first; the width grows with the text size up to the map's width.
@@ -1253,7 +1253,7 @@ const double kParkChipEdgeInset = 8;
 /// The edge clamp never slides a chip so far that its stem leaves the chip's
 /// flat underside: at most half the chip less this inset on the 48 dp chip
 /// (16 dp into its 24 dp radius, 1.4 dp from flat), the web's rule
-/// (decisions § 2662). A taller chip has rounder ends, so the inset grows
+/// (decisions § 2663). A taller chip has rounder ends, so the inset grows
 /// with it ([parkChipStemInset]).
 const double kParkChipStemInset = 16;
 
@@ -1269,7 +1269,7 @@ double parkChipStemInset(double chipHeight) =>
 /// content once the text outgrows it, a line of the 14 dp chip text (the
 /// name, or the count in the crowd's 32 dp disc) in [base]. The chips have
 /// no vertical padding, so this is the height they lay out at, the web's
-/// `markerBox` rule (decisions § 2662).
+/// `markerBox` rule (decisions § 2663).
 @visibleForTesting
 double parkChipHeight(TextStyle? base, TextScaler scaler) {
   final line = TextPainter(
@@ -1292,7 +1292,7 @@ double parkChipHeight(TextStyle? base, TextScaler scaler) {
 const double _kParkChipGap = 8;
 
 /// How far the chip of a marker at [pointX] slides sideways, its dot left on
-/// the point (decisions § 2662, the Dart twin of web's `chipEdgeShift`):
+/// the point (decisions § 2663, the Dart twin of web's `chipEdgeShift`):
 /// centred when it fits, else pushed to [kParkChipEdgeInset] from the nearer
 /// edge, and centred in the map when wider than the room between the
 /// margins; never more than half the chip less the stem inset for a chip
@@ -1433,7 +1433,7 @@ class _ParkPinsLayer extends StatelessWidget {
 }
 
 /// Groups markers on where their chips are drawn, not where their points
-/// are, so the grouping and the edge clamp agree (decisions § 2662): each
+/// are, so the grouping and the edge clamp agree (decisions § 2663): each
 /// marker's chip is taken at the widest a chip may be ([chipWidth]) and
 /// slid by [parkChipShift], and two chips closer than that width plus the
 /// gap on both axes ([height]) share a group. A group's chip sits on its
@@ -1750,7 +1750,7 @@ class _ParkGroupChip extends StatelessWidget {
 /// past [kParkChipMaxWidth], and a "{n} courses" tag; opens the park. There
 /// is no selected look: a park opens as a full page over the map, so an
 /// inverted chip would only flash through the route's transition
-/// (decisions § 2662).
+/// (decisions § 2663).
 class _ParkPinChip extends StatelessWidget {
   final ParkMapPin pin;
   final VoidCallback onTap;

@@ -234,7 +234,7 @@ function payloadCourse(entry, line, shape) {
 }
 
 /**
- * A course's seasonal closures (decisions § 2659), checked again here so a
+ * A course's seasonal closures (decisions § 2660), checked again here so a
  * hand-edited manifest fails before the load.
  *
  * @param {unknown} closures

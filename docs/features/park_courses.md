@@ -80,7 +80,7 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | **Shenandoah National Park, Big Meadows and Skyland, 5 km, 10 km (2 laps), half and marathon** (NPS `shen`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-big-meadows/`, every walked way a trail on the NPS Skyland, Big Meadows, Hawksbill and Whiteoak Canyon maps and the NPS Public Trails layer (the yellow-blazed horse trails and fire roads are shared with hikers; the canyon trails are hiking only). The 5 km and 10 km are a 4.9 km Limberlost and Whiteoak Canyon loop, the half one 19.8 km lap with Cedar Run, and the marathon one 36.5 km lap from Big Meadows to Skyland with a 2.9 km Appalachian Trail lead-in each way. Each lap repeats none of its own trail. Steep mountain courses (the marathon climbs about 1,950 m); the marathon crosses Skyline Drive (OSM `secondary`, so the gate's major-road rule passes it) twice at grade, once across a trail_review join, which the guide and the gate now read as a crossing | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Shenandoah National Park, Loft Mountain and Big Run, 5 km, 10 km (2 laps), half and marathon** (NPS `shen`, south district; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-loft-mountain/`, every walked way a trail on the NPS Public Trails layer, the Appalachian Trail (not in that layer's SHEN features) or Madison Run Fire Road (an NPS fire road open to hikers and horses); the unnamed OSM ways read from the layer are listed in `trail_review.access_notes`. The 5 km and 10 km are a 4.96 km Loft Mountain loop (Frazier Discovery Trail, Appalachian Trail and campground trails) from Amphitheater Parking, crossing Loft Mountain Road twice a lap; the half is one 17.8 km Big Run lap (Big Run Portal, Rockytop and Big Run Loop trails) with a 1.65 km lead-in each way (the start line is 230 m along the 1.9 km walk from Browns Gap parking); the marathon is one 42.15 km lap from Blackrock Summit Parking through Trayfoot Mountain, Furnace Mountain, Madison Run, Austin Mountain, Rockytop, Big Run and the Doyles River and Jones Run trails, crossing Skyline Drive (OSM `secondary`) twice at grade. Steep and remote mountain courses (the marathon climbs about 1,820 m, the half about 735 m); the Big Run Portal Trail and Madison Run Fire Road are shared with horses | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Pandapas Pond and Poverty Creek, 5 km, 10 km, half and marathon (2 laps)** (George Washington & Jefferson National Forests, USFS, Montgomery County; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/pandapas-pond/`, every walked way matched to a Forest Service system trail in the USFS trail layer (the unofficial bike trails left out); none of them restricts foot travel, though six of them are managed for bikes and the Poverty Creek Trail for horses, and the forest roads Horse Nettle follows are closed to motor vehicles. The half and marathon lap is one 21.1 km lap with an out-and-back on May Apple; the courses start beside the pond, and the Poverty Creek Trail meets Forest Service Road 808 over a 9.2 m join. Mountain course, about 530 m of climb a lap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
-| **Lake Moomaw (Bolar Mountain), 5 km** (USFS, George Washington & Jefferson National Forests, Bath County; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/lake-moomaw/`, every walked way matched to a Forest Service system trail in the NFS Trails layer (Fee Booth Spur, Sugar Hollow, Bolar Loop), hiker use managed all year, shared with bikes. One 4.5 km lap plus a 240 m lead-in each way, 5.0 km in all, with about 220 m of climb (505 to 653 m): the start line is on the Fee Booth Spur, 240 m below the Bolar Loop junction, and the lap runs up to that junction and back before going round Sugar Hollow and the Bolar Loop. The recreation area's campgrounds, beach and day-use area run a summer season (2026 road construction noted in the issue), but no source read on 2026-11-30 dates it or closes the trails: the Forest Service's recreation-area record gives day-use hours "when open for the season" and no dates, Recreation.gov's facility record states no season, the NFS Trails layer manages every Bolar Mountain trail for hikers all year, nothing read says whether the entrance road is gated out of season, and the fs.usda.gov pages refused automated reads (403). Nearby Forest Service sites run Memorial Day to Labor Day weekends, dates that move every year. So its `trail_review.seasonal_closures` entry stays prose only (decisions § 2659) and the course loads `open` all year. Its route guide names the beach-area lots as the summer day-use car parks and tells runners outside the summer to call the Forest Service ranger district office (540-839-2521) before driving. An organised race needs a USFS event permit | **Live** once a backend release loads it: the course passes the go-live gate (decisions § 2600), open all year: the trails are not closed by any source; only the campgrounds, beach and day-use area are seasonal |
+| **Lake Moomaw (Bolar Mountain), 5 km** (USFS, George Washington & Jefferson National Forests, Bath County; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/lake-moomaw/`, every walked way matched to a Forest Service system trail in the NFS Trails layer (Fee Booth Spur, Sugar Hollow, Bolar Loop), hiker use managed all year, shared with bikes. One 4.5 km lap plus a 240 m lead-in each way, 5.0 km in all, with about 220 m of climb (505 to 653 m): the start line is on the Fee Booth Spur, 240 m below the Bolar Loop junction, and the lap runs up to that junction and back before going round Sugar Hollow and the Bolar Loop. The recreation area's campgrounds, beach and day-use area run a summer season (2026 road construction noted in the issue), but no source read on 2026-11-30 dates it or closes the trails: the Forest Service's recreation-area record gives day-use hours "when open for the season" and no dates, Recreation.gov's facility record states no season, the NFS Trails layer manages every Bolar Mountain trail for hikers all year, nothing read says whether the entrance road is gated out of season, and the fs.usda.gov pages refused automated reads (403). Nearby Forest Service sites run Memorial Day to Labor Day weekends, dates that move every year. So its `trail_review.seasonal_closures` entry stays prose only (decisions § 2660) and the course loads `open` all year. Its route guide names the beach-area lots as the summer day-use car parks and tells runners outside the summer to call the Forest Service ranger district office (540-839-2521) before driving. An organised race needs a USFS event permit | **Live** once a backend release loads it: the course passes the go-live gate (decisions § 2600), open all year: the trails are not closed by any source; only the campgrounds, beach and day-use area are seasonal |
 | **High Bridge Trail State Park: High Bridge Station 10 km and Pamplin 50 km, 50 miles and 100 km out and back, River Road to Prospect half and Orchard Road to Elam marathon point to point** (Virginia DCR, Farmville; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/high-bridge-trail/`. The 50 mile turns about 4 km past High Bridge Station, just before Rice's Depot Road; the 100K turns about 1.9 km before the trail's east end near Burkeville, so its snapshot carries the two ways past Orchard Road (§ 2593) | **10K and 50K live** once a backend release loads them; the half, marathon, 50 mile and 100K are **held** by the go-live gate: they cross North Main Street (primary) in Farmville at grade with no signal (decisions § 2600, § 2602) |
 | **Washington & Old Dominion Trail: Ashburn to Sterling 5 km, Reston to Vienna 10 km, Leesburg to Sterling half, Purcellville to Reston marathon, Purcellville to Clarks Crossing 50 km, all point to point, and Purcellville to Clarks Crossing and back, 100 km** (NOVA Parks, `kind` trail; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/washington-old-dominion-trail/`. The 10K starts at the Old Reston Avenue lot rather than the Sunset Hills park-and-ride, which is only about 9.2 km from Vienna; the 5K finishes 260 m short of the Pacific Boulevard lot | **5K live** once a backend release loads it; the other five are **held** by the go-live gate: each crosses a primary road at grade with no signal, and the marathon, 50K and 100K also cross motorway ramps at grade (decisions § 2600, § 2602) |
 | **New River Trail State Park: Foster Falls to Hiwassee half, Austinville to Pulaski marathon, Ivanhoe to Pulaski 50 km and Galax to Pulaski 50 miles, all point to point** (Virginia DCR, a rail trail through Grayson, Carroll, Wythe and Pulaski Counties; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/new-river-trail/`, every course starting beside a DCR trailhead lot. Measured from DCR's trailheads the trail is shorter than the issue's figures (taken between unnamed OSM car parks): Foster Falls to Allisonia is only 19.2 km, so the half runs on past Allisonia and finishes about 400 m short of the Hiwassee lot; the 50K starts about 500 m south of the Ivanhoe lot. The whole trail end to end is 79.9 km, so the 50 mile finishes about 1.2 km along the Town of Pulaski's Dora Trail past Dora Junction, and the 50K about 2.4 km along it (open owner question: the Dora Trail is the town's, not the park's) | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600, § 2602) |
@@ -952,7 +952,7 @@ platforms:
 
 - **Parks index = a map of parks.** One marker per park, a link (web `<a>`)
   or button (mobile) to the park, named "{park}, {n} courses". Markers are
-  one chip family (design B, decisions § 2662, issue #1508): a 48 px chip
+  one chip family (design B, decisions § 2663, issue #1508): a 48 px chip
   over a stem and a dot on the exact point; a park's chip holds its name on
   one line, cut with an ellipsis within 168 px, and a "{n} courses" tag on
   the success tint; a chip near the map's side edge slides in to stay whole
@@ -963,7 +963,7 @@ platforms:
   catalogue parks carry no centroid; the `park_map` parity pair,
   `parkMarkerPoint`, `fixtures/park_map_cases.json`), and a park with
   neither has no pin but stays in the list. Where pins would overlap at the
-  current zoom (a box the chip's size at the reader's text size, 176 x 68 px at the default, read where each chip sits once slid in from the edges, § 2662), one **N
+  current zoom (a box the chip's size at the reader's text size, 176 x 68 px at the default, read where each chip sits once slid in from the edges, § 2663), one **N
   parks** chip (the count in a primary disc, the word, a zoom-in glyph)
   stands for the crowd and zooms in on it, at most to zoom 14,
   from which every park gets its own pin (`groupOverlapping`, same pair;
@@ -977,7 +977,7 @@ platforms:
   me and the List button at 2x text on a 320 dp phone). **Near me** centres
   the map on a browse fix (web `navigator.geolocation`, mobile
   `locateForBrowse`; no new permission flow). A bottom-centre **List · N
-  parks** button (a dark pill of the marker family, § 2662) (ICU plural; N is the parks inside the map's current view,
+  parks** button (a dark pill of the marker family, § 2663) (ICU plural; N is the parks inside the map's current view,
   `countInView`) opens the grouped-by-region list: web `/parks?view=list`, so
   the browser's back returns to the map, and its own Map button; mobile
   `ParksListScreen`, a pushed page sharing the map's search. The basemap
@@ -1239,7 +1239,7 @@ platforms:
   map key (without checkpoints, which the public lookup does not carry),
   elevation profile and notices callout.
 
-**Phone map markers (issue #1508, decisions § 2662).** On mobile the parks
+**Phone map markers (issue #1508, decisions § 2663).** On mobile the parks
 map's markers are design B's one chip family (`ParksMap` in
 `widgets/park_course_map.dart`): each marker is a 48 dp pill chip on the
 surface (hairline edge, soft shadow) over a 2 x 8 dp stem and a 10 dp dot on
@@ -1482,7 +1482,7 @@ days (the condition recorded on #1097). The sync never touches an admin's
 closure, and an admin cannot reopen a catalogue closure (it would be closed
 again on the next release; put the course back in the manifest instead).
 
-**Seasonal closures** (decisions § 2659, migration `20280114120000`). A
+**Seasonal closures** (decisions § 2660, migration `20280114120000`). A
 park's spec dates a closure in `trail_review.seasonal_closures`: beside its
 prose (`trails`, `closure`, `source_urls`) a dated entry names the `courses`
 it closes (`"all"` or slugs; `[]` for a section no course walks),
@@ -1758,7 +1758,7 @@ spec to fix, not a park to stage. `course_ends` comes from
 `fetch_snapshot.mjs --course-ends-only` (one Overpass query a park: car parks
 within 1.5 km and motor roads within 60 m of each end of the built lines).
 Every Overpass query fails over between public instances (`lib/overpass.mjs`,
-`PARKS_OVERPASS_URL` to override, decisions § 2660), and `road_crossings` and
+`PARKS_OVERPASS_URL` to override, decisions § 2661), and `road_crossings` and
 `course_ends` record which instance answered (`overpass_endpoint`) and its OSM
 data date (`osm_base`).
 
@@ -1947,13 +1947,13 @@ These gate going live, not the code:
   pill and its zoom-in; `parks/park_course_colours.test.ts` holds the web course
   colours to app.css's `--kind-*` marks; `parks/map_marker_clamp.test.ts`
   the edge clamp and `components/parks/parks_map_overlays.test.ts` the
-  opaque chips and the one-line name (§ 2662). Playwright
+  opaque chips and the one-line name (§ 2663). Playwright
   `parks/parks-map-first.spec.ts` at 390 px: the index is a map, List opens
   `?view=list` and back returns to the map, a pin names its park and course
   count and opens it with a "2 courses" tag, two crowded parks share a "2
   parks" chip that zooms in until each has its own pin, a long park name
   ellipsizes and its chip stays inside the viewport with its point dragged
-  near the right edge (§ 2662), a park opens on its map with the whole long name on
+  near the right edge (§ 2663), a park opens on its map with the whole long name on
   its card, a card previews with Board (and no See the route without an
   official route), About this park holds the description, website and
   notices, and nothing scrolls sideways at 320 px. Flutter

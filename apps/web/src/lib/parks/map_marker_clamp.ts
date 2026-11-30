@@ -2,7 +2,7 @@ import type { ScreenPoint } from './park_map.ts';
 
 /**
  * How far to slide a map marker's chip sideways so it stays inside the map
- * (decisions § 2662, issue #1508). A marker is a chip over a stem and a dot;
+ * (decisions § 2663, issue #1508). A marker is a chip over a stem and a dot;
  * the dot stays on the park's true point and only the chip moves. The chip
  * is centred on the point when it fits, else pushed in to the margin from the
  * nearer edge. It never slides more than `maxShift`, which keeps the stem under the
@@ -49,7 +49,7 @@ export const MARKER_SIZES = {
  * stem always meets the underside at the same fraction of the rounding:
  * 1.4 px from flat on a 48 px chip, 2.4 px on the 82 px chip of a 32 px
  * root, where a fixed 16 px inset would sit 8.5 px up the curve (decisions
- * § 2662).
+ * § 2663).
  */
 export function stemInset(chipHeight: number): number {
 	return (chipHeight * MARKER_SIZES.stemInsetPx) / MARKER_SIZES.chipMinPx;
@@ -60,7 +60,7 @@ export function stemInset(chipHeight: number): number {
  * `groupOverlapping`, and the widest and tallest its chip can be. Read from the root font
  * size, not fixed, so a reader who enlarges the browser's text gets boxes as
  * large as the chips they see and crowded parks still merge rather than
- * overlap (decisions § 2662).
+ * overlap (decisions § 2663).
  */
 export function markerBox(rootFontPx: number): { width: number; height: number; chipWidth: number; chipHeight: number } {
 	const s = MARKER_SIZES;
@@ -80,7 +80,7 @@ export function markerBox(rootFontPx: number): { width: number; height: number; 
  * than the raw points, so two chips that would meet only after sliding in
  * from an edge are merged like any other crowd. A real chip is never wider
  * than `chipWidth`, so it slides no further than this and stays inside the
- * box grouping placed (decisions § 2662).
+ * box grouping placed (decisions § 2663).
  */
 export function clampedCentres(
 	points: readonly ScreenPoint[],

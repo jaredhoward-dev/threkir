@@ -16,7 +16,7 @@ import { USER_A } from '../fixtures/users';
  * stand for a crowd whose pills would overlap, and one more, alone at
  * (36.0, -80.3), carries a name far too long for its 168 px chip.
  *
- * The markers are design B (decisions § 2662, issue #1508): a chip over a
+ * The markers are design B (decisions § 2663, issue #1508): a chip over a
  * stem and a dot, the park chip naming its course count in words.
  */
 
@@ -229,7 +229,7 @@ test.describe('park courses on a phone', () => {
 		const startY = before!.y + 120;
 		await page.mouse.move(startX, startY);
 		await page.mouse.down();
-		// 28 px in from the edge: past the 8 px margin plus the chip's 16 px stem inset (§ 2662).
+		// 28 px in from the edge: past the 8 px margin plus the chip's 16 px stem inset (§ 2663).
 		await page.mouse.move(startX + (362 - startX) / 2, startY, { steps: 5 });
 		await page.mouse.move(362, startY, { steps: 5 });
 		await page.mouse.up();

@@ -1,5 +1,5 @@
 // One Overpass query, answered by the first public instance that can
-// (`scout.mjs`, `fetch_snapshot.mjs`; decisions § 2660).
+// (`scout.mjs`, `fetch_snapshot.mjs`; decisions § 2661).
 //
 // Any single public Overpass instance goes down for hours at a time: in the
 // 2026-11-29 round overpass-api.de answered 429, 502 and 504 and then refused

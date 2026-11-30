@@ -1,6 +1,6 @@
 /**
  * The reopening day of a seasonal course, for its status line (decisions
- * § 2659). `season_reopens_on` is a park-local calendar day, so it is read and
+ * § 2660). `season_reopens_on` is a park-local calendar day, so it is read and
  * formatted at UTC midnight: formatting it in the reader's zone would show the
  * day before to anyone west of UTC. Null unless the course is seasonal and has
  * a well-formed day.

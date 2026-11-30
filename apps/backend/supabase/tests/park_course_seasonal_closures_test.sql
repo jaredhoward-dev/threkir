@@ -1,5 +1,5 @@
 -- Seasonal closures on park courses (migration 20280114120000, decisions
--- § 2659): the closure-list check, the first open day a closure list gives on a
+-- § 2660): the closure-list check, the first open day a closure list gives on a
 -- park-local day (chaining closures that meet or overlap), the catalogue load
 -- writing the closures and deriving the `seasonal` status, the sync acting on
 -- season boundaries only (an operator's change between them holds, a closed

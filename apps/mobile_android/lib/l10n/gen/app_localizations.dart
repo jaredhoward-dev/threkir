@@ -35457,7 +35457,7 @@ abstract class AppLocalizations {
   /// **'This course is closed. Its times and boards stay, but please don\'t run it until it reopens.'**
   String get parksClosedBanner;
 
-  /// Park courses (decisions § 2659): a seasonal course's line with its park-local reopening day. Web key parks.seasonReopens.
+  /// Park courses (decisions § 2660): a seasonal course's line with its park-local reopening day. Web key parks.seasonReopens.
   ///
   /// In en, this message translates to:
   /// **'Seasonal closure. Reopens {date}.'**
@@ -35985,7 +35985,7 @@ abstract class AppLocalizations {
   /// **'Map of park courses'**
   String get parksMapLabel;
 
-  /// Parks map (issue #1508, decisions § 2662): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
+  /// Parks map (issue #1508, decisions § 2663): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
   ///
   /// In en, this message translates to:
   /// **'{n, plural, one {park} other {parks}}'**

@@ -790,7 +790,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   /// with Mine's [actions] at the row's end, centred on its line. They used
   /// to be the trailing of a second bar under it, which with no routes (so
   /// no search) was a row holding only the two icons (issue #1509,
-  /// decisions § 2661). [last] is whether no bar follows it.
+  /// decisions § 2662). [last] is whether no bar follows it.
   FilterBar _viewBar(AppLocalizations l10n, List<Widget> actions,
           {required bool last}) =>
       FilterBar(
@@ -847,7 +847,7 @@ class RoutesScreenState extends State<RoutesScreen> {
         : mergedRoutes.isEmpty
           // Names the ways in that are on screen, so the state has no
           // button of its own; a second Build here showed the one action
-          // twice (issue #1509, decisions § 2661). With an api client the
+          // twice (issue #1509, decisions § 2662). With an api client the
           // body says Build and Import: the hub's FAB and the view row's
           // Import. Without one the FAB is Import and there is no Build
           // ([_primaryAction]), so the body names Import alone. Public routes

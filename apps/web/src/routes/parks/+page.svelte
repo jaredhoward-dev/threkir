@@ -355,7 +355,7 @@
 		padding-inline: var(--space-md) 1.125rem;
 		border-radius: var(--radius-pill);
 		/* The map's one strong action, and of the marker family (decisions
-		   § 2662): the body ink as the fill, the surface as the ink, so it
+		   § 2663): the body ink as the fill, the surface as the ink, so it
 		   reads in both themes and leaves the accent to the markers. */
 		background: var(--color-text);
 		color: var(--color-surface);
