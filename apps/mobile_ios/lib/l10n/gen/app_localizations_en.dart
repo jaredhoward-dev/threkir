@@ -22518,6 +22518,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'This course is closed. Its times and boards stay, but please don\'t run it until it reopens.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Seasonal closure. Reopens $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Status checked $date';
   }

@@ -6059,6 +6059,7 @@
   "parksStatusClosed": "Fechado",
   "parksStatusSeasonal": "Sazonal",
   "parksClosedBanner": "Este percurso está fechado. Os tempos e as classificações mantêm-se, mas não o corra até reabrir.",
+  "parksSeasonReopens": "Encerramento sazonal. Reabre a {date}.",
   "parksStatusChecked": "Estado verificado em {date}",
   "parksDifficultyEasy": "Fácil",
   "parksDifficultyModerate": "Moderado",

@@ -22752,6 +22752,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Strecke ist gesperrt. Zeiten und Bestenlisten bleiben erhalten, aber bitte lauf sie erst wieder, wenn sie geöffnet ist.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Saisonal geschlossen. Wieder geöffnet ab $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Status geprüft am $date';
   }

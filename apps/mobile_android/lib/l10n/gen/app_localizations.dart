@@ -35451,6 +35451,12 @@ abstract class AppLocalizations {
   /// **'This course is closed. Its times and boards stay, but please don\'t run it until it reopens.'**
   String get parksClosedBanner;
 
+  /// Park courses (decisions § 2659): a seasonal course's line with its park-local reopening day. Web key parks.seasonReopens.
+  ///
+  /// In en, this message translates to:
+  /// **'Seasonal closure. Reopens {date}.'**
+  String parksSeasonReopens(String date);
+
   /// Park courses (#1313): web key parks.statusChecked.
   ///
   /// In en, this message translates to:
