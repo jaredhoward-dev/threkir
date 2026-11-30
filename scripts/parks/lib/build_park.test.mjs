@@ -195,6 +195,20 @@ test('the build refuses a via_ends_at_trail_end course whose via stops short of 
 	assert.throws(() => build(s), /p2p: via_ends_at_trail_end, but the via's last node \(node 60\) joins 2 edges/);
 });
 
+test('the build refuses listed fords its snapshot fetched no waterways around, and places a ford step where they cross one', () => {
+	const s = spec();
+	/** @type {any} */ (s.trail_review).fords = [30];
+	assert.throws(() => build(s), /trail_review\.fords lists way\(s\) 30 that its waterways were not fetched around; run node scripts\/parks\/fetch_snapshot\.mjs --waterways-only/);
+	const stale = { ...surroundings, waterways: { ford_ways: [31], ways: [] } };
+	assert.throws(() => build(s, { extra: stale }), /lists way\(s\) 30 that/);
+	// A stream across way 30 at 2.3 km (between nodes 21 and 22 of the 0.001-degree grid), inside both courses.
+	const stream = { id: 900, waterway: 'stream', line: [{ lat: 0.001, lon: 0.0205 }, { lat: -0.001, lon: 0.0205 }] };
+	const read = build(s, { extra: { ...surroundings, waterways: { ford_ways: [30], ways: [stream] } } });
+	const fords = read('manifest.json').race_courses.map((/** @type {any} */ c) =>
+		c.route_guide.steps.filter((/** @type {any} */ st) => st.crossing === 'ford').length);
+	assert.deepEqual(fords, [1, 2], "the point-to-point crosses once, the out-and-back out and back");
+});
+
 test('the build refuses a lead-in that doubles back over its own nodes, naming the course and the node', () => {
 	// Out past node 3 and back to node 2, as Elizabeth Furnace's lead-in once was: the
 	// distance can still look right, so the build names it before the loop is traced.

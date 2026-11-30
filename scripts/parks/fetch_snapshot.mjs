@@ -161,10 +161,17 @@ async function waterwaysOnly(dir) {
 	const text = readIfExists(snapshotPath);
 	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --waterways-only first`);
 	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
-	const snapshot = JSON.parse(text);
+	const rest = JSON.parse(text);
+	const courseEnds = rest.course_ends;
+	delete rest.course_ends;
+	delete rest.waterways;
 	const waterways = await fetchWaterways(spec);
-	if (waterways) snapshot.waterways = waterways;
-	else delete snapshot.waterways;
+	// The same field order a full fetch writes: waterways after road_crossings, before course_ends.
+	const snapshot = {
+		...rest,
+		...(waterways ? { waterways } : {}),
+		...(courseEnds ? { course_ends: courseEnds } : {}),
+	};
 	writeSnapshot(snapshotPath, snapshot);
 	console.log(`${snapshotPath}: ${waterways ? waterways.ways.length : 0} waterways around the listed fords`);
 }

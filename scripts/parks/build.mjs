@@ -70,6 +70,27 @@ const METERS_PER_MILE = 1609.344;
 const SIMPLIFY_EPSILON_M = 1;
 
 /**
+ * Refuses a snapshot whose `waterways` were not fetched around every way
+ * `trail_review.fords` lists, so the guide cannot silently drop the ford
+ * steps of a newly listed way (decisions § 2664).
+ *
+ * @param {string} dir
+ * @param {{ fords?: number[] } | undefined} review
+ * @param {{ waterways?: { ford_ways?: number[] } }} snapshot
+ */
+export function assertWaterwaysCoverFords(dir, review, snapshot) {
+	const fords = review?.fords ?? [];
+	if (fords.length === 0) return;
+	const fetched = new Set(snapshot.waterways?.ford_ways ?? []);
+	const missing = fords.filter((id) => !fetched.has(id));
+	if (missing.length > 0) {
+		throw new Error(
+			`${path.join(dir, 'snapshot.json')}: trail_review.fords lists way(s) ${missing.join(', ')} that its waterways were not fetched around; run node scripts/parks/fetch_snapshot.mjs --waterways-only ${dir}`,
+		);
+	}
+}
+
+/**
  * @param {string} dir
  * @param {{ warn?: (message: string) => void }} [options] where a warning that
  *   does not stop the build goes (a way that may be bike-only); stderr by default
@@ -84,6 +105,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		);
 	}
 	const snapshot = JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8'));
+	assertWaterwaysCoverFords(dir, spec.trail_review, snapshot);
 	/** @type {Map<string, string>} */
 	const outputs = new Map();
 	const closures = seasonalClosuresByCourse(
