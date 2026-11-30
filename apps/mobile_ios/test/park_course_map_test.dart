@@ -168,19 +168,26 @@ void main() {
   group('ParksMap markers (issue #1508, decisions § 2662)', () {
     const longName = 'Sir Walter Raleigh Memorial State Recreation Area';
 
-    ParkMapPin pin(String id, String name, int courses, double lng) =>
+    ParkMapPin pin(
+      String id,
+      String name,
+      int courses,
+      double lng, {
+      double lat = 37.4,
+    }) =>
         ParkMapPin(
           id: id,
           name: name,
           courseCount: courses,
-          point: (lat: 37.4, lng: lng),
+          point: (lat: lat, lng: lng),
         );
+
+    final mapKey = GlobalKey<ParksMapState>();
 
     Future<void> pumpParks(
       WidgetTester tester,
       List<ParkMapPin> pins, {
       double textScale = 1,
-      String? selectedId,
     }) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
@@ -195,7 +202,7 @@ void main() {
           child: inner!,
         ),
         home: Scaffold(
-          body: ParksMap(pins: pins, onOpen: (_) {}, selectedId: selectedId),
+          body: ParksMap(key: mapKey, pins: pins, onOpen: (_) {}),
         ),
       ));
       await _settle(tester);
@@ -255,35 +262,6 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets("the open park's chip inverts and says it is selected",
-        (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pumpParks(
-        tester,
-        [pin('a', 'Pocahontas', 4, -78.4), pin('b', 'Umstead', 2, -77.4)],
-        selectedId: 'a',
-      );
-      final scheme = Theme.of(tester.element(chip('a'))).colorScheme;
-      Color? ink(String id) => tester
-          .widget<Text>(find.byKey(ValueKey('parks-map-pin-name-$id')))
-          .style
-          ?.color;
-      expect(ink('a'), scheme.surface);
-      expect(ink('b'), scheme.onSurface);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Pocahontas, 4 courses')),
-        matchesSemantics(
-          label: 'Pocahontas, 4 courses',
-          isButton: true,
-          hasSelectedState: true,
-          isSelected: true,
-          hasTapAction: true,
-        ),
-      );
-      semantics.dispose();
-      await _unmount(tester);
-    });
-
     for (final scale in [1.0, 2.0]) {
       testWidgets('nothing overflows or leaves a 360 dp screen at ${scale}x',
           (tester) async {
@@ -328,6 +306,89 @@ void main() {
             (w.decoration! as BoxDecoration).shape == BoxShape.circle),
       );
       expect(tester.getCenter(dot).dx, lessThan(left.center.dx - 10));
+      await _unmount(tester);
+    });
+
+    test('the clamp slides a chip in from either edge, at most half the chip '
+        'less the stem inset, and centres one too wide for the map', () {
+      // Fits: no slide.
+      expect(parkChipShift(180, 168, 360), 0);
+      // Near the left edge: in to 8 dp from it.
+      expect(parkChipShift(56, 168, 360), 36);
+      // Near the right edge: in to 8 dp from it.
+      expect(parkChipShift(304, 168, 360), -36);
+      // Off screen: capped at 84 - 16, so the chip stays off screen too.
+      expect(parkChipShift(-120, 168, 360), 68);
+      // Wider than the room between the margins: centred in the map.
+      expect(parkChipShift(180, 350, 360), 0);
+    });
+
+    testWidgets('a park off screen keeps its chip off screen, and one far '
+        'off is not drawn', (tester) async {
+      await pumpParks(tester, [pin('a', longName, 12, -78.4)]);
+      // At zoom 9 a degree of longitude is 256 * 512 / 360 dp wide.
+      const dpPerDeg = 256 * 512 / 360;
+      mapKey.currentState!.showPlace((lat: 37.4, lng: -78.4 + 300 / dpPerDeg));
+      await _settle(tester);
+      // The point is 120 dp left of the screen: the chip slides only 68 dp,
+      // so it is not parked at the 8 dp margin with nothing under it.
+      expect(tester.getRect(chip('a')).left, lessThan(0));
+      mapKey.currentState!.showPlace((lat: 37.4, lng: -78.4 + 520 / dpPerDeg));
+      await _settle(tester);
+      // 340 dp off: the chip could not reach the screen, so it is culled.
+      expect(chip('a'), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets('parks are grouped where their chips are drawn: two whose '
+        'points are a box apart but whose clamped chips would touch share one',
+        (tester) async {
+      // Framed at 56 dp of padding: a at x 56, c at x 304 and 156 dp lower,
+      // b at x 240, 184 dp from a (more than the 176 dp box), but a's chip
+      // slides 36 dp in from the edge to centre 92, 148 dp from b's.
+      await pumpParks(tester, [
+        pin('a', longName, 3, -78.4),
+        pin('b', longName, 2, -78.4 + 184 / 248),
+        pin('c', 'Umstead', 1, -77.4, lat: 36.9),
+      ]);
+      expect(chip('a'), findsNothing);
+      expect(chip('b'), findsNothing);
+      expect(find.byKey(const ValueKey('parks-map-group-a')), findsOneWidget);
+      expect(chip('c'), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('at 2x a crowd near another park and an edge-clamped chip '
+        'stay whole, on screen and apart', (tester) async {
+      await pumpParks(
+        tester,
+        [
+          pin('a', longName, 4, -78.4),
+          pin('b', 'Pocahontas', 3, -78.39),
+          pin('d', 'Belle Isle', 2, -77.4, lat: 37.25),
+          pin('c', 'Umstead', 1, -77.4, lat: 36.9),
+        ],
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('parks-map-group-a')), findsOneWidget);
+      // c, alone at the bottom right, slides in to 8 dp from the edge.
+      expect(tester.getRect(chip('c')).right, closeTo(352, 0.5));
+      final rects = [
+        for (final e in chips.evaluate()) tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(rects.length, greaterThanOrEqualTo(2));
+      for (var i = 0; i < rects.length; i++) {
+        expect(rects[i].left, greaterThanOrEqualTo(0), reason: '${rects[i]}');
+        expect(rects[i].right, lessThanOrEqualTo(360), reason: '${rects[i]}');
+        for (var j = i + 1; j < rects.length; j++) {
+          expect(
+            rects[i].overlaps(rects[j]),
+            isFalse,
+            reason: '${rects[i]} and ${rects[j]}',
+          );
+        }
+      }
       await _unmount(tester);
     });
   });

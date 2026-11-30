@@ -113,7 +113,6 @@ class _ParksScreenState extends State<ParksScreen> {
   late String _query = widget.initialQuery;
 
   final _map = GlobalKey<ParksMapState>();
-  String? _selectedPark;
 
   /// The map's last settled view; null until it reports one, when every park
   /// shown counts as in view.
@@ -244,15 +243,12 @@ class _ParksScreenState extends State<ParksScreen> {
         ),
       );
 
-  /// Opens a park from its map chip, which stays inverted (selected) while
-  /// the park's page is open (decisions § 2662).
-  Future<void> _openPark(String id) async {
+  void _openPark(String id) {
     for (final listing in _parks) {
-      if (listing.park.id != id) continue;
-      setState(() => _selectedPark = id);
-      await _pushPark(context, widget.api, listing);
-      if (mounted) setState(() => _selectedPark = null);
-      return;
+      if (listing.park.id == id) {
+        _pushPark(context, widget.api, listing);
+        return;
+      }
     }
   }
 
@@ -331,7 +327,6 @@ class _ParksScreenState extends State<ParksScreen> {
         key: _map,
         pins: pins,
         onOpen: _openPark,
-        selectedId: _selectedPark,
         onView: (b) => setState(() => _view = b),
       ),
       controls: [
@@ -343,14 +338,14 @@ class _ParksScreenState extends State<ParksScreen> {
         ),
       ],
       // The screen's one strong action: a dark pill in the text colour with
-      // surface ink, 44 dp tall (decisions § 2662).
+      // surface ink, 48 dp tall (decisions § 2662).
       footer: Center(
         child: FilledButton.icon(
           key: const Key('parks-list-button'),
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.onSurface,
             foregroundColor: Theme.of(context).colorScheme.surface,
-            minimumSize: const Size(0, 44),
+            minimumSize: const Size(0, 48),
             shape: const StadiumBorder(),
           ),
           onPressed: _openList,
