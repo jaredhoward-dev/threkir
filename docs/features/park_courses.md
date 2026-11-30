@@ -1688,6 +1688,10 @@ designated, a parkrun or parkwalk string) is still a build refusal: that is a
 spec to fix, not a park to stage. `course_ends` comes from
 `fetch_snapshot.mjs --course-ends-only` (one Overpass query a park: car parks
 within 1.5 km and motor roads within 60 m of each end of the built lines).
+Every Overpass query fails over between public instances (`lib/overpass.mjs`,
+`PARKS_OVERPASS_URL` to override, decisions § 2660), and `road_crossings` and
+`course_ends` record which instance answered (`overpass_endpoint`) and its OSM
+data date (`osm_base`).
 
 The release sync validates every park, staged ones included, but calls the
 load only for live parks; each course of a staged park and each held course is

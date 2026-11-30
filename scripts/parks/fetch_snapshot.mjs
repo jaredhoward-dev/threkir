@@ -16,7 +16,10 @@
 //   - Overpass API (ODbL, © OpenStreetMap contributors): the motor roads
 //     through the course's nodes, written as `road_crossings` so the route
 //     guide can name each road a course crosses at grade
-//     (`lib/road_crossings.mjs`). One request per park.
+//     (`lib/road_crossings.mjs`). One request per park, to the first public
+//     instance that answers (`lib/overpass.mjs`; `PARKS_OVERPASS_URL`
+//     overrides the list), recorded with the field as `overpass_endpoint`
+//     and `osm_base` (the instance's OSM data date).
 //
 // Run: node scripts/parks/fetch_snapshot.mjs scripts/parks/catalogue/us-va/pocahontas
 //
@@ -41,19 +44,19 @@ import { ROAD_HIGHWAY_PATTERN, parseRoadCrossings } from './lib/road_crossings.m
 import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
+import { fetchOverpass } from './lib/overpass.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 const OSM_API = 'https://api.openstreetmap.org/api/0.6';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const ELEVATION_CONCURRENCY = 2;
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * A JSON request with the project's User-Agent, retried on transient failures
- * (`lib/fetch_retry.mjs`). An Overpass POST gets a longer deadline: its query
- * runs server-side for up to the 180 s it asks for.
+ * (`lib/fetch_retry.mjs`). A POST (a 3DEP getSamples batch) gets a longer
+ * deadline.
  *
  * @param {string} url @param {RequestInit} [init]
  */
@@ -67,6 +70,22 @@ function getJson(url, init = {}) {
 				console.warn(`${init.method ?? 'GET'} ${url}: ${cause}; retry ${attempt} in ${Math.round(waitMs / 1000)} s`),
 		},
 	);
+}
+
+/**
+ * One Overpass query, failing over between public instances
+ * (`lib/overpass.mjs`). Returns the body and the provenance a snapshot
+ * field records: which instance answered and its OSM data date.
+ *
+ * @param {string} query
+ */
+async function overpass(query) {
+	const { body, endpoint, osmBase } = await fetchOverpass(query, {
+		userAgent: USER_AGENT,
+		onFailover: ({ endpoint: failed, cause, waitMs }) =>
+			console.warn(`Overpass ${failed}: ${cause}; next instance (this one rests ${Math.round(waitMs / 1000)} s)`),
+	});
+	return { body, provenance: { overpass_endpoint: endpoint, osm_base: osmBase } };
 }
 
 /**
@@ -96,14 +115,11 @@ async function fetchRoadCrossings(nodeIds) {
 		'node(w.roads);',
 		'out body;',
 	].join('\n');
-	const body = await getJson(OVERPASS, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({ data: query }).toString(),
-	});
+	const { body, provenance } = await overpass(query);
 	return {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
 		nodes: parseRoadCrossings(body, nodeIds),
 	};
 }
@@ -136,15 +152,12 @@ async function courseEndsOnly(dir) {
 		return line.map((/** @type {number[]} */ c) => ({ lat: c[1], lng: c[0] }));
 	});
 	const ends = courseEndPoints(lines);
-	const body = await getJson(OVERPASS, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({ data: courseEndsQuery(ends, ROAD_HIGHWAY_PATTERN) }).toString(),
-	});
+	const { body, provenance } = await overpass(courseEndsQuery(ends, ROAD_HIGHWAY_PATTERN));
 	const snapshot = JSON.parse(text);
 	snapshot.course_ends = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
 		ends: parseCourseEnds(body, ends),
 	};
 	writeSnapshot(snapshotPath, snapshot);
