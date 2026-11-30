@@ -11,6 +11,8 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
  * wait at /admin/park-alerts; the reports queue says how many; an admin
  * closes the course from a flag with the note the course page shows, or
  * dismisses one; a flag never changes a course by itself; a runner is refused.
+ * A seasonal course's page reads its reopening day, with its note on its own
+ * line (decisions § 2659).
  */
 
 const TAG = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -20,6 +22,11 @@ const COURSES = [
 	{ slug: 'ridge-trail', name: `Ridge Trail ${TAG}` },
 ] as const;
 const CLOSE_NOTE = `Closed by the park for a prescribed fire ${TAG}.`;
+const SEASONAL = { slug: 'snow-loop', name: `Snow Loop ${TAG}` } as const;
+const SEASONAL_NOTE = `The road to the trailhead is not plowed ${TAG}.`;
+// A one-off closure in force now: the hourly season sync derives the same
+// reopening day, so it never flips the course back to open mid-run.
+const SEASON_REOPENS_ON = '2099-05-15';
 
 let parkId: string | null = null;
 const segmentIds: string[] = [];
@@ -73,6 +80,34 @@ test.beforeAll(async () => {
 		if (course.error) throw course.error;
 		courseIds.push(course.data.id);
 	}
+	const seasonalSeg = await admin
+		.from('global_segments')
+		.insert({
+			name: SEASONAL.name,
+			waypoints: [
+				{ lat: 38.52, lng: -78.38 },
+				{ lat: 38.529, lng: -78.38 },
+			],
+			distance_m: 1000,
+			surface: 'trail',
+			country_code: 'US',
+		})
+		.select('id')
+		.single();
+	if (seasonalSeg.error) throw seasonalSeg.error;
+	segmentIds.push(seasonalSeg.data.id);
+	const seasonal = await admin.from('park_courses').insert({
+		park_id: parkId,
+		global_segment_id: seasonalSeg.data.id,
+		slug: SEASONAL.slug,
+		course_shape: 'loop',
+		geometry_source: 'nps',
+		status: 'seasonal',
+		status_note: SEASONAL_NOTE,
+		seasonal_closures: [{ closed_from: null, reopens_on: SEASON_REOPENS_ON }],
+		season_reopens_on: SEASON_REOPENS_ON,
+	});
+	if (seasonal.error) throw seasonal.error;
 	const flag = (courseId: string, alertId: string, title: string) => ({
 		course_id: courseId,
 		alert_id: alertId,
@@ -240,6 +275,29 @@ test.describe.serial('NPS park alerts review', () => {
 			await expect(slide).toBeVisible();
 			await expect(page.getByTestId('park-alert-row').filter({ hasText: `Prescribed fire at the meadow ${TAG}` })).toHaveCount(0);
 			await expect(page.getByTestId('park-alert-dismiss')).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test('a seasonal course reads its reopening day, with its note on its own line', async ({ browser }) => {
+		// A reader west of UTC, where a day formatted in the reader's zone shows the 14th.
+		const ctx = await browser.newContext({
+			storageState: users[0].storageStatePath,
+			locale: 'en-US',
+			timezoneId: 'America/Los_Angeles',
+		});
+		await acceptCookieConsent(ctx);
+		try {
+			const page = await ctx.newPage();
+			await page.goto(`/parks/us-va/${PARK_SLUG}/${SEASONAL.slug}`);
+			const reopens = page.getByTestId('park-course-season-reopens');
+			await expect(reopens).toHaveText('Seasonal closure. Reopens May 15, 2099.', { timeout: 15_000 });
+			const note = page.getByTestId('park-course-status-note');
+			await expect(note).toHaveText(SEASONAL_NOTE);
+			// Its own line: the note is not inside the reopening sentence's line.
+			await expect(reopens).not.toContainText(SEASONAL_NOTE);
+			await expect(page.locator('p.status-line', { has: reopens })).not.toContainText(SEASONAL_NOTE);
 		} finally {
 			await ctx.close();
 		}
