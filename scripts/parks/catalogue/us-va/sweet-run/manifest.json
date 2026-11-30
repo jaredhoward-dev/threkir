@@ -1,0 +1,903 @@
+{
+  "park": {
+    "slug": "sweet-run",
+    "name": "Sweet Run State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/sweet-run",
+    "osm_boundary": "relation/16251608"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "sweet-run-5k",
+      "name": "Sweet Run State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4967.1,
+      "lead_in_m": 400.9,
+      "start_line_from_lead_in_start_m": 384.5,
+      "start_finish": {
+        "lat": 39.290473,
+        "lng": -77.72872
+      },
+      "surface": "trail",
+      "fords": [
+        949421082,
+        949421111,
+        1490250668
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/321290458,way/933749531,way/933749532,way/933749534,way/949421081,way/949421082,way/949421083,way/949421086,way/949421098,way/949421101,way/949421102,way/949421106,way/949421108,way/949421110,way/949421111,way/1222819116,way/1222819117,way/1336965263,way/1336966080,way/1490250667,way/1490250668",
+      "source_checked_at": "2026-11-30",
+      "geojson": "sweet-run-5k.geojson",
+      "elevation_m": 109,
+      "checkpoints": [
+        {
+          "lat": 39.285006,
+          "lng": -77.736457
+        },
+        {
+          "lat": 39.285207,
+          "lng": -77.739646
+        },
+        {
+          "lat": 39.293408,
+          "lng": -77.735371
+        }
+      ],
+      "start_gate": {
+        "lat": 39.290473,
+        "lng": -77.72872,
+        "bearing_deg": 314,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 39.290473,
+        "lng": -77.72872,
+        "bearing_deg": 134,
+        "half_width_m": 15
+      },
+      "waypoint_count": 226,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the main entrance lot by the visitor center and walk the Farmstead Loop Trail past the picnic shelter to its junction with the Derry Loop Trail; the start line is on the Derry Loop Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Derry Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Farmstead Loop",
+            "at_m": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Bridge Trail",
+            "at_m": 345
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 392
+          },
+          {
+            "kind": "climb",
+            "gain_m": 55,
+            "length_m": 890,
+            "at_m": 411
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arnold Lane",
+            "at_m": 597
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 597
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Upper Sweet Run Trail",
+            "at_m": 971
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 971
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Butterfly Alley Trail",
+            "at_m": 1667
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1667
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2006
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Sweet Run Trail",
+            "at_m": 2019
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2019
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Arnold Trail",
+            "at_m": 2522
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 2560
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 130,
+            "at_m": 2560
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Piney Run Trail",
+            "at_m": 2778
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2778
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 46,
+            "length_m": 520,
+            "at_m": 3791
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Farmstead Loop",
+            "at_m": 4113
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4298
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mountain View Trail",
+            "at_m": 4404
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Farmstead Loop Trail",
+            "at_m": 4716
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Farmstead Loop",
+            "at_m": 4894
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Derry Loop",
+            "at_m": 4984
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "sweet-run-10k",
+      "name": "Sweet Run State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4967.1,
+      "lead_in_m": 400.9,
+      "start_line_from_lead_in_start_m": 368,
+      "start_finish": {
+        "lat": 39.290343,
+        "lng": -77.728637
+      },
+      "surface": "trail",
+      "fords": [
+        949421082,
+        949421111,
+        1490250668
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/321290458,way/933749531,way/933749532,way/933749534,way/949421081,way/949421082,way/949421083,way/949421086,way/949421098,way/949421101,way/949421102,way/949421106,way/949421108,way/949421110,way/949421111,way/1222819116,way/1222819117,way/1336965263,way/1336966080,way/1490250667,way/1490250668",
+      "source_checked_at": "2026-11-30",
+      "geojson": "sweet-run-10k.geojson",
+      "elevation_m": 217,
+      "checkpoints": [
+        {
+          "lat": 39.28371,
+          "lng": -77.737186
+        },
+        {
+          "lat": 39.287008,
+          "lng": -77.738563
+        },
+        {
+          "lat": 39.293323,
+          "lng": -77.731655
+        },
+        {
+          "lat": 39.28626,
+          "lng": -77.733349
+        },
+        {
+          "lat": 39.282531,
+          "lng": -77.741449
+        },
+        {
+          "lat": 39.292231,
+          "lng": -77.736355
+        }
+      ],
+      "start_gate": {
+        "lat": 39.290343,
+        "lng": -77.728637,
+        "bearing_deg": 341.5,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 39.290343,
+        "lng": -77.728637,
+        "bearing_deg": 161.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 449,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the main entrance lot by the visitor center and walk the Farmstead Loop Trail past the picnic shelter to its junction with the Derry Loop Trail; the start line is on the Derry Loop Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Derry Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Farmstead Loop",
+            "at_m": 33
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Bridge Trail",
+            "at_m": 362
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 408
+          },
+          {
+            "kind": "climb",
+            "gain_m": 55,
+            "length_m": 890,
+            "at_m": 427
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arnold Lane",
+            "at_m": 613
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 613
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Upper Sweet Run Trail",
+            "at_m": 987
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 987
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Butterfly Alley Trail",
+            "at_m": 1683
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1683
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2022
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Sweet Run Trail",
+            "at_m": 2036
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2036
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Arnold Trail",
+            "at_m": 2538
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 2576
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 130,
+            "at_m": 2576
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Piney Run Trail",
+            "at_m": 2794
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2794
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 46,
+            "length_m": 520,
+            "at_m": 3807
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Farmstead Loop",
+            "at_m": 4129
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4314
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mountain View Trail",
+            "at_m": 4421
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Farmstead Loop Trail",
+            "at_m": 4732
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Farmstead Loop",
+            "at_m": 4910
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Derry Loop",
+            "at_m": 9967
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "sweet-run-half",
+      "name": "Sweet Run State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6422.9,
+      "lead_in_m": 924.9,
+      "start_line_from_lead_in_start_m": 10.5,
+      "start_finish": {
+        "lat": 39.289721,
+        "lng": -77.727237
+      },
+      "surface": "trail",
+      "fords": [
+        949421082,
+        949421091,
+        949421111
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/321290458,way/933749526,way/933749527,way/933749529,way/933749531,way/933749532,way/933749534,way/949421081,way/949421082,way/949421083,way/949421085,way/949421086,way/949421091,way/949421098,way/949421100,way/949421101,way/949421102,way/949421106,way/949421107,way/949421108,way/949421110,way/949421111,way/1222817664,way/1222819116,way/1222819117,way/1336966080",
+      "source_checked_at": "2026-11-30",
+      "geojson": "sweet-run-half.geojson",
+      "elevation_m": 475,
+      "checkpoints": [
+        {
+          "lat": 39.293275,
+          "lng": -77.733811
+        },
+        {
+          "lat": 39.284251,
+          "lng": -77.746357
+        },
+        {
+          "lat": 39.286207,
+          "lng": -77.736693
+        },
+        {
+          "lat": 39.292596,
+          "lng": -77.733964
+        },
+        {
+          "lat": 39.284788,
+          "lng": -77.745763
+        },
+        {
+          "lat": 39.285777,
+          "lng": -77.736039
+        },
+        {
+          "lat": 39.292698,
+          "lng": -77.733226
+        },
+        {
+          "lat": 39.285211,
+          "lng": -77.744995
+        },
+        {
+          "lat": 39.285278,
+          "lng": -77.7362
+        }
+      ],
+      "start_gate": {
+        "lat": 39.289721,
+        "lng": -77.727237,
+        "bearing_deg": 102.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 39.289721,
+        "lng": -77.727237,
+        "bearing_deg": 282.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 950,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the main entrance lot by the visitor center and walk the Farmstead Loop Trail past the picnic shelter to its junction with the Derry Loop Trail; the start line is on the Derry Loop Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Derry Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 370,
+            "at_m": 729
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Farmstead Loop",
+            "at_m": 914
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Farmstead Loop Trail",
+            "at_m": 1004
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mountain View Trail",
+            "at_m": 1182
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 530,
+            "at_m": 1182
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1632
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Farmstead Loop",
+            "at_m": 1738
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Piney Run Trail",
+            "at_m": 1923
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 550,
+            "at_m": 2811
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arnold Trail",
+            "at_m": 3258
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lower Sweet Run Trail",
+            "at_m": 3347
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arnold Trail",
+            "at_m": 3491
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 660,
+            "at_m": 3536
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3544
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Wood Thrush Trail",
+            "at_m": 3761
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Butterfly Alley Trail",
+            "at_m": 4627
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bypass Trail",
+            "at_m": 4905
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lower Sweet Run Trail",
+            "at_m": 5177
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Butterfly Alley Trail",
+            "at_m": 5365
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 5365
+          },
+          {
+            "kind": "climb",
+            "gain_m": 42,
+            "length_m": 670,
+            "at_m": 5377
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Upper Sweet Run Trail",
+            "at_m": 5687
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 5687
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arnold Lane",
+            "at_m": 6383
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 6383
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Bridge Trail",
+            "at_m": 6757
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 6757
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6943
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 580,
+            "at_m": 6943
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Farmstead Loop",
+            "at_m": 7009
+          },
+          {
+            "kind": "lap",
+            "at_m": 7337,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13760,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 390,
+            "at_m": 19789
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Derry Loop",
+            "at_m": 20183
+          },
+          {
+            "kind": "climb",
+            "gain_m": 26,
+            "length_m": 440,
+            "at_m": 20369
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

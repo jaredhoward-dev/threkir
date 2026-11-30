@@ -71,10 +71,10 @@
    "1490250880": "unnamed path beside the East Meadow Trail; DCR's trail map shows no trail here"
   },
   "fords": [
-   933749526,
    949421082,
    949421091,
-   949421111
+   949421111,
+   1490250668
   ]
  },
  "courses": [],
@@ -162,7 +162,7 @@
     3280341139,
     3280341122
    ],
-   "start_note": "Start and finish on the Derry Loop Trail by the picnic shelter. One lap over the Farmstead Loop, Old Bridge, Arnold, Upper Sweet Run, Butterfly Alley, Lower Sweet Run, Piney Run and Mountain View trails: rolling hills, a stretch along gravel Arnold Lane (watch for cars) and wet creek crossings on the Lower Sweet Run and Piney Run trails. Trails are shared with horses.",
+   "start_note": "Start and finish on the Derry Loop Trail by the picnic shelter. One lap over the Farmstead Loop, Old Bridge, Arnold, Upper Sweet Run, Butterfly Alley, Lower Sweet Run, Piney Run and Mountain View trails: rolling hills, a stretch along gravel Arnold Lane (watch for cars) and wet creek crossings on the Lower Sweet Run, Butterfly Alley and Piney Run trails (DCR's map marks Butterfly Alley's crossing of Sweet Run as wet; OSM maps a footbridge there, drawn from aerial imagery). Trails are shared with horses.",
    "route_guide": {
     "getting_there": "Park in the main entrance lot by the visitor center and walk the Farmstead Loop Trail past the picnic shelter to its junction with the Derry Loop Trail; the start line is on the Derry Loop Trail.",
     "ground_checked_at": null
@@ -252,7 +252,7 @@
     3280341139,
     3280341122
    ],
-   "start_note": "Start and finish on the Derry Loop Trail by the picnic shelter. Two laps over the Farmstead Loop, Old Bridge, Arnold, Upper Sweet Run, Butterfly Alley, Lower Sweet Run, Piney Run and Mountain View trails: rolling hills, a stretch along gravel Arnold Lane (watch for cars) and wet creek crossings on the Lower Sweet Run and Piney Run trails. Trails are shared with horses.",
+   "start_note": "Start and finish on the Derry Loop Trail by the picnic shelter. Two laps over the Farmstead Loop, Old Bridge, Arnold, Upper Sweet Run, Butterfly Alley, Lower Sweet Run, Piney Run and Mountain View trails: rolling hills, a stretch along gravel Arnold Lane (watch for cars) and wet creek crossings on the Lower Sweet Run, Butterfly Alley and Piney Run trails (DCR's map marks Butterfly Alley's crossing of Sweet Run as wet; OSM maps a footbridge there, drawn from aerial imagery). Trails are shared with horses.",
    "route_guide": {
     "getting_there": "Park in the main entrance lot by the visitor center and walk the Farmstead Loop Trail past the picnic shelter to its junction with the Derry Loop Trail; the start line is on the Derry Loop Trail.",
     "ground_checked_at": null
@@ -295,6 +295,7 @@
     1336966080
    ],
    "lead_in_via": [
+    8654465198,
     8654465199,
     8789545181,
     8654465200,
@@ -362,7 +363,7 @@
     8789572120,
     3280341122
    ],
-   "start_note": "Start and finish on the Derry Loop Trail. Three laps over the Farmstead Loop, Old Bridge, Arnold, Upper Sweet Run, Butterfly Alley, Bypass, Lower Sweet Run, Wood Thrush, Piney Run and Mountain View trails: rolling hills, a stretch along gravel Arnold Lane (watch for cars) and wet creek crossings on the Lower Sweet Run, Bypass, Butterfly Alley and Piney Run trails. Trails are shared with horses.",
+   "start_note": "Start and finish on the Derry Loop Trail. Three laps over the Farmstead Loop, Old Bridge, Arnold, Upper Sweet Run, Butterfly Alley, Bypass, Lower Sweet Run, Wood Thrush, Piney Run and Mountain View trails: rolling hills, a stretch along gravel Arnold Lane (watch for cars) and wet creek crossings on the Lower Sweet Run, Bypass and Piney Run trails. Trails are shared with horses.",
    "route_guide": {
     "getting_there": "Park in the main entrance lot by the visitor center and walk the Farmstead Loop Trail past the picnic shelter to its junction with the Derry Loop Trail; the start line is on the Derry Loop Trail.",
     "ground_checked_at": null
