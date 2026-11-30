@@ -187,10 +187,10 @@ final class CourseBoxTimer {
         let fromIdx: Int
         /// Which start this is, so the checkpoint cues know a new one.
         let serial: Int
-        /// The fix before the crossing and the distance covered there, where
-        /// the course line placer opens; nil for a start at the first fix.
-        let fromPoint: CourseBox.Point?
+        /// The distance covered at `fromIdx`, where the course line placer
+        /// opens, and the fix index it opened on.
         let fromCum: Double
+        let openedAt: Int
         /// Next checkpoint to pass, and the fix index the last one was passed
         /// at: the batch rule's first in-tolerance index at or after the
         /// previous checkpoint's, kept as the fixes arrive.
@@ -227,7 +227,7 @@ final class CourseBoxTimer {
     /// The fixes from the last accepted one up to now, so a start opened on
     /// this fix counts checkpoints from the fix before its crossing, exactly
     /// as the batch rule's `fromIdx` does.
-    private var sinceAccepted: [(idx: Int, point: CourseBox.Point)] = []
+    private var sinceAccepted: [(idx: Int, point: CourseBox.Point, cum: Double)] = []
     private var tail: (idx: Int, ms: Double, cum: Double, gap: FixGap)?
     private var prevEntry = GateProjection(s: .nan, u: .nan)
     private var settled = false
@@ -244,13 +244,13 @@ final class CourseBoxTimer {
     private var announced = 0
     private var missedWarned = 0
     private var openCum = 0.0
-    private var wasInFinishStrict = false
-    private var followedCursor = 0
 
     /// The checkpoint the runner got past without passing, 1-based, while it
     /// is still not passed; nil otherwise. Passing it clears it.
     var missedCheckpoint: Int? {
-        guard followed != nil, missedWarned > followedCursor else { return nil }
+        // The followed start's cursor as it stands now, every fix walked.
+        guard let followed, let start = pending.first(where: { $0.serial == followed }),
+              missedWarned > start.cursor else { return nil }
         return missedWarned
     }
 
@@ -298,7 +298,7 @@ final class CourseBoxTimer {
         last = here
 
         for k in pending.indices { advance(&pending[k], idx: i, point: here) }
-        sinceAccepted.append((i, here))
+        sinceAccepted.append((i, here, cum))
         if tMs <= prevMs { return [] }
 
         var events: [CourseTimingEvent] = []
@@ -325,10 +325,20 @@ final class CourseBoxTimer {
         } else {
             entered = nil
         }
+        // The finish as the attempt card reads it (`attemptFinishEntry`,
+        // decisions § 2648), for the missed-checkpoint warning: a forward
+        // crossing of the finish edge, or the lane reached across a gap the
+        // line rule refuses; the distance at the edge.
+        let finishEntryM: Double?
+        if let endCrossing, endCrossing.direction == .forward {
+            finishEntryM = endCrossing.coveredM
+        } else if prevIdx >= 0, gap.gapS > GateConstants.rejectGapS,
+                  intoFinishLane(prev: prevEntry, cur: inFinish, halfWidthM: entry.halfWidthM) {
+            finishEntryM = max(prevCum, cum - inFinish.s)
+        } else {
+            finishEntryM = nil
+        }
         prevEntry = inFinish
-        let nowInFinishStrict = inFinish.s >= 0 && inFinish.s <= edges.depthM && abs(inFinish.u) <= entry.halfWidthM
-        let enteredFinish = (nowInFinishStrict && !wasInFinishStrict) || endCrossing?.direction == .forward
-        wasInFinishStrict = nowInFinishStrict
 
         var closedBy: GateCrossing?
         if let entered, let chosen = pick(endCoveredM: entered.coveredM, endIdx: i, endMs: entered.tMs, gap: gap, endCum: cum) {
@@ -358,11 +368,11 @@ final class CourseBoxTimer {
         if let startCrossing, startCrossing.direction == .backward, !finishesThroughStartExit, followed != nil {
             followSuspended = followed
         }
-        follow(here, enteredFinish: enteredFinish && closedBy == nil, events: &events)
+        follow(finishEntryM: closedBy == nil ? finishEntryM : nil, events: &events)
         prevIdx = i
         prevMs = tMs
         prevCum = cum
-        sinceAccepted = [(i, here)]
+        sinceAccepted = [(i, here, cum)]
         return events
     }
 
@@ -386,9 +396,8 @@ final class CourseBoxTimer {
     private func open(_ crossing: GateCrossing, fromIdx: Int, events: inout [CourseTimingEvent]) {
         let wasIdle = pending.isEmpty
         serials += 1
-        let from = fromIdx < idx ? sinceAccepted.first(where: { $0.idx == fromIdx })?.point : nil
         var start = Pending(crossing: crossing, fromIdx: fromIdx, serial: serials,
-                            fromPoint: from, fromCum: from == nil ? cum : prevCum,
+                            fromCum: fromIdx == idx ? cum : prevCum, openedAt: idx,
                             cursor: 0, doneIdx: nil)
         for fix in sinceAccepted where fix.idx >= fromIdx {
             advance(&start, idx: fix.idx, point: fix.point)
@@ -398,8 +407,11 @@ final class CourseBoxTimer {
     }
 
     /// The checkpoint cues for the followed start, after this fix's start
-    /// and finish.
-    private func follow(_ here: CourseBox.Point, enteredFinish: Bool, events: inout [CourseTimingEvent]) {
+    /// and finish (decisions § 2642, § 2648): every fix of the line is
+    /// placed, the ones the timer skips (a repeated timestamp) included, from
+    /// the fix before the start crossing, and the length guard runs from the
+    /// interpolated start crossing to the finish entry.
+    private func follow(finishEntryM: Double?, events: inout [CourseTimingEvent]) {
         guard bestEndMs == nil, !checkpoints.isEmpty,
               let newest = pending.last, newest.serial != followSuspended
         else {
@@ -411,18 +423,20 @@ final class CourseBoxTimer {
             followSuspended = nil
             announced = 0
             missedWarned = 0
-            openCum = cum
+            openCum = newest.crossing.coveredM
             placer = CourseLinePlacer(line: line, checkpoints: checkpoints, fromCoveredM: newest.fromCum)
-            if let from = newest.fromPoint { _ = placer?.place(from, coveredM: newest.fromCum) }
+            // Opened on this fix: from the fix before the crossing on.
+            let from = newest.openedAt == idx ? newest.fromIdx : prevIdx + 1
+            for fix in sinceAccepted where fix.idx >= from { placer?.place(fix.point, coveredM: fix.cum) }
+        } else {
+            for fix in sinceAccepted where fix.idx > prevIdx { placer?.place(fix.point, coveredM: fix.cum) }
         }
         let cursor = newest.cursor
-        followedCursor = cursor
         if cursor > announced {
             announced = cursor
             events.append(.checkpoint(number: cursor, count: checkpoints.count))
         }
-        _ = placer?.place(here, coveredM: cum)
-        let entered = enteredFinish && cum - openCum >= minCovered
+        let entered = finishEntryM.map { $0 - openCum >= minCovered } ?? false
         guard cursor < checkpoints.count, cursor + 1 > missedWarned else { return }
         var beyond = false
         if let placer { beyond = placer.furthestM > placer.checkpointAlongM(cursor) + CourseBox.checkpointToleranceM }
@@ -473,6 +487,12 @@ final class CourseBoxTimer {
         let avg = soFarM / soFarS
         let across = (endCum - gap.fromCum) / gap.gapS
         return across >= CourseBox.gapSpeedMin * avg && across <= CourseBox.gapSpeedMax * avg
+    }
+
+    /// `_intoFinishLane`: outside the finish lane before, at or past the edge
+    /// within it now.
+    private func intoFinishLane(prev: GateProjection, cur: GateProjection, halfWidthM: Double) -> Bool {
+        (prev.s < 0 || abs(prev.u) > halfWidthM) && cur.s >= 0 && abs(cur.u) <= halfWidthM
     }
 
     /// `_enteredAcrossGap`: the finish edge entered across a gap the line rule

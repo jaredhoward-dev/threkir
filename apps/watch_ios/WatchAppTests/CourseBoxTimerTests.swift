@@ -636,4 +636,72 @@ final class CourseBoxTimerTests: XCTestCase {
         XCTAssertEqual(course.line(from: other), [])
         XCTAssertEqual(course.line(from: nil), [])
     }
+
+    // MARK: - The three measurements decisions § 2648 aligned with the card
+
+    private func feed(_ timer: CourseBoxTimer, _ fixes: [Fix]) -> [CourseTimingEvent] {
+        fixes.flatMap { timer.offer(lat: $0.lat, lng: $0.lng, tMs: $0.tMs) }
+    }
+
+    /// Checkpoint 3 off the straight path (60 m north), so a straight run
+    /// never passes it, and no line, so only the finish entry can warn.
+    private func offPathTimer(distanceM: Double = 400) throws -> CourseBoxTimer {
+        try XCTUnwrap(CourseBoxTimer(
+            startGate: straightStart, endGate: straightFinish, distanceM: distanceM,
+            checkpoints: [CourseBox.Point(lat: 37.5, lng: east(100)), CourseBox.Point(lat: 37.5, lng: east(200)),
+                          CourseBox.Point(lat: 37.5 + 60 / mPerDegLat, lng: east(300))]))
+    }
+
+    func testAFixOnARepeatedTimestampIsPlacedAsTheCardPlacesIt() throws {
+        // Round checkpoint 2 and back near the line at 220 m, 30 m north (36 m
+        // from the checkpoint, so not passed, and placed short of 235 m). Two
+        // fixes on the same timestamp sit at 240 and 270 m on the line: the
+        // timer skips them, the card does not, and 270 m is past checkpoint 2
+        // by more than the tolerance.
+        var fixes = path([(-10, 0), (150, 0), (200, 80), (220, 30)])
+        let t = fixes.last!.tMs
+        let dupes = [Fix(lat: 37.5, lng: east(240), tMs: t), Fix(lat: 37.5, lng: east(270), tMs: t)]
+        let back = Fix(lat: 37.5 + 30 / mPerDegLat, lng: east(220), tMs: t + 15_000)
+        XCTAssertEqual(missed(feed(try checkpointTimer(), fixes + dupes + [back])), [2])
+        fixes.append(back)
+        XCTAssertEqual(missed(feed(try checkpointTimer(), fixes)), [], "without them nothing is past it")
+    }
+
+    func testTheLengthGuardRunsFromTheStartCrossingToTheFinishCrossing() throws {
+        // Fixes every 9 s: 38 m behind the start line, 2 m past it, on in
+        // 40 m steps to 362 m, then 399 m and 437 m. The card measures start
+        // edge to finish edge, 400 m; the fix after the start to the fix
+        // after the finish would be 435 m. At a lower bound of 420 m the card
+        // reports no miss, so neither does the wrist; at 390 m both do.
+        let xs = [-38.0] + (0...9).map { 2 + 40 * Double($0) } + [399, 437]
+        let fixes = xs.enumerated().map { Fix(lat: 37.5, lng: east($1), tMs: 1_800_000_000_000 + 9000 * Double($0)) }
+        for (bound, want) in [(420.0, [Int]()), (390.0, [3])] {
+            let events = feed(try offPathTimer(distanceM: bound / (1 - CourseBox.lengthTolerance)), fixes)
+            XCTAssertTrue(events.contains { if case .started = $0 { return true } else { return false } })
+            XCTAssertTrue(events.allSatisfy { $0.finishSeconds == nil })
+            XCTAssertEqual(missed(events), want, "bound \(bound)")
+        }
+    }
+
+    func testAFinishEnteredAcrossADropoutWithoutTheLastCheckpointWarns() throws {
+        // 4 m/s to 360 m, then 90 s with no fix, then 30 m past the finish
+        // line: past the box's depth, across a gap the line rule refuses.
+        var fixes = path([(-10, 0), (360, 0)])
+        fixes.append(Fix(lat: 37.5, lng: east(430), tMs: fixes.last!.tMs + 90_000))
+        let events = feed(try offPathTimer(), fixes)
+        XCTAssertTrue(events.allSatisfy { $0.finishSeconds == nil })
+        XCTAssertEqual(missed(events), [3])
+    }
+
+    func testTheMissedCheckpointClearsOnTheFixThatPassesIt() throws {
+        // The timer's missedCheckpoint reads the followed start's cursor as it
+        // stands, so a fix that passes the checkpoint clears it at once, even
+        // one the timer does not accept (a repeated timestamp).
+        let timer = try checkpointTimer()
+        let out = path([(-10, 0), (150, 0), (200, 80), (250, 0)])
+        _ = feed(timer, out)
+        XCTAssertEqual(timer.missedCheckpoint, 2)
+        _ = timer.offer(lat: 37.5, lng: east(200), tMs: out.last!.tMs)
+        XCTAssertNil(timer.missedCheckpoint)
+    }
 }

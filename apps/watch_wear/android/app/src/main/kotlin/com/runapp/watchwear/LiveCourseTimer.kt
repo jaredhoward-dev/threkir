@@ -83,11 +83,12 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
 
     private class Pending(
         val crossing: GateCrossing,
-        /// The accepted fix before the crossing and the distance covered
-        /// there, where the course line placer opens; null for a start at
-        /// the recording's first fix.
-        val from: GatePoint? = null,
+        /// The distance covered at the accepted fix before the crossing,
+        /// where the course line placer opens (the crossing's own for a
+        /// start at the recording's first fix).
         val fromCoveredM: Double = crossing.coveredM,
+        /// The accepted fix it opened on, counted from 1.
+        val openedAt: Long = 0,
     ) {
         /// Index of the next checkpoint still to pass.
         var cursor = 0
@@ -107,12 +108,15 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     private var lastLng = Double.NaN
     private var coveredM = 0.0
     private var anyFix = false
-    private var lastAcceptedLat = Double.NaN
-    private var lastAcceptedLng = Double.NaN
+    private var acceptedFixes = 0L
 
     /// Fixes since the last accepted one (that one first): a start opened at
     /// a fix counts checkpoints from the accepted fix before it.
-    private val sinceAccepted = mutableListOf<GatePoint>()
+    private val sinceAccepted = mutableListOf<LineFix>()
+
+    /// A fix of the line and the distance covered at it, summed over every
+    /// fix as the attempt diagnosis sums it (decisions § 2648).
+    private class LineFix(val lat: Double, val lng: Double, val coveredM: Double)
 
     private var tailOpen = false
     private var tailCoveredM = 0.0
@@ -131,7 +135,6 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     private var announced = 0
     private var missedWarned = 0
     private var openCoveredM = 0.0
-    private var wasInFinishStrict = false
     private val finishesThroughStartExit = edges.layout == GateBoxLayout.SHARED &&
         bearingDelta(spec.startGate.bearingDeg, spec.endGate.bearingDeg) > 90.0
 
@@ -173,7 +176,7 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
         lastLat = lat
         lastLng = lng
         for (p in pending) advance(p, lat, lng)
-        sinceAccepted.add(GatePoint(lat, lng))
+        sinceAccepted.add(LineFix(lat, lng, coveredM))
         if (tMs <= prevMs) return emptyList()
 
         val wasTiming = pending.isNotEmpty()
@@ -202,11 +205,18 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
                 enteredAcrossGap(prevEntry, inFinish, fix, pending.lastOrNull())
             else -> null
         }
+        // The finish as the attempt card reads it (`attemptFinishEntry`,
+        // decisions § 2648), for the missed-checkpoint warning: a forward
+        // crossing of the finish edge, or the lane reached across a gap the
+        // line rule refuses; the distance at the edge.
+        val finishEntryM: Double? = when {
+            endCrossing != null && endCrossing.direction == GateDirection.FORWARD -> endCrossing.coveredM
+            accepted && gap.gapS > GATE_REJECT_GAP_S && intoFinishLane(prevEntry, inFinish) ->
+                max(prevCoveredM, coveredM - inFinish.s)
+            else -> null
+        }
         prevEntry = inFinish
-        val nowInFinishStrict = inFinish.s >= 0.0 && inFinish.s <= edges.depthM && abs(inFinish.u) <= entry.halfWidthM
-        val enteredFinish = (nowInFinishStrict && !wasInFinishStrict) ||
-            endCrossing?.direction == GateDirection.FORWARD
-        wasInFinishStrict = nowInFinishStrict
+        acceptedFixes++
 
         var closedBy: GateCrossing? = null
         if (entered != null) {
@@ -236,6 +246,7 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
                         offsetM = atStart.u,
                         gapped = false,
                     ),
+                    openedAt = acceptedFixes,
                 )
                 advance(p, lat, lng)
                 pending.add(p)
@@ -249,22 +260,23 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
         ) {
             followSuspended = followed
         }
-        follow(lat, lng, enteredFinish && closedBy == null, events)
+        follow(if (closedBy == null) finishEntryM else null, events)
 
         accepted = true
-        lastAcceptedLat = lat
-        lastAcceptedLng = lng
         prevMs = tMs
         prevCoveredM = coveredM
         sinceAccepted.clear()
-        sinceAccepted.add(GatePoint(lat, lng))
+        sinceAccepted.add(LineFix(lat, lng, coveredM))
         return events
     }
 
     /// The checkpoint cues for the followed lap, after this fix's start and
     /// finish: a port of the phone's `LiveCourseTracker._follow` /
-    /// `_watchForMissed` (decisions § 2642).
-    private fun follow(lat: Double, lng: Double, enteredFinish: Boolean, events: MutableList<CourseEvent>) {
+    /// `_watchForMissed` (decisions § 2642, § 2648). Every fix of the line is
+    /// placed, the ones the timer skips (a repeated timestamp) included, from
+    /// the fix before the start crossing, and the length guard is measured
+    /// from the interpolated start crossing to the finish entry.
+    private fun follow(finishEntryM: Double?, events: MutableList<CourseEvent>) {
         val cps = spec.checkpoints
         if (finishes.isNotEmpty() || cps.isEmpty()) {
             followed = null
@@ -280,18 +292,20 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
             followSuspended = null
             announced = 0
             missedWarned = 0
-            openCoveredM = coveredM
+            openCoveredM = newest.crossing.coveredM
             placer = CourseLinePlacer.of(spec.line, cps, newest.fromCoveredM)
-            val from = newest.from
-            if (from != null && from.lat.isFinite()) placer?.place(from.lat, from.lng, newest.fromCoveredM)
+            // Opened on this fix: from the fix before the crossing on.
+            val fixes = if (newest.openedAt == acceptedFixes) sinceAccepted else sinceAccepted.drop(1)
+            for (f in fixes) placer?.place(f.lat, f.lng, f.coveredM)
+        } else {
+            for (f in sinceAccepted.drop(1)) placer?.place(f.lat, f.lng, f.coveredM)
         }
         val p = newest
         if (p.cursor > announced) {
             announced = p.cursor
             events.add(CourseEvent.Checkpoint(p.cursor, cps.size))
         }
-        placer?.place(lat, lng, coveredM)
-        val entered = enteredFinish && coveredM - openCoveredM >= minCovered
+        val entered = finishEntryM != null && finishEntryM - openCoveredM >= minCovered
         if (p.cursor >= cps.size || p.cursor + 1 <= missedWarned) return
         val beyond = placer?.let { it.furthestM > it.checkpointAlongM(p.cursor) + COURSE_CHECKPOINT_TOLERANCE_M } ?: false
         if (entered || beyond) {
@@ -316,7 +330,7 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     /// A start at the current fix: checkpoints count from the accepted fix
     /// before it.
     private fun open(crossing: GateCrossing): Pending {
-        val p = Pending(crossing, GatePoint(lastAcceptedLat, lastAcceptedLng), prevCoveredM)
+        val p = Pending(crossing, prevCoveredM, acceptedFixes)
         for (pt in sinceAccepted) advance(p, pt.lat, pt.lng)
         return p
     }
@@ -339,6 +353,11 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
         }
         return picked
     }
+
+    /// `_intoFinishLane`: outside the finish lane before, at or past the edge
+    /// within it now.
+    private fun intoFinishLane(prev: GateProjection, cur: GateProjection): Boolean =
+        (prev.s < 0.0 || abs(prev.u) > entry.halfWidthM) && cur.s >= 0.0 && abs(cur.u) <= entry.halfWidthM
 
     private fun plausibleGap(start: Pending, gap: Gap, toCoveredM: Double): Boolean {
         if (gap.gapS > COURSE_FINISH_MAX_GAP_S || !gap.valid) return false

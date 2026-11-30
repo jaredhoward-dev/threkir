@@ -602,9 +602,11 @@ checkpoint and `CourseEvent.MissedCheckpoint` once per checkpoint ("Missed
 checkpoint 3. Go back to it, or this run won't count.", the pace alert's
 "speed up" buzz) by the phone tracker's rule (§ 2642): `CourseLinePlacer`
 follows the runner along the pushed course line (`CourseTimingSpec.line`, the
-`/park_courses` waypoints), and a checkpoint not passed is missed once the
-furthest placed point is 35 m past it, or the finish box was entered with the
-length guard covered. Both speak through `RunRecordingService.courseCheckpointCue`
+`/park_courses` waypoints), placing every line fix (repeated timestamps
+included), and a checkpoint not passed is missed once the furthest placed
+point is 35 m past it, or the finish was entered as the attempt card reads it
+(the edge crossed forward, or the lane reached across a GPS gap) with the
+length guard covered from the interpolated start crossing (decisions § 2648). Both speak through `RunRecordingService.courseCheckpointCue`
 under the same `voice_feedback_enabled` gate as the start and finish, each
 effect in its own catch. The running screen and the tile show them through
 `courseCueLabel` (a finish outranks a missed checkpoint, which outranks the
