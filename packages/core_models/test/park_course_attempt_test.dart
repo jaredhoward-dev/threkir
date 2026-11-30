@@ -44,6 +44,7 @@ void main() {
         'off_course',
         'gps_gap',
         'wrong_direction',
+        'mocked_location',
       ],
     );
   });
