@@ -107,6 +107,12 @@ class Numbers:
         _need(self.plan, "goal_distance_m", "plan", (int, float))
         self.plan["goal_s"] = clock_seconds(_need(self.plan, "goal", "plan", str))
         _need(self.plan, "vdot", "plan", str)
+        # The whole-screen captures (session plan, gym routine). Optional so
+        # the analysis panels render from an older capture; each claim that
+        # needs a screen fails naming it.
+        self.screens = raw.get("screens") or {}
+        if not isinstance(self.screens, dict):
+            raise DataError(f"{source}: screens should be an object")
 
     def placeholders(self) -> dict[str, str]:
         half = self.rungs["half"]
@@ -173,6 +179,34 @@ class Numbers:
         if self.plan["vdot"] != expected:
             return (f"the VDOT chip reads {self.plan['vdot']}, but the app derives {expected} from the "
                     f"{self.plan['goal']} goal (spec open issue 2)")
+
+    def _screen(self, name: str):
+        s = self.screens.get(name)
+        return s if isinstance(s, dict) else None
+
+    def claim_session_plan_yoga_steps(self):
+        s = self._screen("session")
+        if s is None:
+            return "numbers.json has no screens.session, so the session-plan capture did not run"
+        if str(s.get("discipline") or "").lower() != "yoga":
+            return f"the session plan's discipline is {s.get('discipline')!r}; the caption says yoga"
+        if s.get("steps", 0) < 8 or s.get("rows_on_screen", 0) < 6:
+            return (f"the session plan has {s.get('steps')} steps, {s.get('rows_on_screen')} on screen; "
+                    "'step by step' needs at least 8, and 6 in view")
+        if not s.get("sided"):
+            return "no step is per side, so the screen shows no left and right steps"
+
+    def claim_routine_sets_planned(self):
+        r = self._screen("routine")
+        if r is None:
+            return "numbers.json has no screens.routine, so the gym-routine capture did not run"
+        exercises = r.get("exercises") or []
+        if r.get("exercise_count") != len(exercises) or len(exercises) < 4:
+            return (f"the routine lists {len(exercises)} exercises against a count of {r.get('exercise_count')}; "
+                    "the panel needs at least 4, matching")
+        thin = [e.get("name") for e in exercises if e.get("sets", 0) < 2]
+        if thin:
+            return f"{', '.join(map(str, thin))} plan fewer than 2 sets; 'set by set' needs every exercise planned"
 
     def check(self, claim: str):
         fn = getattr(self, f"claim_{claim}", None)

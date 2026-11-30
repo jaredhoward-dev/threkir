@@ -60,5 +60,19 @@
       "deinen Plan und",
       "deine Läufe liest."
     ]
+  },
+  "session-plan": {
+    "headline": [
+      "Yoga für Läufer,",
+      "Schritt für",
+      "Schritt."
+    ]
+  },
+  "gym-routine": {
+    "headline": [
+      "Krafttraining,",
+      "Satz für Satz",
+      "geplant."
+    ]
   }
 }

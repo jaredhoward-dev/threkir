@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart';
 
 import '../../lib/grade_adjusted_pace.dart' show gradeFactor;
+import '../../lib/local_routine_store.dart'
+    show StoredRoutineExercise, StoredRoutineSet;
 import '../../lib/run_stats.dart' show haversineMetres;
 import 'hero_route.dart';
 
@@ -22,6 +24,56 @@ const kDemoCoachPhrase = 'still on track for 1:45';
 /// drives (6.1 miles), the most recent run that is not a long run.
 const kHeroRunId = '5d000000-0000-4000-8000-0000000000b0';
 const kHeroRunTitle = 'Central Park full loop';
+
+/// The yoga session plan the session-plan capture opens, seeded by
+/// store_demo_seed.sql under the demo account. The title is mirrored there.
+const kDemoSessionPlanId = '5d000000-0000-4000-8000-0000000000c1';
+const kDemoSessionPlanTitle = 'Runner\'s yoga: hips and hamstrings';
+
+/// The gym routine the gym-routine capture opens. A routine lives in the
+/// device's routine store first and syncs up (as one the runner builds in the
+/// app does), so the suite writes it there with [demoRoutineExercises]
+/// rather than the SQL seeding it.
+const kDemoRoutineTitle = 'Runner strength A';
+const kDemoRoutineNotes = 'Twice a week, on easy days. Leave two reps in the tank.';
+
+/// A runner's lower-body strength day: four lifts and a plank, every
+/// exercise with its sets planned. The weights suit the demo profile and are
+/// targets the runner set, not lifts the app claims were done.
+List<StoredRoutineExercise> demoRoutineExercises() {
+  List<StoredRoutineSet> sets(int n, int min, int max, double? kg) => [
+        for (var i = 0; i < n; i++)
+          StoredRoutineSet(
+              targetRepsMin: min, targetRepsMax: max, targetWeightKg: kg, restS: 90),
+      ];
+  return [
+    StoredRoutineExercise(
+        exerciseName: 'Goblet squat',
+        exerciseKey: normaliseExerciseName('Goblet squat'),
+        sets: sets(3, 8, 10, 20)),
+    StoredRoutineExercise(
+        exerciseName: 'Romanian deadlift',
+        exerciseKey: normaliseExerciseName('Romanian deadlift'),
+        sets: sets(3, 8, 8, 40)),
+    StoredRoutineExercise(
+        exerciseName: 'Bulgarian split squat',
+        exerciseKey: normaliseExerciseName('Bulgarian split squat'),
+        sets: sets(3, 8, 8, 12)),
+    StoredRoutineExercise(
+        exerciseName: 'Single-leg calf raise',
+        exerciseKey: normaliseExerciseName('Single-leg calf raise'),
+        modality: 'bodyweight_reps',
+        sets: sets(3, 12, 15, null)),
+    StoredRoutineExercise(
+        exerciseName: 'Plank',
+        exerciseKey: normaliseExerciseName('Plank'),
+        modality: 'time',
+        sets: [
+          for (var i = 0; i < 3; i++)
+            StoredRoutineSet(targetDurationS: 45, restS: 45),
+        ]),
+  ];
+}
 
 /// The raced 10K tune-up the Race-time predictor anchors on ([tuneUp10k]).
 const kTuneUpMetres = 10020.0;

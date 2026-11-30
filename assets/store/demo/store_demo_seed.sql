@@ -250,4 +250,25 @@ BEGIN
      now() - interval '2 minutes');
 END $$;
 
+-- The session plan the session-plan capture opens: a yoga session the demo
+-- runner keeps for after long runs (kDemoSessionPlanId and its title are
+-- mirrored in demo_data.dart). Private to the account, as a plan the runner
+-- built in the app would be. Re-running the file replaces it.
+DELETE FROM session_plans WHERE id = '5d000000-0000-4000-8000-0000000000c1';
+INSERT INTO session_plans (id, author_id, title, discipline, equipment, est_duration_min, is_public)
+VALUES ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-000000000001',
+        'Runner''s yoga: hips and hamstrings', 'Yoga', 'Mat', 20, false);
+INSERT INTO session_plan_blocks (id, plan_id, position, name) VALUES
+  ('5d000000-0000-4000-8000-0000000000c2', '5d000000-0000-4000-8000-0000000000c1', 0, 'Warm up'),
+  ('5d000000-0000-4000-8000-0000000000c3', '5d000000-0000-4000-8000-0000000000c1', 1, 'Standing'),
+  ('5d000000-0000-4000-8000-0000000000c4', '5d000000-0000-4000-8000-0000000000c1', 2, 'Floor');
+INSERT INTO session_plan_items (plan_id, block_id, position, movement_name, kind, duration_s, reps, per_side, cue) VALUES
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c2', 0, 'Cat-cow', 'flow', 60, NULL, false, 'Move with the breath.'),
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c2', 1, 'Downward dog', 'hold', 45, NULL, false, 'Pedal the heels.'),
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c3', 2, 'Low lunge', 'hold', 45, NULL, true, 'Hips square, back knee down.'),
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c3', 3, 'Pyramid', 'hold', 30, NULL, true, 'Long spine over the front leg.'),
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c4', 4, 'Pigeon', 'hold', 60, NULL, true, NULL),
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c4', 5, 'Glute bridge', 'reps', NULL, 10, false, 'Squeeze at the top.'),
+  ('5d000000-0000-4000-8000-0000000000c1', '5d000000-0000-4000-8000-0000000000c4', 6, 'Supine twist', 'hold', 45, NULL, true, NULL);
+
 COMMIT;

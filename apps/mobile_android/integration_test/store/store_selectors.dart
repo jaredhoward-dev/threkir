@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show DetailHero;
 
 import '../../lib/dashboard_layout.dart';
+import '../../lib/local_routine_store.dart';
 import '../../lib/main.dart';
 import '../../lib/screens/coach_screen.dart';
 import '../../lib/screens/home_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
+import '../../lib/screens/routine_detail_screen.dart';
 import '../../lib/screens/run_detail_screen.dart';
+import '../../lib/screens/session_detail_screen.dart';
 import '../../lib/screens/today_screen.dart';
 import '../../lib/widgets/current_week_strip.dart';
 import '../../lib/widgets/live_run_map.dart';
@@ -84,6 +87,34 @@ abstract final class StoreSelectors {
   /// the start of the conversation.
   static Finder get coachReady =>
       find.textContaining(kDemoCoachPhrase, findRichText: true);
+
+  /// The session-plan capture: the seeded yoga plan, as the Sessions
+  /// library pushes it.
+  static Widget sessionPlan(RunApp app) => SessionDetailScreen(
+        api: app.apiClient!,
+        gymStore: app.gymStore,
+        planId: kDemoSessionPlanId,
+      );
+  /// The plan's title block, drawn only once the plan and its steps have
+  /// loaded (the skeleton and the not-found state have none).
+  static Finder get sessionHero => find.descendant(
+      of: find.byType(SessionDetailScreen), matching: find.byType(DetailHero));
+  /// One row per expanded step (a per-side hold is two rows).
+  static Finder get sessionStepRows => find.descendant(
+      of: find.byType(SessionDetailScreen), matching: find.byType(ListTile));
+
+  /// The gym-routine capture: the demo routine's page, as the Gym tab's
+  /// routine library pushes it.
+  static Widget gymRoutine(RunApp app, LocalRoutineStore store, String id) =>
+      RoutineDetailScreen(
+        api: app.apiClient,
+        store: store,
+        gymStore: app.gymStore,
+        routineId: id,
+        social: app.social,
+      );
+  static Finder get routineHero => find.descendant(
+      of: find.byType(RoutineDetailScreen), matching: find.byType(DetailHero));
 
   // ---- Sections the panels crop (assets/store/README.md, bounds.json).
   // Each is a keyed widget in the app; a renamed key fails the capture with

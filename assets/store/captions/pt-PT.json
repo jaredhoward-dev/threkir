@@ -59,5 +59,18 @@
       "lê o teu plano e",
       "as tuas corridas."
     ]
+  },
+  "session-plan": {
+    "headline": [
+      "Ioga para",
+      "corredores,",
+      "passo a passo."
+    ]
+  },
+  "gym-routine": {
+    "headline": [
+      "Dias de força,",
+      "série a série."
+    ]
   }
 }

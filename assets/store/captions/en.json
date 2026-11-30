@@ -26,5 +26,11 @@
   },
   "coach": {
     "headline": ["A coach that", "reads your plan", "and your runs."]
+  },
+  "session-plan": {
+    "headline": ["Yoga for runners,", "step by step."]
+  },
+  "gym-routine": {
+    "headline": ["Strength days,", "planned set by set."]
   }
 }
