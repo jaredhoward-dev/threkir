@@ -192,6 +192,18 @@ class TtsAnnouncer(context: Context) {
             workoutCue = true,
         )
 
+    /// "Checkpoint 2 of 6", or "Missed checkpoint 3. Go back to it, or this
+    /// run won't count." (#1438), ahead of any split.
+    fun announceCourseCheckpoint(missed: Boolean, number: Int, count: Int) =
+        speak(
+            if (missed) {
+                appContext.getString(R.string.course_missed_checkpoint, number)
+            } else {
+                appContext.getString(R.string.course_checkpoint, number, count)
+            },
+            workoutCue = true,
+        )
+
     fun announcePaceAlert(tooSlow: Boolean) =
         speak(
             appContext.getString(

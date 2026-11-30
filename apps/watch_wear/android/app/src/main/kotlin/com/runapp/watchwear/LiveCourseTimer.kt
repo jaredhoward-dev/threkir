@@ -11,6 +11,10 @@ data class CourseTimingSpec(
     val startGate: Gate,
     val endGate: Gate,
     val checkpoints: List<GatePoint> = emptyList(),
+    /// The course line, which the missed-checkpoint warning follows the
+    /// runner along ([CourseLinePlacer]). Empty: only the finish-box entry
+    /// can warn.
+    val line: List<GatePoint> = emptyList(),
 )
 
 /// Course timing constants: the `segments` pair's
@@ -36,6 +40,16 @@ sealed interface CourseEvent {
     data class Finished(val startMs: Double, val endMs: Double) : CourseEvent {
         val elapsedS: Double get() = (endMs - startMs) / 1000.0
     }
+
+    /// Timing, and the lap followed passed checkpoint [number] of [count]
+    /// in order: "Checkpoint 2 of 6". Several on one fix say only the last.
+    data class Checkpoint(val number: Int, val count: Int) : CourseEvent
+
+    /// Timing, and the runner got past checkpoint [number] without passing
+    /// it, or entered the finish box without it: "Missed checkpoint 3. Go
+    /// back to it, or this run won't count." Said once per checkpoint
+    /// (decisions § 2642).
+    data class MissedCheckpoint(val number: Int, val count: Int) : CourseEvent
 }
 
 /// Times a park course live, fix by fix, by the server matcher's rule
@@ -67,7 +81,14 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     private val endDetector = GateCrossingDetector(entry)
     private val chained = edges.layout == GateBoxLayout.APART && linesChain(spec.startGate, spec.endGate)
 
-    private class Pending(val crossing: GateCrossing) {
+    private class Pending(
+        val crossing: GateCrossing,
+        /// The accepted fix before the crossing and the distance covered
+        /// there, where the course line placer opens; null for a start at
+        /// the recording's first fix.
+        val from: GatePoint? = null,
+        val fromCoveredM: Double = crossing.coveredM,
+    ) {
         /// Index of the next checkpoint still to pass.
         var cursor = 0
 
@@ -86,6 +107,8 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     private var lastLng = Double.NaN
     private var coveredM = 0.0
     private var anyFix = false
+    private var lastAcceptedLat = Double.NaN
+    private var lastAcceptedLng = Double.NaN
 
     /// Fixes since the last accepted one (that one first): a start opened at
     /// a fix counts checkpoints from the accepted fix before it.
@@ -98,6 +121,27 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     private var prevEntry = GateProjection(Double.NaN, Double.NaN)
 
     private val finishes = mutableListOf<CourseEvent.Finished>()
+
+    /// The lap the checkpoint and missed-checkpoint cues follow: the newest
+    /// start, the one the matcher would time, and only before the first
+    /// finish (decisions § 2646).
+    private var followed: Pending? = null
+    private var followSuspended: Pending? = null
+    private var placer: CourseLinePlacer? = null
+    private var announced = 0
+    private var missedWarned = 0
+    private var openCoveredM = 0.0
+    private var wasInFinishStrict = false
+    private val finishesThroughStartExit = edges.layout == GateBoxLayout.SHARED &&
+        bearingDelta(spec.startGate.bearingDeg, spec.endGate.bearingDeg) > 90.0
+
+    /// The checkpoint the runner got past without passing, 1-based, while
+    /// it is still not passed; null otherwise. Passing it clears it.
+    val missedCheckpoint: Int?
+        get() {
+            val p = followed ?: return null
+            return if (missedWarned > p.cursor) missedWarned else null
+        }
 
     /// Every lap finished so far, in order.
     val finished: List<CourseEvent.Finished> get() = finishes.toList()
@@ -159,6 +203,10 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
             else -> null
         }
         prevEntry = inFinish
+        val nowInFinishStrict = inFinish.s >= 0.0 && inFinish.s <= edges.depthM && abs(inFinish.u) <= entry.halfWidthM
+        val enteredFinish = (nowInFinishStrict && !wasInFinishStrict) ||
+            endCrossing?.direction == GateDirection.FORWARD
+        wasInFinishStrict = nowInFinishStrict
 
         var closedBy: GateCrossing? = null
         if (entered != null) {
@@ -196,13 +244,60 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
         if (closedBy == null && !wasTiming && pending.isNotEmpty()) {
             events.add(CourseEvent.Started(pending.first().crossing.tMs))
         }
+        if (startCrossing != null && startCrossing.direction == GateDirection.BACKWARD &&
+            !finishesThroughStartExit && followed != null
+        ) {
+            followSuspended = followed
+        }
+        follow(lat, lng, enteredFinish && closedBy == null, events)
 
         accepted = true
+        lastAcceptedLat = lat
+        lastAcceptedLng = lng
         prevMs = tMs
         prevCoveredM = coveredM
         sinceAccepted.clear()
         sinceAccepted.add(GatePoint(lat, lng))
         return events
+    }
+
+    /// The checkpoint cues for the followed lap, after this fix's start and
+    /// finish: a port of the phone's `LiveCourseTracker._follow` /
+    /// `_watchForMissed` (decisions § 2642).
+    private fun follow(lat: Double, lng: Double, enteredFinish: Boolean, events: MutableList<CourseEvent>) {
+        val cps = spec.checkpoints
+        if (finishes.isNotEmpty() || cps.isEmpty()) {
+            followed = null
+            return
+        }
+        val newest = pending.lastOrNull()
+        if (newest == null || newest === followSuspended) {
+            followed = null
+            return
+        }
+        if (newest !== followed) {
+            followed = newest
+            followSuspended = null
+            announced = 0
+            missedWarned = 0
+            openCoveredM = coveredM
+            placer = CourseLinePlacer.of(spec.line, cps, newest.fromCoveredM)
+            val from = newest.from
+            if (from != null && from.lat.isFinite()) placer?.place(from.lat, from.lng, newest.fromCoveredM)
+        }
+        val p = newest
+        if (p.cursor > announced) {
+            announced = p.cursor
+            events.add(CourseEvent.Checkpoint(p.cursor, cps.size))
+        }
+        placer?.place(lat, lng, coveredM)
+        val entered = enteredFinish && coveredM - openCoveredM >= minCovered
+        if (p.cursor >= cps.size || p.cursor + 1 <= missedWarned) return
+        val beyond = placer?.let { it.furthestM > it.checkpointAlongM(p.cursor) + COURSE_CHECKPOINT_TOLERANCE_M } ?: false
+        if (entered || beyond) {
+            missedWarned = p.cursor + 1
+            events.add(CourseEvent.MissedCheckpoint(p.cursor + 1, cps.size))
+        }
     }
 
     /// The recording stopped. One that ends in the finish box, or 5 m short
@@ -221,7 +316,7 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     /// A start at the current fix: checkpoints count from the accepted fix
     /// before it.
     private fun open(crossing: GateCrossing): Pending {
-        val p = Pending(crossing)
+        val p = Pending(crossing, GatePoint(lastAcceptedLat, lastAcceptedLng), prevCoveredM)
         for (pt in sinceAccepted) advance(p, pt.lat, pt.lng)
         return p
     }
@@ -302,8 +397,16 @@ fun formatCourseTime(elapsedS: Double): String {
 /// started" until a lap finishes, then "Finished!" with the FASTEST lap's
 /// time, the one the board keeps, for the rest of the run ("Finished! Best
 /// 21:42" once there is more than one). Each lap is still announced with its
-/// own time as it finishes. Null before the first start.
-data class CourseCueView(val finishedS: Double?, val laps: Int = 0)
+/// own time as it finishes. Before the first finish it says the last
+/// checkpoint passed ("Checkpoint 2 of 6"), and a missed one while it is
+/// still missed (decisions § 2646). Null before the first start.
+data class CourseCueView(
+    val finishedS: Double?,
+    val laps: Int = 0,
+    val checkpoint: Int? = null,
+    val checkpointCount: Int? = null,
+    val missed: Int? = null,
+)
 
 /// The words of [cue], the same ones the running screen, the tile and the
 /// phone's park course cue say: "Timing started", "Finished! 21:42", or
@@ -312,7 +415,12 @@ data class CourseCueView(val finishedS: Double?, val laps: Int = 0)
 /// share one rule.
 fun courseCueLabel(cue: CourseCueView, getString: (Int, Array<out Any>) -> String): String =
     when (val s = cue.finishedS) {
-        null -> getString(R.string.course_timing_started, emptyArray())
+        null -> when {
+            cue.missed != null -> getString(R.string.course_missed_checkpoint, arrayOf(cue.missed))
+            cue.checkpoint != null && cue.checkpointCount != null ->
+                getString(R.string.course_checkpoint, arrayOf(cue.checkpoint, cue.checkpointCount))
+            else -> getString(R.string.course_timing_started, emptyArray())
+        }
         else -> getString(
             if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished,
             arrayOf(formatCourseTime(s)),
@@ -321,10 +429,23 @@ fun courseCueLabel(cue: CourseCueView, getString: (Int, Array<out Any>) -> Strin
 
 /// The cue after [events], from [current]. A start after a finish keeps the
 /// finish: a loop's next lap must not hide the time the board will show.
+/// A missed checkpoint shows until a later checkpoint event passes it; the
+/// view model also restates it from [LiveCourseTimer.missedCheckpoint]
+/// ([withMissed]), which clears it when the lap restarts.
 fun courseCueAfter(current: CourseCueView?, events: List<CourseEvent>): CourseCueView? {
     var cue = current
     for (e in events) {
         cue = when (e) {
+            is CourseEvent.Checkpoint ->
+                if (cue?.finishedS != null) cue
+                else (cue ?: CourseCueView(finishedS = null)).copy(
+                    checkpoint = e.number,
+                    checkpointCount = e.count,
+                    missed = cue?.missed?.takeIf { it > e.number },
+                )
+            is CourseEvent.MissedCheckpoint ->
+                if (cue?.finishedS != null) cue
+                else (cue ?: CourseCueView(finishedS = null)).copy(missed = e.number, checkpointCount = e.count)
             is CourseEvent.Started -> if (cue?.finishedS != null) cue else CourseCueView(finishedS = null)
             is CourseEvent.Finished -> {
                 val best = cue?.finishedS
@@ -337,6 +458,11 @@ fun courseCueAfter(current: CourseCueView?, events: List<CourseEvent>): CourseCu
     }
     return cue
 }
+
+/// [cue] with the timer's current missed checkpoint, so going back into the
+/// start box and leaving again does not leave an old warning on screen.
+fun CourseCueView?.withMissed(missed: Int?): CourseCueView? =
+    if (this == null || finishedS != null || this.missed == missed) this else copy(missed = missed)
 
 /// The timer for a run on [route]: the course it is, when it is one of
 /// [courses] and the timer can time it; null for a saved route, a course no

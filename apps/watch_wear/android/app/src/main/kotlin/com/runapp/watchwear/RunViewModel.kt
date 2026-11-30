@@ -790,7 +790,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun advanceCourseTimer(fix: CourseFix) {
         val timer = courseTimer ?: return
         if (fix.runId != _state.value.thisRunId) return
-        publishCourseEvents(timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble()))
+        val events = timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble())
+        val missed = timer.missedCheckpoint
+        if (events.isEmpty()) {
+            val cue = _state.value.courseCue
+            if (cue.withMissed(missed) == cue) return
+        }
+        publishCourseEvents(events, missed)
     }
 
     /// The runner pressed Stop: a recording that ends in the finish box, or
@@ -805,9 +811,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun publishCourseEvents(events: List<CourseEvent>) {
-        if (events.isEmpty()) return
-        val cue = courseCueAfter(_state.value.courseCue, events)
+    private fun publishCourseEvents(events: List<CourseEvent>, missed: Int? = null) {
+        val cue = courseCueAfter(_state.value.courseCue, events).withMissed(missed)
+        if (events.isEmpty() && cue == _state.value.courseCue) return
         _state.value = _state.value.copy(courseCue = cue)
         publishCourseGlance(_state.value.thisRunId, cue)
         for (e in events) {
@@ -817,6 +823,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                         RunRecordingService.courseCue(getApplication(), RunRecordingService.RACE_CUE_START, null)
                     is CourseEvent.Finished ->
                         RunRecordingService.courseCue(getApplication(), RunRecordingService.RACE_CUE_FINISH, e.elapsedS)
+                    is CourseEvent.Checkpoint ->
+                        RunRecordingService.courseCheckpointCue(getApplication(), missed = false, e.number, e.count)
+                    is CourseEvent.MissedCheckpoint ->
+                        RunRecordingService.courseCheckpointCue(getApplication(), missed = true, e.number, e.count)
                 }
             } catch (ex: Throwable) {
                 Log.w(TAG, "course cue not sent; timing carries on", ex)
