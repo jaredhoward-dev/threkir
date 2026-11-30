@@ -36999,13 +36999,13 @@ abstract class AppLocalizations {
   /// **'{at}: checkpoint {n} of {total}.'**
   String parkGuideCheckpoint(String at, int n, int total);
 
-  /// Park course route guide (decisions § 2656, web parks.guide.turnaround): where an out-and-back stretch doubles back.
+  /// Park course route guide (decisions § 2655, web parks.guide.turnaround): where an out-and-back stretch doubles back.
   ///
   /// In en, this message translates to:
   /// **'{at}: turn around and come back the way you came.'**
   String parkGuideTurnaround(String at);
 
-  /// Park course route guide (decisions § 2656, web parks.guide.turnaroundAt): the turnaround at a junction with a named trail.
+  /// Park course route guide (decisions § 2655, web parks.guide.turnaroundAt): the turnaround at a junction with a named trail.
   ///
   /// In en, this message translates to:
   /// **'{at}: turn around at the {landmark} junction and come back the way you came.'**

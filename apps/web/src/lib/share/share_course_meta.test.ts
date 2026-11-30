@@ -183,7 +183,7 @@ test('a closed course gives its route guide to no description, JSON-LD included'
 	assert.equal(ld.description, '5.1 km loop course at Fixture State Park, Virginia. Currently closed.');
 });
 
-test('a turnaround reads in the share page\'s English guide text, with its landmark (decisions § 2656)', () => {
+test('a turnaround reads in the share page\'s English guide text, with its landmark (decisions § 2655)', () => {
 	const guide = parseRouteGuide({
 		version: 1,
 		lang: 'en',

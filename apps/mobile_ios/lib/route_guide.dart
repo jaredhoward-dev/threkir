@@ -451,7 +451,7 @@ const int kGuideSectionM = 5000;
 /// - `summary`: the start, the direction, how many laps, how many times the
 ///   course crosses a road (only when it does; each lap counted), the turns where the
 ///   trail changes (a left or right onto a different trail or kind of way)
-///   on the first lap, its turnarounds (decisions § 2656), where each later lap starts (so nobody stops at the
+///   on the first lap, its turnarounds (decisions § 2655), where each later lap starts (so nobody stops at the
 ///   box after the first), and the finish.
 /// - `sections`: every step but the start and direction, grouped by lap (the
 ///   laps after the first read "Repeat the loop" rather than the same steps
@@ -502,7 +502,7 @@ const int kGuideSectionM = 5000;
         body.add((at: s.atM, line: _roadLine(s)));
       case 'turnaround':
         // A runner who misses a turnaround runs on, so the short view keeps
-        // lap 1's with the turns (decisions § 2656).
+        // lap 1's with the turns (decisions § 2655).
         final line = _turnaroundLine(s);
         if (lapAt == null || s.atM < lapAt) turns.add(line);
         body.add((at: s.atM, line: line));

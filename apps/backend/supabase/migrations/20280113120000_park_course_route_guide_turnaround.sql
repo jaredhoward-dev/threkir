@@ -1,5 +1,5 @@
 -- A park course's route guide tells a runner where an out-and-back stretch
--- turns (decisions § 2656, issue #1344's guide): a new `turnaround` step kind,
+-- turns (decisions § 2655, issue #1344's guide): a new `turnaround` step kind,
 -- `{ kind: 'turnaround', at_m, landmark? }`, written where the course's walked
 -- node sequence doubles back on itself. `landmark` is the OSM name of another
 -- named trail that meets the course at the turn, when one does; it follows

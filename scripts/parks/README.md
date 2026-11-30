@@ -129,7 +129,7 @@ Per course in `park.json`:
 
 A `turnaround` step marks where an out-and-back stretch doubles back: the
 walked node sequence reverses (… A, B, A …) and retraces at least 20 m of
-the published course either side (decisions § 2656). It carries a
+the published course either side (decisions § 2655). It carries a
 `landmark` only when another named way meets the course at that node. When
 you check a guide on the ground, check the turn is where the course really
 turns; an out-and-back that turns at no node (a turn in the open) is placed

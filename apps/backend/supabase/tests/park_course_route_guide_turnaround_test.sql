@@ -1,5 +1,5 @@
 -- park_courses.route_guide's turnaround step (migration 20280113120000,
--- decisions § 2656): `{ kind: 'turnaround', at_m, landmark? }`, where an
+-- decisions § 2655): `{ kind: 'turnaround', at_m, landmark? }`, where an
 -- out-and-back stretch doubles back on itself. The shape CHECK
 -- (private.park_course_route_guide_ok) accepts it with or without a
 -- landmark, and refuses a blank landmark, a landmark that is not a string,

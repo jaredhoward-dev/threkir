@@ -30574,7 +30574,7 @@
   },
   "parkGuideTurnaround": "{at}: turn around and come back the way you came.",
   "@parkGuideTurnaround": {
-    "description": "Park course route guide (decisions § 2656, web parks.guide.turnaround): where an out-and-back stretch doubles back.",
+    "description": "Park course route guide (decisions § 2655, web parks.guide.turnaround): where an out-and-back stretch doubles back.",
     "placeholders": {
       "at": {
         "type": "String"
@@ -30583,7 +30583,7 @@
   },
   "parkGuideTurnaroundAt": "{at}: turn around at the {landmark} junction and come back the way you came.",
   "@parkGuideTurnaroundAt": {
-    "description": "Park course route guide (decisions § 2656, web parks.guide.turnaroundAt): the turnaround at a junction with a named trail.",
+    "description": "Park course route guide (decisions § 2655, web parks.guide.turnaroundAt): the turnaround at a junction with a named trail.",
     "placeholders": {
       "at": {
         "type": "String"

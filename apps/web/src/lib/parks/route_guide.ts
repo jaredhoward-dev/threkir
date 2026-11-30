@@ -341,7 +341,7 @@ export const GUIDE_SECTION_M = 5000;
  * - `summary`: the start, the direction, how many laps, how many times the
  *   course crosses a road (only when it does; each lap counted), the turns where the
  *   trail changes (a left or right onto a different trail or kind of way) on
- *   the first lap, its turnarounds (decisions § 2656), where each later lap starts (so nobody stops at the box
+ *   the first lap, its turnarounds (decisions § 2655), where each later lap starts (so nobody stops at the box
  *   after the first), and the finish.
  * - `sections`: every step but the start and direction, grouped by lap (the
  *   laps after the first read "Repeat the loop" rather than the same steps
@@ -390,7 +390,7 @@ export function routeGuideView(guide: RouteGuide): { summary: GuideLine[]; secti
 				break;
 			case 'turnaround': {
 				// A runner who misses a turnaround runs on, so the short view keeps
-				// lap 1's with the turns (decisions § 2656).
+				// lap 1's with the turns (decisions § 2655).
 				const line = turnaroundLine(s);
 				if (s.at_m < lapAt) turns.push(line);
 				body.push({ at: s.at_m, line });
