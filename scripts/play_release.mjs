@@ -2,9 +2,9 @@
 // Takes a `mobile_android@<version>` bundle from the Play Internal track to
 // production as a staged rollout, and walks that rollout up a fixed ramp, the
 // way an iOS release goes to App Store review and then a 7-day phased release
-// (decisions § 2040, § 2478). It also puts a `watch_wear@<version>` bundle on
-// the Wear OS internal testing track of the same app, the phone's listing
-// (decisions § 2529).
+// (decisions § 2040, § 2478). A `watch_wear@<version>` bundle takes the same
+// path on the Wear OS tracks of the same app, the phone's listing (decisions
+// § 2529, § 2659).
 //
 // Commands:
 //
@@ -20,28 +20,42 @@
 //       $GITHUB_OUTPUT, so a re-run, or a promotion of a build Play already
 //       holds, skips an upload Play would refuse as a duplicate version code.
 //
-//   promote --version-code N --notes <file>
-//       Puts version code N on the production track, with the notes as its
-//       en-US release notes, and commits the edit, which sends it for review.
-//       An update starts as a staged rollout at the ramp's first step; the
-//       app's first production release goes out `completed`, because Play
-//       offers staged rollouts for updates only. Production already carrying
-//       N is a no-op; a different release still rolling out fails closed.
+//   promote --version-code N --notes <file> [--form-factor <prefix>] [--when-busy fail|leave]
+//       Puts version code N on the production track (a form factor's own,
+//       `wear:production`, with --form-factor), with the notes as its en-US
+//       release notes, and commits the edit, which sends it for review. An
+//       update starts as a staged rollout at the ramp's first step; a track's
+//       first production release goes out `completed`, because Play offers
+//       staged rollouts for updates only. The track already carrying N is a
+//       no-op. A different release still rolling out, or other changes in
+//       review, fail closed; with `--when-busy leave` they end the command
+//       with a notice instead, and `promote-pending` sends the build later.
 //
-//   upload --form-factor <prefix> --version-code N --bundle <file.aab>
+//   upload --form-factor <prefix> --version-code N --bundle <file.aab> [--notes <file>] [--release-name <tag>]
 //       From release-watch-wear.yml. Uploads a form factor's bundle (Wear OS:
 //       `wear`) to that form factor's internal testing track of the same app,
-//       found by name in the edit's track list, and commits. Play holding the
-//       version code already skips the upload; the track already carrying it
-//       is a no-op. A form factor's bundle shares the app's version codes, so
-//       the caller gives it a range the phone's can never reach.
+//       found by name in the edit's track list, and commits. The notes and
+//       the release's tag ride on the internal release, where
+//       `promote-pending` reads them back. Play
+//       holding the version code already skips the upload; the track already
+//       carrying it is a no-op. A form factor's bundle shares the app's
+//       version codes, so the caller gives it a range the phone's can never
+//       reach.
 //
-//   advance
+//   promote-pending --form-factor <prefix>
+//       Daily, from play-rollout.yml. When the form factor's internal track
+//       holds a newer build than its production track carries (the release
+//       job found Play busy and left it there), promotes it with the notes
+//       stored on the internal release, as `promote --when-busy leave`. Only
+//       a release the release job named with its tag is promoted.
+//
+//   advance [--form-factor <prefix>]
 //       Daily, from play-rollout.yml. Moves an in-progress production rollout
-//       to the next ramp step, or to `completed` past the last. Does nothing
-//       while the release is in review or awaiting manual publishing, while
-//       other changes are in review, or when the rollout is halted: a halt in
-//       Play Console is the brake and is never resumed from here.
+//       (the form factor's, with --form-factor) to the next ramp step, or to
+//       `completed` past the last. Does nothing while the release is in
+//       review or awaiting manual publishing, while other changes are in
+//       review, or when the rollout is halted: a halt in Play Console is the
+//       brake and is never resumed from here.
 //
 // Every command takes `--package <name>` (default com.threkir.app).
 //
@@ -91,6 +105,13 @@ export const PUBLISHED = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
 const VERSION_CODE_PATTERN = /^[1-9][0-9]*$/;
 const PACKAGE_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 const FORM_FACTOR_PATTERN = /^[a-z][a-z_]*$/;
+/**
+ * A GitHub Release tag (`watch_wear@1.2.3`), which the release job writes as
+ * the name of the internal release it uploads. promote-pending promotes only
+ * a release named so: one that came through that job's production approval,
+ * never a build put on the internal track by hand.
+ */
+export const RELEASE_TAG_PATTERN = /^[a-z][a-z_]*@[0-9][0-9A-Za-z.+-]*$/;
 const EPSILON = 1e-9;
 
 // --- Release notes ------------------------------------------------------------
@@ -385,6 +406,27 @@ export function nextFraction(fraction) {
 	return next === undefined || next >= 1 - EPSILON ? null : next;
 }
 
+/**
+ * The production track a release goes to: the phone's, or a form factor's own
+ * (`wear:production`), which Play reviews and rolls out on its own.
+ *
+ * @param {string | undefined} formFactor
+ */
+export function productionTrack(formFactor) {
+	if (formFactor === undefined) return TRACK;
+	if (!FORM_FACTOR_PATTERN.test(formFactor)) throw new Error(`"${formFactor}" is not a form factor track prefix (wear, tv, automotive, ...).`);
+	return `${formFactor}:${TRACK}`;
+}
+
+/** @param {string} track @param {string} packageName @param {string[]} names */
+function requireTrack(track, packageName, names) {
+	if (!names.includes(track)) {
+		throw new Error(
+			`${packageName} has no ${track} track (Play lists ${names.join(', ') || 'no tracks'}). Add the form factor in Play Console → Test and release → Advanced settings → Form factors, then re-run this job.`,
+		);
+	}
+}
+
 /** @typedef {{ level: 'info' | 'notice', message: string }} Outcome */
 
 // --- Commands -------------------------------------------------------------------
@@ -403,29 +445,46 @@ export async function isUploaded({ api, packageName = PACKAGE_NAME, versionCode 
 }
 
 /**
- * @param {{ api: Api, packageName?: string, versionCode: string, notes: string, log?: (line: string) => void }} input
+ * @param {{ api: Api, packageName?: string, versionCode: string, notes: string, formFactor?: string,
+ *   whenBusy?: 'fail' | 'leave', log?: (line: string) => void }} input
  * @returns {Promise<Outcome>}
  */
-export async function promote({ api, packageName = PACKAGE_NAME, versionCode, notes, log = () => {} }) {
+export async function promote({ api, packageName = PACKAGE_NAME, versionCode, notes, formFactor, whenBusy = 'fail', log = () => {} }) {
 	if (!VERSION_CODE_PATTERN.test(versionCode)) throw new Error(`"${versionCode}" is not a version code.`);
+	if (whenBusy !== 'fail' && whenBusy !== 'leave') throw new Error(`--when-busy is "fail" or "leave", not "${whenBusy}".`);
+	const track = productionTrack(formFactor);
 	const text = extractPlayNotes(`## What's New\n${notes}`);
+	/**
+	 * Play is busy with something this command must not cancel. A phone release
+	 * fails so the operator sees it; a form factor's is left on its internal
+	 * track for promote-pending.
+	 *
+	 * @param {string} why @param {string} retry
+	 * @returns {Outcome}
+	 */
+	const busy = (why, retry) => {
+		if (whenBusy === 'fail') throw new Error(`${why} ${retry}`);
+		return { level: 'notice', message: `${why} Version code ${versionCode} stays on the internal track; play-rollout.yml sends it to ${track} once that clears.` };
+	};
 	const edit = await openEdit(api, packageName);
 	try {
-		const releases = await edit.releases();
+		if (formFactor !== undefined) requireTrack(track, packageName, await edit.trackNames());
+		const releases = await edit.releases(track);
 		const mine = releases.find((r) => holds(r, versionCode) && r.status !== 'draft');
 		if (mine?.status === 'halted') {
 			return {
 				level: 'notice',
-				message: `Version code ${versionCode} is on production and halted. A halt is only lifted in Play Console; nothing was changed.`,
+				message: `Version code ${versionCode} is on ${track} and halted. A halt is only lifted in Play Console; nothing was changed.`,
 			};
 		}
 		if (mine) {
-			return { level: 'info', message: `Version code ${versionCode} is already on production (${mine.status}, ${percent(mine)}); nothing to do.` };
+			return { level: 'info', message: `Version code ${versionCode} is already on ${track} (${mine.status}, ${percent(mine)}); nothing to do.` };
 		}
 		const rolling = releases.find((r) => r.status === 'inProgress');
 		if (rolling) {
-			throw new Error(
-				`Production is still rolling out version code ${(rolling.versionCodes ?? []).join(', ')} at ${percent(rolling)}. Complete or halt it in Play Console, then re-run this job.`,
+			return busy(
+				`${track === TRACK ? 'Production' : track} is still rolling out version code ${(rolling.versionCodes ?? []).join(', ')} at ${percent(rolling)}.`,
+				'Complete or halt it in Play Console, then re-run this job.',
 			);
 		}
 		if (!(await edit.bundleVersionCodes()).includes(versionCode)) {
@@ -436,22 +495,24 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 		const release = first
 			? { versionCodes: [versionCode], status: 'completed', releaseNotes: [{ language: NOTES_LANGUAGE, text }] }
 			: { versionCodes: [versionCode], status: 'inProgress', userFraction: RAMP[0], releaseNotes: [{ language: NOTES_LANGUAGE, text }] };
-		log(`Putting version code ${versionCode} on production as ${first ? 'a full release (the first, which Play cannot stage)' : `a staged rollout at ${percent(release)}`}.`);
-		await edit.putReleases([release]);
+		log(`Putting version code ${versionCode} on ${track} as ${first ? 'a full release (the first, which Play cannot stage)' : `a staged rollout at ${percent(release)}`}.`);
+		await edit.putReleases([release], track);
 		try {
 			await edit.commit();
 		} catch (err) {
 			if (isInReviewRefusal(err)) {
-				throw new Error(
-					'Google Play has other changes in review, and committing now would cancel that review. Wait for it to finish (or cancel it in Play Console → Publishing overview), then re-run this job.',
+				return busy(
+					'Google Play has other changes in review, and committing now would cancel that review.',
+					'Wait for it to finish (or cancel it in Play Console → Publishing overview), then re-run this job.',
 				);
 			}
 			throw err;
 		}
+		const where = track === TRACK ? "the app's first production release" : `the first release on ${track}`;
 		return first
 			? {
 					level: 'notice',
-					message: `Version code ${versionCode} is sent for review as the app's first production release. Play cannot stage a first release, so on approval it reaches every user in the chosen countries at once.`,
+					message: `Version code ${versionCode} is sent for review as ${where}. Play cannot stage a first release, so on approval it reaches every user in the chosen countries at once.`,
 				}
 			: {
 					level: 'info',
@@ -463,11 +524,62 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 }
 
 /**
- * @param {{ api: Api, packageName?: string, formFactor: string, versionCode: string, bundle: Uint8Array, log?: (line: string) => void }} input
+ * The newest build on a form factor's internal track, when its production
+ * track does not carry it or anything newer yet, promoted with the notes the
+ * upload stored on the internal release.
+ *
+ * @param {{ api: Api, packageName?: string, formFactor: string, log?: (line: string) => void }} input
  * @returns {Promise<Outcome>}
  */
-export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, formFactor, versionCode, bundle, log = () => {} }) {
+export async function promotePending({ api, packageName = PACKAGE_NAME, formFactor, log = () => {} }) {
+	const track = productionTrack(formFactor);
+	const edit = await openEdit(api, packageName);
+	/** @type {{ versionCode: string, notes: string, tag: string } | null} */
+	let pending = null;
+	try {
+		const names = await edit.trackNames();
+		requireTrack(track, packageName, names);
+		const internal = INTERNAL_TRACK_NAMES.map((name) => `${formFactor}:${name}`).find((name) => names.includes(name));
+		if (!internal) return { level: 'info', message: `${packageName} has no ${formFactor} internal testing track; nothing to promote.` };
+		const newest = (await edit.releases(internal))
+			.filter((r) => r.status === 'completed')
+			.flatMap((r) => (r.versionCodes ?? []).map((code) => ({ code: String(code), release: r })))
+			.sort((a, b) => Number(b.code) - Number(a.code))[0];
+		if (!newest) return { level: 'info', message: `Nothing is on ${internal}; nothing to promote.` };
+		const name = String(newest.release.name ?? '');
+		const onProduction = (await edit.releases(track)).filter((r) => r.status !== 'draft').flatMap((r) => (r.versionCodes ?? []).map(Number));
+		if (onProduction.some((code) => code >= Number(newest.code))) {
+			return { level: 'info', message: `${track} already carries version code ${newest.code} or newer; nothing to promote.` };
+		}
+		if (!RELEASE_TAG_PATTERN.test(name)) {
+			return {
+				level: 'notice',
+				message: `Version code ${newest.code} on ${internal} is not named with a release tag (it reads "${name}"), so it did not come through the release job's approval and is not promoted from here. Promote it in Play Console, or publish a release for it.`,
+			};
+		}
+		const note = (newest.release.releaseNotes ?? []).find((n) => n.language === NOTES_LANGUAGE)?.text;
+		if (!note) {
+			throw new Error(
+				`Version code ${newest.code} (${name}) on ${internal} carries no ${NOTES_LANGUAGE} release notes, so it cannot be promoted from here. Re-run its release job (it stores the What's New there), or promote it in Play Console.`,
+			);
+		}
+		pending = { versionCode: newest.code, notes: note, tag: name };
+	} finally {
+		await edit.discard();
+	}
+	log(`Version code ${pending.versionCode} (${pending.tag}) is on the ${formFactor} internal track and not yet on ${track}.`);
+	return promote({ api, packageName, versionCode: pending.versionCode, notes: pending.notes, formFactor, whenBusy: 'leave', log });
+}
+
+/**
+ * @param {{ api: Api, packageName?: string, formFactor: string, versionCode: string, bundle: Uint8Array, notes?: string,
+ *   releaseName?: string, log?: (line: string) => void }} input
+ * @returns {Promise<Outcome>}
+ */
+export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, formFactor, versionCode, bundle, notes, releaseName, log = () => {} }) {
+	if (releaseName !== undefined && !RELEASE_TAG_PATTERN.test(releaseName)) throw new Error(`"${releaseName}" is not a release tag (watch_wear@1.2.3).`);
 	if (!VERSION_CODE_PATTERN.test(versionCode)) throw new Error(`"${versionCode}" is not a version code.`);
+	const releaseNotes = notes === undefined ? undefined : [{ language: NOTES_LANGUAGE, text: extractPlayNotes(`## What's New\n${notes}`) }];
 	if (!FORM_FACTOR_PATTERN.test(formFactor)) throw new Error(`"${formFactor}" is not a form factor track prefix (wear, tv, automotive, ...).`);
 	const candidates = INTERNAL_TRACK_NAMES.map((name) => `${formFactor}:${name}`);
 	const edit = await openEdit(api, packageName);
@@ -480,7 +592,12 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 			);
 		}
 		const held = (await edit.bundleVersionCodes()).includes(versionCode);
-		if (held && (await edit.releases(track)).some((r) => holds(r, versionCode) && r.status === 'completed')) {
+		const carried = (await edit.releases(track)).find((r) => holds(r, versionCode) && r.status === 'completed');
+		const complete =
+			carried &&
+			(releaseNotes === undefined || carried.releaseNotes?.some((n) => n.language === NOTES_LANGUAGE)) &&
+			(releaseName === undefined || carried.name === releaseName);
+		if (held && complete) {
 			return { level: 'info', message: `Version code ${versionCode} is already on ${track}; nothing to do.` };
 		}
 		if (held) {
@@ -493,7 +610,10 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 			}
 		}
 		log(`Putting version code ${versionCode} on ${track}.`);
-		await edit.putReleases([{ versionCodes: [versionCode], status: 'completed' }], track);
+		await edit.putReleases(
+			[{ versionCodes: [versionCode], status: 'completed', ...(releaseName ? { name: releaseName } : {}), ...(releaseNotes ? { releaseNotes } : {}) }],
+			track,
+		);
 		try {
 			await edit.commit();
 		} catch (err) {
@@ -511,26 +631,30 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 }
 
 /**
- * @param {{ api: Api, packageName?: string, log?: (line: string) => void }} input
+ * @param {{ api: Api, packageName?: string, formFactor?: string, log?: (line: string) => void }} input
  * @returns {Promise<Outcome>}
  */
-export async function advance({ api, packageName = PACKAGE_NAME, log = () => {} }) {
+export async function advance({ api, packageName = PACKAGE_NAME, formFactor, log = () => {} }) {
+	const track = productionTrack(formFactor);
 	const edit = await openEdit(api, packageName);
 	try {
-		const releases = await edit.releases();
+		if (formFactor !== undefined && !(await edit.trackNames()).includes(track)) {
+			return { level: 'info', message: `${packageName} has no ${track} track; nothing to do.` };
+		}
+		const releases = await edit.releases(track);
 		const rolling = releases.find((r) => r.status === 'inProgress');
 		if (!rolling) {
 			const halted = releases.find((r) => r.status === 'halted');
 			if (halted) {
 				return {
 					level: 'notice',
-					message: `The production rollout of version code ${(halted.versionCodes ?? []).join(', ')} is halted. It stays halted until it is resumed in Play Console; nothing was changed.`,
+					message: `The ${track} rollout of version code ${(halted.versionCodes ?? []).join(', ')} is halted. It stays halted until it is resumed in Play Console; nothing was changed.`,
 				};
 			}
-			return { level: 'info', message: 'Nothing is rolling out on production; nothing to do.' };
+			return { level: 'info', message: `Nothing is rolling out on ${track}; nothing to do.` };
 		}
 		const codes = (rolling.versionCodes ?? []).map(String);
-		const summaries = await api.get(`/applications/${packageName}/tracks/${TRACK}/releases`);
+		const summaries = await api.get(`/applications/${packageName}/tracks/${track}/releases`);
 		const summary = (Array.isArray(summaries?.releases) ? summaries.releases : []).find((/** @type {{ activeArtifacts?: Array<{ versionCode?: unknown }> }} */ s) =>
 			(s.activeArtifacts ?? []).some((a) => codes.includes(String(a.versionCode))),
 		);
@@ -554,7 +678,7 @@ export async function advance({ api, packageName = PACKAGE_NAME, log = () => {} 
 		// completed rollout replaces the release it was superseding.
 		const others = releases.filter((r) => r !== rolling && !(next === null && r.status === 'completed'));
 		log(`Moving version code ${codes.join(', ')} from ${percent(rolling)} to ${next === null ? '100% (completed)' : percent(moved)}.`);
-		await edit.putReleases([...others, moved]);
+		await edit.putReleases([...others, moved], track);
 		try {
 			await edit.commit();
 		} catch (err) {
@@ -609,6 +733,13 @@ function packageOf(flags) {
 	return name;
 }
 
+/** @param {Record<string, string>} flags @returns {'fail' | 'leave'} */
+function whenBusyOf(flags) {
+	const value = flags['when-busy'] ?? 'fail';
+	if (value !== 'fail' && value !== 'leave') throw new Error(`--when-busy is "fail" or "leave", not "${value}".`);
+	return value;
+}
+
 /** @param {Record<string, string>} flags */
 function versionCodeOf(flags) {
 	const code = (flags['version-code'] ?? '').trim();
@@ -617,7 +748,7 @@ function versionCodeOf(flags) {
 }
 
 const USAGE =
-	'Usage: node scripts/play_release.mjs notes <body> <out> | uploaded --version-code N | promote --version-code N --notes <file> | upload --form-factor <prefix> --version-code N --bundle <file> | advance  [--package <name>]';
+	'Usage: node scripts/play_release.mjs notes <body> <out> | uploaded --version-code N | promote --version-code N --notes <file> [--form-factor <prefix>] [--when-busy fail|leave] | upload --form-factor <prefix> --version-code N --bundle <file> [--notes <file>] [--release-name <tag>] | promote-pending --form-factor <prefix> | advance [--form-factor <prefix>]  [--package <name>]';
 
 /** @param {string[]} argv @param {Record<string, string | undefined>} env */
 export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type {string} */ line) => console.log(line) } = {}) {
@@ -642,7 +773,16 @@ export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type 
 	}
 	if (command === 'promote') {
 		if (!flags.notes) throw new Error(USAGE);
-		report(await promote({ api: apiFor(env), packageName: packageOf(flags), versionCode: versionCodeOf(flags), notes: readFileSync(flags.notes, 'utf8'), log: print }));
+		const formFactor = flags['form-factor'];
+		if (formFactor !== undefined) productionTrack(formFactor);
+		const options = { packageName: packageOf(flags), versionCode: versionCodeOf(flags), formFactor, whenBusy: whenBusyOf(flags) };
+		report(await promote({ api: apiFor(env), ...options, notes: readFileSync(flags.notes, 'utf8'), log: print }));
+		return;
+	}
+	if (command === 'promote-pending') {
+		if (!flags['form-factor']) throw new Error(USAGE);
+		productionTrack(flags['form-factor']);
+		report(await promotePending({ api: apiFor(env), packageName: packageOf(flags), formFactor: flags['form-factor'], log: print }));
 		return;
 	}
 	if (command === 'upload') {
@@ -650,11 +790,15 @@ export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type 
 		const packageName = packageOf(flags);
 		const versionCode = versionCodeOf(flags);
 		const bundle = readFileSync(flags.bundle);
-		report(await uploadToFormFactor({ api: apiFor(env), packageName, formFactor: flags['form-factor'], versionCode, bundle, log: print }));
+		const notes = flags.notes === undefined ? undefined : readFileSync(flags.notes, 'utf8');
+		const releaseName = flags['release-name'];
+		report(await uploadToFormFactor({ api: apiFor(env), packageName, formFactor: flags['form-factor'], versionCode, bundle, notes, releaseName, log: print }));
 		return;
 	}
 	if (command === 'advance') {
-		report(await advance({ api: apiFor(env), packageName: packageOf(flags), log: print }));
+		const formFactor = flags['form-factor'];
+		if (formFactor !== undefined) productionTrack(formFactor);
+		report(await advance({ api: apiFor(env), packageName: packageOf(flags), formFactor, log: print }));
 		return;
 	}
 	throw new Error(USAGE);
