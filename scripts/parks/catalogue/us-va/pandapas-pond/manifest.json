@@ -701,11 +701,6 @@
             "at_m": 20004
           },
           {
-            "kind": "turnaround",
-            "landmark": "Lady Slipper",
-            "at_m": 21076
-          },
-          {
             "kind": "finish",
             "at_m": 21098
           }
@@ -1154,11 +1149,6 @@
             "at_m": 39382,
             "order": 14,
             "of": 14
-          },
-          {
-            "kind": "turnaround",
-            "landmark": "Lady Slipper",
-            "at_m": 42152
           },
           {
             "kind": "finish",

@@ -154,14 +154,6 @@
             "at_m": 1694
           },
           {
-            "kind": "turnaround",
-            "at_m": 1726
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 1814
-          },
-          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
@@ -397,14 +389,6 @@
             "turn": "left",
             "way": "path",
             "at_m": 1892
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 1923
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 2011
           },
           {
             "kind": "junction",

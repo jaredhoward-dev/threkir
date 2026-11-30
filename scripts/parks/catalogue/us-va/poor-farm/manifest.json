@@ -124,10 +124,6 @@
             "at_m": 734
           },
           {
-            "kind": "turnaround",
-            "at_m": 782
-          },
-          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
@@ -337,10 +333,6 @@
             "turn": "right",
             "way": "path",
             "at_m": 808
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 856
           },
           {
             "kind": "junction",
