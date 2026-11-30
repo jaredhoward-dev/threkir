@@ -6059,6 +6059,7 @@
   "parksStatusClosed": "Gesperrt",
   "parksStatusSeasonal": "Saisonal",
   "parksClosedBanner": "Diese Strecke ist gesperrt. Zeiten und Bestenlisten bleiben erhalten, aber bitte lauf sie erst wieder, wenn sie geöffnet ist.",
+  "parksSeasonReopens": "Saisonal geschlossen. Wieder geöffnet ab {date}.",
   "parksStatusChecked": "Status geprüft am {date}",
   "parksDifficultyEasy": "Leicht",
   "parksDifficultyModerate": "Mittel",

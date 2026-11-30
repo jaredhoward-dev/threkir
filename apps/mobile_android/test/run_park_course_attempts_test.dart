@@ -112,6 +112,7 @@ class _FakeApi extends ApiClient {
           status: 'open',
           geometrySource: 'osm',
           checkpoints: const [],
+          seasonalClosures: const [],
           createdAt: created,
         ),
         segment: GlobalSegmentRow(

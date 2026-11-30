@@ -22770,6 +22770,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este percurso está fechado. Os tempos e as classificações mantêm-se, mas não o corra até reabrir.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Encerramento sazonal. Reabre a $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Estado verificado em $date';
   }
@@ -47642,6 +47647,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get parksClosedBanner =>
       'Este percurso está fechado. Os tempos e as classificações continuam, mas não corra nele até reabrir.';
+
+  @override
+  String parksSeasonReopens(String date) {
+    return 'Fechamento sazonal. Reabre em $date.';
+  }
 
   @override
   String parksStatusChecked(String date) {

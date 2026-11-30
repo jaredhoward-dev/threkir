@@ -61,6 +61,7 @@ import { SHARED_USES } from './lib/catalogue_payload.mjs';
 import { GATE_CHECKS, GATE_VERSION, gateCourse, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
+import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
 
 const METERS_PER_MILE = 1609.344;
@@ -341,6 +342,11 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	}
 
 	const parkFailures = gateParkJoins(joins);
+	const closures = seasonalClosuresByCourse(spec.trail_review, [...courses, ...raceCourses].map((c) => c.slug));
+	for (const entry of [...courses, ...raceCourses]) {
+		const own = closures.get(entry.slug) ?? [];
+		if (own.length > 0) entry.seasonal_closures = own;
+	}
 	const manifest = {
 		park: spec.park,
 		release: releaseFromGate(parkFailures, gated),

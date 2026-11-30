@@ -6059,6 +6059,7 @@
   "parksStatusClosed": "閉鎖中",
   "parksStatusSeasonal": "季節限定",
   "parksClosedBanner": "このコースは閉鎖中です。タイムとランキングは残りますが、再開するまで走らないでください。",
+  "parksSeasonReopens": "季節閉鎖中。{date}に再開します。",
   "parksStatusChecked": "状況確認日: {date}",
   "parksDifficultyEasy": "初級",
   "parksDifficultyModerate": "中級",

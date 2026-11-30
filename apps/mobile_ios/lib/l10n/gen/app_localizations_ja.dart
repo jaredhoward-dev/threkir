@@ -21188,6 +21188,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'このコースは閉鎖中です。タイムとランキングは残りますが、再開するまで走らないでください。';
 
   @override
+  String parksSeasonReopens(String date) {
+    return '季節閉鎖中。$dateに再開します。';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return '状況確認日: $date';
   }

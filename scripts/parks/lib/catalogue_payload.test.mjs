@@ -153,6 +153,7 @@ test('a valid manifest maps every field the load writes', () => {
 		route_guide: null,
 		route_guide_checked_at: null,
 		shared_use: null,
+		seasonal_closures: [],
 	});
 	assert.equal(payload.attribution, '© OpenStreetMap contributors (ODbL)');
 });
@@ -561,4 +562,18 @@ test('a course may name when an organised group shares its paths, from the vocab
 		'saturday_morning_group',
 	);
 	assert.throws(() => cataloguePayload(manifest({ courses: [{ ...course, shared_use: 'Saturday 8am group' }] }), squareOnly), /shared_use Saturday 8am group is not one of/);
+});
+
+test('a course carries its seasonal closures to the load, checked again (decisions § 2659)', () => {
+	const course = manifest().courses[0];
+	const season = { closed_from: '11-01', reopens_on: '05-15' };
+	assert.deepEqual(
+		cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: [season, { reopens_on: '2027-03-31' }] }] }), squareOnly).courses[0]
+			.seasonal_closures,
+		[season, { closed_from: null, reopens_on: '2027-03-31' }],
+	);
+	assert.throws(
+		() => cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: [{ closed_from: '2026-11-01', reopens_on: '05-15' }] }] }), squareOnly),
+		/seasonal_closures\[0\]: a yearly season/,
+	);
 });

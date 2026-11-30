@@ -1403,6 +1403,21 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       ),
                   ],
                 ),
+                if (course.status == 'seasonal' &&
+                    course.seasonReopensOn != null) ...[
+                  const SizedBox(height: 8),
+                  // A park-local calendar day: rebuilt from its parts so no
+                  // zone shift moves it.
+                  Text(
+                    l10n.parksSeasonReopens(formatDateMed(
+                        DateTime(
+                            course.seasonReopensOn!.year,
+                            course.seasonReopensOn!.month,
+                            course.seasonReopensOn!.day),
+                        localeToTag(Localizations.localeOf(context)))),
+                    key: const Key('park-course-season-reopens'),
+                  ),
+                ],
                 if (course.status != 'open' &&
                     course.statusNote != null &&
                     course.statusNote!.trim().isNotEmpty) ...[

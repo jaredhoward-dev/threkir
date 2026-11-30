@@ -86,6 +86,7 @@ ParkCourseListing _course({
   Object? routeGuide,
   DateTime? routeGuideCheckedAt,
   String? sharedUse,
+  DateTime? seasonReopensOn,
   String surface = 'trail',
   ({double lat, double lng, double bearing, double halfWidth})? startGate,
   ({double lat, double lng, double bearing, double halfWidth})? endGate,
@@ -100,6 +101,8 @@ ParkCourseListing _course({
     status: status,
     geometrySource: 'osm',
     checkpoints: checkpoints,
+    seasonalClosures: const [],
+    seasonReopensOn: seasonReopensOn,
     laps: laps,
     attribution: attribution,
     routeGuide: routeGuide,
@@ -2622,6 +2625,45 @@ void main() {
       expect(find.byKey(const Key('park-course-run')), findsNothing);
       expect(find.byKey(const Key('park-course-guide')), findsNothing);
       expect(find.byKey(const Key('park-course-safety')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a seasonal course shows the day it reopens; an open one '
+        'shows none', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(
+              status: 'seasonal',
+              seasonReopensOn: DateTime.utc(2027, 5, 15),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('park-course-season-reopens')))
+            .data,
+        'Seasonal closure. Reopens May 15, 2027.',
+      );
+      expect(find.byKey(const Key('park-course-closed')), findsNothing);
+      await _unmount(tester);
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(seasonReopensOn: DateTime.utc(2027, 5, 15)),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-season-reopens')), findsNothing);
       await _unmount(tester);
     });
 

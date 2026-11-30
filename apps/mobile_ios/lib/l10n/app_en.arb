@@ -29089,6 +29089,15 @@
   "@parksClosedBanner": {
     "description": "Park courses (#1313): web key parks.closedBanner."
   },
+  "parksSeasonReopens": "Seasonal closure. Reopens {date}.",
+  "@parksSeasonReopens": {
+    "description": "Park courses (decisions § 2659): a seasonal course's line with its park-local reopening day. Web key parks.seasonReopens.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "parksStatusChecked": "Status checked {date}",
   "@parksStatusChecked": {
     "description": "Park courses (#1313): web key parks.statusChecked.",

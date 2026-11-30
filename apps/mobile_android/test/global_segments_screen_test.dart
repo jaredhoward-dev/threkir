@@ -120,6 +120,7 @@ class _CatalogueApi extends ApiClient {
           status: 'open',
           geometrySource: 'osm',
           checkpoints: const [],
+          seasonalClosures: const [],
           attribution: credit,
           createdAt: created,
         ),

@@ -102,6 +102,7 @@ ParkCourseListing _course(
         status: 'open',
         geometrySource: 'osm',
         checkpoints: const [],
+        seasonalClosures: const [],
         laps: laps,
         createdAt: _created,
       ),

@@ -90,6 +90,7 @@ ParkCourseListing _parkCourse({
         'course_shape': 'loop',
         'status': 'open',
         'geometry_source': 'osm',
+        'seasonal_closures': const <dynamic>[],
         'checkpoints': checkpoints,
         'created_at': '2026-11-20T00:00:00Z',
         'laps': 1,

@@ -5243,6 +5243,8 @@ class ParkCourseRow {
   static const String colRouteGuide = 'route_guide';
   static const String colRouteGuideCheckedAt = 'route_guide_checked_at';
   static const String colSharedUse = 'shared_use';
+  static const String colSeasonalClosures = 'seasonal_closures';
+  static const String colSeasonReopensOn = 'season_reopens_on';
 
   final String id;
   final String parkId;
@@ -5264,6 +5266,8 @@ class ParkCourseRow {
   final dynamic routeGuide;
   final DateTime? routeGuideCheckedAt;
   final String? sharedUse;
+  final List<dynamic> seasonalClosures;
+  final DateTime? seasonReopensOn;
 
   const ParkCourseRow({
     required this.id,
@@ -5286,6 +5290,8 @@ class ParkCourseRow {
     this.routeGuide,
     this.routeGuideCheckedAt,
     this.sharedUse,
+    required this.seasonalClosures,
+    this.seasonReopensOn,
   });
 
   factory ParkCourseRow.fromJson(Map<String, dynamic> json) => ParkCourseRow(
@@ -5309,6 +5315,8 @@ class ParkCourseRow {
     routeGuide: json['route_guide'],
     routeGuideCheckedAt: parseIsoStrictValue(json['route_guide_checked_at']),
     sharedUse: json['shared_use'] as String?,
+    seasonalClosures: (json['seasonal_closures'] as List<dynamic>).cast<dynamic>(),
+    seasonReopensOn: parseIsoStrictValue(json['season_reopens_on']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5332,6 +5340,8 @@ class ParkCourseRow {
     colRouteGuide: routeGuide,
     colRouteGuideCheckedAt: routeGuideCheckedAt?.toIso8601String(),
     colSharedUse: sharedUse,
+    colSeasonalClosures: seasonalClosures,
+    colSeasonReopensOn: seasonReopensOn?.toIso8601String(),
   };
 
   ParkCourseRow copyWith({
@@ -5355,6 +5365,8 @@ class ParkCourseRow {
     dynamic routeGuide,
     DateTime? routeGuideCheckedAt,
     String? sharedUse,
+    List<dynamic>? seasonalClosures,
+    DateTime? seasonReopensOn,
   }) => ParkCourseRow(
     id: id ?? this.id,
     parkId: parkId ?? this.parkId,
@@ -5376,6 +5388,8 @@ class ParkCourseRow {
     routeGuide: routeGuide ?? this.routeGuide,
     routeGuideCheckedAt: routeGuideCheckedAt ?? this.routeGuideCheckedAt,
     sharedUse: sharedUse ?? this.sharedUse,
+    seasonalClosures: seasonalClosures ?? this.seasonalClosures,
+    seasonReopensOn: seasonReopensOn ?? this.seasonReopensOn,
   );
 }
 

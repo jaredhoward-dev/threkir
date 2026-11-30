@@ -80,6 +80,10 @@ export const EXCLUDED_JOBS = [
 		reason: 'Closes a park course whose recent runs fail the same way and files a report for review; deletes nothing.',
 	},
 	{
+		name: 'sync-park-course-seasons',
+		reason: 'Sets a park course seasonal or open from its dated seasonal closures; deletes nothing.',
+	},
+	{
 		name: 'segment-effort-outlier-sweep',
 		reason: 'Runs the automatic outlier check on queued park course times and files reports for review; deletes only its own processed queue rows.',
 	},

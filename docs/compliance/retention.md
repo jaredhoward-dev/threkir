@@ -104,7 +104,7 @@ reports purge. The reports purge and the route-photo orphan sweep each read a
 `private.feature_flags` gate; the reports one is on (`20271022000001`), and the
 route-photo sweep does nothing until its gate is. The park course month-close
 job also raises notices, and both its sweep and its notices wait on its
-`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty live schedules are not retention
+`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-one live schedules are not retention
 jobs and are excluded: `enqueue-token-refresh`, `build-direct-messages-body-trgm`
 (which builds the message-search index online and is a no-op once it exists), `enqueue-event-reminders`,
 `enqueue-workout-reminders`, `race-sessions-tick` (which creates, fires and
@@ -126,7 +126,9 @@ review from NPS alerts and stamps an alert NPS no longer lists — it inserts
 and updates flags, and deletes nothing), `close-park-courses-failing-runs`
 (which closes a park course whose recent runs fail the same way and files a
 report for an admin — it updates the course and inserts a log row, a report
-and notices, and deletes nothing) and `segment-effort-outlier-sweep` (which
+and notices, and deletes nothing), `sync-park-course-seasons` (which sets a
+park course seasonal or open from its dated seasonal closures — it updates
+the course, and deletes nothing) and `segment-effort-outlier-sweep` (which
 runs the automatic outlier check on queued park course times and files a
 report for an admin — it deletes only the queue rows it has processed, never
 a time or a report). (`refresh-mv-weekly-mileage` is gone
