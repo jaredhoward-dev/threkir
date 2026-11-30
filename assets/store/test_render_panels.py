@@ -158,7 +158,8 @@ class CaptionTest(unittest.TestCase):
         for locale_file in (HERE / "captions").glob("*.json"):
             captions = json.loads(locale_file.read_text())
             for target, _, panels in rp.panel_sets(config, list(config["targets"])):
-                _, _, problems = rp.prepare(config, captions, Numbers(numbers_raw()), target, panels)
+                _, _, problems = rp.prepare(config, captions, Numbers(numbers_raw()), target, panels,
+                                            locale_file.stem)
                 if locale_file.stem in deferred:
                     # Linted like any locale; only the font may stop it. When
                     # the font can draw it, drop it from deferred_locales.
@@ -172,12 +173,13 @@ class CaptionTest(unittest.TestCase):
         locales = [p.stem for p in (HERE / "captions").glob("*.json")
                    if p.stem not in config.get("deferred_locales", {})]
         self.assertIn("de", locales)
+        self.assertIn("ja", locales)
         with CaptureDir() as d:
             captures, n = rp.load_capture_dir(d)
             for locale in locales:
                 captions = json.loads((HERE / "captions" / f"{locale}.json").read_text())
                 for tgt, name, panels in rp.panel_sets(config, list(config["targets"])):
-                    resolved, values, problems = rp.prepare(config, captions, n, tgt, panels)
+                    resolved, values, problems = rp.prepare(config, captions, n, tgt, panels, locale)
                     self.assertEqual(problems, [], locale)
                     for panel in panels:
                         with self.subTest(locale=locale, target=name, panel=panel["id"]):
@@ -186,11 +188,59 @@ class CaptionTest(unittest.TestCase):
     def test_a_character_the_font_cannot_draw_fails(self):
         config = rp.load_config()
         panel = {"id": "x", "numbers": [], "claims": []}
-        _, _, problems = rp.prepare({"claims": []}, {"x": {"headline": ["遅くなかった。"]}},
-                                    Numbers(numbers_raw()), "play-phone", [panel])
-        self.assertTrue(any("no glyph" in p for p in problems), problems)
-        self.assertIn("ja", config["deferred_locales"])
-        self.assertNotIn("ja", rp.default_locales(config))
+        local = {"claims": [], "locale_fonts": config["locale_fonts"]}
+
+        def problems(line, locale):
+            return rp.prepare(local, {"x": {"headline": [line]}}, Numbers(numbers_raw()), "play-phone",
+                              [panel], locale)[2]
+        # Hangul is in no face the panels carry.
+        self.assertTrue(any("no glyph" in p for p in problems("달리기", "ja")))
+        # Japanese draws only where the locale names the fallback face.
+        self.assertEqual(problems("遅くなかった。", "ja"), [])
+        self.assertTrue(any("Manrope has no glyph" in p for p in problems("遅くなかった。", "de")))
+        self.assertTrue(any("no glyph" in p for p in problems("遅くなかった。", None)))
+        # A kanji outside the subset fails with the face named, so the fix
+        # (rerun gen-noto-jp-panels.py) is findable.
+        self.assertTrue(any("Manrope or Noto Sans JP Panels has no glyph for '鬱'" in p
+                            for p in problems("鬱", "ja")))
+        self.assertNotIn("ja", config.get("deferred_locales", {}))
+        self.assertIn("ja", rp.default_locales(config))
+
+
+class LocaleFontTest(unittest.TestCase):
+    def test_every_locale_font_has_metrics_at_every_caption_weight(self):
+        import font_metrics
+        for locale, family in rp.load_config()["locale_fonts"].items():
+            self.assertTrue((HERE / "captions" / f"{locale}.json").is_file(), locale)
+            directory, stem, weights = font_metrics.FALLBACKS[family]
+            self.assertEqual(set(weights), {500, 700, 800}, family)
+            for name in weights.values():
+                self.assertTrue((directory / f"{stem}-{name}.otf").is_file(), name)
+            self.assertTrue((directory / "OFL.txt").is_file())
+
+    def test_japanese_is_measured_in_the_fallback_not_as_notdef(self):
+        import font_metrics
+        fb = "Noto Sans JP Panels"
+        # Kana and kanji are full-width (1 em) in Noto Sans CJK; Latin and
+        # digits in a mixed line keep Manrope's advances.
+        self.assertAlmostEqual(font_metrics.text_width("走る。", 100, 800, fallback=fb), 300, delta=1)
+        self.assertEqual(font_metrics.text_width("1:52", 100, 800, fallback=fb),
+                         font_metrics.text_width("1:52", 100, 800))
+        self.assertEqual(font_metrics.missing_glyphs("走る。1:52", 800, fb), [])
+        self.assertEqual(font_metrics.missing_glyphs("走", 800), ["走"])
+
+    def test_ja_headline_names_the_fallback_family(self):
+        config = rp.load_config()
+        captions = json.loads((HERE / "captions" / "ja.json").read_text())
+        opener = next(p for p in config["panels"] if p["id"] == "opener")
+        with CaptureDir() as d:
+            _, n = rp.load_capture_dir(d)
+            resolved, _, problems = rp.prepare(config, captions, n, "play-phone", [opener], "ja")
+        self.assertEqual(problems, [])
+        svg, report = rp.compose(opener, "play-phone", config["targets"]["play-phone"], resolved["opener"],
+                                 {}, n, {})
+        self.assertIn("font-family=\"Manrope, 'Noto Sans JP Panels'\"", svg)
+        self.assertGreaterEqual(report["headline_px"] / 1080, rp.HEAD_MIN_W)
 
 
 class LayoutTest(unittest.TestCase):

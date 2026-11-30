@@ -5,9 +5,7 @@
     "appstore-6.3": { "width": 1206, "height": 2622, "platform": "ios", "fallback_from": "play-phone" }
   },
   "claims": ["free_tier"],
-  "deferred_locales": {
-    "ja": "Manrope has no Japanese glyphs; the panels need a CJK face beside it before ja renders (decisions § 2645)"
-  },
+  "locale_fonts": { "ja": "Noto Sans JP Panels" },
   "panels": [
     { "id": "opener", "kind": "opener", "ground": "ramp", "numbers": [] },
     {
