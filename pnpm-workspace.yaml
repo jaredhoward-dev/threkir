@@ -2,9 +2,6 @@ packages:
   - apps/web
   - apps/backend
 
-allowBuilds:
-  esbuild: set this to true or false
-
 # Supply-chain pins: each nudges a transitive dependency off a version with a
 # live advisory. The reason for each, and when to drop it, is in root
 # package.json `_overrides_rationale`. Declared here rather than under
