@@ -7219,6 +7219,7 @@ export const en = {
 	"admin.signalQuality.summaryHeading": "Spread per measured value",
 	"admin.signalQuality.summaryHint": "Of the runs checked, how many had the value; of those, how many carry its flag, with the share of the runs that had the value (a flag read from two values, like weak GNSS from the satellite count or C/N0, can come from the other one); and the 10th, 50th, 90th and 99th percentiles.",
 	"admin.signalQuality.beyondNote": "A percentile in red is on the flagging side of its threshold. The thresholds are constants in the segment-match function; change them there.",
+	"admin.signalQuality.thresholdsUnknown": "The thresholds of detector version {version} are not in this page yet, so no threshold is shown and no percentile is marked. Copy the version's row from segment-match into the page.",
 	"admin.signalQuality.colMetric": "Measured value",
 	"admin.signalQuality.colThreshold": "Threshold",
 	"admin.signalQuality.colMeasured": "Measured",

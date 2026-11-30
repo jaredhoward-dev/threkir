@@ -455,7 +455,8 @@ says about its own signal (`segment-match/signal_quality.ts`, pure functions
 of the track and `runs.metadata`) and stores it through the service-role-only
 `record_run_signal_quality` in `private.run_signal_quality`, one row per run,
 replaced each pass, refused as `stale` when the bytes changed under the pass,
-gone with the run (migration `20280111110000`). The findings:
+gone with the run (migration `20280111110000`). The findings, with detector
+version 1's thresholds:
 
 | Finding | Reads | Flag (untuned threshold) |
 |---|---|---|
@@ -471,8 +472,7 @@ nothing: a flag they could neither act on nor contest, from thresholds with no
 primary source, would only alarm honest runners (canopy, whole-second
 receivers, a steady treadmill-like pace). A failed write is logged and never
 fails the pass. The plan is the issue's: log first, tune the constants on
-real tracks (bumping `SIGNAL_QUALITY_VERSION` with each change, so rows from
-different rules stay apart), then decide which flag may put an effort
+real tracks, then decide which flag may put an effort
 `under_review`, never straight to `excluded`. Whole-second timestamps alone
 are normal for a receiver, which is why `fabricated_shape` needs the even pace
 too. The run-level cadence check reads a run with long stops as slow and skips
@@ -485,10 +485,23 @@ runs had it, how many carry its flag, and its 10th/50th/90th/99th
 percentiles, a percentile past its threshold marked; below it, the flagged
 runs newest first, filterable by flag, each with the values past their
 threshold, the stored findings and a link to each of the run's course times
-in the effort panel. Versions are never pooled. The page's thresholds are a
-copy pinned to `signal_quality.ts` by a web unit test, so tuning is still one
-edit there (and a `SIGNAL_QUALITY_VERSION` bump). The page shows no runner
+in the effort panel. Versions are never pooled. The page shows no runner
 name; it changes nothing.
+
+**The thresholds travel with the detector version** (decisions § 2653). They
+live in `segment-match/signal_quality_thresholds.ts`, one row per
+`SIGNAL_QUALITY_VERSION`; the detector reads the current row, and
+`signalFlags` takes any row, so a replay can run an older version's cuts. To
+tune, add a row under the next version with the changed values and bump
+`SIGNAL_QUALITY_VERSION`; never edit a shipped row (a Deno test pins version
+1, and another requires a row for every version up to the current one). The
+page keeps its own copy per version (`THRESHOLDS_BY_VERSION`), and its unit
+test imports the detector's table and fails unless the page has exactly the
+detector's versions with the same values, so a bump lands with the page's row
+in the same change. The page reads the row of the version it shows; for a
+version it has no row for (a backend deployed ahead of the web), it shows no
+threshold, marks no percentile and says the version's thresholds are not in
+the page yet, rather than comparing against another version's cuts.
 
 ## Seasons and boards
 

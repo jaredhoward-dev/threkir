@@ -23,6 +23,7 @@
 		isSignalFlag,
 		isSignalMetric,
 		metricValues,
+		thresholdsFor,
 		type SignalFlag,
 		type SignalMetric,
 	} from './signal_quality.ts';
@@ -40,6 +41,7 @@
 	let hasMore = $state(false);
 
 	const version = $derived(summary[0]?.detector_version ?? null);
+	const thresholds = $derived(thresholdsFor(version));
 	const totalRuns = $derived(summary[0]?.runs ?? 0);
 	const metricRows = $derived(summary.filter((r): r is SignalQualityMetricRow & { metric: SignalMetric } => isSignalMetric(r.metric)));
 
@@ -53,6 +55,10 @@
 
 	function value(metric: SignalMetric, v: number | null): string {
 		return formatMetricValue(metric, v, currentLocale()) ?? t('admin.signalQuality.noValue');
+	}
+
+	function threshold(metric: SignalMetric): string {
+		return formatThreshold(thresholds, metric, currentLocale()) ?? t('admin.signalQuality.noValue');
 	}
 
 	function share(flagged: number, measured: number): string {
@@ -78,7 +84,7 @@
 	function flaggedMetrics(run: SignalQualityFlaggedRun): { metric: SignalMetric; value: number | null }[] {
 		const values = metricValues(run.findings);
 		return (Object.keys(values) as SignalMetric[])
-			.filter((metric) => beyondThreshold(metric, values[metric]))
+			.filter((metric) => beyondThreshold(thresholds, metric, values[metric]))
 			.map((metric) => ({ metric, value: values[metric] }));
 	}
 
@@ -156,6 +162,11 @@
 			<section class="card-elevated" aria-labelledby="signal-quality-summary-heading">
 				<h2 id="signal-quality-summary-heading">{t('admin.signalQuality.summaryHeading')}</h2>
 				<p class="muted hint">{t('admin.signalQuality.summaryHint')}</p>
+				{#if thresholds === null}
+					<p class="hint unknown" role="status" data-testid="signal-quality-thresholds-unknown">
+						{t('admin.signalQuality.thresholdsUnknown', { version })}
+					</p>
+				{/if}
 				<div class="table-scroll">
 					<table data-testid="signal-quality-summary">
 						<thead>
@@ -177,11 +188,11 @@
 										{metricLabel(r.metric)}
 										<span class="muted flag-name">{flagLabel(r.flag)}</span>
 									</th>
-									<td class="num">{formatThreshold(r.metric, currentLocale())}</td>
+									<td class="num">{threshold(r.metric)}</td>
 									<td class="num">{r.measured} / {r.runs}</td>
 									<td class="num">{r.flagged} ({share(r.flagged, r.measured)})</td>
 									{#each [r.p10, r.p50, r.p90, r.p99] as p, i (i)}
-										<td class="num" class:beyond={beyondThreshold(r.metric, p)}>{value(r.metric, p)}</td>
+										<td class="num" class:beyond={beyondThreshold(thresholds, r.metric, p)}>{value(r.metric, p)}</td>
 									{/each}
 								</tr>
 							{/each}
@@ -239,7 +250,7 @@
 									{#each flaggedMetrics(run) as fm (fm.metric)}
 										<li>
 											{metricLabel(fm.metric)}: <strong>{value(fm.metric, fm.value)}</strong>
-											<span class="muted">({formatThreshold(fm.metric, currentLocale())})</span>
+											<span class="muted">({threshold(fm.metric)})</span>
 										</li>
 									{/each}
 								</ul>
@@ -301,6 +312,10 @@
 	}
 	.note {
 		margin: 0;
+	}
+	.unknown {
+		color: var(--color-warning-text);
+		font-weight: 600;
 	}
 	.not-authorized {
 		padding: var(--space-xl);

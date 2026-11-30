@@ -7197,6 +7197,7 @@ export const messages = {
 	"admin.signalQuality.summaryHeading": "測定値ごとの分布",
 	"admin.signalQuality.summaryHint": "チェックしたランのうち値があった件数、そのうちフラグが付いた件数と、値があったランに対する割合（GNSS 弱のように衛星数と C/N0 の 2 つの値から読むフラグは、もう一方の値で付いた場合もあります）、10・50・90・99 パーセンタイル。",
 	"admin.signalQuality.beyondNote": "赤いパーセンタイルはしきい値のフラグ側にあります。しきい値は segment-match 関数の定数です。変更はそちらで行います。",
+	"admin.signalQuality.thresholdsUnknown": "検出器バージョン {version} のしきい値はまだこのページにないため、しきい値は表示されず、パーセンタイルも強調されません。segment-match からそのバージョンの行をページにコピーしてください。",
 	"admin.signalQuality.colMetric": "測定値",
 	"admin.signalQuality.colThreshold": "しきい値",
 	"admin.signalQuality.colMeasured": "測定数",

@@ -7202,6 +7202,7 @@ export const messages = {
 	"admin.signalQuality.summaryHeading": "Verteilung je Messwert",
 	"admin.signalQuality.summaryHint": "Von den geprüften Läufen: wie viele den Wert hatten; davon, wie viele seine Markierung tragen, mit dem Anteil an den Läufen mit Wert (eine Markierung aus zwei Werten, etwa schwaches GNSS aus Satellitenzahl oder C/N0, kann vom anderen stammen); und das 10., 50., 90. und 99. Perzentil.",
 	"admin.signalQuality.beyondNote": "Ein rotes Perzentil liegt auf der markierenden Seite seines Schwellenwerts. Die Schwellenwerte sind Konstanten in der Funktion segment-match; ändere sie dort.",
+	"admin.signalQuality.thresholdsUnknown": "Die Schwellenwerte der Detektorversion {version} kennt diese Seite noch nicht, daher wird kein Schwellenwert gezeigt und kein Perzentil markiert. Übernimm die Zeile der Version aus segment-match in die Seite.",
 	"admin.signalQuality.colMetric": "Messwert",
 	"admin.signalQuality.colThreshold": "Schwellenwert",
 	"admin.signalQuality.colMeasured": "Gemessen",

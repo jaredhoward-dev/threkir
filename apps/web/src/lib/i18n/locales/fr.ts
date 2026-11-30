@@ -7202,6 +7202,7 @@ export const messages = {
 	"admin.signalQuality.summaryHeading": "Répartition par valeur mesurée",
 	"admin.signalQuality.summaryHint": "Parmi les courses contrôlées : combien avaient la valeur ; parmi elles, combien portent son signalement, avec leur part des courses qui avaient la valeur (un signalement lu sur deux valeurs, comme le GNSS faible sur le nombre de satellites ou le C/N0, peut venir de l'autre) ; et les 10e, 50e, 90e et 99e centiles.",
 	"admin.signalQuality.beyondNote": "Un centile en rouge est du côté signalé de son seuil. Les seuils sont des constantes de la fonction segment-match ; modifiez-les là.",
+	"admin.signalQuality.thresholdsUnknown": "Les seuils de la version {version} du détecteur ne sont pas encore dans cette page : aucun seuil n'est affiché et aucun centile n'est marqué. Copiez la ligne de cette version depuis segment-match dans la page.",
 	"admin.signalQuality.colMetric": "Valeur mesurée",
 	"admin.signalQuality.colThreshold": "Seuil",
 	"admin.signalQuality.colMeasured": "Mesurées",

@@ -7201,6 +7201,7 @@ export const messages = {
 	"admin.signalQuality.summaryHeading": "Distribuição por valor medido",
 	"admin.signalQuality.summaryHint": "Das corridas verificadas, quantas tinham o valor; dessas, quantas têm a marcação, com a porcentagem sobre as que tinham o valor (uma marcação lida de dois valores, como GNSS fraco pelo número de satélites ou pelo C/N0, pode vir do outro); e os percentis 10, 50, 90 e 99.",
 	"admin.signalQuality.beyondNote": "Um percentil em vermelho está do lado que marca do seu limite. Os limites são constantes da função segment-match; altere-os lá.",
+	"admin.signalQuality.thresholdsUnknown": "Os limites da versão {version} do detector ainda não estão nesta página, então nenhum limite é mostrado e nenhum percentil é marcado. Copie a linha dessa versão do segment-match para a página.",
 	"admin.signalQuality.colMetric": "Valor medido",
 	"admin.signalQuality.colThreshold": "Limite",
 	"admin.signalQuality.colMeasured": "Medidas",
