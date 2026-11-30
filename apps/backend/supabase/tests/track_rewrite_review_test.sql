@@ -328,11 +328,17 @@ select results_eq(
 );
 
 -- 22. A restored effort is not held again by a later re-score.
-select private.set_segment_effort_state(
-  (select id from global_segment_efforts
-    where run_id = 'e7e7e7e7-0000-0000-0000-00000000a00a'
-      and global_segment_id = 'e7e7e7e7-0000-0000-0000-0000000000e1'),
-  'ok', 'Checked against the recording.');
+-- In a DO block: the function returns the new state, and a bare select would
+-- print a row reading `ok`, which pg_prove parses as an extra passing test.
+do $$
+begin
+  perform private.set_segment_effort_state(
+    (select id from global_segment_efforts
+      where run_id = 'e7e7e7e7-0000-0000-0000-00000000a00a'
+        and global_segment_id = 'e7e7e7e7-0000-0000-0000-0000000000e1'),
+    'ok', 'Checked against the recording.');
+end
+$$;
 select record_segment_match('e7e7e7e7-0000-0000-0000-00000000a00a', 'v2', 37.2, -77.4, 37.4, -77.2,
   array['e7e7e7e7-0000-0000-0000-0000000000e1']::uuid[],
   '[{"global_segment_id":"e7e7e7e7-0000-0000-0000-0000000000e1","time_seconds":150,"started_at":"2026-10-15T14:05:00Z"}]'::jsonb);
