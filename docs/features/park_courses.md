@@ -485,8 +485,13 @@ runs had it, how many carry its flag, and its 10th/50th/90th/99th
 percentiles, a percentile past its threshold marked; below it, the flagged
 runs newest first, filterable by flag, each with the values past their
 threshold, the stored findings and a link to each of the run's course times
-in the effort panel. Versions are never pooled. The page shows no runner
-name; it changes nothing.
+in the effort panel. Versions are never pooled: the page takes the version
+the summary resolved and asks for that version on every flagged-runs page
+(the first, each filter change, each "load more"), refuses a page holding
+another version, judges each run against its own version's thresholds, and
+drops a page a newer filter change has superseded (decisions § 2657,
+`signal_quality_load.ts`). The page shows no runner name; it changes
+nothing.
 
 **The thresholds travel with the detector version** (decisions § 2653). They
 live in `segment-match/signal_quality_thresholds.ts`, one row per
