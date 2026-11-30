@@ -307,7 +307,8 @@ void main() {
     expect(s.parks.map((p) => p.name).toList(), ['Cove', 'Alder', 'Bluff']);
   });
 
-  RunParkCourseTime time(String name, int? monthRank, [int? seasonRank]) =>
+  RunParkCourseTime time(String name, int? monthRank,
+          [int? seasonRank, String state = 'ok']) =>
       RunParkCourseTime(
         effortId: 'e-$name',
         courseName: name,
@@ -320,6 +321,8 @@ void main() {
         seasonRank: seasonRank,
         month: 11,
         monthRank: monthRank,
+        state: state,
+        countsOnBoards: state == 'ok',
       );
 
   test('pickShareCourse: no course is null', () {
@@ -336,6 +339,25 @@ void main() {
 
   test('pickShareCourse: with no placed course the first one is printed', () {
     expect(pickShareCourse([time('A', null), time('B', null)])?.courseName, 'A');
+  });
+
+  test('pickShareCourse: a held time is never printed, even placed or first (issue #1494)', () {
+    expect(
+        pickShareCourse([
+          time('A', 1, null, 'under_review'),
+          time('B', null, null, 'excluded'),
+          time('C', null),
+        ])?.courseName,
+        'C');
+  });
+
+  test('pickShareCourse: only held times, no sticker (issue #1494)', () {
+    expect(
+        pickShareCourse([
+          time('A', null, null, 'excluded'),
+          time('B', null, null, 'under_review'),
+        ]),
+        isNull);
   });
 
   test('shareCoursePlaces: the year place only when it is in the top 10', () {
