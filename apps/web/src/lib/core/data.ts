@@ -15,6 +15,7 @@ import type {
 	GlobalSegmentMatchedBy,
 	JsonObject,
 	OfficialFlag,
+	SegmentEffortState,
 	SegmentGateSource,
 	TrackPoint,
 } from '../types';
@@ -16602,6 +16603,85 @@ export async function fetchParkCourseStatusHistory(courseId: string): Promise<Pa
 		reports_resolved: Number(r.reports_resolved ?? 0),
 		created_at: r.created_at as string,
 	}));
+}
+
+/** A catalogue effort as an admin sees it on /admin/reports (decisions § 2630). */
+export interface AdminSegmentEffort {
+	effort_id: string;
+	user_id: string;
+	display_name: string | null;
+	run_id: string;
+	global_segment_id: string;
+	segment_name: string;
+	time_seconds: number;
+	started_at: string;
+	state: SegmentEffortState;
+	state_reason: string | null;
+}
+
+/** One row of `private.segment_effort_state_log`, newest first. */
+export interface SegmentEffortStateLogEntry {
+	id: number;
+	old_state: SegmentEffortState | null;
+	new_state: SegmentEffortState;
+	reason: string | null;
+	decided_by: string | null;
+	decided_by_name: string | null;
+	decided_at: string;
+}
+
+export function parseSegmentEffortState(raw: unknown): SegmentEffortState {
+	return raw === 'excluded' || raw === 'under_review' ? raw : 'ok';
+}
+
+export async function fetchAdminSegmentEffort(effortId: string): Promise<AdminSegmentEffort | null> {
+	const { data, error } = await supabase.rpc('admin_segment_effort', { p_effort_id: effortId }, { get: true });
+	if (error) throw dbError(error);
+	const r = ((data ?? []) as Record<string, unknown>[])[0];
+	if (!r) return null;
+	return {
+		effort_id: String(r.effort_id),
+		user_id: String(r.user_id),
+		display_name: (r.display_name ?? null) as string | null,
+		run_id: String(r.run_id),
+		global_segment_id: String(r.global_segment_id),
+		segment_name: String(r.segment_name ?? ''),
+		time_seconds: Number(r.time_seconds),
+		started_at: r.started_at as string,
+		state: parseSegmentEffortState(r.state),
+		state_reason: (r.state_reason ?? null) as string | null,
+	};
+}
+
+export async function fetchSegmentEffortHistory(effortId: string): Promise<SegmentEffortStateLogEntry[]> {
+	const { data, error } = await supabase.rpc('admin_segment_effort_history', { p_effort_id: effortId }, { get: true });
+	if (error) throw dbError(error);
+	return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+		id: Number(r.id),
+		old_state: r.old_state == null ? null : parseSegmentEffortState(r.old_state),
+		new_state: parseSegmentEffortState(r.new_state),
+		reason: (r.reason ?? null) as string | null,
+		decided_by: (r.decided_by ?? null) as string | null,
+		decided_by_name: (r.decided_by_name ?? null) as string | null,
+		decided_at: r.decided_at as string,
+	}));
+}
+
+/** Sets an effort's state with a required reason; the server logs the admin as
+ *  the decider, revokes what an effort leaving `ok` alone earned and tells the
+ *  runner. Returns the new state, or `unchanged`. */
+export async function adminSetSegmentEffortState(
+	effortId: string,
+	state: SegmentEffortState,
+	reason: string,
+): Promise<SegmentEffortState | 'unchanged'> {
+	const { data, error } = await supabase.rpc('admin_set_segment_effort_state', {
+		p_effort_id: effortId,
+		p_state: state,
+		p_reason: reason.trim(),
+	});
+	if (error) throw dbError(error);
+	return data === 'unchanged' ? 'unchanged' : parseSegmentEffortState(data);
 }
 
 /** `park_course_nps_alerts.match`, a rail in check_constraint_unions.mjs. */

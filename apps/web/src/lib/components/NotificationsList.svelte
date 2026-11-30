@@ -288,6 +288,10 @@
 				return m('notificationsList.verbPersonalRecord');
 			case 'content_hidden':
 				return m('notificationsList.verbContentHidden');
+			case 'effort_off_board':
+				return m('notificationsList.verbEffortOffBoard');
+			case 'effort_back_on_board':
+				return m('notificationsList.verbEffortBackOnBoard');
 			case 'data_export_ready':
 				return m('notificationsList.verbDataExportReady');
 			case 'refund_failed':

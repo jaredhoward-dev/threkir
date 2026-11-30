@@ -1594,6 +1594,8 @@
   "profileNotifAchievement": "Du hast einen neuen Erfolg erzielt",
   "profileNotifChallengeComplete": "Du hast eine Challenge abgeschlossen",
   "profileNotifContentHidden": "Einer deiner Beiträge wurde nach einer Meldung ausgeblendet",
+  "profileNotifEffortOffBoard": "Eine deiner Zeiten steht nicht mehr in der Bestenliste. Öffne den Lauf, um zu sehen, warum.",
+  "profileNotifEffortBackOnBoard": "Deine Zeit steht wieder in der Bestenliste.",
   "profileNotifDataExportReady": "Dein Datenexport steht zum Download bereit",
   "profileNotifRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
   "profileNotifGeneric": "{name} hat mit deiner Aktivität interagiert",

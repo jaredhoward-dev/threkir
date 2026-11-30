@@ -6024,6 +6024,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'One of your posts was hidden after being reported';
 
   @override
+  String get profileNotifEffortOffBoard =>
+      'One of your times is off the board. Open the run to see why.';
+
+  @override
+  String get profileNotifEffortBackOnBoard => 'Your time is back on the board.';
+
+  @override
   String get profileNotifDataExportReady =>
       'Your data export is ready to download';
 

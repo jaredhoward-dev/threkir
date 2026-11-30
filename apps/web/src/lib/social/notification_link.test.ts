@@ -169,6 +169,12 @@ test('personal_record opens the run on its PR card', () => {
 	assert.equal(notificationLinkFor(make({ kind: 'personal_record' })), null);
 });
 
+test('effort_off_board and effort_back_on_board open the runner\'s run', () => {
+	assert.equal(notificationLinkFor(make({ kind: 'effort_off_board', run_id: 'r4' })), '/runs/r4');
+	assert.equal(notificationLinkFor(make({ kind: 'effort_back_on_board', run_id: 'r4' })), '/runs/r4');
+	assert.equal(notificationLinkFor(make({ kind: 'effort_off_board' })), null);
+});
+
 test('content_hidden is informational — never links', () => {
 	assert.equal(notificationLinkFor(make({ kind: 'content_hidden' })), null);
 });

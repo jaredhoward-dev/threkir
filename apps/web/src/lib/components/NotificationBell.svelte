@@ -232,6 +232,10 @@
 				return m('notificationBell.personalRecord');
 			case 'content_hidden':
 				return m('notificationBell.contentHidden');
+			case 'effort_off_board':
+				return m('notificationBell.effortOffBoard');
+			case 'effort_back_on_board':
+				return m('notificationBell.effortBackOnBoard');
 			case 'data_export_ready':
 				return m('notificationBell.dataExportReady');
 			case 'refund_failed':

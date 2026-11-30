@@ -112,6 +112,10 @@ function targetKeyFor(n: GroupableNotification): string {
 			// One per course and month, each with its own best time: "and 1
 			// other" would hide a course's month.
 			return solo;
+		case 'effort_off_board':
+		case 'effort_back_on_board':
+			// Each is one decision on one time: "and 1 other" would hide one.
+			return solo;
 		case 'park_course_report':
 			// An admin notice with no target: each points at a course in the
 			// queue, and "and 1 other" would hide a land-manager deadline.

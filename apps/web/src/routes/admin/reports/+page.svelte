@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -35,6 +36,8 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { reportTargetHref, reportTargetLabelKey } from './report_target';
+	import SegmentEffortPanel from './SegmentEffortPanel.svelte';
+	import { parseEffortId } from './segment_effort.ts';
 	import {
 		DISPUTE_DEADLINE_DEFAULT_DAYS,
 		DISPUTE_DEADLINE_MAX_DAYS,
@@ -390,7 +393,27 @@
 		}
 	}
 
+	// A catalogue effort opened by id, from the lookup or `?effort=<id>`
+	// (decisions § 2630). The "Flag this time" line adds the queue's
+	// segment_effort target; until then an admin opens an effort here.
+	let effortLookup = $state('');
+	let openEffortId = $state<string | null>(null);
+
+	function openEffort() {
+		const id = parseEffortId(effortLookup);
+		if (!id) {
+			showToast(t('admin.reports.effort.badId'), 'error');
+			return;
+		}
+		openEffortId = id;
+		const url = new URL(window.location.href);
+		url.searchParams.set('effort', id);
+		void goto(`${url.pathname}${url.search}`, { replaceState: true });
+	}
+
 	onMount(async () => {
+		openEffortId = parseEffortId(new URL(window.location.href).searchParams.get('effort'));
+		if (openEffortId) effortLookup = openEffortId;
 		await auth.ready();
 		isAdmin = await amIAdmin();
 		if (isAdmin) {
@@ -420,6 +443,26 @@
 				</p>
 			{/if}
 		</PageHeader>
+
+		<form
+			class="effort-lookup"
+			data-testid="admin-effort-lookup"
+			onsubmit={(e) => {
+				e.preventDefault();
+				openEffort();
+			}}
+		>
+			<label>
+				<span>{t('admin.reports.effort.lookupLabel')}</span>
+				<input type="text" bind:value={effortLookup} autocomplete="off" spellcheck="false" data-testid="admin-effort-id" />
+			</label>
+			<button type="submit" class="btn btn-secondary">{t('admin.reports.effort.lookupOpen')}</button>
+		</form>
+		{#if openEffortId}
+			<div class="card-elevated effort-card">
+				<SegmentEffortPanel effortId={openEffortId} />
+			</div>
+		{/if}
 
 		<div class="tabs" role="group" aria-label={t('admin.reports.title')}>
 			<button
@@ -1300,5 +1343,22 @@
 		flex-direction: column;
 		gap: 0.35rem;
 		font-size: 0.82rem;
+	}
+	.effort-lookup {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+	}
+	.effort-lookup label {
+		display: grid;
+		gap: var(--space-1);
+		flex: 1 1 18rem;
+		max-width: 28rem;
+	}
+	.effort-card {
+		padding: var(--space-3);
+		margin-bottom: var(--space-3);
 	}
 </style>

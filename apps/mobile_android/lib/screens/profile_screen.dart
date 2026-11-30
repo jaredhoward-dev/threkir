@@ -73,6 +73,10 @@ const Set<String> _kRunNotificationKinds = {
   'comment_like',
   'mention',
   'run_completed',
+  // The runner's own run, whose time card says why a time is off the board
+  // (decisions § 2630).
+  'effort_off_board',
+  'effort_back_on_board',
 };
 
 /// Public profile screen — mirrors the web `/u/[id]` page (decisions §31).
@@ -1908,6 +1912,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifPersonalRecord;
       case 'content_hidden':
         return l10n.profileNotifContentHidden;
+      case 'effort_off_board':
+        return l10n.profileNotifEffortOffBoard;
+      case 'effort_back_on_board':
+        return l10n.profileNotifEffortBackOnBoard;
       case 'data_export_ready':
         return l10n.profileNotifDataExportReady;
       case 'refund_failed':

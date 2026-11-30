@@ -131,6 +131,11 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			return item.park_course_path && r.park_course_month && /^\d{4}-\d{2}/.test(r.park_course_month)
 				? `/parks/${item.park_course_path}?period=${r.park_course_month.slice(0, 7)}`
 				: null;
+		case 'effort_off_board':
+		case 'effort_back_on_board':
+			// The runner's own run, whose time card says why a time is off the
+			// board (decisions § 2630).
+			return r.run_id ? `/runs/${r.run_id}` : null;
 		case 'park_course_report':
 			// Sent to app admins only; the queue sorts land-manager requests by
 			// their deadline (decisions § 2449).

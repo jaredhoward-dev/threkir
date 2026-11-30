@@ -495,6 +495,10 @@ export type GateSource = 'derived' | 'organiser';
 // (check_constraint_unions.mjs PAIRS).
 export type SegmentGateSource = 'derived' | 'curator';
 export type GlobalSegmentMatchedBy = 'zone' | 'gate';
+
+/** `global_segment_efforts.state` (decisions § 2626): only `ok` counts on any
+ *  board; an admin sets the other two with a reason (§ 2630). */
+export type SegmentEffortState = 'ok' | 'excluded' | 'under_review';
 // Charity fundraising (fundraising.md, migration 20270213_001). Two
 // narrow-union ↔ CHECK pairs; the Dart side treats both as raw String. Keep
 // each in lockstep with the migration (check_constraint_unions.mjs PAIRS).
@@ -720,6 +724,8 @@ export type NotificationKind =
 	| 'organiser_dispute'
 	| 'park_course_report'
 	| 'park_course_month_closed'
+	| 'effort_off_board'
+	| 'effort_back_on_board'
 	| 'race_starting_soon'
 	| 'race_start_moved'
 	| 'group_invite';
