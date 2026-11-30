@@ -12560,12 +12560,10 @@ export async function flagSegmentEffort(effortId: string, notes: string): Promis
 	});
 	if (error) {
 		if (isDuplicateKeyError(error)) {
-			throw new AppError('boardFlag.errorAlreadyFlagged', {
-				message: 'You already flagged this time.',
-			});
+			throw new AppError('boardFlag.errorAlreadyFlagged');
 		}
 		if (error.code === '02000') {
-			throw new AppError('boardFlag.errorGone', { message: 'This time is no longer on the board.' });
+			throw new AppError('boardFlag.errorGone');
 		}
 		const limited = rateLimitAppError(m, error);
 		if (limited) throw limited;
