@@ -565,7 +565,10 @@ test('routeGuideRefusal holds a turnaround to an optional landmark', () => {
 });
 
 test('a turn measured on the published course: a lead-in trimmed off the start does not make one', () => {
-	// Node 2 is ~22 m along; with the first 12 m trimmed off, the course turns 10 m after the start.
-	const g = linear({ sequence: [1, 2, 1, 2, 3, 4, 5], offsetM: 12, lengthM: 100 });
-	assert.deepEqual(turnarounds(g), []);
+	// The trace walks 3-2-1 (~44 m) and turns at node 1; with the first 34 m
+	// trimmed off, the course turns 10 m after the start.
+	const sequence = [3, 2, 1, 2, 3, 4, 5, 6, 7, 8];
+	assert.deepEqual(turnarounds(linear({ sequence, offsetM: 34, lengthM: 100 })), []);
+	// With nothing trimmed, the same trace turns 44 m along.
+	assert.deepEqual(turnarounds(linear({ sequence, lengthM: 150 })), [{ kind: 'turnaround', at_m: 44 }]);
 });
