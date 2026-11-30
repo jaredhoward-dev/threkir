@@ -211,7 +211,7 @@ void main() {
       final runner = _Runner();
       final receiver = _Receiver();
       final rates = LongCourseRateSwitch();
-      for (final m in [100.0, 1500, 2700, 4500]) {
+      for (final m in <double>[100, 1500, 2700, 4500]) {
         runner.runTo(m);
         rates.onFix(
           setInterval: receiver.setInterval,
