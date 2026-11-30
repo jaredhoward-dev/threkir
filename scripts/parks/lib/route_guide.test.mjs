@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+import { haversineM } from './course_geometry.mjs';
+
 import {
 	CLIMB_MIN_GAIN_M,
 	MAX_GETTING_THERE_LENGTH,
@@ -565,10 +567,65 @@ test('routeGuideRefusal holds a turnaround to an optional landmark', () => {
 });
 
 test('a turn measured on the published course: a lead-in trimmed off the start does not make one', () => {
-	// The trace walks 3-2-1 (~44 m) and turns at node 1; with the first 34 m
-	// trimmed off, the course turns 10 m after the start.
-	const sequence = [3, 2, 1, 2, 3, 4, 5, 6, 7, 8];
-	assert.deepEqual(turnarounds(linear({ sequence, offsetM: 34, lengthM: 100 })), []);
-	// With nothing trimmed, the same trace turns 44 m along.
-	assert.deepEqual(turnarounds(linear({ sequence, lengthM: 150 })), [{ kind: 'turnaround', at_m: 44 }]);
+	// The trace walks 4-3-2-1 (~67 m) and turns at node 1; with the first 57 m
+	// trimmed off, the course turns 10 m after the start: a lead-in, not a turn.
+	const sequence = [4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 8];
+	assert.deepEqual(turnarounds(linear({ sequence, offsetM: 57, lengthM: 150 })), []);
+	// With nothing trimmed, the same trace turns 67 m along.
+	assert.deepEqual(turnarounds(linear({ sequence, lengthM: 200 })), [{ kind: 'turnaround', at_m: 67 }]);
+});
+
+test('a turn just before the finish is a run-out, not a turnaround', () => {
+	// Out to node 8 (~156 m), then 22 m or 44 m back to the finish.
+	assert.deepEqual(turnarounds(linear({ sequence: [1, 2, 3, 4, 5, 6, 7, 8, 7], lengthM: 177.9 })), []);
+	assert.deepEqual(turnarounds(linear({ sequence: [1, 2, 3, 4, 5, 6, 7, 8, 7, 6], lengthM: 200.1 })), []);
+	// 67 m back is a turn the runner has to make.
+	assert.deepEqual(turnarounds(linear({ sequence: [1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5], lengthM: 222.4 })), [
+		{ kind: 'turnaround', at_m: 156 },
+	]);
+});
+
+test('stubs walked in and out, and two reversals close together, are no turnaround', () => {
+	// 5-4-5 and 4-5-4: each reversal retraces one 22 m edge.
+	assert.deepEqual(turnarounds(linear({ sequence: [1, 2, 3, 4, 5, 4, 5, 6, 7, 8], lengthM: 200.1 })), []);
+	// A 44 m stub off node 4 and back.
+	assert.deepEqual(turnarounds(linear({ sequence: [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1].slice(0, 7), lengthM: 111.2 })), []);
+});
+
+test('the landmark is never a way the runner is on', () => {
+	const outAndBack = [1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1];
+	const same = { id: 32, nodes: [8, 9], tags: { highway: 'path', name: 'rail trail' } };
+	const g = linear({
+		sequence: outAndBack,
+		lengthM: 311.4,
+		nodes: { ...line, 9: { lat: 0.0002, lon: 0.0014, ele: 10 } },
+		allWays: [trail, same],
+	});
+	assert.deepEqual(turnarounds(g), [{ kind: 'turnaround', at_m: 156 }]);
+});
+
+test('a lapped lollipop going back out its start stub turns at the lap step, not a turnaround', () => {
+	// A stub from node 6 (~78 m south of node 1) to the square, lapped twice.
+	const lolliNodes = { ...nodes, 6: { lat: -0.0007, lon: 0, ele: 10 } };
+	const stub = { id: 14, nodes: [6, 1], tags: { highway: 'path', name: 'Stub Trail' } };
+	const lap = [6, 1, 2, 5, 3, 4, 1, 6];
+	const sequence = [...lap, ...lap.slice(1)];
+	let lapM = 0;
+	for (let i = 1; i < lap.length; i++) {
+		const a = lolliNodes[lap[i - 1]];
+		const b = lolliNodes[lap[i]];
+		lapM += haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
+	}
+	const input = {
+		sequence,
+		nodes: lolliNodes,
+		ways: [alpha, beta, stub],
+		allWays: [alpha, beta, stub],
+		lengthM: 2 * lapM,
+		checkpointAtM: [],
+		lang: 'en',
+	};
+	assert.deepEqual(turnarounds(buildRouteGuide({ ...input, laps: { count: 2, firstStartM: 0, lapM } })), []);
+	// Without the lap the same reversal is a turnaround, so the lap is what removes it.
+	assert.equal(turnarounds(buildRouteGuide(input)).length, 1);
 });
