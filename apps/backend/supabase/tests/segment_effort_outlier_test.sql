@@ -17,10 +17,18 @@
 -- No auto-exclusion: every reported time stays ok, counts on the boards and
 -- has no state-log row. The report names no reporter, a second check files
 -- no second report, and no client can file the reason itself.
+--
+-- Since 20280112100000 (decisions § 2647) the triggers only queue the time
+-- and the pg_cron sweep private.drain_segment_effort_outlier_queue runs the
+-- check, so the fixture drains the queue after each write, as the sweep
+-- would between them. The rewritten rules give the same sentences as
+-- 20280111120000's on every time in the fixture (25, against that body kept
+-- here as pg_temp.outlier_reasons_reference). Neither a queue that refuses
+-- the write nor a check that fails can lose the time (27-31).
 
 begin;
 
-select plan(24);
+select plan(33);
 
 -- ── Fixture ──
 
@@ -108,6 +116,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000a1', 'b0a1b0a1-0000-0000-0000-0000000000e1',
         'b0a2b0a2-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000b0a1a001', 1000, '2026-10-01T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 2.
 select is(
@@ -119,6 +128,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000a2', 'b0a1b0a1-0000-0000-0000-0000000000e1',
         'b0a2b0a2-0000-0000-0000-00000000a002', '00000000-0000-0000-0000-0000b0a1a001', 701, '2026-10-02T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 3.
 select is(
@@ -130,6 +140,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000a3', 'b0a1b0a1-0000-0000-0000-0000000000e1',
         'b0a2b0a2-0000-0000-0000-00000000a003', '00000000-0000-0000-0000-0000b0a1a001', 490, '2026-10-03T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 4.
 select results_eq(
@@ -187,6 +198,7 @@ insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time
 values ('b0a3b0a3-0000-0000-0000-0000000000a4', 'b0a1b0a1-0000-0000-0000-0000000000e1',
         'b0a2b0a2-0000-0000-0000-00000000a004', '00000000-0000-0000-0000-0000b0a1a001', 300, '2026-10-04T14:05:00Z',
         'excluded', 'This time is off the board.');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 select is(
   (select count(*)::int from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000a4'),
   0,
@@ -204,6 +216,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000a5', 'b0a1b0a1-0000-0000-0000-0000000000e1',
         'b0a2b0a2-0000-0000-0000-00000000a005', '00000000-0000-0000-0000-0000b0a1a001', 300, '2026-10-05T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 select is(
   (select count(*)::int from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000a5'),
   0,
@@ -213,6 +226,7 @@ select is(
 -- 14. A re-score that makes a time faster checks it again.
 update global_segment_efforts set time_seconds = 650
  where id = 'b0a3b0a3-0000-0000-0000-0000000000a2';
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 select is(
   (select reason from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000a2'),
   'outlier',
@@ -227,6 +241,7 @@ select 'b0a1b0a1-0000-0000-0000-0000000000e2',
        ('00000000-0000-0000-0000-0000b0a100' || lpad(i::text, 2, '0'))::uuid,
        590 + 10 * i, '2026-10-20T14:05:00Z'
   from generate_series(1, 20) i;
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 select 'b0a1b0a1-0000-0000-0000-0000000000e3',
@@ -234,6 +249,7 @@ select 'b0a1b0a1-0000-0000-0000-0000000000e3',
        ('00000000-0000-0000-0000-0000b0a100' || lpad(i::text, 2, '0'))::uuid,
        590 + 10 * i, '2026-10-20T14:05:00Z'
   from generate_series(1, 19) i;
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 15.
 select is(
@@ -247,6 +263,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000b1', 'b0a1b0a1-0000-0000-0000-0000000000e2',
         'b0a2b0a2-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000b0a1a002', 590, '2026-10-20T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 16.
 select is(
@@ -265,6 +282,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000b2', 'b0a1b0a1-0000-0000-0000-0000000000e2',
         'b0a2b0a2-0000-0000-0000-00000000c003', '00000000-0000-0000-0000-0000b0a1a003', 589, '2026-10-20T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 18.
 select is(
@@ -276,6 +294,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000b3', 'b0a1b0a1-0000-0000-0000-0000000000e2',
         'b0a2b0a2-0000-0000-0000-00000000c004', '00000000-0000-0000-0000-0000b0a1a004', 580, '2026-10-20T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 19.
 select is(
@@ -287,6 +306,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000b4', 'b0a1b0a1-0000-0000-0000-0000000000e2',
         'b0a2b0a2-0000-0000-0000-00000000c005', '00000000-0000-0000-0000-0000b0a1a005', 700, '2026-10-20T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 20.
 select is(
@@ -298,6 +318,7 @@ select is(
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('b0a3b0a3-0000-0000-0000-0000000000b5', 'b0a1b0a1-0000-0000-0000-0000000000e3',
         'b0a2b0a2-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000b0a1a002', 500, '2026-10-20T14:05:00Z');
+do $$ begin perform private.drain_segment_effort_outlier_queue(); end $$;
 
 -- 21.
 select is(
@@ -330,6 +351,191 @@ select ok(
   not has_function_privilege('authenticated', 'private.check_segment_effort_outlier(uuid)', 'execute')
   and not has_function_privilege('anon', 'private.check_segment_effort_outlier(uuid)', 'execute'),
   'no client role can run the outlier check'
+);
+
+-- ── The rewritten rules read the same as the first ones (§ 2647) ──
+
+-- 20280111120000's body (its logic unchanged, comments dropped), as the reference.
+create function pg_temp.outlier_reasons_reference(p_effort_id uuid)
+returns text[]
+language plpgsql
+stable
+set search_path = public, private, pg_temp
+as $fn$
+declare
+  v_effort      global_segment_efforts%rowtype;
+  v_reasons     text[] := '{}';
+  v_prior_best  numeric;
+  v_others      bigint;
+  v_faster      bigint;
+  v_top_places  bigint;
+  v_account_at  timestamptz;
+  v_run_start   timestamptz;
+  v_prior_runs  bigint;
+  v_age_days    integer;
+begin
+  select * into v_effort from global_segment_efforts where id = p_effort_id;
+  if not found or not private.effort_counts_on_boards(v_effort.run_id, v_effort.state) then
+    return v_reasons;
+  end if;
+  select min(e.time_seconds) into v_prior_best
+    from global_segment_efforts e
+   where e.global_segment_id = v_effort.global_segment_id
+     and e.user_id = v_effort.user_id
+     and e.id <> v_effort.id
+     and e.started_at < v_effort.started_at
+     and private.effort_counts_on_boards(e.run_id, e.state);
+  if v_prior_best is not null
+     and v_effort.time_seconds
+         <= v_prior_best * (1 - private.segment_effort_outlier_improvement_fraction()) then
+    v_reasons := v_reasons || format(
+      'Sudden improvement: %s%% faster than this runner''s earlier best on this course (%s s before, %s s now).',
+      round((1 - v_effort.time_seconds / v_prior_best) * 100),
+      round(v_prior_best, 1),
+      round(v_effort.time_seconds, 1));
+  end if;
+  select count(*), count(*) filter (where b.best < v_effort.time_seconds)
+    into v_others, v_faster
+    from (
+      select e.user_id, min(e.time_seconds) as best
+        from global_segment_efforts e
+       where e.global_segment_id = v_effort.global_segment_id
+         and e.user_id <> v_effort.user_id
+         and private.effort_counts_on_boards(e.run_id, e.state)
+       group by e.user_id
+    ) b;
+  v_top_places := ceil((v_others + 1) * private.segment_effort_outlier_top_fraction());
+  if v_others >= private.segment_effort_outlier_min_runners()
+     and v_faster + 1 <= v_top_places then
+    select u.created_at into v_account_at from auth.users u where u.id = v_effort.user_id;
+    select r.started_at into v_run_start from runs r where r.id = v_effort.run_id;
+    select count(*) into v_prior_runs
+      from runs r
+     where r.user_id = v_effort.user_id
+       and r.id <> v_effort.run_id
+       and r.started_at < v_run_start;
+    v_age_days := floor(extract(epoch from (now() - v_account_at)) / 86400);
+    if v_age_days < private.segment_effort_outlier_new_account_days()
+       or v_prior_runs < private.segment_effort_outlier_few_prior_runs() then
+      v_reasons := v_reasons || format(
+        'Top time from a new account: place %s of %s runners on this course, from an account %s days old with %s earlier runs.',
+        v_faster + 1, v_others + 1, v_age_days, v_prior_runs);
+    end if;
+  end if;
+  return v_reasons;
+end;
+$fn$;
+
+-- 25.
+select results_eq(
+  $$ select e.id, private.segment_effort_outlier_reasons(e.id)
+       from global_segment_efforts e
+      where e.global_segment_id in ('b0a1b0a1-0000-0000-0000-0000000000e1',
+                                    'b0a1b0a1-0000-0000-0000-0000000000e2',
+                                    'b0a1b0a1-0000-0000-0000-0000000000e3')
+      order by e.id $$,
+  $$ select e.id, pg_temp.outlier_reasons_reference(e.id)
+       from global_segment_efforts e
+      where e.global_segment_id in ('b0a1b0a1-0000-0000-0000-0000000000e1',
+                                    'b0a1b0a1-0000-0000-0000-0000000000e2',
+                                    'b0a1b0a1-0000-0000-0000-0000000000e3')
+      order by e.id $$,
+  'the rewritten rules give the first rules'' sentences on every time in the fixture (both rules firing and not)'
+);
+
+-- ── The check is off the write path ──
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, is_public, metadata)
+values
+  ('b0a2b0a2-0000-0000-0000-00000000a006', '00000000-0000-0000-0000-0000b0a1a001', '2026-10-06T14:00:00Z', 5000, 1800, 'app', 'run', true, '{"activity_type":"run"}'),
+  ('b0a2b0a2-0000-0000-0000-00000000a007', '00000000-0000-0000-0000-0000b0a1a001', '2026-10-07T14:00:00Z', 5000, 1800, 'app', 'run', true, '{"activity_type":"run"}');
+
+-- R's 300 s after a 490 s best: rule a would fire.
+insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
+values ('b0a3b0a3-0000-0000-0000-0000000000c1', 'b0a1b0a1-0000-0000-0000-0000000000e1',
+        'b0a2b0a2-0000-0000-0000-00000000a006', '00000000-0000-0000-0000-0000b0a1a001', 300, '2026-10-06T14:05:00Z');
+
+-- 26.
+select ok(
+  not exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000c1')
+  and exists (select 1 from private.segment_effort_outlier_queue
+               where effort_id = 'b0a3b0a3-0000-0000-0000-0000000000c1'),
+  'the write only queues the time: no report is filed inside the scorer''s write'
+);
+
+-- 27.
+select is(
+  private.drain_segment_effort_outlier_queue(),
+  1,
+  'the sweep takes the one queued time'
+);
+
+-- 28.
+select ok(
+  exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000c1' and reason = 'outlier')
+  and not exists (select 1 from private.segment_effort_outlier_queue),
+  'the sweep files the outlier report and empties the queue'
+);
+
+-- ── A failure never loses the time ──
+
+-- The queue refuses every row for the span of this test.
+alter table private.segment_effort_outlier_queue
+  add constraint outlier_queue_refuses check (false) not valid;
+
+-- 29.
+select lives_ok(
+  $$ insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
+     values ('b0a3b0a3-0000-0000-0000-0000000000c2', 'b0a1b0a1-0000-0000-0000-0000000000e1',
+             'b0a2b0a2-0000-0000-0000-00000000a007', '00000000-0000-0000-0000-0000b0a1a001', 290,
+             '2026-10-07T14:05:00Z') $$,
+  'a queue that refuses the row does not fail the scorer''s write'
+);
+
+alter table private.segment_effort_outlier_queue drop constraint outlier_queue_refuses;
+
+-- 30.
+select ok(
+  (select private.effort_counts_on_boards(e.run_id, e.state) from global_segment_efforts e
+    where e.id = 'b0a3b0a3-0000-0000-0000-0000000000c2'),
+  'the time the queue refused is kept, ok and on the board'
+);
+
+-- The check itself fails: reports refuses an outlier row.
+alter table reports
+  add constraint reports_refuse_outlier_for_test check (reason <> 'outlier') not valid;
+
+-- A re-score to 200 s (a third faster than the 300 s best: rule a fires)
+-- queues it again.
+update global_segment_efforts set time_seconds = 200
+ where id = 'b0a3b0a3-0000-0000-0000-0000000000c2';
+
+-- 31.
+select lives_ok(
+  $$ select private.drain_segment_effort_outlier_queue() $$,
+  'a check that fails does not fail the sweep'
+);
+
+alter table reports drop constraint reports_refuse_outlier_for_test;
+
+-- 32.
+select ok(
+  (select e.time_seconds = 200 and private.effort_counts_on_boards(e.run_id, e.state)
+     from global_segment_efforts e where e.id = 'b0a3b0a3-0000-0000-0000-0000000000c2')
+  and not exists (select 1 from reports where target_id = 'b0a3b0a3-0000-0000-0000-0000000000c2')
+  and not exists (select 1 from private.segment_effort_outlier_queue),
+  'check fails, time kept: the re-scored time stays ok on the board, no report, the queue moves on'
+);
+
+-- 33. The sweep is scheduled and only the server reaches it.
+select ok(
+  exists (select 1 from cron.job
+           where jobname = 'segment-effort-outlier-sweep'
+             and schedule = '* * * * *'
+             and command ~ 'drain_segment_effort_outlier_queue')
+  and not has_function_privilege('authenticated', 'private.drain_segment_effort_outlier_queue(integer)', 'execute')
+  and not has_function_privilege('anon', 'private.drain_segment_effort_outlier_queue(integer)', 'execute'),
+  'pg_cron runs the sweep every minute and no client role can run it'
 );
 
 select * from finish();

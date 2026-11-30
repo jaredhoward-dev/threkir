@@ -79,6 +79,10 @@ export const EXCLUDED_JOBS = [
 		name: 'close-park-courses-failing-runs',
 		reason: 'Closes a park course whose recent runs fail the same way and files a report for review; deletes nothing.',
 	},
+	{
+		name: 'segment-effort-outlier-sweep',
+		reason: 'Runs the automatic outlier check on queued park course times and files reports for review; deletes only its own processed queue rows.',
+	},
 	{ name: 'enqueue-event-reminders', reason: 'Enqueues reminder emails; deletes nothing.' },
 	{ name: 'enqueue-workout-reminders', reason: "Raises today's-workout reminders; deletes nothing." },
 	{

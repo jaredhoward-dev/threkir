@@ -620,6 +620,17 @@ it: a false negative, never a false positive.
   appeals, labelled "Automatic outlier check" and linked to the effort panel.
   It never changes the time's state: the time stays on the board until an
   admin decides, and the report never counts towards the flag threshold.
+  Since `20280112100000` (decisions § 2647) the check is off the scorer's
+  write path: the triggers only put the time in
+  `private.segment_effort_outlier_queue`, and the pg_cron sweep
+  `segment-effort-outlier-sweep` (`private.drain_segment_effort_outlier_queue`)
+  checks the queued times every minute, so a report lands a minute or two
+  after the time and rule b reads the board as it stands then. Neither a
+  failed enqueue, a failed check nor a timeout can lose the scored time; a
+  cancelled sweep leaves its batch queued for the next minute. The rules read
+  only what they need: an established account stops before rule b reads the
+  board, and a new account's time counts the runners faster than it and other
+  runners only as far as the top share needs.
   Existing times are not swept. pgTAP: `segment_effort_outlier_test.sql`.
 - **A decision outlives the run, not the account** (decisions § 2636,
   migration `20280110100000`). Deleting a run used to cascade away an
