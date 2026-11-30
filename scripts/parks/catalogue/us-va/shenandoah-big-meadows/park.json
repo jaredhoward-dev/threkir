@@ -77,7 +77,7 @@
      14054387925,
      14054387926
     ],
-    "reason": "Marathon: OSM draws the Lewis Spring Falls Trail and the Appalachian Trail as two dead ends 4 m apart where the NPS Big Meadows map shows one junction"
+    "reason": "Marathon: the trail crosses Skyline Drive here, and OSM ends the two sides on two nodes of the road 4 m apart (the marked crossing and the next road node) where the NPS Big Meadows map shows one crossing; the route guide and the gate read the crossing across the join"
    }
   ]
  },
@@ -590,7 +590,7 @@
     2909309869,
     217132312
    ],
-   "start_note": "Start and finish near Big Meadows Lodge. One 36.5 km lap linking Big Meadows and Skyland: the Appalachian Trail, the Hawksbill trails, the Skyland-Big Meadows Horse Trail, the Whiteoak Canyon and Cedar Run trails, Old Rag and Rose River fire roads, the Rose River Loop and Dark Hollow Falls trails and Red Gate Fire Road. A mountain course with well over 1,800 m of climb, much of it on horse trails and fire roads shared with horses. Entrance fee applies; no bikes on trails.",
+   "start_note": "Start and finish on the Appalachian Trail near Big Meadows Lodge. 2.9 km out along the Appalachian Trail to Red Gate Fire Road, one 36.5 km lap, and the same 2.9 km back. The lap links Big Meadows and Skyland: the Appalachian Trail, the Hawksbill trails, the Skyland-Big Meadows Horse Trail, the Whiteoak Canyon and Cedar Run trails, Old Rag and Rose River fire roads, the Rose River Loop and Dark Hollow Falls trails and Red Gate Fire Road, crossing Skyline Drive twice (no traffic light; watch for cars). A mountain course with well over 1,800 m of climb, much of it on horse trails and fire roads shared with horses. Entrance fee applies; no bikes on trails.",
    "route_guide": {
     "getting_there": "Park at Big Meadows Lodge and walk onto the Blackrock Trail towards the Appalachian Trail; the start line is about 580 m along.",
     "ground_checked_at": null

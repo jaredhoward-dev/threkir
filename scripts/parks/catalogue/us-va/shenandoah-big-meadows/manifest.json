@@ -1,0 +1,1143 @@
+{
+  "park": {
+    "slug": "shenandoah-big-meadows",
+    "name": "Shenandoah National Park: Big Meadows and Skyland",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "shen",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/shen/planyourvisit/maps.htm",
+    "osm_boundary": "relation/5548542"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "shenandoah-big-meadows-5k",
+      "name": "Shenandoah National Park, Limberlost 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4872.4,
+      "lead_in_m": 627.1,
+      "start_line_from_lead_in_start_m": 563.3,
+      "start_finish": {
+        "lat": 38.577831,
+        "lng": -78.376182
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20332003,way/20332119,way/186070799,way/323510239,way/379487242,way/550940431,way/550940434,way/704074228,way/704074230,way/704074231",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-big-meadows-5k.geojson",
+      "elevation_m": 240,
+      "checkpoints": [
+        {
+          "lat": 38.571369,
+          "lng": -78.368906
+        },
+        {
+          "lat": 38.565616,
+          "lng": -78.364071
+        },
+        {
+          "lat": 38.575936,
+          "lng": -78.367337
+        }
+      ],
+      "waypoint_count": 233,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Limberlost Parking on Skyline Drive (mile 43) and walk east onto Old Rag Fire Road past the gate; the start line is on the fire road about 560 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Old Rag Fire Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Limberlost Trail",
+            "at_m": 64
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Whiteoak Canyon Trail",
+            "at_m": 148
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 148
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 587
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2186
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Oak Canyon Trail",
+            "at_m": 2248
+          },
+          {
+            "kind": "climb",
+            "gain_m": 213,
+            "length_m": 1810,
+            "at_m": 2261
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Skyland-Big Meadows Horse Trail",
+            "at_m": 2306
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Rag Fire Road",
+            "at_m": 4094
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4094
+          },
+          {
+            "kind": "climb",
+            "gain_m": 52,
+            "length_m": 1000,
+            "at_m": 4559
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "shenandoah-big-meadows-10k",
+      "name": "Shenandoah National Park, Limberlost 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4872.4,
+      "lead_in_m": 627.1,
+      "start_line_from_lead_in_start_m": 499.5,
+      "start_finish": {
+        "lat": 38.578052,
+        "lng": -78.37685
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20332003,way/20332119,way/186070799,way/323510239,way/379487242,way/550940431,way/550940434,way/704074228,way/704074230,way/704074231",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-big-meadows-10k.geojson",
+      "elevation_m": 479,
+      "checkpoints": [
+        {
+          "lat": 38.57043,
+          "lng": -78.368419
+        },
+        {
+          "lat": 38.567961,
+          "lng": -78.365186
+        },
+        {
+          "lat": 38.578886,
+          "lng": -78.368421
+        },
+        {
+          "lat": 38.575297,
+          "lng": -78.37059
+        },
+        {
+          "lat": 38.56448,
+          "lng": -78.364451
+        },
+        {
+          "lat": 38.574984,
+          "lng": -78.366962
+        }
+      ],
+      "waypoint_count": 465,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Limberlost Parking on Skyline Drive (mile 43) and walk east onto Old Rag Fire Road past the gate; the start line is on the fire road about 560 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Old Rag Fire Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Limberlost Trail",
+            "at_m": 128
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Whiteoak Canyon Trail",
+            "at_m": 211
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 211
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 651
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2249
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Oak Canyon Trail",
+            "at_m": 2312
+          },
+          {
+            "kind": "climb",
+            "gain_m": 213,
+            "length_m": 1810,
+            "at_m": 2325
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Skyland-Big Meadows Horse Trail",
+            "at_m": 2370
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Rag Fire Road",
+            "at_m": 4158
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4158
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 380,
+            "at_m": 4623
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Limberlost Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 52,
+            "length_m": 1000,
+            "at_m": 9496
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "shenandoah-big-meadows-half",
+      "name": "Shenandoah National Park, Whiteoak Canyon half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 19774,
+      "lead_in_m": 1032,
+      "start_line_from_lead_in_start_m": 370.3,
+      "start_finish": {
+        "lat": 38.583979,
+        "lng": -78.383208
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20332003,way/20332119,way/41881138,way/41881139,way/186070797,way/186070798,way/186070799,way/293630742,way/293630743,way/323510239,way/379487242,way/550940429,way/550940431,way/704074228,way/704074230,way/704074231,way/704074233,way/704074234,way/704074235,way/704074236",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-big-meadows-half.geojson",
+      "elevation_m": 1058,
+      "checkpoints": [
+        {
+          "lat": 38.575205,
+          "lng": -78.375855
+        },
+        {
+          "lat": 38.558712,
+          "lng": -78.365941
+        },
+        {
+          "lat": 38.555824,
+          "lng": -78.384568
+        },
+        {
+          "lat": 38.537942,
+          "lng": -78.362736
+        },
+        {
+          "lat": 38.553843,
+          "lng": -78.351554
+        },
+        {
+          "lat": 38.570207,
+          "lng": -78.365842
+        }
+      ],
+      "start_gate": {
+        "lat": 38.583979,
+        "lng": -78.383208,
+        "bearing_deg": 185.8,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.583979,
+        "lng": -78.383208,
+        "bearing_deg": 5.8,
+        "half_width_m": 15
+      },
+      "waypoint_count": 941,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Whiteoak Canyon upper lot on Skyline Drive (mile 42.6) or the stables lot beside it, and walk onto the Skyland Stables Trail; the start line is on it about 370 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Skyland Stables Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Limberlost Trail",
+            "at_m": 510
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 510
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Whiteoak Canyon Trail",
+            "at_m": 662
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 662
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Limberlost Trail",
+            "at_m": 1138
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 780,
+            "at_m": 1138
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Rag Fire Road",
+            "at_m": 1222
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1222
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Limberlost Trail",
+            "at_m": 1849
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1849
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2578
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3091
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Whiteoak Canyon Trail",
+            "at_m": 3242
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3242
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3682
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5280
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "White Oak Canyon Trail",
+            "at_m": 5292
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Whiteoak Canyon Fire Road",
+            "at_m": 5357
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 5357
+          },
+          {
+            "kind": "climb",
+            "gain_m": 228,
+            "length_m": 2590,
+            "at_m": 5368
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Skyland-Big Meadows Horse Trail",
+            "at_m": 7936
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7936
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 480,
+            "at_m": 8386
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Cedar Run Trail",
+            "at_m": 8927
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Oak Canyon Trail",
+            "at_m": 13377
+          },
+          {
+            "kind": "climb",
+            "gain_m": 70,
+            "length_m": 1220,
+            "at_m": 13377
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13575
+          },
+          {
+            "kind": "climb",
+            "gain_m": 170,
+            "length_m": 1340,
+            "at_m": 14659
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 180,
+            "at_m": 16058
+          },
+          {
+            "kind": "climb",
+            "gain_m": 414,
+            "length_m": 2770,
+            "at_m": 16321
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Skyland-Big Meadows Horse Trail",
+            "at_m": 17331
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Rag Fire Road",
+            "at_m": 19118
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 19118
+          },
+          {
+            "kind": "climb",
+            "gain_m": 116,
+            "length_m": 1880,
+            "at_m": 19584
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Limberlost Trail",
+            "at_m": 19961
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 19961
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Skyland Stables Trail",
+            "at_m": 20587
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 20587
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "shenandoah-big-meadows-marathon",
+      "name": "Shenandoah National Park, Big Meadows to Skyland marathon",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 1,
+      "lap_m": 36472.5,
+      "lead_in_m": 3441.5,
+      "start_line_from_lead_in_start_m": 580.2,
+      "start_finish": {
+        "lat": 38.528881,
+        "lng": -78.442901
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            14054387925,
+            14054387926
+          ],
+          "gap_m": 4.2
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/20332003,way/20391995,way/39451978,way/41881139,way/42744479,way/42744480,way/42744481,way/42744483,way/42744485,way/128541101,way/128541102,way/128541103,way/186070797,way/186070798,way/186070799,way/287308269,way/293630742,way/293630743,way/323510239,way/379487242,way/532524180,way/532524181,way/550347560,way/611324958,way/704058051,way/704074228,way/704074233,way/704074234,way/704074235,way/704074236,way/843629798,way/850058025,way/892105997,way/937274623,way/937274624,way/1551617416",
+      "source_checked_at": "2026-11-30",
+      "geojson": "shenandoah-big-meadows-marathon.geojson",
+      "elevation_m": 1953,
+      "checkpoints": [
+        {
+          "lat": 38.520294,
+          "lng": -78.422523
+        },
+        {
+          "lat": 38.542354,
+          "lng": -78.409117
+        },
+        {
+          "lat": 38.550273,
+          "lng": -78.384564
+        },
+        {
+          "lat": 38.538847,
+          "lng": -78.354876
+        },
+        {
+          "lat": 38.566682,
+          "lng": -78.364827
+        },
+        {
+          "lat": 38.579411,
+          "lng": -78.377388
+        },
+        {
+          "lat": 38.561595,
+          "lng": -78.384041
+        },
+        {
+          "lat": 38.548571,
+          "lng": -78.415905
+        }
+      ],
+      "start_gate": {
+        "lat": 38.528881,
+        "lng": -78.442901,
+        "bearing_deg": 357.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.528881,
+        "lng": -78.442901,
+        "bearing_deg": 177.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1835,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Big Meadows Lodge and walk onto the Blackrock Trail towards the Appalachian Trail; the start line is about 580 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Appalachian Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 420,
+            "at_m": 436
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Red Gate Fire Road",
+            "at_m": 2861
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 2861
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Skyline Drive",
+            "at_m": 2981
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rose River Fire Road",
+            "at_m": 2985
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3023
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4678
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rose River Loop Trail",
+            "at_m": 4700
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4700
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6055
+          },
+          {
+            "kind": "climb",
+            "gain_m": 66,
+            "length_m": 500,
+            "at_m": 6389
+          },
+          {
+            "kind": "climb",
+            "gain_m": 173,
+            "length_m": 1930,
+            "at_m": 6908
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Skyland-Big Meadows Horse Trail",
+            "at_m": 8038
+          },
+          {
+            "kind": "climb",
+            "gain_m": 52,
+            "length_m": 300,
+            "at_m": 9303
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 242,
+            "length_m": 2590,
+            "at_m": 10252
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cedar Run Trail",
+            "at_m": 14707
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Oak Canyon Trail",
+            "at_m": 19158
+          },
+          {
+            "kind": "climb",
+            "gain_m": 70,
+            "length_m": 1220,
+            "at_m": 19158
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19356
+          },
+          {
+            "kind": "climb",
+            "gain_m": 170,
+            "length_m": 1340,
+            "at_m": 20440
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 180,
+            "at_m": 21839
+          },
+          {
+            "kind": "climb",
+            "gain_m": 414,
+            "length_m": 2770,
+            "at_m": 22102
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Skyland-Big Meadows Horse Trail",
+            "at_m": 23112
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 23442,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Old Rag Fire Road",
+            "at_m": 24899
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 24899
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 380,
+            "at_m": 25364
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Limberlost Trail",
+            "at_m": 25741
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 25741
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25956
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 26441
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Old Rag Fire Road",
+            "at_m": 27218
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 27218
+          },
+          {
+            "kind": "climb",
+            "gain_m": 87,
+            "length_m": 1590,
+            "at_m": 27780
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Limberlost Trail",
+            "at_m": 27845
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 27845
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 28130,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Skyland Stables Trail",
+            "at_m": 28472
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 28472
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Skyline Drive",
+            "at_m": 29118
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachian Trail",
+            "at_m": 29405
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 640,
+            "at_m": 29847
+          },
+          {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 590,
+            "at_m": 31287
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 32818,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 211,
+            "length_m": 1460,
+            "at_m": 33196
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 33410
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Hawksbill Trail",
+            "at_m": 33487
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Upper Hawksbill Trail",
+            "at_m": 34638
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 34638
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Salamander Trail",
+            "at_m": 34879
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 34879
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachian Trail",
+            "at_m": 35886
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37507,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 440,
+            "at_m": 38370
+          },
+          {
+            "kind": "climb",
+            "gain_m": 177,
+            "length_m": 2190,
+            "at_m": 39153
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 650,
+            "at_m": 41759
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
