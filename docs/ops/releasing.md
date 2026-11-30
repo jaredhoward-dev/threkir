@@ -274,7 +274,10 @@ The phone and the watch share one app and every commit uses
 Wear rollout is still running, the promote step ends green with a notice and
 leaves the build on the internal track; `play-rollout.yml`'s
 `promote-pending --form-factor wear` sends it, with the notes the upload stored
-on the internal release, once Play is free. The upload itself still fails
+on the internal release, once Play is free. It promotes only an internal
+release named with its GitHub tag, which the release job sets, so a build put
+on the Wear internal track by hand in Play Console never reaches production
+from the daily job. The upload itself still fails
 while a phone release is in review; re-run it once the review clears.
 
 ## Required GitHub Secrets
