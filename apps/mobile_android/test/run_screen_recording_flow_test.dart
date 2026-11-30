@@ -572,6 +572,9 @@ void main() {
 
     final runStore = LocalRunStore();
     await runStore.init(overrideDirectory: runsDir);
+    // The one store here that writes into `runsDir` for real (the spies
+    // override every write), so the one the case must wait on.
+    settleInProgressAfterTest(runStore);
 
     final social = SocialService();
 
@@ -616,7 +619,7 @@ void main() {
   }
 
   group('RunScreen — recording flow', () {
-    testWidgets('tapping START transitions the screen into countdown state',
+    recordingWidgetTest('tapping START transitions the screen into countdown state',
         (tester) async {
       await pumpRunScreen(tester);
 
@@ -641,7 +644,7 @@ void main() {
       expect(find.text('START'), findsNothing);
     });
 
-    testWidgets('countdown ticks 3 → 2 → 1 over three seconds', (tester) async {
+    recordingWidgetTest('countdown ticks 3 → 2 → 1 over three seconds', (tester) async {
       await pumpRunScreen(tester);
       await tester.tap(find.text('START'));
       await tester.pump();
@@ -657,7 +660,7 @@ void main() {
       expect(find.text('1'), findsOneWidget);
     });
 
-    testWidgets('after the countdown elapses the screen leaves countdown state',
+    recordingWidgetTest('after the countdown elapses the screen leaves countdown state',
         (tester) async {
       await pumpRunScreen(tester);
       await tester.tap(find.text('START'));
@@ -692,7 +695,7 @@ void main() {
               'after countdown completes the large "3" should be gone');
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'the idle GPS preview lets go of the position stream before the '
         'recorder opens its own', (tester) async {
       final spy = _StreamHandoffGeolocatorPlatform();
@@ -716,7 +719,7 @@ void main() {
               'have been handed it, preview settings and all');
     });
 
-    testWidgets('LiveRunMap mounts once recording begins', (tester) async {
+    recordingWidgetTest('LiveRunMap mounts once recording begins', (tester) async {
       await pumpRunScreen(tester);
       // Idle: no map.
       final mapBeforeStart = tester.allWidgets
@@ -779,7 +782,7 @@ void main() {
           reason: 'the map is inset by the panel\'s real height $when');
     }
 
-    testWidgets(
+    recordingWidgetTest(
         'the map credit clears the stats panel from the first recording frame',
         (tester) async {
       await pumpRunScreen(tester);
@@ -799,7 +802,7 @@ void main() {
       expectMapOverlaysClearPanel(tester, 'once expanded again');
     });
 
-    testWidgets('pace-cue mute toggle appears when a pace target is set and silences cues',
+    recordingWidgetTest('pace-cue mute toggle appears when a pace target is set and silences cues',
         (tester) async {
       final s = await makeStores();
       // A pace target + audio cues on are the precondition for live pace
@@ -846,7 +849,7 @@ void main() {
       expect(find.byTooltip('Mute pace cues'), findsNothing);
     });
 
-    testWidgets('positions emitted after recording begins flow into the recorder',
+    recordingWidgetTest('positions emitted after recording begins flow into the recorder',
         (tester) async {
       await pumpRunScreen(tester);
       await tester.tap(find.text('START'));
@@ -881,7 +884,7 @@ void main() {
           reason: 'widget tree must still be alive after GPS feed');
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'standing still shows Stopped and holds Avg pace on moving time (#1300)',
         (tester) async {
       await pumpRunScreen(tester);
@@ -940,7 +943,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'canopy fixes off the line still count as moving time (#1300)',
         (tester) async {
       await pumpRunScreen(tester);
@@ -982,7 +985,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('the spoken split average divides by moving time too (#1300)',
+    recordingWidgetTest('the spoken split average divides by moving time too (#1300)',
         (tester) async {
       final s = await makeStores();
       await s.prefs.setAudioCues(true);
@@ -1037,7 +1040,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('holding Finish saves the run through runStore.save',
+    recordingWidgetTest('holding Finish saves the run through runStore.save',
         (tester) async {
       // Spy store captures the save synchronously (see _CapturingRunStore).
       final runStore = _CapturingRunStore();
@@ -1103,7 +1106,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'crash-safe incremental save carries the selected route (#672)',
         (tester) async {
       // Spy store captures saveInProgress synchronously (see
@@ -1163,7 +1166,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'split posts reuse update_split and run start clears leftovers (#303)',
         (tester) async {
       // Capture every RunNotificationBridge channel call so we can pin the
@@ -1243,7 +1246,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'a GPS blackout raises the lost banner and stops spectator pings',
         (tester) async {
       final s = await makeStores();
@@ -1316,7 +1319,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('a rejected GPS teleport does not fire a turn cue',
+    recordingWidgetTest('a rejected GPS teleport does not fire a turn cue',
         (tester) async {
       final s = await makeStores();
       final cues = _SpyAudioCues();
@@ -1379,7 +1382,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('a GPS-unavailable start reports no uncaught async error',
+    recordingWidgetTest('a GPS-unavailable start reports no uncaught async error',
         (tester) async {
       final off = _ServicesOffGeolocatorPlatform();
       GeolocatorPlatform.instance = off;
@@ -1462,7 +1465,7 @@ void main() {
       tester.takeException();
     }
 
-    testWidgets('a denied location stops START at a dialog, and Cancel does '
+    recordingWidgetTest('a denied location stops START at a dialog, and Cancel does '
         'not start a run (#1300 BUG-012)', (tester) async {
       final denied = _DeniedGeolocatorPlatform();
       GeolocatorPlatform.instance = denied;
@@ -1490,7 +1493,7 @@ void main() {
       await denied.dispose();
     });
 
-    testWidgets('Open settings on a denied start opens app settings and '
+    recordingWidgetTest('Open settings on a denied start opens app settings and '
         'starts nothing', (tester) async {
       final denied = _DeniedGeolocatorPlatform();
       GeolocatorPlatform.instance = denied;
@@ -1510,7 +1513,7 @@ void main() {
       await denied.dispose();
     });
 
-    testWidgets('Open settings with Location off opens the location settings',
+    recordingWidgetTest('Open settings with Location off opens the location settings',
         (tester) async {
       final off = _ServicesOffGeolocatorPlatform();
       GeolocatorPlatform.instance = off;
@@ -1534,7 +1537,7 @@ void main() {
       await off.dispose();
     });
 
-    testWidgets('Record time only starts the run and saves it as indoor '
+    recordingWidgetTest('Record time only starts the run and saves it as indoor '
         'without asking again at Stop', (tester) async {
       final denied = _DeniedGeolocatorPlatform();
       GeolocatorPlatform.instance = denied;
@@ -1562,7 +1565,7 @@ void main() {
       await denied.dispose();
     });
 
-    testWidgets('a GPS run that ends with no fix asks, and Discard saves '
+    recordingWidgetTest('a GPS run that ends with no fix asks, and Discard saves '
         'nothing', (tester) async {
       final runStore = await pumpCapturing(tester);
 
@@ -1590,7 +1593,7 @@ void main() {
       await unmountScreen(tester);
     });
 
-    testWidgets('a GPS run that ends with no fix can be saved as time only',
+    recordingWidgetTest('a GPS run that ends with no fix can be saved as time only',
         (tester) async {
       final runStore = await pumpCapturing(tester);
 
@@ -1614,7 +1617,7 @@ void main() {
       await unmountScreen(tester);
     });
 
-    testWidgets('an approximate-only grant still records and says why the '
+    recordingWidgetTest('an approximate-only grant still records and says why the '
         'track will be wrong', (tester) async {
       final reduced = _ReducedAccuracyGeolocatorPlatform();
       GeolocatorPlatform.instance = reduced;
@@ -1663,7 +1666,7 @@ void main() {
       await reduced.dispose();
     });
 
-    testWidgets('an approximate grant that never delivers a fix still says '
+    recordingWidgetTest('an approximate grant that never delivers a fix still says '
         'distance is paused, from the first second', (tester) async {
       // The reported case: Android "approximate only", no coarse fix ever
       // arrives, so nothing reaches the accuracy gate to flag a stall.
@@ -1725,7 +1728,7 @@ void main() {
       await reduced.dispose();
     });
 
-    testWidgets('a precise grant records with no precise-location notice',
+    recordingWidgetTest('a precise grant records with no precise-location notice',
         (tester) async {
       await pumpRunScreen(tester);
 
@@ -1819,7 +1822,7 @@ void main() {
       tester.takeException();
     }
 
-    testWidgets(
+    recordingWidgetTest(
         'Open settings on "Allow location all the time" holds the start '
         'instead of recording behind Settings', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -1843,7 +1846,7 @@ void main() {
       }
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'Open settings on the battery-optimisation hint holds the start too',
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -1864,7 +1867,7 @@ void main() {
       }
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'the battery-optimisation hint shows on the first START with no run '
         'length to judge by, is marked shown, and Not now starts the run',
         (tester) async {
@@ -1972,7 +1975,7 @@ void main() {
       tester.takeException();
     }
 
-    testWidgets(
+    recordingWidgetTest(
         'under the phone dock the panel is Discard, Pause and Lap, expanded '
         'and collapsed', (tester) async {
       await pumpUnder(tester, docked: true);
@@ -1992,7 +1995,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'under the phone dock the start screen draws no Start of its own, '
         'and a start request runs the countdown', (tester) async {
       await pumpUnder(tester, docked: true);
@@ -2013,7 +2016,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('a cancel request during the countdown returns to the start '
+    recordingWidgetTest('a cancel request during the countdown returns to the start '
         'screen without recording', (tester) async {
       final runStore = await pumpUnder(tester, docked: true);
 
@@ -2037,7 +2040,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('a start request made before the page is built is taken on '
+    recordingWidgetTest('a start request made before the page is built is taken on '
         'its first frame, and is spent on arrival', (tester) async {
       runStartRequests.request(RunStartRequest.start);
       await pumpUnder(tester, docked: true);
@@ -2053,7 +2056,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('without a dock (the rail layout) the panel keeps its Stop',
+    recordingWidgetTest('without a dock (the rail layout) the panel keeps its Stop',
         (tester) async {
       await pumpUnder(tester, docked: false);
       await reachRecording(tester);
@@ -2068,7 +2071,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('a stop request ends and saves the run, and is ignored idle',
+    recordingWidgetTest('a stop request ends and saves the run, and is ignored idle',
         (tester) async {
       final runStore = await pumpUnder(tester, docked: true);
 
@@ -2095,7 +2098,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'a summary-dismiss request closes the finished summary to the start '
         'screen, and is ignored idle', (tester) async {
       final runStore = await pumpUnder(tester, docked: true);
@@ -2201,7 +2204,7 @@ void main() {
       return runStore;
     }
 
-    testWidgets('cold start prompts Resume / Finish / Discard', (tester) async {
+    recordingWidgetTest('cold start prompts Resume / Finish / Discard', (tester) async {
       await pumpResume(tester);
       expect(find.text('Resume your run?'), findsOneWidget);
       expect(find.text('Resume'), findsOneWidget);
@@ -2209,7 +2212,7 @@ void main() {
       expect(find.text('Discard'), findsOneWidget);
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'the prompt shows the partial\'s distance and elapsed time '
         '(BUG-006)', (tester) async {
       // An 11-minute stationary session: the old banner said "11m" and meant
@@ -2239,7 +2242,7 @@ void main() {
       );
     });
 
-    testWidgets('Discard clears the in-progress file and returns to idle',
+    recordingWidgetTest('Discard clears the in-progress file and returns to idle',
         (tester) async {
       final runStore = await pumpResume(tester);
       await tester.tap(find.text('Discard'));
@@ -2254,7 +2257,7 @@ void main() {
       expect(find.text('Resume your run?'), findsNothing);
     });
 
-    testWidgets('Finish now finalizes the SAME run id without recording',
+    recordingWidgetTest('Finish now finalizes the SAME run id without recording',
         (tester) async {
       final runStore = await pumpResume(tester);
       await tester.tap(find.text('Finish now'));
@@ -2271,7 +2274,7 @@ void main() {
       expect(find.text('START'), findsOneWidget);
     });
 
-    testWidgets('Resume does not re-announce the distance already banked',
+    recordingWidgetTest('Resume does not re-announce the distance already banked',
         (tester) async {
       final bridgeCalls = <MethodCall>[];
       mockMethodChannel('run_app/run_notification', (call) async {
@@ -2301,7 +2304,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('Resume continues the SAME run — hold-Finish saves partial id',
+    recordingWidgetTest('Resume continues the SAME run — hold-Finish saves partial id',
         (tester) async {
       final runStore = await pumpResume(tester);
       await tester.tap(find.text('Resume'));
@@ -2347,7 +2350,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets(
+    recordingWidgetTest(
         'Resume restores the followed route so finishing keeps it linked (#672)',
         (tester) async {
       final route = _testRoute('route-resume-1');
@@ -2465,7 +2468,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('is absent while recording when no belt is paired',
+    recordingWidgetTest('is absent while recording when no belt is paired',
         (tester) async {
       await pumpWithPairedBelt(tester, paired: false);
       await reachRecording(tester);
@@ -2474,7 +2477,7 @@ void main() {
               'where the runner is pointed instead');
     });
 
-    testWidgets('renders off by default once a belt is paired', (tester) async {
+    recordingWidgetTest('renders off by default once a belt is paired', (tester) async {
       await pumpWithPairedBelt(tester);
       await reachRecording(tester);
       expect(find.text('Treadmill mode'), findsOneWidget);
@@ -2486,7 +2489,7 @@ void main() {
           reason: 'nothing is claimed about a belt the runner has not engaged');
     });
 
-    testWidgets('turning it on feeds the belt speed into the readout',
+    recordingWidgetTest('turning it on feeds the belt speed into the readout',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2498,7 +2501,7 @@ void main() {
           reason: 'a connected belt states the speed it is reporting');
     });
 
-    testWidgets('turning it off drops the belt readout', (tester) async {
+    recordingWidgetTest('turning it off drops the belt readout', (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
       await engageBelt(tester, treadmill);
@@ -2520,7 +2523,7 @@ void main() {
               'figure must not linger beside a disengaged toggle');
     });
 
-    testWidgets('a mid-run disconnect says the belt is not feeding',
+    recordingWidgetTest('a mid-run disconnect says the belt is not feeding',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2538,7 +2541,7 @@ void main() {
               'disclosed after the banner expires');
     });
 
-    testWidgets('a mid-run disconnect leaves the recording running',
+    recordingWidgetTest('a mid-run disconnect leaves the recording running',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2564,7 +2567,7 @@ void main() {
           reason: 'Finish must stay reachable through an auxiliary failure');
     });
 
-    testWidgets('reconnecting is disclosed rather than a frozen speed',
+    recordingWidgetTest('reconnecting is disclosed rather than a frozen speed',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2579,7 +2582,7 @@ void main() {
               'hold the last speed as if it were current');
     });
 
-    testWidgets('a connect failure is disclosed on the toggle', (tester) async {
+    recordingWidgetTest('a connect failure is disclosed on the toggle', (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
       // A belt that was off at launch reports connectFailed and never
@@ -2595,7 +2598,7 @@ void main() {
               'the one-tap reconnect, mirroring the HR strap');
     });
 
-    testWidgets('connecting is disclosed on the toggle', (tester) async {
+    recordingWidgetTest('connecting is disclosed on the toggle', (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
       await engageBelt(tester, treadmill);
@@ -2607,7 +2610,7 @@ void main() {
       expect(find.text('Belt 10.0 km/h'), findsNothing);
     });
 
-    testWidgets('a belt sample fault does not disturb the recording',
+    recordingWidgetTest('a belt sample fault does not disturb the recording',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2626,7 +2629,7 @@ void main() {
           isNotEmpty);
     });
 
-    testWidgets('the belt keeps feeding across a pause and resume',
+    recordingWidgetTest('the belt keeps feeding across a pause and resume',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2654,7 +2657,7 @@ void main() {
       tester.takeException();
     });
 
-    testWidgets('finishing the run cancels the belt subscription',
+    recordingWidgetTest('finishing the run cancels the belt subscription',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2674,7 +2677,7 @@ void main() {
               'recorder or a disposed screen');
     });
 
-    testWidgets('a belt that reconnects states nothing until it feeds again',
+    recordingWidgetTest('a belt that reconnects states nothing until it feeds again',
         (tester) async {
       // The subtitle switches on the status, so the three non-feeding arms are
       // disclosed whatever `_treadmillSpeedKmh` holds. What that structure
@@ -2702,7 +2705,7 @@ void main() {
               'blank because it is true');
     });
 
-    testWidgets('a fresh sample after a reconnect is the figure shown',
+    recordingWidgetTest('a fresh sample after a reconnect is the figure shown',
         (tester) async {
       // The negative control for the case above: the blank is a pending
       // reading, not a subscription the drop tore down.
@@ -2722,7 +2725,7 @@ void main() {
       expect(find.text('Belt 10.0 km/h'), findsNothing);
     });
 
-    testWidgets('a connect failure after a live belt clears the last figure',
+    recordingWidgetTest('a connect failure after a live belt clears the last figure',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2737,7 +2740,7 @@ void main() {
               'the runner needs is that distance is coming from GPS');
     });
 
-    testWidgets('an engaged belt with no sample yet claims nothing',
+    recordingWidgetTest('an engaged belt with no sample yet claims nothing',
         (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -2753,7 +2756,7 @@ void main() {
               'one state with nothing to say');
     });
 
-    testWidgets('a belt failure while the toggle is off says nothing at all',
+    recordingWidgetTest('a belt failure while the toggle is off says nothing at all',
         (tester) async {
       // A background belt's connection churn must not narrate an outdoor GPS
       // run. The status arm is only entered while the runner engaged the mode.
@@ -2770,7 +2773,7 @@ void main() {
       expect(find.text('No belt data — distance from GPS'), findsNothing);
     });
 
-    testWidgets('the belt speed is stated in the runner own unit',
+    recordingWidgetTest('the belt speed is stated in the runner own unit',
         (tester) async {
       // The figure is belt-reported km/h; a miles runner reads mph. Nothing
       // else pins the conversion, so an inverted factor would ship.
@@ -2869,7 +2872,7 @@ void main() {
 
     bool sheetShowing() => find.byType(RaceStopSheet).evaluate().isNotEmpty;
 
-    testWidgets('Stop opens Resume race / Finish race and Resume keeps racing',
+    recordingWidgetTest('Stop opens Resume race / Finish race and Resume keeps racing',
         (tester) async {
       final raceSocial = _RaceResultSocial();
       final r = await pumpRacing(tester, raceSocial);
@@ -2894,7 +2897,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('Finish race stops, saves and submits a manual finish',
+    recordingWidgetTest('Finish race stops, saves and submits a manual finish',
         (tester) async {
       final raceSocial = _RaceResultSocial();
       final r = await pumpRacing(tester, raceSocial);
@@ -2916,7 +2919,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('Finish race is timed at the Stop, not at the tap',
+    recordingWidgetTest('Finish race is timed at the Stop, not at the tap',
         (tester) async {
       final raceSocial = _RaceResultSocial();
       final spy = _RaceStopSpy(raceSocial);
@@ -2942,7 +2945,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('a host End while the choice is open still files the Finish',
+    recordingWidgetTest('a host End while the choice is open still files the Finish',
         (tester) async {
       // The runner crossed the line and pressed Stop; the host ended the
       // race before they answered the sheet. Their Finish is a stop that
@@ -2970,7 +2973,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('each fix reaches the detector once, at its own instant',
+    recordingWidgetTest('each fix reaches the detector once, at its own instant',
         (tester) async {
       // The detector interpolates a crossing between consecutive fixes, so a
       // fix re-offered on every recorder tick at a later clock reading would
@@ -2998,7 +3001,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('no fix reaches the detector while paused, and Resume restarts '
+    recordingWidgetTest('no fix reaches the detector while paused, and Resume restarts '
         'the feed', (tester) async {
       final raceSocial = _RaceResultSocial();
       final spy = _RaceStopSpy(raceSocial);
@@ -3031,7 +3034,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('the stop sheet offers Finish race at 90% and DNF just under',
+    recordingWidgetTest('the stop sheet offers Finish race at 90% and DNF just under',
         (tester) async {
       final raceSocial = _RaceResultSocial();
       final spy = _RaceStopSpy(raceSocial);
@@ -3070,7 +3073,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('after the host ends the race, Stop stops outright',
+    recordingWidgetTest('after the host ends the race, Stop stops outright',
         (tester) async {
       final raceSocial = _RaceResultSocial();
       final r = await pumpRacing(tester, raceSocial);
@@ -3157,7 +3160,7 @@ void main() {
       tester.takeException();
     }
 
-    testWidgets('before the start line the screen shows how far it is, and '
+    recordingWidgetTest('before the start line the screen shows how far it is, and '
         'crossing it is cued by voice and haptic', (tester) async {
       final cues = _SpokenCues();
       final r = await pumpLined(tester, _UndoableRaceSocial(), cues);
@@ -3174,7 +3177,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('a finish-line crossing files the finish and holds the run '
+    recordingWidgetTest('a finish-line crossing files the finish and holds the run '
         'open behind Not finished? Resume, then stops', (tester) async {
       final social = _UndoableRaceSocial();
       final cues = _SpokenCues();
@@ -3203,7 +3206,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('the ordinary Resume control during the window is the undo',
+    recordingWidgetTest('the ordinary Resume control during the window is the undo',
         (tester) async {
       final social = _UndoableRaceSocial();
       final r = await pumpLined(tester, social, _SpokenCues());
@@ -3223,7 +3226,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('Not finished? Resume voids the finish and records on',
+    recordingWidgetTest('Not finished? Resume voids the finish and records on',
         (tester) async {
       final social = _UndoableRaceSocial();
       final r = await pumpLined(tester, social, _SpokenCues());

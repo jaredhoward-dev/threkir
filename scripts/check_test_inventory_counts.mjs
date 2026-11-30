@@ -204,6 +204,17 @@ export const DART_TEST_WRAPPERS = [
 			'(issue #1374 TO-6, decisions § 2502). Counted as one declaration, as written; ' +
 			'it expands to one test per locale at run time.',
 	},
+	{
+		call: 'recordingWidgetTest',
+		definedIn: 'apps/mobile_android/test/pump_until.dart',
+		wraps: 'testWidgets',
+		reason:
+			'A `RunScreen` unmounted mid-run checkpoints from `dispose` through a `compute` ' +
+			'isolate, and the framework unmounts only after the body, so a `tearDown` that ' +
+			'deletes the store directory races that write. The wrapper unmounts inside the test ' +
+			'and pumps until the store settles; run_screen_recording_flow_test declares every ' +
+			'case through it.',
+	},
 ];
 
 /**
