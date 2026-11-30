@@ -481,7 +481,8 @@ test('a road crossed across a trail_review join is one crossing, read from befor
 	const A = 60;
 	const B = 61;
 	const joined = { ...nodes, [A]: { lat: 0, lon: 0.0005, ele: 10 }, [B]: { lat: 0.00004, lon: 0.0005, ele: 10 } };
-	const joinWay = { id: -1, nodes: [A, B], tags: {}, join: true };
+	const joinWay = { id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) };
+	/** @type {import('./course_geometry.mjs').SnapshotWay[]} */
 	const pieces = [{ ...alpha, id: 14, nodes: [1, A] }, { ...alpha, id: 15, nodes: [B, 2, 5, 3] }, joinWay, beta];
 	const road = { highway: 'trunk', name: 'Route 5' };
 	const roadCrossings = {
@@ -495,6 +496,6 @@ test('a road crossed across a trail_review join is one crossing, read from befor
 	assert.deepEqual(g.steps.filter((s) => s.kind === 'junction').map((s) => s.name), ['Beta Trail'], 'the join is no step');
 	assert.equal(routeGuideRefusal(g), null);
 	// Read edge by edge, without the join, the step from A to B runs along the road and the crossing vanishes.
-	const plain = pieces.map((w) => (w === joinWay ? { ...w, tags: { highway: 'path', name: 'Alpha Trail' }, join: false } : w));
+	const plain = pieces.map((w) => (w === joinWay ? { id: w.id, nodes: w.nodes, tags: { highway: 'path', name: 'Alpha Trail' } } : w));
 	assert.deepEqual(roadCrossingSteps(joinedGuide(plain)), []);
 });
