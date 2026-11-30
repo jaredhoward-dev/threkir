@@ -11796,12 +11796,16 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 
 	const { data: storedRows, error: storedErr } = await supabase
 		.from(TABLES.global_segment_efforts)
-		.select('id, global_segment_id, time_seconds, started_at, matched_by')
+		.select('id, global_segment_id, time_seconds, started_at, matched_by, state')
 		.eq('run_id', input.run_id);
 	if (storedErr) {
 		console.warn('global segment efforts read failed', input.run_id, storedErr);
 		return 0;
 	}
+	// A run holding an excluded or held effort is under server review (decisions
+	// § 2626, § 2631): the owner may neither delete nor re-insert it, so the
+	// fallback leaves the run to the server pass and stamps nothing.
+	if ((storedRows ?? []).some((row) => row.state !== 'ok')) return 0;
 	const stored = new Map((storedRows ?? []).map((row) => [row.global_segment_id, row]));
 
 	const staleIds: string[] = [];
@@ -11863,6 +11867,10 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 		console.warn('global segment efforts refused by the client bounds', input.run_id, written.refused);
 	}
 	if (written.error) {
+		// A track rewritten after scoring makes the server insert any new effort
+		// under review, which the owner's ok-only insert policy refuses (42501):
+		// that run belongs to the server pass, so it is not a failure to report.
+		if (written.error.code === '42501') return written.written;
 		// Don't stamp on a failed write — the run stays un-scored so
 		// the next view retries rather than dropping real matches.
 		console.warn('global segment effort write failed', input.run_id, written.error);
