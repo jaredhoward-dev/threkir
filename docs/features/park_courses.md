@@ -474,6 +474,18 @@ are normal for a receiver, which is why `fabricated_shape` needs the even pace
 too. The run-level cadence check reads a run with long stops as slow and skips
 it: a false negative, never a false positive.
 
+**Tuning them** (decisions § 2650, migration `20280112110000`). An admin
+reads the findings at `/admin/signal-quality` (linked from `/admin/reports`):
+for the newest detector version, each measured value's threshold, how many
+runs had it, how many carry its flag, and its 10th/50th/90th/99th
+percentiles, a percentile past its threshold marked; below it, the flagged
+runs newest first, filterable by flag, each with the values past their
+threshold, the stored findings and a link to each of the run's course times
+in the effort panel. Versions are never pooled. The page's thresholds are a
+copy pinned to `signal_quality.ts` by a web unit test, so tuning is still one
+edit there (and a `SIGNAL_QUALITY_VERSION` bump). The page shows no runner
+name; it changes nothing.
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration

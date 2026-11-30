@@ -7739,6 +7739,42 @@ export type Database = {
         Args: { p_effort_id: string; p_reason: string; p_state: string }
         Returns: string
       }
+      admin_signal_quality_flagged: {
+        Args: {
+          p_before_computed?: string
+          p_before_run_id?: string
+          p_detector_version?: number
+          p_flag?: string
+          p_limit?: number
+        }
+        Returns: {
+          activity_type: string
+          computed_at: string
+          detector_version: number
+          distance_m: number
+          duration_s: number
+          effort_ids: string[]
+          findings: Json
+          flags: string[]
+          run_id: string
+          started_at: string
+        }[]
+      }
+      admin_signal_quality_summary: {
+        Args: { p_detector_version?: number }
+        Returns: {
+          detector_version: number
+          flag: string
+          measured: number
+          metric: string
+          p10: number
+          p50: number
+          p90: number
+          p99: number
+          runs: number
+          flagged: number
+        }[]
+      }
       admin_unhide_target: {
         Args: { p_target_id: string; p_target_kind: string }
         Returns: boolean

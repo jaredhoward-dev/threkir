@@ -1,0 +1,139 @@
+/// Shaping for the operator's signal-quality tuning page
+/// (/admin/signal-quality, issue #1455, decisions § 2650).
+///
+/// The thresholds are segment-match's (`segment-match/signal_quality.ts`,
+/// detector version 1). SQL deliberately holds no copy; this one is pinned to
+/// that file by `signal_quality.test.ts`, so a tuned constant that is not
+/// copied here fails the unit job.
+
+export type SignalMetric =
+	| 'accuracy_p90_m'
+	| 'gnss_used_median'
+	| 'gnss_cn0_median_dbhz'
+	| 'cadence_spm'
+	| 'cadence_speed_mps'
+	| 'timing_mode_share'
+	| 'timing_hop_speed_cv'
+	| 'line_straight_share';
+
+export type SignalFlag =
+	| 'poor_accuracy'
+	| 'weak_gnss'
+	| 'walking_cadence_at_speed'
+	| 'fabricated_shape'
+	| 'over_smooth_line';
+
+export const SIGNAL_FLAGS: readonly SignalFlag[] = [
+	'poor_accuracy',
+	'weak_gnss',
+	'walking_cadence_at_speed',
+	'fabricated_shape',
+	'over_smooth_line',
+];
+
+/** How a value meets its threshold: `gt` over it, `gte` at or over, `lt` under it. */
+export type ThresholdSide = 'gt' | 'gte' | 'lt';
+
+export type MetricUnit = 'm' | 'count' | 'dbhz' | 'spm' | 'mps' | 'share' | 'ratio';
+
+export interface MetricThreshold {
+	/** The constant's name in segment-match/signal_quality.ts. */
+	constant: string;
+	value: number;
+	side: ThresholdSide;
+	unit: MetricUnit;
+}
+
+export const METRIC_THRESHOLDS: Record<SignalMetric, MetricThreshold> = {
+	accuracy_p90_m: { constant: 'ACCURACY_P90_SUSPECT_M', value: 25, side: 'gt', unit: 'm' },
+	gnss_used_median: { constant: 'GNSS_USED_MEDIAN_SUSPECT', value: 4, side: 'lt', unit: 'count' },
+	gnss_cn0_median_dbhz: { constant: 'GNSS_CN0_MEDIAN_SUSPECT_DBHZ', value: 25, side: 'lt', unit: 'dbhz' },
+	cadence_spm: { constant: 'CADENCE_WALKING_MAX_SPM', value: 140, side: 'lt', unit: 'spm' },
+	cadence_speed_mps: { constant: 'CADENCE_CHECK_MIN_SPEED_MPS', value: 4.0, side: 'gte', unit: 'mps' },
+	timing_mode_share: { constant: 'TIMESTAMP_MODE_SHARE_SUSPECT', value: 0.98, side: 'gte', unit: 'share' },
+	timing_hop_speed_cv: { constant: 'HOP_SPEED_CV_SUSPECT', value: 0.03, side: 'lt', unit: 'ratio' },
+	line_straight_share: { constant: 'STRAIGHT_SHARE_SUSPECT', value: 0.8, side: 'gte', unit: 'share' },
+};
+
+export function isSignalMetric(metric: string): metric is SignalMetric {
+	return Object.hasOwn(METRIC_THRESHOLDS, metric);
+}
+
+export function isSignalFlag(flag: string): flag is SignalFlag {
+	return (SIGNAL_FLAGS as readonly string[]).includes(flag);
+}
+
+/** Whether a measured value lies on the flagging side of its threshold. */
+export function beyondThreshold(metric: SignalMetric, value: number | null): boolean {
+	if (value === null || !Number.isFinite(value)) return false;
+	const t = METRIC_THRESHOLDS[metric];
+	if (t.side === 'gt') return value > t.value;
+	if (t.side === 'gte') return value >= t.value;
+	return value < t.value;
+}
+
+/** A measured value in its unit, in the reader's locale; null stays null. */
+export function formatMetricValue(metric: SignalMetric, value: number | null, locale: string): string | null {
+	if (value === null || !Number.isFinite(value)) return null;
+	const unit = METRIC_THRESHOLDS[metric].unit;
+	if (unit === 'share') {
+		return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(value);
+	}
+	const digits = unit === 'ratio' ? 3 : unit === 'count' || unit === 'spm' ? 0 : 1;
+	const n = new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+	switch (unit) {
+		case 'm':
+			return `${n} m`;
+		case 'dbhz':
+			return `${n} dB-Hz`;
+		case 'spm':
+			return `${n} spm`;
+		case 'mps':
+			return `${n} m/s`;
+		default:
+			return n;
+	}
+}
+
+/** The threshold as the operator reads it: "> 25 m", "< 4", ">= 98 %". */
+export function formatThreshold(metric: SignalMetric, locale: string): string {
+	const t = METRIC_THRESHOLDS[metric];
+	const sign = t.side === 'gt' ? '>' : t.side === 'gte' ? '≥' : '<';
+	return `${sign} ${formatMetricValue(metric, t.value, locale)}`;
+}
+
+/** The flagged share of the measured runs, or null with nothing measured. */
+export function flaggedShare(flagged: number, measured: number): number | null {
+	return measured > 0 ? flagged / measured : null;
+}
+
+type FindingsObject = { [k: string]: unknown };
+
+function numberAt(findings: unknown, section: string, key: string): number | null {
+	if (!findings || typeof findings !== 'object' || Array.isArray(findings)) return null;
+	const s = (findings as FindingsObject)[section];
+	if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+	const v = (s as FindingsObject)[key];
+	return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** Each metric's value in one run's stored findings, as the summary reads it:
+ *  the cadence pair only for a run the detector checked. */
+export function metricValues(findings: unknown): Record<SignalMetric, number | null> {
+	const cadence =
+		findings && typeof findings === 'object' && !Array.isArray(findings)
+			? (findings as FindingsObject).cadence
+			: undefined;
+	const checked =
+		!!cadence && typeof cadence === 'object' && !Array.isArray(cadence) && (cadence as FindingsObject).checked === true;
+	return {
+		accuracy_p90_m: numberAt(findings, 'accuracy', 'p90_m'),
+		gnss_used_median: numberAt(findings, 'gnss', 'used_median'),
+		gnss_cn0_median_dbhz: numberAt(findings, 'gnss', 'cn0_median_dbhz'),
+		cadence_spm: checked ? numberAt(findings, 'cadence', 'spm') : null,
+		cadence_speed_mps: checked ? numberAt(findings, 'cadence', 'speed_mps') : null,
+		timing_mode_share: numberAt(findings, 'timing', 'mode_share'),
+		timing_hop_speed_cv: numberAt(findings, 'timing', 'hop_speed_cv'),
+		line_straight_share: numberAt(findings, 'line', 'straight_share'),
+	};
+}
