@@ -38,6 +38,8 @@ import { readIfExists } from './lib/read_if_exists.mjs';
 import { ROAD_HIGHWAY_PATTERN, parseRoadCrossings } from './lib/road_crossings.mjs';
 import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
+import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
+import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 const OSM_API = 'https://api.openstreetmap.org/api/0.6';
@@ -46,31 +48,35 @@ const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const ELEVATION_CONCURRENCY = 4;
 const REQUEST_TIMEOUT_MS = 30_000;
 
-/** @param {string} url @param {RequestInit} [init] */
-async function getJson(url, init = {}) {
-	for (let attempt = 1; ; attempt++) {
-		/** @type {Response | null} */
-		let res = null;
-		let text = '';
-		try {
-			// Without a deadline one stalled EPQS connection hangs the whole run.
-			res = await fetch(url, {
-				...init,
-				headers: { 'User-Agent': USER_AGENT, ...init.headers },
-				signal: AbortSignal.timeout(init.method === 'POST' ? 4 * REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
-			});
-			// EPQS sometimes answers 200 with an empty body under load; that is
-			// a transient failure, not data.
-			text = res.ok ? await res.text() : '';
-		} catch (err) {
-			if (attempt >= 5) throw new Error(`${url} -> ${err}`);
-		}
-		if (res?.ok && text.trim() !== '') return JSON.parse(text);
-		if (res && (attempt >= 5 || (!res.ok && res.status < 500 && res.status !== 429))) {
-			throw new Error(`${url} -> HTTP ${res.status}${res.ok ? ' with an empty body' : ''}`);
-		}
-		await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
-	}
+/**
+ * A JSON request with the project's User-Agent, retried on transient failures
+ * (`lib/fetch_retry.mjs`). An Overpass POST gets a longer deadline: its query
+ * runs server-side for up to the 180 s it asks for.
+ *
+ * @param {string} url @param {RequestInit} [init]
+ */
+function getJson(url, init = {}) {
+	return fetchJsonWithRetry(
+		url,
+		{ ...init, headers: { 'User-Agent': USER_AGENT, ...init.headers } },
+		{
+			timeoutMs: init.method === 'POST' ? 4 * REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+			onRetry: ({ attempt, waitMs, cause }) =>
+				console.warn(`${init.method ?? 'GET'} ${url}: ${cause}; retry ${attempt} in ${Math.round(waitMs / 1000)} s`),
+		},
+	);
+}
+
+/**
+ * Write through a temporary file and rename it into place, so a run killed
+ * mid-write leaves the previous `snapshot.json`, never half of a new one.
+ *
+ * @param {string} snapshotPath @param {unknown} snapshot
+ */
+function writeSnapshot(snapshotPath, snapshot) {
+	const tmp = `${snapshotPath}.tmp`;
+	fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 1)}\n`);
+	fs.renameSync(tmp, snapshotPath);
 }
 
 /**
@@ -122,7 +128,7 @@ async function roadCrossingsOnly(snapshotPath) {
 	const snapshot = JSON.parse(text);
 	const nodeIds = Object.keys(snapshot.nodes).map(Number);
 	snapshot.road_crossings = await fetchRoadCrossings(nodeIds);
-	fs.writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 1)}\n`);
+	writeSnapshot(snapshotPath, snapshot);
 	console.log(`${snapshotPath}: ${Object.keys(snapshot.road_crossings.nodes).length} course nodes on a motor road`);
 }
 
@@ -154,7 +160,7 @@ async function courseEndsOnly(dir) {
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
 		ends: parseCourseEnds(body, ends),
 	};
-	fs.writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 1)}\n`);
+	writeSnapshot(snapshotPath, snapshot);
 	console.log(`${snapshotPath}: ${ends.length} course ends`);
 }
 
@@ -208,16 +214,14 @@ async function main() {
 		}
 	}
 	// EPQS takes several seconds a point, so a few run at once; more than
-	// that only gets throttled.
-	const queue = [...missing];
-	await Promise.all(
-		Array.from({ length: ELEVATION_CONCURRENCY }, async () => {
-			for (let node = queue.shift(); node; node = queue.shift()) {
-				node.ele = await elevationM(node.lat, node.lon);
-			}
-		}),
-	);
-	const fetched = missing.length;
+	// that only gets throttled. Each one is saved as it lands, so a run that
+	// fails later resumes from here instead of starting over.
+	const cache = openElevationCache(dir);
+	const { fetched, resumed } = await fillElevations(missing, {
+		cache,
+		fetchElevation: elevationM,
+		concurrency: ELEVATION_CONCURRENCY,
+	});
 
 	const sortedNodes = Object.fromEntries(
 		Object.entries(nodes).sort(([a], [b]) => Number(a) - Number(b)),
@@ -235,9 +239,10 @@ async function main() {
 		// gate stages any end that no longer sits where they were fetched.
 		...(previousSnapshot.course_ends ? { course_ends: previousSnapshot.course_ends } : {}),
 	};
-	fs.writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 1)}\n`);
+	writeSnapshot(snapshotPath, snapshot);
+	cache.remove();
 	console.log(
-		`${snapshotPath}: ${Object.keys(ways).length} ways, ${Object.keys(nodes).length} nodes, ${fetched} elevations fetched`,
+		`${snapshotPath}: ${Object.keys(ways).length} ways, ${Object.keys(nodes).length} nodes, ${fetched} elevations fetched${resumed ? `, ${resumed} resumed from ${path.basename(cache.file)}` : ''}`,
 	);
 }
 
