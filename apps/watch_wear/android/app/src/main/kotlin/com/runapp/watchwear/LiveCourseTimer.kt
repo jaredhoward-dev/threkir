@@ -305,6 +305,20 @@ fun formatCourseTime(elapsedS: Double): String {
 /// own time as it finishes. Null before the first start.
 data class CourseCueView(val finishedS: Double?, val laps: Int = 0)
 
+/// The words of [cue], the same ones the running screen, the tile and the
+/// phone's park course cue say: "Timing started", "Finished! 21:42", or
+/// "Finished! Best 21:42" once more than one lap has finished. [getString] is
+/// `Context.getString`, passed in so the tile, the screen and a JVM test
+/// share one rule.
+fun courseCueLabel(cue: CourseCueView, getString: (Int, Array<out Any>) -> String): String =
+    when (val s = cue.finishedS) {
+        null -> getString(R.string.course_timing_started, emptyArray())
+        else -> getString(
+            if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished,
+            arrayOf(formatCourseTime(s)),
+        )
+    }
+
 /// The cue after [events], from [current]. A start after a finish keeps the
 /// finish: a loop's next lap must not hide the time the board will show.
 fun courseCueAfter(current: CourseCueView?, events: List<CourseEvent>): CourseCueView? {

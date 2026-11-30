@@ -2237,14 +2237,10 @@ private fun RoutePickerScreen(
 }
 
 @Composable
-private fun courseCueText(cue: com.runapp.watchwear.CourseCueView): String =
-    when (val s = cue.finishedS) {
-        null -> stringResource(R.string.course_timing_started)
-        else -> stringResource(
-            if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished,
-            com.runapp.watchwear.formatCourseTime(s),
-        )
-    }
+private fun courseCueText(cue: com.runapp.watchwear.CourseCueView): String {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return com.runapp.watchwear.courseCueLabel(cue) { id, args -> context.getString(id, *args) }
+}
 
 /// The race line on the running screen: the gun clock while the race is
 /// live, ticking from the device clock against the offset-corrected gun so it

@@ -85,9 +85,20 @@ class ParkCourseWiringTest {
     }
 
     @Test
+    fun `the course line reaches the active-run tile, scoped to this run`() {
+        val publish = body(vm, "private fun publishCourseEvents(")
+        assertTrue(publish.contains("publishCourseGlance(_state.value.thisRunId, cue)"))
+        val glance = body(vm, "private fun publishCourseGlance(")
+        assertTrue(glance.contains("it.runId == runId) it.copy(courseCue = cue) else it"))
+        assertTrue(glance.contains("ActiveRunTileService.requestUpdate(getApplication())"))
+        assertTrue(glance.contains("catch (e: Throwable)"))
+        assertTrue(read("tiles/ActiveRunTileService.kt").contains("activeStatusLabel(metrics)"))
+    }
+
+    @Test
     fun `the running screen and the summary say the best lap once there are two, from the cue`() {
-        val text = body(ui, "private fun courseCueText(")
-        assertTrue(text.contains("if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished"))
+        assertTrue("one wording for the screen and the tile", body(ui, "private fun courseCueText(").contains("courseCueLabel(cue)"))
+        assertTrue(read("LiveCourseTimer.kt").contains("if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished"))
         val call = ui.indexOf("Stage.PostRun -> PostRunScreen(")
         assertTrue(call >= 0)
         assertTrue("the summary gets the cue", ui.substring(call, ui.indexOf("Stage.RoutePicker", call)).contains("courseCue = state.courseCue"))
