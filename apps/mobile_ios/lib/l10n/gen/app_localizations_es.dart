@@ -6075,6 +6075,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Una de tus publicaciones se ocultó tras ser denunciada';
 
   @override
+  String get profileNotifEffortOffBoard =>
+      'Uno de tus tiempos ya no está en la clasificación. Abre la actividad para ver por qué.';
+
+  @override
+  String get profileNotifEffortBackOnBoard =>
+      'Tu tiempo vuelve a estar en la clasificación.';
+
+  @override
   String get profileNotifDataExportReady =>
       'Tu exportación de datos está lista para descargar';
 

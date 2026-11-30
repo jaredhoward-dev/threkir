@@ -7899,6 +7899,14 @@
   "@profileNotifContentHidden": {
     "description": "Notification text for one of the user's own posts being hidden after reports"
   },
+  "profileNotifEffortOffBoard": "One of your times is off the board. Open the run to see why.",
+  "@profileNotifEffortOffBoard": {
+    "description": "Notification text for one of the user's catalogue times taken off the boards (excluded or held for review) by an admin"
+  },
+  "profileNotifEffortBackOnBoard": "Your time is back on the board.",
+  "@profileNotifEffortBackOnBoard": {
+    "description": "Notification text for one of the user's catalogue times restored to the boards by an admin"
+  },
   "profileNotifDataExportReady": "Your data export is ready to download",
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"

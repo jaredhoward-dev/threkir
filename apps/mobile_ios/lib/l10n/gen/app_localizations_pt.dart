@@ -6085,6 +6085,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Uma das suas publicações foi ocultada após ser denunciada';
 
   @override
+  @override
+  String get profileNotifEffortOffBoard =>
+      'Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.';
+
+  @override
+  String get profileNotifEffortBackOnBoard =>
+      'O seu tempo voltou à classificação.';
+
   String get profileNotifDataExportReady =>
       'A sua exportação de dados está pronta para transferir';
 
@@ -30839,6 +30847,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get profileNotifContentHidden =>
       'Uma das suas publicações foi ocultada após ser denunciada';
+
+  @override
+  String get profileNotifEffortOffBoard =>
+      'Um dos seus tempos saiu do ranking. Abra a atividade para ver o motivo.';
+
+  @override
+  String get profileNotifEffortBackOnBoard => 'Seu tempo voltou ao ranking.';
 
   @override
   String get profileNotifDataExportReady =>

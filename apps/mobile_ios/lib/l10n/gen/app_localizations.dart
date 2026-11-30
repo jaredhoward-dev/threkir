@@ -9440,6 +9440,18 @@ abstract class AppLocalizations {
   /// **'One of your posts was hidden after being reported'**
   String get profileNotifContentHidden;
 
+  /// Notification text for one of the user's catalogue times taken off the boards (excluded or held for review) by an admin
+  ///
+  /// In en, this message translates to:
+  /// **'One of your times is off the board. Open the run to see why.'**
+  String get profileNotifEffortOffBoard;
+
+  /// Notification text for one of the user's catalogue times restored to the boards by an admin
+  ///
+  /// In en, this message translates to:
+  /// **'Your time is back on the board.'**
+  String get profileNotifEffortBackOnBoard;
+
   /// Notification text for the user's own Art 20 data export finishing its build
   ///
   /// In en, this message translates to:

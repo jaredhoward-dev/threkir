@@ -169,7 +169,7 @@ src/
     coaching/                     # Coach-athlete roster hub (persona #46): mint/revoke invite links + athlete & coach lists
     coaching/athletes/[id]/       # Coach run-review surface: a linked athlete's recent runs (public+private, RLS §98) + active-plan compliance. fetchAthleteRuns / fetchAthletePlanOverview
     coaching/accept/[token]/      # Public coach-invite landing (redeems via redeem_coach_invite RPC)
-    admin/reports/                # Operator back-office: the moderation queue. Chrome-gated by am_i_admin; every RPC behind it raises 42501 for a non-admin (20270105_001)
+    admin/reports/                # Operator back-office: the moderation queue. Chrome-gated by am_i_admin; every RPC behind it raises 42501 for a non-admin (20270105_001). Also opens one catalogue effort by id (`?effort=`) in SegmentEffortPanel.svelte: state, reason, decision history, exclude / hold / restore with a reason (segment_effort.ts; decisions § 2630)
     admin/club-verification/      # Operator back-office: club verification review (pending / verified / closed), approve with a note when there is no proof, reject or revoke with a reason, per-club history. club_verification_queue / *_club_verification RPCs, app_admins-gated (decisions § 2398)
     club-verification/confirm/    # Landing page of the club verification email proof: reads the token from the URL fragment and confirms on a click (confirm_club_verification_email, anon-callable)
     admin/earnings/               # Operator back-office: platform application fees per UTC month of sale, net of refunds, with a per-host + club breakdown (admin_platform_fee_months / admin_platform_fees_by_host, app_admins-gated; shaped by billing/platform_fee_summary.ts; decisions § 1817)

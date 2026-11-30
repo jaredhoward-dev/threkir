@@ -1594,6 +1594,8 @@
   "profileNotifAchievement": "Ganhaste uma nova conquista",
   "profileNotifChallengeComplete": "Completaste um desafio",
   "profileNotifContentHidden": "Uma das suas publicações foi ocultada após ser denunciada",
+  "profileNotifEffortOffBoard": "Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.",
+  "profileNotifEffortBackOnBoard": "O seu tempo voltou à classificação.",
   "profileNotifDataExportReady": "A sua exportação de dados está pronta para transferir",
   "profileNotifRefundFailed": "Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.",
   "profileNotifGeneric": "{name} interagiu com a sua atividade",

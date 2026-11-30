@@ -5621,6 +5621,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifContentHidden => '報告を受けて、あなたの投稿の1つが非表示になりました';
 
   @override
+  @override
+  String get profileNotifEffortOffBoard =>
+      'あなたのタイムの1つがランキングから外れました。理由はアクティビティで確認できます。';
+
+  @override
+  String get profileNotifEffortBackOnBoard => 'あなたのタイムがランキングに戻りました。';
+
   String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます';
 
   @override

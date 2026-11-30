@@ -1594,6 +1594,8 @@
   "profileNotifAchievement": "Vous avez obtenu un nouveau succès",
   "profileNotifChallengeComplete": "Vous avez terminé un défi",
   "profileNotifContentHidden": "Une de vos publications a été masquée après un signalement",
+  "profileNotifEffortOffBoard": "L'un de vos temps ne figure plus au classement. Ouvrez la sortie pour savoir pourquoi.",
+  "profileNotifEffortBackOnBoard": "Votre temps figure de nouveau au classement.",
   "profileNotifDataExportReady": "Votre export de données est prêt à télécharger",
   "profileNotifRefundFailed": "Un remboursement que nous avions lancé n'a pas pu aboutir. L'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.",
   "profileNotifGeneric": "{name} a interagi avec votre activité",
