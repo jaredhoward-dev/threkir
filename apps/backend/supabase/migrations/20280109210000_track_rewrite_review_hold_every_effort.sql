@@ -19,9 +19,9 @@
 --        standing, by an AFTER INSERT trigger
 --        (private.global_segment_efforts_hold_rewritten, attached by
 --        20280109210001 in place of the BEFORE INSERT trigger
---        global_segment_efforts_rewritten_track) that goes through
---        private.set_segment_effort_state, so the hold is logged as a system
---        decision and revokes / notifies as every other hold does. AFTER,
+--        global_segment_efforts_rewritten_track), logged as a system
+--        decision and, for an effort that counts, revoking / notifying as
+--        every other hold does (see below). AFTER,
 --        not BEFORE, because the owner's insert policy checks the row as
 --        written (`state = 'ok'`): the web fallback writer's row is accepted
 --        and then held, instead of failing its batch with 42501;
@@ -31,6 +31,13 @@
 --        one that slipped past the review (a pass that committed alongside
 --        the upload, or a row from before this migration) is held before its
 --        rewritten time can count.
+--    Every hold goes through private.hold_rewritten_effort: an effort that
+--    counts on boards before the hold goes through
+--    private.set_segment_effort_state (revocation, month notices, the
+--    runner's `effort_off_board`); one on a run that does not count earned
+--    nothing and was never on a board, so it is set `under_review` directly
+--    (the state log still records it, with the system decider) and the runner
+--    is not told a time left a board it was never on.
 --    Rejected: making private.run_counts_on_boards refuse a rewritten run.
 --    There is no run-level "reviewed" state, and decisions are per effort
 --    (an admin restores one time and excludes another), so a run-level rule
@@ -51,6 +58,39 @@
 -- Function DDL only; every existing signature is unchanged, so `create or
 -- replace` keeps grants and attached triggers. The new trigger function is
 -- attached in 20280109210001.
+
+-- ─── 1. the one hold of a rewritten track ────────────────────────────────
+
+create or replace function private.hold_rewritten_effort(p_effort_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_run_id uuid;
+  v_state text;
+begin
+  select e.run_id, e.state into v_run_id, v_state
+    from public.global_segment_efforts e
+   where e.id = p_effort_id
+   for update;
+  if not found or v_state <> 'ok' then
+    return;
+  end if;
+
+  if private.effort_counts_on_boards(v_run_id, v_state) then
+    perform private.set_segment_effort_state(p_effort_id, 'under_review', p_reason);
+  else
+    update public.global_segment_efforts
+       set state = 'under_review',
+           state_reason = p_reason
+     where id = p_effort_id;
+  end if;
+end;
+$$;
+
+revoke execute on function private.hold_rewritten_effort(uuid, text) from public, anon, authenticated;
 
 -- ─── 1 + 2. an owner rewrite of a scored track ───────────────────────────
 -- Body as 20280108200000 apart from the run lookup and the effort filter.
@@ -132,9 +172,8 @@ begin
        and e.state = 'ok'
      order by e.id
   loop
-    perform private.set_segment_effort_state(
+    perform private.hold_rewritten_effort(
       v_effort_id,
-      'under_review',
       'This time is off the board while it is checked, because the run''s track was changed after the time was scored.');
   end loop;
   perform set_config('threkir.effort_state_system', '', true);
@@ -163,9 +202,8 @@ begin
   end if;
 
   perform set_config('threkir.effort_state_system', 'on', true);
-  perform private.set_segment_effort_state(
+  perform private.hold_rewritten_effort(
     new.id,
-    'under_review',
     'This time is off the board while it is checked, because it comes from a track that was changed after the run was first scored.');
   perform set_config('threkir.effort_state_system', v_prev, true);
   return null;
@@ -269,9 +307,8 @@ begin
          )
        order by e.id
     loop
-      perform private.set_segment_effort_state(
+      perform private.hold_rewritten_effort(
         v_effort_id,
-        'under_review',
         'This time is off the board while it is checked, because the run''s track was changed after the time was scored.');
     end loop;
     perform set_config('threkir.effort_state_system', '', true);

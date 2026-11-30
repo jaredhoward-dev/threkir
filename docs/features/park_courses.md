@@ -462,7 +462,8 @@ Appeal line).
   `20280109210000`) is held through `private.set_segment_effort_state`
   as `under_review`, with a reason naming the track change: the state log
   records a null (system) decider, the badges it alone earned are revoked
-  and the runner gets one `effort_off_board` notice. The run is marked rewritten after
+  and the runner gets one `effort_off_board` notice (none when the run had
+  no board place, since the time was never on a board). The run is marked rewritten after
   scoring, and any effort a later pass, or the owner's web fallback writer,
   newly adds on it is held `under_review` too; a re-score also holds any
   `ok` effort on it that nobody has decided on. The run is found from the
