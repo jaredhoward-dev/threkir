@@ -9,10 +9,17 @@
 -- reads a flag: not R, not the public. After a restore the old pending flags
 -- do not hold E again; three new distinct flags do. E2's run is not visible
 -- to the flagger, so it answers "not found" too.
+--
+-- Only vetted flaggers count (decisions § 2634 as amended, migration
+-- 20280110140002): F1-F6 and D each have 5 public runs, auto_hide_target's
+-- rule. On a third effort E3, three unvetted runners (U1-U3) flag and E3
+-- stays on the board; D flags and then deletes their account, and two
+-- vetted flags beside D's orphaned one leave it on the board while a third
+-- vetted flag holds it.
 
 begin;
 
-select plan(31);
+select plan(44);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -23,7 +30,11 @@ values
   ('00000000-0000-0000-0000-0000000f1a03', 'authenticated', 'authenticated', 'flagx-three@sef.local', '', now(), now()),
   ('00000000-0000-0000-0000-0000000f1a04', 'authenticated', 'authenticated', 'flagx-four@sef.local', '', now(), now()),
   ('00000000-0000-0000-0000-0000000f1a05', 'authenticated', 'authenticated', 'flagx-five@sef.local', '', now(), now()),
-  ('00000000-0000-0000-0000-0000000f1a06', 'authenticated', 'authenticated', 'flagx-six@sef.local', '', now(), now());
+  ('00000000-0000-0000-0000-0000000f1a06', 'authenticated', 'authenticated', 'flagx-six@sef.local', '', now(), now()),
+  ('00000000-0000-0000-0000-0000000f1a07', 'authenticated', 'authenticated', 'flagx-new-one@sef.local', '', now(), now()),
+  ('00000000-0000-0000-0000-0000000f1a08', 'authenticated', 'authenticated', 'flagx-new-two@sef.local', '', now(), now()),
+  ('00000000-0000-0000-0000-0000000f1a09', 'authenticated', 'authenticated', 'flagx-new-three@sef.local', '', now(), now()),
+  ('00000000-0000-0000-0000-0000000f1a0a', 'authenticated', 'authenticated', 'flagx-leaver@sef.local', '', now(), now());
 
 insert into user_profiles (id, display_name)
 values
@@ -33,7 +44,11 @@ values
   ('00000000-0000-0000-0000-0000000f1a03', 'Flagx Three'),
   ('00000000-0000-0000-0000-0000000f1a04', 'Flagx Four'),
   ('00000000-0000-0000-0000-0000000f1a05', 'Flagx Five'),
-  ('00000000-0000-0000-0000-0000000f1a06', 'Flagx Six');
+  ('00000000-0000-0000-0000-0000000f1a06', 'Flagx Six'),
+  ('00000000-0000-0000-0000-0000000f1a07', 'Flagx New One'),
+  ('00000000-0000-0000-0000-0000000f1a08', 'Flagx New Two'),
+  ('00000000-0000-0000-0000-0000000f1a09', 'Flagx New Three'),
+  ('00000000-0000-0000-0000-0000000f1a0a', 'Flagx Leaver');
 
 select tests.confirm_consent();
 
@@ -53,13 +68,31 @@ insert into runs (id, user_id, started_at, distance_m, duration_s, source, activ
 values ('f1a2f1a2-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000f1a00', '2026-10-15T14:00:00Z',
         5000, 1200, 'app', 'run', true, '{"activity_type":"run"}'),
        ('f1a2f1a2-0000-0000-0000-00000000a002', '00000000-0000-0000-0000-0000000f1a00', '2026-10-16T14:00:00Z',
-        5000, 1200, 'app', 'run', false, '{"activity_type":"run"}');
+        5000, 1200, 'app', 'run', false, '{"activity_type":"run"}'),
+       ('f1a2f1a2-0000-0000-0000-00000000a003', '00000000-0000-0000-0000-0000000f1a00', '2026-10-17T14:00:00Z',
+        5000, 1200, 'app', 'run', true, '{"activity_type":"run"}');
+
+-- F1-F6 and D are vetted flaggers (5 public runs each, auto_hide_target's
+-- rule); U1-U3 have none.
+insert into runs (user_id, started_at, distance_m, duration_s, source, is_public, metadata)
+select v.uid, now(), 1000, 300, 'app', true, '{"activity_type":"run"}'::jsonb
+from (values
+  ('00000000-0000-0000-0000-0000000f1a01'::uuid),
+  ('00000000-0000-0000-0000-0000000f1a02'::uuid),
+  ('00000000-0000-0000-0000-0000000f1a03'::uuid),
+  ('00000000-0000-0000-0000-0000000f1a04'::uuid),
+  ('00000000-0000-0000-0000-0000000f1a05'::uuid),
+  ('00000000-0000-0000-0000-0000000f1a06'::uuid),
+  ('00000000-0000-0000-0000-0000000f1a0a'::uuid)
+) as v(uid), generate_series(1, 5);
 
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('f1a3f1a3-0000-0000-0000-0000000000f1', 'f1a1f1a1-0000-0000-0000-0000000000e1',
         'f1a2f1a2-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-0000000f1a00', 300, '2026-10-15T14:05:00Z'),
        ('f1a3f1a3-0000-0000-0000-0000000000f2', 'f1a1f1a1-0000-0000-0000-0000000000e1',
-        'f1a2f1a2-0000-0000-0000-00000000a002', '00000000-0000-0000-0000-0000000f1a00', 290, '2026-10-16T14:05:00Z');
+        'f1a2f1a2-0000-0000-0000-00000000a002', '00000000-0000-0000-0000-0000000f1a00', 290, '2026-10-16T14:05:00Z'),
+       ('f1a3f1a3-0000-0000-0000-0000000000f3', 'f1a1f1a1-0000-0000-0000-0000000000e1',
+        'f1a2f1a2-0000-0000-0000-00000000a003', '00000000-0000-0000-0000-0000000f1a00', 310, '2026-10-17T14:05:00Z');
 
 -- ── Anonymous ──
 
@@ -377,6 +410,144 @@ select throws_ok(
 );
 
 reset role;
+
+-- ── Only vetted flaggers count ──
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a07","role":"authenticated"}';
+
+-- 32.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'Too fast.') $$,
+  'flag_segment_effort: an unvetted runner flags E3'
+);
+
+reset role;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a08","role":"authenticated"}';
+
+-- 33.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'GPS jump.') $$,
+  'flag_segment_effort: a second unvetted runner flags E3'
+);
+
+reset role;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a09","role":"authenticated"}';
+
+-- 34.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'Looks like a ride.') $$,
+  'flag_segment_effort: a third unvetted runner flags E3'
+);
+
+reset role;
+
+-- 35. The three unvetted flags were filed (positive control for 36).
+select is(
+  (select count(*)::int from reports
+    where target_kind = 'segment_effort' and target_id = 'f1a3f1a3-0000-0000-0000-0000000000f3'
+      and status = 'pending'),
+  3,
+  'fixture: three pending flags from unvetted runners exist on E3'
+);
+
+-- 36.
+select is(
+  (select state from global_segment_efforts where id = 'f1a3f1a3-0000-0000-0000-0000000000f3'),
+  'ok',
+  'three flags from unvetted runners leave the time on the board'
+);
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a0a","role":"authenticated"}';
+
+-- 37.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'Cut the corner.') $$,
+  'flag_segment_effort: a vetted runner D flags E3'
+);
+
+reset role;
+
+delete from auth.users where id = '00000000-0000-0000-0000-0000000f1a0a';
+
+-- 38. D's flag outlives the account, with a null reporter.
+select is(
+  (select count(*)::int from reports
+    where target_kind = 'segment_effort' and target_id = 'f1a3f1a3-0000-0000-0000-0000000000f3'
+      and status = 'pending' and reporter_id is null),
+  1,
+  'fixture: the deleted runner''s flag is still pending, with no reporter'
+);
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a01","role":"authenticated"}';
+
+-- 39.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'Faster than the record.') $$,
+  'flag_segment_effort: vetted F1 flags E3'
+);
+
+reset role;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a02","role":"authenticated"}';
+
+-- 40.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'Too quick for the hills.') $$,
+  'flag_segment_effort: vetted F2 flags E3'
+);
+
+reset role;
+
+-- 41.
+select is(
+  (select state from global_segment_efforts where id = 'f1a3f1a3-0000-0000-0000-0000000000f3'),
+  'ok',
+  'two vetted flags beside a deleted runners flag leave the time on the board'
+);
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a03","role":"authenticated"}';
+
+-- 42.
+select lives_ok(
+  $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f3', 'Not on foot.') $$,
+  'flag_segment_effort: vetted F3 flags E3'
+);
+
+reset role;
+
+-- 43.
+select is(
+  (select state from global_segment_efforts where id = 'f1a3f1a3-0000-0000-0000-0000000000f3'),
+  'under_review',
+  'three vetted flags hold the time'
+);
+
+-- 44. Every flag on E3 is its own pending report: the unvetted three, the
+-- deleted runner's (no reporter) and the three vetted ones.
+select results_eq(
+  $$ select reporter_id from reports
+      where target_kind = 'segment_effort'
+        and target_id = 'f1a3f1a3-0000-0000-0000-0000000000f3'
+        and status = 'pending'
+      order by reporter_id nulls last $$,
+  $$ values ('00000000-0000-0000-0000-0000000f1a01'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a02'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a03'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a07'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a08'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a09'::uuid),
+            (null::uuid) $$,
+  'E3 holds seven pending flags, one per runner, the deleted runner''s with no reporter'
+);
 
 select * from finish();
 rollback;

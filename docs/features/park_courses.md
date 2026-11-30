@@ -526,7 +526,7 @@ provenance is not the runner's to change.
   `effort_off_board` / `effort_back_on_board` notice linking to the run.
   pgTAP: `admin_effort_state_test.sql`.
 - **Flag this time** (decisions § 2634, migrations `20280109230000` +
-  `20280109230001`). A signed-in runner flags another runner's time on a
+  `20280109230001`, vetted count `20280110140002`). A signed-in runner flags another runner's time on a
   course's fastest board (web: the flag button on the row,
   `BoardFlagDialog.svelte`; Android/iOS: the flag button on the board row,
   `widgets/board_flag_dialog.dart`), with a confirm and a required note of 1
@@ -537,8 +537,10 @@ provenance is not the runner's to change.
   run the caller cannot see ("not found", `P0002`), and a second pending flag
   from the same runner, and shares the
   10-an-hour `create_report` limit. When `private.segment_effort_flag_threshold()`
-  (3) distinct runners hold a pending flag filed since the time's latest
-  restore, it goes `under_review` through `private.set_segment_effort_state`
+  (3) distinct vetted runners (at least 5 public runs, the rule
+  `auto_hide_target` uses) hold a pending flag filed since the time's latest
+  restore (a flag from a runner who has since deleted their account never
+  counts; an unvetted runner's flag still reaches the queue), it goes `under_review` through `private.set_segment_effort_state`
   as a system decision (null decider), with the reason "This time is off the
   board while it is checked, because other runners questioned it." and the
   runner's `effort_off_board` notice. Flags stay self-read only, so neither the
