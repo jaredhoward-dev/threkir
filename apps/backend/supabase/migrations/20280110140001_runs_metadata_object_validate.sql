@@ -2,7 +2,7 @@
 -- this file's own transaction (docs/backend/migration_locks.md).
 --
 -- Every row was an object or SQL NULL while runs_metadata_activity_type_check
--- stood (its `->>` fails on anything else), and 20261207_001's `metadata -
+-- stood (its `->>` reads NULL on a non-object, which its length test refused), and 20261207_001's `metadata -
 -- 'activity_type' - 'is_dnf'` keeps an object an object. A non-object can only
 -- have been written since then, by an owner's own PATCH; such a bag holds no
 -- key any reader understands, so it becomes the empty object first, so the

@@ -216,12 +216,6 @@ export function isStravaRunFamily(sport: string | null | undefined): boolean {
 	return STRAVA_RUN_SPORT_PATTERNS.some((p) => s.includes(p));
 }
 
-/// Insert a Strava activity as a `runs` row + (best-effort) upload its
-/// gzipped GPS track to Storage. Caller is responsible for dedupe.
-///
-/// Note: `runs` has no `title` column — it lives on
-/// `metadata` per docs/backend/metadata.md (matches the apps/web/src/lib/data.ts
-/// saveRun writer used by the Strava + Garmin ZIP importers).
 /// A service-role client bound to the signed-in caller it writes for.
 /// `strava-import` builds one from the id `auth.getUser()` returned for the
 /// request's JWT, and every run written through it must belong to that id:
@@ -240,6 +234,12 @@ export function assertServiceWriteForCaller(runUserId: string, callerId: string)
 	}
 }
 
+/// Insert a Strava activity as a `runs` row + (best-effort) upload its
+/// gzipped GPS track to Storage. Caller is responsible for dedupe.
+///
+/// Note: `runs` has no `title` column — it lives on
+/// `metadata` per docs/backend/metadata.md (matches the apps/web/src/lib/data.ts
+/// saveRun writer used by the Strava + Garmin ZIP importers).
 export async function ingestActivity(
 	supabase: DbClient,
 	userId: string,
