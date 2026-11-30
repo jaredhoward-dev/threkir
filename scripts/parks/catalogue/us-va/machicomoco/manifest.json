@@ -1,0 +1,522 @@
+{
+  "park": {
+    "slug": "machicomoco",
+    "name": "Machicomoco State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/machicomoco",
+    "osm_boundary": "relation/13107815"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "machicomoco-5k",
+      "name": "Machicomoco State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4941.9,
+      "lead_in_m": 80.7,
+      "start_line_from_lead_in_start_m": 51.6,
+      "start_finish": {
+        "lat": 37.302369,
+        "lng": -76.542715
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/968248859,way/968261403,way/1164047176",
+      "source_checked_at": "2026-11-30",
+      "geojson": "machicomoco-5k.geojson",
+      "elevation_m": 3,
+      "checkpoints": [
+        {
+          "lat": 37.302827,
+          "lng": -76.537743
+        },
+        {
+          "lat": 37.311297,
+          "lng": -76.538658
+        },
+        {
+          "lat": 37.308899,
+          "lng": -76.549739
+        }
+      ],
+      "start_gate": {
+        "lat": 37.302369,
+        "lng": -76.542715,
+        "bearing_deg": 117.2,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.302369,
+        "lng": -76.542715,
+        "bearing_deg": 297.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 143,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the interpretive area at the south-east end of the park road (the nearest mapped car park, about 600 m from the start) and walk west on the paved Loop Trail for about 550 m, to where an unnamed trail leaves it toward the Forestry Trail. The start line is on that trail, about 30 m from the Loop Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Loop Trail",
+            "at_m": 29
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 29
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Timberneck Farm Road",
+            "at_m": 2564
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Braeburn Lane",
+            "at_m": 2830
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4971
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "machicomoco-10k",
+      "name": "Machicomoco State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4941.9,
+      "lead_in_m": 80.7,
+      "start_line_from_lead_in_start_m": 22.6,
+      "start_finish": {
+        "lat": 37.302493,
+        "lng": -76.542995
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/968248859,way/968261403,way/1164047176",
+      "source_checked_at": "2026-11-30",
+      "geojson": "machicomoco-10k.geojson",
+      "elevation_m": 6,
+      "checkpoints": [
+        {
+          "lat": 37.303884,
+          "lng": -76.536763
+        },
+        {
+          "lat": 37.312024,
+          "lng": -76.542073
+        },
+        {
+          "lat": 37.305635,
+          "lng": -76.548725
+        },
+        {
+          "lat": 37.299599,
+          "lng": -76.535603
+        },
+        {
+          "lat": 37.308892,
+          "lng": -76.536698
+        },
+        {
+          "lat": 37.309563,
+          "lng": -76.548275
+        }
+      ],
+      "start_gate": {
+        "lat": 37.302493,
+        "lng": -76.542995,
+        "bearing_deg": 107.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.302493,
+        "lng": -76.542995,
+        "bearing_deg": 287.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 282,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the interpretive area at the south-east end of the park road (the nearest mapped car park, about 600 m from the start) and walk west on the paved Loop Trail for about 550 m, to where an unnamed trail leaves it toward the Forestry Trail. The start line is on that trail, about 60 m from the Loop Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Loop Trail",
+            "at_m": 58
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 58
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Timberneck Farm Road",
+            "at_m": 2593
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Braeburn Lane",
+            "at_m": 2859
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9942
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "machicomoco-half",
+      "name": "Machicomoco State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 7018.2,
+      "lead_in_m": 187.8,
+      "start_line_from_lead_in_start_m": 166.3,
+      "start_finish": {
+        "lat": 37.302432,
+        "lng": -76.543423
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/968248859,way/968261403,way/1164047176",
+      "source_checked_at": "2026-11-30",
+      "geojson": "machicomoco-half.geojson",
+      "elevation_m": 0,
+      "checkpoints": [
+        {
+          "lat": 37.301413,
+          "lng": -76.535897
+        },
+        {
+          "lat": 37.310163,
+          "lng": -76.544018
+        },
+        {
+          "lat": 37.303151,
+          "lng": -76.548673
+        },
+        {
+          "lat": 37.301437,
+          "lng": -76.539658
+        },
+        {
+          "lat": 37.310818,
+          "lng": -76.537881
+        },
+        {
+          "lat": 37.304989,
+          "lng": -76.548901
+        },
+        {
+          "lat": 37.303486,
+          "lng": -76.546822
+        },
+        {
+          "lat": 37.305389,
+          "lng": -76.534479
+        },
+        {
+          "lat": 37.308424,
+          "lng": -76.55047
+        }
+      ],
+      "start_gate": {
+        "lat": 37.302432,
+        "lng": -76.543423,
+        "bearing_deg": 35.5,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.302432,
+        "lng": -76.543423,
+        "bearing_deg": 215.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 719,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the interpretive area at the south-east end of the park road (the nearest mapped car park, about 600 m from the start) and walk west on the paved Loop Trail for about 550 m, to where an unnamed trail leaves it toward the Forestry Trail. Follow it about 80 m to the Forestry Trail and turn toward the interpretive area; the start line is about 20 m along the Forestry Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Forestry Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 21
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Loop Trail",
+            "at_m": 102
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 102
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Timberneck Farm Road",
+            "at_m": 3682
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Braeburn Lane",
+            "at_m": 3948
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Forestry Trail",
+            "at_m": 5520
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 5520
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 7040,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7040
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14058,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 14058
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
