@@ -18,7 +18,12 @@
 /// warning, which names the next checkpoint. It follows the runner along the
 /// course line by the attempt diagnosis's own rule ([CourseLinePlacer]) and
 /// warns once when they get past a checkpoint they have not passed, so they
-/// know before the finish that the board will not time the run (#1438).
+/// know before the finish that the board will not time the run (#1438). It
+/// measures as the diagnosis does: every fix of the run's line
+/// ([trackLine]) at its line position, at the distance the diagnosis's own
+/// index gives it (a fix the timer skips still counts towards it), and the
+/// finish entered by [attemptFinishEntry], measured from the interpolated
+/// start crossing to the interpolated finish crossing.
 /// [LiveCourseDetector] finds a course the runner starts without having
 /// picked it.
 library;
@@ -227,18 +232,30 @@ class LiveCourseTracker {
 
   int _seen = 0;
   double _prevMs = double.negativeInfinity;
+
+  /// The distance covered at the latest fix the timer reads.
   double _coveredM = 0;
   Waypoint? _prevFix;
+
+  /// The index in [_line] of the latest fix the timer reads; -1 before one.
+  int _prevIdx = -1;
   bool _wasInFinish = false;
+  GateProjection _prevEntry = (s: double.nan, u: double.nan);
 
-  /// The fixes read so far, in order: the line the checkpoint walk reads.
-  final List<Waypoint> _fixes = [];
+  /// The run's line so far ([trackLine]: every fix but the off-track ones),
+  /// in order: what the checkpoint walk and the course line placer read,
+  /// index for index as the diagnosis reads it.
+  final List<Waypoint> _line = [];
 
-  /// The distance covered at each of [_fixes], for the course line placer.
-  final List<double> _fixCoveredM = [];
+  /// The distance covered at each of [_line], summed over every fix of it
+  /// as the diagnosis's distance index sums it.
+  final List<double> _cum = [];
 
   /// Follows the runner along the course line while timing; null otherwise.
   CourseLinePlacer? _placer;
+
+  /// The next index of [_line] the placer is to place.
+  int _placeFrom = 0;
 
   /// The highest checkpoint the missed warning has named this attempt; 0
   /// when none.
@@ -281,6 +298,8 @@ class LiveCourseTracker {
   /// Timing and off the course line: the run screen's warning.
   bool get offCourse => _offCourse;
 
+  /// The distance covered at the start: at the interpolated start crossing,
+  /// or at the first fix when the run starts just past the line.
   double _coveredAtStartM = 0;
 
   /// Where the latest fix stands on the course; null before the first fix
@@ -316,7 +335,16 @@ class LiveCourseTracker {
     final events = <LiveCourseEvent>[];
     for (var i = _seen; i < line.length; i++) {
       if (_phase == LiveCoursePhase.finished) break;
-      _offerFix(line, i, events);
+      final p = line[i];
+      if (p.offTrack) continue;
+      final at = _line.length;
+      final prev = at > 0 ? _line[at - 1] : null;
+      _line.add(p);
+      _cum.add(prev == null
+          ? 0
+          : _cum[at - 1] +
+              haversineMetres(prev.lineLat, prev.lineLng, p.lineLat, p.lineLng));
+      _offerFix(line, i, at, events);
     }
     _seen = line.length;
     return events;
@@ -358,9 +386,11 @@ class LiveCourseTracker {
     _coveredM = 0;
     _coveredAtStartM = 0;
     _prevFix = null;
+    _prevIdx = -1;
     _wasInFinish = false;
-    _fixes.clear();
-    _fixCoveredM.clear();
+    _prevEntry = (s: double.nan, u: double.nan);
+    _line.clear();
+    _cum.clear();
     _clearAttempt();
   }
 
@@ -370,29 +400,32 @@ class LiveCourseTracker {
     _offsetM = null;
     _offCourse = false;
     _placer = null;
+    _placeFrom = 0;
     _missedWarned = 0;
     _enteredUntimed = false;
   }
 
-  /// Walks the checkpoints over the fixes since the last walk and measures
-  /// the latest one against the course line, while timing. Adds what
-  /// changed to [events].
-  void _follow(double lat, double lng, List<LiveCourseEvent> events) {
+  /// Walks the checkpoints over the line since the last walk, through
+  /// [_line] index [at], and measures that fix against the course line,
+  /// while timing. Adds what changed to [events].
+  void _follow(int at, List<LiveCourseEvent> events) {
     if (_phase != LiveCoursePhase.timing) return;
     final checkpoints = segment.checkpoints;
     final count = checkpoints.length;
     final before = _checkpointsPassed;
-    final walk = advanceCheckpointWalk(_fixes, checkpoints,
+    final walk = advanceCheckpointWalk(_line, checkpoints,
         passed: _checkpointsPassed,
         fromIdx: _walkFrom,
-        toIdx: _fixes.length - 1,
+        toIdx: at,
         toleranceM: kGlobalSegmentToleranceM);
     _checkpointsPassed = walk.passed;
     _walkFrom = walk.nextIdx;
     if (walk.passed > before) {
       events.add(LiveCourseEvent.checkpoint(walk.passed, count));
     }
-    _watchForMissed(lat, lng, events);
+    _watchForMissed(at, events);
+    final lat = _line[at].lineLat;
+    final lng = _line[at].lineLng;
     final offset = snapToPolyline((lng: lng, lat: lat), _courseCoords)?.offsetM;
     _offsetM = offset;
     if (offset == null) return;
@@ -410,10 +443,15 @@ class LiveCourseTracker {
   /// than it (plus the tolerance), or entered the finish box without it.
   /// Said once per checkpoint, so jitter cannot repeat it; going back and
   /// passing it, then missing a later one, warns again for that one.
-  void _watchForMissed(double lat, double lng, List<LiveCourseEvent> events) {
+  /// Every fix of the line since the last call is placed, the ones the
+  /// timer skips included, as the diagnosis places its window.
+  void _watchForMissed(int at, List<LiveCourseEvent> events) {
     final placer = _placer;
     if (placer == null) return;
-    placer.place(lat, lng, _coveredM);
+    for (var k = _placeFrom; k <= at; k++) {
+      placer.place(_line[k].lineLat, _line[k].lineLng, _cum[k]);
+    }
+    _placeFrom = at + 1;
     final count = segment.checkpoints.length;
     final passed = _checkpointsPassed;
     final entered = _enteredUntimed;
@@ -426,31 +464,31 @@ class LiveCourseTracker {
     }
   }
 
-  void _offerFix(List<Waypoint> line, int i, List<LiveCourseEvent> events) {
-    final before = _fixes.length;
-    final event = _decide(line, i);
+  /// [i] indexes the recorder's [line]; [at] the same fix in [_line].
+  void _offerFix(
+      List<Waypoint> line, int i, int at, List<LiveCourseEvent> events) {
+    final before = _prevIdx;
+    final event = _decide(line, i, at);
     if (event != null) events.add(event);
-    if (_fixes.length == before || _phase != LiveCoursePhase.timing) return;
-    _follow(line[i].lineLat, line[i].lineLng, events);
+    if (_prevIdx == before || _phase != LiveCoursePhase.timing) return;
+    _follow(at, events);
   }
 
-  LiveCourseEvent? _decide(List<Waypoint> line, int i) {
+  LiveCourseEvent? _decide(List<Waypoint> line, int i, int at) {
     final p = line[i];
     final ts = p.timestamp;
-    if (p.offTrack || ts == null) return null;
+    if (ts == null) return null;
     final tMs = ts.millisecondsSinceEpoch.toDouble();
     final lat = p.lineLat;
     final lng = p.lineLng;
     if (!lat.isFinite || !lng.isFinite || tMs <= _prevMs) return null;
-    final prev = _prevFix;
-    if (prev != null) {
-      _coveredM += haversineMetres(prev.lineLat, prev.lineLng, lat, lng);
-    }
+    final gapS = (tMs - _prevMs) / 1000;
+    final prevIdx = _prevIdx;
+    _coveredM = _cum[at];
     _prevFix = p;
     _prevMs = tMs;
-    final first = _fixes.isEmpty;
-    _fixes.add(p);
-    _fixCoveredM.add(_coveredM);
+    _prevIdx = at;
+    final first = prevIdx < 0;
 
     final fix = GateFix(lat: lat, lng: lng, tMs: tMs, coveredM: _coveredM);
     final startCrossing = _startDetector.offer(fix);
@@ -464,6 +502,19 @@ class LiveCourseTracker {
     final enteredFinish = (nowInFinish && !_wasInFinish) ||
         entryCrossing?.direction == GateDirection.forward;
     _wasInFinish = nowInFinish;
+    // The finish as the attempt diagnosis reads it, for the warning.
+    final entered = attemptFinishEntry(
+      endCrossing: entryCrossing,
+      hasPrev: prevIdx >= 0,
+      gapS: gapS,
+      prevEntry: _prevEntry,
+      inFinish: inFinish,
+      halfWidthM: entry.halfWidthM,
+      prevCoveredM: prevIdx >= 0 ? _cum[prevIdx] : 0,
+      coveredM: _coveredM,
+      tMs: tMs,
+    );
+    _prevEntry = inFinish;
 
     if (_phase == LiveCoursePhase.timing && enteredFinish) {
       final effort = computeGlobalSegmentEffort(line.sublist(0, i + 1), segment);
@@ -473,14 +524,16 @@ class LiveCourseTracker {
         _clearAttempt();
         return LiveCourseEvent.finished(effort.timeSeconds);
       }
-      _enteredUntimed = _coveredM - _coveredAtStartM >=
+    }
+    if (_phase == LiveCoursePhase.timing && entered != null) {
+      _enteredUntimed = entered.coveredM - _coveredAtStartM >=
           segment.distanceM * (1 - kGlobalSegmentLengthTolerance);
     }
 
     if (startCrossing != null) {
       if (startCrossing.direction == GateDirection.forward) {
         if (_phase == LiveCoursePhase.waiting) {
-          _startTiming(_fixes.length - 2);
+          _startTiming(prevIdx, startCrossing.coveredM);
           return const LiveCourseEvent.started();
         }
       } else if (_phase == LiveCoursePhase.timing &&
@@ -495,30 +548,26 @@ class LiveCourseTracker {
       if (atStart.s >= 0 &&
           atStart.s <= kGlobalSegmentBoxSlackM &&
           atStart.u.abs() <= _edges.startExit.halfWidthM) {
-        _startTiming(0);
+        _startTiming(at, _coveredM);
         return const LiveCourseEvent.started();
       }
     }
     return null;
   }
 
-  /// Checkpoints count from the fix before the start crossing, as the
-  /// matcher counts them.
-  void _startTiming(int fromIdx) {
+  /// Checkpoints count, and the placer places, from [_line] index
+  /// [fromIdx]: the fix before the start crossing, as the matcher and the
+  /// diagnosis open the attempt. [startCoveredM] is the distance at the
+  /// crossing itself.
+  void _startTiming(int fromIdx, double startCoveredM) {
     _phase = LiveCoursePhase.timing;
     _clearAttempt();
     _walkFrom = fromIdx < 0 ? 0 : fromIdx;
-    _coveredAtStartM = _coveredM;
+    _coveredAtStartM = startCoveredM;
     if (segment.checkpoints.isNotEmpty) {
       _placer = CourseLinePlacer(segment,
-          fromCoveredM: _fixCoveredM[_walkFrom],
-          toleranceM: kGlobalSegmentToleranceM);
-      // The fix before the crossing opens the attempt, as the diagnosis
-      // places it; the current fix is placed by [_follow].
-      if (_walkFrom < _fixes.length - 1) {
-        final from = _fixes[_walkFrom];
-        _placer!.place(from.lineLat, from.lineLng, _fixCoveredM[_walkFrom]);
-      }
+          fromCoveredM: _cum[_walkFrom], toleranceM: kGlobalSegmentToleranceM);
+      _placeFrom = _walkFrom;
     }
   }
 }

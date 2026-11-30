@@ -832,6 +832,165 @@ void main() {
     });
   });
 
+  // #1438 review: the warning measures exactly as the attempt card does.
+  // Each track here is one the tracker used to judge differently from
+  // diagnoseGlobalSegmentAttempt (distance from the fix after the start
+  // rather than the interpolated crossing, fixes the timer skips left out
+  // of the distance, any entry into the finish box counted as the finish).
+  group('the missed-checkpoint warning measures as the card does', () {
+    const lat0 = 37.5;
+    const lng0 = -77.5;
+    const mPerDegLng = 111195 * 0.7933533402912352;
+    final t0 = DateTime.utc(2026, 11, 20, 8);
+    Waypoint at(double northM, double eastM, int s) => Waypoint(
+          lat: lat0 + northM / 111195,
+          lng: lng0 + eastM / mPerDegLng,
+          timestamp: t0.add(Duration(seconds: s)),
+        );
+    // 600 m north; checkpoint 2 within the tolerance of the finish along
+    // the line, so going round it is caught only by the finish entered.
+    GlobalSegmentGeometry course(double distanceM) => GlobalSegmentGeometry(
+          points: [at(0, 0, 0), at(600, 0, 0)],
+          distanceM: distanceM,
+          checkpoints: [at(200, 0, 0), at(566, 0, 0)],
+          startGate:
+              const Gate(lat: lat0, lng: lng0, bearingDeg: 0, halfWidthM: 15),
+          endGate: Gate(
+              lat: lat0 + 600 / 111195,
+              lng: lng0,
+              bearingDeg: 0,
+              halfWidthM: 15),
+        );
+    // (north, east) metres, one fix a second.
+    List<Waypoint> fixes(List<(double, double)> points) => [
+          for (var k = 0; k < points.length; k++)
+            at(points[k].$1, points[k].$2, k),
+        ];
+
+    List<int> warned(List<LiveCourseEvent> events) => [
+          for (final e in events)
+            if (e.kind == LiveCourseEventKind.missedCheckpoint) e.checkpoint!,
+        ];
+
+    List<int> card(List<Waypoint> track, GlobalSegmentGeometry segment) {
+      final a = diagnoseGlobalSegmentAttempt(track, segment);
+      return a?.outcome == ParkCourseAttemptOutcome.skippedCheckpoint
+          ? [a!.missedCheckpoint!]
+          : const [];
+    }
+
+    test('the finish distance runs from the interpolated start crossing', () {
+      // Crossing the start 1 m past the fix before it and 19 m before the
+      // fix after; entering the finish 1 m before the fix inside. Crossing to
+      // crossing covers about 653 m, fix to fix about 643 m: the length
+      // guard's lower bound (0.75 x 864 = 648 m) falls between them.
+      final segment = course(864);
+      final track = fixes([
+        (-1, 0),
+        for (var n = 19.0; n <= 519; n += 20) (n, 0),
+        (560, 60),
+        (599, 14),
+        (609, 14),
+      ]);
+      expect(card(track, segment), [2]);
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(warned(fed.events), [2]);
+    });
+
+    test('a fix the timer skips still counts towards the distance', () {
+      // A glitch 25 m to the side on a repeated timestamp: the timer skips
+      // it, the diagnosis's distance (about 50 m more) does not.
+      // Crossing to crossing covers about 654 m without the glitch and 704 m
+      // with it; the lower bound is 0.75 x 900 = 675 m.
+      final segment = course(900);
+      final clean = fixes([
+        (-2, 0),
+        for (var n = 2.0; n <= 522; n += 20) (n, 0),
+        (560, 60),
+        (599, 14),
+        (601, 14),
+      ]);
+      final glitch = Waypoint(
+          lat: clean[10].lat,
+          lng: clean[10].lng + 25 / mPerDegLng,
+          timestamp: clean[10].timestamp);
+      final track = [...clean.sublist(0, 11), glitch, ...clean.sublist(11)];
+      expect(card(clean, segment), isEmpty,
+          reason: 'without the glitch the run is short of the bound');
+      expect(card(track, segment), [2]);
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(warned(fed.events), [2]);
+    });
+
+    test('a fix off the recorder\'s line is left out of it, as the card '
+        'leaves it out', () {
+      final segment = course(900);
+      final clean = fixes([
+        (-2, 0),
+        for (var n = 2.0; n <= 522; n += 20) (n, 0),
+        (560, 60),
+        (599, 14),
+        (601, 14),
+      ]);
+      final off = Waypoint(
+          lat: clean[10].lat,
+          lng: clean[10].lng + 25 / mPerDegLng,
+          timestamp: clean[10].timestamp,
+          offTrack: true);
+      final track = [...clean.sublist(0, 11), off, ...clean.sublist(11)];
+      expect(card(track, segment), isEmpty);
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(warned(fed.events), isEmpty);
+    });
+
+    test('stepping into the finish box from the side is not the finish', () {
+      // Round checkpoint 2, into the box across its side and out again: the
+      // card reads no finish entered and the runner placed short of the
+      // checkpoint's reach, so it reports no missed checkpoint.
+      final segment = course(600);
+      final track = fixes([
+        (-1, 0),
+        for (var n = 19.0; n <= 519; n += 20) (n, 0),
+        (560, 60),
+        (605, 60),
+        (605, 0),
+        (605, -60),
+      ]);
+      expect(card(track, segment), isEmpty);
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(warned(fed.events), isEmpty);
+    });
+
+    test('the line position is the smoothed fix, as the card reads it', () {
+      // Raw fixes straight up the line, through checkpoint 2; the smoother's
+      // fixes round it to the east and into the finish box. Both read the
+      // smoothed line, so both say checkpoint 2 was missed.
+      final segment = course(600);
+      final smoothed = fixes([
+        (-1, 0),
+        for (var n = 19.0; n <= 519; n += 20) (n, 0),
+        (560, 60),
+        (599, 14),
+        (609, 14),
+      ]);
+      final raw = fixes([
+        (-1, 0),
+        for (var n = 19.0; n <= 519; n += 20) (n, 0),
+        (560, 0),
+        (599, 0),
+        (609, 0),
+      ]);
+      final track = [
+        for (var k = 0; k < raw.length; k++)
+          raw[k].withSmoothedPosition(smoothed[k].lat, smoothed[k].lng),
+      ];
+      expect(card(raw, segment), isEmpty);
+      expect(card(track, segment), [2]);
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(warned(fed.events), [2]);
+    });
+  });
+
   group('finding a course the runner did not pick', () {
     const lat0 = 37.5;
     const lng0 = -77.5;
