@@ -133,7 +133,7 @@ export const STRIPE_EVENT = {
 ///                            says it notifies you with. Available on all
 ///                            refunds (including those with a charge) from API
 ///                            version 2024-10-28.acacia; the pinned SDK is
-///                            stripe@23.1.0, past the 17.3.0 that version
+///                            stripe@23.2.0, past the 17.3.0 that version
 ///                            shipped with.
 ///   refund.updated         — the non-deprecated general refund-lifecycle
 ///                            event. Carries the `canceled` transition, which

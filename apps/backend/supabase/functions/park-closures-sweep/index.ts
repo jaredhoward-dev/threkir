@@ -2,7 +2,7 @@
 /// in handler.ts behind injected deps, so handler.test.ts drives it without a
 /// stack or a network.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 import type { Database } from '../_shared/database.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { secretKey } from '../_shared/api_keys.ts';
