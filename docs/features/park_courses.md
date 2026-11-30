@@ -490,8 +490,9 @@ Appeal line).
   to 500 characters. `flag_segment_effort(effort, notes)` files it in the
   report queue as a `segment_effort` report with the `questionable_data`
   reason (`reports_segment_effort_check` ties the two together); it refuses
-  anonymous callers, the runner's own time, a time not on the board ("not
-  found"), and a second pending flag from the same runner, and shares the
+  anonymous callers, the runner's own time, a time not on the board or on a
+  run the caller cannot see ("not found", `P0002`), and a second pending flag
+  from the same runner, and shares the
   10-an-hour `create_report` limit. When `private.segment_effort_flag_threshold()`
   (3) distinct runners hold a pending flag filed since the time's latest
   restore, it goes `under_review` through `private.set_segment_effort_state`

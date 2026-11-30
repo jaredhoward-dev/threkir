@@ -117,7 +117,7 @@ void main() {
 
   for (final (code, message) in [
     ('23505', _l10n.boardFlagErrorAlreadyFlagged),
-    ('02000', _l10n.boardFlagErrorGone),
+    ('P0002', _l10n.boardFlagErrorGone),
     ('XX000', _l10n.boardFlagErrorFailed),
   ]) {
     testWidgets('a $code refusal keeps the dialog open with its copy', (

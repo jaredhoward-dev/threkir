@@ -12563,7 +12563,7 @@ export async function flagSegmentEffort(effortId: string, notes: string): Promis
 		if (isDuplicateKeyError(error)) {
 			throw new AppError('boardFlag.errorAlreadyFlagged');
 		}
-		if (error.code === '02000') {
+		if (error.code === 'P0002') {
 			throw new AppError('boardFlag.errorGone');
 		}
 		const limited = rateLimitAppError(m, error);
