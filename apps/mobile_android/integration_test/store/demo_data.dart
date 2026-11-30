@@ -31,15 +31,16 @@ const kDemoSessionPlanId = '5d000000-0000-4000-8000-0000000000c1';
 const kDemoSessionPlanTitle = 'Runner\'s yoga: hips and hamstrings';
 
 /// The gym routine the gym-routine capture opens. A routine lives in the
-/// device's routine store first and syncs up (as one the runner builds in the
-/// app does), so the suite writes it there with [demoRoutineExercises]
-/// rather than the SQL seeding it.
+/// device's routine store first, so the suite writes it there with
+/// [demoRoutineExercises] for the capture and drops it again afterwards; it
+/// never reaches the server.
 const kDemoRoutineTitle = 'Runner strength A';
-const kDemoRoutineNotes = 'Twice a week, on easy days. Leave two reps in the tank.';
 
-/// A runner's lower-body strength day: four lifts and a plank, every
-/// exercise with its sets planned. The weights suit the demo profile and are
-/// targets the runner set, not lifts the app claims were done.
+/// A runner's lower-body strength day: three lifts and a plank, every
+/// exercise with three planned sets. Sized so every card sits wholly on a
+/// 6.4" phone's screen above the Start button, which the panel's claim
+/// checks. The weights suit the demo profile and are targets the runner
+/// set, not lifts the app claims were done.
 List<StoredRoutineExercise> demoRoutineExercises() {
   List<StoredRoutineSet> sets(int n, int min, int max, double? kg) => [
         for (var i = 0; i < n; i++)
@@ -59,11 +60,6 @@ List<StoredRoutineExercise> demoRoutineExercises() {
         exerciseName: 'Bulgarian split squat',
         exerciseKey: normaliseExerciseName('Bulgarian split squat'),
         sets: sets(3, 8, 8, 12)),
-    StoredRoutineExercise(
-        exerciseName: 'Single-leg calf raise',
-        exerciseKey: normaliseExerciseName('Single-leg calf raise'),
-        modality: 'bodyweight_reps',
-        sets: sets(3, 12, 15, null)),
     StoredRoutineExercise(
         exerciseName: 'Plank',
         exerciseKey: normaliseExerciseName('Plank'),

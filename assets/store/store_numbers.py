@@ -190,11 +190,14 @@ class Numbers:
             return "numbers.json has no screens.session, so the session-plan capture did not run"
         if str(s.get("discipline") or "").lower() != "yoga":
             return f"the session plan's discipline is {s.get('discipline')!r}; the caption says yoga"
-        if s.get("steps", 0) < 8 or s.get("rows_on_screen", 0) < 6:
-            return (f"the session plan has {s.get('steps')} steps, {s.get('rows_on_screen')} on screen; "
+        steps, in_view = s.get("steps", 0), s.get("steps_in_view", 0)
+        if in_view > steps:
+            return f"{in_view} step rows in view for a plan of {steps} steps: these are not the plan's rows"
+        if steps < 8 or in_view < 6:
+            return (f"the session plan has {steps} steps, {in_view} wholly in view; "
                     "'step by step' needs at least 8, and 6 in view")
-        if not s.get("sided"):
-            return "no step is per side, so the screen shows no left and right steps"
+        if not s.get("sided_pair_in_view"):
+            return "no left and right step of one movement are both in view"
 
     def claim_routine_sets_planned(self):
         r = self._screen("routine")
@@ -204,9 +207,13 @@ class Numbers:
         if r.get("exercise_count") != len(exercises) or len(exercises) < 4:
             return (f"the routine lists {len(exercises)} exercises against a count of {r.get('exercise_count')}; "
                     "the panel needs at least 4, matching")
-        thin = [e.get("name") for e in exercises if e.get("sets", 0) < 2]
-        if thin:
-            return f"{', '.join(map(str, thin))} plan fewer than 2 sets; 'set by set' needs every exercise planned"
+        for e in exercises:
+            if e.get("sets_drawn") != e.get("sets"):
+                return f"{e.get('name')} draws {e.get('sets_drawn')} set rows against {e.get('sets')} planned"
+            if e.get("sets", 0) < 2:
+                return f"{e.get('name')} plans fewer than 2 sets; 'set by set' needs every exercise planned"
+            if not e.get("in_view"):
+                return f"{e.get('name')}'s card is not wholly in view, so the panel shows part of the routine"
 
     def check(self, claim: str):
         fn = getattr(self, f"claim_{claim}", None)
