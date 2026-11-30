@@ -102,7 +102,12 @@ export function formatThreshold(metric: SignalMetric, locale: string): string {
 	return `${sign} ${formatMetricValue(metric, t.value, locale)}`;
 }
 
-/** The flagged share of the measured runs, or null with nothing measured. */
+/**
+ * The flagged share of the measured runs, or null with nothing measured. The
+ * summary counts `flagged` only over the runs that had the row's value
+ * (migration 20280112110100), so this is a share of that row and never
+ * passes 1.
+ */
 export function flaggedShare(flagged: number, measured: number): number | null {
 	return measured > 0 ? flagged / measured : null;
 }

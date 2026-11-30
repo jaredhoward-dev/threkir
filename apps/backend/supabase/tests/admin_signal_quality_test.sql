@@ -1,4 +1,5 @@
--- Pins migration 20280112110000_admin_signal_quality.sql (issue #1455,
+-- Pins migrations 20280112110000_admin_signal_quality.sql and
+-- 20280112110100_admin_signal_quality_flagged_measured.sql (issue #1455,
 -- decisions § 2650): the two operator reads behind /admin/signal-quality.
 --
 --   * the boundary: anon has no EXECUTE, a signed-in non-admin is refused
@@ -6,7 +7,9 @@
 --   * the shape: no user id in either result type;
 --   * the summary: one row per measured value, one detector version at a time
 --     (the newest by default), nearest-rank percentiles, the cadence value only
---     for runs the detector checked, the flagged count per flag;
+--     for runs the detector checked, the flagged count per flag over the runs
+--     that row measured (never more than `measured`, so the page's share
+--     stays a share of the row);
 --   * the flagged list: flagged runs only, newest first, one flag at a time,
 --     the run's catalogue efforts, keyset paging and a refused half cursor.
 --
@@ -14,7 +17,7 @@
 -- (inside this rolled-back transaction) and the figures below are absolute.
 
 begin;
-select plan(19);
+select plan(20);
 
 delete from private.run_signal_quality;
 
@@ -39,7 +42,9 @@ values
   ('5c100000-0000-0000-0000-000000000003', '5c000000-0000-0000-0000-0000000000b1',
    '2026-10-03 09:00:00+00', 5000, 1500, 'app', 'run', '{"activity_type":"run"}'),
   ('5c100000-0000-0000-0000-000000000004', '5c000000-0000-0000-0000-0000000000b1',
-   '2026-10-04 09:00:00+00', 5000, 1500, 'app', 'run', '{"activity_type":"run"}');
+   '2026-10-04 09:00:00+00', 5000, 1500, 'app', 'run', '{"activity_type":"run"}'),
+  ('5c100000-0000-0000-0000-000000000005', '5c000000-0000-0000-0000-0000000000b1',
+   '2026-10-05 09:00:00+00', 5000, 1500, 'app', 'run', '{"activity_type":"run"}');
 
 insert into global_segments (id, name, waypoints, distance_m, is_active)
 values ('5c200000-0000-0000-0000-0000000000e1', 'Signal Loop',
@@ -54,6 +59,8 @@ values ('5c300000-0000-0000-0000-0000000000f1', '5c200000-0000-0000-0000-0000000
 --          poor_accuracy + weak_gnss, computed an hour ago
 --   run 2  p90 10 m, no GNSS summary, cadence NOT checked (160 spm stored), no flag
 --   run 3  p90 30 m, flagged poor_accuracy, computed two hours ago
+--   run 5  no accuracy summary, 2 used, NO C/N0, flagged weak_gnss on the
+--          satellite count alone, computed two and a half hours ago
 -- Version 6: run 4  p90 99 m, flagged poor_accuracy (never pooled with 7).
 insert into private.run_signal_quality (run_id, track_version, detector_version, findings, flags, computed_at)
 values
@@ -74,6 +81,9 @@ values
   ('5c100000-0000-0000-0000-000000000003', 'v1', 7,
    '{"accuracy":{"fixes":900,"with_accuracy":900,"median_m":9,"p90_m":30}}',
    array['poor_accuracy'], now() - interval '2 hours'),
+  ('5c100000-0000-0000-0000-000000000005', 'v1', 7,
+   '{"gnss":{"present":true,"used_median":2,"cn0_median_dbhz":null,"cn0_p10_dbhz":null}}',
+   array['weak_gnss'], now() - interval '150 minutes'),
   ('5c100000-0000-0000-0000-000000000004', 'v1', 6,
    '{"accuracy":{"fixes":900,"with_accuracy":900,"median_m":50,"p90_m":99}}',
    array['poor_accuracy'], now() - interval '3 hours');
@@ -124,12 +134,12 @@ select is(
 select is(
   (select array[runs, measured, flagged, p10, p50, p90, p99]::numeric[]
      from public.admin_signal_quality_summary() where metric = 'accuracy_p90_m'),
-  array[3, 3, 2, 10, 30, 40, 40]::numeric[],
-  'accuracy: three runs measured, two flagged, nearest-rank percentiles of 10, 30, 40');
+  array[4, 3, 2, 10, 30, 40, 40]::numeric[],
+  'accuracy: four runs, three measured, two flagged, nearest-rank percentiles of 10, 30, 40');
 select is(
   (select array[runs, measured, flagged, p50]::numeric[]
      from public.admin_signal_quality_summary() where metric = 'cadence_spm'),
-  array[3, 1, 0, 120]::numeric[],
+  array[4, 1, 0, 120]::numeric[],
   'cadence: only the run the detector checked is measured');
 select is(
   (select array[measured, p50]::numeric[]
@@ -139,8 +149,13 @@ select is(
 select is(
   (select array[measured, flagged, p50]::numeric[]
      from public.admin_signal_quality_summary() where metric = 'gnss_used_median'),
-  array[1, 1, 3]::numeric[],
+  array[2, 2, 2]::numeric[],
   'GNSS: a run with no satellite summary is not measured');
+select is(
+  (select array[measured, flagged, p50]::numeric[]
+     from public.admin_signal_quality_summary() where metric = 'gnss_cn0_median_dbhz'),
+  array[1, 1, 20]::numeric[],
+  'weak_gnss raised on the satellite count of a run with no C/N0 is not counted on the C/N0 row: flagged never exceeds measured');
 select is(
   (select array[detector_version, runs, measured, flagged, p50]::numeric[]
      from public.admin_signal_quality_summary(6) where metric = 'accuracy_p90_m'),
@@ -150,11 +165,12 @@ select is(
 -- ── 4. the flagged list ─────────────────────────────────────────────────────
 select is(
   (select array_agg(run_id::text) from public.admin_signal_quality_flagged()),
-  array['5c100000-0000-0000-0000-000000000001', '5c100000-0000-0000-0000-000000000003'],
+  array['5c100000-0000-0000-0000-000000000001', '5c100000-0000-0000-0000-000000000003',
+        '5c100000-0000-0000-0000-000000000005'],
   'the newest version''s flagged runs, newest first; an unflagged run and an older version are left out');
 select is(
   (select array_agg(run_id::text) from public.admin_signal_quality_flagged('weak_gnss')),
-  array['5c100000-0000-0000-0000-000000000001'],
+  array['5c100000-0000-0000-0000-000000000001', '5c100000-0000-0000-0000-000000000005'],
   'one flag at a time');
 select is(
   (select effort_ids from public.admin_signal_quality_flagged()

@@ -104,3 +104,21 @@ test('a run\'s findings read as the summary reads them', () => {
 	assert.equal(metricValues(null).accuracy_p90_m, null);
 	assert.equal(metricValues([]).accuracy_p90_m, null);
 });
+
+test('the summary counts a flag only on the runs that row measured, so the page share is of the row', () => {
+	// The page prints flagged / measured. A flag is a run-level fact and
+	// weak_gnss is read from two values, so counted over every run it let the
+	// C/N0 row pass 100 % (decisions § 2650). The newest definition of the
+	// summary must filter on the row's own value.
+	const migrations = new URL('../../../../../backend/supabase/migrations/', import.meta.url);
+	const fix = readFileSync(
+		new URL('20280112110100_admin_signal_quality_flagged_measured.sql', migrations),
+		'utf8',
+	);
+	assert.match(fix, /create or replace function public\.admin_signal_quality_summary\(/);
+	assert.match(fix, /count\(\*\) filter \(where x\.value is not null and m\.flag = any \(x\.flags\)\)/);
+	const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+	assert.match(page, /\{r\.flagged\} \(\{share\(r\.flagged, r\.measured\)\}\)/);
+	const en = readFileSync(new URL('../../../lib/i18n/locales/en.ts', import.meta.url), 'utf8');
+	assert.match(en, /"admin\.signalQuality\.colFlagged": "Flagged, of measured"/);
+});
