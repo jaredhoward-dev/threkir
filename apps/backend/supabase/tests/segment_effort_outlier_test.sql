@@ -29,11 +29,13 @@
 -- failing check is retried, behind fresh rows, and dropped after five tries
 -- (36-38). Since 20280113100000 (decisions § 2654) a cancelled check ends
 -- the run, leaving later efforts queued untouched (39), and a sweep whose
--- time budget is spent takes no effort (40).
+-- time budget is spent takes no effort (40). A null budget falls back to the
+-- 20 s default rather than running unbounded (41), and the sweep carries its
+-- lock_timeout of 5 s (42).
 
 begin;
 
-select plan(40);
+select plan(42);
 
 -- ── Fixture ──
 
@@ -712,6 +714,36 @@ select ok(
   and (select taken from outlier_sweep_taken where step = 'next') = 3
   and not exists (select 1 from private.segment_effort_outlier_queue),
   'a sweep whose budget is spent takes no effort and leaves every row and attempt as it was; the next sweep takes them'
+);
+
+-- ── A null budget is the default; lock waits are capped (20280113100000) ──
+
+-- Called with p_budget => null the exit test used to compare against null and
+-- never fire, so the sweep ran unbounded. Telling that apart from the 20 s
+-- default by behaviour alone would take a 20 s check, so 41 pairs the
+-- behaviour (a null budget completes and takes the queue, as the default does)
+-- with the exit test's coalesce, which the pre-fix body did not have.
+insert into private.segment_effort_outlier_queue (effort_id)
+values ('b0a3b0a3-0000-0000-0000-0000000000f1'), ('b0a3b0a3-0000-0000-0000-0000000000f2');
+insert into outlier_sweep_taken
+select 'null budget', private.drain_segment_effort_outlier_queue(200, null);
+
+-- 41.
+select ok(
+  (select taken from outlier_sweep_taken where step = 'null budget') = 2
+  and not exists (select 1 from private.segment_effort_outlier_queue)
+  and (select prosrc from pg_proc
+        where oid = 'private.drain_segment_effort_outlier_queue(integer, interval)'::regprocedure)
+      ~ 'exit when clock_timestamp\(\) - v_started >= coalesce\(p_budget, interval ''20 seconds''\)',
+  'a null budget falls back to the 20 s default: the sweep completes, takes the queue, and its exit test coalesces the budget'
+);
+
+-- 42.
+select ok(
+  (select proconfig from pg_proc
+    where oid = 'private.drain_segment_effort_outlier_queue(integer, interval)'::regprocedure)
+  @> array['lock_timeout=5s'],
+  'the sweep carries lock_timeout=5s as a function setting, so a check stuck on a lock fails after five seconds'
 );
 
 select * from finish();
