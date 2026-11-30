@@ -8128,6 +8128,7 @@ export const messages = {
 	"parks.statusSeasonal": "Sazonal",
 	"parks.closedBanner": "Este percurso está fechado. Os tempos e as classificações mantêm-se, mas não o corra até reabrir.",
 	"parks.statusChecked": "Estado verificado em {date}",
+	"parks.seasonReopens": "Encerramento sazonal. Reabre a {date}.",
 	"parks.difficultyEasy": "Fácil",
 	"parks.difficultyModerate": "Moderado",
 	"parks.difficultyHard": "Difícil",

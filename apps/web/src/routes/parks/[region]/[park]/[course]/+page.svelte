@@ -9,6 +9,7 @@
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { activeFormatLocale, formatDuration } from '#lib/format/time.ts';
+	import { seasonReopensLabel } from '#lib/parks/season_reopens.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import {
 		fetchGlobalSegmentCompletions,
@@ -415,6 +416,7 @@
 		}
 		return hi > lo ? out : null;
 	});
+	const seasonReopens = $derived(seasonReopensLabel(course, activeFormatLocale()));
 	const statusCheckedLabel = $derived(
 		course?.status_checked_at
 			? new Date(course.status_checked_at).toLocaleDateString(activeFormatLocale(), { dateStyle: 'medium' })
@@ -753,7 +755,11 @@
 					</div>
 					{#if course.status !== 'open' && statusKey}
 						<p class="status-line">
-							{m(statusKey)}{#if course.status_note}: {course.status_note}{/if}
+							{#if seasonReopens}
+								<span data-testid="park-course-season-reopens">{m('parks.seasonReopens', { date: seasonReopens })}</span>
+							{:else}
+								{m(statusKey)}
+							{/if}{#if course.status_note}: {course.status_note}{/if}
 							{#if statusCheckedLabel}
 								<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
 							{/if}
