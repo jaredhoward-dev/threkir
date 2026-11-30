@@ -8505,6 +8505,10 @@ export type Database = {
         Args: { err?: string; job_id: number; result_status: string }
         Returns: undefined
       }
+      flag_segment_effort: {
+        Args: { p_effort_id: string; p_notes: string }
+        Returns: string
+      }
       fundraiser_anchor_visible: {
         Args: { p_event_id: string; p_run_id: string }
         Returns: boolean
