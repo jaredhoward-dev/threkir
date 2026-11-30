@@ -111,6 +111,12 @@
             "at_m": 13
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 84
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Fern Hollow",
@@ -231,6 +237,12 @@
             "at_m": 4916
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 4916
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Smoot Trail",
@@ -333,6 +345,12 @@
             "turn": "right",
             "way": "path",
             "at_m": 203
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 273
           },
           {
             "kind": "junction",
@@ -479,6 +497,12 @@
             "at_m": 9727
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 9727
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Smoot Trail",
@@ -595,6 +619,12 @@
             "at_m": 196
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 267
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Fern Hollow",
@@ -625,6 +655,12 @@
             "at_m": 478
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 478
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Smoot Trail",
@@ -641,6 +677,12 @@
             "turn": "left",
             "way": "path",
             "at_m": 980
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
+            "at_m": 1051
           },
           {
             "kind": "junction",
@@ -838,6 +880,12 @@
             "kind": "junction",
             "turn": "straight",
             "way": "path",
+            "at_m": 20831
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Caledon State Park Access Road",
             "at_m": 20831
           },
           {
