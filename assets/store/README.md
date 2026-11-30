@@ -101,6 +101,10 @@ Each panel has:
 
 Numbers are written as placeholders: `{slowest.km}`, `{slowest.raw}`, `{slowest.gap}`, `{plan.weeks}`, `{plan.goal}`, `{plan.goal_hm}`, `{plan.vdot}`, `{predictor.half}` and `{predictor.half_hm}`. An `_hm` value is h:mm, truncated. To add a locale, add a file. The script renders every locale it finds and fails on any panel a locale leaves out.
 
+There is one file per shipped locale: `en`, `de`, `fr`, `es`, `ja`, `pt-PT` and `pt-BR`, the locales the apps ship (`check_listing.py` fails when one is missing or an extra appears). The translations are machine-drafted and want a native speaker's review before upload (decisions § 2645). Each translated caption is held to the same rules as English: the store-rule lint also bans the promo words of each language (`kostenlos`, `meilleur`, `mejor`, `grátis`, `無料`, and so on), and the English list still applies, so a Spanish line can't say "mi" nor a Portuguese one "real". Headlines are broken by hand per language; a long German or Spanish line usually needs a third line rather than a smaller size. `test_render_panels.py` composes every rendered locale at every target, so a line that would only fit under 0.094 W fails in the tests, not at render time.
+
+Every character of a caption must be in Manrope, or the render fails naming it: Inkscape would otherwise draw it in a fallback face, or as a box, and the width check would measure it wrong. Manrope has no Japanese glyphs, so `ja` is listed under `deferred_locales` in `panels.json`: its captions are kept and linted, and the renderer skips it by default with a note. It renders once a CJK face is added beside Manrope and the entry is removed; the tests fail when `ja` would render and is still deferred.
+
 ### Panels (`panels.json`)
 
 The order of `panels` is the listing order. Each panel has:
@@ -205,9 +209,47 @@ python3 -m unittest discover -s assets/store -p 'test_*.py' -v
 - the layout numbers from the spec;
 - the split window, the fallback rects, and the theme and width guards;
 - the missing-iOS-captures failure;
+- every rendered locale composing at every target, the translated store-rule words, and the glyph check that keeps `ja` deferred;
 - one full Inkscape render from the fixtures, skipped where Inkscape isn't installed.
 
-The workflow's `renderer-tests` job runs it on every PR that touches this directory.
+`test_listing.py` covers the listing check (below): the shipped files pass, each limit as the stores give it, bytes for keywords, and each failure it lists.
+
+The workflow's `renderer-tests` job runs both on every PR that touches this directory, after a `check_listing.py` step that prints each field's length.
+
+## Listing text (`listing/<locale>.json`)
+
+The App Store and Play listing text is kept here so it can be reviewed and diffed, one file per shipped locale, beside the captions:
+
+| Key | Console field | Limit |
+|---|---|---|
+| `store_locales` | the locale code each console uses (`de-DE`, `ja` / `ja-JP`, `pt-BR`, ...) | |
+| `app_store.name` | App Store Connect → App Information → Name | 30 characters (at least 2) |
+| `app_store.subtitle` | App Information → Subtitle | 30 characters |
+| `app_store.keywords` | the version's Keywords, comma-separated with no spaces | 100 bytes, each keyword more than 2 characters |
+| `app_store.promotional_text` | the version's Promotional Text | 170 characters |
+| `app_store.description` | the version's Description (a list of paragraphs) | 4,000 characters |
+| `play.title` | Play Console → Store listing → App name | 30 characters |
+| `play.short_description` | Short description | 80 characters |
+| `play.full_description` | Full description (a list of paragraphs) | 4,000 characters |
+
+A list field is pasted as its paragraphs joined by a blank line, and that is what is measured. The keywords are measured in UTF-8 bytes, as Apple counts them, so a Japanese list holds about a third as many characters. The limits are from Apple's and Google's help pages, cited at the top of `check_listing.py`.
+
+```
+python3 assets/store/check_listing.py
+python3 assets/store/check_listing.py --show de play.full_description
+```
+
+The first checks every locale and prints each field's length against its limit. The second prints one field, ready to paste. The check also fails on:
+
+- the name, subtitle, keywords, Play title or short description breaking the captions' store-rule lint (no Free, Best, New, price, call to action, emoji or all-caps word, in any of the seven languages);
+- a keyword with spaces around it, one of two characters or fewer, a repeated one, or one that repeats the app name (the name is searchable already);
+- another app or company named anywhere (App Review 2.3.7);
+- the other store's platform named in a store's fields: no Android, Google or Health Connect in the App Store text (App Review 2.3.10), no iPhone, Apple Watch or HealthKit in the Play text;
+- a claim the product cannot back: "unlimited" (the coach has a daily message cap on every tier, `docs/features/paywall.md`), a "real" or "true" pace (grade-adjusted pace is an estimate), or "ad-free".
+
+The text says what the captions say: every screen is open to every runner, and the optional Pro subscription only raises the coach's daily message limit, which is the `free_tier` claim the renderer holds every capture to. It names only features the Android app ships (`docs/product/parity.md`); the Play text alone mentions Health Connect import, and neither mentions a watch until the watch apps are in their store records' production releases. Nothing in it is a store-console declaration (`docs/compliance/store_declarations.md` covers permissions and data types, not listing text), but it claims no data practice either. The workflow's `renderer-tests` job runs the check on every PR that touches this directory.
+
+The text is a draft for the owner to approve (decisions § 2645); the translations are machine-drafted and want a native speaker's review.
 
 ## Release notes
 
@@ -215,4 +257,4 @@ The workflow's `renderer-tests` job runs it on every PR that touches this direct
 
 ## Uploading (owner)
 
-Download `store-screenshots-panels` from the workflow run and look through every panel. Then upload `en/play-phone/*` in Play Console and in App Store Connect `en/appstore-6.3/*` (or `en/appstore-6.9/*`, whichever size the iPhone slot accepts), in file-name order. App Store screenshots belong to an app version: an approved version's media is locked, so upload them to the next version and they ship with its build. Only upload the App Store set from a run whose `Capture on the iOS simulator` job passed; a run where it failed has no `en/appstore-6.9/` folder at all. `en/play-phone-variant-b/*` is variant B of the Play store listing experiment. Store uploads are manual. No workflow holds store-listing write access.
+Download `store-screenshots-panels` from the workflow run and look through every panel. Then upload `<locale>/play-phone/*` in Play Console and in App Store Connect `<locale>/appstore-6.3/*` (or `<locale>/appstore-6.9/*`, whichever size the iPhone slot accepts), in file-name order, under each locale's listing language (`store_locales` in `listing/<locale>.json` gives the code each console uses). Paste the listing text for the same language from `check_listing.py --show`. Japanese has no panels until its font lands, so its listing keeps the English set. App Store screenshots belong to an app version: an approved version's media is locked, so upload them to the next version and they ship with its build. Only upload the App Store set from a run whose `Capture on the iOS simulator` job passed; a run where it failed has no `en/appstore-6.9/` folder at all. `en/play-phone-variant-b/*` is variant B of the Play store listing experiment. Store uploads are manual. No workflow holds store-listing write access.
