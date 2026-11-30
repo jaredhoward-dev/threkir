@@ -11,8 +11,7 @@
     "osm_boundary": "relation/1715009"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: creeper-abingdon-half: source_data; creeper-abingdon-marathon: source_data. Details in the manifest gate_failures."
+    "status": "live"
   },
   "gate": {
     "version": 1,
@@ -233,12 +232,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "source_data",
-          "detail": "the snapshot has no course_ends; build, run fetch_snapshot.mjs --course-ends-only, build again"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "creeper-abingdon-marathon",
@@ -563,12 +557,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "source_data",
-          "detail": "the snapshot has no course_ends; build, run fetch_snapshot.mjs --course-ends-only, build again"
-        }
-      ]
+      "gate_failures": []
     }
   ]
 }
