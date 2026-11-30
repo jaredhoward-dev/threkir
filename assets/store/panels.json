@@ -6,6 +6,7 @@
   },
   "claims": ["free_tier"],
   "panels": [
+    { "id": "opener", "kind": "opener", "ground": "ramp", "numbers": [] },
     {
       "id": "slowest-km",
       "ground": "dark",

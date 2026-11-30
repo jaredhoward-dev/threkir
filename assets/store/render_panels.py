@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Compose the captioned store panels from the raw captures.
 
-Reads panels.json (the listing order, each panel's ground, capture theme,
-crops, callout and claims, the target sizes and the Play experiment's
+Reads panels.json (the listing order, each panel's kind, ground, capture
+theme, crops, callout and claims, the target sizes and the Play experiment's
 variants), every captions/<locale>.json, and per target a capture directory
 holding the PNGs, bounds.json (where each section sits in each capture) and
 numbers.json (the numbers the screens show). Builds one SVG per panel, target
 and locale, renders it with Inkscape, and writes
 <out>/<locale>/<target>/<NN>-<panel>.png, numbered in listing order, plus
 <out>/<locale>/<target>-<variant>/ for each experiment variant.
+
+A panel's kind is "cards" (the default: a rounded card of cropped screen
+sections), "device" (one capture, whole-width, in the phone frame drawn in
+device-frame.svg and exported by gen-device-frame.sh) or "opener" (the brand
+ground, the app icon's mark and the wordmark, and the headline; no capture).
 
 It fails, writing nothing for that locale, when a caption types a number,
 names a number its panel's screen does not show, makes a claim the numbers do
@@ -33,6 +38,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -79,6 +85,23 @@ THEMES = {
                   danger="#A93B2E", on_danger="#FAF9FB", success="#2E6B3C", on_success="#FAF9FB",
                   warning="#8A5712", on_warning="#FAF9FB", container="#E6E1E9", outline="#8A8496"),
 }
+# The device panel: a full-screen capture inside the committed phone frame
+# (device-frame.svg, exported by gen-device-frame.sh), at most this share of
+# the panel width.
+FRAME_SVG = HERE / "device-frame.svg"
+FRAME_PNG = HERE / "device-frame.png"
+DEVICE_MAX_W = 0.82
+
+# The opener: the app icon's mark (assets/icon.svg) and the wordmark beside
+# it, as the feature graphic sets them, above the headline.
+ICON_SVG = HERE.parent / "icon.svg"
+MARK_BOX = (30.0, 10.0, 49.0, 80.0)  # the mark path's bounds: x, y, w, h
+MARK_H = 0.2              # mark height, fraction of W
+WORDMARK = "Threkir"
+WORDMARK_H = 0.47         # wordmark size, fraction of the mark height
+OPENER_GAP = 0.09         # mark bottom to headline cap top, fraction of W
+OPENER_LIFT = 0.04        # the block sits this share of H above centre
+
 CONFIDENCE_ROLE = {"high": "success", "moderate": "warning", "low": "danger"}
 SLOWEST_BAR_FRACTION = 0.4  # run_detail_screen.dart: slowest = 40% of the lane
 DIM_OPACITY = 0.55          # spec open issue 1: dim the context, not the hero
@@ -529,9 +552,10 @@ def predictor_callout(piece: CalloutPiece, top: float, x: float, w: float, mag: 
 
 # --------------------------------------------------------------- headline
 
-def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
+def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict, first: float | None = None):
     """The left-aligned headline (Manrope 800) with its accent spans, the
-    optional kicker above it and subline below. Returns (svg, text bottom)."""
+    optional kicker above it and subline below, its first baseline at
+    FIRST_BASELINE unless `first` moves it. Returns (svg, text bottom)."""
     k = W / 1080
     size = round(W * HEAD_W)
     track = -0.02 * size
@@ -550,7 +574,7 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
     colours = GROUND_TEXT[ground]
     if caption["accent"] and not colours["accent"]:
         raise RenderError(f"{report['id']}: a {ground} ground has no accent colour; drop the caption's accent")
-    first = FIRST_BASELINE * k
+    first = FIRST_BASELINE * k if first is None else first
     out, boxes = [], []
     if caption.get("kicker"):
         ks = round(W * KICKER_W)
@@ -601,6 +625,13 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
 
 def compose(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture],
             numbers: Numbers, values: dict) -> tuple[str, dict]:
+    kind = panel.get("kind", "cards")
+    if kind == "opener":
+        return compose_opener(panel, target, size, caption)
+    if kind == "device":
+        return compose_device(panel, target, size, caption, captures)
+    if kind != "cards":
+        raise RenderError(f"{panel['id']}: unknown panel kind {kind!r} (cards, device or opener)")
     W, H = size["width"], size["height"]
     k = W / 1080
     ground, T = panel["ground"], THEMES[panel["theme"]]
@@ -679,12 +710,141 @@ def compose(panel: dict, target: str, size: dict, caption: dict, captures: dict[
     if edge:
         card.append(rect(card_x, card_y, card_w, card_h, "none", rad, stroke))
 
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-           f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">\n'
-           f'<defs>{ground_defs(ground, W, H)}{"".join(clip_defs)}</defs>\n'
-           f'{rect(0, 0, W, H, "url(#g1)")}{rect(0, 0, W, H, "url(#g2)")}\n'
-           + "\n".join(card) + "\n" + "\n".join(overlay) + "\n" + head + "\n</svg>\n")
-    return svg, report
+    body = "\n".join(card) + "\n" + "\n".join(overlay) + "\n" + head
+    return _svg_doc(W, H, ground, "".join(clip_defs), body), report
+
+
+def _svg_doc(W: int, H: int, ground: str, defs: str, body: str) -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">\n'
+            f'<defs>{ground_defs(ground, W, H)}{defs}</defs>\n'
+            f'{rect(0, 0, W, H, "url(#g1)")}{rect(0, 0, W, H, "url(#g2)")}\n{body}\n</svg>\n')
+
+
+def load_frame() -> dict:
+    """The phone frame's size and its screen rect, read from the source SVG,
+    with the exported PNG checked against it."""
+    if not FRAME_PNG.is_file():
+        raise RenderError(f"{FRAME_PNG.name} is missing; run gen-device-frame.sh")
+    root = ET.parse(FRAME_SVG).getroot()
+    fw, fh = float(root.get("width")), float(root.get("height"))
+    screen = next((e for e in root.iter() if e.get("id") == "screen"), None)
+    if screen is None or not screen.tag.endswith("rect"):
+        raise RenderError(f"{FRAME_SVG.name} has no <rect id=\"screen\">")
+    sx, sy, sw, sh = (float(screen.get(a)) for a in ("x", "y", "width", "height"))
+    pw, ph, _, colour = png_header(FRAME_PNG)
+    if colour != 6 or abs(pw / ph - fw / fh) > 0.001:
+        raise RenderError(f"{FRAME_PNG.name} ({pw}x{ph}, colour type {colour}) does not match "
+                          f"{FRAME_SVG.name} ({fw:g}x{fh:g}, RGBA); run gen-device-frame.sh")
+    # The body's corners are concentric with the screen's.
+    rx = float(screen.get("rx", 0))
+    return {"width": fw, "height": fh, "screen": (sx, sy, sw, sh), "screen_rx": rx, "body_rx": rx + sx}
+
+
+def compose_device(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
+    """The headline over one capture shown whole-width in the phone frame,
+    scrolled to `from` when given, the frame as tall as the room under the
+    headline allows and no wider than DEVICE_MAX_W."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground, T = panel["ground"], THEMES[panel["theme"]]
+    report = {"id": panel["id"], "target": target}
+    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+    screen_cfg = panel["screen"]
+    if "capture" not in screen_cfg:
+        screen_cfg = screen_cfg.get(target, screen_cfg.get("default"))
+    cap = captures.get(screen_cfg["capture"])
+    if cap is None:
+        raise RenderError(f"{panel['id']}: no capture {screen_cfg['capture']!r} in bounds.json")
+    if cap.theme != panel["theme"]:
+        raise RenderError(f"{panel['id']}: capture {cap.name!r} is {cap.theme}, the panel needs {panel['theme']}")
+    frame = load_frame()
+    top = CARD_Y * k + max(0.0, extra_lines)
+    if caption.get("subline"):
+        top = max(top, text_bottom + 40 * k)
+    room = H - top - CARD_BOTTOM * k
+    f = min(room / frame["height"], DEVICE_MAX_W * W / frame["width"])
+    dw, dh = frame["width"] * f, frame["height"] * f
+    dx = (W - dw) / 2
+    sx, sy, sw, sh = (v * f for v in frame["screen"])
+    sx, sy = dx + sx, top + sy
+    scale = sw / cap.width
+    window = sh / scale  # capture px the screen shows
+    y0 = 0.0
+    if screen_cfg.get("from"):
+        sec = cap.section(screen_cfg["from"])
+        if sec is None:
+            raise RenderError(f"{panel['id']}: capture {cap.name!r} has no section {screen_cfg['from']!r}")
+        y0 = sec[1] - screen_cfg.get("pad_top_dp", 0) * cap.dpr
+    y0 = min(max(0.0, y0), max(0.0, cap.height - window))
+    for fname, box in cap.forbidden.items():
+        if box[1] < y0 + window - 0.5 and box[1] + box[3] > y0 + 0.5:
+            raise RenderError(f"{panel['id']}: the screen of {cap.name!r} shows {fname}; scroll past it "
+                              f"(`from`), never hide it in the app (spec, demo data item 2)")
+    report["device"] = [round(dx), round(top), round(dw), round(dh)]
+    report["screen_from_px"] = round(y0)
+    href = escape(cap.path.as_uri(), {'"': "&quot;"})
+    frame_href = escape(FRAME_PNG.as_uri(), {'"': "&quot;"})
+    defs = f'<clipPath id="screen">{rect(sx, sy, sw, sh, "#000", frame["screen_rx"] * f)}</clipPath>'
+    body = "\n".join([
+        # The lift is cast by a solid body, so no shadow falls inside the screen.
+        f'<g filter="url(#lift)">{rect(dx, top, dw, dh, "#1A1722", frame["body_rx"] * f)}</g>',
+        rect(sx, sy, sw, sh, T["bg"], frame["screen_rx"] * f),
+        f'<g clip-path="url(#screen)"><image x="{f1(sx)}" y="{f1(sy - y0 * scale)}" '
+        f'width="{f1(sw)}" height="{f1(cap.height * scale)}" preserveAspectRatio="none" xlink:href="{href}"/></g>',
+        f'<image x="{f1(dx)}" y="{f1(top)}" width="{f1(dw)}" height="{f1(dh)}" preserveAspectRatio="none" '
+        f'xlink:href="{frame_href}"/>',
+        head])
+    return _svg_doc(W, H, ground, defs, body), report
+
+
+def mark_path() -> str:
+    """The mark's path data, read from the app icon so the two never drift."""
+    root = ET.parse(ICON_SVG).getroot()
+    paths = [e for e in root.iter() if e.tag.endswith("path")]
+    if len(paths) != 1:
+        raise RenderError(f"{ICON_SVG} should hold exactly one path, the mark")
+    return paths[0].get("d")
+
+
+def compose_opener(panel: dict, target: str, size: dict, caption: dict):
+    """Panel one: the brand ground, the mark and wordmark, and the headline
+    below them, left-aligned at the headline margin as one block a little
+    above centre. No capture."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground = panel["ground"]
+    colour = GROUND_TEXT[ground]["headline"]
+    report = {"id": panel["id"], "target": target}
+    x = MARGIN * k
+    mark_h = MARK_H * W
+    s = mark_h / MARK_BOX[3]
+    size_px = round(W * HEAD_W)
+    lines = len(caption["headline"])
+    block = mark_h + OPENER_GAP * W + size_px * (0.74 + (lines - 1) * LEAD + 0.24)
+    mark_top = (H - block) / 2 - OPENER_LIFT * H
+    head, _, _ = headline_svg(W, H, ground, caption, report,
+                              first=mark_top + mark_h + OPENER_GAP * W + 0.74 * size_px)
+    ws = round(WORDMARK_H * mark_h)
+    track = -0.02 * ws
+    wx = x + MARK_BOX[2] * s + 0.15 * mark_h
+    ww = text_width(WORDMARK, ws, 800, track)
+    if wx + ww > W - x:
+        raise RenderError(f"{panel['id']}: the wordmark runs past the margin")
+    wb = mid_baseline(mark_top, mark_h, ws)
+    for name, box in (("mark", (x, mark_top, MARK_BOX[2] * s, mark_h)), ("wordmark", (wx, wb - ws * 0.76, ww, ws))):
+        c = worst_contrast(ground, W, H, box, colour)
+        report["contrast"][name] = c
+        if c < MIN_CONTRAST:
+            raise RenderError(f"{panel['id']}: the {name} is {c}:1 against its ground; it needs {MIN_CONTRAST}:1")
+    report["mark"] = [round(x), round(mark_top), round(MARK_BOX[2] * s), round(mark_h)]
+    body = "\n".join([
+        f'<g fill="{colour}" fill-rule="evenodd" transform="translate({f1(x)} {f1(mark_top)}) scale({s:.4f}) '
+        f'translate({-MARK_BOX[0]:g} {-MARK_BOX[1]:g})"><path d="{escape(mark_path())}"/></g>',
+        f'<text x="{f1(wx)}" y="{f1(wb)}" font-family="Manrope" font-size="{ws}" font-weight="800" '
+        f'letter-spacing="{track:.2f}" fill="{colour}">{WORDMARK}</text>',
+        head])
+    return _svg_doc(W, H, ground, "", body), report
 
 
 # --------------------------------------------------------------- the run
