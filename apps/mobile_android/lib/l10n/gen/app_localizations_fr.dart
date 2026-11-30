@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23090,8 +23091,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone verte. Suivez les flèches sur $n tours de la boucle et terminez dans la zone rouge.',
-      one:
-          'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
+      one: 'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
     );
     return '$_temp0';
   }
@@ -23103,8 +23103,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches sur $n tours de la boucle et terminez dans cette même zone.',
-      one:
-          'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
+      one: 'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
     );
     return '$_temp0';
   }
@@ -24809,4 +24808,36 @@ class AppLocalizationsFr extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'Point de contrôle $number sur $count';
   }
+
+  @override
+  String get boardFlagAction => 'Signaler ce temps';
+
+  @override
+  String get boardFlagTitle => 'Signaler ce temps ?';
+
+  @override
+  String get boardFlagBody =>
+      'Dites-nous ce qui semble incorrect. Si plusieurs coureurs signalent le même temps, il sort du classement le temps d\'une vérification. Le coureur ne sait pas qui l\'a signalé.';
+
+  @override
+  String get boardFlagReason => 'Motif : données douteuses';
+
+  @override
+  String get boardFlagNoteLabel => 'Qu\'est-ce qui semble incorrect ?';
+
+  @override
+  String get boardFlagSubmit => 'Signaler le temps';
+
+  @override
+  String get boardFlagSent => 'Merci. Nous allons vérifier.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'Vous avez déjà signalé ce temps.';
+
+  @override
+  String get boardFlagErrorGone => 'Ce temps n\'est plus au classement.';
+
+  @override
+  String get boardFlagErrorFailed =>
+      'Impossible d\'envoyer le signalement. Réessayez.';
 }

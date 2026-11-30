@@ -52,6 +52,7 @@ import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
 import '../widgets/park_course_map.dart';
+import '../widgets/board_flag_dialog.dart';
 import '../widgets/park_course_report_sheet.dart';
 import '../widgets/segments_panel.dart' show SegmentTierFilters;
 import '../widgets/sign_in_required_state.dart';
@@ -1684,6 +1685,20 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     );
   }
 
+  Future<void> _flagEntry(GlobalSegmentLeaderboardEntry e) async {
+    final api = widget.api;
+    if (api == null) return;
+    final l10n = AppLocalizations.of(context);
+    final sent = await showBoardFlagDialog(
+      context,
+      runnerName: e.athlete.displayName ?? l10n.segmentsPanelRunnerFallback,
+      timeLabel: formatEffortTime(e.effort.timeSeconds),
+      submit: (note) =>
+          api.flagSegmentEffort(effortId: e.effort.id, notes: note),
+    );
+    if (sent && mounted) showTopBanner(context, l10n.boardFlagSent);
+  }
+
   List<Widget> _boardBody(
     ThemeData theme,
     AppLocalizations l10n,
@@ -1710,6 +1725,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
             athlete: e.athlete,
             value: formatEffortTime(e.effort.timeSeconds),
             isViewer: e.effort.userId == viewerId,
+            onFlag: canFlagEntry(e.effort.userId, viewerId)
+                ? () => _flagEntry(e)
+                : null,
           ),
       ];
     }
@@ -2020,12 +2038,14 @@ class _ParkBoardRow extends StatelessWidget {
   final PublicProfile athlete;
   final String value;
   final bool isViewer;
+  final VoidCallback? onFlag;
 
   const _ParkBoardRow({
     required this.rank,
     required this.athlete,
     required this.value,
     required this.isViewer,
+    this.onFlag,
   });
 
   @override
@@ -2093,6 +2113,13 @@ class _ParkBoardRow extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (onFlag != null)
+            IconButton(
+              key: const Key('board-flag-open'),
+              icon: const Icon(Icons.flag_outlined, size: 20),
+              tooltip: l10n.boardFlagAction,
+              onPressed: onFlag,
+            ),
         ],
       ),
     );

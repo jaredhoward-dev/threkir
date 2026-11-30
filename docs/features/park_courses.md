@@ -448,7 +448,7 @@ Appeal line).
   a badge, a challenge completion or a month notice already sent (awards only
   add), though the live boards drop the time at once. A mocked fix still
   refuses the effort in the matcher and writes no row. Admin exclude /
-  restore, flagging and appeal are later #1455 lines. pgTAP:
+  restore and flagging are below; appeal is a later #1455 line. pgTAP:
   `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
 - **A scored track rewritten by its owner goes under review** (issue #1455
   Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`,
@@ -482,6 +482,26 @@ Appeal line).
   alone earned, and a restored time earns them again. The runner gets an
   `effort_off_board` / `effort_back_on_board` notice linking to the run.
   pgTAP: `admin_effort_state_test.sql`.
+- **Flag this time** (decisions § 2634, migrations `20280109230000` +
+  `20280109230001`). A signed-in runner flags another runner's time on a
+  course's fastest board (web: the flag button on the row,
+  `BoardFlagDialog.svelte`; Android/iOS: the flag button on the board row,
+  `widgets/board_flag_dialog.dart`), with a confirm and a required note of 1
+  to 500 characters. `flag_segment_effort(effort, notes)` files it in the
+  report queue as a `segment_effort` report with the `questionable_data`
+  reason (`reports_segment_effort_check` ties the two together); it refuses
+  anonymous callers, the runner's own time, a time not on the board ("not
+  found"), and a second pending flag from the same runner, and shares the
+  10-an-hour `create_report` limit. When `private.segment_effort_flag_threshold()`
+  (3) distinct runners hold a pending flag filed since the time's latest
+  restore, it goes `under_review` through `private.set_segment_effort_state`
+  as a system decision (null decider), with the reason "This time is off the
+  board while it is checked, because other runners questioned it." and the
+  runner's `effort_off_board` notice. Flags stay self-read only, so neither the
+  runner nor the public learns who flagged. The queue row links to the effort
+  panel (`?effort=<id>`), and the report detail opens it, where an admin
+  restores or excludes the time and resolves the flags. pgTAP:
+  `segment_effort_flags_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.

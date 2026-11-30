@@ -31842,5 +31842,45 @@
         "example": "6"
       }
     }
+  },
+  "boardFlagAction": "Flag this time",
+  "@boardFlagAction": {
+    "description": "Tooltip of the flag button on a park course board row"
+  },
+  "boardFlagTitle": "Flag this time?",
+  "@boardFlagTitle": {
+    "description": "Title of the flag-this-time dialog"
+  },
+  "boardFlagBody": "Tell us what looks wrong. If a few runners flag the same time, it comes off the board while someone checks it. The runner isn't told who flagged it.",
+  "@boardFlagBody": {
+    "description": "Explains what flagging a board time does"
+  },
+  "boardFlagReason": "Reason: questionable data",
+  "@boardFlagReason": {
+    "description": "The fixed reason a flag carries"
+  },
+  "boardFlagNoteLabel": "What looks wrong?",
+  "@boardFlagNoteLabel": {
+    "description": "Label of the required note field"
+  },
+  "boardFlagSubmit": "Flag time",
+  "@boardFlagSubmit": {
+    "description": "Button that sends the flag"
+  },
+  "boardFlagSent": "Thanks. We'll take a look.",
+  "@boardFlagSent": {
+    "description": "Confirmation after a flag is sent"
+  },
+  "boardFlagErrorAlreadyFlagged": "You already flagged this time.",
+  "@boardFlagErrorAlreadyFlagged": {
+    "description": "Error: the viewer already flagged this time"
+  },
+  "boardFlagErrorGone": "This time is no longer on the board.",
+  "@boardFlagErrorGone": {
+    "description": "Error: the time is no longer on the board"
+  },
+  "boardFlagErrorFailed": "Couldn't send the flag. Try again.",
+  "@boardFlagErrorFailed": {
+    "description": "Error: the flag could not be sent"
   }
 }

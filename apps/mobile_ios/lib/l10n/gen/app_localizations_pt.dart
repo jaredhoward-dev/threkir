@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23065,8 +23066,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           'Comece a gravar na caixa de partida. Siga as setas $n voltas ao circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -24769,6 +24769,38 @@ class AppLocalizationsPt extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'Ponto de controlo $number de $count';
   }
+
+  @override
+  String get boardFlagAction => 'Assinalar este tempo';
+
+  @override
+  String get boardFlagTitle => 'Assinalar este tempo?';
+
+  @override
+  String get boardFlagBody =>
+      'Diga-nos o que parece errado. Se vários corredores assinalarem o mesmo tempo, sai da classificação enquanto alguém o verifica. O corredor não fica a saber quem o assinalou.';
+
+  @override
+  String get boardFlagReason => 'Motivo: dados duvidosos';
+
+  @override
+  String get boardFlagNoteLabel => 'O que parece errado?';
+
+  @override
+  String get boardFlagSubmit => 'Assinalar tempo';
+
+  @override
+  String get boardFlagSent => 'Obrigado. Vamos verificar.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'Já assinalou este tempo.';
+
+  @override
+  String get boardFlagErrorGone => 'Este tempo já não está na classificação.';
+
+  @override
+  String get boardFlagErrorFailed =>
+      'Não foi possível enviar. Tente novamente.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -47813,8 +47845,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other:
           'Comece a gravar na caixa de largada. Siga as setas por $n voltas no circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -49515,4 +49546,35 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String runCourseCheckpoint(int number, int count) {
     return 'Ponto de controle $number de $count';
   }
+
+  @override
+  String get boardFlagAction => 'Sinalizar este tempo';
+
+  @override
+  String get boardFlagTitle => 'Sinalizar este tempo?';
+
+  @override
+  String get boardFlagBody =>
+      'Conte o que parece errado. Se alguns corredores sinalizarem o mesmo tempo, ele sai da classificação enquanto alguém confere. O corredor não fica sabendo quem sinalizou.';
+
+  @override
+  String get boardFlagReason => 'Motivo: dados duvidosos';
+
+  @override
+  String get boardFlagNoteLabel => 'O que parece errado?';
+
+  @override
+  String get boardFlagSubmit => 'Sinalizar tempo';
+
+  @override
+  String get boardFlagSent => 'Obrigado. Vamos conferir.';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'Você já sinalizou este tempo.';
+
+  @override
+  String get boardFlagErrorGone => 'Este tempo não está mais na classificação.';
+
+  @override
+  String get boardFlagErrorFailed => 'Não foi possível enviar. Tente de novo.';
 }

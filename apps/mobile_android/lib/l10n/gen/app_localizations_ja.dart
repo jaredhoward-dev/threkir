@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23066,4 +23067,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String runCourseCheckpoint(int number, int count) {
     return 'チェックポイント $number/$count';
   }
+
+  @override
+  String get boardFlagAction => 'このタイムを報告';
+
+  @override
+  String get boardFlagTitle => 'このタイムを報告しますか？';
+
+  @override
+  String get boardFlagBody =>
+      'どこがおかしいか教えてください。同じタイムを複数のランナーが報告すると、確認が終わるまでランキングから外れます。報告した人がランナーに知らされることはありません。';
+
+  @override
+  String get boardFlagReason => '理由：疑わしいデータ';
+
+  @override
+  String get boardFlagNoteLabel => 'どこがおかしいですか？';
+
+  @override
+  String get boardFlagSubmit => 'タイムを報告';
+
+  @override
+  String get boardFlagSent => 'ありがとうございます。確認します。';
+
+  @override
+  String get boardFlagErrorAlreadyFlagged => 'このタイムはすでに報告済みです。';
+
+  @override
+  String get boardFlagErrorGone => 'このタイムはもうランキングにありません。';
+
+  @override
+  String get boardFlagErrorFailed => '報告を送信できませんでした。もう一度お試しください。';
 }
