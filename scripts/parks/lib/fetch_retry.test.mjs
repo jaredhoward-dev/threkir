@@ -83,7 +83,7 @@ test('the default attempt budget is bounded', async () => {
 
 test('a 4xx other than 408 and 429 is an answer: thrown at once, not retried', async () => {
 	const { fetchImpl, calls } = stubFetch([new Response('gone', { status: 410 })]);
-	await assert.rejects(fetchJsonWithRetry(URL_, {}, { fetchImpl, sleep: async () => {} }), new RegExp(`GET ${URL_.replace(/[?.]/g, '\\$&')} -> HTTP 410$`));
+	await assert.rejects(fetchJsonWithRetry(URL_, {}, { fetchImpl, sleep: async () => {} }), new RegExp(`GET ${URL_.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} -> HTTP 410$`));
 	assert.equal(calls.length, 1);
 });
 
