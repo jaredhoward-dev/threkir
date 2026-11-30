@@ -221,7 +221,11 @@ function runsSourceFilterSites(ctx) {
 /** @type {readonly string[]} */
 export const NOT_ON_FOOT_ACTIVITIES = ['cycle'];
 
-/** The live readers of global_segment_efforts that rank, record or award. */
+/**
+ * The live readers of global_segment_efforts that rank, record or award, and
+ * head_to_head, whose catalogue branch counts as a board for provenance
+ * (decisions § 2637; its explicit `cycle` mode keeps `state = 'ok'`).
+ */
 /** @type {readonly string[]} */
 export const BOARD_READERS = [
 	'global_segment_leaderboard',
@@ -234,6 +238,7 @@ export const BOARD_READERS = [
 	'recompute_challenge_completion',
 	'private.park_courses_challenge_value',
 	'private.refresh_park_month_notices_for_effort',
+	'head_to_head',
 ];
 
 // Every reader must ask `private.effort_counts_on_boards(run_id, state)`, not

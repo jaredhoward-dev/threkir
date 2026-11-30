@@ -433,7 +433,7 @@ Appeal line).
   decider. Every board reader calls
   `private.effort_counts_on_boards(run_id, state)`, which is the run-level
   rule above and `state = 'ok'`; the shared-constants guard requires that call,
-  `head_to_head` compares only `ok` efforts, the recap's park lines (web
+  `head_to_head`'s catalogue branch asks the same call for an on-foot type (decisions § 2637; its explicit `cycle` mode compares `ok` efforts), the recap's park lines (web
   `fetchRecapParkCourses` and its Dart twin) read only `ok` efforts, and
   course closure (`private.close_park_courses_failing_runs`) counts only `ok`
   efforts as runs that made it round. The base table shows a non-ok effort to
