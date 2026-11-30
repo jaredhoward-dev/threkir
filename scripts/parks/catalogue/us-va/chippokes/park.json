@@ -1,0 +1,60 @@
+{
+ "park": {
+  "slug": "chippokes",
+  "name": "Chippokes State Park",
+  "kind": "park",
+  "agency": "state",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.dcr.virginia.gov/state-parks/chippokes",
+  "osm_boundary": "way/419598746"
+ },
+ "trail_review": {
+  "checked_at": "2026-11-29",
+  "source_urls": [
+   "https://www.dcr.virginia.gov/state-parks/chippokes",
+   "https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-chippokes.pdf",
+   "https://www.dcr.virginia.gov/state-parks/document/data/chippokes-avenza-map.pdf",
+   "https://www.openstreetmap.org/way/419598746"
+  ],
+  "designated": [
+   419600721,
+   419600722
+  ],
+  "refused": {
+   "20515256": "Not a trail on DCR's trail guide or park map: OSM's straight 1.4 km 'Lower Chippokes Creek' footway (access=no) from the Jones-Stewart Mansion toward Chippokes Creek has no trail drawn along it; the eastern Equestrian Trail loop is the only trail there."
+  },
+  "fords": []
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "chippokes-half",
+   "name": "Chippokes State Park, half marathon",
+   "race_distance": "half",
+   "course_shape": "loop",
+   "laps": 3,
+   "surface": "trail",
+   "osm_ways": [
+    419600721,
+    419600722
+   ],
+   "lead_in_via": [
+    4196371731,
+    4196371735,
+    4196371738,
+    4196371741,
+    4196371749,
+    4196371752
+   ],
+   "loop_via": [4196371752, 4196371753, 4196371775, 4196371789, 4196371809, 4196371826, 4196371840, 4196371860, 4196371877, 4196371895, 4196371902, 4196371903, 4196371919, 4196371934, 4196371956, 4196371977, 4196371989, 4196372005, 4196372023, 4196372038, 4196372049, 219938772, 4196379553, 4196371752],
+   "start_note": "Start and finish on the Equestrian Trail by the equestrian parking area. Three laps of the eastern Equestrian Trail loop, flat and unpaved, through woods and along the marsh edges of Chippokes Creek. Trails are shared with horses and bikes.",
+   "route_guide": {
+    "getting_there": "Park in the equestrian parking area off Chippokes Farm Road and walk onto the Equestrian Trail; the start line is on it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}
