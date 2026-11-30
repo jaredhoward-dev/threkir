@@ -11,6 +11,7 @@ import {
 	CLIMB_MIN_GAIN_M,
 	MAX_GETTING_THERE_LENGTH,
 	STEP_KINDS,
+	TURNAROUND_MIN_M,
 	bearingDeg,
 	buildRouteGuide,
 	climbs,
@@ -498,4 +499,73 @@ test('a road crossed across a trail_review join is one crossing, read from befor
 	// Read edge by edge, without the join, the step from A to B runs along the road and the crossing vanishes.
 	const plain = pieces.map((w) => (w === joinWay ? { id: w.id, nodes: w.nodes, tags: { highway: 'path', name: 'Alpha Trail' } } : w));
 	assert.deepEqual(roadCrossingSteps(joinedGuide(plain)), []);
+});
+
+const turnarounds = (/** @type {{ steps: Array<Record<string, unknown>> }} */ g) => g.steps.filter((s) => s.kind === 'turnaround');
+
+test('a pure out-and-back turns where the walked sequence doubles back, naming a trail that meets it there', () => {
+	const outAndBack = [1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1];
+	const g = linear({ sequence: outAndBack, lengthM: 311.4 });
+	assert.deepEqual(turnarounds(g), [{ kind: 'turnaround', at_m: 156 }]);
+	assert.equal(routeGuideRefusal(g), null);
+	// A named trail meeting the course at the turn is its landmark; the trail run on is not.
+	const cross = { id: 31, nodes: [8, 9], tags: { highway: 'path', name: 'Cross Trail' } };
+	const named = linear({
+		sequence: outAndBack,
+		lengthM: 311.4,
+		nodes: { ...line, 9: { lat: 0.0002, lon: 0.0014, ele: 10 } },
+		allWays: [trail, cross],
+	});
+	assert.deepEqual(turnarounds(named), [{ kind: 'turnaround', at_m: 156, landmark: 'Cross Trail' }]);
+	assert.equal(routeGuideRefusal(named), null);
+});
+
+test('a lap with a spur turns once a lap at the spur end, written for lap 1 only', () => {
+	// Node 6 sits ~111 m east of node 2, on a named spur off the square.
+	const spurNodes = { ...nodes, 6: { lat: 0, lon: 0.002, ele: 10 } };
+	const spur = { id: 12, nodes: [2, 6], tags: { highway: 'path', name: 'Spur Trail' } };
+	const lap = [1, 2, 6, 2, 5, 3, 4, 1];
+	const once = guide({ sequence: lap, nodes: spurNodes, ways: [alpha, beta, spur], allWays: [alpha, beta, spur], lengthM: 667.2, checkpointAtM: [] });
+	assert.deepEqual(turnarounds(once), [{ kind: 'turnaround', at_m: 222 }]);
+	assert.equal(routeGuideRefusal(once), null);
+	const twice = guide({
+		sequence: [...lap, ...lap.slice(1)],
+		nodes: spurNodes,
+		ways: [alpha, beta, spur],
+		allWays: [alpha, beta, spur],
+		lengthM: 1334.4,
+		checkpointAtM: [],
+		laps: { count: 2, firstStartM: 0, lapM: 667.2 },
+	});
+	assert.deepEqual(turnarounds(twice), [{ kind: 'turnaround', at_m: 222 }]);
+});
+
+test('a loop, and a few metres of trace in and out of a junction, have no turnaround', () => {
+	assert.deepEqual(turnarounds(guide()), []);
+	const twice = [1, 2, 5, 3, 4, 1, 2, 5, 3, 4, 1];
+	assert.deepEqual(turnarounds(guide({ sequence: twice, lengthM: 889.6, laps: { count: 2, firstStartM: 0, lapM: 444.8 } })), []);
+	// A 5 m stub off node 5 walked in and out is under TURNAROUND_MIN_M.
+	const stubNodes = { ...nodes, 7: { lat: 0.0005, lon: 0.001045, ele: 20 } };
+	const stub = { id: 13, nodes: [5, 7], tags: { highway: 'path' } };
+	assert.ok(5 < TURNAROUND_MIN_M);
+	const g = guide({ sequence: [1, 2, 5, 7, 5, 3, 4, 1], nodes: stubNodes, ways: [alpha, beta, stub], allWays: [alpha, beta, stub], lengthM: 454.8 });
+	assert.deepEqual(turnarounds(g), []);
+});
+
+test('routeGuideRefusal holds a turnaround to an optional landmark', () => {
+	const g = structuredClone(guide());
+	g.steps.splice(1, 0, { kind: 'turnaround', at_m: 0 });
+	assert.equal(routeGuideRefusal(g), null);
+	g.steps[1].landmark = 'Cross Trail';
+	assert.equal(routeGuideRefusal(g), null);
+	g.steps[1].landmark = ' ';
+	assert.match(String(routeGuideRefusal(g)), /landmark must be/);
+	g.steps[1] = { kind: 'turnaround', at_m: 0, name: 'Alpha Trail' };
+	assert.match(String(routeGuideRefusal(g)), /unknown field name/);
+});
+
+test('a turn measured on the published course: a lead-in trimmed off the start does not make one', () => {
+	// Node 2 is ~22 m along; with the first 12 m trimmed off, the course turns 10 m after the start.
+	const g = linear({ sequence: [1, 2, 1, 2, 3, 4, 5], offsetM: 12, lengthM: 100 });
+	assert.deepEqual(turnarounds(g), []);
 });

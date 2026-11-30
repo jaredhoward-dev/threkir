@@ -2,6 +2,7 @@
 // list of structured steps a newcomer can follow, derived from what the
 // pipeline already holds — the OSM ways in course order and their names, the
 // junctions where the named trail changes, the bridges and fords, the
+// turnarounds where an out-and-back stretch doubles back, the
 // roads it crosses at grade (`road_crossings.mjs`), the stretches of road that join two pieces of trail (a trail_review join across
 // a near-miss junction is no step: it is the same trail), the surface,
 // the climbs in the elevation profile, the checkpoints and the laps.
@@ -34,6 +35,7 @@ export const STEP_KINDS = Object.freeze([
 	'surface',
 	'climb',
 	'checkpoint',
+	'turnaround',
 	'finish',
 ]);
 export const TURNS = Object.freeze(['left', 'right', 'straight']);
@@ -75,6 +77,14 @@ export const CROSSING_MERGE_M = 30;
  * is the crossing's.
  */
 export const ROAD_CROSSING_MERGE_M = 40;
+/**
+ * A course doubles back on itself where its walked node sequence reverses
+ * (… A, B, A …). It is a turnaround step only when the stretch it then
+ * retraces, on the published course both before and after the turn, is at
+ * least this long, so a few metres of trace in and out of a
+ * junction is not read as one.
+ */
+export const TURNAROUND_MIN_M = 20;
 /** A lap-2+ step within this of its lap-1 twin is a repeat. */
 export const LAP_MATCH_M = 15;
 /** The most characters of an OSM name a step carries. */
@@ -444,6 +454,27 @@ export function buildRouteGuide(input) {
 		});
 	}
 
+	// Where the walked sequence doubles back (… A, B, A …) the runner turns
+	// round. The landmark is another named trail meeting the course at that
+	// node, when the snapshot has one; the first by name, so it is stable.
+	for (let i = 1; i < sequence.length - 1; i++) {
+		if (sequence[i - 1] !== sequence[i + 1]) continue;
+		let k = 1;
+		while (i - k - 1 >= 0 && i + k + 1 < sequence.length && sequence[i - k - 1] === sequence[i + k + 1]) k++;
+		// Measured on the published course only, so a lead-in trimmed off the
+		// start does not make a turn a few metres after the start box count.
+		const before = cum[i] - Math.max(cum[i - k], offsetM);
+		const after = Math.min(cum[i + k], offsetM + lengthM) - cum[i];
+		if (Math.min(before, after) < TURNAROUND_MIN_M) continue;
+		const onName = edgeWay[i - 1]?.tags?.name?.trim().toLowerCase() ?? null;
+		const landmark = allWays
+			.filter((w) => w.nodes.includes(sequence[i]))
+			.map((w) => w.tags?.name?.trim() ?? '')
+			.filter((n) => n && n.toLowerCase() !== onName)
+			.sort()[0];
+		raw.push({ kind: 'turnaround', at: cum[i], ...(landmark ? { landmark: landmark.slice(0, MAX_NAME_LENGTH) } : {}) });
+	}
+
 	/** @type {{ at: number, crossing: string }[]} */
 	const crossings = [];
 	for (let i = 0; i < edgeWay.length; i++) {
@@ -623,6 +654,7 @@ const STEP_FIELDS = Object.freeze({
 	surface: ['kind', 'at_m', 'surface'],
 	climb: ['kind', 'at_m', 'gain_m', 'length_m'],
 	checkpoint: ['kind', 'at_m', 'order', 'of'],
+	turnaround: ['kind', 'at_m', 'landmark'],
 	finish: ['kind', 'at_m'],
 });
 
@@ -633,7 +665,7 @@ const isLabel = (v) => typeof v === 'string' && v.trim().length >= 1 && v.trim()
 
 /**
  * Why a route guide is not one the database's CHECK accepts, or null when it
- * is. Mirrors `private.park_course_route_guide_ok` (migration 20280105001344)
+ * is. Mirrors `private.park_course_route_guide_ok` (migration 20280113120000)
  * rule for rule, so a bad manifest fails before a release connects.
  *
  * @param {any} guide
@@ -679,6 +711,9 @@ export function routeGuideRefusal(guide) {
 			if (('keep_on' in s) !== ('landmark' in s)) return `${where} keep_on and landmark go together`;
 			if ('keep_on' in s && !SIDES.includes(s.keep_on)) return `${where} keep_on must be left or right`;
 			if ('landmark' in s && !isLabel(s.landmark)) return `${where} landmark must be 1-${MAX_NAME_LENGTH} characters`;
+		}
+		if (s.kind === 'turnaround' && 'landmark' in s && !isLabel(s.landmark)) {
+			return `${where} landmark must be 1-${MAX_NAME_LENGTH} characters`;
 		}
 		if (s.kind === 'junction' && !TURNS.includes(s.turn)) return `${where} turn ${s.turn} is not one of ${TURNS.join(', ')}`;
 		if (s.kind === 'crossing') {
