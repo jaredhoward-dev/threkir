@@ -561,6 +561,46 @@ bool _intoFinishLane(
     cur.s >= 0 &&
     cur.u.abs() <= halfWidthM;
 
+/// Where the attempt diagnosis reads a fix as entering the finish box: a
+/// forward crossing of the finish edge (interpolated, so [GateCrossing.coveredM]
+/// is the distance at the edge itself), or, since the detector refuses a
+/// crossing across a gap longer than [kGateRejectGapS], a fix that reached
+/// the finish lane across such a gap, read the way the timer's own
+/// `_enteredAcrossGap` reads it. Null when this fix entered nothing.
+/// [prevEntry] and [inFinish] are the previous and this fix's projections on
+/// the finish edge; [prevCoveredM] and [coveredM] their distances along the
+/// run. Public so the live tracker's missed-checkpoint warning reads the
+/// finish exactly as the attempt card does (#1438).
+({double tMs, double coveredM, bool gapped})? attemptFinishEntry({
+  required GateCrossing? endCrossing,
+  required bool hasPrev,
+  required double gapS,
+  required GateProjection prevEntry,
+  required GateProjection inFinish,
+  required double halfWidthM,
+  required double prevCoveredM,
+  required double coveredM,
+  required double tMs,
+}) {
+  if (endCrossing != null && endCrossing.direction == GateDirection.forward) {
+    return (
+      tMs: endCrossing.tMs,
+      coveredM: endCrossing.coveredM,
+      gapped: false,
+    );
+  }
+  if (hasPrev &&
+      gapS > kGateRejectGapS &&
+      _intoFinishLane(prevEntry, inFinish, halfWidthM)) {
+    return (
+      tMs: tMs,
+      coveredM: math.max(prevCoveredM, coveredM - inFinish.s),
+      gapped: true,
+    );
+  }
+  return null;
+}
+
 /// Whether a gap of more than [kGateRejectGapS] before fix [toIdx] may still
 /// finish: at most [kGlobalSegmentFinishMaxGapS], and crossed at about the
 /// runner's own pace, its straight-line speed within
@@ -806,22 +846,17 @@ CourseAttempt? _diagnoseByGates(
       tailIdx = -1;
     }
 
-    // The detector refuses a crossing across a gap longer than
-    // kGateRejectGapS, so a finish reached during a dropout is read the way
-    // the timer's own _enteredAcrossGap reads it.
-    ({double tMs, double coveredM, bool gapped})? entered;
-    if (endCrossing != null && endCrossing.direction == GateDirection.forward) {
-      entered =
-          (tMs: endCrossing.tMs, coveredM: endCrossing.coveredM, gapped: false);
-    } else if (prevIdx >= 0 &&
-        gapS > kGateRejectGapS &&
-        _intoFinishLane(prevEntry, inFinish, entry.halfWidthM)) {
-      entered = (
-        tMs: tMs,
-        coveredM: math.max(index.cum[prevIdx], index.cum[i] - inFinish.s),
-        gapped: true,
-      );
-    }
+    final entered = attemptFinishEntry(
+      endCrossing: endCrossing,
+      hasPrev: prevIdx >= 0,
+      gapS: gapS,
+      prevEntry: prevEntry,
+      inFinish: inFinish,
+      halfWidthM: entry.halfWidthM,
+      prevCoveredM: prevIdx >= 0 ? index.cum[prevIdx] : 0,
+      coveredM: index.cum[i],
+      tMs: tMs,
+    );
     prevEntry = inFinish;
 
     var closedAtMs = double.negativeInfinity;
