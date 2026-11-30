@@ -604,7 +604,10 @@ the same item as `voice_feedback_enabled` (bool, optional), the phone's
 effective `Preferences.audioCues`, re-sent when it changes;
 `masterVoiceEnabled(phoneVoice, universal)` prefers it over the universal
 `voice_feedback_enabled` for the `voiceFeedbackEnabled` `start()` carries
-(decisions § 2656, the fixture's `master_voice` cases). Wiring pinned by
+(decisions § 2656, the fixture's `master_voice` cases). The phone leaves
+both keys out until it knows the value (after a server-hydrated sync, or
+set on that phone; the fixture's `phone_known` cases), so an absent key
+must stay "use the universal bag", never "on". Wiring pinned by
 `ParkCourseWiringTest`.
 
 **Checkpoint cues (#1438, decisions § 2646).** Before the first finish, the

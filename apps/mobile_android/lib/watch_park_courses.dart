@@ -181,6 +181,9 @@ List<Map<String, Object?>> pickWearParkCourses(
 /// (`voice_feedback_enabled`, [Preferences.audioCues]) has the same gap and
 /// rides the same item the same way (decisions § 2656): the item is the one
 /// the phone states on every launch and the watch keeps for a cold start.
+/// Each value is sent only once the phone knows it (a server-hydrated sync
+/// applied, a settings bag named it, or the runner set it here), never the
+/// default a fresh install holds before its first sync.
 ///
 /// Fire-and-forget throughout. Nothing on the phone waits on it, and every
 /// failure is logged and left for the next push; recording and the run
@@ -231,12 +234,22 @@ class WatchParkCourses {
 
   /// The phone's effective park course voice switch: universal then device
   /// bag as `SettingsSyncService` applied them, absent = on. Null with no
-  /// [Preferences] attached, which leaves the watch on its own bag read.
-  bool? get _voice => _preferences?.voiceCueEnabled(VoiceCue.parkCourse);
+  /// [Preferences] attached, or while the phone holds only the default
+  /// (no server-hydrated sync applied, no bag named it, not set here), which
+  /// leaves the watch on its own bag read (decisions § 2656).
+  bool? get _voice {
+    final p = _preferences;
+    if (p == null || !p.voiceCueKnown(VoiceCue.parkCourse)) return null;
+    return p.voiceCueEnabled(VoiceCue.parkCourse);
+  }
 
   /// The phone's effective master voice switch (`voice_feedback_enabled`,
-  /// universal then device as applied); null with no [Preferences].
-  bool? get _masterVoice => _preferences?.audioCues;
+  /// universal then device as applied); null on the same terms as [_voice].
+  bool? get _masterVoice {
+    final p = _preferences;
+    if (p == null || !p.audioCuesKnown) return null;
+    return p.audioCues;
+  }
 
   /// Any preference change: re-send only when a voice switch moved.
   void _onPreferences() {

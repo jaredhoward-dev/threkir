@@ -128,6 +128,13 @@ class Preferences extends ChangeNotifier {
   // Per-cue voice toggles as a JSON map of cue id → bool (see [VoiceCue]).
   // Mirrors the device-scoped `voice_cue_types` settings-bag key.
   static const _kVoiceCueTypes = 'voice_cue_types';
+  // Which voice values this phone actually knows, as opposed to holding a
+  // default (decisions § 2656): `*` once a server-hydrated settings sync has
+  // been applied, else `voice_feedback_enabled` and `cue:<id>` for a value a
+  // settings bag named or the runner set here. Account-scoped.
+  static const _kVoiceKnown = 'voice_values_known_v1';
+  static const _kVoiceKnownSynced = '*';
+  static const _kVoiceKnownMaster = 'voice_feedback_enabled';
   static const _kOnboarded = 'onboarded';
   static const _kTargetPaceSecPerKm = 'target_pace_sec_per_km';
   static const _kGoalsJson = 'goals_json';
@@ -277,6 +284,7 @@ class Preferences extends ChangeNotifier {
   bool _audioCues = true;
   bool _turnByTurnCues = true;
   Map<String, bool> _voiceCueTypes = {};
+  Set<String> _voiceKnown = {};
   bool _onboarded = false;
   int _targetPaceSecPerKm = 0;
   List<RunGoal> _goals = [];
@@ -646,6 +654,10 @@ class Preferences extends ChangeNotifier {
     await setDimScreenWhileRecording(false);
     await setHapticFeedback(true);
     await clearVoiceCueTypes();
+    // The defaults just written are not the next account's choices.
+    _voiceKnown = {};
+    await _prefs.remove(_kVoiceKnown);
+    notifyListeners();
   }
 
   /// The stride the GPS distance estimator last learned for [userId] doing
@@ -724,6 +736,7 @@ class Preferences extends ChangeNotifier {
     _useMiles = _prefs.getBool(_kUseMiles) ?? false;
     _audioCues = _prefs.getBool(_kAudioCues) ?? true;
     _turnByTurnCues = _prefs.getBool(_kTurnByTurnCues) ?? true;
+    _voiceKnown = {...?_prefs.getStringList(_kVoiceKnown)};
     final rawCueTypes = _prefs.getString(_kVoiceCueTypes);
     if (rawCueTypes != null && rawCueTypes.isNotEmpty) {
       try {
@@ -823,6 +836,7 @@ class Preferences extends ChangeNotifier {
   Future<void> setAudioCues(bool v) async {
     _audioCues = v;
     await _prefs.setBool(_kAudioCues, v);
+    await _markVoiceKnown(const [_kVoiceKnownMaster]);
     notifyListeners();
     await _pushAppleWatchPrefs();
   }
@@ -871,6 +885,7 @@ class Preferences extends ChangeNotifier {
   Future<void> setVoiceCueEnabled(String cueId, bool v) async {
     _voiceCueTypes = {..._voiceCueTypes, cueId: v};
     await _prefs.setString(_kVoiceCueTypes, jsonEncode(_voiceCueTypes));
+    await _markVoiceKnown(['cue:$cueId']);
     notifyListeners();
     await _pushAppleWatchPrefs();
   }
@@ -882,8 +897,38 @@ class Preferences extends ChangeNotifier {
     if (incoming.isEmpty) return;
     _voiceCueTypes = {..._voiceCueTypes, ...incoming};
     await _prefs.setString(_kVoiceCueTypes, jsonEncode(_voiceCueTypes));
+    await _markVoiceKnown([for (final id in incoming.keys) 'cue:$id']);
     notifyListeners();
     await _pushAppleWatchPrefs();
+  }
+
+  /// Whether [audioCues] is a value this phone knows (a server-hydrated
+  /// sync applied, a settings bag named it, or the runner set it here)
+  /// rather than the launch default. Decisions § 2656: what this phone tells
+  /// the watch, which must not override the runner's real choice with a
+  /// default from before the first sync.
+  bool get audioCuesKnown =>
+      _voiceKnown.contains(_kVoiceKnownSynced) ||
+      _voiceKnown.contains(_kVoiceKnownMaster);
+
+  /// [audioCuesKnown] for one per-cue toggle ([voiceCueEnabled]).
+  bool voiceCueKnown(String cueId) =>
+      _voiceKnown.contains(_kVoiceKnownSynced) ||
+      _voiceKnown.contains('cue:$cueId');
+
+  /// A server-hydrated settings sync has been applied, so every voice value
+  /// here is the runner's, absent ones included (absent = on).
+  Future<void> markVoiceSettingsSynced() async {
+    if (_voiceKnown.contains(_kVoiceKnownSynced)) return;
+    await _markVoiceKnown(const [_kVoiceKnownSynced]);
+    notifyListeners();
+  }
+
+  Future<void> _markVoiceKnown(Iterable<String> ids) async {
+    final next = {..._voiceKnown, ...ids};
+    if (next.length == _voiceKnown.length) return;
+    _voiceKnown = next;
+    await _prefs.setStringList(_kVoiceKnown, _voiceKnown.toList()..sort());
   }
 
   /// Sign-out reset. Because [applyVoiceCueTypes] merges without erasing,
