@@ -283,6 +283,8 @@ const TIME = {
 	season: 2027,
 	month: 11,
 	season_rank: null,
+	state: 'ok',
+	state_reason: null,
 };
 
 test('pickShareCourse: no park course, no sticker', () => {

@@ -87,7 +87,8 @@
 	import { toRunGpx, downloadFile } from '#lib/routes/gpx.ts';
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
-	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
+	import { pickShareCourse, shareCoursePlaces, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
+	import { parkCourseStandingNotes, runBoardBlock } from '#lib/parks/park_course_standing.ts';
 	import type { AchievementTier, ParkCourseAttempt } from '#lib/types.ts';
 	import { lineLat, lineLng, trackLine } from '#lib/runs/track_line.ts';
 	import { computeElevationGain } from '#lib/routes/route_simplify.ts';
@@ -1017,6 +1018,19 @@
 	/// detail, so a failed read leaves them out and logs, and nothing else.
 	/// Owner-only, like the chips beside them (RLS answers no one else).
 	let parkCourseAttempts = $state<ParkCourseAttempt[]>([]);
+	/// The run's own park course times, as the chips last read them, and why
+	/// any of them is off the board (issue #1455). Owner-only, as the chips are.
+	let parkCourseTimes = $state<RunParkCourseTime[]>([]);
+	const parkCourseStanding = $derived(
+		run && parkCourseAttemptsRunId
+			? parkCourseStandingNotes(
+					parkCourseTimes,
+					runBoardBlock(run.activity_type, run.metadata),
+					{ activityLabel: activityTypeLabel(run.activity_type), formatTime: formatDuration },
+					m,
+				)
+			: [],
+	);
 	const parkCourseAttemptsRunId = $derived(run && auth.user?.id === run.user_id ? run.id : null);
 	let parkCourseAttemptsSeq = 0;
 	async function loadParkCourseAttempts(runId: string) {
@@ -2462,8 +2476,13 @@
 			onlisting={(id) => (publicRaceListingId = id)}
 		/>
 
-		<RunParkCourseChips runId={run.id} runOwnerId={run.user_id} refresh={parkCourseRefresh} />
-		<RunParkCourseAttempts attempts={parkCourseAttempts} />
+		<RunParkCourseChips
+			runId={run.id}
+			runOwnerId={run.user_id}
+			refresh={parkCourseRefresh}
+			ontimes={(t) => (parkCourseTimes = t)}
+		/>
+		<RunParkCourseAttempts attempts={parkCourseAttempts} notes={parkCourseStanding} />
 
 		<RunRaceRetime
 			runId={run.id}

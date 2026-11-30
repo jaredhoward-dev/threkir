@@ -98,3 +98,12 @@ test('every outcome has its own sentence in a non-English catalogue too', () => 
 		assert.doesNotMatch(r, /\{\w+\}/, r);
 	}
 });
+
+test('a mocked-location refusal says the course was run but the fix came from a mock app, and to record again', () => {
+	const c = attemptCard(attempt({ outcome: 'mocked_location', progressM: 5000 }), 'km', 'en', t);
+	assert.equal(
+		c.reason,
+		"Lake Loop: no time. Some of your location fixes came from a mock-location app, so the time can't count. Turn mock location off and record the course again.",
+	);
+	assert.equal(c.fraction, 1);
+});

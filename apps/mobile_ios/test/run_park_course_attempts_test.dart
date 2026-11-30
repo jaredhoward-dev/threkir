@@ -36,7 +36,10 @@ class _FakeApi extends ApiClient {
     this.fail = false,
     this.gate,
     this.resolves = false,
+    this.times = const [],
   });
+
+  final List<Map<String, dynamic>> times;
 
   final String? viewerId;
   final List<ParkCourseAttempt> attempts;
@@ -55,6 +58,15 @@ class _FakeApi extends ApiClient {
     if (gate != null) await gate!.future;
     if (fail) throw Exception('offline');
     return attempts;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+    String runId,
+  ) async {
+    if (gate != null) await gate!.future;
+    if (fail) throw Exception('offline');
+    return times;
   }
 
   @override
@@ -110,18 +122,45 @@ Future<void> _pump(
   WidgetTester tester,
   ApiClient api, {
   DistanceUnit unit = DistanceUnit.km,
+  String? activityType,
+  Map<String, dynamic>? metadata,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: RunParkCourseAttempts(api: api, runId: 'run-1', unit: unit),
+        body: RunParkCourseAttempts(
+          api: api,
+          runId: 'run-1',
+          unit: unit,
+          activityType: activityType,
+          metadata: metadata,
+        ),
       ),
     ),
   );
   await tester.pump();
 }
+
+Map<String, dynamic> _time({
+  String state = 'ok',
+  String? reason,
+}) => {
+  'effort_id': 'effort-1',
+  'course_name': 'Beaver Lake Trail',
+  'course_slug': 'beaver-lake-trail',
+  'park_name': 'Pocahontas State Park',
+  'park_slug': 'pocahontas',
+  'region_code': 'US-VA',
+  'time_seconds': 1302,
+  'season': 2026,
+  'season_rank': null,
+  'month': 11,
+  'month_rank': null,
+  'state': state,
+  'state_reason': reason,
+};
 
 const _barLabel = 'How far along the course you got';
 
@@ -370,5 +409,99 @@ void main() {
       ),
       1.0,
     );
+  });
+
+  group('why a time is off the board (issue #1455)', () {
+    testWidgets('an excluded time names the course, the time and the reason', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(
+          times: [
+            _time(state: 'excluded', reason: 'The pace is faster than a person can run.'),
+          ],
+        ),
+      );
+      expect(find.byKey(const Key('run-park-course-standing')), findsOneWidget);
+      expect(
+        find.text(
+          "Beaver Lake Trail: your 21:42 isn't on the board. The pace is faster than a person can run.",
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an under-review time says it is off until someone checks it', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time(state: 'under_review')]),
+      );
+      expect(
+        find.text(
+          "Beaver Lake Trail: your 21:42 is under review, and it's off the board until someone has checked it.",
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an ok time on a run that counts says nothing', (tester) async {
+      await _pump(tester, _FakeApi(times: [_time()]));
+      expect(find.byKey(const Key('run-park-course-standing')), findsNothing);
+    });
+
+    testWidgets('a ride says its activity type keeps the times off', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time()]),
+        activityType: 'cycle',
+      );
+      expect(
+        find.textContaining('because its activity type is Cycle'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a manual import says it was entered by hand', (tester) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time()]),
+        metadata: {'import_provenance': 'manual'},
+      );
+      expect(find.textContaining('entered by hand'), findsOneWidget);
+    });
+
+    testWidgets('a mocked-location refusal says to record again', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(
+          attempts: [
+            _attempt(ParkCourseAttemptOutcome.mockedLocation, progressM: 5000),
+          ],
+        ),
+      );
+      expect(
+        find.text(
+          "Beaver Lake Trail: no time. Some of your location fixes came from a mock-location app, so the time can't count. Turn mock location off and record the course again.",
+        ),
+        findsOneWidget,
+      );
+    });
+
+    test('the run-level rule matches the boards', () {
+      expect(kOnFootActivities, ['run', 'walk', 'hike', 'stroller']);
+      expect(runBoardBlock(null, null), isNull);
+      expect(runBoardBlock('walk', {'import_provenance': 'recorded'}), isNull);
+      expect(runBoardBlock('cycle', null), RunBoardBlock.activity);
+      expect(runBoardBlock('run', {'import_provenance': 'trainer'}), RunBoardBlock.trainer);
+      expect(runBoardBlock('run', {'import_provenance': 'flagged'}), RunBoardBlock.flagged);
+      expect(runBoardBlock('run', {'import_provenance': 'gps'}), RunBoardBlock.imported);
+    });
   });
 }

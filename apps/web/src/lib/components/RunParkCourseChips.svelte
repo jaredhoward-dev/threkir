@@ -12,8 +12,11 @@
 		/// Bumped by the page when run detail's own scorer has written this
 		/// run's efforts, so a course timed during this view shows up.
 		refresh?: number;
+		/// Hands each successful read to the page, for the "off the board"
+		/// notes `RunParkCourseAttempts` shows (issue #1455).
+		ontimes?: (times: RunParkCourseTime[]) => void;
 	}
-	let { runId, runOwnerId, refresh = 0 }: Props = $props();
+	let { runId, runOwnerId, refresh = 0, ontimes }: Props = $props();
 
 	const isOwner = $derived(auth.user?.id === runOwnerId);
 
@@ -34,6 +37,7 @@
 			if (seq !== latest) return;
 			times = next;
 			failed = false;
+			ontimes?.(next);
 		} catch (e) {
 			if (seq !== latest) return;
 			console.warn('run park course times read failed', e);

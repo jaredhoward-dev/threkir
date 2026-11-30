@@ -38007,6 +38007,76 @@ abstract class AppLocalizations {
   /// **'{course}: no time. You ran it the wrong way round. Follow the arrows on the course map.'**
   String runDetailParkCourseAttemptWrongDirection(String course);
 
+  /// Run detail: heading over the notes saying why a park course time is off the board
+  ///
+  /// In en, this message translates to:
+  /// **'Park course times off the board'**
+  String get runDetailParkCourseStanding;
+
+  /// Run detail: the runner's own park course time was excluded from the board; reason is the sentence the decider wrote
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your {time} isn\'t on the board. {reason}'**
+  String runDetailParkCourseExcluded(String course, String time, String reason);
+
+  /// Run detail: the runner's own park course time was excluded from the board, no reason stored
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your {time} isn\'t on the board.'**
+  String runDetailParkCourseExcludedNoReason(String course, String time);
+
+  /// Run detail: the runner's own park course time is under review; reason is the sentence the decider wrote
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your {time} is under review, and it\'s off the board until someone has checked it. {reason}'**
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  );
+
+  /// Run detail: the runner's own park course time is under review, no reason stored
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your {time} is under review, and it\'s off the board until someone has checked it.'**
+  String runDetailParkCourseUnderReviewNoReason(String course, String time);
+
+  /// Run detail: the run's course times are off every board because its activity type is not on foot; activity is the activity type's label
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s course times aren\'t on the boards because its activity type is {activity}. Boards count only runs, walks and hikes on foot.'**
+  String runDetailParkCourseOffBoardActivity(String activity);
+
+  /// Run detail: the run's course times are off every board because the import was entered by hand
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s course times aren\'t on the boards because it was entered by hand. Boards count only recorded runs.'**
+  String get runDetailParkCourseOffBoardManual;
+
+  /// Run detail: the run's course times are off every board because the import was a treadmill or trainer session
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s course times aren\'t on the boards because it was done on a treadmill or trainer. Boards count only runs on the course itself.'**
+  String get runDetailParkCourseOffBoardTrainer;
+
+  /// Run detail: the run's course times are off every board because Strava flagged the activity
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s course times aren\'t on the boards because Strava flagged the activity. Boards don\'t count flagged activities.'**
+  String get runDetailParkCourseOffBoardFlagged;
+
+  /// Run detail: the run's course times are off every board because of an import provenance the app does not classify
+  ///
+  /// In en, this message translates to:
+  /// **'This run\'s course times aren\'t on the boards because of how it was imported. Boards count only recorded runs.'**
+  String get runDetailParkCourseOffBoardImported;
+
+  /// Run detail park course attempt card: the course was completed but a fix inside it came from a mock-location app, so it was refused
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: no time. Some of your location fixes came from a mock-location app, so the time can\'t count. Turn mock location off and record the course again.'**
+  String runDetailParkCourseAttemptMockedLocation(String course);
+
   /// Run detail park course attempt card: text under the progress bar, distances in the runner's unit, e.g. 2.10 km of 5.00 km
   ///
   /// In en, this message translates to:

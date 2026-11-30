@@ -22851,6 +22851,63 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get runDetailParkCourseStanding => 'ランキング外のパークコースタイム';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: $timeのタイムはランキングに載っていません。$reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: $timeのタイムはランキングに載っていません。';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: $timeのタイムは確認中です。確認が終わるまでランキングには載りません。$reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: $timeのタイムは確認中です。確認が終わるまでランキングには載りません。';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'このアクティビティの種類が$activityのため、コースタイムはランキングに載りません。ランキングの対象は徒歩のランニング、ウォーキング、ハイキングのみです。';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'このアクティビティは手入力されたため、コースタイムはランキングに載りません。ランキングの対象は記録されたアクティビティのみです。';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'このアクティビティはトレッドミルやトレーナーで行われたため、コースタイムはランキングに載りません。ランキングの対象はコース上で走ったものだけです。';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'Stravaがこのアクティビティにフラグを付けたため、コースタイムはランキングに載りません。フラグ付きのアクティビティは対象外です。';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'インポートの方法により、このアクティビティのコースタイムはランキングに載りません。ランキングの対象は記録されたアクティビティのみです。';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: タイムなし。位置情報の一部が疑似位置情報アプリから来ていたため、タイムは記録されません。疑似位置情報をオフにして、もう一度コースを記録してください。';
+  }
+
+  @override
   String runDetailParkCourseAttemptProgress(String progress, String total) {
     return '$totalのうち$progress';
   }
