@@ -7195,7 +7195,7 @@ export const messages = {
 	"admin.signalQuality.notAuthorized": "Você não tem acesso a esta página.",
 	"admin.signalQuality.notAuthorizedHint": "A qualidade do sinal é restrita a administradores.",
 	"admin.signalQuality.loadFailed": "Não foi possível carregar a qualidade do sinal: {error}",
-	"admin.signalQuality.versionNote": "Versão do detector {version}, {runs} corridas verificadas.",
+	"admin.signalQuality.versionNote": "Versão do detector {version}, {runs, plural, =0 {# corrida verificada} one {# corrida verificada} other {# corridas verificadas}}.",
 	"admin.signalQuality.empty": "Ainda não há resultados de qualidade do sinal.",
 	"admin.signalQuality.emptyHint": "Eles são registrados quando uma corrida é pontuada em um percurso de parque.",
 	"admin.signalQuality.summaryHeading": "Distribuição por valor medido",

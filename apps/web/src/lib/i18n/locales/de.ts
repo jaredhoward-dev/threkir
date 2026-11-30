@@ -7196,7 +7196,7 @@ export const messages = {
 	"admin.signalQuality.notAuthorized": "Du hast keinen Zugriff auf diese Seite.",
 	"admin.signalQuality.notAuthorizedHint": "Die Signalqualität ist Administratoren vorbehalten.",
 	"admin.signalQuality.loadFailed": "Signalqualität konnte nicht geladen werden: {error}",
-	"admin.signalQuality.versionNote": "Detektorversion {version}, {runs} Läufe geprüft.",
+	"admin.signalQuality.versionNote": "Detektorversion {version}, {runs, plural, one {# Lauf} other {# Läufe}} geprüft.",
 	"admin.signalQuality.empty": "Noch keine Befunde zur Signalqualität.",
 	"admin.signalQuality.emptyHint": "Sie werden protokolliert, wenn ein Lauf gegen eine Parkstrecke gewertet wird.",
 	"admin.signalQuality.summaryHeading": "Verteilung je Messwert",

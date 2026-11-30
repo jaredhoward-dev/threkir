@@ -7213,7 +7213,7 @@ export const en = {
 	"admin.signalQuality.notAuthorized": "You don't have access to this page.",
 	"admin.signalQuality.notAuthorizedHint": "Signal quality is limited to administrators.",
 	"admin.signalQuality.loadFailed": "Couldn't load signal quality: {error}",
-	"admin.signalQuality.versionNote": "Detector version {version}, {runs} runs checked.",
+	"admin.signalQuality.versionNote": "Detector version {version}, {runs, plural, one {# run} other {# runs}} checked.",
 	"admin.signalQuality.empty": "No signal-quality findings yet.",
 	"admin.signalQuality.emptyHint": "They are logged when a run is scored against a park course.",
 	"admin.signalQuality.summaryHeading": "Spread per measured value",

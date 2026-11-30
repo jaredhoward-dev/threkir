@@ -7196,7 +7196,7 @@ export const messages = {
 	"admin.signalQuality.notAuthorized": "No tienes acceso a esta página.",
 	"admin.signalQuality.notAuthorizedHint": "La calidad de la señal está limitada a administradores.",
 	"admin.signalQuality.loadFailed": "No se pudo cargar la calidad de la señal: {error}",
-	"admin.signalQuality.versionNote": "Versión del detector {version}, {runs} carreras comprobadas.",
+	"admin.signalQuality.versionNote": "Versión del detector {version}, {runs, plural, one {# carrera comprobada} other {# carreras comprobadas}}.",
 	"admin.signalQuality.empty": "Aún no hay resultados de calidad de la señal.",
 	"admin.signalQuality.emptyHint": "Se registran cuando una carrera se puntúa en un recorrido de parque.",
 	"admin.signalQuality.summaryHeading": "Distribución por valor medido",

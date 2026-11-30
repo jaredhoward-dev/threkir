@@ -7191,7 +7191,7 @@ export const messages = {
 	"admin.signalQuality.notAuthorized": "このページにアクセスする権限がありません。",
 	"admin.signalQuality.notAuthorizedHint": "信号品質は管理者のみが閲覧できます。",
 	"admin.signalQuality.loadFailed": "信号品質を読み込めませんでした: {error}",
-	"admin.signalQuality.versionNote": "検出器バージョン {version}、チェック済みラン {runs} 件。",
+	"admin.signalQuality.versionNote": "検出器バージョン {version}、チェック済みラン {runs, plural, other {# 件}}。",
 	"admin.signalQuality.empty": "信号品質の結果はまだありません。",
 	"admin.signalQuality.emptyHint": "ランがパークコースで採点されたときに記録されます。",
 	"admin.signalQuality.summaryHeading": "測定値ごとの分布",
