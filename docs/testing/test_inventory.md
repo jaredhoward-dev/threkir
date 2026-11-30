@@ -41,7 +41,7 @@ Pure-function tests for two helpers in `lib/run_stats.dart`:
 
 **Split elevation** (`computeSplitDurations`'s `RunSplit.elevationMetres`, twin of the web cases) — a barometer run whose GPS altitude disagrees in shape and level reads each split off the barometer (the series `runAltitude` gives the climb), a GPS-only copy reads GPS; a head dropout holds the first reading back to the start, a mid-run stall is bridged, an off-track fix's wild altitude is never read; a half-metre net rounds toward +infinity as `Math.round` does.
 
-### `packages/run_recorder/test/run_recorder_test.dart` — 121 tests
+### `packages/run_recorder/test/run_recorder_test.dart` — 123 tests
 
 The recorder's state machine and GPS filter chain. Uses `@visibleForTesting` hooks (see below) to bypass the real geolocator stream and inject synthetic `Position` objects directly into `_onPosition`.
 
@@ -50,6 +50,9 @@ The recorder's state machine and GPS filter chain. Uses `@visibleForTesting` hoo
 - `debugPrepareWithoutStream` flips to prepared
 - `begin()` before `prepare()` throws `StateError`
 - `begin()` after prepare flips to recording
+
+**Mock-location flag (2 tests, issue #1455):**
+- A fix geolocator reports `isMocked` is stored with `Waypoint.mocked` set, on the live waypoint and on the stopped run's track; a real fix is not
 
 **Position filter chain (6 tests):**
 - Positions during `prepared` update the dot but not the track

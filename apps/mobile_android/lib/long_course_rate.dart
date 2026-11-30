@@ -1,9 +1,10 @@
 /// Long-course mode (#1446): how often the satellite receiver is asked for a
 /// fix while a park course is being timed. Full rate near the start, the
 /// finish and every checkpoint, sparse between them. Pure: no clock, no I/O,
-/// no Flutter. The run screen asks [longCourseRate] after every fix and
-/// passes the answer to `RunRecorder.setReceiverFixInterval`, which only
-/// Android's receiver stream honours; the fused stream stays at 1 s.
+/// no Flutter. The run screen hands every fix to a [LongCourseRateSwitch],
+/// which asks [longCourseRate] and passes a changed answer to
+/// `RunRecorder.setReceiverFixInterval`, which only Android's receiver stream
+/// honours; the fused stream stays at 1 s.
 ///
 /// The battery saving is unmeasured (issue #1446, "Measure 1 s against
 /// sparser fixes on a real phone"), so the mode is off by default
@@ -11,7 +12,7 @@
 library;
 
 import 'course_gates.dart' show kCourseGateBoxDepthM;
-import 'live_course_timing.dart' show LiveCoursePhase;
+import 'live_course_timing.dart' show LiveCoursePhase, LiveCourseTracker;
 import 'run_stats.dart' show haversineMetres;
 import 'segments.dart'
     show
@@ -97,4 +98,65 @@ LongCourseRate longCourseRate({
     if (!d.isFinite || d <= p.reachM + margin) return LongCourseRate.full;
   }
   return LongCourseRate.sparse;
+}
+
+/// The run screen's long-course wiring: remembers the rate it last asked the
+/// receiver for and asks again only when [longCourseRate] changes its answer.
+/// Takes the recorder's `setReceiverFixInterval` as a function so the wiring
+/// is tested without a phone's receiver stream.
+class LongCourseRateSwitch {
+  LongCourseRateSwitch({void Function(String message)? log}) : _log = log;
+
+  final void Function(String message)? _log;
+  LongCourseRate _rate = LongCourseRate.full;
+
+  /// The rate last asked for.
+  LongCourseRate get rate => _rate;
+
+  /// A new recorder opens its receiver at full rate.
+  void reset() => _rate = LongCourseRate.full;
+
+  /// After every fix. [setInterval] is null without a receiver stream (iOS,
+  /// or a phone without one), which leaves everything alone. Full rate unless
+  /// [enabled] (the setting is on and the run is not stopping), a [course] is
+  /// being timed and [last] is the newest fix. Any failure puts the receiver
+  /// back to full rate.
+  void onFix({
+    required void Function(Duration interval)? setInterval,
+    required bool enabled,
+    required LiveCourseTracker? course,
+    required ({double lat, double lng})? last,
+  }) {
+    if (setInterval == null) return;
+    try {
+      final want = enabled && course != null && last != null
+          ? longCourseRate(
+              phase: course.phase,
+              offCourse: course.offCourse,
+              lat: last.lat,
+              lng: last.lng,
+              densePoints: longCourseDensePoints(course.segment),
+              current: _rate,
+            )
+          : LongCourseRate.full;
+      if (want == _rate) return;
+      _rate = want;
+      setInterval(want == LongCourseRate.sparse
+          ? kLongCourseSparseInterval
+          : kLongCourseFullInterval);
+    } catch (e) {
+      _log?.call('long-course rate failed: $e');
+      restoreFull(setInterval);
+    }
+  }
+
+  /// Back to full rate: the course was cleared, or something failed.
+  void restoreFull(void Function(Duration interval)? setInterval) {
+    _rate = LongCourseRate.full;
+    try {
+      setInterval?.call(kLongCourseFullInterval);
+    } catch (e) {
+      _log?.call('long-course full-rate restore failed: $e');
+    }
+  }
 }
