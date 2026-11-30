@@ -168,9 +168,11 @@ private struct RectangularView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Image(systemName: "figure.run").font(.caption2)
-                    Text("RUNNING")
+                    Text(entry.courseLine ?? String(localized: "RUNNING"))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 Text(formatElapsed(entry.elapsedSeconds))
                     .font(.title2.weight(.semibold))

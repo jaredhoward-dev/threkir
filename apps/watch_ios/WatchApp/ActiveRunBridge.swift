@@ -34,6 +34,12 @@ public struct ActiveRunSnapshot: Codable {
     public let distanceMeters: Double
     public let paceSecPerKm: Double?
     public let lastUpdatedEpoch: Double
+    /// The park course line the running screen shows ("Timing started",
+    /// "Finished! 21:42", #1438), already localized by the app, so the
+    /// complication says the same words after the course buzz without
+    /// compiling the course types. Nil off a course; absent in a snapshot
+    /// written before the field existed, which decodes as nil.
+    public var courseLine: String? = nil
 
     public static let empty = ActiveRunSnapshot(
         isActive: false,

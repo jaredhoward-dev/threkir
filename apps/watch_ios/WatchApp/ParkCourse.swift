@@ -177,6 +177,20 @@ enum CourseTimingDisplay: Equatable {
         return nil
     }
 
+    /// The words the running screen says, for the complication (#1438):
+    /// the same localization keys as `CourseTimingView`, so the face reads
+    /// what the screen and the phone say. A run stopped mid-course is not
+    /// live, so the complication never needs "Course not finished".
+    var glanceLine: String {
+        switch self {
+        case .timing:
+            return String(localized: "Timing started")
+        case let .finished(seconds, laps):
+            let clock = CourseTimingDisplay.clock(seconds: seconds)
+            return laps > 1 ? String(localized: "Finished! Best \(clock)") : String(localized: "Finished! \(clock)")
+        }
+    }
+
     /// A course time as the board reads it: whole seconds, rounded to the
     /// nearest, `8:42:11` from an hour and `21:42` under one — the rule of
     /// the web's `formatDuration`, the phone's `formatEffortTime` and Wear's

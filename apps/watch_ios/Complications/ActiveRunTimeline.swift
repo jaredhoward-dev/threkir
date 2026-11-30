@@ -22,6 +22,8 @@ struct ActiveRunEntry: TimelineEntry {
     /// Today's planned workout, set only on an idle entry whose own date is
     /// the workout's day.
     var today: TodayWorkoutGlance? = nil
+    /// The park course line of a live run, shown in place of "RUNNING".
+    var courseLine: String? = nil
 }
 
 enum ActiveRunTimeline {
@@ -62,7 +64,8 @@ enum ActiveRunTimeline {
             elapsedSeconds: snapshot.elapsedSeconds,
             distanceMeters: snapshot.distanceMeters,
             paceSecPerKm: snapshot.paceSecPerKm,
-            today: shown
+            today: shown,
+            courseLine: isActive ? snapshot.courseLine : nil
         )
     }
 
@@ -93,6 +96,7 @@ enum ActiveRunTimeline {
                 elapsedSeconds: head.elapsedSeconds + Int(dt),
                 distanceMeters: head.distanceMeters,
                 paceSecPerKm: head.paceSecPerKm,
+                courseLine: head.courseLine
             )
         }
     }

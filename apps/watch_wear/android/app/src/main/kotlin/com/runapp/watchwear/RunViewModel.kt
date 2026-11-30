@@ -807,7 +807,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun publishCourseEvents(events: List<CourseEvent>) {
         if (events.isEmpty()) return
-        _state.value = _state.value.copy(courseCue = courseCueAfter(_state.value.courseCue, events))
+        val cue = courseCueAfter(_state.value.courseCue, events)
+        _state.value = _state.value.copy(courseCue = cue)
+        publishCourseGlance(_state.value.thisRunId, cue)
         for (e in events) {
             try {
                 when (e) {
@@ -819,6 +821,18 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             } catch (ex: Throwable) {
                 Log.w(TAG, "course cue not sent; timing carries on", ex)
             }
+        }
+    }
+
+    /// The same words on the active-run tile (#1438): written into this
+    /// run's metrics (never another run's) and the tile nudged. L4: a failure
+    /// costs the tile its line, nothing else.
+    private fun publishCourseGlance(runId: String?, cue: CourseCueView?) {
+        try {
+            RecordingRepository.update { if (runId != null && it.runId == runId) it.copy(courseCue = cue) else it }
+            com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
+        } catch (e: Throwable) {
+            Log.w(TAG, "course line not put on the tile; timing carries on", e)
         }
     }
 

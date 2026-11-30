@@ -126,6 +126,11 @@ object RecordingRepository {
         val workoutView: com.runapp.watchwear.workout.WorkoutView? = null,
         /// Set with `Finished` on a run that followed a workout.
         val workoutReview: com.runapp.watchwear.workout.WorkoutReview? = null,
+        /// The park course line of this run (#1438), "Timing started" or
+        /// "Finished! 21:42", for the active-run tile: `RunViewModel` writes it
+        /// as the course timer publishes, scoped to this run's id, and the
+        /// fresh `Metrics` of the next run's start clears it. Null off a course.
+        val courseCue: com.runapp.watchwear.CourseCueView? = null,
     ) {
         val isActive: Boolean get() = stage == Stage.Recording || stage == Stage.Paused
     }

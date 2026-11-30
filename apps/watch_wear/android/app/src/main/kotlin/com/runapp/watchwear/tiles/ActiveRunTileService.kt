@@ -358,11 +358,7 @@ private fun buildActiveLayout(
         )
         .build()
 
-    val statusLabel = if (metrics.stage == RecordingRepository.Stage.Paused) {
-        context.getString(R.string.tile_paused)
-    } else {
-        context.getString(R.string.tile_running)
-    }
+    val statusLabel = activeStatusLabel(metrics) { id, args -> context.getString(id, *args) }
 
     return LayoutElementBuilders.Box.Builder()
         .setWidth(androidx.wear.protolayout.DimensionBuilders.expand())
@@ -402,6 +398,19 @@ private fun buildActiveLayout(
                 .build(),
         )
         .build()
+}
+
+/// The tile's line over the clock: "Paused" while paused; on a park course
+/// the course line the running screen shows ("Timing started", "Finished!
+/// 21:42", #1438), so a glance at the tile says what the buzz meant; else
+/// "Running".
+internal fun activeStatusLabel(
+    metrics: RecordingRepository.Metrics,
+    getString: (Int, Array<out Any>) -> String,
+): String {
+    if (metrics.stage == RecordingRepository.Stage.Paused) return getString(R.string.tile_paused, emptyArray())
+    val cue = metrics.courseCue ?: return getString(R.string.tile_running, emptyArray())
+    return com.runapp.watchwear.courseCueLabel(cue, getString)
 }
 
 private fun verticalSpacer(heightDp: Int): LayoutElementBuilders.LayoutElement =
