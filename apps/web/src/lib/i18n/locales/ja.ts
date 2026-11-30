@@ -6957,6 +6957,7 @@ export const messages = {
 	"admin.reports.effort.badId": "タイムのIDではありません。",
 	"admin.reports.effort.lookupLabel": "タイムのID",
 	"admin.reports.effort.lookupOpen": "タイムを開く",
+	"admin.reports.effort.reviewLink": "このタイムを報告キューで確認",
 	"admin.reports.course.catalogueClosed": "公園カタログがこのコースを閉鎖しました。再開するには公園のマニフェストに戻してください。",
 	"admin.reports.course.noteLabel": "コースのページに表示するメモ",
 	"admin.reports.course.reopenNoteLabel": "履歴用のメモ（任意）",

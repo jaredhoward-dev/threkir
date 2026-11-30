@@ -6978,6 +6978,7 @@ export const en = {
 	"admin.reports.effort.badId": "That isn't a time id.",
 	"admin.reports.effort.lookupLabel": "Time id",
 	"admin.reports.effort.lookupOpen": "Open time",
+	"admin.reports.effort.reviewLink": "Review this time in the report queue",
 	"admin.reports.course.catalogueClosed": "The park catalogue closed this course. Add it back to the park's manifest to reopen it.",
 	"admin.reports.course.noteLabel": "Note shown on the course page",
 	"admin.reports.course.reopenNoteLabel": "Note for the history (optional)",

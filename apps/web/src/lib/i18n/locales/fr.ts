@@ -6962,6 +6962,7 @@ export const messages = {
 	"admin.reports.effort.badId": "Ce n'est pas un identifiant de temps.",
 	"admin.reports.effort.lookupLabel": "Identifiant du temps",
 	"admin.reports.effort.lookupOpen": "Ouvrir le temps",
+	"admin.reports.effort.reviewLink": "Examiner ce temps dans la file des signalements",
 	"admin.reports.course.catalogueClosed": "Le catalogue des parcs a fermé ce parcours. Remettez-le dans le manifeste du parc pour le rouvrir.",
 	"admin.reports.course.noteLabel": "Note affichée sur la page du parcours",
 	"admin.reports.course.reopenNoteLabel": "Note pour l'historique (facultatif)",

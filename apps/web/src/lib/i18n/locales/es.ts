@@ -6962,6 +6962,7 @@ export const messages = {
 	"admin.reports.effort.badId": "Eso no es un id de tiempo.",
 	"admin.reports.effort.lookupLabel": "Id del tiempo",
 	"admin.reports.effort.lookupOpen": "Abrir tiempo",
+	"admin.reports.effort.reviewLink": "Revisar este tiempo en la cola de reportes",
 	"admin.reports.course.catalogueClosed": "El catálogo de parques cerró este recorrido. Vuelve a añadirlo al manifiesto del parque para reabrirlo.",
 	"admin.reports.course.noteLabel": "Nota que se muestra en la página del recorrido",
 	"admin.reports.course.reopenNoteLabel": "Nota para el historial (opcional)",

@@ -6962,6 +6962,7 @@ export const messages = {
 	"admin.reports.effort.badId": "Das ist keine Zeit-ID.",
 	"admin.reports.effort.lookupLabel": "Zeit-ID",
 	"admin.reports.effort.lookupOpen": "Zeit öffnen",
+	"admin.reports.effort.reviewLink": "Diese Zeit in der Meldeliste prüfen",
 	"admin.reports.course.catalogueClosed": "Der Parkkatalog hat diese Strecke gesperrt. Nimm sie wieder in das Manifest des Parks auf, um sie wieder zu öffnen.",
 	"admin.reports.course.noteLabel": "Hinweis auf der Streckenseite",
 	"admin.reports.course.reopenNoteLabel": "Notiz für den Verlauf (optional)",
