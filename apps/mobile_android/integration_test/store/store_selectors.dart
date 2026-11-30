@@ -2,7 +2,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart' show MarkdownBody;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero;
+import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard;
 
 import '../../lib/dashboard_layout.dart';
 import '../../lib/local_routine_store.dart';
@@ -115,6 +115,14 @@ abstract final class StoreSelectors {
       );
   static Finder get routineHero => find.descendant(
       of: find.byType(RoutineDetailScreen), matching: find.byType(DetailHero));
+  /// The card an exercise of the routine is drawn on, found by its name.
+  static Finder routineExerciseCard(String name) => find
+      .ancestor(
+        of: find.descendant(
+            of: find.byType(RoutineDetailScreen), matching: find.text(name)),
+        matching: find.byType(ListCard),
+      )
+      .first;
 
   // ---- Sections the panels crop (assets/store/README.md, bounds.json).
   // Each is a keyed widget in the app; a renamed key fails the capture with

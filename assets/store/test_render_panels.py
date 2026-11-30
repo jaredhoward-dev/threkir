@@ -74,24 +74,43 @@ class NumbersTest(unittest.TestCase):
         self.assertEqual((v["slowest.km"], v["slowest.raw"], v["slowest.gap"]), ("6", "5:55", "5:08"))
         self.assertEqual((v["plan.goal_hm"], v["predictor.half_hm"], v["plan.weeks"]), ("1:45", "1:45", "12"))
 
-    def test_screen_claims_refuse_a_screen_that_does_not_show_them(self):
+    def _claim_with(self, claim, screen, **changes):
+        raw = numbers_raw()
+        raw["screens"][screen].update(changes)
+        return Numbers(raw).check(claim)
+
+    def _routine_claim_with(self, index, **changes):
+        raw = numbers_raw()
+        raw["screens"]["routine"]["exercises"][index].update(changes)
+        return Numbers(raw).check("routine_sets_planned")
+
+    def test_screen_claims_refuse_a_missing_screen(self):
         raw = numbers_raw()
         del raw["screens"]
         n = Numbers(raw)
         self.assertIn("no screens.session", n.check("session_plan_yoga_steps"))
         self.assertIn("no screens.routine", n.check("routine_sets_planned"))
+
+    def test_session_claim_thresholds(self):
+        claim = "session_plan_yoga_steps"
+        self.assertIsNone(self._claim_with(claim, "session", steps=8, steps_in_view=6))
+        self.assertIn("at least 8", self._claim_with(claim, "session", steps=7, steps_in_view=6))
+        self.assertIn("6 in view", self._claim_with(claim, "session", steps=11, steps_in_view=5))
+        self.assertIn("not the plan's rows", self._claim_with(claim, "session", steps=8, steps_in_view=9))
+        self.assertIn("says yoga", self._claim_with(claim, "session", discipline="Pilates"))
+        self.assertIn("left and right", self._claim_with(claim, "session", sided_pair_in_view=False))
+
+    def test_routine_claim_thresholds(self):
+        claim = "routine_sets_planned"
         raw = numbers_raw()
-        raw["screens"]["session"]["discipline"] = "Pilates"
-        self.assertIn("says yoga", Numbers(raw).check("session_plan_yoga_steps"))
-        raw = numbers_raw()
-        raw["screens"]["session"]["sided"] = False
-        self.assertIn("per side", Numbers(raw).check("session_plan_yoga_steps"))
-        raw = numbers_raw()
-        raw["screens"]["routine"]["exercises"][4]["sets"] = 1
-        self.assertIn("Plank", Numbers(raw).check("routine_sets_planned"))
-        raw = numbers_raw()
-        raw["screens"]["routine"]["exercise_count"] = 6
-        self.assertIn("count of 6", Numbers(raw).check("routine_sets_planned"))
+        raw["screens"]["routine"]["exercises"] = raw["screens"]["routine"]["exercises"][:3]
+        raw["screens"]["routine"]["exercise_count"] = 3
+        self.assertIn("at least 4", Numbers(raw).check(claim))
+        self.assertIn("count of 5", self._claim_with(claim, "routine", exercise_count=5))
+        self.assertIn("draws 2 set rows against 3",
+                      self._routine_claim_with(3, sets_drawn=2))
+        self.assertIn("fewer than 2 sets", self._routine_claim_with(3, sets=1, sets_drawn=1))
+        self.assertIn("Plank's card is not wholly in view", self._routine_claim_with(3, in_view=False))
 
     def test_slowest_index_must_match_splits(self):
         raw = numbers_raw()

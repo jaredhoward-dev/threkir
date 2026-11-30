@@ -149,8 +149,8 @@
    "title": "Runner's yoga: hips and hamstrings",
    "discipline": "Yoga",
    "steps": 11,
-   "rows_on_screen": 11,
-   "sided": true,
+   "steps_in_view": 8,
+   "sided_pair_in_view": true,
    "kinds": [
     "flow",
     "hold",
@@ -159,32 +159,35 @@
   },
   "routine": {
    "title": "Runner strength A",
-   "exercise_count": 5,
+   "exercise_count": 4,
    "exercises": [
     {
      "name": "Goblet squat",
      "modality": "weight_reps",
-     "sets": 3
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
     },
     {
      "name": "Romanian deadlift",
      "modality": "weight_reps",
-     "sets": 3
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
     },
     {
      "name": "Bulgarian split squat",
      "modality": "weight_reps",
-     "sets": 3
-    },
-    {
-     "name": "Single-leg calf raise",
-     "modality": "bodyweight_reps",
-     "sets": 3
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
     },
     {
      "name": "Plank",
      "modality": "time",
-     "sets": 3
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
     }
    ]
   }

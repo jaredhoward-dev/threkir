@@ -321,14 +321,19 @@ void main() {
     await close();
 
     // ---- the gym routine, device width, dark, also whole. Written into the
-    // device's routine store as the routine editor writes one; the store
-    // syncs it up like any routine the runner builds.
+    // device's routine store as the routine editor writes one, and dropped
+    // again after the capture. A pending create is removed outright rather
+    // than tombstoned, so nothing here ever reaches the server, and a copy a
+    // failed run left on a reused emulator is dropped before writing anew.
     final routines = LocalRoutineStore();
     await routines.init();
+    for (final stale in routines.routines
+        .where((r) => r.title == kDemoRoutineTitle)
+        .toList()) {
+      await routines.deleteLocal(stale.id);
+    }
     final created = await routines.createLocal(
-        title: kDemoRoutineTitle,
-        notes: kDemoRoutineNotes,
-        exercises: demoRoutineExercises());
+        title: kDemoRoutineTitle, exercises: demoRoutineExercises());
     await open(StoreSelectors.gymRoutine(app, routines, created.id),
         StoreSelectors.routineHero,
         theme: ThemeMode.dark);
@@ -341,6 +346,7 @@ void main() {
           'routine-hero': [StoreSelectors.routineHero],
         }));
     await close();
+    await routines.deleteLocal(created.id);
 
     // The same read the coach uses to pick its daily allowance.
     final tier = await api.isPro() ? 'pro' : 'free';

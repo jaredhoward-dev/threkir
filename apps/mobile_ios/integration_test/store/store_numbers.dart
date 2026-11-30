@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../lib/fitness.dart' show qualifyingRuns;
@@ -225,10 +228,28 @@ Future<Map<String, Object?>> planNumbers(
   };
 }
 
-/// Read while the session-plan capture is on screen: the plan's steps as
-/// the screen expands them (`expandSessionSteps`, a per-side item becoming
-/// a left and a right step), failing unless the title and the first step's
-/// row are what the screen shows.
+/// The part of the captured screen a viewer of the panel sees clear: the
+/// view, down to the top of the page's floating action button.
+Rect _clearView(WidgetTester tester) {
+  final view =
+      Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
+  final fab = find.byType(FloatingActionButton);
+  final bottom = fab.evaluate().isEmpty
+      ? view.bottom
+      : math.min(view.bottom, tester.getRect(fab.first).top);
+  return Rect.fromLTRB(view.left, view.top, view.right, bottom);
+}
+
+bool _fullyIn(Rect clear, Rect r) =>
+    r.top >= clear.top - 0.5 && r.bottom <= clear.bottom + 0.5;
+
+/// Read while the session-plan capture is on screen. The steps are the plan
+/// as the screen expands it (`expandSessionSteps`, a per-side item becoming a
+/// left and a right step); every step row the screen built must read that
+/// step's label, in order, or the capture fails. `steps_in_view` counts only
+/// the rows wholly inside the captured screen above the Start button, which
+/// is what the panel shows: a row in the list's cache area below the fold is
+/// built but not seen.
 Future<Map<String, Object?>> sessionPlanNumbers(
     WidgetTester tester, ApiClient api, String planId, AppLocalizations l10n) async {
   final data = await api.fetchSessionPlan(planId);
@@ -259,24 +280,41 @@ Future<Map<String, Object?>> sessionPlanNumbers(
   if (!hero.contains(data.plan.title)) {
     fail('the session hero reads "${hero.join(' | ')}", not "${data.plan.title}"');
   }
-  final first = sessionStepLabel(l10n, steps.first);
+  final clear = _clearView(tester);
   final rows = StoreSelectors.sessionStepRows;
-  if (!textsUnder(tester, rows.first).contains(first)) {
-    fail('the first step row does not read "$first"');
+  final built = rows.evaluate().length;
+  if (built > steps.length) {
+    fail('the screen drew $built step rows for a plan of ${steps.length} steps');
   }
+  final inView = <int>[];
+  for (var i = 0; i < built; i++) {
+    final label = sessionStepLabel(l10n, steps[i]);
+    final texts = textsUnder(tester, rows.at(i));
+    if (!texts.contains(label)) {
+      fail('step row ${i + 1} reads "${texts.join(' | ')}", the plan says "$label"');
+    }
+    if (_fullyIn(clear, tester.getRect(rows.at(i)))) inView.add(i);
+  }
+  final sidedPairInView = inView.any((i) =>
+      inView.contains(i + 1) &&
+      steps[i].side == SessionSide.left &&
+      steps[i + 1].side == SessionSide.right);
   return {
     'title': data.plan.title,
     'discipline': data.plan.discipline,
     'steps': steps.length,
-    'rows_on_screen': rows.evaluate().length,
-    'sided': steps.any((s) => s.side != null),
+    'steps_in_view': inView.length,
+    'sided_pair_in_view': sidedPairInView,
     'kinds': ({for (final s in steps) s.kind.name}.toList()..sort()),
   };
 }
 
-/// Read while the gym-routine capture is on screen: the routine's
-/// exercises and their planned sets, failing unless the hero's exercise
-/// count is the screen's.
+/// Read while the gym-routine capture is on screen. For each exercise of the
+/// routine the suite wrote, its card as drawn: whether it sits wholly inside
+/// the captured screen above the Start button, and how many set rows it
+/// draws. A card the screen did not draw, or one drawing a different number
+/// of sets than were planned, fails the capture; one below the fold is
+/// recorded, and the panel's claim refuses it.
 Map<String, Object?> routineNumbers(
     WidgetTester tester, StoredRoutine routine, AppLocalizations l10n) {
   final count = l10n.gymRoutineExerciseCount(routine.exerciseCount);
@@ -285,13 +323,34 @@ Map<String, Object?> routineNumbers(
     fail('the routine hero reads "${hero.join(' | ')}"; the routine is '
         '"${routine.title}", $count');
   }
+  final clear = _clearView(tester);
+  final exercises = <Map<String, Object?>>[];
+  for (final e in routine.exercises) {
+    final card = StoreSelectors.routineExerciseCard(e.exerciseName);
+    if (card.evaluate().isEmpty) {
+      fail('the routine screen drew no card for ${e.exerciseName}');
+    }
+    final drawn = find
+        .descendant(
+            of: card,
+            matching: find.text(l10n.gymRoutineSetTypeWorking))
+        .evaluate()
+        .length;
+    if (drawn != e.sets.length) {
+      fail('${e.exerciseName} draws $drawn set rows; ${e.sets.length} are planned');
+    }
+    exercises.add({
+      'name': e.exerciseName,
+      'modality': e.modality,
+      'sets': e.sets.length,
+      'sets_drawn': drawn,
+      'in_view': _fullyIn(clear, tester.getRect(card)),
+    });
+  }
   return {
     'title': routine.title,
     'exercise_count': routine.exerciseCount,
-    'exercises': [
-      for (final e in routine.exercises)
-        {'name': e.exerciseName, 'modality': e.modality, 'sets': e.sets.length},
-    ],
+    'exercises': exercises,
   };
 }
 
