@@ -1,0 +1,140 @@
+{
+ "park": {
+  "slug": "twin-lakes",
+  "name": "Twin Lakes State Park",
+  "kind": "park",
+  "agency": "state",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.dcr.virginia.gov/state-parks/twin-lakes",
+  "osm_boundary": "relation/2701320"
+ },
+ "trail_review": {
+  "checked_at": "2026-11-30",
+  "source_urls": [
+   "https://www.dcr.virginia.gov/state-parks/twin-lakes",
+   "https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-twinlakes.pdf",
+   "https://www.openstreetmap.org/relation/2701320"
+  ],
+  "designated": [
+   571442810,
+   571442814,
+   571715154,
+   1464894117,
+   1464894118,
+   1464894123,
+   1464894124,
+   1465405763
+  ],
+  "refused": {
+   "744519186": "unnamed track in OSM; not a trail of DCR's trail guide, so courses stay on named DCR trails"
+  },
+  "fords": [],
+  "access_notes": [
+   "DCR's trail guide (checked 2026-11-30) lists the Otter's Path (2.9 mi), its Connector and High Water Route as open to hiking and biking, and Beaver Point, Between the Lakes, Dogwood Hollow and Goodwin Lake as hiking only. OSM names the High Water Route Poplar Pass Trail (way 1464894118); the courses take it in place of the footbridge on the main line.",
+   "No half marathon: on DCR's named trails the best half is three 7.0 km laps that each re-run 17 % of themselves (scout 2026-11-30), over the gate's 15 %. The unnamed track 744519186 is refused, which is why this differs from the 15 % scouted on 2026-11-19."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "twin-lakes-5k",
+   "name": "Twin Lakes State Park, 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    571442814,
+    571715154,
+    1464894117,
+    1464894118,
+    1465405763
+   ],
+   "lead_in_via": [
+    13438234740,
+    13438234757,
+    13443473639,
+    13443473613
+   ],
+   "loop_via": [
+    13443473613,
+    13443473612,
+    5493966194,
+    13443473593,
+    13443473545,
+    13443473518,
+    13443473517,
+    13440515469,
+    13440515426,
+    5491962430,
+    13436101709,
+    13436101667,
+    13436101666,
+    13436101610,
+    13436101760,
+    13436101759,
+    13443473675,
+    13443473734,
+    13443473632,
+    13443473613
+   ],
+   "start_note": "Start and finish on the Beaver Point Trail. The loop runs the Otter's Path Trail, crossing Cedar Crest Road, and takes Poplar Pass (DCR's Otter's Path High Water Route) past the footbridge. The Otter's Path is shared with bikes.",
+   "route_guide": {
+    "getting_there": "The nearest mapped car park is about 400 m north-east of the start line. Join the Otter's Path Trail and take the Beaver Point Trail where it leaves the Otter's Path; the start line is on the Beaver Point Trail, a few hundred metres from that junction.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "twin-lakes-10k",
+   "name": "Twin Lakes State Park, 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    571442814,
+    571715154,
+    1464894117,
+    1464894118,
+    1465405763
+   ],
+   "lead_in_via": [
+    13438234740,
+    13438234757,
+    13443473639,
+    13443473613
+   ],
+   "loop_via": [
+    13443473613,
+    13443473612,
+    5493966194,
+    13443473593,
+    13443473545,
+    13443473518,
+    13443473517,
+    13440515469,
+    13440515426,
+    5491962430,
+    13436101709,
+    13436101667,
+    13436101666,
+    13436101610,
+    13436101760,
+    13436101759,
+    13443473675,
+    13443473734,
+    13443473632,
+    13443473613
+   ],
+   "start_note": "Start and finish on the Beaver Point Trail. The loop runs the Otter's Path Trail, crossing Cedar Crest Road, and takes Poplar Pass (DCR's Otter's Path High Water Route) past the footbridge. The Otter's Path is shared with bikes.",
+   "route_guide": {
+    "getting_there": "The nearest mapped car park is about 400 m north-east of the start line. Join the Otter's Path Trail and take the Beaver Point Trail where it leaves the Otter's Path; the start line is on the Beaver Point Trail, a few hundred metres from that junction.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}
