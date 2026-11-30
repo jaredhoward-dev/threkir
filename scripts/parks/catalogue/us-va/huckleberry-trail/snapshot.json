@@ -1,0 +1,6966 @@
+{
+ "fetched_at": "2026-11-30",
+ "sources": {
+  "geometry": "OpenStreetMap API 0.6, © OpenStreetMap contributors, ODbL 1.0",
+  "elevation": "USGS 3D Elevation Program, 3DEPElevation ImageServer getSamples (public domain)"
+ },
+ "ways": {
+  "25192341": {
+   "id": 25192341,
+   "version": 10,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "paved",
+    "width": "3"
+   },
+   "nodes": [
+    274630214,
+    274630215
+   ]
+  },
+  "25192343": {
+   "id": 25192343,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    10928017548,
+    274448982,
+    274448983,
+    6190586281,
+    1809523467
+   ]
+  },
+  "25706178": {
+   "id": 25706178,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "intermediate",
+    "surface": "metal",
+    "width": "2"
+   },
+   "nodes": [
+    280272836,
+    280272927
+   ]
+  },
+  "32865929": {
+   "id": 32865929,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    370205002,
+    842808472
+   ]
+  },
+  "32865935": {
+   "id": 32865935,
+   "version": 13,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "operator": "Virginia Tech",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    721769790,
+    12790894884,
+    12790894883,
+    1543829022,
+    1543829023,
+    12790894882,
+    12790894880,
+    12790894881,
+    1543829025,
+    12790894879,
+    370205106,
+    12790894877,
+    12790894878,
+    12790894874,
+    12790894875,
+    12790894876,
+    370205107,
+    12790894873,
+    12790894872,
+    12790894868,
+    12790894869,
+    12790894870,
+    12790894871,
+    370205108
+   ]
+  },
+  "58577058": {
+   "id": 58577058,
+   "version": 8,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    8244980027,
+    274446844,
+    725830657,
+    6190633886,
+    725830378,
+    725830462,
+    6190633885,
+    6190632380,
+    725830382,
+    725830730,
+    6190632383,
+    6190632382,
+    6190632381,
+    725830301,
+    6190632379,
+    725830761,
+    6190632378,
+    4596893349,
+    725830547,
+    13025402975
+   ]
+  },
+  "58577061": {
+   "id": 58577061,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    274447364,
+    4253804852,
+    274447365,
+    5941528710,
+    274447367,
+    274447368,
+    6190633894,
+    6190633893,
+    4253804817
+   ]
+  },
+  "102062703": {
+   "id": 102062703,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    1177774233,
+    280272899,
+    1177773461,
+    280272898,
+    12125588242,
+    842808458,
+    13137484645,
+    13137484644,
+    280272838,
+    842808479,
+    280272927
+   ]
+  },
+  "169790053": {
+   "id": 169790053,
+   "version": 13,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    725830473,
+    725830692,
+    725830445,
+    6190678543,
+    725830141,
+    725830379,
+    5927088139,
+    5927088138,
+    725830109,
+    5927088140,
+    5927088137,
+    5927088136,
+    725830210,
+    5927088135,
+    5927088134,
+    5927088132,
+    725830450,
+    5927088133,
+    6190678542,
+    725830467,
+    725830735,
+    725830928,
+    10749883830,
+    725830067,
+    10749883829,
+    5924796759,
+    10749883828,
+    5924796758,
+    725830710,
+    5924796757,
+    5924796756,
+    5924796755,
+    5924796754,
+    5924796753,
+    5924796752
+   ]
+  },
+  "169790056": {
+   "id": 169790056,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "lit": "no",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    1809523467,
+    6190586282,
+    6190586283,
+    1809523457,
+    6190586284,
+    6190587685,
+    274448984,
+    6190587687,
+    6190587686,
+    6190587688,
+    6190587689,
+    274448985,
+    6190587690,
+    6190587691,
+    6190587694,
+    6190587692,
+    6190587693,
+    274448986,
+    6190587695,
+    729363135,
+    6190587696,
+    274448987,
+    6190587697,
+    6190587698,
+    6190587699,
+    729363120,
+    6190587700,
+    6190587701,
+    13608602748,
+    274448988,
+    6190587706,
+    6190587702,
+    6190587703,
+    6190587704,
+    6190587705,
+    274448990,
+    6190587707,
+    274448991,
+    6190587708,
+    6190587709,
+    6190587710,
+    6190587711,
+    274448992,
+    6190587712,
+    274448993,
+    6190587713,
+    274448994,
+    274448995,
+    6190587722,
+    1529245958,
+    6190587723,
+    6190587724,
+    1529245955,
+    1529245953,
+    1529245951,
+    6190587725,
+    1529245949,
+    6190587726,
+    1529245947,
+    6190587727,
+    1529245945,
+    6190587731
+   ]
+  },
+  "265137209": {
+   "id": 265137209,
+   "version": 13,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    5924796715,
+    5924796716,
+    5924796717,
+    5924796718,
+    5924796719,
+    2707944926,
+    5924796720,
+    5924796721,
+    2707944927,
+    5924796722,
+    2707944928,
+    5924796723,
+    2707944929,
+    2707944930,
+    2707944931,
+    5924796724,
+    2707944932,
+    5924796725,
+    2707944933,
+    5924796728,
+    5924796726,
+    5924796727,
+    5924796729,
+    2707944934,
+    2707944935,
+    5924796730,
+    2707944936,
+    2707944937,
+    5924796731,
+    5924796732,
+    2707944938,
+    2707944939,
+    2707944940,
+    2707944941,
+    2707944942,
+    2707944943,
+    2707944944,
+    2707944945,
+    2707944946,
+    5924796735,
+    5924796736,
+    5924796737,
+    5924796738,
+    5924796739,
+    13019998600,
+    5924796740,
+    5924796741,
+    13019998599,
+    5924796743,
+    5924796745,
+    10749883827,
+    5924796746,
+    10749883826,
+    5924796747,
+    5924796748,
+    5924796749,
+    5924796750,
+    5924796751,
+    5924796752
+   ]
+  },
+  "286157923": {
+   "id": 286157923,
+   "version": 7,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "start_date": "2015",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    2898041110,
+    2898041111,
+    2898041112,
+    2898041113,
+    6190587751,
+    2898041114,
+    2898041115,
+    2898041116,
+    2898041117,
+    2898041118,
+    2898041119,
+    2898041120,
+    2898041121,
+    2898041122,
+    6190587752,
+    6190587755,
+    6190587753,
+    2898041123,
+    2898041124,
+    6190587754,
+    2898041125,
+    2898041126,
+    2898041127,
+    2898041128,
+    2898041129
+   ]
+  },
+  "286157928": {
+   "id": 286157928,
+   "version": 7,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    2898041129,
+    2898041132,
+    13025402985,
+    13025402986,
+    2898041133,
+    2898041134,
+    2898041135,
+    2898041136,
+    2898041137,
+    2898041138,
+    2898041139,
+    6190587758,
+    2898041140,
+    2898041141,
+    6196190858,
+    6190587759,
+    2898041142,
+    2898041143,
+    6196190859,
+    2898041144
+   ]
+  },
+  "286157933": {
+   "id": 286157933,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "bridge:name": "Renva W. Knowles Bridge",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "start_date": "2015",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [
+    2898041110,
+    12597558962,
+    2898041194
+   ]
+  },
+  "348752938": {
+   "id": 348752938,
+   "version": 12,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "motor_vehicle": "no",
+    "name": "Huckleberry Trail North",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2.5"
+   },
+   "nodes": [
+    3548087195,
+    10684237158,
+    3548087196,
+    5159477552,
+    10684237159,
+    10684237160,
+    5159477553,
+    5159477554,
+    10684237161,
+    5159477555,
+    10684237162,
+    5159477556,
+    5159477557,
+    10684237163,
+    10684237164,
+    10684237165,
+    5159477558,
+    10684237166,
+    10684237167,
+    10684237168,
+    10684237169,
+    10684237170,
+    5159477559,
+    5159477560,
+    10684237171,
+    10684237172,
+    5159477561,
+    5159477562,
+    5159477563,
+    10684237173,
+    5159477564,
+    10684237174,
+    10684237175,
+    5159477565,
+    10684237176,
+    10684237177,
+    10684237178,
+    5159477567,
+    5159477568,
+    10684237179,
+    10684237180,
+    5159477569,
+    10684237181,
+    10684237182,
+    5159477570,
+    10684237183,
+    10684237184,
+    5159477571,
+    5159477572,
+    10684237185,
+    10684237186,
+    6555484863,
+    6555484864,
+    6555484865,
+    6555484866,
+    6555484867,
+    6555484868,
+    6555484869
+   ]
+  },
+  "417042618": {
+   "id": 417042618,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "lit": "no",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    6190587732,
+    1529245942,
+    1529245940,
+    6190587733,
+    1529245938,
+    6190587734,
+    6190587735,
+    1529245936,
+    6190587736,
+    1529245934,
+    6190587737,
+    1529245932,
+    12550847426,
+    1529245930
+   ]
+  },
+  "421829600": {
+   "id": 421829600,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "motor_vehicle": "no",
+    "name": "Huckleberry Trail North",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2.5"
+   },
+   "nodes": [
+    6555484879,
+    6555484880,
+    6555484881,
+    6555484882,
+    6555484883,
+    6555484884,
+    6555502385,
+    6555502386,
+    6555502387,
+    6555502388,
+    6555502389,
+    6555502390,
+    6555502391,
+    6555502392,
+    6555502393,
+    6555502394,
+    6555502395,
+    6564858115,
+    6564858114,
+    6564858113,
+    6564858112,
+    6564858111,
+    6564858116,
+    6564858106,
+    6564858107,
+    6564858110,
+    6564858108,
+    6564858109,
+    4215635730,
+    4215635729,
+    4215635728,
+    4215635727,
+    4215635726,
+    4215635725,
+    4215635724,
+    4215635723,
+    4215635722,
+    4215635721,
+    4215635720,
+    4215635719,
+    4215635718,
+    4215635717,
+    4215635716,
+    4215635715,
+    4215635714,
+    4215635713,
+    4215635712,
+    4215635711,
+    4215635731,
+    4215635732
+   ]
+  },
+  "426060507": {
+   "id": 426060507,
+   "version": 11,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    12094467252,
+    274447758,
+    7979599954,
+    274447759,
+    274447760,
+    6190633920,
+    6190633921,
+    274447761,
+    12164391253,
+    6190633922,
+    274447763,
+    6190633923,
+    274447764,
+    274447765,
+    6190633924,
+    274447766,
+    6190633925,
+    274447767,
+    6190633926,
+    6190633927,
+    274447768,
+    6190633928,
+    6190633929,
+    6190633930,
+    274447769,
+    8396167910,
+    274447770,
+    274447771,
+    7443885743,
+    6190633931,
+    6190633932,
+    6190633933
+   ]
+  },
+  "426060510": {
+   "id": 426060510,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "lit": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    4253804817,
+    274447369
+   ]
+  },
+  "426060511": {
+   "id": 426060511,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    274447369,
+    274447370,
+    6190633895,
+    274447753,
+    4253804828,
+    274447754,
+    4253804839,
+    274447755,
+    4253804847
+   ]
+  },
+  "426060513": {
+   "id": 426060513,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    4253804821,
+    4253804860,
+    4253804833,
+    274447756
+   ]
+  },
+  "426060514": {
+   "id": 426060514,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    4253804829,
+    4253804856
+   ]
+  },
+  "426060517": {
+   "id": 426060517,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    4253804847,
+    4253804821
+   ]
+  },
+  "426061464": {
+   "id": 426061464,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    4253812165,
+    274447775,
+    6190633937,
+    6190633938,
+    274447776,
+    274630214
+   ]
+  },
+  "426061465": {
+   "id": 426061465,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "paved",
+    "width": "3"
+   },
+   "nodes": [
+    1809523483,
+    4253812165
+   ]
+  },
+  "465636131": {
+   "id": 465636131,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "concrete",
+    "width": "1"
+   },
+   "nodes": [
+    6651316115,
+    13075401249,
+    6651316114,
+    6651316113,
+    12804123080,
+    6651316112,
+    6651316111,
+    6651316108
+   ]
+  },
+  "520126933": {
+   "id": 520126933,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "motor_vehicle": "no",
+    "name": "Huckleberry Trail North",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2.5"
+   },
+   "nodes": [
+    691805799,
+    786527251,
+    4215635732,
+    786527252,
+    786527255,
+    5070255374,
+    786527256,
+    786527257,
+    786527258,
+    786527260,
+    786527261,
+    5070255375,
+    786527262,
+    786527263,
+    5070255376,
+    786527264,
+    786527265,
+    5070255377,
+    786527266,
+    5070255378,
+    786527267,
+    5070255379,
+    786527268,
+    5070255380,
+    786527269,
+    5070255381,
+    786527271,
+    786527272,
+    6564858117
+   ]
+  },
+  "627625117": {
+   "id": 627625117,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Virginia Tech",
+    "segregated": "no",
+    "surface": "asphalt"
+   },
+   "nodes": [
+    5924727761,
+    370205108
+   ]
+  },
+  "661234903": {
+   "id": 661234903,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "lit": "no",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "wood",
+    "width": "3"
+   },
+   "nodes": [
+    6190587731,
+    6190587732
+   ]
+  },
+  "698025800": {
+   "id": 698025800,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "boardwalk",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "motor_vehicle": "no",
+    "name": "Huckleberry Trail North",
+    "smoothness": "good",
+    "surface": "wood",
+    "width": "2.5"
+   },
+   "nodes": [
+    6555484869,
+    6555484870,
+    6555484871,
+    6555484872,
+    6555484873,
+    6555484874,
+    6555484875,
+    6555484876,
+    6555484877,
+    6555484878,
+    6555484879
+   ]
+  },
+  "699098488": {
+   "id": 699098488,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    370204984,
+    281136439,
+    281136411,
+    280272900,
+    1177774233
+   ]
+  },
+  "699098490": {
+   "id": 699098490,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    721769790,
+    280272836
+   ]
+  },
+  "720538259": {
+   "id": 720538259,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    370205002,
+    370205001,
+    842840266,
+    370205000,
+    842840264,
+    842840263,
+    370204999,
+    370204998
+   ]
+  },
+  "886681594": {
+   "id": 886681594,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    8244980027,
+    6190633887,
+    274446846,
+    6190633888,
+    274446847,
+    6190633889,
+    274446848,
+    6190633890,
+    6190633891,
+    4253804818,
+    274446849,
+    4253804859,
+    4253804835,
+    13685230302,
+    13685230301,
+    4253804801
+   ]
+  },
+  "886681595": {
+   "id": 886681595,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "no",
+    "foot": "designated",
+    "footway": "crossing",
+    "highway": "footway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "excellent",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    4253804801,
+    274446785,
+    274447364
+   ]
+  },
+  "886681596": {
+   "id": 886681596,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    6190633896,
+    4253804829
+   ]
+  },
+  "886681597": {
+   "id": 886681597,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "marked",
+    "crossing:island": "no",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "railway": "abandoned",
+    "surface": "paved",
+    "width": "3"
+   },
+   "nodes": [
+    274447756,
+    216487360,
+    6190633896
+   ]
+  },
+  "1161801610": {
+   "id": 1161801610,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    386180752,
+    842808464,
+    842808472
+   ]
+  },
+  "1161801611": {
+   "id": 1161801611,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    370204984,
+    370204985,
+    12077717401,
+    370204986,
+    370204987,
+    842808386,
+    10805366901,
+    370204988,
+    386180752
+   ]
+  },
+  "1304016130": {
+   "id": 1304016130,
+   "version": 5,
+   "tags": {
+    "bicycle": "yes",
+    "crossing": "uncontrolled",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "no",
+    "foot": "designated",
+    "footway": "crossing",
+    "highway": "footway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    13130192787,
+    1468439447,
+    1468439455
+   ]
+  },
+  "1304016133": {
+   "id": 1304016133,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    1468439455,
+    1468439459,
+    1468439460,
+    12077730003,
+    12077730004,
+    12077730005,
+    12077730002,
+    12077730009
+   ]
+  },
+  "1304169109": {
+   "id": 1304169109,
+   "version": 6,
+   "tags": {
+    "bicycle": "yes",
+    "crossing": "traffic_signals",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "yes",
+    "foot": "designated",
+    "footway": "crossing",
+    "highway": "footway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt"
+   },
+   "nodes": [
+    13072102490,
+    4605714736,
+    13072102491
+   ]
+  },
+  "1304171900": {
+   "id": 1304171900,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "concrete",
+    "width": "1"
+   },
+   "nodes": [
+    1468439461,
+    12149308653,
+    12077729996,
+    12149308654,
+    1468439462
+   ]
+  },
+  "1304171901": {
+   "id": 1304171901,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    12077730001,
+    12077730000,
+    12149308651,
+    12149308650,
+    12077729999,
+    12149308649,
+    12149308648,
+    12149308647,
+    12077729998,
+    12149308646,
+    12077729997,
+    1468439461
+   ]
+  },
+  "1304171902": {
+   "id": 1304171902,
+   "version": 4,
+   "tags": {
+    "bicycle": "yes",
+    "crossing": "uncontrolled",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "no",
+    "foot": "designated",
+    "footway": "crossing",
+    "highway": "footway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    12077730009,
+    4605714727,
+    12077730001
+   ]
+  },
+  "1305855433": {
+   "id": 1305855433,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "width": "3"
+   },
+   "nodes": [
+    4253804856,
+    6190633897,
+    4253804802,
+    6190633898,
+    274447757,
+    7979580406,
+    6190633918,
+    12094467253
+   ]
+  },
+  "1305855434": {
+   "id": 1305855434,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "width": "3"
+   },
+   "nodes": [
+    12094467253,
+    12094467252
+   ]
+  },
+  "1305855437": {
+   "id": 1305855437,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "traffic_signals",
+    "crossing:island": "yes",
+    "crossing:markings": "zebra",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "Huckleberry Trail",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "tactile_paving": "yes",
+    "width": "3"
+   },
+   "nodes": [
+    2898041144,
+    216513548,
+    2898041145
+   ]
+  },
+  "1312564941": {
+   "id": 1312564941,
+   "version": 4,
+   "tags": {
+    "bicycle": "yes",
+    "crossing": "traffic_signals",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "yes",
+    "foot": "designated",
+    "footway": "crossing",
+    "highway": "footway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt"
+   },
+   "nodes": [
+    13072102488,
+    6651316110,
+    6651316109,
+    13072102489
+   ]
+  },
+  "1338294738": {
+   "id": 1338294738,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "Huckleberry Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "start_date": "2015",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [
+    1529245930,
+    4176762886,
+    6190587741,
+    4176762883,
+    12597558961,
+    4176762884,
+    6190587742,
+    6190587743,
+    4176762885,
+    2898041194
+   ]
+  },
+  "1416723625": {
+   "id": 1416723625,
+   "version": 2,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "yes",
+    "crossing": "uncontrolled",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "no",
+    "foot": "designated",
+    "footway": "crossing",
+    "highway": "footway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    5924727761,
+    5924813341,
+    5924796715
+   ]
+  },
+  "1417409092": {
+   "id": 1417409092,
+   "version": 1,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    13025402976,
+    725830777,
+    725830473
+   ]
+  },
+  "1417409093": {
+   "id": 1417409093,
+   "version": 1,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    13025402975,
+    13025402974
+   ]
+  },
+  "1417409094": {
+   "id": 1417409094,
+   "version": 1,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    13025402974,
+    725830914,
+    13025402977
+   ]
+  },
+  "1417409095": {
+   "id": 1417409095,
+   "version": 1,
+   "tags": {
+    "bburg:dataset": "bike_trails",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "railway": "abandoned",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    13025402977,
+    13025402976
+   ]
+  },
+  "1422430300": {
+   "id": 1422430300,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "concrete",
+    "width": "1"
+   },
+   "nodes": [
+    13072102489,
+    1177777410
+   ]
+  },
+  "1422430301": {
+   "id": 1422430301,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "traffic_signals",
+    "crossing:island": "no",
+    "crossing:markings": "zebra",
+    "crossing:signals": "yes",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "concrete",
+    "width": "1"
+   },
+   "nodes": [
+    6651316108,
+    13072102488
+   ]
+  },
+  "1422430302": {
+   "id": 1422430302,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "concrete",
+    "width": "2"
+   },
+   "nodes": [
+    13072102491,
+    1468439462
+   ]
+  },
+  "1422430303": {
+   "id": 1422430303,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "concrete",
+    "width": "1"
+   },
+   "nodes": [
+    1177777410,
+    13072102490
+   ]
+  },
+  "1422775538": {
+   "id": 1422775538,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "no",
+    "motor_vehicle": "no",
+    "name": "Huckleberry Trail North",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2.5"
+   },
+   "nodes": [
+    6651316115,
+    12804123081,
+    6564858119,
+    3548086376,
+    3548086377,
+    3548086378,
+    3548086379,
+    3548086380,
+    3548086381,
+    3548086382,
+    3548086383,
+    3548086384,
+    3548086385,
+    3548086386,
+    3548086387,
+    3548086388,
+    3548086389,
+    3548086390,
+    3548086391,
+    3548086392,
+    3548087193,
+    3548087194,
+    3548087195
+   ]
+  },
+  "1428208780": {
+   "id": 1428208780,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    4605714733,
+    13130192787
+   ]
+  },
+  "1429881832": {
+   "id": 1429881832,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "cycleway": "sidepath",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    12149308652,
+    4605714733
+   ]
+  },
+  "1429881833": {
+   "id": 1429881833,
+   "version": 2,
+   "tags": {
+    "bicycle": "yes",
+    "crossing": "unmarked",
+    "crossing:island": "no",
+    "crossing:markings": "no",
+    "crossing:signals": "no",
+    "foot": "yes",
+    "footway": "crossing",
+    "highway": "footway",
+    "horse": "no",
+    "is_sidepath": "yes",
+    "name": "Huckleberry Trail North",
+    "operator": "Hethwood Foundation",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "2"
+   },
+   "nodes": [
+    370204998,
+    1468439445,
+    12149308652
+   ]
+  },
+  "1533142569": {
+   "id": 1533142569,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    274630215,
+    10928017548
+   ]
+  },
+  "1533142570": {
+   "id": 1533142570,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "Huckleberry Trail",
+    "old_railway_operator": "N&W",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "good",
+    "surface": "asphalt",
+    "width": "3"
+   },
+   "nodes": [
+    6190633933,
+    6190633934,
+    6190633935,
+    6190633936,
+    1809523483
+   ]
+  }
+ },
+ "nodes": {
+  "216487360": {
+   "lat": 37.1896414,
+   "lon": -80.4254198,
+   "ele": 607.3
+  },
+  "216513548": {
+   "lat": 37.1527375,
+   "lon": -80.4252081,
+   "ele": 638
+  },
+  "274446785": {
+   "lat": 37.1891095,
+   "lon": -80.4172344,
+   "ele": 615.5
+  },
+  "274446844": {
+   "lat": 37.1919514,
+   "lon": -80.4158165,
+   "ele": 618.8
+  },
+  "274446846": {
+   "lat": 37.1905105,
+   "lon": -80.4158879,
+   "ele": 617.5
+  },
+  "274446847": {
+   "lat": 37.1901772,
+   "lon": -80.4159636,
+   "ele": 617.3
+  },
+  "274446848": {
+   "lat": 37.189937,
+   "lon": -80.4160628,
+   "ele": 617.1
+  },
+  "274446849": {
+   "lat": 37.1893795,
+   "lon": -80.4166615,
+   "ele": 615.4
+  },
+  "274447364": {
+   "lat": 37.1890845,
+   "lon": -80.4172881,
+   "ele": 615.4
+  },
+  "274447365": {
+   "lat": 37.1888501,
+   "lon": -80.4185682,
+   "ele": 614.7
+  },
+  "274447367": {
+   "lat": 37.1888189,
+   "lon": -80.4203709,
+   "ele": 612.9
+  },
+  "274447368": {
+   "lat": 37.1888221,
+   "lon": -80.4205847,
+   "ele": 612.6
+  },
+  "274447369": {
+   "lat": 37.1889868,
+   "lon": -80.4213491,
+   "ele": 611.4
+  },
+  "274447370": {
+   "lat": 37.1896295,
+   "lon": -80.4228598,
+   "ele": 609.9
+  },
+  "274447753": {
+   "lat": 37.1899086,
+   "lon": -80.4236116,
+   "ele": 608.8
+  },
+  "274447754": {
+   "lat": 37.1899426,
+   "lon": -80.4241257,
+   "ele": 608.5
+  },
+  "274447755": {
+   "lat": 37.1898935,
+   "lon": -80.4248008,
+   "ele": 607.3
+  },
+  "274447756": {
+   "lat": 37.1896809,
+   "lon": -80.4253678,
+   "ele": 607.2
+  },
+  "274447757": {
+   "lat": 37.1891176,
+   "lon": -80.4261034,
+   "ele": 606.6
+  },
+  "274447758": {
+   "lat": 37.1877698,
+   "lon": -80.4281204,
+   "ele": 606.2
+  },
+  "274447759": {
+   "lat": 37.1876758,
+   "lon": -80.4283869,
+   "ele": 606.1
+  },
+  "274447760": {
+   "lat": 37.1876526,
+   "lon": -80.4285606,
+   "ele": 606
+  },
+  "274447761": {
+   "lat": 37.1875554,
+   "lon": -80.4292646,
+   "ele": 606
+  },
+  "274447763": {
+   "lat": 37.1873761,
+   "lon": -80.4297963,
+   "ele": 605.9
+  },
+  "274447764": {
+   "lat": 37.1871215,
+   "lon": -80.4303689,
+   "ele": 606
+  },
+  "274447765": {
+   "lat": 37.1870329,
+   "lon": -80.4306827,
+   "ele": 605.9
+  },
+  "274447766": {
+   "lat": 37.1868539,
+   "lon": -80.4313232,
+   "ele": 605.1
+  },
+  "274447767": {
+   "lat": 37.1865572,
+   "lon": -80.4318086,
+   "ele": 604.2
+  },
+  "274447768": {
+   "lat": 37.1859128,
+   "lon": -80.4324401,
+   "ele": 603.3
+  },
+  "274447769": {
+   "lat": 37.1847551,
+   "lon": -80.4329267,
+   "ele": 601.9
+  },
+  "274447770": {
+   "lat": 37.1844832,
+   "lon": -80.4329465,
+   "ele": 601.8
+  },
+  "274447771": {
+   "lat": 37.184099,
+   "lon": -80.4329325,
+   "ele": 601.8
+  },
+  "274447775": {
+   "lat": 37.1800247,
+   "lon": -80.4326708,
+   "ele": 599.6
+  },
+  "274447776": {
+   "lat": 37.1791002,
+   "lon": -80.4324578,
+   "ele": 603.7
+  },
+  "274448982": {
+   "lat": 37.1775208,
+   "lon": -80.4326419,
+   "ele": 611.6
+  },
+  "274448983": {
+   "lat": 37.1770997,
+   "lon": -80.4325665,
+   "ele": 612.3
+  },
+  "274448984": {
+   "lat": 37.1738478,
+   "lon": -80.4315439,
+   "ele": 614.1
+  },
+  "274448985": {
+   "lat": 37.1711615,
+   "lon": -80.4305166,
+   "ele": 612.2
+  },
+  "274448986": {
+   "lat": 37.1706934,
+   "lon": -80.4300554,
+   "ele": 614.9
+  },
+  "274448987": {
+   "lat": 37.170455,
+   "lon": -80.4301429,
+   "ele": 614
+  },
+  "274448988": {
+   "lat": 37.1695717,
+   "lon": -80.4301758,
+   "ele": 611.9
+  },
+  "274448990": {
+   "lat": 37.1687432,
+   "lon": -80.4298612,
+   "ele": 610.5
+  },
+  "274448991": {
+   "lat": 37.1686656,
+   "lon": -80.4296953,
+   "ele": 610.7
+  },
+  "274448992": {
+   "lat": 37.1683936,
+   "lon": -80.4292483,
+   "ele": 611
+  },
+  "274448993": {
+   "lat": 37.1682686,
+   "lon": -80.4292607,
+   "ele": 611.6
+  },
+  "274448994": {
+   "lat": 37.1681133,
+   "lon": -80.4293832,
+   "ele": 613.2
+  },
+  "274448995": {
+   "lat": 37.1679977,
+   "lon": -80.4295093,
+   "ele": 614.7
+  },
+  "274630214": {
+   "lat": 37.1788101,
+   "lon": -80.4324958,
+   "ele": 601.7
+  },
+  "274630215": {
+   "lat": 37.1783603,
+   "lon": -80.4325817,
+   "ele": 607.8
+  },
+  "280272836": {
+   "lat": 37.2137272,
+   "lon": -80.4421543,
+   "ele": 607.1
+  },
+  "280272838": {
+   "lat": 37.2139504,
+   "lon": -80.4423534,
+   "ele": 607.3
+  },
+  "280272898": {
+   "lat": 37.2148725,
+   "lon": -80.4430558,
+   "ele": 611.1
+  },
+  "280272899": {
+   "lat": 37.2167402,
+   "lon": -80.4443555,
+   "ele": 611
+  },
+  "280272900": {
+   "lat": 37.2189833,
+   "lon": -80.4458956,
+   "ele": 617.7
+  },
+  "280272927": {
+   "lat": 37.2137788,
+   "lon": -80.4421869,
+   "ele": 605.8
+  },
+  "281136411": {
+   "lat": 37.2197164,
+   "lon": -80.4463954,
+   "ele": 620.7
+  },
+  "281136439": {
+   "lat": 37.2197486,
+   "lon": -80.4464403,
+   "ele": 620.6
+  },
+  "370204984": {
+   "lat": 37.2197764,
+   "lon": -80.4464846,
+   "ele": 620.7
+  },
+  "370204985": {
+   "lat": 37.2198871,
+   "lon": -80.4467541,
+   "ele": 620.3
+  },
+  "370204986": {
+   "lat": 37.2201058,
+   "lon": -80.4473537,
+   "ele": 620.2
+  },
+  "370204987": {
+   "lat": 37.2201441,
+   "lon": -80.4474934,
+   "ele": 620.2
+  },
+  "370204988": {
+   "lat": 37.2200702,
+   "lon": -80.4477389,
+   "ele": 620.2
+  },
+  "370204998": {
+   "lat": 37.2214085,
+   "lon": -80.4482212,
+   "ele": 624.2
+  },
+  "370204999": {
+   "lat": 37.2212948,
+   "lon": -80.4481541,
+   "ele": 623.9
+  },
+  "370205000": {
+   "lat": 37.2209151,
+   "lon": -80.4480556,
+   "ele": 622.5
+  },
+  "370205001": {
+   "lat": 37.2204137,
+   "lon": -80.4480435,
+   "ele": 622.4
+  },
+  "370205002": {
+   "lat": 37.2201243,
+   "lon": -80.4480368,
+   "ele": 622.5
+  },
+  "370205106": {
+   "lat": 37.2147773,
+   "lon": -80.4403006,
+   "ele": 607.5
+  },
+  "370205107": {
+   "lat": 37.2149856,
+   "lon": -80.439758,
+   "ele": 607.9
+  },
+  "370205108": {
+   "lat": 37.2151015,
+   "lon": -80.4388583,
+   "ele": 608.8
+  },
+  "386180752": {
+   "lat": 37.2200399,
+   "lon": -80.4477772,
+   "ele": 620.3
+  },
+  "691805799": {
+   "lat": 37.237771,
+   "lon": -80.460582,
+   "ele": 609.5
+  },
+  "721769790": {
+   "lat": 37.2136227,
+   "lon": -80.4420885,
+   "ele": 607.3
+  },
+  "725830067": {
+   "lat": 37.2076873,
+   "lon": -80.4253565,
+   "ele": 636.5
+  },
+  "725830109": {
+   "lat": 37.2030841,
+   "lon": -80.4181997,
+   "ele": 639.8
+  },
+  "725830141": {
+   "lat": 37.2023448,
+   "lon": -80.4169796,
+   "ele": 639.7
+  },
+  "725830210": {
+   "lat": 37.2032731,
+   "lon": -80.4184313,
+   "ele": 638.5
+  },
+  "725830301": {
+   "lat": 37.1970093,
+   "lon": -80.4144175,
+   "ele": 624.9
+  },
+  "725830378": {
+   "lat": 37.1925725,
+   "lon": -80.4156375,
+   "ele": 619.2
+  },
+  "725830379": {
+   "lat": 37.2027849,
+   "lon": -80.4176451,
+   "ele": 643.1
+  },
+  "725830382": {
+   "lat": 37.1960322,
+   "lon": -80.414121,
+   "ele": 623.8
+  },
+  "725830445": {
+   "lat": 37.2020654,
+   "lon": -80.4167074,
+   "ele": 636.4
+  },
+  "725830450": {
+   "lat": 37.2034589,
+   "lon": -80.419032,
+   "ele": 638.9
+  },
+  "725830462": {
+   "lat": 37.1954854,
+   "lon": -80.4142698,
+   "ele": 622.9
+  },
+  "725830467": {
+   "lat": 37.203869,
+   "lon": -80.4193619,
+   "ele": 639.1
+  },
+  "725830473": {
+   "lat": 37.2009062,
+   "lon": -80.4161997,
+   "ele": 630.5
+  },
+  "725830547": {
+   "lat": 37.1977553,
+   "lon": -80.414855,
+   "ele": 626.1
+  },
+  "725830657": {
+   "lat": 37.1920962,
+   "lon": -80.4158035,
+   "ele": 618.8
+  },
+  "725830692": {
+   "lat": 37.2009469,
+   "lon": -80.4162108,
+   "ele": 630.6
+  },
+  "725830710": {
+   "lat": 37.2078799,
+   "lon": -80.4260416,
+   "ele": 632
+  },
+  "725830730": {
+   "lat": 37.1962935,
+   "lon": -80.4141373,
+   "ele": 624.1
+  },
+  "725830735": {
+   "lat": 37.2065827,
+   "lon": -80.4236175,
+   "ele": 636.7
+  },
+  "725830761": {
+   "lat": 37.1973217,
+   "lon": -80.414564,
+   "ele": 624.9
+  },
+  "725830777": {
+   "lat": 37.2002595,
+   "lon": -80.4161021,
+   "ele": 629.6
+  },
+  "725830914": {
+   "lat": 37.1997255,
+   "lon": -80.4159199,
+   "ele": 628.8
+  },
+  "725830928": {
+   "lat": 37.2068786,
+   "lon": -80.4241869,
+   "ele": 632.9
+  },
+  "729363120": {
+   "lat": 37.170117,
+   "lon": -80.4303117,
+   "ele": 612.7
+  },
+  "729363135": {
+   "lat": 37.1705593,
+   "lon": -80.4300732,
+   "ele": 614.6
+  },
+  "786527251": {
+   "lat": 37.2379021,
+   "lon": -80.4608986,
+   "ele": 611.3
+  },
+  "786527252": {
+   "lat": 37.2385086,
+   "lon": -80.4617891,
+   "ele": 609.8
+  },
+  "786527255": {
+   "lat": 37.2387185,
+   "lon": -80.4621696,
+   "ele": 609.3
+  },
+  "786527256": {
+   "lat": 37.2387915,
+   "lon": -80.4622281,
+   "ele": 609.1
+  },
+  "786527257": {
+   "lat": 37.2388673,
+   "lon": -80.4622289,
+   "ele": 608.2
+  },
+  "786527258": {
+   "lat": 37.2390595,
+   "lon": -80.4622202,
+   "ele": 604.4
+  },
+  "786527260": {
+   "lat": 37.2391186,
+   "lon": -80.4622423,
+   "ele": 603.2
+  },
+  "786527261": {
+   "lat": 37.2391777,
+   "lon": -80.4623118,
+   "ele": 602
+  },
+  "786527262": {
+   "lat": 37.2392507,
+   "lon": -80.4625425,
+   "ele": 601.1
+  },
+  "786527263": {
+   "lat": 37.2392809,
+   "lon": -80.4626152,
+   "ele": 600.5
+  },
+  "786527264": {
+   "lat": 37.239428,
+   "lon": -80.462759,
+   "ele": 597.8
+  },
+  "786527265": {
+   "lat": 37.2398595,
+   "lon": -80.4631762,
+   "ele": 594.6
+  },
+  "786527266": {
+   "lat": 37.2407489,
+   "lon": -80.4638904,
+   "ele": 591.9
+  },
+  "786527267": {
+   "lat": 37.2408948,
+   "lon": -80.4640689,
+   "ele": 590.5
+  },
+  "786527268": {
+   "lat": 37.2410621,
+   "lon": -80.4642696,
+   "ele": 588.3
+  },
+  "786527269": {
+   "lat": 37.2412961,
+   "lon": -80.4644466,
+   "ele": 585
+  },
+  "786527271": {
+   "lat": 37.2414382,
+   "lon": -80.4644829,
+   "ele": 584
+  },
+  "786527272": {
+   "lat": 37.2416596,
+   "lon": -80.4644908,
+   "ele": 583.7
+  },
+  "842808386": {
+   "lat": 37.2201442,
+   "lon": -80.4475733,
+   "ele": 620.1
+  },
+  "842808458": {
+   "lat": 37.2142725,
+   "lon": -80.4426382,
+   "ele": 610.9
+  },
+  "842808464": {
+   "lat": 37.2200326,
+   "lon": -80.4478474,
+   "ele": 620.5
+  },
+  "842808472": {
+   "lat": 37.2200435,
+   "lon": -80.4479443,
+   "ele": 621.2
+  },
+  "842808479": {
+   "lat": 37.2138818,
+   "lon": -80.4422646,
+   "ele": 607.3
+  },
+  "842840263": {
+   "lat": 37.2211373,
+   "lon": -80.4480978,
+   "ele": 623.2
+  },
+  "842840264": {
+   "lat": 37.2210246,
+   "lon": -80.4480696,
+   "ele": 622.8
+  },
+  "842840266": {
+   "lat": 37.2206615,
+   "lon": -80.4480442,
+   "ele": 622.2
+  },
+  "1177773461": {
+   "lat": 37.2159127,
+   "lon": -80.4437796,
+   "ele": 611
+  },
+  "1177774233": {
+   "lat": 37.2180745,
+   "lon": -80.4452717,
+   "ele": 614.1
+  },
+  "1177777410": {
+   "lat": 37.2227931,
+   "lon": -80.4504078,
+   "ele": 629.8
+  },
+  "1468439445": {
+   "lat": 37.2214686,
+   "lon": -80.4482568,
+   "ele": 624.3
+  },
+  "1468439447": {
+   "lat": 37.2217079,
+   "lon": -80.448425,
+   "ele": 625.1
+  },
+  "1468439455": {
+   "lat": 37.2217741,
+   "lon": -80.4484709,
+   "ele": 625.1
+  },
+  "1468439459": {
+   "lat": 37.2219446,
+   "lon": -80.448643,
+   "ele": 625.7
+  },
+  "1468439460": {
+   "lat": 37.2221009,
+   "lon": -80.4488404,
+   "ele": 626.2
+  },
+  "1468439461": {
+   "lat": 37.2228238,
+   "lon": -80.4501241,
+   "ele": 629.7
+  },
+  "1468439462": {
+   "lat": 37.222922,
+   "lon": -80.450172,
+   "ele": 630.1
+  },
+  "1529245930": {
+   "lat": 37.1626087,
+   "lon": -80.4289887,
+   "ele": 622.2
+  },
+  "1529245932": {
+   "lat": 37.1629121,
+   "lon": -80.4292513,
+   "ele": 619
+  },
+  "1529245934": {
+   "lat": 37.1636535,
+   "lon": -80.4298233,
+   "ele": 615.2
+  },
+  "1529245936": {
+   "lat": 37.1639346,
+   "lon": -80.4299993,
+   "ele": 614.5
+  },
+  "1529245938": {
+   "lat": 37.1643098,
+   "lon": -80.4301164,
+   "ele": 614.7
+  },
+  "1529245940": {
+   "lat": 37.1645542,
+   "lon": -80.4301125,
+   "ele": 614.7
+  },
+  "1529245942": {
+   "lat": 37.1649254,
+   "lon": -80.4300555,
+   "ele": 614.3
+  },
+  "1529245945": {
+   "lat": 37.1664856,
+   "lon": -80.4297812,
+   "ele": 613.8
+  },
+  "1529245947": {
+   "lat": 37.1667643,
+   "lon": -80.4297444,
+   "ele": 613.9
+  },
+  "1529245949": {
+   "lat": 37.1670088,
+   "lon": -80.4297689,
+   "ele": 614
+  },
+  "1529245951": {
+   "lat": 37.167583,
+   "lon": -80.4299087,
+   "ele": 614.5
+  },
+  "1529245953": {
+   "lat": 37.1676363,
+   "lon": -80.42991,
+   "ele": 614.5
+  },
+  "1529245955": {
+   "lat": 37.1676898,
+   "lon": -80.4299047,
+   "ele": 614.6
+  },
+  "1529245958": {
+   "lat": 37.1678549,
+   "lon": -80.4297494,
+   "ele": 614.7
+  },
+  "1543829022": {
+   "lat": 37.2137079,
+   "lon": -80.4418521,
+   "ele": 607.5
+  },
+  "1543829023": {
+   "lat": 37.2137553,
+   "lon": -80.4417698,
+   "ele": 607.5
+  },
+  "1543829025": {
+   "lat": 37.2142738,
+   "lon": -80.441019,
+   "ele": 607.4
+  },
+  "1809523457": {
+   "lat": 37.1745609,
+   "lon": -80.4317857,
+   "ele": 616.2
+  },
+  "1809523467": {
+   "lat": 37.1751221,
+   "lon": -80.4320691,
+   "ele": 613.2
+  },
+  "1809523483": {
+   "lat": 37.1821557,
+   "lon": -80.432827,
+   "ele": 600.3
+  },
+  "2707944926": {
+   "lat": 37.2151702,
+   "lon": -80.4378395,
+   "ele": 610.5
+  },
+  "2707944927": {
+   "lat": 37.2154182,
+   "lon": -80.4375138,
+   "ele": 610.2
+  },
+  "2707944928": {
+   "lat": 37.2155547,
+   "lon": -80.437179,
+   "ele": 610.2
+  },
+  "2707944929": {
+   "lat": 37.2157086,
+   "lon": -80.4364948,
+   "ele": 610.4
+  },
+  "2707944930": {
+   "lat": 37.2157965,
+   "lon": -80.4360885,
+   "ele": 610.1
+  },
+  "2707944931": {
+   "lat": 37.2158226,
+   "lon": -80.4358798,
+   "ele": 610
+  },
+  "2707944932": {
+   "lat": 37.2157223,
+   "lon": -80.4354733,
+   "ele": 610
+  },
+  "2707944933": {
+   "lat": 37.2155071,
+   "lon": -80.4350381,
+   "ele": 611.9
+  },
+  "2707944934": {
+   "lat": 37.2151265,
+   "lon": -80.434536,
+   "ele": 617.1
+  },
+  "2707944935": {
+   "lat": 37.215049,
+   "lon": -80.434422,
+   "ele": 617.7
+  },
+  "2707944936": {
+   "lat": 37.2148926,
+   "lon": -80.4342584,
+   "ele": 618.7
+  },
+  "2707944937": {
+   "lat": 37.2147305,
+   "lon": -80.434174,
+   "ele": 619.8
+  },
+  "2707944938": {
+   "lat": 37.2144962,
+   "lon": -80.4338744,
+   "ele": 622.4
+  },
+  "2707944939": {
+   "lat": 37.2142419,
+   "lon": -80.4336596,
+   "ele": 623.8
+  },
+  "2707944940": {
+   "lat": 37.2135662,
+   "lon": -80.4330546,
+   "ele": 628
+  },
+  "2707944941": {
+   "lat": 37.2130981,
+   "lon": -80.4325734,
+   "ele": 625.1
+  },
+  "2707944942": {
+   "lat": 37.2124344,
+   "lon": -80.4319389,
+   "ele": 625.3
+  },
+  "2707944943": {
+   "lat": 37.2117554,
+   "lon": -80.431216,
+   "ele": 630.8
+  },
+  "2707944944": {
+   "lat": 37.2114102,
+   "lon": -80.4308491,
+   "ele": 632.6
+  },
+  "2707944945": {
+   "lat": 37.211177,
+   "lon": -80.4305553,
+   "ele": 633.1
+  },
+  "2707944946": {
+   "lat": 37.2108931,
+   "lon": -80.4301981,
+   "ele": 633
+  },
+  "2898041110": {
+   "lat": 37.1616805,
+   "lon": -80.427704,
+   "ele": 622
+  },
+  "2898041111": {
+   "lat": 37.1616505,
+   "lon": -80.427673,
+   "ele": 621.8
+  },
+  "2898041112": {
+   "lat": 37.1616215,
+   "lon": -80.4276208,
+   "ele": 621.4
+  },
+  "2898041113": {
+   "lat": 37.161576,
+   "lon": -80.4275471,
+   "ele": 621.2
+  },
+  "2898041114": {
+   "lat": 37.1615116,
+   "lon": -80.4274832,
+   "ele": 620.8
+  },
+  "2898041115": {
+   "lat": 37.1614216,
+   "lon": -80.4274447,
+   "ele": 619.5
+  },
+  "2898041116": {
+   "lat": 37.1613634,
+   "lon": -80.4274188,
+   "ele": 618.7
+  },
+  "2898041117": {
+   "lat": 37.1610798,
+   "lon": -80.4272031,
+   "ele": 619.1
+  },
+  "2898041118": {
+   "lat": 37.1608496,
+   "lon": -80.4270272,
+   "ele": 620.5
+  },
+  "2898041119": {
+   "lat": 37.1604663,
+   "lon": -80.4267358,
+   "ele": 621.9
+  },
+  "2898041120": {
+   "lat": 37.1601918,
+   "lon": -80.4265313,
+   "ele": 622.8
+  },
+  "2898041121": {
+   "lat": 37.1599221,
+   "lon": -80.426329,
+   "ele": 623.4
+  },
+  "2898041122": {
+   "lat": 37.1595479,
+   "lon": -80.4260505,
+   "ele": 624
+  },
+  "2898041123": {
+   "lat": 37.1593653,
+   "lon": -80.4260887,
+   "ele": 625.9
+  },
+  "2898041124": {
+   "lat": 37.1592389,
+   "lon": -80.4262839,
+   "ele": 628.4
+  },
+  "2898041125": {
+   "lat": 37.1591579,
+   "lon": -80.426353,
+   "ele": 629.1
+  },
+  "2898041126": {
+   "lat": 37.1590996,
+   "lon": -80.426353,
+   "ele": 629.1
+  },
+  "2898041127": {
+   "lat": 37.1588015,
+   "lon": -80.4262757,
+   "ele": 628
+  },
+  "2898041128": {
+   "lat": 37.1577679,
+   "lon": -80.4261253,
+   "ele": 630.6
+  },
+  "2898041129": {
+   "lat": 37.1557785,
+   "lon": -80.425796,
+   "ele": 636.6
+  },
+  "2898041132": {
+   "lat": 37.1557635,
+   "lon": -80.4259094,
+   "ele": 636.4
+  },
+  "2898041133": {
+   "lat": 37.1556451,
+   "lon": -80.4260018,
+   "ele": 636.6
+  },
+  "2898041134": {
+   "lat": 37.1554577,
+   "lon": -80.425979,
+   "ele": 638.5
+  },
+  "2898041135": {
+   "lat": 37.1552406,
+   "lon": -80.4258895,
+   "ele": 640.7
+  },
+  "2898041136": {
+   "lat": 37.1549781,
+   "lon": -80.4257554,
+   "ele": 641.6
+  },
+  "2898041137": {
+   "lat": 37.1548323,
+   "lon": -80.4256456,
+   "ele": 640.8
+  },
+  "2898041138": {
+   "lat": 37.1546359,
+   "lon": -80.4255387,
+   "ele": 640.2
+  },
+  "2898041139": {
+   "lat": 37.1539734,
+   "lon": -80.4253869,
+   "ele": 641.6
+  },
+  "2898041140": {
+   "lat": 37.1535824,
+   "lon": -80.425356,
+   "ele": 641
+  },
+  "2898041141": {
+   "lat": 37.1533557,
+   "lon": -80.4253819,
+   "ele": 641
+  },
+  "2898041142": {
+   "lat": 37.1530705,
+   "lon": -80.4253328,
+   "ele": 640.3
+  },
+  "2898041143": {
+   "lat": 37.1529895,
+   "lon": -80.4252915,
+   "ele": 639.3
+  },
+  "2898041144": {
+   "lat": 37.1528052,
+   "lon": -80.425222,
+   "ele": 637.9
+  },
+  "2898041145": {
+   "lat": 37.1526476,
+   "lon": -80.4251928,
+   "ele": 637.8
+  },
+  "2898041194": {
+   "lat": 37.1626002,
+   "lon": -80.4284294,
+   "ele": 620.7
+  },
+  "3548086376": {
+   "lat": 37.2224594,
+   "lon": -80.451158,
+   "ele": 631.2
+  },
+  "3548086377": {
+   "lat": 37.2221479,
+   "lon": -80.4514955,
+   "ele": 634.6
+  },
+  "3548086378": {
+   "lat": 37.2218938,
+   "lon": -80.4517181,
+   "ele": 637.1
+  },
+  "3548086379": {
+   "lat": 37.2215264,
+   "lon": -80.4520293,
+   "ele": 639.2
+  },
+  "3548086380": {
+   "lat": 37.2212979,
+   "lon": -80.4522009,
+   "ele": 640.2
+  },
+  "3548086381": {
+   "lat": 37.2207297,
+   "lon": -80.4525067,
+   "ele": 640.9
+  },
+  "3548086382": {
+   "lat": 37.2206208,
+   "lon": -80.452555,
+   "ele": 641.3
+  },
+  "3548086383": {
+   "lat": 37.2201509,
+   "lon": -80.452673,
+   "ele": 641.7
+  },
+  "3548086384": {
+   "lat": 37.2198583,
+   "lon": -80.4527239,
+   "ele": 640.1
+  },
+  "3548086385": {
+   "lat": 37.2197451,
+   "lon": -80.4527454,
+   "ele": 638.4
+  },
+  "3548086386": {
+   "lat": 37.2196169,
+   "lon": -80.4528178,
+   "ele": 636.6
+  },
+  "3548086387": {
+   "lat": 37.2193777,
+   "lon": -80.4530002,
+   "ele": 634.1
+  },
+  "3548086388": {
+   "lat": 37.2191214,
+   "lon": -80.4532282,
+   "ele": 633.4
+  },
+  "3548086389": {
+   "lat": 37.2189676,
+   "lon": -80.4533704,
+   "ele": 634.9
+  },
+  "3548086390": {
+   "lat": 37.2187341,
+   "lon": -80.4537118,
+   "ele": 636.1
+  },
+  "3548086391": {
+   "lat": 37.2185141,
+   "lon": -80.4541619,
+   "ele": 633.1
+  },
+  "3548086392": {
+   "lat": 37.2184555,
+   "lon": -80.4543651,
+   "ele": 631.9
+  },
+  "3548087193": {
+   "lat": 37.2184466,
+   "lon": -80.4544494,
+   "ele": 631.4
+  },
+  "3548087194": {
+   "lat": 37.2184619,
+   "lon": -80.4545302,
+   "ele": 631.1
+  },
+  "3548087195": {
+   "lat": 37.2185007,
+   "lon": -80.4545758,
+   "ele": 631.1
+  },
+  "3548087196": {
+   "lat": 37.2190821,
+   "lon": -80.4546351,
+   "ele": 632.9
+  },
+  "4176762883": {
+   "lat": 37.1625633,
+   "lon": -80.4287871,
+   "ele": 622
+  },
+  "4176762884": {
+   "lat": 37.162586,
+   "lon": -80.4286339,
+   "ele": 619.6
+  },
+  "4176762885": {
+   "lat": 37.1626274,
+   "lon": -80.4284516,
+   "ele": 620.3
+  },
+  "4176762886": {
+   "lat": 37.1625842,
+   "lon": -80.4289289,
+   "ele": 622.6
+  },
+  "4215635711": {
+   "lat": 37.2379594,
+   "lon": -80.4601775,
+   "ele": 607.1
+  },
+  "4215635712": {
+   "lat": 37.237867,
+   "lon": -80.4599118,
+   "ele": 607.4
+  },
+  "4215635713": {
+   "lat": 37.237867,
+   "lon": -80.459736,
+   "ele": 606.5
+  },
+  "4215635714": {
+   "lat": 37.2379163,
+   "lon": -80.4595373,
+   "ele": 606.2
+  },
+  "4215635715": {
+   "lat": 37.2379448,
+   "lon": -80.4594201,
+   "ele": 606.3
+  },
+  "4215635716": {
+   "lat": 37.2379396,
+   "lon": -80.4593419,
+   "ele": 606.1
+  },
+  "4215635717": {
+   "lat": 37.2378774,
+   "lon": -80.4592572,
+   "ele": 607.8
+  },
+  "4215635718": {
+   "lat": 37.2378307,
+   "lon": -80.4592084,
+   "ele": 608.5
+  },
+  "4215635719": {
+   "lat": 37.2378074,
+   "lon": -80.4591107,
+   "ele": 608.9
+  },
+  "4215635720": {
+   "lat": 37.2377633,
+   "lon": -80.4585603,
+   "ele": 607.9
+  },
+  "4215635721": {
+   "lat": 37.2377114,
+   "lon": -80.4581206,
+   "ele": 605.6
+  },
+  "4215635722": {
+   "lat": 37.2376622,
+   "lon": -80.457935,
+   "ele": 606.6
+  },
+  "4215635723": {
+   "lat": 37.2374988,
+   "lon": -80.4575051,
+   "ele": 609.6
+  },
+  "4215635724": {
+   "lat": 37.2374505,
+   "lon": -80.4573126,
+   "ele": 608.3
+  },
+  "4215635725": {
+   "lat": 37.237395,
+   "lon": -80.4570069,
+   "ele": 608.2
+  },
+  "4215635726": {
+   "lat": 37.2373437,
+   "lon": -80.456567,
+   "ele": 611.4
+  },
+  "4215635727": {
+   "lat": 37.2372583,
+   "lon": -80.4562022,
+   "ele": 614.4
+  },
+  "4215635728": {
+   "lat": 37.2371601,
+   "lon": -80.4559447,
+   "ele": 616.8
+  },
+  "4215635729": {
+   "lat": 37.2370875,
+   "lon": -80.4559018,
+   "ele": 618.5
+  },
+  "4215635730": {
+   "lat": 37.2369764,
+   "lon": -80.4558696,
+   "ele": 621.8
+  },
+  "4215635731": {
+   "lat": 37.2379758,
+   "lon": -80.4603006,
+   "ele": 607.8
+  },
+  "4215635732": {
+   "lat": 37.2379934,
+   "lon": -80.4610327,
+   "ele": 612.1
+  },
+  "4253804801": {
+   "lat": 37.18914,
+   "lon": -80.4171757,
+   "ele": 615.4
+  },
+  "4253804802": {
+   "lat": 37.1893194,
+   "lon": -80.4259049,
+   "ele": 606.4
+  },
+  "4253804817": {
+   "lat": 37.1889138,
+   "lon": -80.4211037,
+   "ele": 611.8
+  },
+  "4253804818": {
+   "lat": 37.1895353,
+   "lon": -80.4164524,
+   "ele": 616
+  },
+  "4253804821": {
+   "lat": 37.1898108,
+   "lon": -80.4250019,
+   "ele": 606.1
+  },
+  "4253804828": {
+   "lat": 37.1899347,
+   "lon": -80.4238227,
+   "ele": 608.6
+  },
+  "4253804829": {
+   "lat": 37.189518,
+   "lon": -80.4256,
+   "ele": 606.7
+  },
+  "4253804833": {
+   "lat": 37.1897292,
+   "lon": -80.4252409,
+   "ele": 607.7
+  },
+  "4253804835": {
+   "lat": 37.1892478,
+   "lon": -80.4169204,
+   "ele": 615.1
+  },
+  "4253804839": {
+   "lat": 37.1899105,
+   "lon": -80.4247022,
+   "ele": 607.6
+  },
+  "4253804847": {
+   "lat": 37.1898766,
+   "lon": -80.4248483,
+   "ele": 607.2
+  },
+  "4253804852": {
+   "lat": 37.1889218,
+   "lon": -80.4178039,
+   "ele": 615.6
+  },
+  "4253804856": {
+   "lat": 37.1894181,
+   "lon": -80.4257911,
+   "ele": 606.5
+  },
+  "4253804859": {
+   "lat": 37.1892852,
+   "lon": -80.4168124,
+   "ele": 615.2
+  },
+  "4253804860": {
+   "lat": 37.1897593,
+   "lon": -80.4251282,
+   "ele": 607.7
+  },
+  "4253812165": {
+   "lat": 37.1820816,
+   "lon": -80.4328228,
+   "ele": 600.2
+  },
+  "4596893349": {
+   "lat": 37.1976503,
+   "lon": -80.4147834,
+   "ele": 626.2
+  },
+  "4605714727": {
+   "lat": 37.2224109,
+   "lon": -80.4494451,
+   "ele": 627.4
+  },
+  "4605714733": {
+   "lat": 37.221646,
+   "lon": -80.448382,
+   "ele": 624.9
+  },
+  "4605714736": {
+   "lat": 37.2228799,
+   "lon": -80.450292,
+   "ele": 629.9
+  },
+  "5070255374": {
+   "lat": 37.2387437,
+   "lon": -80.4621981,
+   "ele": 609.3
+  },
+  "5070255375": {
+   "lat": 37.2392192,
+   "lon": -80.4624367,
+   "ele": 601.6
+  },
+  "5070255376": {
+   "lat": 37.2393375,
+   "lon": -80.4626721,
+   "ele": 599.4
+  },
+  "5070255377": {
+   "lat": 37.2405816,
+   "lon": -80.4637545,
+   "ele": 592.1
+  },
+  "5070255378": {
+   "lat": 37.2408256,
+   "lon": -80.4639757,
+   "ele": 591.3
+  },
+  "5070255379": {
+   "lat": 37.2409665,
+   "lon": -80.4641669,
+   "ele": 589.7
+  },
+  "5070255380": {
+   "lat": 37.2412043,
+   "lon": -80.4643881,
+   "ele": 586.2
+  },
+  "5070255381": {
+   "lat": 37.2413577,
+   "lon": -80.4644687,
+   "ele": 584.4
+  },
+  "5159477552": {
+   "lat": 37.2199767,
+   "lon": -80.4547129,
+   "ele": 632.9
+  },
+  "5159477553": {
+   "lat": 37.2208199,
+   "lon": -80.454793,
+   "ele": 631.1
+  },
+  "5159477554": {
+   "lat": 37.2210905,
+   "lon": -80.4548648,
+   "ele": 628.2
+  },
+  "5159477555": {
+   "lat": 37.2217056,
+   "lon": -80.4548866,
+   "ele": 633.9
+  },
+  "5159477556": {
+   "lat": 37.2231869,
+   "lon": -80.4549885,
+   "ele": 637.9
+  },
+  "5159477557": {
+   "lat": 37.2234823,
+   "lon": -80.45501,
+   "ele": 635.4
+  },
+  "5159477558": {
+   "lat": 37.2239295,
+   "lon": -80.4542987,
+   "ele": 629.5
+  },
+  "5159477559": {
+   "lat": 37.2256268,
+   "lon": -80.453536,
+   "ele": 630
+  },
+  "5159477560": {
+   "lat": 37.2257687,
+   "lon": -80.4535392,
+   "ele": 630
+  },
+  "5159477561": {
+   "lat": 37.2261672,
+   "lon": -80.453775,
+   "ele": 630.4
+  },
+  "5159477562": {
+   "lat": 37.2269206,
+   "lon": -80.4546118,
+   "ele": 629.5
+  },
+  "5159477563": {
+   "lat": 37.227063,
+   "lon": -80.4546886,
+   "ele": 628.2
+  },
+  "5159477564": {
+   "lat": 37.2273774,
+   "lon": -80.4547358,
+   "ele": 624.9
+  },
+  "5159477565": {
+   "lat": 37.227905,
+   "lon": -80.4541889,
+   "ele": 626.9
+  },
+  "5159477567": {
+   "lat": 37.2284574,
+   "lon": -80.4539225,
+   "ele": 627
+  },
+  "5159477568": {
+   "lat": 37.2286821,
+   "lon": -80.4539786,
+   "ele": 625.2
+  },
+  "5159477569": {
+   "lat": 37.2294303,
+   "lon": -80.4541671,
+   "ele": 615.8
+  },
+  "5159477570": {
+   "lat": 37.2297636,
+   "lon": -80.4544459,
+   "ele": 614.4
+  },
+  "5159477571": {
+   "lat": 37.230093,
+   "lon": -80.455788,
+   "ele": 614
+  },
+  "5159477572": {
+   "lat": 37.2302409,
+   "lon": -80.4565822,
+   "ele": 607.4
+  },
+  "5924727761": {
+   "lat": 37.2149761,
+   "lon": -80.4388003,
+   "ele": 609.4
+  },
+  "5924796715": {
+   "lat": 37.2150027,
+   "lon": -80.4387039,
+   "ele": 609.5
+  },
+  "5924796716": {
+   "lat": 37.2150277,
+   "lon": -80.4385212,
+   "ele": 609.4
+  },
+  "5924796717": {
+   "lat": 37.2150427,
+   "lon": -80.4383749,
+   "ele": 609.6
+  },
+  "5924796718": {
+   "lat": 37.2150858,
+   "lon": -80.4381562,
+   "ele": 610.1
+  },
+  "5924796719": {
+   "lat": 37.2151197,
+   "lon": -80.4379999,
+   "ele": 610.3
+  },
+  "5924796720": {
+   "lat": 37.2152155,
+   "lon": -80.4377427,
+   "ele": 610.5
+  },
+  "5924796721": {
+   "lat": 37.2153157,
+   "lon": -80.4376318,
+   "ele": 610.4
+  },
+  "5924796722": {
+   "lat": 37.2154967,
+   "lon": -80.4373294,
+   "ele": 610.2
+  },
+  "5924796723": {
+   "lat": 37.2156146,
+   "lon": -80.4369296,
+   "ele": 610.4
+  },
+  "5924796724": {
+   "lat": 37.2158004,
+   "lon": -80.4356901,
+   "ele": 609.9
+  },
+  "5924796725": {
+   "lat": 37.2156115,
+   "lon": -80.4352661,
+   "ele": 610.6
+  },
+  "5924796726": {
+   "lat": 37.2154233,
+   "lon": -80.4348829,
+   "ele": 613.6
+  },
+  "5924796727": {
+   "lat": 37.2152789,
+   "lon": -80.4347733,
+   "ele": 615.3
+  },
+  "5924796728": {
+   "lat": 37.2154699,
+   "lon": -80.4349555,
+   "ele": 612.6
+  },
+  "5924796729": {
+   "lat": 37.2152022,
+   "lon": -80.4346856,
+   "ele": 616.1
+  },
+  "5924796730": {
+   "lat": 37.2150072,
+   "lon": -80.4343668,
+   "ele": 618
+  },
+  "5924796731": {
+   "lat": 37.2146416,
+   "lon": -80.434112,
+   "ele": 620.7
+  },
+  "5924796732": {
+   "lat": 37.2145887,
+   "lon": -80.4340339,
+   "ele": 621.4
+  },
+  "5924796735": {
+   "lat": 37.210617,
+   "lon": -80.4298793,
+   "ele": 633
+  },
+  "5924796736": {
+   "lat": 37.2103435,
+   "lon": -80.4296341,
+   "ele": 630.5
+  },
+  "5924796737": {
+   "lat": 37.210097,
+   "lon": -80.4294216,
+   "ele": 629.9
+  },
+  "5924796738": {
+   "lat": 37.209757,
+   "lon": -80.4291276,
+   "ele": 631.9
+  },
+  "5924796739": {
+   "lat": 37.2095122,
+   "lon": -80.4289275,
+   "ele": 632.9
+  },
+  "5924796740": {
+   "lat": 37.2093333,
+   "lon": -80.4288382,
+   "ele": 632.7
+  },
+  "5924796741": {
+   "lat": 37.2092012,
+   "lon": -80.428834,
+   "ele": 632.1
+  },
+  "5924796743": {
+   "lat": 37.2090786,
+   "lon": -80.4287712,
+   "ele": 631.6
+  },
+  "5924796745": {
+   "lat": 37.2082583,
+   "lon": -80.4275867,
+   "ele": 632
+  },
+  "5924796746": {
+   "lat": 37.2081773,
+   "lon": -80.4274363,
+   "ele": 631
+  },
+  "5924796747": {
+   "lat": 37.2081709,
+   "lon": -80.426931,
+   "ele": 627.9
+  },
+  "5924796748": {
+   "lat": 37.2081675,
+   "lon": -80.4268188,
+   "ele": 627.3
+  },
+  "5924796749": {
+   "lat": 37.2081456,
+   "lon": -80.4266913,
+   "ele": 627
+  },
+  "5924796750": {
+   "lat": 37.208117,
+   "lon": -80.4266113,
+   "ele": 627.1
+  },
+  "5924796751": {
+   "lat": 37.2080903,
+   "lon": -80.4265722,
+   "ele": 627.2
+  },
+  "5924796752": {
+   "lat": 37.2080595,
+   "lon": -80.4265328,
+   "ele": 627.4
+  },
+  "5924796753": {
+   "lat": 37.2079726,
+   "lon": -80.4264174,
+   "ele": 628.4
+  },
+  "5924796754": {
+   "lat": 37.2079392,
+   "lon": -80.4263623,
+   "ele": 628.9
+  },
+  "5924796755": {
+   "lat": 37.2079119,
+   "lon": -80.4263078,
+   "ele": 629.5
+  },
+  "5924796756": {
+   "lat": 37.2078854,
+   "lon": -80.426219,
+   "ele": 630.3
+  },
+  "5924796757": {
+   "lat": 37.2078759,
+   "lon": -80.4261274,
+   "ele": 631.3
+  },
+  "5924796758": {
+   "lat": 37.2078714,
+   "lon": -80.4259564,
+   "ele": 632.6
+  },
+  "5924796759": {
+   "lat": 37.2077781,
+   "lon": -80.4255848,
+   "ele": 635.6
+  },
+  "5924813341": {
+   "lat": 37.2149902,
+   "lon": -80.4387475,
+   "ele": 609.6
+  },
+  "5927088132": {
+   "lat": 37.2033863,
+   "lon": -80.418933,
+   "ele": 639
+  },
+  "5927088133": {
+   "lat": 37.2035658,
+   "lon": -80.4191045,
+   "ele": 638.7
+  },
+  "5927088134": {
+   "lat": 37.2033593,
+   "lon": -80.4187768,
+   "ele": 638.9
+  },
+  "5927088135": {
+   "lat": 37.203347,
+   "lon": -80.4186259,
+   "ele": 638.6
+  },
+  "5927088136": {
+   "lat": 37.2031993,
+   "lon": -80.4183209,
+   "ele": 638.8
+  },
+  "5927088137": {
+   "lat": 37.2031458,
+   "lon": -80.4182497,
+   "ele": 639.1
+  },
+  "5927088138": {
+   "lat": 37.2030265,
+   "lon": -80.4181171,
+   "ele": 640.8
+  },
+  "5927088139": {
+   "lat": 37.2029772,
+   "lon": -80.4180016,
+   "ele": 641.6
+  },
+  "5927088140": {
+   "lat": 37.2031122,
+   "lon": -80.4182195,
+   "ele": 639.5
+  },
+  "5941528710": {
+   "lat": 37.1888449,
+   "lon": -80.4193165,
+   "ele": 614.1
+  },
+  "6190586281": {
+   "lat": 37.1760368,
+   "lon": -80.432311,
+   "ele": 613.1
+  },
+  "6190586282": {
+   "lat": 37.1748956,
+   "lon": -80.4319838,
+   "ele": 614.7
+  },
+  "6190586283": {
+   "lat": 37.174731,
+   "lon": -80.4318658,
+   "ele": 615.5
+  },
+  "6190586284": {
+   "lat": 37.1743934,
+   "lon": -80.4317451,
+   "ele": 616.3
+  },
+  "6190587685": {
+   "lat": 37.1741433,
+   "lon": -80.43167,
+   "ele": 615.7
+  },
+  "6190587686": {
+   "lat": 37.1731281,
+   "lon": -80.431281,
+   "ele": 614
+  },
+  "6190587687": {
+   "lat": 37.173609,
+   "lon": -80.4314339,
+   "ele": 612.8
+  },
+  "6190587688": {
+   "lat": 37.1727905,
+   "lon": -80.4311228,
+   "ele": 612
+  },
+  "6190587689": {
+   "lat": 37.171353,
+   "lon": -80.4306008,
+   "ele": 612
+  },
+  "6190587690": {
+   "lat": 37.1710952,
+   "lon": -80.4304646,
+   "ele": 612.3
+  },
+  "6190587691": {
+   "lat": 37.1710272,
+   "lon": -80.4303865,
+   "ele": 612.5
+  },
+  "6190587692": {
+   "lat": 37.1708216,
+   "lon": -80.4301145,
+   "ele": 614.3
+  },
+  "6190587693": {
+   "lat": 37.1707622,
+   "lon": -80.430071,
+   "ele": 614.7
+  },
+  "6190587694": {
+   "lat": 37.1709168,
+   "lon": -80.4302264,
+   "ele": 613.3
+  },
+  "6190587695": {
+   "lat": 37.17062,
+   "lon": -80.4300587,
+   "ele": 614.8
+  },
+  "6190587696": {
+   "lat": 37.1705046,
+   "lon": -80.4300993,
+   "ele": 614.2
+  },
+  "6190587697": {
+   "lat": 37.1703525,
+   "lon": -80.4302352,
+   "ele": 613.4
+  },
+  "6190587698": {
+   "lat": 37.1702794,
+   "lon": -80.4302811,
+   "ele": 613.1
+  },
+  "6190587699": {
+   "lat": 37.1701983,
+   "lon": -80.4303077,
+   "ele": 612.9
+  },
+  "6190587700": {
+   "lat": 37.1699966,
+   "lon": -80.4302985,
+   "ele": 612.5
+  },
+  "6190587701": {
+   "lat": 37.1698788,
+   "lon": -80.430273,
+   "ele": 612.4
+  },
+  "6190587702": {
+   "lat": 37.1691806,
+   "lon": -80.4300338,
+   "ele": 611
+  },
+  "6190587703": {
+   "lat": 37.1689371,
+   "lon": -80.4299745,
+   "ele": 610.3
+  },
+  "6190587704": {
+   "lat": 37.1688491,
+   "lon": -80.4299472,
+   "ele": 610.2
+  },
+  "6190587705": {
+   "lat": 37.168788,
+   "lon": -80.429911,
+   "ele": 610.3
+  },
+  "6190587706": {
+   "lat": 37.1693152,
+   "lon": -80.4300714,
+   "ele": 611.3
+  },
+  "6190587707": {
+   "lat": 37.1687042,
+   "lon": -80.4297919,
+   "ele": 610.6
+  },
+  "6190587708": {
+   "lat": 37.1686035,
+   "lon": -80.4295014,
+   "ele": 610.8
+  },
+  "6190587709": {
+   "lat": 37.1685589,
+   "lon": -80.429403,
+   "ele": 610.8
+  },
+  "6190587710": {
+   "lat": 37.1685054,
+   "lon": -80.4293313,
+   "ele": 610.8
+  },
+  "6190587711": {
+   "lat": 37.1684504,
+   "lon": -80.4292801,
+   "ele": 610.8
+  },
+  "6190587712": {
+   "lat": 37.168325,
+   "lon": -80.4292404,
+   "ele": 611.2
+  },
+  "6190587713": {
+   "lat": 37.1682008,
+   "lon": -80.4293037,
+   "ele": 612.1
+  },
+  "6190587722": {
+   "lat": 37.1679106,
+   "lon": -80.4296355,
+   "ele": 614.7
+  },
+  "6190587723": {
+   "lat": 37.1677996,
+   "lon": -80.4298339,
+   "ele": 614.8
+  },
+  "6190587724": {
+   "lat": 37.1677492,
+   "lon": -80.4298807,
+   "ele": 614.8
+  },
+  "6190587725": {
+   "lat": 37.1671276,
+   "lon": -80.4297964,
+   "ele": 614
+  },
+  "6190587726": {
+   "lat": 37.1669,
+   "lon": -80.4297535,
+   "ele": 613.9
+  },
+  "6190587727": {
+   "lat": 37.1666446,
+   "lon": -80.4297562,
+   "ele": 613.9
+  },
+  "6190587731": {
+   "lat": 37.1657458,
+   "lon": -80.429893,
+   "ele": 614
+  },
+  "6190587732": {
+   "lat": 37.1656389,
+   "lon": -80.4299037,
+   "ele": 614
+  },
+  "6190587733": {
+   "lat": 37.1644227,
+   "lon": -80.430125,
+   "ele": 614.7
+  },
+  "6190587734": {
+   "lat": 37.164194,
+   "lon": -80.4300942,
+   "ele": 614.6
+  },
+  "6190587735": {
+   "lat": 37.1640743,
+   "lon": -80.4300606,
+   "ele": 614.6
+  },
+  "6190587736": {
+   "lat": 37.1637911,
+   "lon": -80.4299185,
+   "ele": 614.6
+  },
+  "6190587737": {
+   "lat": 37.163339,
+   "lon": -80.4295658,
+   "ele": 616.3
+  },
+  "6190587741": {
+   "lat": 37.162568,
+   "lon": -80.4288569,
+   "ele": 622.8
+  },
+  "6190587742": {
+   "lat": 37.1626354,
+   "lon": -80.4285319,
+   "ele": 619.3
+  },
+  "6190587743": {
+   "lat": 37.1626397,
+   "lon": -80.4284869,
+   "ele": 619.5
+  },
+  "6190587751": {
+   "lat": 37.1615502,
+   "lon": -80.4275129,
+   "ele": 621.1
+  },
+  "6190587752": {
+   "lat": 37.1594957,
+   "lon": -80.4260306,
+   "ele": 624.2
+  },
+  "6190587753": {
+   "lat": 37.1593985,
+   "lon": -80.4260454,
+   "ele": 625.3
+  },
+  "6190587754": {
+   "lat": 37.1591986,
+   "lon": -80.4263458,
+   "ele": 629
+  },
+  "6190587755": {
+   "lat": 37.1594444,
+   "lon": -80.4260239,
+   "ele": 624.7
+  },
+  "6190587758": {
+   "lat": 37.1538009,
+   "lon": -80.4253588,
+   "ele": 641.1
+  },
+  "6190587759": {
+   "lat": 37.1531602,
+   "lon": -80.4253716,
+   "ele": 640.7
+  },
+  "6190632378": {
+   "lat": 37.1974736,
+   "lon": -80.4146393,
+   "ele": 625.2
+  },
+  "6190632379": {
+   "lat": 37.197105,
+   "lon": -80.4144475,
+   "ele": 624.6
+  },
+  "6190632380": {
+   "lat": 37.1958775,
+   "lon": -80.4141431,
+   "ele": 623.6
+  },
+  "6190632381": {
+   "lat": 37.1968614,
+   "lon": -80.4143724,
+   "ele": 624.5
+  },
+  "6190632382": {
+   "lat": 37.1967258,
+   "lon": -80.4142906,
+   "ele": 624.5
+  },
+  "6190632383": {
+   "lat": 37.1965142,
+   "lon": -80.414194,
+   "ele": 624.4
+  },
+  "6190633885": {
+   "lat": 37.1957066,
+   "lon": -80.4141833,
+   "ele": 623.3
+  },
+  "6190633886": {
+   "lat": 37.1923222,
+   "lon": -80.415743,
+   "ele": 618.9
+  },
+  "6190633887": {
+   "lat": 37.1912239,
+   "lon": -80.4158597,
+   "ele": 618
+  },
+  "6190633888": {
+   "lat": 37.1903287,
+   "lon": -80.415924,
+   "ele": 617.4
+  },
+  "6190633889": {
+   "lat": 37.1900541,
+   "lon": -80.4160059,
+   "ele": 617.1
+  },
+  "6190633890": {
+   "lat": 37.1898447,
+   "lon": -80.4161185,
+   "ele": 617
+  },
+  "6190633891": {
+   "lat": 37.189724,
+   "lon": -80.4162231,
+   "ele": 616.5
+  },
+  "6190633893": {
+   "lat": 37.188866,
+   "lon": -80.4209264,
+   "ele": 612
+  },
+  "6190633894": {
+   "lat": 37.1888383,
+   "lon": -80.4207681,
+   "ele": 612.3
+  },
+  "6190633895": {
+   "lat": 37.1898383,
+   "lon": -80.4233779,
+   "ele": 609.2
+  },
+  "6190633896": {
+   "lat": 37.189617,
+   "lon": -80.4254535,
+   "ele": 607.2
+  },
+  "6190633897": {
+   "lat": 37.1893831,
+   "lon": -80.4258429,
+   "ele": 606.4
+  },
+  "6190633898": {
+   "lat": 37.1892079,
+   "lon": -80.4260038,
+   "ele": 606.5
+  },
+  "6190633918": {
+   "lat": 37.1879066,
+   "lon": -80.4278599,
+   "ele": 606
+  },
+  "6190633920": {
+   "lat": 37.1876224,
+   "lon": -80.4288644,
+   "ele": 605.9
+  },
+  "6190633921": {
+   "lat": 37.1875925,
+   "lon": -80.4291111,
+   "ele": 605.8
+  },
+  "6190633922": {
+   "lat": 37.1874515,
+   "lon": -80.42961,
+   "ele": 605.9
+  },
+  "6190633923": {
+   "lat": 37.1872302,
+   "lon": -80.4300959,
+   "ele": 606
+  },
+  "6190633924": {
+   "lat": 37.1869333,
+   "lon": -80.4310611,
+   "ele": 605.5
+  },
+  "6190633925": {
+   "lat": 37.1867154,
+   "lon": -80.431568,
+   "ele": 604.5
+  },
+  "6190633926": {
+   "lat": 37.18635,
+   "lon": -80.4320481,
+   "ele": 603.9
+  },
+  "6190633927": {
+   "lat": 37.186147,
+   "lon": -80.43226,
+   "ele": 603.7
+  },
+  "6190633928": {
+   "lat": 37.185461,
+   "lon": -80.4327428,
+   "ele": 602.6
+  },
+  "6190633929": {
+   "lat": 37.1852965,
+   "lon": -80.4328287,
+   "ele": 602.5
+  },
+  "6190633930": {
+   "lat": 37.1850529,
+   "lon": -80.4328877,
+   "ele": 602.2
+  },
+  "6190633931": {
+   "lat": 37.1837836,
+   "lon": -80.4329118,
+   "ele": 602.1
+  },
+  "6190633932": {
+   "lat": 37.183431,
+   "lon": -80.4328743,
+   "ele": 602.3
+  },
+  "6190633933": {
+   "lat": 37.1830485,
+   "lon": -80.4328233,
+   "ele": 602.4
+  },
+  "6190633934": {
+   "lat": 37.1828348,
+   "lon": -80.4328126,
+   "ele": 602.6
+  },
+  "6190633935": {
+   "lat": 37.1826104,
+   "lon": -80.4328367,
+   "ele": 601.6
+  },
+  "6190633936": {
+   "lat": 37.1823945,
+   "lon": -80.4328367,
+   "ele": 600.8
+  },
+  "6190633937": {
+   "lat": 37.1798057,
+   "lon": -80.4325831,
+   "ele": 601
+  },
+  "6190633938": {
+   "lat": 37.1792296,
+   "lon": -80.4324719,
+   "ele": 603
+  },
+  "6190678542": {
+   "lat": 37.2037269,
+   "lon": -80.4192191,
+   "ele": 638.8
+  },
+  "6190678543": {
+   "lat": 37.2022058,
+   "lon": -80.4168025,
+   "ele": 637.9
+  },
+  "6196190858": {
+   "lat": 37.1532465,
+   "lon": -80.4253882,
+   "ele": 640.9
+  },
+  "6196190859": {
+   "lat": 37.1529212,
+   "lon": -80.4252554,
+   "ele": 638.5
+  },
+  "6555484863": {
+   "lat": 37.2305496,
+   "lon": -80.4569481,
+   "ele": 603.2
+  },
+  "6555484864": {
+   "lat": 37.2306763,
+   "lon": -80.457135,
+   "ele": 602.9
+  },
+  "6555484865": {
+   "lat": 37.2308335,
+   "lon": -80.4572811,
+   "ele": 600.6
+  },
+  "6555484866": {
+   "lat": 37.2309816,
+   "lon": -80.4573004,
+   "ele": 599.3
+  },
+  "6555484867": {
+   "lat": 37.2311027,
+   "lon": -80.4572738,
+   "ele": 598
+  },
+  "6555484868": {
+   "lat": 37.23127,
+   "lon": -80.4571072,
+   "ele": 594.9
+  },
+  "6555484869": {
+   "lat": 37.2313239,
+   "lon": -80.4570154,
+   "ele": 594.1
+  },
+  "6555484870": {
+   "lat": 37.2314085,
+   "lon": -80.4569382,
+   "ele": 591.9
+  },
+  "6555484871": {
+   "lat": 37.2314931,
+   "lon": -80.4569068,
+   "ele": 591.6
+  },
+  "6555484872": {
+   "lat": 37.2315296,
+   "lon": -80.4569068,
+   "ele": 591.5
+  },
+  "6555484873": {
+   "lat": 37.2316392,
+   "lon": -80.4569285,
+   "ele": 591.1
+  },
+  "6555484874": {
+   "lat": 37.2316681,
+   "lon": -80.456972,
+   "ele": 590.5
+  },
+  "6555484875": {
+   "lat": 37.2319007,
+   "lon": -80.4575347,
+   "ele": 588.9
+  },
+  "6555484876": {
+   "lat": 37.2319623,
+   "lon": -80.4575999,
+   "ele": 588.8
+  },
+  "6555484877": {
+   "lat": 37.2321084,
+   "lon": -80.4576482,
+   "ele": 588.6
+  },
+  "6555484878": {
+   "lat": 37.2322315,
+   "lon": -80.4576168,
+   "ele": 588
+  },
+  "6555484879": {
+   "lat": 37.2323218,
+   "lon": -80.4575202,
+   "ele": 588.9
+  },
+  "6555484880": {
+   "lat": 37.2325737,
+   "lon": -80.4571676,
+   "ele": 590.2
+  },
+  "6555484881": {
+   "lat": 37.2327006,
+   "lon": -80.4569985,
+   "ele": 591.1
+  },
+  "6555484882": {
+   "lat": 37.2327929,
+   "lon": -80.4568391,
+   "ele": 591.8
+  },
+  "6555484883": {
+   "lat": 37.2328602,
+   "lon": -80.4567184,
+   "ele": 592.7
+  },
+  "6555484884": {
+   "lat": 37.2329391,
+   "lon": -80.4566314,
+   "ele": 593.6
+  },
+  "6555502385": {
+   "lat": 37.2330256,
+   "lon": -80.4565855,
+   "ele": 594.6
+  },
+  "6555502386": {
+   "lat": 37.2331083,
+   "lon": -80.4565831,
+   "ele": 595.9
+  },
+  "6555502387": {
+   "lat": 37.2334659,
+   "lon": -80.4566532,
+   "ele": 600.4
+  },
+  "6555502388": {
+   "lat": 37.2337717,
+   "lon": -80.4566942,
+   "ele": 602.7
+  },
+  "6555502389": {
+   "lat": 37.2339197,
+   "lon": -80.456716,
+   "ele": 604.3
+  },
+  "6555502390": {
+   "lat": 37.2339832,
+   "lon": -80.4567425,
+   "ele": 604.8
+  },
+  "6555502391": {
+   "lat": 37.2340389,
+   "lon": -80.4567957,
+   "ele": 605.4
+  },
+  "6555502392": {
+   "lat": 37.2341101,
+   "lon": -80.4568464,
+   "ele": 606.1
+  },
+  "6555502393": {
+   "lat": 37.234337,
+   "lon": -80.456856,
+   "ele": 607.9
+  },
+  "6555502394": {
+   "lat": 37.2345946,
+   "lon": -80.4568174,
+   "ele": 611.3
+  },
+  "6555502395": {
+   "lat": 37.2350002,
+   "lon": -80.4567344,
+   "ele": 618.1
+  },
+  "6564858106": {
+   "lat": 37.236671,
+   "lon": -80.4562228,
+   "ele": 625.4
+  },
+  "6564858107": {
+   "lat": 37.2367263,
+   "lon": -80.4561878,
+   "ele": 625.3
+  },
+  "6564858108": {
+   "lat": 37.2368112,
+   "lon": -80.4559631,
+   "ele": 624.6
+  },
+  "6564858109": {
+   "lat": 37.2368765,
+   "lon": -80.4558922,
+   "ele": 623.7
+  },
+  "6564858110": {
+   "lat": 37.2367662,
+   "lon": -80.4560819,
+   "ele": 625.2
+  },
+  "6564858111": {
+   "lat": 37.2351816,
+   "lon": -80.4563377,
+   "ele": 619.7
+  },
+  "6564858112": {
+   "lat": 37.235136,
+   "lon": -80.4563767,
+   "ele": 619.5
+  },
+  "6564858113": {
+   "lat": 37.2350977,
+   "lon": -80.4564637,
+   "ele": 619
+  },
+  "6564858114": {
+   "lat": 37.2350758,
+   "lon": -80.4565898,
+   "ele": 618.8
+  },
+  "6564858115": {
+   "lat": 37.2350539,
+   "lon": -80.4566746,
+   "ele": 618.3
+  },
+  "6564858116": {
+   "lat": 37.2366326,
+   "lon": -80.4562258,
+   "ele": 625.5
+  },
+  "6564858117": {
+   "lat": 37.241894,
+   "lon": -80.4645021,
+   "ele": 580.8
+  },
+  "6564858119": {
+   "lat": 37.2224764,
+   "lon": -80.4511316,
+   "ele": 631.3
+  },
+  "6651316108": {
+   "lat": 37.2229875,
+   "lon": -80.4506081,
+   "ele": 630.6
+  },
+  "6651316109": {
+   "lat": 37.2228558,
+   "lon": -80.4504698,
+   "ele": 630
+  },
+  "6651316110": {
+   "lat": 37.2229389,
+   "lon": -80.4505547,
+   "ele": 630.4
+  },
+  "6651316111": {
+   "lat": 37.2228933,
+   "lon": -80.4507191,
+   "ele": 630.6
+  },
+  "6651316112": {
+   "lat": 37.2228029,
+   "lon": -80.4508127,
+   "ele": 630.6
+  },
+  "6651316113": {
+   "lat": 37.2226608,
+   "lon": -80.4509441,
+   "ele": 630.9
+  },
+  "6651316114": {
+   "lat": 37.222576,
+   "lon": -80.451019,
+   "ele": 631.2
+  },
+  "6651316115": {
+   "lat": 37.2224822,
+   "lon": -80.4510992,
+   "ele": 631.5
+  },
+  "7443885743": {
+   "lat": 37.1839767,
+   "lon": -80.4329245,
+   "ele": 602
+  },
+  "7979580406": {
+   "lat": 37.1885823,
+   "lon": -80.4268799,
+   "ele": 606.2
+  },
+  "7979599954": {
+   "lat": 37.1877352,
+   "lon": -80.4281983,
+   "ele": 606.3
+  },
+  "8244980027": {
+   "lat": 37.1918992,
+   "lon": -80.4158196,
+   "ele": 618.8
+  },
+  "8396167910": {
+   "lat": 37.1846006,
+   "lon": -80.4329403,
+   "ele": 601.9
+  },
+  "10684237158": {
+   "lat": 37.2187922,
+   "lon": -80.4545967,
+   "ele": 632.8
+  },
+  "10684237159": {
+   "lat": 37.2204643,
+   "lon": -80.4547522,
+   "ele": 630.8
+  },
+  "10684237160": {
+   "lat": 37.2206591,
+   "lon": -80.4547686,
+   "ele": 631.1
+  },
+  "10684237161": {
+   "lat": 37.2215215,
+   "lon": -80.4549079,
+   "ele": 631.4
+  },
+  "10684237162": {
+   "lat": 37.2218477,
+   "lon": -80.4548793,
+   "ele": 635.8
+  },
+  "10684237163": {
+   "lat": 37.2235466,
+   "lon": -80.4549711,
+   "ele": 634.5
+  },
+  "10684237164": {
+   "lat": 37.2236156,
+   "lon": -80.4548985,
+   "ele": 633.4
+  },
+  "10684237165": {
+   "lat": 37.2238348,
+   "lon": -80.4544842,
+   "ele": 629.5
+  },
+  "10684237166": {
+   "lat": 37.2240329,
+   "lon": -80.454171,
+   "ele": 630.2
+  },
+  "10684237167": {
+   "lat": 37.2241853,
+   "lon": -80.4540636,
+   "ele": 631.8
+  },
+  "10684237168": {
+   "lat": 37.2246508,
+   "lon": -80.4538671,
+   "ele": 634
+  },
+  "10684237169": {
+   "lat": 37.225132,
+   "lon": -80.4536826,
+   "ele": 628.1
+  },
+  "10684237170": {
+   "lat": 37.225432,
+   "lon": -80.4535777,
+   "ele": 629.3
+  },
+  "10684237171": {
+   "lat": 37.2259236,
+   "lon": -80.4535875,
+   "ele": 629.4
+  },
+  "10684237172": {
+   "lat": 37.2260505,
+   "lon": -80.4536651,
+   "ele": 629.9
+  },
+  "10684237173": {
+   "lat": 37.2271878,
+   "lon": -80.4547181,
+   "ele": 626.6
+  },
+  "10684237174": {
+   "lat": 37.2275044,
+   "lon": -80.4546913,
+   "ele": 624.6
+  },
+  "10684237175": {
+   "lat": 37.227642,
+   "lon": -80.4545578,
+   "ele": 624.5
+  },
+  "10684237176": {
+   "lat": 37.2280982,
+   "lon": -80.4540013,
+   "ele": 628
+  },
+  "10684237177": {
+   "lat": 37.2282186,
+   "lon": -80.4539419,
+   "ele": 627.9
+  },
+  "10684237178": {
+   "lat": 37.2283096,
+   "lon": -80.453919,
+   "ele": 627.7
+  },
+  "10684237179": {
+   "lat": 37.2289771,
+   "lon": -80.4540616,
+   "ele": 621.4
+  },
+  "10684237180": {
+   "lat": 37.2291729,
+   "lon": -80.4541159,
+   "ele": 618.7
+  },
+  "10684237181": {
+   "lat": 37.2295557,
+   "lon": -80.4542376,
+   "ele": 615.1
+  },
+  "10684237182": {
+   "lat": 37.2296745,
+   "lon": -80.4543398,
+   "ele": 614.6
+  },
+  "10684237183": {
+   "lat": 37.2298373,
+   "lon": -80.4546012,
+   "ele": 614
+  },
+  "10684237184": {
+   "lat": 37.229872,
+   "lon": -80.4547531,
+   "ele": 614
+  },
+  "10684237185": {
+   "lat": 37.2302742,
+   "lon": -80.4566804,
+   "ele": 606
+  },
+  "10684237186": {
+   "lat": 37.2304643,
+   "lon": -80.4568495,
+   "ele": 604.8
+  },
+  "10749883826": {
+   "lat": 37.2081642,
+   "lon": -80.4273657,
+   "ele": 630.4
+  },
+  "10749883827": {
+   "lat": 37.2082145,
+   "lon": -80.4275156,
+   "ele": 631.5
+  },
+  "10749883828": {
+   "lat": 37.2078318,
+   "lon": -80.4257923,
+   "ele": 634.2
+  },
+  "10749883829": {
+   "lat": 37.2077377,
+   "lon": -80.4254577,
+   "ele": 636.1
+  },
+  "10749883830": {
+   "lat": 37.207525,
+   "lon": -80.4250923,
+   "ele": 637
+  },
+  "10805366901": {
+   "lat": 37.2201163,
+   "lon": -80.4476509,
+   "ele": 620.1
+  },
+  "10928017548": {
+   "lat": 37.1781604,
+   "lon": -80.432596,
+   "ele": 609
+  },
+  "12077717401": {
+   "lat": 37.2200341,
+   "lon": -80.4471572,
+   "ele": 620.2
+  },
+  "12077729996": {
+   "lat": 37.22287,
+   "lon": -80.4501625,
+   "ele": 629.9
+  },
+  "12077729997": {
+   "lat": 37.2228399,
+   "lon": -80.4500951,
+   "ele": 629.8
+  },
+  "12077729998": {
+   "lat": 37.2226674,
+   "lon": -80.4498748,
+   "ele": 629
+  },
+  "12077729999": {
+   "lat": 37.2225525,
+   "lon": -80.4495821,
+   "ele": 628.4
+  },
+  "12077730000": {
+   "lat": 37.2224594,
+   "lon": -80.4495211,
+   "ele": 627.7
+  },
+  "12077730001": {
+   "lat": 37.2224404,
+   "lon": -80.4494992,
+   "ele": 627.5
+  },
+  "12077730002": {
+   "lat": 37.2223237,
+   "lon": -80.4492552,
+   "ele": 627.1
+  },
+  "12077730003": {
+   "lat": 37.2221757,
+   "lon": -80.44895,
+   "ele": 626.5
+  },
+  "12077730004": {
+   "lat": 37.2222322,
+   "lon": -80.449053,
+   "ele": 626.7
+  },
+  "12077730005": {
+   "lat": 37.2222667,
+   "lon": -80.4491243,
+   "ele": 626.8
+  },
+  "12077730009": {
+   "lat": 37.2223811,
+   "lon": -80.4493902,
+   "ele": 627.3
+  },
+  "12094467252": {
+   "lat": 37.1877917,
+   "lon": -80.4280786,
+   "ele": 606.1
+  },
+  "12094467253": {
+   "lat": 37.1878363,
+   "lon": -80.4279937,
+   "ele": 606.1
+  },
+  "12125588242": {
+   "lat": 37.2143781,
+   "lon": -80.4427029,
+   "ele": 611
+  },
+  "12149308646": {
+   "lat": 37.2226994,
+   "lon": -80.4499301,
+   "ele": 629.1
+  },
+  "12149308647": {
+   "lat": 37.2226476,
+   "lon": -80.4498211,
+   "ele": 629
+  },
+  "12149308648": {
+   "lat": 37.2226318,
+   "lon": -80.4497554,
+   "ele": 629
+  },
+  "12149308649": {
+   "lat": 37.2225806,
+   "lon": -80.4496431,
+   "ele": 628.7
+  },
+  "12149308650": {
+   "lat": 37.2225325,
+   "lon": -80.4495593,
+   "ele": 628.2
+  },
+  "12149308651": {
+   "lat": 37.2225007,
+   "lon": -80.4495449,
+   "ele": 628
+  },
+  "12149308652": {
+   "lat": 37.2215196,
+   "lon": -80.4482943,
+   "ele": 624.4
+  },
+  "12149308653": {
+   "lat": 37.2228439,
+   "lon": -80.4501479,
+   "ele": 629.8
+  },
+  "12149308654": {
+   "lat": 37.2228983,
+   "lon": -80.4501698,
+   "ele": 630.1
+  },
+  "12164391253": {
+   "lat": 37.1875318,
+   "lon": -80.4293429,
+   "ele": 606
+  },
+  "12550847426": {
+   "lat": 37.1626468,
+   "lon": -80.4290319,
+   "ele": 621.7
+  },
+  "12597558961": {
+   "lat": 37.1625662,
+   "lon": -80.4287105,
+   "ele": 619.9
+  },
+  "12597558962": {
+   "lat": 37.1623377,
+   "lon": -80.428231,
+   "ele": 620.9
+  },
+  "12790894868": {
+   "lat": 37.2150511,
+   "lon": -80.439329,
+   "ele": 607.9
+  },
+  "12790894869": {
+   "lat": 37.2150634,
+   "lon": -80.4390848,
+   "ele": 608.3
+  },
+  "12790894870": {
+   "lat": 37.2150733,
+   "lon": -80.4389765,
+   "ele": 608.5
+  },
+  "12790894871": {
+   "lat": 37.2150852,
+   "lon": -80.4389222,
+   "ele": 608.6
+  },
+  "12790894872": {
+   "lat": 37.2150432,
+   "lon": -80.4394528,
+   "ele": 607.9
+  },
+  "12790894873": {
+   "lat": 37.2150204,
+   "lon": -80.4396147,
+   "ele": 608
+  },
+  "12790894874": {
+   "lat": 37.2148946,
+   "lon": -80.4400716,
+   "ele": 607.7
+  },
+  "12790894875": {
+   "lat": 37.2149369,
+   "lon": -80.4399377,
+   "ele": 607.7
+  },
+  "12790894876": {
+   "lat": 37.2149615,
+   "lon": -80.4398375,
+   "ele": 607.7
+  },
+  "12790894877": {
+   "lat": 37.2148393,
+   "lon": -80.4401965,
+   "ele": 607.5
+  },
+  "12790894878": {
+   "lat": 37.2148692,
+   "lon": -80.4401362,
+   "ele": 607.6
+  },
+  "12790894879": {
+   "lat": 37.2145275,
+   "lon": -80.4406613,
+   "ele": 607.2
+  },
+  "12790894880": {
+   "lat": 37.2140097,
+   "lon": -80.4413891,
+   "ele": 607.2
+  },
+  "12790894881": {
+   "lat": 37.2141433,
+   "lon": -80.4412057,
+   "ele": 607.3
+  },
+  "12790894882": {
+   "lat": 37.2138801,
+   "lon": -80.4415782,
+   "ele": 607.3
+  },
+  "12790894883": {
+   "lat": 37.2136558,
+   "lon": -80.4419628,
+   "ele": 607.4
+  },
+  "12790894884": {
+   "lat": 37.2136323,
+   "lon": -80.4420266,
+   "ele": 607.4
+  },
+  "12804123080": {
+   "lat": 37.222732,
+   "lon": -80.4508795,
+   "ele": 630.7
+  },
+  "12804123081": {
+   "lat": 37.2224822,
+   "lon": -80.4511101,
+   "ele": 631.5
+  },
+  "13019998599": {
+   "lat": 37.2091413,
+   "lon": -80.4288141,
+   "ele": 631.9
+  },
+  "13019998600": {
+   "lat": 37.2094286,
+   "lon": -80.4288637,
+   "ele": 632.9
+  },
+  "13025402974": {
+   "lat": 37.1991068,
+   "lon": -80.4155855,
+   "ele": 627.7
+  },
+  "13025402975": {
+   "lat": 37.1990266,
+   "lon": -80.4155421,
+   "ele": 627.4
+  },
+  "13025402976": {
+   "lat": 37.1998862,
+   "lon": -80.4159747,
+   "ele": 628.9
+  },
+  "13025402977": {
+   "lat": 37.1998032,
+   "lon": -80.4159464,
+   "ele": 628.7
+  },
+  "13025402985": {
+   "lat": 37.1557481,
+   "lon": -80.4259688,
+   "ele": 636.3
+  },
+  "13025402986": {
+   "lat": 37.155704,
+   "lon": -80.426001,
+   "ele": 636.3
+  },
+  "13072102488": {
+   "lat": 37.2229824,
+   "lon": -80.4506025,
+   "ele": 630.5
+  },
+  "13072102489": {
+   "lat": 37.2228057,
+   "lon": -80.4504203,
+   "ele": 629.8
+  },
+  "13072102490": {
+   "lat": 37.2228072,
+   "lon": -80.4504034,
+   "ele": 629.8
+  },
+  "13072102491": {
+   "lat": 37.2229221,
+   "lon": -80.4502273,
+   "ele": 630
+  },
+  "13075401249": {
+   "lat": 37.2224894,
+   "lon": -80.4510931,
+   "ele": 631.4
+  },
+  "13130192787": {
+   "lat": 37.2216655,
+   "lon": -80.4483955,
+   "ele": 624.9
+  },
+  "13137484644": {
+   "lat": 37.2139994,
+   "lon": -80.4424169,
+   "ele": 607.9
+  },
+  "13137484645": {
+   "lat": 37.214055,
+   "lon": -80.4424752,
+   "ele": 608.6
+  },
+  "13608602748": {
+   "lat": 37.1696892,
+   "lon": -80.4302198,
+   "ele": 612.2
+  },
+  "13685230301": {
+   "lat": 37.1891854,
+   "lon": -80.4170888,
+   "ele": 615.2
+  },
+  "13685230302": {
+   "lat": 37.1892213,
+   "lon": -80.4170041,
+   "ele": 615.1
+  }
+ },
+ "road_crossings": {
+  "fetched_at": "2026-11-30",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "nodes": {
+   "216487360": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 20363986,
+      "tags": {
+       "highway": "tertiary",
+       "name": "Merrimac Road"
+      },
+      "arms": [
+       {
+        "node": 216469237,
+        "lat": 37.1896129,
+        "lon": -80.425259
+       },
+       {
+        "node": 4253804803,
+        "lat": 37.1896501,
+        "lon": -80.4254474
+       }
+      ]
+     }
+    ]
+   },
+   "216513548": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 134361175,
+      "tags": {
+       "highway": "tertiary",
+       "name": "Cambria Street Northwest"
+      },
+      "arms": [
+       {
+        "node": 4597238871,
+        "lat": 37.152792,
+        "lon": -80.4249098
+       },
+       {
+        "node": 2199632206,
+        "lat": 37.1527206,
+        "lon": -80.4253463
+       }
+      ]
+     }
+    ]
+   },
+   "274446785": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "crossing:signals": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 426060515,
+      "tags": {
+       "highway": "tertiary",
+       "name": "Hightop Road"
+      },
+      "arms": [
+       {
+        "node": 4253804837,
+        "lat": 37.1891292,
+        "lon": -80.4174095
+       },
+       {
+        "node": 4253804845,
+        "lat": 37.1891021,
+        "lon": -80.4171127
+       }
+      ]
+     }
+    ]
+   },
+   "691805799": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 54989993,
+      "tags": {
+       "highway": "service",
+       "service": "parking_aisle"
+      },
+      "arms": [
+       {
+        "node": 691805800,
+        "lat": 37.2376685,
+        "lon": -80.4604479
+       }
+      ]
+     }
+    ]
+   },
+   "725830301": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1417409096,
+      "tags": {
+       "highway": "residential",
+       "name": "Mabry Lane"
+      },
+      "arms": [
+       {
+        "node": 13025402981,
+        "lat": 37.1970006,
+        "lon": -80.4143644
+       },
+       {
+        "node": 734845091,
+        "lat": 37.1970207,
+        "lon": -80.4144507
+       }
+      ]
+     }
+    ]
+   },
+   "1468439445": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 133398585,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {
+        "node": 726773132,
+        "lat": 37.2214395,
+        "lon": -80.448343
+       },
+       {
+        "node": 12149308633,
+        "lat": 37.2214989,
+        "lon": -80.4481937
+       }
+      ]
+     }
+    ]
+   },
+   "1468439447": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "crossing:signals": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 133398568,
+      "tags": {
+       "highway": "residential",
+       "name": "Huntington Lane"
+      },
+      "arms": [
+       {
+        "node": 13431679626,
+        "lat": 37.2217224,
+        "lon": -80.4483962
+       },
+       {
+        "node": 734275579,
+        "lat": 37.2216654,
+        "lon": -80.4485149
+       }
+      ]
+     }
+    ]
+   },
+   "4215635711": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 54989989,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {
+        "node": 691804900,
+        "lat": 37.2379333,
+        "lon": -80.4602065
+       },
+       {
+        "node": 691804906,
+        "lat": 37.2380059,
+        "lon": -80.460126
+       }
+      ]
+     }
+    ]
+   },
+   "4253804835": {
+    "tags": {
+     "crossing": "unmarked",
+     "crossing:markings": "no",
+     "crossing:signals": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 20364250,
+      "tags": {
+       "highway": "residential",
+       "name": "Huckleberry Lane"
+      },
+      "arms": [
+       {
+        "node": 216490633,
+        "lat": 37.1893506,
+        "lon": -80.4167904
+       },
+       {
+        "node": 4253804836,
+        "lat": 37.1892059,
+        "lon": -80.4169394
+       }
+      ]
+     }
+    ]
+   },
+   "4596893349": {
+    "tags": {
+     "crossing": "unmarked",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 367347955,
+      "tags": {
+       "highway": "residential"
+      },
+      "arms": [
+       {
+        "node": 495013196,
+        "lat": 37.1975797,
+        "lon": -80.4148112
+       },
+       {
+        "node": 3712826560,
+        "lat": 37.1977069,
+        "lon": -80.414793
+       }
+      ]
+     }
+    ]
+   },
+   "4605714727": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "crossing:signals": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 78074934,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {
+        "node": 917400410,
+        "lat": 37.2225711,
+        "lon": -80.4493341
+       },
+       {
+        "node": 734271732,
+        "lat": 37.2223333,
+        "lon": -80.4494999
+       }
+      ]
+     }
+    ]
+   },
+   "4605714736": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "crossing:markings": "zebra",
+     "crossing:signals": "yes",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1153582474,
+      "tags": {
+       "highway": "tertiary",
+       "name": "Heather Drive"
+      },
+      "arms": [
+       {
+        "node": 726765774,
+        "lat": 37.2228064,
+        "lon": -80.4502234,
+        "signal_m": 10
+       },
+       {
+        "node": 726774707,
+        "lat": 37.2229395,
+        "lon": -80.4503468
+       }
+      ]
+     }
+    ]
+   },
+   "5924813341": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "crossing:signals": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1416723623,
+      "tags": {
+       "highway": "unclassified",
+       "name": "Plantation Road"
+      },
+      "arms": [
+       {
+        "node": 216460371,
+        "lat": 37.2155512,
+        "lon": -80.4390162
+       }
+      ]
+     },
+     {
+      "id": 1416723624,
+      "tags": {
+       "highway": "unclassified",
+       "name": "Plantation Road"
+      },
+      "arms": [
+       {
+        "node": 280377885,
+        "lat": 37.2141854,
+        "lon": -80.4383766
+       }
+      ]
+     }
+    ]
+   },
+   "6555502395": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 59252879,
+      "tags": {
+       "highway": "residential",
+       "name": "Linwood Lane"
+      },
+      "arms": [
+       {
+        "node": 734835020,
+        "lat": 37.2350106,
+        "lon": -80.4566573
+       },
+       {
+        "node": 734835935,
+        "lat": 37.2349801,
+        "lon": -80.4568832
+       }
+      ]
+     }
+    ]
+   },
+   "6564858116": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 148395209,
+      "tags": {
+       "highway": "tertiary",
+       "name": "Glade Road"
+      },
+      "arms": [
+       {
+        "node": 726776281,
+        "lat": 37.2366719,
+        "lon": -80.4564503
+       },
+       {
+        "node": 734275977,
+        "lat": 37.2366198,
+        "lon": -80.4561527
+       }
+      ]
+     }
+    ]
+   },
+   "6651316109": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "crossing:markings": "zebra",
+     "crossing:signals": "yes",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 501237254,
+      "tags": {
+       "highway": "primary",
+       "name": "Prices Fork Road"
+      },
+      "arms": [
+       {
+        "node": 13072009044,
+        "lat": 37.2227946,
+        "lon": -80.4505439,
+        "signal_m": 9
+       },
+       {
+        "node": 734272538,
+        "lat": 37.2229038,
+        "lon": -80.4504018
+       }
+      ]
+     }
+    ]
+   },
+   "6651316110": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "crossing:markings": "zebra",
+     "crossing:signals": "yes",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1422728684,
+      "tags": {
+       "highway": "primary",
+       "name": "Prices Fork Road"
+      },
+      "arms": [
+       {
+        "node": 726772281,
+        "lat": 37.2229656,
+        "lon": -80.4505154
+       },
+       {
+        "node": 734272228,
+        "lat": 37.2228423,
+        "lon": -80.4506779
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "course_ends": {
+  "fetched_at": "2026-11-30",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "ends": [
+   {
+    "lat": 37.153165,
+    "lng": -80.425373,
+    "parking": [
+     {
+      "id": "relation/18269280",
+      "lat": 37.1521424,
+      "lng": -80.4249124,
+      "m": 121,
+      "tags": {
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/1332530505",
+      "lat": 37.1518372,
+      "lng": -80.4260828,
+      "m": 160,
+      "tags": {
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/1332530502",
+      "lat": 37.1517482,
+      "lng": -80.4263999,
+      "m": 182,
+      "tags": {
+       "amenity": "parking"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 134361175,
+      "name": "Cambria Street Northwest",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 37.1523893,
+        "lng": -80.4158112
+       },
+       {
+        "lat": 37.1524207,
+        "lng": -80.416264
+       },
+       {
+        "lat": 37.152437,
+        "lng": -80.4167159
+       },
+       {
+        "lat": 37.1524378,
+        "lng": -80.4167805
+       },
+       {
+        "lat": 37.1524417,
+        "lng": -80.416892
+       },
+       {
+        "lat": 37.1524708,
+        "lng": -80.4178264
+       },
+       {
+        "lat": 37.1525147,
+        "lng": -80.4190275
+       },
+       {
+        "lat": 37.1525309,
+        "lng": -80.4191811
+       },
+       {
+        "lat": 37.1525584,
+        "lng": -80.4193792
+       },
+       {
+        "lat": 37.1526281,
+        "lng": -80.4197106
+       },
+       {
+        "lat": 37.1526691,
+        "lng": -80.4198587
+       },
+       {
+        "lat": 37.152722,
+        "lng": -80.4200408
+       },
+       {
+        "lat": 37.1528678,
+        "lng": -80.4204961
+       },
+       {
+        "lat": 37.1529415,
+        "lng": -80.4207645
+       },
+       {
+        "lat": 37.1529959,
+        "lng": -80.4209851
+       },
+       {
+        "lat": 37.1530502,
+        "lng": -80.4212758
+       },
+       {
+        "lat": 37.1530899,
+        "lng": -80.4215563
+       },
+       {
+        "lat": 37.1531044,
+        "lng": -80.4217077
+       },
+       {
+        "lat": 37.1531501,
+        "lng": -80.4224645
+       },
+       {
+        "lat": 37.1531619,
+        "lng": -80.422659
+       },
+       {
+        "lat": 37.1531678,
+        "lng": -80.4227724
+       },
+       {
+        "lat": 37.153196,
+        "lng": -80.4233186
+       },
+       {
+        "lat": 37.1532032,
+        "lng": -80.4236205
+       },
+       {
+        "lat": 37.153183,
+        "lng": -80.4238492
+       },
+       {
+        "lat": 37.1531465,
+        "lng": -80.4240382
+       },
+       {
+        "lat": 37.153093,
+        "lng": -80.4241842
+       },
+       {
+        "lat": 37.1530238,
+        "lng": -80.4243252
+       },
+       {
+        "lat": 37.1529438,
+        "lng": -80.4244821
+       },
+       {
+        "lat": 37.152866,
+        "lng": -80.4246645
+       },
+       {
+        "lat": 37.152792,
+        "lng": -80.4249098
+       },
+       {
+        "lat": 37.1527375,
+        "lng": -80.4252081
+       },
+       {
+        "lat": 37.1527206,
+        "lng": -80.4253463
+       },
+       {
+        "lat": 37.1526734,
+        "lng": -80.4257566
+       },
+       {
+        "lat": 37.1526027,
+        "lng": -80.4262796
+       },
+       {
+        "lat": 37.1525843,
+        "lng": -80.4264043
+       },
+       {
+        "lat": 37.1525388,
+        "lng": -80.42674
+       },
+       {
+        "lat": 37.1524772,
+        "lng": -80.427162
+       },
+       {
+        "lat": 37.1523808,
+        "lng": -80.4278227
+       },
+       {
+        "lat": 37.1523509,
+        "lng": -80.4280354
+       },
+       {
+        "lat": 37.1523269,
+        "lng": -80.4282484
+       },
+       {
+        "lat": 37.152313,
+        "lng": -80.4284507
+       }
+      ]
+     },
+     {
+      "id": 209780601,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {
+        "lat": 37.1527206,
+        "lng": -80.4253463
+       },
+       {
+        "lat": 37.1526288,
+        "lng": -80.4253312
+       },
+       {
+        "lat": 37.1523401,
+        "lng": -80.425287
+       },
+       {
+        "lat": 37.1521956,
+        "lng": -80.4252652
+       },
+       {
+        "lat": 37.1521082,
+        "lng": -80.4252292
+       },
+       {
+        "lat": 37.1518716,
+        "lng": -80.4252249
+       }
+      ]
+     },
+     {
+      "id": 518138346,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {
+        "lat": 37.1533322,
+        "lng": -80.4260559
+       },
+       {
+        "lat": 37.153322,
+        "lng": -80.4259977
+       },
+       {
+        "lat": 37.1532654,
+        "lng": -80.4256746
+       },
+       {
+        "lat": 37.1532702,
+        "lng": -80.4256203
+       },
+       {
+        "lat": 37.1532908,
+        "lng": -80.4255761
+       },
+       {
+        "lat": 37.1533275,
+        "lng": -80.4255481
+       },
+       {
+        "lat": 37.1535699,
+        "lng": -80.4255049
+       },
+       {
+        "lat": 37.1536478,
+        "lng": -80.425497
+       },
+       {
+        "lat": 37.153737,
+        "lng": -80.4254942
+       },
+       {
+        "lat": 37.1538253,
+        "lng": -80.4255043
+       },
+       {
+        "lat": 37.1539094,
+        "lng": -80.4255266
+       },
+       {
+        "lat": 37.1539954,
+        "lng": -80.4255723
+       },
+       {
+        "lat": 37.1543488,
+        "lng": -80.4258228
+       },
+       {
+        "lat": 37.1546567,
+        "lng": -80.4260193
+       },
+       {
+        "lat": 37.1549776,
+        "lng": -80.4262041
+       },
+       {
+        "lat": 37.1550597,
+        "lng": -80.426285
+       },
+       {
+        "lat": 37.1551221,
+        "lng": -80.4263693
+       },
+       {
+        "lat": 37.1551672,
+        "lng": -80.4264648
+       },
+       {
+        "lat": 37.1551925,
+        "lng": -80.4265637
+       },
+       {
+        "lat": 37.1552052,
+        "lng": -80.4266609
+       },
+       {
+        "lat": 37.1551982,
+        "lng": -80.4267544
+       },
+       {
+        "lat": 37.1551799,
+        "lng": -80.4268459
+       },
+       {
+        "lat": 37.1551517,
+        "lng": -80.4269302
+       },
+       {
+        "lat": 37.1551189,
+        "lng": -80.4269941
+       },
+       {
+        "lat": 37.1551142,
+        "lng": -80.4270033
+       },
+       {
+        "lat": 37.1550718,
+        "lng": -80.4270666
+       },
+       {
+        "lat": 37.1550177,
+        "lng": -80.427125
+       },
+       {
+        "lat": 37.1549622,
+        "lng": -80.4271696
+       },
+       {
+        "lat": 37.1549003,
+        "lng": -80.4272093
+       },
+       {
+        "lat": 37.1548313,
+        "lng": -80.4272424
+       },
+       {
+        "lat": 37.1547645,
+        "lng": -80.4272561
+       },
+       {
+        "lat": 37.1546892,
+        "lng": -80.4272587
+       },
+       {
+        "lat": 37.154616,
+        "lng": -80.4272507
+       },
+       {
+        "lat": 37.1545272,
+        "lng": -80.4272297
+       },
+       {
+        "lat": 37.1541291,
+        "lng": -80.4270095
+       },
+       {
+        "lat": 37.1537245,
+        "lng": -80.4267694
+       },
+       {
+        "lat": 37.1536838,
+        "lng": -80.4267534
+       },
+       {
+        "lat": 37.1536405,
+        "lng": -80.4267509
+       },
+       {
+        "lat": 37.1535996,
+        "lng": -80.4267614
+       },
+       {
+        "lat": 37.1535631,
+        "lng": -80.4267885
+       },
+       {
+        "lat": 37.1534172,
+        "lng": -80.4270034
+       },
+       {
+        "lat": 37.1533658,
+        "lng": -80.4270791
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 37.189445,
+    "lng": -80.422427,
+    "parking": [
+     {
+      "id": "way/886681593",
+      "lat": 37.1894803,
+      "lng": -80.4254281,
+      "m": 266,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/673335635",
+      "lat": 37.192706,
+      "lng": -80.42654,
+      "m": 514,
+      "tags": {
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/673335633",
+      "lat": 37.1931199,
+      "lng": -80.4261509,
+      "m": 525,
+      "tags": {
+       "amenity": "parking"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 20359369,
+      "name": null,
+      "highway": "residential",
+      "line": [
+       {
+        "lat": 37.1894529,
+        "lng": -80.4219345
+       },
+       {
+        "lat": 37.1896397,
+        "lng": -80.4217431
+       },
+       {
+        "lat": 37.1898801,
+        "lng": -80.4215139
+       },
+       {
+        "lat": 37.190003,
+        "lng": -80.4213638
+       },
+       {
+        "lat": 37.1902356,
+        "lng": -80.4209766
+       },
+       {
+        "lat": 37.1903433,
+        "lng": -80.4209374
+       },
+       {
+        "lat": 37.1906378,
+        "lng": -80.4209195
+       }
+      ]
+     },
+     {
+      "id": 40737915,
+      "name": "Hightop Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 37.1897334,
+        "lng": -80.4256342
+       },
+       {
+        "lat": 37.190006,
+        "lng": -80.4253124
+       },
+       {
+        "lat": 37.1900623,
+        "lng": -80.4252021
+       },
+       {
+        "lat": 37.1901008,
+        "lng": -80.4250769
+       },
+       {
+        "lat": 37.1901192,
+        "lng": -80.4249199
+       },
+       {
+        "lat": 37.1901321,
+        "lng": -80.4245601
+       },
+       {
+        "lat": 37.1901209,
+        "lng": -80.4243082
+       },
+       {
+        "lat": 37.1900116,
+        "lng": -80.4236361
+       },
+       {
+        "lat": 37.1899631,
+        "lng": -80.4234335
+       },
+       {
+        "lat": 37.1899001,
+        "lng": -80.4232428
+       },
+       {
+        "lat": 37.1897249,
+        "lng": -80.4227922
+       },
+       {
+        "lat": 37.1895625,
+        "lng": -80.4223899
+       },
+       {
+        "lat": 37.1894976,
+        "lng": -80.4221751
+       },
+       {
+        "lat": 37.1894529,
+        "lng": -80.4219345
+       },
+       {
+        "lat": 37.1893916,
+        "lng": -80.4217247
+       },
+       {
+        "lat": 37.1893138,
+        "lng": -80.4215152
+       },
+       {
+        "lat": 37.1892377,
+        "lng": -80.4213224
+       },
+       {
+        "lat": 37.1891941,
+        "lng": -80.4211612
+       },
+       {
+        "lat": 37.189177,
+        "lng": -80.4209949
+       },
+       {
+        "lat": 37.1891899,
+        "lng": -80.4208286
+       },
+       {
+        "lat": 37.1892335,
+        "lng": -80.4206304
+       },
+       {
+        "lat": 37.189395,
+        "lng": -80.4200937
+       },
+       {
+        "lat": 37.1894386,
+        "lng": -80.4199276
+       },
+       {
+        "lat": 37.1894557,
+        "lng": -80.4197452
+       },
+       {
+        "lat": 37.1894591,
+        "lng": -80.4195792
+       },
+       {
+        "lat": 37.1894249,
+        "lng": -80.4193319
+       },
+       {
+        "lat": 37.1893659,
+        "lng": -80.4190157
+       },
+       {
+        "lat": 37.1893446,
+        "lng": -80.4188226
+       },
+       {
+        "lat": 37.1893275,
+        "lng": -80.4186026
+       },
+       {
+        "lat": 37.1893227,
+        "lng": -80.4183513
+       },
+       {
+        "lat": 37.1892903,
+        "lng": -80.418122
+       },
+       {
+        "lat": 37.1892446,
+        "lng": -80.4178715
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 37.189871,
+    "lng": -80.424862,
+    "parking": [
+     {
+      "id": "way/886681593",
+      "lat": 37.1894803,
+      "lng": -80.4254281,
+      "m": 66,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/673335635",
+      "lat": 37.192706,
+      "lng": -80.42654,
+      "m": 349,
+      "tags": {
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/673335633",
+      "lat": 37.1931199,
+      "lng": -80.4261509,
+      "m": 379,
+      "tags": {
+       "amenity": "parking"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 20357674,
+      "name": "Maddy Drive",
+      "highway": "residential",
+      "line": [
+       {
+        "lat": 37.1901321,
+        "lng": -80.4245601
+       },
+       {
+        "lat": 37.19025,
+        "lng": -80.4245841
+       },
+       {
+        "lat": 37.1905081,
+        "lng": -80.4246874
+       },
+       {
+        "lat": 37.19067,
+        "lng": -80.4247203
+       },
+       {
+        "lat": 37.1913516,
+        "lng": -80.424797
+       },
+       {
+        "lat": 37.1914954,
+        "lng": -80.4248046
+       },
+       {
+        "lat": 37.1916511,
+        "lng": -80.4247562
+       },
+       {
+        "lat": 37.1917599,
+        "lng": -80.424672
+       },
+       {
+        "lat": 37.1918614,
+        "lng": -80.4245391
+       },
+       {
+        "lat": 37.1920119,
+        "lng": -80.4242841
+       },
+       {
+        "lat": 37.192086,
+        "lng": -80.424114
+       },
+       {
+        "lat": 37.192227,
+        "lng": -80.4236162
+       },
+       {
+        "lat": 37.1923023,
+        "lng": -80.4233578
+       },
+       {
+        "lat": 37.1923947,
+        "lng": -80.4230412
+       },
+       {
+        "lat": 37.1924851,
+        "lng": -80.4226057
+       },
+       {
+        "lat": 37.1927483,
+        "lng": -80.4209354
+       }
+      ]
+     },
+     {
+      "id": 20362504,
+      "name": "State Route 701",
+      "highway": "unclassified",
+      "line": [
+       {
+        "lat": 37.1872924,
+        "lng": -80.4277032
+       },
+       {
+        "lat": 37.1878107,
+        "lng": -80.4271935
+       },
+       {
+        "lat": 37.1881794,
+        "lng": -80.4267991
+       },
+       {
+        "lat": 37.188446,
+        "lng": -80.4264815
+       },
+       {
+        "lat": 37.1887817,
+        "lng": -80.4260372
+       },
+       {
+        "lat": 37.1892756,
+        "lng": -80.4255963
+       },
+       {
+        "lat": 37.1895243,
+        "lng": -80.4252992
+       },
+       {
+        "lat": 37.1896129,
+        "lng": -80.425259
+       }
+      ]
+     },
+     {
+      "id": 20363986,
+      "name": "Merrimac Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 37.1769527,
+        "lng": -80.4200324
+       },
+       {
+        "lat": 37.1770036,
+        "lng": -80.4201679
+       },
+       {
+        "lat": 37.1770754,
+        "lng": -80.420283
+       },
+       {
+        "lat": 37.1771422,
+        "lng": -80.4203434
+       },
+       {
+        "lat": 37.1772091,
+        "lng": -80.4203914
+       },
+       {
+        "lat": 37.1772911,
+        "lng": -80.4204264
+       },
+       {
+        "lat": 37.1774321,
+        "lng": -80.4204802
+       },
+       {
+        "lat": 37.1775572,
+        "lng": -80.4205436
+       },
+       {
+        "lat": 37.1776662,
+        "lng": -80.4206309
+       },
+       {
+        "lat": 37.1777478,
+        "lng": -80.4207217
+       },
+       {
+        "lat": 37.1779318,
+        "lng": -80.4209702
+       },
+       {
+        "lat": 37.1780474,
+        "lng": -80.4210958
+       },
+       {
+        "lat": 37.1781462,
+        "lng": -80.4211924
+       },
+       {
+        "lat": 37.1782607,
+        "lng": -80.4212862
+       },
+       {
+        "lat": 37.1783855,
+        "lng": -80.4213725
+       },
+       {
+        "lat": 37.1785111,
+        "lng": -80.4214448
+       },
+       {
+        "lat": 37.1786365,
+        "lng": -80.4215008
+       },
+       {
+        "lat": 37.1787293,
+        "lng": -80.4215299
+       },
+       {
+        "lat": 37.1788138,
+        "lng": -80.4215411
+       },
+       {
+        "lat": 37.1789266,
+        "lng": -80.4215378
+       },
+       {
+        "lat": 37.1790427,
+        "lng": -80.4215103
+       },
+       {
+        "lat": 37.1791573,
+        "lng": -80.4214586
+       },
+       {
+        "lat": 37.1793121,
+        "lng": -80.4213725
+       },
+       {
+        "lat": 37.1798962,
+        "lng": -80.4210371
+       },
+       {
+        "lat": 37.1800467,
+        "lng": -80.4209603
+       },
+       {
+        "lat": 37.180304,
+        "lng": -80.4208371
+       },
+       {
+        "lat": 37.1806662,
+        "lng": -80.4206675
+       },
+       {
+        "lat": 37.1807505,
+        "lng": -80.4206293
+       },
+       {
+        "lat": 37.1811406,
+        "lng": -80.4204492
+       },
+       {
+        "lat": 37.1813456,
+        "lng": -80.4203677
+       },
+       {
+        "lat": 37.1815392,
+        "lng": -80.4203138
+       },
+       {
+        "lat": 37.1817228,
+        "lng": -80.4202854
+       },
+       {
+        "lat": 37.1818989,
+        "lng": -80.4202674
+       },
+       {
+        "lat": 37.1819935,
+        "lng": -80.4202629
+       },
+       {
+        "lat": 37.1820798,
+        "lng": -80.4202658
+       },
+       {
+        "lat": 37.1821925,
+        "lng": -80.4202677
+       },
+       {
+        "lat": 37.1824095,
+        "lng": -80.420276
+       },
+       {
+        "lat": 37.1826833,
+        "lng": -80.4202782
+       },
+       {
+        "lat": 37.182881,
+        "lng": -80.420292
+       },
+       {
+        "lat": 37.1830334,
+        "lng": -80.420321
+       },
+       {
+        "lat": 37.1833465,
+        "lng": -80.4204181
+       },
+       {
+        "lat": 37.1834973,
+        "lng": -80.4204718
+       },
+       {
+        "lat": 37.1835892,
+        "lng": -80.420518
+       },
+       {
+        "lat": 37.1836871,
+        "lng": -80.4205749
+       },
+       {
+        "lat": 37.1837805,
+        "lng": -80.4206484
+       },
+       {
+        "lat": 37.1838627,
+        "lng": -80.4207266
+       },
+       {
+        "lat": 37.1839471,
+        "lng": -80.4208196
+       },
+       {
+        "lat": 37.1840726,
+        "lng": -80.4209861
+       },
+       {
+        "lat": 37.1842257,
+        "lng": -80.4212105
+       },
+       {
+        "lat": 37.1844021,
+        "lng": -80.4214989
+       },
+       {
+        "lat": 37.1844836,
+        "lng": -80.4216472
+       },
+       {
+        "lat": 37.1845472,
+        "lng": -80.4217909
+       },
+       {
+        "lat": 37.1845868,
+        "lng": -80.4219282
+       },
+       {
+        "lat": 37.1846128,
+        "lng": -80.422101
+       },
+       {
+        "lat": 37.1846322,
+        "lng": -80.4222536
+       },
+       {
+        "lat": 37.184667,
+        "lng": -80.4224357
+       },
+       {
+        "lat": 37.1847078,
+        "lng": -80.4225815
+       },
+       {
+        "lat": 37.1847639,
+        "lng": -80.4227251
+       },
+       {
+        "lat": 37.1848415,
+        "lng": -80.4228949
+       },
+       {
+        "lat": 37.1849144,
+        "lng": -80.4230381
+       },
+       {
+        "lat": 37.1849957,
+        "lng": -80.4231808
+       },
+       {
+        "lat": 37.1851218,
+        "lng": -80.4233774
+       },
+       {
+        "lat": 37.1852441,
+        "lng": -80.4235335
+       },
+       {
+        "lat": 37.1853122,
+        "lng": -80.4236093
+       },
+       {
+        "lat": 37.1853705,
+        "lng": -80.4236714
+       },
+       {
+        "lat": 37.1854244,
+        "lng": -80.4237143
+       },
+       {
+        "lat": 37.1855045,
+        "lng": -80.4237735
+       },
+       {
+        "lat": 37.1855829,
+        "lng": -80.4238238
+       },
+       {
+        "lat": 37.1856721,
+        "lng": -80.4238564
+       },
+       {
+        "lat": 37.1857886,
+        "lng": -80.4238949
+       },
+       {
+        "lat": 37.1858691,
+        "lng": -80.4239091
+       },
+       {
+        "lat": 37.1859846,
+        "lng": -80.4239282
+       },
+       {
+        "lat": 37.1860778,
+        "lng": -80.4239292
+       },
+       {
+        "lat": 37.1864544,
+        "lng": -80.4239651
+       },
+       {
+        "lat": 37.1865357,
+        "lng": -80.4239863
+       },
+       {
+        "lat": 37.1866131,
+        "lng": -80.4240124
+       },
+       {
+        "lat": 37.1866843,
+        "lng": -80.4240513
+       },
+       {
+        "lat": 37.1867526,
+        "lng": -80.4241004
+       },
+       {
+        "lat": 37.1868176,
+        "lng": -80.4241639
+       },
+       {
+        "lat": 37.1868782,
+        "lng": -80.424242
+       },
+       {
+        "lat": 37.1869347,
+        "lng": -80.4243501
+       },
+       {
+        "lat": 37.1869745,
+        "lng": -80.4244549
+       },
+       {
+        "lat": 37.1870346,
+        "lng": -80.4246121
+       },
+       {
+        "lat": 37.1870786,
+        "lng": -80.4246981
+       },
+       {
+        "lat": 37.1871349,
+        "lng": -80.4247808
+       },
+       {
+        "lat": 37.1872042,
+        "lng": -80.4248452
+       },
+       {
+        "lat": 37.1872868,
+        "lng": -80.4248828
+       },
+       {
+        "lat": 37.1873631,
+        "lng": -80.4248989
+       },
+       {
+        "lat": 37.1874459,
+        "lng": -80.4248957
+       },
+       {
+        "lat": 37.1875099,
+        "lng": -80.4248854
+       },
+       {
+        "lat": 37.1875847,
+        "lng": -80.4248593
+       },
+       {
+        "lat": 37.187656,
+        "lng": -80.4248256
+       },
+       {
+        "lat": 37.1877421,
+        "lng": -80.4247816
+       },
+       {
+        "lat": 37.1878256,
+        "lng": -80.4247366
+       },
+       {
+        "lat": 37.187965,
+        "lng": -80.424624
+       },
+       {
+        "lat": 37.1881624,
+        "lng": -80.424455
+       },
+       {
+        "lat": 37.1885292,
+        "lng": -80.4241417
+       },
+       {
+        "lat": 37.1886107,
+        "lng": -80.4240659
+       },
+       {
+        "lat": 37.1886999,
+        "lng": -80.4239965
+       },
+       {
+        "lat": 37.1887741,
+        "lng": -80.4239567
+       },
+       {
+        "lat": 37.1888655,
+        "lng": -80.4239201
+       },
+       {
+        "lat": 37.1889661,
+        "lng": -80.4239176
+       },
+       {
+        "lat": 37.1890548,
+        "lng": -80.4239376
+       },
+       {
+        "lat": 37.1891408,
+        "lng": -80.4239699
+       },
+       {
+        "lat": 37.1892457,
+        "lng": -80.4240449
+       },
+       {
+        "lat": 37.1893309,
+        "lng": -80.4241253
+       },
+       {
+        "lat": 37.1894069,
+        "lng": -80.4242212
+       },
+       {
+        "lat": 37.1894676,
+        "lng": -80.4243149
+       },
+       {
+        "lat": 37.189567,
+        "lng": -80.4244976
+       },
+       {
+        "lat": 37.1896048,
+        "lng": -80.4247178
+       },
+       {
+        "lat": 37.1896129,
+        "lng": -80.425259
+       },
+       {
+        "lat": 37.1896414,
+        "lng": -80.4254198
+       },
+       {
+        "lat": 37.1896501,
+        "lng": -80.4254474
+       }
+      ]
+     },
+     {
+      "id": 40737915,
+      "name": "Hightop Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 37.1897334,
+        "lng": -80.4256342
+       },
+       {
+        "lat": 37.190006,
+        "lng": -80.4253124
+       },
+       {
+        "lat": 37.1900623,
+        "lng": -80.4252021
+       },
+       {
+        "lat": 37.1901008,
+        "lng": -80.4250769
+       },
+       {
+        "lat": 37.1901192,
+        "lng": -80.4249199
+       },
+       {
+        "lat": 37.1901321,
+        "lng": -80.4245601
+       },
+       {
+        "lat": 37.1901209,
+        "lng": -80.4243082
+       },
+       {
+        "lat": 37.1900116,
+        "lng": -80.4236361
+       },
+       {
+        "lat": 37.1899631,
+        "lng": -80.4234335
+       },
+       {
+        "lat": 37.1899001,
+        "lng": -80.4232428
+       },
+       {
+        "lat": 37.1897249,
+        "lng": -80.4227922
+       },
+       {
+        "lat": 37.1895625,
+        "lng": -80.4223899
+       },
+       {
+        "lat": 37.1894976,
+        "lng": -80.4221751
+       },
+       {
+        "lat": 37.1894529,
+        "lng": -80.4219345
+       },
+       {
+        "lat": 37.1893916,
+        "lng": -80.4217247
+       },
+       {
+        "lat": 37.1893138,
+        "lng": -80.4215152
+       },
+       {
+        "lat": 37.1892377,
+        "lng": -80.4213224
+       },
+       {
+        "lat": 37.1891941,
+        "lng": -80.4211612
+       },
+       {
+        "lat": 37.189177,
+        "lng": -80.4209949
+       },
+       {
+        "lat": 37.1891899,
+        "lng": -80.4208286
+       },
+       {
+        "lat": 37.1892335,
+        "lng": -80.4206304
+       },
+       {
+        "lat": 37.189395,
+        "lng": -80.4200937
+       },
+       {
+        "lat": 37.1894386,
+        "lng": -80.4199276
+       },
+       {
+        "lat": 37.1894557,
+        "lng": -80.4197452
+       },
+       {
+        "lat": 37.1894591,
+        "lng": -80.4195792
+       },
+       {
+        "lat": 37.1894249,
+        "lng": -80.4193319
+       },
+       {
+        "lat": 37.1893659,
+        "lng": -80.4190157
+       },
+       {
+        "lat": 37.1893446,
+        "lng": -80.4188226
+       },
+       {
+        "lat": 37.1893275,
+        "lng": -80.4186026
+       },
+       {
+        "lat": 37.1893227,
+        "lng": -80.4183513
+       },
+       {
+        "lat": 37.1892903,
+        "lng": -80.418122
+       },
+       {
+        "lat": 37.1892446,
+        "lng": -80.4178715
+       }
+      ]
+     },
+     {
+      "id": 426060506,
+      "name": "Merrimac Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 37.1896501,
+        "lng": -80.4254474
+       },
+       {
+        "lat": 37.1897,
+        "lng": -80.425579
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 37.237718,
+    "lng": -80.458175,
+    "parking": [
+     {
+      "id": "way/55147414",
+      "lat": 37.2377571,
+      "lng": -80.4605565,
+      "m": 211,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/1303990176",
+      "lat": 37.2375229,
+      "lng": -80.4615723,
+      "m": 302,
+      "tags": {
+       "access": "customers",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/55147416",
+      "lat": 37.2448933,
+      "lng": -80.4597411,
+      "m": 810,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      }
+     }
+    ],
+    "roads": []
+   }
+  ]
+ }
+}
