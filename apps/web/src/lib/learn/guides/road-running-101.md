@@ -17,15 +17,15 @@ Road running is the simplest endurance sport there is: you, a pair of shoes, and
 
 You need far less than the shops would like you to believe.
 
-- **Shoes that fit.** One properly-fitted pair of running shoes. Not the cheapest, not the most expensive — comfortable, the right size, and replaced every 500–800 km. That is the whole equipment list for your first three months.
-- **Clothes you can move in.** Anything that wicks sweat and does not chafe. You do not need a matching kit.
-- **A way to track time.** A watch or a phone. Early on you will run by minutes, not distance, so all you need is a clock.
+- *Shoes that fit.* One properly-fitted pair of running shoes. Not the cheapest, not the most expensive — comfortable, the right size, and replaced every 500–800 km. That is the whole equipment list for your first three months.
+- *Clothes you can move in.* Anything that wicks sweat and does not chafe. You do not need a matching kit.
+- *A way to track time.* A watch or a phone. Early on you will run by minutes, not distance, so all you need is a clock.
 
 Everything else — heart-rate straps, carbon plates, fuelling gels — is for later, if ever.
 
 ## Your first four weeks
 
-The single most important idea for a new runner is **easy means easy**. If you can comfortably hold a conversation while running, you are going at the right pace. If you are gasping, you are going too fast — slow down, even to a walk. Walking is not failure; alternating running and walking is how nearly everyone builds their base.
+The single most important idea for a new runner is *easy means easy*. If you can comfortably hold a conversation while running, you are going at the right pace. If you are gasping, you are going too fast — slow down, even to a walk. Walking is not failure; alternating running and walking is how nearly everyone builds their base.
 
 A sensible first month looks like three sessions a week, each 20–30 minutes, alternating gentle running with walking. Add a little more running and a little less walking each week. By the end of the month most people can run continuously for 20 minutes at an easy pace. That is a real milestone, and it is enough to build everything else on.
 

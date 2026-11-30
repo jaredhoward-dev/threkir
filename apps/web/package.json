@@ -50,7 +50,7 @@
 		"@types/node": "^26.6.6",
 		"esbuild": "0.28.2",
 		"jszip": "^3.10.2",
-		"mdsvex": "^0.12.8",
+		"mdsvex": "^1.0.1",
 		"oauth2-mock-server": "9.3.0",
 		"svelte": "5.59.1",
 		"svelte-check": "4.7.8",

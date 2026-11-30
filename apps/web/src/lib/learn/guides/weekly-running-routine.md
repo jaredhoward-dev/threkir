@@ -15,17 +15,17 @@ The runner who improves is not the one who has occasional heroic weeks — it is
 
 ## How often to run
 
-For a new runner, **three runs a week** is the sweet spot: enough to build fitness and form a habit, with rest days between to absorb the work. As you adapt, four or five becomes manageable. More is not automatically better — adding runs faster than your body can adapt is the classic route to injury. Add one run a week at most when you step up, and only once the current load feels easy.
+For a new runner, *three runs a week* is the sweet spot: enough to build fitness and form a habit, with rest days between to absorb the work. As you adapt, four or five becomes manageable. More is not automatically better — adding runs faster than your body can adapt is the classic route to injury. Add one run a week at most when you step up, and only once the current load feels easy.
 
 ## Balance easy and hard
 
-The biggest mistake recreational runners make is running every session at the same moderate-hard effort — too hard to recover from, too easy to drive real adaptation. The fix is the principle every good plan is built on: **most of your running should be easy.**
+The biggest mistake recreational runners make is running every session at the same moderate-hard effort — too hard to recover from, too easy to drive real adaptation. The fix is the principle every good plan is built on: *most of your running should be easy.*
 
 A sensible week mixes:
 
-- **Easy runs** — conversational pace, the bulk of your week. These build your aerobic base, the foundation everything else sits on.
-- **One harder session** — once you have a base, a single faster or longer effort each week (intervals, a tempo run, or a longer easy run) provides the stimulus to improve.
-- **The long run** — gradually building the duration of one run a week is what unlocks distance.
+- *Easy runs* — conversational pace, the bulk of your week. These build your aerobic base, the foundation everything else sits on.
+- *One harder session* — once you have a base, a single faster or longer effort each week (intervals, a tempo run, or a longer easy run) provides the stimulus to improve.
+- *The long run* — gradually building the duration of one run a week is what unlocks distance.
 
 If you only remember one thing: slow your easy runs down so you can push your one hard session properly.
 

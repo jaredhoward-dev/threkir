@@ -17,15 +17,15 @@ Correr na rua é o esporte de resistência mais simples que existe: você, um pa
 
 Você precisa de muito menos do que as lojas gostariam que você acreditasse.
 
-- **Tênis que sirvam.** Um par de tênis de corrida bem ajustado. Nem o mais barato, nem o mais caro — confortável, no tamanho certo e trocado a cada 500–800 km. Essa é toda a lista de equipamento para os seus primeiros três meses.
-- **Roupa em que você consiga se mover.** Qualquer coisa que afaste o suor e não cause atrito. Você não precisa de um conjunto combinando.
-- **Uma forma de medir o tempo.** Um relógio ou um celular. No começo você vai correr por minutos, não por distância, então basta um relógio.
+- *Tênis que sirvam.* Um par de tênis de corrida bem ajustado. Nem o mais barato, nem o mais caro — confortável, no tamanho certo e trocado a cada 500–800 km. Essa é toda a lista de equipamento para os seus primeiros três meses.
+- *Roupa em que você consiga se mover.* Qualquer coisa que afaste o suor e não cause atrito. Você não precisa de um conjunto combinando.
+- *Uma forma de medir o tempo.* Um relógio ou um celular. No começo você vai correr por minutos, não por distância, então basta um relógio.
 
 Todo o resto — cintas de frequência cardíaca, placas de carbono, géis energéticos — fica para depois, se é que algum dia.
 
 ## Suas primeiras quatro semanas
 
-A ideia mais importante para um corredor iniciante é que **leve significa leve**. Se você consegue manter uma conversa confortavelmente enquanto corre, está no ritmo certo. Se está ofegante, está rápido demais — diminua, mesmo que seja para caminhar. Caminhar não é fracasso; alternar corrida e caminhada é como quase todo mundo constrói a sua base.
+A ideia mais importante para um corredor iniciante é que *leve significa leve*. Se você consegue manter uma conversa confortavelmente enquanto corre, está no ritmo certo. Se está ofegante, está rápido demais — diminua, mesmo que seja para caminhar. Caminhar não é fracasso; alternar corrida e caminhada é como quase todo mundo constrói a sua base.
 
 Um primeiro mês sensato são três sessões por semana, de 20 a 30 minutos cada, alternando corrida leve com caminhada. Acrescente um pouco mais de corrida e um pouco menos de caminhada a cada semana. Ao fim do mês, a maioria das pessoas consegue correr 20 minutos seguidos em ritmo leve. Esse é um marco de verdade, e basta para construir todo o resto sobre ele.
 

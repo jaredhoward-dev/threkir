@@ -17,13 +17,12 @@ export type GuideFrontmatter = {
 	category: string;
 	slug: string;
 	order: number;
-	/// Never the plain `yyyy-mm-dd` the author typed. mdsvex parses
-	/// frontmatter with js-yaml's default schema, which resolves a bare
-	/// `YYYY-MM-DD` scalar through the YAML 1.1 `!!timestamp` tag into a Date
-	/// at UTC midnight — and then JSON-serialises the metadata export, so
-	/// what reaches the app is the string `2026-06-15T00:00:00.000Z`. The
-	/// type used to claim a bare date string and every reader believed it.
-	/// Run it through `frontmatterDate` at the index boundary.
+	/// mdsvex 1.x's built-in YAML parser keeps a bare `YYYY-MM-DD` as the
+	/// string the author typed. mdsvex 0.x parsed it with js-yaml into a Date
+	/// at UTC midnight and JSON-serialised it to `2026-06-15T00:00:00.000Z`,
+	/// and a reader working off raw frontmatter with js-yaml still gets a
+	/// Date. Run it through `frontmatterDate` at the index boundary, which
+	/// normalises all three shapes to `yyyy-mm-dd`.
 	updated: string | Date;
 	heroImage?: string;
 	cta?: { feature: string };

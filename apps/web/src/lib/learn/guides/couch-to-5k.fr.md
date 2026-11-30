@@ -19,9 +19,9 @@ Il est indulgent par nature. Si une semaine vous paraît trop dure, vous la rép
 
 Chaque séance comporte les mêmes trois parties :
 
-1. **L'échauffement** avec une marche rapide de cinq minutes. C'est non négociable — il réveille les muscles et le système cardiovasculaire pour que les intervalles de course ne soient pas un choc.
-2. **Les intervalles.** Une série de répétitions course/marche. Les premières semaines peuvent être « courir 60 secondes, marcher 90 secondes, huit fois ». Les semaines suivantes allongent la course et réduisent la marche jusqu'à ce que la marche disparaisse.
-3. **Le retour au calme** avec une autre marche tranquille de cinq minutes pour laisser votre fréquence cardiaque redescendre.
+1. *L'échauffement* avec une marche rapide de cinq minutes. C'est non négociable — il réveille les muscles et le système cardiovasculaire pour que les intervalles de course ne soient pas un choc.
+2. *Les intervalles.* Une série de répétitions course/marche. Les premières semaines peuvent être « courir 60 secondes, marcher 90 secondes, huit fois ». Les semaines suivantes allongent la course et réduisent la marche jusqu'à ce que la marche disparaisse.
+3. *Le retour au calme* avec une autre marche tranquille de cinq minutes pour laisser votre fréquence cardiaque redescendre.
 
 Faites trois séances par semaine, avec un jour de repos ou un jour facile entre chacune. Neuf séances par semaine ne valent pas neuf fois mieux — c'est comme ça qu'on se blesse.
 

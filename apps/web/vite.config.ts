@@ -45,6 +45,10 @@ export default defineConfig({
 		envIsolationGuard(),
 		// Splits each locale catalogue into core + per-area chunks (decisions § 1802).
 		i18nAreaCatalogues({ srcDir: fileURLToPath(new URL("./src", import.meta.url)) }),
+		// mdsvex 1.x is a Vite plugin, not a Svelte preprocessor, and must
+		// precede sveltekit(); it registers `.md` with the Svelte plugin itself.
+		// smart_punctuation keeps the curly quotes 0.x's smartypants default gave.
+		mdsvex({ extensions: ['.md'], smart_punctuation: true }),
 		sveltekit({
 			extensions: ['.svelte', '.md'],
 			compilerOptions: {
@@ -53,7 +57,7 @@ export default defineConfig({
 			},
 			// Consult https://kit.svelte.dev/docs/integrations#preprocessors
 			// for more information about preprocessors
-			preprocess: [vitePreprocess(), mdsvex({ extensions: ['.md'] })],
+			preprocess: [vitePreprocess()],
 
 			// See https://kit.svelte.dev/docs/adapters for more information about adapters.
 			adapter: adapter({
