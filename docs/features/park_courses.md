@@ -457,12 +457,16 @@ Appeal line).
   stamps) of the bytes it scored in `private.run_track_scored_hash`. When an
   owner's write (their JWT, or a signed upload URL they created) puts
   different bytes at a scored run's track path, every `ok` effort of that
-  run with a board place is held through `private.set_segment_effort_state`
+  run (whether or not the run counts on a board at that moment, so a ride or
+  a `manual` import retyped or cleared later stays held; migration
+  `20280109210000`) is held through `private.set_segment_effort_state`
   as `under_review`, with a reason naming the track change: the state log
   records a null (system) decider, the badges it alone earned are revoked
   and the runner gets one `effort_off_board` notice. The run is marked rewritten after
-  scoring, and any effort a later pass newly matches on it is inserted
-  `under_review` too. The re-score still runs and keeps the state while
+  scoring, and any effort a later pass, or the owner's web fallback writer,
+  newly adds on it is held `under_review` too; a re-score also holds any
+  `ok` effort on it that nobody has decided on. The run is found from the
+  track path, so clearing `runs.track_url` first does not skip the review. The re-score still runs and keeps the state while
   taking the new time, so the reviewer sees what the new bytes give. Not
   reviewed: the first upload, a re-upload of the same bytes (mobile sync),
   and service-role rewrites (the worker's HR erase, Strava re-sync). There is

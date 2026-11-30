@@ -11867,9 +11867,10 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 		console.warn('global segment efforts refused by the client bounds', input.run_id, written.refused);
 	}
 	if (written.error) {
-		// A track rewritten after scoring makes the server insert any new effort
-		// under review, which the owner's ok-only insert policy refuses (42501):
-		// that run belongs to the server pass, so it is not a failure to report.
+		// On a track rewritten after scoring the server accepts the row and then
+		// holds it for review (decisions § 2631). A 42501 here is the owner's
+		// insert policy refusing the row for another reason the server pass
+		// owns, so it is not a failure to report.
 		if (written.error.code === '42501') return written.written;
 		// Don't stamp on a failed write — the run stays un-scored so
 		// the next view retries rather than dropping real matches.
