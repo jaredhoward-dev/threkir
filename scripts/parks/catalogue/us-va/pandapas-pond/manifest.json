@@ -116,6 +116,12 @@
             "at_m": 2104
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Forest Service Road 808",
+            "at_m": 2203
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Poverty Creek Trail",
@@ -657,6 +663,12 @@
             "of": 7
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Forest Service Road 808",
+            "at_m": 19135
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Forest Service Road 808",
@@ -1029,6 +1041,12 @@
             "gain_m": 37,
             "length_m": 1020,
             "at_m": 17327
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Forest Service Road 808",
+            "at_m": 19156
           },
           {
             "kind": "junction",
