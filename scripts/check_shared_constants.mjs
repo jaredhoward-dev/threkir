@@ -232,6 +232,8 @@ export const BOARD_READERS = [
 	'achievement_tiers_met',
 	'challenge_leaderboard',
 	'recompute_challenge_completion',
+	'private.park_courses_challenge_value',
+	'private.refresh_park_month_notices_for_effort',
 ];
 
 // Every reader must ask `private.effort_counts_on_boards(run_id, state)`, not
