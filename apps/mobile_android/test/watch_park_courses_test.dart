@@ -43,6 +43,7 @@ ParkCourseListing _listingFrom(Map<String, dynamic> c, {String? id}) {
       'course_shape': 'loop',
       'status': 'open',
       'geometry_source': 'osm',
+      'seasonal_closures': const <dynamic>[],
       'checkpoints': c['checkpoints'],
       'created_at': '2026-11-20T00:00:00Z',
       'laps': c['laps'],
