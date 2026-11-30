@@ -140,9 +140,32 @@ function readStep(raw: unknown): RouteGuideStep | null {
 	}
 }
 
+/** Every step kind this reader knows; the CHECK's vocabulary when this build shipped. */
+export const GUIDE_STEP_KINDS = [
+	'start',
+	'direction',
+	'lap',
+	'junction',
+	'road',
+	'crossing',
+	'surface',
+	'climb',
+	'checkpoint',
+	'turnaround',
+	'finish',
+] as const;
+
+const isUnknownKind = (raw: unknown): boolean =>
+	raw !== null &&
+	typeof raw === 'object' &&
+	!Array.isArray(raw) &&
+	typeof (raw as Record<string, unknown>).kind === 'string' &&
+	!(GUIDE_STEP_KINDS as readonly string[]).includes((raw as Record<string, unknown>).kind as string);
+
 /**
  * Reads `park_courses.route_guide`. Null — never a guide with a step left
- * out — when anything in it cannot be read: a guide missing one turn sends a
+ * out — when any step of a known kind cannot be read (a step of a kind this
+ * build does not know is skipped, decisions § 2655): a guide missing one turn sends a
  * runner the wrong way, so the section is hidden instead.
  */
 export function parseRouteGuide(raw: unknown): RouteGuide | null {
@@ -160,6 +183,10 @@ export function parseRouteGuide(raw: unknown): RouteGuide | null {
 	const steps: RouteGuideStep[] = [];
 	let prev = 0;
 	for (const raw of g.steps) {
+		// A step of a kind this build does not know is one a newer generator
+		// wrote (decisions § 2655): skip it and show the rest, rather than hide
+		// every guide the catalogue adds a new kind to until the app updates.
+		if (isUnknownKind(raw)) continue;
 		const step = readStep(raw);
 		if (!step || step.at_m < prev) return null;
 		prev = step.at_m;

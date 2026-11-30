@@ -1252,8 +1252,11 @@ changes and climbs on the way, the checkpoints and the laps.
   `parkGuide*`) in all seven locales, so no course needs a translated copy.
   Trail names stay as OSM has them; `getting_there` is free text in the
   guide's `lang` (English today) and is shown with that `lang` attribute. A
-  guide any part of which cannot be read is hidden whole, never shown with a
-  step missing.
+  guide any step of which cannot be read is hidden whole, never shown with a
+  step missing; a step of a kind the reader does not know (a newer
+  generator's) is skipped and the rest shown, so a new kind does not hide
+  every guide on builds that predate it (decisions § 2655; the release order
+  is in [docs/ops/releasing.md](../ops/releasing.md#before-cutting-a-release)).
 - **Generated, never invented.** `scripts/parks/lib/route_guide.mjs` derives
   the steps from the ordered OSM ways: a junction where the trail name changes
   (a short unnamed bridge or split inside one trail is not one), a road step
@@ -1269,11 +1272,14 @@ changes and climbs on the way, the checkpoints and the laps.
   merged; the rule is in
   [scripts/parks/README.md § Road crossings](../../scripts/parks/README.md#road-crossings)),
   a turnaround wherever the walked node sequence doubles back on itself
-  (… A, B, A …) and retraces at least 20 m of the published course on both
-  sides of the turn (`TURNAROUND_MIN_M`, so a few metres of trace in and out
-  of a junction is none), with the name of another named trail meeting the
-  course at that node as its landmark ("turn around at the Forestry Trail
-  junction") when there is one,
+  (… A, B, A …) and retraces at least 60 m of the published course on both
+  sides of the turn (`TURNAROUND_MIN_M`, so a stub of trace in and out of a
+  junction, a turn in the start lead-in or the finish run-out, and a second
+  reversal close to the first are none), except at a lap boundary, where a
+  lollipop goes back out its start stub and the lap step says so; its
+  landmark is the name of another named trail meeting the course at that
+  node ("turn around at the Forestry Trail junction"), never one the runner
+  is on, when there is one,
   surfaces from `surface` tags
   (stretches under 150 m ignored), climbs of at least 12 m at 3.5 %, the
   checkpoints where the build placed them, and the rotation of the loop. A

@@ -79,12 +79,16 @@ export const CROSSING_MERGE_M = 30;
 export const ROAD_CROSSING_MERGE_M = 40;
 /**
  * A course doubles back on itself where its walked node sequence reverses
- * (… A, B, A …). It is a turnaround step only when the stretch it then
- * retraces, on the published course both before and after the turn, is at
- * least this long, so a few metres of trace in and out of a
- * junction is not read as one.
+ * (… A, B, A …). It is a turnaround step only when the stretch it retraces
+ * is at least this long on the published course, both before and after the
+ * turn (decisions § 2655). Measured over today's catalogue, the stubs a trace
+ * walks in and out of (Powhite Park's 23 m and 31 m, Poor Farm's 47 m, the
+ * Pandapas Pond finish run-outs of 21 m and 24 m) sit below it and the
+ * shortest out-and-back a runner has to be told about (Kiptopeke's 73 m)
+ * above it. Two turnarounds are at least this far apart, since the stretch
+ * between them is retraced.
  */
-export const TURNAROUND_MIN_M = 20;
+export const TURNAROUND_MIN_M = 60;
 /** A lap-2+ step within this of its lap-1 twin is a repeat. */
 export const LAP_MATCH_M = 15;
 /** The most characters of an OSM name a step carries. */
@@ -455,22 +459,38 @@ export function buildRouteGuide(input) {
 	}
 
 	// Where the walked sequence doubles back (… A, B, A …) the runner turns
-	// round. The landmark is another named trail meeting the course at that
-	// node, when the snapshot has one; the first by name, so it is stable.
+	// round, when that is an instruction a runner needs (decisions § 2655):
+	// the stretch retraced is at least TURNAROUND_MIN_M of the published course
+	// on both sides of the turn, so a stub of trace in and out of a junction, a
+	// turn in the start lead-in or the finish run-out, and a second reversal
+	// closer than that to the first are none; and a reversal at a lap boundary
+	// is the lap step's (the course goes back out its start stub), not a
+	// turnaround. The landmark is another named trail meeting the course at
+	// that node, the first by name, never a way the runner is on while
+	// retracing.
+	/** @type {number[]} */
+	const lapBounds = [];
+	if (input.laps && input.laps.count > 1) {
+		for (let j = 1; j < input.laps.count; j++) lapBounds.push(input.laps.firstStartM + j * input.laps.lapM);
+	}
 	for (let i = 1; i < sequence.length - 1; i++) {
 		if (sequence[i - 1] !== sequence[i + 1]) continue;
 		let k = 1;
 		while (i - k - 1 >= 0 && i + k + 1 < sequence.length && sequence[i - k - 1] === sequence[i + k + 1]) k++;
-		// Measured on the published course only, so a lead-in trimmed off the
-		// start does not make a turn a few metres after the start box count.
 		const before = cum[i] - Math.max(cum[i - k], offsetM);
 		const after = Math.min(cum[i + k], offsetM + lengthM) - cum[i];
 		if (Math.min(before, after) < TURNAROUND_MIN_M) continue;
-		const onName = edgeWay[i - 1]?.tags?.name?.trim().toLowerCase() ?? null;
+		if (lapBounds.some((b) => Math.abs(cum[i] - b) <= LAP_MATCH_M)) continue;
+		const onNames = new Set(
+			edgeWay
+				.slice(i - k, i)
+				.map((w) => w?.tags?.name?.trim().toLowerCase())
+				.filter(Boolean),
+		);
 		const landmark = allWays
 			.filter((w) => w.nodes.includes(sequence[i]))
 			.map((w) => w.tags?.name?.trim() ?? '')
-			.filter((n) => n && n.toLowerCase() !== onName)
+			.filter((n) => n && !onNames.has(n.toLowerCase()))
 			.sort()[0];
 		raw.push({ kind: 'turnaround', at: cum[i], ...(landmark ? { landmark: landmark.slice(0, MAX_NAME_LENGTH) } : {}) });
 	}
