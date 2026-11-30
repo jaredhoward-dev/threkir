@@ -1,0 +1,197 @@
+{
+  "park": {
+    "slug": "chippokes",
+    "name": "Chippokes State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/chippokes",
+    "osm_boundary": "way/419598746"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "chippokes-half",
+      "name": "Chippokes State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6793.6,
+      "lead_in_m": 493.2,
+      "start_line_from_lead_in_start_m": 134.9,
+      "start_finish": {
+        "lat": 37.135989,
+        "lng": -76.722934
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/419600721,way/419600722",
+      "source_checked_at": "2026-11-30",
+      "geojson": "chippokes-half.geojson",
+      "elevation_m": 31,
+      "checkpoints": [
+        {
+          "lat": 37.135713,
+          "lng": -76.716369
+        },
+        {
+          "lat": 37.138338,
+          "lng": -76.713525
+        },
+        {
+          "lat": 37.143454,
+          "lng": -76.718257
+        },
+        {
+          "lat": 37.133953,
+          "lng": -76.717535
+        },
+        {
+          "lat": 37.135941,
+          "lng": -76.709825
+        },
+        {
+          "lat": 37.142793,
+          "lng": -76.715866
+        },
+        {
+          "lat": 37.134145,
+          "lng": -76.71938
+        },
+        {
+          "lat": 37.134099,
+          "lng": -76.709579
+        },
+        {
+          "lat": 37.141302,
+          "lng": -76.712279
+        }
+      ],
+      "waypoint_count": 809,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the equestrian parking area off Chippokes Farm Road and walk onto the Equestrian Trail; the start line is on it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Equestrian Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 7043
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Plantation Road",
+            "at_m": 7141
+          },
+          {
+            "kind": "lap",
+            "at_m": 7152,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13946,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
