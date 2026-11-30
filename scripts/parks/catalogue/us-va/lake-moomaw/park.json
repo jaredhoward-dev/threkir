@@ -23,9 +23,18 @@
   ],
   "refused": {},
   "fords": [],
+  "seasonal_closures": [
+   {
+    "trails": "The whole Bolar Mountain Recreation Area, so the whole course",
+    "closure": "Open in the summer season only: the Forest Service page lists the site closed outside the season, and Recreation.gov gave a tentative 2026 opening of May 15 for its campgrounds and beach, subject to the wastewater-plant replacement; day-use hours when open are 7 a.m. to 9 p.m. Issue #1434 records 2026 road construction at the site (checked 2026-11-30). The NFS Trails layer gives the trails themselves no seasonal closure. Nothing in the build or the load reads this: the course loads open all year.",
+    "source_urls": [
+     "https://www.fs.usda.gov/r08/gwj/recreation/bolar-mountain-recreation-area",
+     "https://www.recreation.gov/camping/campgrounds/234557"
+    ]
+   }
+  ],
   "access_notes": [
    "Every walked way matches a George Washington & Jefferson NF system trail in the Forest Service's NFS Trails layer (Bolar Loop 722, Sugar Hollow 721, Fee Booth Spur 723): hiker use managed all year, bikes accepted, horses discouraged, motor vehicles restricted, none in a special management area (checked 2026-11-30).",
-   "Bolar Mountain Recreation Area is a summer-season site: the Forest Service page lists it closed outside the season, and Recreation.gov gave a tentative 2026 opening of May 15 for its campgrounds and beach, subject to the wastewater-plant replacement; day-use hours when open are 7 a.m. to 9 p.m. Issue #1434 records 2026 road construction at the site (checked 2026-11-30). The trails themselves carry no seasonal closure in the NFS Trails layer.",
    "USFS rules from fs.usda.gov as recorded in issue #1434 (checked 2026-11-18): any organised race needs an event permit regardless of size, proposals due Feb 15; races are banned in Wilderness and limited to designated Appalachian Trail crossings. This course touches neither.",
    "Other system trails at Bolar Mountain (Greenwood Point 720, Roadside 724, Bolar Picnic Spur 725, Island Overlook Spur 726, Campground 1 Spur 727) are not walked."
   ]
@@ -64,7 +73,7 @@
    ],
    "start_note": "Start and finish on the Fee Booth Spur Trail, about 240 m below its junction with the Bolar Loop Trail. One lap: up the spur to the Bolar Loop junction and back down, round the Sugar Hollow and Bolar Loop trails above Lake Moomaw's north shore, then down the spur to the finish. Wooded, native-surface mountain trail with about 150 m of climb, shared with bikes. Summer season only.",
    "route_guide": {
-    "getting_there": "Bolar Mountain Recreation Area, at the north end of Lake Moomaw, opens in the summer season only. Park in the beach-area car parks (about 700 m from the start) and walk to the Fee Booth Spur Trail, which leaves Moomaw Road; the start line is on the spur about 790 m up from the road.",
+    "getting_there": "Bolar Mountain Recreation Area, at the north end of Lake Moomaw, is open in the summer season only. The nearest mapped car parks, in the beach area, are 695-785 m from the start line in a straight line. The start line is on the Fee Booth Spur Trail, about 785 m up the trail from where it leaves Moomaw Road and 240 m below its junction with the Bolar Loop Trail.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 3,
