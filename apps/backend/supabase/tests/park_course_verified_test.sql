@@ -1,5 +1,5 @@
 -- The verified tier on park course boards (issue #1455, decisions § 2639,
--- migration 20280111100000).
+-- migrations 20280111100000 and 20280111100100).
 --
 -- One park course in America/New_York, October 2026, all runs on foot:
 --   W  watch run, scored, never rewritten          290 s   verified
@@ -7,12 +7,13 @@
 --   S  Strava import, `recorded`, scored           310 s   on the board, not verified
 --   N  app run, never scored by segment-match      320 s   on the board, not verified
 --   R  app run, scored, then rewritten by owner    330 s   on the board, not verified
---   L  app run, effort written after the pass      340 s   on the board, not verified
--- V reads the boards and has no effort.
+--   L  app run, effort no server pass matched      340 s   on the board, not verified
+-- V reads the boards and has no effort. P (owner L) is a fresh app run whose
+-- owner writes a far-course effort before record_segment_match runs.
 
 begin;
 
-select plan(9);
+select plan(13);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -69,13 +70,15 @@ select run_id, user_id, at, 5000, 1200, source, 'run',
        true
 from pcv_efforts;
 
-insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
-select 'f1f1f1f1-0000-0000-0000-0000000000e1', run_id, user_id, t, at from pcv_efforts
+-- What record_segment_match writes: every effort but L's carries the stamp.
+insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, server_matched_at)
+select 'f1f1f1f1-0000-0000-0000-0000000000e1', run_id, user_id, t, at, now() from pcv_efforts
 where run_id <> 'f2f2f2f2-0000-0000-0000-000000000006';
 
--- L's effort row is written after its run's scoring pass.
-insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, created_at)
-select 'f1f1f1f1-0000-0000-0000-0000000000e1', run_id, user_id, t, at, now() + interval '1 minute'
+-- L's effort no server pass matched (a web-fallback row on a course the
+-- matcher never considered).
+insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
+select 'f1f1f1f1-0000-0000-0000-0000000000e1', run_id, user_id, t, at
 from pcv_efforts where run_id = 'f2f2f2f2-0000-0000-0000-000000000006';
 
 -- What a segment-match pass leaves behind, for every run but N's.
@@ -88,6 +91,15 @@ insert into private.run_track_scored_hash (run_id, scored_version, scored_etag)
 select run_id, 'v1', 'etag-v1' from pcv_efforts
 where run_id <> 'f2f2f2f2-0000-0000-0000-000000000004'
 on conflict (run_id) do nothing;
+
+-- P: a fresh app run with its stored track, not yet scored.
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, metadata, is_public, track_url)
+values ('f2f2f2f2-0000-0000-0000-000000000007', '00000000-0000-0000-0000-0000000f1006',
+        '2026-10-21T14:00:00Z', 5000, 1200, 'app', 'run', '{}', true,
+        '00000000-0000-0000-0000-0000000f1006/f2f2f2f2-0000-0000-0000-000000000007.json.gz');
+insert into storage.objects (bucket_id, name, version, metadata)
+values ('runs', '00000000-0000-0000-0000-0000000f1006/f2f2f2f2-0000-0000-0000-000000000007.json.gz',
+        'p1', '{"eTag":"etag-p1"}');
 
 -- R's owner rewrote the scored track; the effort's state is left `ok` so the
 -- stamp alone is what is measured.
@@ -106,7 +118,7 @@ select results_eq(
       where e.global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1'
       order by p.t $$,
   $$ values (true), (true), (false), (false), (false), (false) $$,
-  'effort_is_verified: watch and app runs verify; recorded import, unscored, rewritten and late rows do not'
+  'effort_is_verified: watch and app runs verify; recorded import, unscored, rewritten and unmatched rows do not'
 );
 
 -- 2. A non-ok effort is never verified, even on a clean run.
@@ -170,24 +182,72 @@ select results_eq(
   'run_park_course_times: the season and month places are ordinals, not the verified flag'
 );
 
--- ── A client insert takes the server's clock ──
+-- ── The far-course write the matcher never considers ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1006"}';
 
--- 8. The web fallback writer cannot backdate its row before the pass.
+-- 8. Before the server pass, the owner writes a fast effort on a course far
+--    from the track, claiming the stamp and a backdated created_at.
 select lives_ok(
-  $$ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, created_at)
-     values ('f1f1f1f1-0000-0000-0000-0000000000e2', 'f2f2f2f2-0000-0000-0000-000000000006',
-             '00000000-0000-0000-0000-0000000f1006', 400, '2026-10-20T14:05:00Z', '2000-01-01T00:00:00Z') $$,
-  'the owner writes a fallback effort with a backdated created_at'
+  $$ insert into global_segment_efforts
+       (global_segment_id, run_id, user_id, time_seconds, started_at, created_at, server_matched_at)
+     values ('f1f1f1f1-0000-0000-0000-0000000000e2', 'f2f2f2f2-0000-0000-0000-000000000007',
+             '00000000-0000-0000-0000-0000000f1006', 300, '2026-10-21T14:05:00Z',
+             '2000-01-01T00:00:00Z', '2000-01-01T00:00:00Z') $$,
+  'the owner writes a far-course effort claiming server_matched_at and an old created_at'
 );
 
 reset role;
+set local "request.jwt.claims" = '{}';
+
+-- 9. Neither claimed value lands.
+select results_eq(
+  $$ select server_matched_at is null, created_at = now()
+       from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007'
+        and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e2' $$,
+  $$ values (true, true) $$,
+  'a client-written effort gets no server_matched_at and created_at = now()'
+);
+
+-- 10. The server pass scores the stored track; only the loop near it is a
+--     candidate.
 select is(
-  (select created_at from global_segment_efforts
-    where run_id = 'f2f2f2f2-0000-0000-0000-000000000006'
-      and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e2'),
-  now(),
-  'a client-written effort gets created_at = now(), not the value it sent'
+  record_segment_match('f2f2f2f2-0000-0000-0000-000000000007', 'p1', 37.2, -77.2, 37.204, -77.2,
+    array['f1f1f1f1-0000-0000-0000-0000000000e1']::uuid[],
+    '[{"global_segment_id":"f1f1f1f1-0000-0000-0000-0000000000e1","time_seconds":335,"started_at":"2026-10-21T14:02:00Z"}]'::jsonb),
+  'recorded',
+  'record_segment_match records the pass'
+);
+
+-- 11. The effort the pass matched is stamped and verified.
+select results_eq(
+  $$ select server_matched_at is not null, private.effort_is_verified(id)
+       from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007'
+        and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1' $$,
+  $$ values (true, true) $$,
+  'a server-matched effort is stamped and verified'
+);
+
+-- 12. The far-course row survives the pass (not a candidate) and is still
+--     not verified, although its created_at precedes the pass.
+select results_eq(
+  $$ select server_matched_at is null, private.effort_is_verified(id)
+       from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007'
+        and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e2' $$,
+  $$ values (true, false) $$,
+  'the far-course client row the pass never considered stays unverified'
+);
+
+-- 13. The stamped row holds the time the pass computed from the track.
+select results_eq(
+  $$ select time_seconds::int, server_matched_at is not null
+       from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007'
+        and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e1' $$,
+  $$ values (335, true) $$,
+  'the matched effort carries the time the pass computed'
 );
 
 select * from finish();

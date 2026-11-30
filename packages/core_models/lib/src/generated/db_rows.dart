@@ -3596,6 +3596,7 @@ class GlobalSegmentEffortRow {
   static const String colMatchedBy = 'matched_by';
   static const String colState = 'state';
   static const String colStateReason = 'state_reason';
+  static const String colServerMatchedAt = 'server_matched_at';
 
   final String id;
   final String globalSegmentId;
@@ -3607,6 +3608,7 @@ class GlobalSegmentEffortRow {
   final String matchedBy;
   final String state;
   final String? stateReason;
+  final DateTime? serverMatchedAt;
 
   const GlobalSegmentEffortRow({
     required this.id,
@@ -3619,6 +3621,7 @@ class GlobalSegmentEffortRow {
     required this.matchedBy,
     required this.state,
     this.stateReason,
+    this.serverMatchedAt,
   });
 
   factory GlobalSegmentEffortRow.fromJson(Map<String, dynamic> json) => GlobalSegmentEffortRow(
@@ -3632,6 +3635,7 @@ class GlobalSegmentEffortRow {
     matchedBy: json['matched_by'] as String,
     state: json['state'] as String,
     stateReason: json['state_reason'] as String?,
+    serverMatchedAt: parseIsoStrictValue(json['server_matched_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3645,6 +3649,7 @@ class GlobalSegmentEffortRow {
     colMatchedBy: matchedBy,
     colState: state,
     colStateReason: stateReason,
+    colServerMatchedAt: serverMatchedAt?.toIso8601String(),
   };
 
   GlobalSegmentEffortRow copyWith({
@@ -3658,6 +3663,7 @@ class GlobalSegmentEffortRow {
     String? matchedBy,
     String? state,
     String? stateReason,
+    DateTime? serverMatchedAt,
   }) => GlobalSegmentEffortRow(
     id: id ?? this.id,
     globalSegmentId: globalSegmentId ?? this.globalSegmentId,
@@ -3669,6 +3675,7 @@ class GlobalSegmentEffortRow {
     matchedBy: matchedBy ?? this.matchedBy,
     state: state ?? this.state,
     stateReason: stateReason ?? this.stateReason,
+    serverMatchedAt: serverMatchedAt ?? this.serverMatchedAt,
   );
 }
 
