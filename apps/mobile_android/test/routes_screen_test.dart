@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show MapControlButton;
+import 'package:ui_kit/ui_kit.dart'
+    show EmptyState, FilterBar, MapControlButton;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
@@ -83,6 +84,25 @@ class _BookmarksDownApi extends ApiClient {
     bookmarkCalls++;
     throw Exception('saved_routes unreachable');
   }
+}
+
+/// Signed in with nothing in the cloud, so Sync from cloud shows beside
+/// Import and every read answers empty.
+class _SignedInApi extends _FakeApi {
+  @override
+  String? get userId => 'u';
+
+  @override
+  Future<cm.KeysetPage<cm.Route>> getRoutes({
+    int limit = 200,
+    List<Object?>? after,
+    bool starredOnly = false,
+  }) async =>
+      const cm.KeysetPage(<cm.Route>[], null);
+
+  @override
+  Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
+      const [];
 }
 
 List<cm.Route> _makeRoutes(int count) {
@@ -288,11 +308,8 @@ void main() {
       await _pump(tester, prefs: prefs);
       await tester.pump();
       expect(find.byType(FloatingActionButton), findsOneWidget);
-      // The empty-state hint now ALSO surfaces an "Import" label
-      // inline (matching the FAB) so a first-time user can pair
-      // the verbal CTA with the visual button. There are
-      // therefore two "Import" texts on an empty screen — one in
-      // the FAB, one in the hint row.
+      // The empty state's copy names Import; the FAB is the one button
+      // carrying it (issue #1509: the state has no button of its own).
       expect(find.text('Import'), findsAtLeastNWidgets(1));
       expect(find.byIcon(Icons.upload_file), findsAtLeastNWidgets(1));
     });
@@ -1079,6 +1096,115 @@ void main() {
           reason: 'a tab body\'s actions live in its control row, hosted or '
               'pushed');
     });
+
+    // Issue #1509: Import and Sync sat on a row of their own under the view
+    // menu (the trailing of a second, otherwise empty FilterBar), and the
+    // empty state's Build repeated the FAB.
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+          'at ${scale}x with no routes, Import and Sync sit on the view row, '
+          'centred on it, and Build shows once', (tester) async {
+        usePhone(tester);
+        final prefs = await _makePrefs();
+        await _pump(tester,
+            prefs: prefs, api: _SignedInApi(), textScale: scale);
+        await pumpUntil(tester,
+            () => find.byIcon(Icons.cloud_download).evaluate().isNotEmpty,
+            describe: 'the first sync settles');
+        expect(tester.takeException(), isNull, reason: 'no overflow stripe');
+
+        final viewBar = find.byKey(const ValueKey('routes-view-bar'));
+        final menu = find.byKey(const ValueKey('routes-view-menu'));
+        final import = find.byKey(const ValueKey('routes-import-action'));
+        final sync = find.byTooltip('Sync from cloud');
+        expect(find.byType(FilterBar), findsOneWidget,
+            reason: 'no second row is left holding only the icons');
+        final menuRect = tester.getRect(menu);
+        for (final (what, action) in [('Import', import), ('Sync', sync)]) {
+          expect(find.descendant(of: viewBar, matching: action),
+              findsOneWidget,
+              reason: '$what is on the My routes row');
+          expect(tester.getCenter(action).dy,
+              closeTo(menuRect.center.dy, 0.5),
+              reason: '$what is centred on the menu\'s line');
+          expect(tester.getRect(action).left,
+              greaterThanOrEqualTo(menuRect.right),
+              reason: '$what is after the menu');
+          expectInsideScreen(tester, action, what);
+        }
+        expect(tester.getRect(sync).right,
+            closeTo(phone.width - gutter, 0.5),
+            reason: 'the actions are right-aligned to the gutter');
+
+        expect(find.text('No routes yet'), findsOneWidget);
+        expect(find.text('Build'), findsOneWidget,
+            reason: 'Build is the FAB alone, not also the empty state\'s '
+                'button');
+        expect(find.widgetWithText(FloatingActionButton, 'Build'),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byType(EmptyState),
+                matching: find.byWidgetPredicate((w) => w is ButtonStyleButton &&
+                    w is! TextButton)),
+            findsNothing,
+            reason: 'only the Public routes link stays in the empty state');
+        expect(find.byKey(const ValueKey('routes-empty-explore')),
+            findsOneWidget);
+      });
+
+      testWidgets(
+          'at ${scale}x with routes, the actions stay on the view row and '
+          'search, Starred and Filters keep their row', (tester) async {
+        usePhone(tester);
+        final prefs = await _makePrefs();
+        // ignore: invalid_use_of_visible_for_testing_member
+        final store = LocalRouteStore()..debugSeed(plainRoutes(3));
+        await _pump(tester,
+            prefs: prefs,
+            api: _SignedInApi(),
+            routeStore: store,
+            textScale: scale);
+        await pumpUntil(tester,
+            () => find.byIcon(Icons.cloud_download).evaluate().isNotEmpty,
+            describe: 'the first sync settles');
+        expect(tester.takeException(), isNull, reason: 'no overflow stripe');
+
+        final viewBar = find.byKey(const ValueKey('routes-view-bar'));
+        final filterBar = find.byKey(const ValueKey('routes-filter-bar'));
+        final menu = find.byKey(const ValueKey('routes-view-menu'));
+        final import = find.byKey(const ValueKey('routes-import-action'));
+        final sync = find.byTooltip('Sync from cloud');
+        for (final action in [import, sync]) {
+          expect(find.descendant(of: viewBar, matching: action),
+              findsOneWidget);
+          expect(find.descendant(of: filterBar, matching: action),
+              findsNothing);
+          expect(tester.getCenter(action).dy,
+              closeTo(tester.getCenter(menu).dy, 0.5));
+        }
+
+        final field = find.descendant(
+            of: filterBar, matching: find.byType(TextField));
+        final starred = find.descendant(
+            of: filterBar, matching: find.byKey(const Key('filter-bar-toggle')));
+        final filters = find.descendant(
+            of: filterBar, matching: find.byKey(const Key('filter-bar-filters')));
+        expect(field, findsOneWidget);
+        for (final control in [starred, filters]) {
+          expect(tester.getCenter(control).dy,
+              closeTo(tester.getCenter(field).dy, 1),
+              reason: 'search, Starred and Filters share one row');
+        }
+        expect(tester.getRect(field).top,
+            greaterThanOrEqualTo(tester.getRect(menu).bottom),
+            reason: 'the search row is under the view row');
+        expect(tester.getRect(starred).left,
+            greaterThanOrEqualTo(tester.getRect(field).right));
+        expectInsideScreen(tester, filters, 'Filters');
+        expectInsideScreen(tester, starred, 'Starred');
+      });
+    }
   });
 
   // Owner decision 1 on issue #1374: Routes is My routes · Explore, and the
