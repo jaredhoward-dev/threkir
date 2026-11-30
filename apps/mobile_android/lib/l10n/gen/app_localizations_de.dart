@@ -24519,6 +24519,64 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get runDetailParkCourseStanding =>
+      'Parkstrecken-Zeiten nicht in der Bestenliste';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: Deine $time steht nicht in der Bestenliste. $reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: Deine $time steht nicht in der Bestenliste.';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: Deine $time wird geprüft und steht nicht in der Bestenliste, bis jemand sie kontrolliert hat. $reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: Deine $time wird geprüft und steht nicht in der Bestenliste, bis jemand sie kontrolliert hat.';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil die Aktivitätsart $activity ist. Bestenlisten zählen nur Läufe, Spaziergänge und Wanderungen zu Fuß.';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er von Hand eingetragen wurde. Bestenlisten zählen nur aufgezeichnete Läufe.';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er auf einem Laufband oder Trainer absolviert wurde. Bestenlisten zählen nur Läufe auf der Strecke selbst.';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil Strava die Aktivität markiert hat. Markierte Aktivitäten zählen nicht.';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er auf diese Weise importiert wurde. Bestenlisten zählen nur aufgezeichnete Läufe.';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: keine Zeit. Ein Teil deines Standorts kam von einer App für simulierte Standorte, deshalb kann die Zeit nicht zählen. Schalte den simulierten Standort aus und zeichne die Strecke erneut auf.';
+  }
+
+  @override
   String runDetailParkCourseAttemptProgress(String progress, String total) {
     return '$progress von $total';
   }

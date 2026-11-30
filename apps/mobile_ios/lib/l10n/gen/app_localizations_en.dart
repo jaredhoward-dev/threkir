@@ -24263,6 +24263,63 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get runDetailParkCourseStanding => 'Park course times off the board';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: your $time isn\'t on the board. $reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: your $time isn\'t on the board.';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: your $time is under review, and it\'s off the board until someone has checked it. $reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: your $time is under review, and it\'s off the board until someone has checked it.';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'This run\'s course times aren\'t on the boards because its activity type is $activity. Boards count only runs, walks and hikes on foot.';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'This run\'s course times aren\'t on the boards because it was entered by hand. Boards count only recorded runs.';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'This run\'s course times aren\'t on the boards because it was done on a treadmill or trainer. Boards count only runs on the course itself.';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'This run\'s course times aren\'t on the boards because Strava flagged the activity. Boards don\'t count flagged activities.';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'This run\'s course times aren\'t on the boards because of how it was imported. Boards count only recorded runs.';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: no time. Some of your location fixes came from a mock-location app, so the time can\'t count. Turn mock location off and record the course again.';
+  }
+
+  @override
   String runDetailParkCourseAttemptProgress(String progress, String total) {
     return '$progress of $total';
   }

@@ -2,17 +2,32 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { attemptCard } from '#lib/parks/park_course_attempts.ts';
+	import type { StandingNote } from '#lib/parks/park_course_standing.ts';
 	import type { ParkCourseAttempt } from '#lib/types.ts';
 
 	interface Props {
 		attempts: ParkCourseAttempt[];
+		/// Why a time the run did set is off the board, and what to do
+		/// (`parkCourseStandingNotes`, issue #1455).
+		notes?: StandingNote[];
 	}
-	let { attempts }: Props = $props();
+	let { attempts, notes = [] }: Props = $props();
 
 	const cards = $derived(
 		attempts.map((a) => ({ id: a.parkCourseId, ...attemptCard(a, getUnit(), currentLocale(), m) })),
 	);
 </script>
+
+{#if notes.length > 0}
+	<section class="attempts" aria-labelledby="park-course-standing-heading" data-testid="run-park-course-standing">
+		<h3 id="park-course-standing-heading">{m('runDetail.parkCourseStanding')}</h3>
+		<ul>
+			{#each notes as n (n.id)}
+				<li class="note" data-testid="run-park-course-standing-note">{n.text}</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 {#if cards.length > 0}
 	<section class="attempts" aria-labelledby="park-course-attempts-heading" data-testid="run-park-course-attempts">
@@ -68,6 +83,13 @@
 		border-radius: var(--radius-lg);
 		color: var(--color-text);
 		text-decoration: none;
+	}
+	.note {
+		padding: 0.75rem 1rem;
+		background: var(--color-bg-tertiary);
+		border-radius: var(--radius-lg);
+		font-size: 1rem;
+		line-height: 1.4;
 	}
 	.attempt:hover,
 	.attempt:focus-visible {

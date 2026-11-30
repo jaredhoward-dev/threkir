@@ -9691,6 +9691,7 @@ export type Database = {
         Returns: {
           course_name: string
           course_slug: string
+          counts_on_boards: boolean
           effort_id: string
           global_segment_id: string
           month: number

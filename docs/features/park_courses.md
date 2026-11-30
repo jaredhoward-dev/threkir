@@ -367,6 +367,35 @@ Lake Trail's line), and no real course of either shape is in the boards
 pgTAP test yet. A run scored before this shipped has no attempts until it is scored again
 (a backfill or a track rewrite).
 
+### Mocked location and times off the board
+
+Issue #1455, decisions § 2629. Two more things run detail tells the owner, in
+the same section (web `RunParkCourseAttempts.svelte`, Dart
+`widgets/run_park_course_attempts.dart`):
+
+- **`mocked_location`.** A completed effort the physics check refuses for a
+  mocked fix (decisions § 2624) is not written, and `segment-match` records an
+  attempt with outcome `mocked_location` for it instead (`withMockedAttempts`
+  in `segment-match/lib.ts`: progress the whole course, the diagnosis's own
+  length and checkpoint count). The card says to turn mock location off and
+  record the course again. Only the scorer writes this outcome, since only it
+  knows the refusal reason; the diagnosis on every platform never produces it.
+  The speed refusals (teleport, sprint ceiling, world best) stay log-only.
+  Migrations `20280108190000` / `20280108190001`.
+- **Off the board.** A time the run did set gets a note when it does not
+  count: `excluded` or `under_review` (decisions § 2626) shows the course, the
+  time and the decider's `state_reason` verbatim; an `ok` time the server
+  reports as not counting (`run_park_course_times.counts_on_boards`, from
+  `private.effort_counts_on_boards`, migration `20280108190002`) gets one
+  note for the run, worded from `metadata.import_provenance` (manual, trainer,
+  flagged, or unclassified) and otherwise naming the activity type. The rule
+  itself lives only in SQL; the clients word the reason
+  (`parks/park_course_standing.ts`, `parkCourseStandingNotes` in Dart).
+
+Not built: a "Change activity type" action (no activity-type edit flow exists
+on web or mobile) and "Ask for a review" (no appeal endpoint yet, #1455's
+Appeal line).
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration
@@ -406,8 +435,9 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
   `fetchRecapParkCourses` and its Dart twin) read only `ok` efforts, and
   course closure (`private.close_park_courses_failing_runs`) counts only `ok`
   efforts as runs that made it round. The base table shows a non-ok effort to
-  its owner alone, and `run_park_course_times` returns `state` and
-  `state_reason` so run detail can say why a time has no place. Owners cannot
+  its owner alone, and `run_park_course_times` returns `state`,
+  `state_reason` and `counts_on_boards` (§ 2629) so run detail can say why a
+  time has no place. Owners cannot
   write a non-ok state or delete a non-ok effort; only the service role
   changes a state. A re-score (`record_segment_match`) never deletes a non-ok
   effort, even when the pass no longer matches that course, and a re-match

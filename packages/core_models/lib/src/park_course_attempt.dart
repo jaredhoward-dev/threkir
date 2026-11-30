@@ -13,7 +13,11 @@ enum ParkCourseAttemptOutcome {
   skippedCheckpoint,
   offCourse,
   gpsGap,
-  wrongDirection;
+  wrongDirection,
+
+  /// Never from the diagnosis: `segment-match` writes it for a completed
+  /// effort the physics check refused for a mocked fix (decisions § 2629).
+  mockedLocation;
 
   /// The column's spelling.
   String get wire => switch (this) {
@@ -22,6 +26,7 @@ enum ParkCourseAttemptOutcome {
         ParkCourseAttemptOutcome.offCourse => 'off_course',
         ParkCourseAttemptOutcome.gpsGap => 'gps_gap',
         ParkCourseAttemptOutcome.wrongDirection => 'wrong_direction',
+        ParkCourseAttemptOutcome.mockedLocation => 'mocked_location',
       };
 
   /// Null for a value this build does not know.

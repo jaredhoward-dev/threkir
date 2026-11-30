@@ -22,7 +22,7 @@
 
 begin;
 
-select plan(52);
+select plan(53);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -243,6 +243,11 @@ select is(
   (select month_rank from run_park_course_times('b6b6b6b6-0000-0000-0000-0000000000b4'::uuid)),
   2,
   'run_park_course_times: month_rank is the place on that month''s board'
+);
+select is(
+  (select counts_on_boards from run_park_course_times('b6b6b6b6-0000-0000-0000-0000000000b4'::uuid)),
+  true,
+  'run_park_course_times: a placed run on foot counts on the boards (decisions § 2629)'
 );
 
 -- 20. Another runner asking about A's run gets nothing.
