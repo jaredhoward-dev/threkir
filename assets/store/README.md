@@ -6,7 +6,7 @@ The Play and App Store screenshots are made from the real app on seeded demo dat
 
 `.github/workflows/store-screenshots.yml` runs on demand (Actions → Store screenshots → Run workflow) and on any PR that touches this pipeline. Its `capture` job makes the Play set on an Android emulator and its `capture-ios` job makes the App Store set on an iOS simulator, from the same suite. The Android job does the following:
 
-1. Starts the local Supabase stack (`.github/actions/start-supabase`) and loads `demo/store_demo_seed.sql`. That file creates a dedicated demo account (`store-demo@threkir.test`, "Sam Rivera") on the free tier with health-data consent and no sex set, an active plan for the fictional Wrenfield Half Marathon and a coach thread on that plan. Free, because the listing says the analysis is not locked, so nothing in it may come from a paid state; consent, because per-point heart rate is kept only with it. The plan is what the app's generator writes for that profile and a 1:45:00 half with no recent 5K (a female profile would take a 3% slower pace calibration): VDOT 42.64 (`vdotFromRace`), tempo 4:50/km (Daniels' threshold pace at that VDOT) and the other paces `resolveTrainingPaces` gives for that goal. Its latest quality session before today is a 10K tune-up. Every date is relative to the run day, so a capture made on any day shows today in week 6 of 12 with the race six weeks out. The plan's Monday-to-Saturday sessions are rotated so that today is always the tempo (Sunday stays the long run, and on a Sunday today is the long run), because the Today panel's caption promises a run one tap away and a rest day would contradict it. `demoSlotFor` in `demo_data.dart` is the same rotation. No session is ticked off by hand: the app pushes a run for every past session and the server's run-to-workout matcher links each one, as it does for a real runner. A hand tick on top of a run counts the session twice in the week's distance.
+1. Starts the local Supabase stack (`.github/actions/start-supabase`) and loads `demo/store_demo_seed.sql`. That file creates a dedicated demo account (`store-demo@threkir.test`, "Sam Rivera") on the free tier with health-data consent and no sex set, an active plan for the fictional Wrenfield Half Marathon and a coach thread on that plan. It also holds a private yoga session plan, "Runner's yoga: hips and hamstrings" (seven movements, four of them per side, so eleven steps), for the session-plan panel. The gym-routine panel's routine ("Runner strength A": five exercises of three planned sets each, `demoRoutineExercises` in `demo_data.dart`) is not in the SQL: the suite writes it into the device's routine store with `LocalRoutineStore.createLocal`, the path the routine editor takes, so the weights shown are targets the runner set, never lifts the app claims were done. Free, because the listing says the analysis is not locked, so nothing in it may come from a paid state; consent, because per-point heart rate is kept only with it. The plan is what the app's generator writes for that profile and a 1:45:00 half with no recent 5K (a female profile would take a 3% slower pace calibration): VDOT 42.64 (`vdotFromRace`), tempo 4:50/km (Daniels' threshold pace at that VDOT) and the other paces `resolveTrainingPaces` gives for that goal. Its latest quality session before today is a 10K tune-up. Every date is relative to the run day, so a capture made on any day shows today in week 6 of 12 with the race six weeks out. The plan's Monday-to-Saturday sessions are rotated so that today is always the tempo (Sunday stays the long run, and on a Sunday today is the long run), because the Today panel's caption promises a run one tap away and a rest day would contradict it. `demoSlotFor` in `demo_data.dart` is the same rotation. No session is ticked off by hand: the app pushes a run for every past session and the server's run-to-workout matcher links each one, as it does for a real runner. A hand tick on top of a run counts the session twice in the week's distance.
 2. Boots an API 34 Pixel 6 emulator and runs `apps/mobile_android/integration_test/store/store_screenshots_capture.dart` with `flutter drive --profile` through `capture.sh`, which also works by hand against any booted device and local stack. The suite does the following:
    - writes six weeks of base running and the plan's runs into the device's run store (`demo_data.dart`). Without the base, five weeks of history from nothing reads as heavy fatigue on Today's readiness line. Two runs are written by hand rather than from the session's target:
      - the hero run, the most recent run that is not a long run: one counter-clockwise lap of Central Park's full loop of drives from Columbus Circle (6.1 miles; 9.76 km traced), over a real line and real elevations (`hero_route.dart`, below). It is run at an even effort that tires a little, so raw pace fades up Harlem Hill in the sixth km while the grade-adjusted pace holds, and it carries a heart rate on every point;
@@ -32,6 +32,8 @@ Each capture is the pushed screen's own layer (`RenderRepaintBoundary.toImage`, 
 | `progress` | Progress, scrolled to the Race-time predictor | 360 dp at 2.667 / 3.258: its four columns need about 270 dp of row, which 320 cannot give | light | `predictor-card`, `predictor-row-{5k,10k,half,marathon}` |
 | `plan` | plan detail with "Plan progress" open | the device's width and ratio | light | `plan-header`, `plan-week`, `plan-progress` |
 | `coach` | the Coach on the seeded thread | the device's width and ratio | dark | `coach-context`, `coach-last-exchange` |
+| `session-plan` | the seeded yoga session plan (`SessionDetailScreen`), shown whole | the device's width and ratio | light | `session-hero`, `session-first-step` |
+| `gym-routine` | the demo strength routine (`RoutineDetailScreen`), shown whole | the device's width and ratio | dark | `routine-hero` |
 
 The run-detail (320 dp) and Progress (360 dp) captures set the test view's size and pixel ratio, so the app lays itself out at that width and the column fills the panel card pixel for pixel (960 px for Play, 1173 px for the App Store). The plan capture's view is 1600 dp tall so the "Plan progress" card is on screen with the header; the panel crops sections, so the height never shows.
 
@@ -85,6 +87,8 @@ Before the script exits 0, it checks every PNG for the exact size and for 8-bit 
   - `predicted_half_is_goal`: the Half rung shows the goal's h:mm, from :00 to :29.
   - `plan_is_half`: the plan's race is a half marathon.
   - `vdot_matches_goal`: the VDOT chip equals `vdotFromRace` of the goal.
+  - `session_plan_yoga_steps`: the session plan is yoga, expands to at least 8 steps with 6 rows on screen, and has a per-side step.
+  - `routine_sets_planned`: the routine lists at least 4 exercises, matching the hero's count, and every one plans at least 2 sets.
 - **A store listing rule broken in a headline or kicker.** No Free, Best, Top, New, Sale, call to action, price, other app or platform, miles or feet, "real" or "true" pace, all-caps word or emoji.
 - **A line that only fits below 0.094 of the panel width.** Rewrite the line instead.
 - **Text under 4.5:1 against its ground.** This is measured from the ground's own gradients.
@@ -112,6 +116,7 @@ The order of `panels` is the listing order. Each panel has:
 - `ground` and `theme` (the capture's app theme).
 - `numbers` and `claims`.
 - `crops`: a list, or a map of lists keyed by target.
+- `targets` (optional): the targets the panel ships on; without it, every target. Each target's `max_panels` is what its store takes (Play 8 phone screenshots, the App Store 10), and the render fails when a set has more. Play's set leaves out `pacing` (decisions § 2665).
 
 Each crop takes `capture`, plus `from` and `to` section names. The crop runs from the top of `from` to the bottom of `to`, at the capture's full width. Optional keys:
 
@@ -158,6 +163,8 @@ A card that still leaves more than 200 px of bare ground is named in the render'
   - `progress`: `predictor-card` and `predictor-row-{5k,10k,half,marathon}`.
   - `plan`: `plan-header`, `plan-week`, and optionally `plan-progress`, which is "Plan progress" expanded.
   - `coach`: `coach-context`, which is the chip row, and `coach-last-exchange`, from the question bubble to the end of the answer bubble.
+  - `session-plan`: `session-hero` (the plan's title block) and `session-first-step`; the device panel shows the whole screen.
+  - `gym-routine`: `routine-hero` (the title, exercise count and notes); the device panel shows the whole screen.
 - **Width:** the run-detail captures are 320 dp wide and Progress 360, so the predictor's columns never wrap.
 
 `numbers.json` holds the numbers as the app formats them on screen, from the code the screens use:
@@ -184,7 +191,11 @@ A card that still leaves more than 200 px of bare ground is named in the render'
       "10k": { "...": "..." }, "half": { "...": "..." }, "marathon": { "...": "..." }
     }
   },
-  "plan": { "weeks": 12, "goal": "1:45:00", "goal_distance_m": 21097.5, "vdot": "42.6", "race_name": "..." }
+  "plan": { "weeks": 12, "goal": "1:45:00", "goal_distance_m": 21097.5, "vdot": "42.6", "race_name": "..." },
+  "screens": {
+    "session": { "title": "...", "discipline": "Yoga", "steps": 11, "rows_on_screen": 11, "sided": true, "kinds": ["flow", "hold", "reps"] },
+    "routine": { "title": "...", "exercise_count": 5, "exercises": [ { "name": "Goblet squat", "modality": "weight_reps", "sets": 3 } ] }
+  }
 }
 ```
 
@@ -193,6 +204,7 @@ A card that still leaves more than 200 px of bare ground is named in the render'
 - **Verdicts** are `analysePacing`'s: `negative`, `even` or `positive`.
 - **`confidence`** is `high`, `moderate` or `low`. `confidence_label` is the chip's own text.
 - **`labels`** and the display strings are in the capture locale.
+- **`screens`** describes the whole-screen captures. `session` is the plan as `expandSessionSteps` expands it, a per-side item counting as a left and a right step, checked against the title in the hero and the first step's row; `rows_on_screen` counts the step rows the screen built. `routine` is the routine from the device's routine store, checked against the hero's title and exercise count. It is optional to the loader; a claim that needs a screen fails without it.
 
 `test_fixtures/` holds a complete pair of these files.
 
