@@ -41,6 +41,21 @@ List<Waypoint> _points(Object? raw) => [
         ),
     ];
 
+/// The start and finish events only: what the board's timing says, without
+/// the checkpoint and off-course cues in between.
+List<LiveCourseEventKind> _timingKinds(List<LiveCourseEvent> events) => [
+      for (final e in events)
+        if (e.kind == LiveCourseEventKind.started ||
+            e.kind == LiveCourseEventKind.finished)
+          e.kind,
+    ];
+
+/// The checkpoint numbers said as passed, in order.
+List<int> _checkpointsSaid(List<LiveCourseEvent> events) => [
+      for (final e in events)
+        if (e.kind == LiveCourseEventKind.checkpoint) e.checkpoint!,
+    ];
+
 /// What the tracker said over [track], fed one fix at a time.
 ({List<LiveCourseEvent> events, LiveCourseTracker tracker}) _feed(
   LiveCourseTracker tracker,
@@ -212,7 +227,7 @@ void main() {
       final segment = bySlug['beaver-lake-trail']!;
       final fed = _feed(LiveCourseTracker.forSegment(segment)!,
           _decodeRun(c['track'] as Map<String, dynamic>, base));
-      expect([for (final e in fed.events) e.kind],
+      expect(_timingKinds(fed.events),
           [LiveCourseEventKind.started, LiveCourseEventKind.finished]);
       final truth = (c['want'] as Map)['truth_s'] as num;
       expect((fed.events.last.timeSeconds! - truth).abs() < 6, isTrue);
@@ -225,10 +240,39 @@ void main() {
       final fed =
           _feed(LiveCourseTracker.forSegment(bySlug['beaver-lake-trail']!)!,
               track);
-      expect([for (final e in fed.events) e.kind],
-          [LiveCourseEventKind.started]);
+      expect(_timingKinds(fed.events), [LiveCourseEventKind.started]);
       expect(fed.tracker.stopsShort(track), isTrue);
     });
+
+    // #1438: the checkpoint cues, over the same fixture runs the matcher is
+    // tested on.
+    for (final c in cases.where((c) => (c['key'] as String).endsWith('_clean'))) {
+      test('${c['name']}: each checkpoint is said once, in order',
+          () {
+        final segment = bySlug[c['course'] as String]!;
+        final fed = _feed(LiveCourseTracker.forSegment(segment)!,
+            _decodeRun(c['track'] as Map<String, dynamic>, base));
+        final said = _checkpointsSaid(fed.events);
+        expect(said, isNotEmpty);
+        for (var k = 1; k < said.length; k++) {
+          expect(said[k], greaterThan(said[k - 1]));
+        }
+        expect(said.last, lessThanOrEqualTo(segment.checkpoints.length));
+        for (final e in fed.events
+            .where((e) => e.kind == LiveCourseEventKind.checkpoint)) {
+          expect(e.checkpointCount, segment.checkpoints.length);
+        }
+        // Every checkpoint cue falls between the start and the finish.
+        final kinds = [for (final e in fed.events) e.kind];
+        final start = kinds.indexOf(LiveCourseEventKind.started);
+        final finish = kinds.indexOf(LiveCourseEventKind.finished);
+        for (var i = 0; i < kinds.length; i++) {
+          if (kinds[i] != LiveCourseEventKind.checkpoint) continue;
+          expect(i, greaterThan(start));
+          expect(i, lessThan(finish));
+        }
+      });
+    }
 
     test('a shortcut is started and never finished', () {
       final c = cases.firstWhere((c) => c['key'] == 'beaver_shortcut');
@@ -264,7 +308,7 @@ void main() {
 
     test('leaving the start box forward says "started" once', () {
       final fed = _feed(LiveCourseTracker.forSegment(segment)!, run(-10, 100));
-      expect([for (final e in fed.events) e.kind],
+      expect(_timingKinds(fed.events),
           [LiveCourseEventKind.started]);
       expect(fed.tracker.phase, LiveCoursePhase.timing);
     });
@@ -340,7 +384,7 @@ void main() {
     test('the finish says the time the board gives', () {
       final track = run(-10, 430);
       final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
-      expect([for (final e in fed.events) e.kind],
+      expect(_timingKinds(fed.events),
           [LiveCourseEventKind.started, LiveCourseEventKind.finished]);
       expect(fed.events.last.timeSeconds,
           computeGlobalSegmentEffort(track, segment)!.timeSeconds);
@@ -360,7 +404,7 @@ void main() {
         ...run(-6, 60, startS: 30),
       ];
       final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
-      expect([for (final e in fed.events) e.kind],
+      expect(_timingKinds(fed.events),
           [LiveCourseEventKind.started, LiveCourseEventKind.started]);
     });
 
@@ -552,6 +596,17 @@ void main() {
       expect(t3.nextCheckpoint, isNull);
     });
 
+    test('each checkpoint passed is said once, as n of the count', () {
+      final fed = _feed(
+          LiveCourseTracker.forSegment(segment)!, path([(-10, 0), (620, 0)]));
+      final cps = [
+        for (final e in fed.events)
+          if (e.kind == LiveCourseEventKind.checkpoint)
+            (e.checkpoint, e.checkpointCount),
+      ];
+      expect(cps, [(1, 2), (2, 2)]);
+    });
+
     test('a finished course has every checkpoint ticked', () {
       final fed = _feed(
           LiveCourseTracker.forSegment(segment)!, path([(-10, 0), (620, 0)]));
@@ -571,6 +626,7 @@ void main() {
           kinds(fed.events),
           [
             LiveCourseEventKind.started,
+            LiveCourseEventKind.checkpoint,
             LiveCourseEventKind.offCourse,
             LiveCourseEventKind.backOnCourse,
           ]);

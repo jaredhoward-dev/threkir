@@ -13,6 +13,7 @@
 //   apps/backend/supabase/functions/_shared/segment_matcher.generated.js
 //
 // The entry exports exactly what the function needs: the catalogue sweep, the
+// physics check every effort passes before it is written (issue #1455), the
 // why-no-time diagnosis and the matcher version it is recorded under (issue
 // #1446), the row-to-geometry reader that carries each segment's lines, the
 // park-course checkpoint parser (so a malformed list fails closed the same way
@@ -42,7 +43,7 @@ export const OUTPUT = join(
 );
 
 const ENTRY = [
-	"export { GLOBAL_SEGMENT_MATCHER_VERSION, computeGlobalSegmentEfforts, diagnoseGlobalSegmentAttempts, globalSegmentGeometry } from './segments/segments';",
+	"export { GLOBAL_SEGMENT_MATCHER_VERSION, computeGlobalSegmentEfforts, diagnoseGlobalSegmentAttempts, globalSegmentEffortPhysicsRefusal, globalSegmentGeometry } from './segments/segments';",
 	"export { parseCourseCheckpoints } from './parks/park_courses';",
 	"export { trackExtent } from './segments/track_extent';",
 	'',

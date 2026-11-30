@@ -19,7 +19,11 @@ import {
 	crownLabel,
 	SEGMENT_AGE_BANDS,
 	diagnoseGlobalSegmentAttempt,
+	effortWorldBestSeconds,
+	EFFORT_SPRINT_CEILING_FOOT_MPS,
+	globalSegmentEffortPhysicsRefusal,
 } from './segments';
+import { EFFORT_FOOT_MAX_MPS } from './effort_bounds';
 import type { TrackPoint } from '../types';
 
 /**
@@ -1008,3 +1012,45 @@ test('linesChain: a loop finishing on its start line, facing within 90 degrees o
 		assert.ok(Math.abs(a.progressM - 600) <= 2, `progress ${a.progressM}`);
 	});
 }
+
+// The physics check (issue #1455), case for case with segments_test.dart.
+const physicsFixture = JSON.parse(
+	readFileSync(resolve(import.meta.dirname, '../../../../../fixtures/segment_effort_physics_cases.json'), 'utf8'),
+) as {
+	worldBest: { distance_m: number; seconds: number | null }[];
+	cases: {
+		name: string;
+		activity_type: string | null;
+		distance_m: number;
+		time_seconds: number;
+		started_at: string;
+		track: TrackPoint[];
+		refusal: string | null;
+	}[];
+};
+
+test('effortWorldBestSeconds follows the shared record table', () => {
+	for (const row of physicsFixture.worldBest) {
+		const got = effortWorldBestSeconds(row.distance_m);
+		if (row.seconds === null) assert.equal(got, null, `${row.distance_m} m`);
+		else assert.ok(got !== null && Math.abs(got - row.seconds) < 1e-6, `${row.distance_m} m: ${got}`);
+	}
+});
+
+for (const c of physicsFixture.cases) {
+	test(`globalSegmentEffortPhysicsRefusal: ${c.name}`, () => {
+		assert.equal(
+			globalSegmentEffortPhysicsRefusal(
+				c.track,
+				{ time_seconds: c.time_seconds, started_at: c.started_at },
+				c.distance_m,
+				c.activity_type,
+			),
+			c.refusal,
+		);
+	});
+}
+
+test('the on-foot sprint ceiling is the client bound held over 30 s', () => {
+	assert.equal(EFFORT_SPRINT_CEILING_FOOT_MPS, EFFORT_FOOT_MAX_MPS);
+});

@@ -5860,6 +5860,8 @@ export const messages = {
 	"prefs.cue.phaseTransitionsHint": "Eine Ansage, wenn jede Phase deiner Rennstrategie beginnt.",
 	"prefs.cue.guidedRun": "Geführte Läufe",
 	"prefs.cue.guidedRunHint": "Das Coach-Skript eines geführten Laufs, den du vor dem Start ausgewählt hast.",
+	"prefs.cue.parkCourse": "Parkstrecken",
+	"prefs.cue.parkCourseHint": "Zeitmessung gestartet, jeder Kontrollpunkt und deine Zielzeit auf einer Parkstrecke.",
 	"prefs.weeklyDistanceGoal": "Wöchentliches Distanzziel ({unit})",
 	"prefs.weeklyDistanceGoalPlaceholder": "z. B. {example}",
 	"prefs.weeklyDistanceGoalOutOfRange": "Gib ein Ziel zwischen {min} und {max} {unit} ein.",

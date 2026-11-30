@@ -30,6 +30,10 @@ const PAIR_NAMES = [`E2E Crowded North Park ${PAIR}`, `E2E Crowded South Park ${
 
 let parkId: string | null = null;
 const pairIds: string[] = [];
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) =>
+	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const segmentIds: string[] = [];
 
 test.beforeAll(async () => {
@@ -149,6 +153,13 @@ test.describe('park courses on a phone', () => {
 		await expect(pin).toHaveCount(1, { timeout: 15_000 });
 		await expect(pin).toHaveAccessibleName(`${PARK_NAME}, 2 courses`);
 		await expect(page.getByTestId('parks-list-button')).toHaveText(/List · 1 park$/);
+		// The basemap credit MapTiler and OpenStreetMap require stays on screen,
+		// above the List button rather than under it (issue #1484).
+		const credit = page.getByTestId('parks-map').locator('.maplibregl-ctrl-attrib');
+		await expect(credit).toBeVisible();
+		const creditBox = await credit.boundingBox();
+		const listBox = await page.getByTestId('parks-list-button').boundingBox();
+		expect(creditBox && listBox && !overlaps(creditBox, listBox), 'the List button covers the map credit').toBe(true);
 		await pin.click();
 		await page.waitForURL(`**${PARK_PATH}`);
 	});
@@ -161,6 +172,9 @@ test.describe('park courses on a phone', () => {
 		await expect(group).toHaveCount(1, { timeout: 15_000 });
 		await expect(group).toHaveText('2 parks');
 		await expect(group).toHaveAccessibleName('2 parks here. Zoom in to see them');
+		// Filled opaque, so the map's labels do not read through it (issue #1485).
+		const fill = await group.evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(fill, 'the group pill is see-through').toMatch(/^rgb\(/);
 		await expect(page.getByTestId('parks-map-pin')).toHaveCount(0);
 		await expect(page.getByTestId('parks-list-button')).toHaveText(/List · 2 parks$/);
 		await group.click();
@@ -208,6 +222,12 @@ test.describe('park courses on a phone', () => {
 		// No official route planted, so there is nothing to see on /routes.
 		await expect(preview.getByTestId('park-course-preview-route')).toHaveCount(0);
 		await expect(page.getByTestId('park-map-start-here')).toBeVisible();
+		// The map's credit sits on its top edge, clear of the floating preview (issue #1484).
+		const credit = map.locator('.maplibregl-ctrl-attrib');
+		await expect(credit).toBeVisible();
+		const creditBox = await credit.boundingBox();
+		const previewBox = await preview.boundingBox();
+		expect(creditBox && previewBox && !overlaps(creditBox, previewBox), 'the preview covers the map credit').toBe(true);
 
 		await preview.getByTestId('park-course-preview-close').click();
 		await expect(preview).toHaveCount(0);

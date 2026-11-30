@@ -39,6 +39,8 @@ function fakeClient(opts: {
   rpcs?: Record<string, Res | ((args: Record<string, unknown>) => Res)>;
   objects?: Record<string, Blob>;
   checkpoints?: Res;
+  /// The `runs` row the physics check reads; a run by default.
+  run?: Res;
 }) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const inLists: unknown[] = [];
@@ -67,6 +69,12 @@ function fakeClient(opts: {
         in(_col: string, ids: unknown) {
           inLists.push(ids);
           return Promise.resolve(opts.checkpoints ?? { data: [], error: null });
+        },
+        eq() {
+          return builder;
+        },
+        maybeSingle() {
+          return Promise.resolve(opts.run ?? { data: { activity_type: 'run' }, error: null });
         },
       };
       return builder;
@@ -173,6 +181,68 @@ Deno.test('a segment with lines is timed by its crossings, off-track fixes exclu
   assertEquals(effort.matched_by, 'gate');
   // Lines at 37.501 and 37.505, crossed 40 fixes (200 s) apart.
   assert(Math.abs(effort.time_seconds - 200) < 0.01, `time ${effort.time_seconds}`);
+});
+
+/// A drive north along -77.5 from 37.5: one fix every 2.5 s and 55.6 m, 22 m/s.
+function driveTrack(): unknown[] {
+  const t0 = Date.parse('2026-09-01T09:00:00Z');
+  const out = [];
+  for (let i = 0; i <= 16; i++) {
+    out.push({ lat: 37.5 + i * 0.0005, lng: -77.5, ts: new Date(t0 + i * 2500).toISOString() });
+  }
+  return out;
+}
+
+const ONE_SEGMENT: Res = {
+  data: [{ id: SEG, waypoints: [{ lat: 37.501, lng: -77.5 }, { lat: 37.505, lng: -77.5 }], distance_m: 445 }],
+  error: null,
+};
+
+Deno.test('the physics check refuses a run timed at 22 m/s, and the write removes any effort stored for it (#1455)', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: ONE_SEGMENT,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(driveTrack()) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 0 });
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  // Still a candidate, so record_segment_match drops a stored effort on it.
+  assertEquals(rec.p_candidates, [SEG]);
+  assertEquals(rec.p_efforts, []);
+});
+
+Deno.test('the same 22 m/s on a ride is under the ride ceiling and recorded', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: ONE_SEGMENT,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(driveTrack()) },
+    run: { data: { activity_type: 'cycle' }, error: null },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 1 });
+});
+
+Deno.test('a failed activity read writes nothing and fails the pass', async () => {
+  const fake = fakeClient({
+    rpcs: { segment_match_run_source: SOURCE, global_segments_in_bbox: ONE_SEGMENT },
+    objects: { [TRACK_URL]: await gzip(driveTrack()) },
+    run: { data: null, error: { code: '57014' } },
+  });
+  let threw = false;
+  try {
+    await scoreRun(fake.client, RUN);
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'without the activity the physics check cannot run, so the pass is retried');
+  assert(!fake.calls.some((c) => c.name === 'record_segment_match'), 'nothing may be written');
 });
 
 Deno.test('a failed checkpoint read scores nothing and fails the pass', async () => {

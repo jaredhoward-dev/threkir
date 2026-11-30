@@ -38,6 +38,7 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
+| Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; tests left to CI |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
 | Route guide per course (`park_courses.route_guide`, migration `20271212001344`, decisions § 2448): generated with the geometry, shown on the course page, the share page, its search text and the GPX, web + mobile | Shipped; every guide stays marked as a draft until someone sets its `ground_checked_at`, which holds no park back (decisions § 2600). See *Route guide* |
@@ -54,7 +55,12 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | **Poor Farm Park, 5 km, 10 km (2 laps) and half-marathon distance (3 laps)** (Hanover County, VA; issue #1430): built from OSM under `scripts/parks/catalogue/us-va/poor-farm/`, closing two near-miss junctions with `trail_review.joins` | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **First Landing State Park, 5 km, 10 km, half and marathon (2 laps)** (Virginia DCR, Virginia Beach; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/first-landing/`, every way checked against the DCR trail guide; the half is one 20.7 km lap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **James River State Park, 5 km, 10 km, half and marathon (2 laps)** (Buckingham County, Virginia DCR; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/james-river-state-park/`, one loop per distance with a shared lead-in from the Discovery Area lot, every way checked against DCR's trail guide and Avenza map | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Douthat State Park, 5 km, 10 km, half and marathon (2 laps)** (Virginia DCR, Bath and Alleghany Counties; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/douthat/`, every walked way a named trail in DCR's trail guide, unnamed OSM paths refused; the half is one 20.8 km lap. Mountain course | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Shenandoah River State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Warren County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-river/`, every walked way a named trail in DCR's trail guide (shared with bikes and horses), unnamed OSM connectors refused. No marathon: the longest no-repeat loop is 8.8 km | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Sky Meadows State Park, 5 km, 10 km and half (2 laps)** (Virginia DCR, Fauquier County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sky-meadows/`, every walked way a named trail in DCR's trail guide, the 10 km and half on the Appalachian Trail. No marathon: the only loop that fits three laps measures 13,999 m, under the 14 km minimum lap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Manassas National Battlefield Park, 5 km and 10 km (2 laps)** (NPS `mana`; issue #1434): built from OSM, every walked way checked against the NPS Public Trails layer, under `scripts/parks/catalogue/us-va/manassas/`. No half or marathon: every 21.1 km loop crosses US-29 or VA-234 at grade four or more times a lap | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
+| **Prince William Forest Park, 10 km, half and marathon (2 laps)** (NPS `prwi`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/prince-william-forest/`, every walked way matched to the NPS Public Trails layer or one of the park's fire roads (Chopawamsic backcountry left out: permit only); the 10 km is one 9.0 km lap, the half one 21.1 km lap. No horses; bikes on the fire roads only. No 5 km: the scouted loop backtracks 18 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Great Falls Park, 5 km, 10 km (2 laps) and half (3 laps)** (NPS `grfa`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/great-falls/`, every walked way matched to the NPS Public Trails layer; Old Carriage Road and the Ridge and Matildaville trails are shared with horses (and bikes on the first two). The Difficult Run Trail is refused (NPS reports a washout), so the half is three 6.9 km laps rather than the scouted two of 10.6 km. No marathon: it would take four laps | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **High Bridge Trail State Park: High Bridge Station 10 km and Pamplin 50 km, 50 miles and 100 km out and back, River Road to Prospect half and Orchard Road to Elam marathon point to point** (Virginia DCR, Farmville; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/high-bridge-trail/`. The 50 mile turns about 4 km past High Bridge Station, just before Rice's Depot Road; the 100K turns about 1.9 km before the trail's east end near Burkeville, so its snapshot carries the two ways past Orchard Road (§ 2593) | **10K and 50K live** once a backend release loads them; the half, marathon, 50 mile and 100K are **held** by the go-live gate: they cross North Main Street (primary) in Farmville at grade with no signal (decisions § 2600, § 2602) |
 | **Washington & Old Dominion Trail: Ashburn to Sterling 5 km, Reston to Vienna 10 km, Leesburg to Sterling half, Purcellville to Reston marathon, Purcellville to Clarks Crossing 50 km, all point to point, and Purcellville to Clarks Crossing and back, 100 km** (NOVA Parks, `kind` trail; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/washington-old-dominion-trail/`. The 10K starts at the Old Reston Avenue lot rather than the Sunset Hills park-and-ride, which is only about 9.2 km from Vienna; the 5K finishes 260 m short of the Pacific Boulevard lot | **5K live** once a backend release loads it; the other five are **held** by the go-live gate: each crosses a primary road at grade with no signal, and the marathon, 50K and 100K also cross motorway ramps at grade (decisions § 2600, § 2602) |
 
@@ -135,7 +141,11 @@ Every run is scored on the server (decisions § 2392):
 
 - **When.** A `segment_match` job is queued when a run's `track_url` is set
   (recorded, imported) and when the bytes behind it are uploaded or rewritten
-  (a trigger on `storage.objects` with the path rule the map-match rewrite trigger uses).
+  (a trigger on `storage.objects` with the path rule the map-match rewrite trigger uses),
+  and when the owner changes the run's `activity_type` (migration
+  `20280108081455`), so a ride changed to a run is held to the on-foot physics
+  check before its efforts count on a board, and a run changed to a ride is
+  re-scored under the ride ceiling.
 - **Where.** The Go job worker claims it and POSTs the payload to the
   `segment-match` Edge Function, which runs the web matcher from the generated
   bundle `_shared/segment_matcher.generated.js` (`pnpm gen:edge-segment-matcher`;
@@ -193,6 +203,35 @@ Every run is scored on the server (decisions § 2392):
   effort would be written and no closure history is kept, so a run recorded
   during a closure and re-scored after the course reopens (a backfill for
   redrawn geometry, a matcher-version re-match) is timed then.
+- **The physics check** (issue #1455, decisions § 2616). Every effort the
+  matcher times passes `globalSegmentEffortPhysicsRefusal` (the `segments`
+  pair, held by `fixtures/segment_effort_physics_cases.json`) before
+  `segment-match` writes it, and the web fallback applies the same check. It
+  first drops a lone multipath spike (a fix 100 m or more from both
+  neighbours, which lie within half of either hop of each other), since an
+  import is scored raw; then it refuses, in order: a **teleport** (consecutive fixes 100 m or more apart at
+  the same instant or faster than 50 m/s); a speed over the **sprint
+  ceiling**, 11 m/s on foot and 25 m/s on a ride, held over any 30 s inside
+  the effort (straight-line, so GPS zig-zag cannot fake it) and over the whole
+  effort (stored length over time, the client bound's own rule); and, on foot
+  only, a time that **beats the world best** for the segment's stored length
+  by more than 5 % on speed. The world bests are 800 m 1:40.91, 1000 m
+  2:11.96, 1500 m 3:26.00, 5 km 12:35, 10 km 26:11, half 57:30 and marathon
+  1:59:30, interpolated on a log-log (Riegel) curve between neighbours and
+  extrapolated past the ends; the rule starts at 400 m (the extrapolation is
+  within 2 % of the 400 m record, and box timing's second or two outweighs
+  the margin on anything shorter), and a shorter segment is held by the
+  ceiling alone. Only `cycle` counts as a ride; every other
+  type, and none, is on foot. A refused effort is left out while its segment
+  stays a candidate, so `record_segment_match` also removes one stored for it;
+  the reason goes to the function log. Its span does not count as timed to
+  the "why no time" diagnosis, so it hides no other course's attempt, but the
+  refused course itself gets no card yet: `park_course_attempts.outcome` has
+  no value for this reason (follow-up on #1455). There is no held-for-review effort
+  state yet (Phase 2 of #1455), so a genuine elite time more than 5 % past the
+  record is refused rather than reviewed; the margin is set wide for that.
+  The matcher version was not bumped: no time changes, so efforts stored
+  before the check stay until their run is re-scored.
 - **Fallback.** Run detail still scores the owner's run on view
   (`computeGlobalSegmentEffortsForRun`), now with the same bbox candidates. It
   also re-matches an effort an older matcher wrote (its run's
@@ -215,6 +254,11 @@ Every run is scored on the server (decisions § 2392):
   the next; a run already scored once is only read again when its stored extent
   (`run_track_extents`) can reach the segment. A second call while one is queued
   returns the same job.
+- **Fix rate on long courses.** What the matcher needs from a sparser fix
+  rate (start and finish boxes, and a track fix inside each checkpoint's 35 m
+  circle) and the battery options for a long-course recording mode are
+  researched, not yet measured, in
+  [long_course_recording.md](long_course_recording.md) (issue #1446).
 
 ## Why no time
 
@@ -303,6 +347,16 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
 
 ## Seasons and boards
 
+- **On foot only** (issue #1455, decisions § 2617, migration
+  `20280108051455`). Every board, the season record, the course's runners
+  this month, the month-close notice, the effort ranks, the park badges and
+  a `park_courses` challenge's count and badge (migration `20280108061455`)
+  count an effort only when its run is `run`, `walk`, `hike` or `stroller`
+  (`private.is_on_foot_activity`, applied per effort by
+  `private.run_counts_on_boards`). A ride keeps its effort and its time in
+  the owner's history, with no place. `scripts/check_shared_constants.mjs`
+  fails when a new activity type is unclassified or a board reader stops
+  calling the rule. pgTAP: `park_course_boards_on_foot_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
@@ -571,7 +625,10 @@ platforms:
   from which every park gets its own pin (`groupOverlapping`, same pair;
   parks with more courses are placed first so they keep their pill). The
   first cut drew every pill at every zoom, and a regional view of Virginia
-  stacked them into an unreadable pile. The search filters the pins and
+  stacked them into an unreadable pile. The N parks pill is filled opaque
+  (web: the primary tint laid over `--color-surface`; mobile:
+  `primaryContainer`), so the map's labels never read through it (issue
+  #1485). The search filters the pins and
   the list together (same `parkSearchMatches` rule; on mobile it sits on the
   map's top edge in the solid header, because a floating field covered Near
   me and the List button at 2x text on a 320 dp phone). **Near me** centres
@@ -580,7 +637,11 @@ platforms:
   parks** button (ICU plural; N is the parks inside the map's current view,
   `countInView`) opens the grouped-by-region list: web `/parks?view=list`, so
   the browser's back returns to the map, and its own Map button; mobile
-  `ParksListScreen`, a pushed page sharing the map's search. The intro is
+  `ParksListScreen`, a pushed page sharing the map's search. The basemap
+  credit MapTiler and OpenStreetMap require stays clear of the button: on
+  web, below 64rem, MapLibre's bottom control corners sit above the List
+  button by its measured height; on mobile the credit is the last row under
+  `MapFirstPage`'s footer (issue #1484). The intro is
   behind **How park courses work** (web `InfoTip` beside the title, mobile
   `InfoTipButton` in the top bar, both linking the help guide). From 64rem
   the web list sits beside the map and both show. The map waits for cookie
@@ -606,7 +667,11 @@ platforms:
   an official route and is not closed) or **See the route** on web (the web
   records no runs), and **Board**, which opens the course page with its
   boards. Close returns to the plain park map. The web choice stays in
-  `?course=` as before. The mobile preview sheet is gone.
+  `?course=` as before. On web the park map's credit sits top-left (zoom
+  buttons top-right), because below 64rem the floating card covers the
+  map's lower part and took MapLibre's default bottom-right credit with it
+  (issue #1484); on mobile the bottom bar shortens the page rather than
+  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone.
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
   page (web `<details>`, mobile `ExpansionTile`). The notices are still on

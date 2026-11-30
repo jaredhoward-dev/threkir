@@ -6531,5 +6531,9 @@
   "exploreMapDetails": "Detalles",
   "exploreMapRunThisRoute": "Correr esta ruta",
   "exploreMapRunFailed": "No se pudo cargar esta ruta. Comprueba tu conexión e inténtalo de nuevo.",
-  "exploreMapRunRecording": "Termina primero la carrera que estás grabando y luego carga esta ruta."
+  "exploreMapRunRecording": "Termina primero la carrera que estás grabando y luego carga esta ruta.",
+  "prefsCueParkCourse": "Recorridos del parque",
+  "prefsCueParkCourseSubtitle": "Inicio del cronometraje, cada punto de control y tu tiempo final en un recorrido del parque",
+  "prefsCueParkCourseInfo": "Habla mientras corres un recorrido del parque: cuando empieza tu tiempo al salir de la caja verde de salida, en cada punto de control, y tu tiempo del recorrido al entrar en la caja roja de meta. Ejemplo: «Punto de control 2 de 6.»",
+  "runCourseCheckpoint": "Punto de control {number} de {count}"
 }
