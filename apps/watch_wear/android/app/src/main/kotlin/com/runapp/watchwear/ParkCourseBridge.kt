@@ -46,8 +46,22 @@ data class ParkCourse(
     }
 }
 
-/// One delivery at `/park_courses`.
-data class ParkCoursesPush(val courses: List<ParkCourse>, val updatedAtMs: Long)
+/// One delivery at `/park_courses`. [parkCourseVoice] is the phone's own
+/// effective `voice_cue_types.park_course` (decisions § 2652), null when the
+/// phone predates it: see [parkCourseCuesEnabled].
+data class ParkCoursesPush(
+    val courses: List<ParkCourse>,
+    val updatedAtMs: Long,
+    val parkCourseVoice: Boolean? = null,
+)
+
+/// Whether a live park course speaks: the phone's own switch as the last
+/// `/park_courses` push carried it, else the universal bag's
+/// `voice_cue_types.park_course`. The phone's switch writes only that
+/// phone's device bag, which the watch cannot read, so the push is the one
+/// way a mute set on the phone reaches the wrist. Buzzes ignore both.
+internal fun parkCourseCuesEnabled(phoneVoice: Boolean?, universal: Boolean): Boolean =
+    phoneVoice ?: universal
 
 /// The receive side's caps: a course past any of them is refused whole.
 /// Checkpoints as `park_courses.checkpoints` holds them (at most 50); a line's
@@ -65,7 +79,8 @@ const val PARK_COURSE_MAX_HALF_WIDTH_M = 100.0
 /// Listens at `/park_courses` for the park courses the paired phone puts on
 /// the watch (decisions § 2595). The DataMap carries `payload_version` (int),
 /// `courses_json` (a JSON array, see [parseParkCoursesJson] and
-/// `fixtures/wear_park_courses_payload.json`) and `updated_at_ms`. An empty
+/// `fixtures/wear_park_courses_payload.json`), `updated_at_ms` and, from
+/// phones that send it, `park_course_voice` (bool). An empty
 /// array is the phone saying "none": it clears the watch's course rows.
 ///
 /// The DataItem persists on the watch, so [current] serves a cold launch with
@@ -102,6 +117,7 @@ class ParkCourseBridge(context: Context) {
         const val KEY_VERSION = "payload_version"
         const val KEY_COURSES = "courses_json"
         const val KEY_UPDATED_AT = "updated_at_ms"
+        const val KEY_VOICE = "park_course_voice"
 
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -112,12 +128,18 @@ class ParkCourseBridge(context: Context) {
             version = if (dm.containsKey(KEY_VERSION)) dm.getInt(KEY_VERSION) else null,
             coursesJson = dm.getString(KEY_COURSES),
             updatedAtMs = dm.getLong(KEY_UPDATED_AT),
+            parkCourseVoice = if (dm.containsKey(KEY_VOICE)) dm.getBoolean(KEY_VOICE) else null,
         )
 
-        internal fun parseParkCoursesPush(version: Int?, coursesJson: String?, updatedAtMs: Long): ParkCoursesPush? {
+        internal fun parseParkCoursesPush(
+            version: Int?,
+            coursesJson: String?,
+            updatedAtMs: Long,
+            parkCourseVoice: Boolean? = null,
+        ): ParkCoursesPush? {
             if (version != PARK_COURSES_PAYLOAD_VERSION) return null
             val courses = parseParkCoursesJson(json, coursesJson ?: return null) ?: return null
-            return ParkCoursesPush(courses, updatedAtMs)
+            return ParkCoursesPush(courses, updatedAtMs, parkCourseVoice)
         }
     }
 }

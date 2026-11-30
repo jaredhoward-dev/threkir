@@ -626,8 +626,9 @@ void main() async {
     // The same list on the other wrist. `AppleWatchRouteBridge` no-ops off
     // iOS, so this costs an Android build one early return.
     AppleWatchRouteBridge().attach(routeStore);
-    // The park courses the runner navigated, restated to the Wear OS watch.
-    unawaited(WatchParkCourses().attach());
+    // The park courses the runner navigated, restated to the Wear OS watch,
+    // with the phone's park course voice switch (re-sent when it changes).
+    unawaited(WatchParkCourses().attach(preferences: prefs));
     // Native-push device-token registration. No-ops when Firebase isn't
     // configured on the device (FirebasePushMessaging.isAvailable == false).
     // L4 auxiliary effect — attach() never throws into the startup path.

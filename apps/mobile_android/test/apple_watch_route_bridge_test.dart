@@ -273,7 +273,7 @@ void main() {
   });
 
   group('encodeParkCourseForWatch', () {
-    test('carries the thirteen keys ParkCourse.decode reads, from the rows',
+    test('carries the fifteen keys ParkCourse.decode reads, from the rows',
         () {
       final dict = AppleWatchRouteBridge.encodeParkCourseForWatch(
         _parkCourse(checkpoints: [
@@ -295,10 +295,39 @@ void main() {
         'end_gate_half_width_m': 15.0,
         'checkpoint_lat': [37.384171, 37.382147],
         'checkpoint_lng': [-77.585807, -77.590548],
+        // The course line the missed-checkpoint warning follows (decisions
+        // § 2652): the segment polyline, here under the budget so whole.
+        'line_lat': [37.386024, 37.384171, 37.382147, 37.386024],
+        'line_lng': [-77.584133, -77.585807, -77.590548, -77.584133],
       });
-      // No polyline: the box rule reads none, and the armed route is the
-      // line the runner follows.
+      // No route of the runner's: the armed route travels on its own keys.
       expect(dict.keys.where((k) => k.contains('route')), isEmpty);
+    });
+
+    test('a dense course line is thinned to the watch cap, both ends kept',
+        () {
+      final base = _parkCourse();
+      final dense = [
+        for (var i = 0; i < 1500; i++)
+          {
+            'lat': 37.38 + 0.004 * (i / 1499) + 0.0002 * ((i % 7) - 3) / 3,
+            'lng': -77.58 - 0.01 * (i / 1499),
+          },
+      ];
+      final listing = ParkCourseListing(
+        course: base.course,
+        segment: GlobalSegmentRow.fromJson({
+          ...base.segment.toJson(),
+          'waypoints': dense,
+        }),
+      );
+      final dict = AppleWatchRouteBridge.encodeParkCourseForWatch(listing)!;
+      final lat = dict['line_lat']! as List<double>;
+      final lng = dict['line_lng']! as List<double>;
+      expect(lat, hasLength(kMaxAppleWatchParkCourseLinePoints));
+      expect(lng, hasLength(lat.length));
+      expect([lat.first, lng.first], [dense.first['lat'], dense.first['lng']]);
+      expect([lat.last, lng.last], [dense.last['lat'], dense.last['lng']]);
     });
 
     test('no checkpoints is two empty arrays, not missing keys', () {

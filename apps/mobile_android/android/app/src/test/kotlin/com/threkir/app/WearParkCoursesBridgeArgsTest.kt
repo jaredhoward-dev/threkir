@@ -46,4 +46,35 @@ class WearParkCoursesBridgeArgsTest {
         val parsed = parseWearParkCoursesPushArgs(mapOf("courses_json" to "[]"), nowMs)!!
         assertEquals(nowMs, parsed.updatedAtMs)
     }
+
+    @Test
+    fun `the phone's park course voice switch passes through as a bool`() {
+        val off = parseWearParkCoursesPushArgs(
+            mapOf("courses_json" to "[]", "park_course_voice" to false),
+            nowMs,
+        )!!
+        assertEquals(false, off.parkCourseVoice)
+        val on = parseWearParkCoursesPushArgs(
+            mapOf("courses_json" to "[]", "park_course_voice" to true),
+            nowMs,
+        )!!
+        assertEquals(true, on.parkCourseVoice)
+    }
+
+    @Test
+    fun `an absent or non-bool voice value is left out, never coerced`() {
+        assertNull(parseWearParkCoursesPushArgs(mapOf("courses_json" to "[]"), nowMs)!!.parkCourseVoice)
+        assertNull(
+            parseWearParkCoursesPushArgs(
+                mapOf("courses_json" to "[]", "park_course_voice" to "false"),
+                nowMs,
+            )!!.parkCourseVoice,
+        )
+        assertNull(
+            parseWearParkCoursesPushArgs(
+                mapOf("courses_json" to "[]", "park_course_voice" to 0),
+                nowMs,
+            )!!.parkCourseVoice,
+        )
+    }
 }

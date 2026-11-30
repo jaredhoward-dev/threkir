@@ -1869,6 +1869,14 @@ export const REGISTRY = [
 								'maxCheckpoints',
 							),
 						},
+						{
+							key: 'park course line points',
+							where: 'ParkCourse.maxLinePoints',
+							values: parseSwiftStaticInt(
+								ctx.read('apps/watch_ios/WatchApp/ParkCourse.swift'),
+								'maxLinePoints',
+							),
+						},
 					];
 				},
 			},
@@ -1893,6 +1901,11 @@ export const REGISTRY = [
 							where: 'WatchIngestBridge.maxParkCourseCheckpoints',
 							values: parseSwiftStaticInt(src, 'maxParkCourseCheckpoints'),
 						},
+						{
+							key: 'park course line points',
+							where: 'WatchIngestBridge.maxParkCourseLinePoints',
+							values: parseSwiftStaticInt(src, 'maxParkCourseLinePoints'),
+						},
 					];
 				},
 			},
@@ -1912,6 +1925,11 @@ export const REGISTRY = [
 							key: 'park course checkpoints',
 							where: 'kMaxAppleWatchParkCourseCheckpoints',
 							values: parseNamedInt(src, 'kMaxAppleWatchParkCourseCheckpoints'),
+						},
+						{
+							key: 'park course line points',
+							where: 'kMaxAppleWatchParkCourseLinePoints',
+							values: parseNamedInt(src, 'kMaxAppleWatchParkCourseLinePoints'),
 						},
 					];
 				},
