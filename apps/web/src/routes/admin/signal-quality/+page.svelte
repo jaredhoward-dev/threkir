@@ -27,6 +27,7 @@
 		type SignalFlag,
 		type SignalMetric,
 	} from './signal_quality.ts';
+	import { latestOnly, readFlaggedPage, summaryVersion } from './signal_quality_load.ts';
 
 	const PAGE_SIZE = 50;
 
@@ -40,7 +41,10 @@
 	let runsError = $state<string | null>(null);
 	let hasMore = $state(false);
 
-	const version = $derived(summary[0]?.detector_version ?? null);
+	// The version the summary resolved; every flagged-runs page is pinned to it
+	// (decisions § 2657), so a bump between the reads cannot mix versions.
+	let version = $state<number | null>(null);
+	const runsRequests = latestOnly();
 	const thresholds = $derived(thresholdsFor(version));
 	const totalRuns = $derived(summary[0]?.runs ?? 0);
 	const metricRows = $derived(summary.filter((r): r is SignalQualityMetricRow & { metric: SignalMetric } => isSignalMetric(r.metric)));
@@ -83,40 +87,46 @@
 
 	function flaggedMetrics(run: SignalQualityFlaggedRun): { metric: SignalMetric; value: number | null }[] {
 		const values = metricValues(run.findings);
+		const own = thresholdsFor(run.detector_version);
 		return (Object.keys(values) as SignalMetric[])
-			.filter((metric) => beyondThreshold(thresholds, metric, values[metric]))
+			.filter((metric) => beyondThreshold(own, metric, values[metric]))
 			.map((metric) => ({ metric, value: values[metric] }));
 	}
 
 	async function loadRuns(append: boolean) {
+		if (version === null) return;
+		const isCurrent = runsRequests.begin();
 		runsLoading = true;
 		runsError = null;
 		try {
 			const last = append ? runs[runs.length - 1] : null;
-			const page = await fetchSignalQualityFlagged({
+			const page = await readFlaggedPage(fetchSignalQualityFlagged, version, {
 				flag: flagFilter || null,
-				detectorVersion: version,
 				limit: PAGE_SIZE,
 				before: last ? { computed_at: last.computed_at, run_id: last.run_id } : null,
 			});
-			runs = append ? [...runs, ...page] : page;
-			hasMore = page.length === PAGE_SIZE;
+			if (!isCurrent()) return;
+			runs = append ? [...runs, ...page.runs] : page.runs;
+			hasMore = page.hasMore;
 		} catch (e) {
+			if (!isCurrent()) return;
 			runsError = t('admin.signalQuality.loadFailed', { error: errorCopy(e, t, 'admin.signalQuality.loadFailed') });
 		} finally {
-			runsLoading = false;
+			if (isCurrent()) runsLoading = false;
 		}
 	}
 
 	async function load() {
 		loadError = null;
 		try {
-			summary = await fetchSignalQualitySummary();
+			const rows = await fetchSignalQualitySummary();
+			version = summaryVersion(rows);
+			summary = rows;
 		} catch (e) {
 			loadError = t('admin.signalQuality.loadFailed', { error: errorCopy(e, t, 'admin.signalQuality.loadFailed') });
 			return;
 		}
-		if (version !== null) await loadRuns(false);
+		await loadRuns(false);
 	}
 
 	onMount(async () => {

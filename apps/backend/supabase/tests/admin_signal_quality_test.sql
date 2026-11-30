@@ -11,13 +11,15 @@
 --     that row measured (never more than `measured`, so the page's share
 --     stays a share of the row);
 --   * the flagged list: flagged runs only, newest first, one flag at a time,
---     the run's catalogue efforts, keyset paging and a refused half cursor.
+--     the run's catalogue efforts, keyset paging and a refused half cursor,
+--     and an asked-for version honoured while a newer one exists (the page
+--     pins every page to the summary's version, decisions § 2657).
 --
 -- Both reads see every row of the table, so its rows are deleted first
 -- (inside this rolled-back transaction) and the figures below are absolute.
 
 begin;
-select plan(20);
+select plan(21);
 
 delete from private.run_signal_quality;
 
@@ -168,6 +170,10 @@ select is(
   array['5c100000-0000-0000-0000-000000000001', '5c100000-0000-0000-0000-000000000003',
         '5c100000-0000-0000-0000-000000000005'],
   'the newest version''s flagged runs, newest first; an unflagged run and an older version are left out');
+select is(
+  (select array_agg(detector_version::text || ':' || run_id::text) from public.admin_signal_quality_flagged(null, 6)),
+  array['6:5c100000-0000-0000-0000-000000000004'],
+  'an asked-for older version is listed on its own while a newer one exists');
 select is(
   (select array_agg(run_id::text) from public.admin_signal_quality_flagged('weak_gnss')),
   array['5c100000-0000-0000-0000-000000000001', '5c100000-0000-0000-0000-000000000005'],
