@@ -389,13 +389,19 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // Measured 2746 KB locally on the branch merged with #1480; #1480's own final
 // run measured 2728 against 2722 locally, so CI reads about 6 KB higher, not
 // the 3 the note above assumed. 2746 + 6 + the same 6 KB of cover.
+// Raised for the park effort review (PR #1491): the admin segment-effort
+// panel and effort link, and the park course standing helper. Route-level
+// code only, no new dependency. CI measured 2759 KB on the branch merged
+// with main, whose svelte bump (#1499) alone measured 2752, and the largest
+// chunk stayed 291 KB. 2759 + the same 6 KB of cover.
 // Raised for the web minor/patch dependency bumps (PR #1501). No source
 // change: CI measured 2752 KB on its base (#1499) and 2766 after the bump,
 // and a local build of the branch read the same 2766. Almost all of the 14 KB
 // is maplibre-gl 6.18 -> 6.19: its worker grew 147 -> 157 KB gzipped and its
 // main module 296 -> 298 (the largest chunk, 291 -> 293). Holding Sentry back
 // to 11.12 measured 2765, so the rest is the small bumps (marked, Sentry,
-// SvelteKit). 2766 + the same 6 KB of cover.
+// SvelteKit). 2766 + the same 6 KB of cover. With #1491's park effort
+// review merged in as well, the combined branch (PR #1497) cleared 2772 in CI.
 export const MAX_CODE_KB = 2772;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
