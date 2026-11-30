@@ -961,7 +961,7 @@ platforms:
   catalogue parks carry no centroid; the `park_map` parity pair,
   `parkMarkerPoint`, `fixtures/park_map_cases.json`), and a park with
   neither has no pin but stays in the list. Where pins would overlap at the
-  current zoom (a 176 x 68 px box, § 2662), one **N
+  current zoom (a box the chip's size at the reader's text size, 176 x 68 px at the default, read where each chip sits once slid in from the edges, § 2662), one **N
   parks** chip (the count in a primary disc, the word, a zoom-in glyph)
   stands for the crowd and zooms in on it, at most to zoom 14,
   from which every park gets its own pin (`groupOverlapping`, same pair;
