@@ -8261,6 +8261,8 @@ export const messages = {
 	"parks.report.errorEmail": "Diese E-Mail-Adresse sieht nicht richtig aus.",
 	"parks.report.errorEmailRequired": "Eine Anfrage von Rechteinhabenden braucht eine E-Mail-Adresse, damit wir antworten können.",
 	"parks.boardTitle": "Bestenlisten",
+	"parks.verifiedBadge": "Verifiziert",
+	"parks.verifiedHint": "Live mit der App oder einer Uhr aufgezeichnet",
 	"boardFlag.action": "Diese Zeit melden",
 	"boardFlag.title": "Diese Zeit melden?",
 	"boardFlag.body": "Sag uns, was nicht stimmt. Wenn mehrere Läuferinnen und Läufer dieselbe Zeit melden, verschwindet sie aus der Bestenliste, bis jemand sie prüft. Die betroffene Person erfährt nicht, wer gemeldet hat.",

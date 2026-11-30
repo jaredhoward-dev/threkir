@@ -19,6 +19,7 @@
 	import { crownLabel } from '#lib/segments/segments.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
 	import RunMap from '#lib/components/RunMap.svelte';
 	import HeadToHeadDialog from '#lib/components/HeadToHeadDialog.svelte';
 	import OldMatchNote from '#lib/components/OldMatchNote.svelte';
@@ -306,7 +307,10 @@
 									{entry.athlete.display_name ?? m('segments.runnerFallback')}
 								</span>
 							</a>
-							<span class="time">{fmtTime(entry.effort.time_seconds)}</span>
+							<span class="time">
+								{fmtTime(entry.effort.time_seconds)}
+								{#if entry.verified}<VerifiedTimeBadge />{/if}
+							</span>
 						</li>
 					{/each}
 				</ol>
