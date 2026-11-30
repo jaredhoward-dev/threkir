@@ -102,6 +102,7 @@ import {
 	type DmImageStatus,
 } from '../social/dm_image';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
+import { trimFlagNote } from '../parks/board_flag';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import {
 	cancelledOccurrenceRefunds,
@@ -12489,7 +12490,8 @@ export type ReportReason =
 	| 'course_closure'
 	| 'course_off_trail'
 	| 'land_manager_request'
-	| 'rights_holder_request';
+	| 'rights_holder_request'
+	| 'questionable_data';
 
 // The reasons the general report dialogs offer: the organiser dispute has its
 // own dialog (decisions § 2441), and the five course reasons are a park
@@ -12502,6 +12504,7 @@ export type GeneralReportReason = Exclude<
 	| 'course_off_trail'
 	| 'land_manager_request'
 	| 'rights_holder_request'
+	| 'questionable_data'
 >;
 
 // The two RESOLVED statuses of `reports.status`. `pending` is the column's
@@ -12538,6 +12541,32 @@ export async function submitReport(input: {
 		// consistent "filing reports too quickly — please wait N minutes"
 		// rather than this function carrying its own copy of the
 		// translation rule.
+		const limited = rateLimitAppError(m, error);
+		if (limited) throw limited;
+		throw dbError(error);
+	}
+	return data as string;
+}
+
+// ─────────────── "Flag this time" on a board entry (#1455, decisions § 2632) ───────────────
+//
+// flag_segment_effort files a questionable_data report on another runner's
+// ok board time; enough distinct flags put the time under review server-side.
+
+export async function flagSegmentEffort(effortId: string, notes: string): Promise<string> {
+	const { data, error } = await supabase.rpc('flag_segment_effort', {
+		p_effort_id: effortId,
+		p_notes: trimFlagNote(notes),
+	});
+	if (error) {
+		if (isDuplicateKeyError(error)) {
+			throw new AppError('boardFlag.errorAlreadyFlagged', {
+				message: 'You already flagged this time.',
+			});
+		}
+		if (error.code === '02000') {
+			throw new AppError('boardFlag.errorGone', { message: 'This time is no longer on the board.' });
+		}
 		const limited = rateLimitAppError(m, error);
 		if (limited) throw limited;
 		throw dbError(error);

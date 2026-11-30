@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -134,6 +135,7 @@
 		course_off_trail: 'admin.reports.reason.courseOffTrail',
 		land_manager_request: 'admin.reports.reason.landManagerRequest',
 		rights_holder_request: 'admin.reports.reason.rightsHolderRequest',
+		questionable_data: 'admin.reports.reason.questionableData',
 	};
 
 	function reasonLabel(reason: string): string {
@@ -394,8 +396,8 @@
 	}
 
 	// A catalogue effort opened by id, from the lookup or `?effort=<id>`
-	// (decisions § 2630). The "Flag this time" line adds the queue's
-	// segment_effort target; until then an admin opens an effort here.
+	// (decisions § 2630). A flagged board time (a segment_effort target,
+	// decisions § 2632) also opens its panel in the report detail.
 	let effortLookup = $state('');
 	let openEffortId = $state<string | null>(null);
 
@@ -411,9 +413,17 @@
 		void goto(`${url.pathname}${url.search}`, { replaceState: true });
 	}
 
+	// The queue links a flagged time to `?effort=<id>` on this same page, a
+	// client-side navigation that does not remount it, so follow the URL.
+	$effect(() => {
+		const id = parseEffortId(page.url.searchParams.get('effort'));
+		if (id) {
+			openEffortId = id;
+			effortLookup = id;
+		}
+	});
+
 	onMount(async () => {
-		openEffortId = parseEffortId(new URL(window.location.href).searchParams.get('effort'));
-		if (openEffortId) effortLookup = openEffortId;
 		await auth.ready();
 		isAdmin = await amIAdmin();
 		if (isAdmin) {
@@ -773,6 +783,12 @@
 						</li>
 					{/each}
 				</ul>
+
+				{#if selected.target_kind === 'segment_effort'}
+					<section class="dispute-panel" data-testid="admin-flagged-effort-panel">
+						<SegmentEffortPanel effortId={selected.target_id} />
+					</section>
+				{/if}
 
 				{#if selected.target_kind === 'park_course'}
 					<section class="dispute-panel" data-testid="admin-course-panel">

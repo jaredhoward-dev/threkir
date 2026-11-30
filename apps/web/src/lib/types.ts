@@ -633,7 +633,7 @@ export function parseNutritionAssignmentStatus(
 // Polymorphic report target. Kept in lockstep with the `reports.target_kind`
 // CHECK constraint (migrations 20260908_001 / 20261117_001 / 20270115_001 /
 // 20270402_001 / 20271021000003 / 20271202000001 / 20271213000001 /
-// 20271224000800) via
+// 20271224000800 / 20280109230000) via
 // apps/web/scripts/check_constraint_unions.mjs.
 export type ReportTargetKind =
 	| 'user'
@@ -649,7 +649,8 @@ export type ReportTargetKind =
 	| 'challenge'
 	| 'race_listing'
 	| 'park_course'
-	| 'group_invite';
+	| 'group_invite'
+	| 'segment_effort';
 
 // The kinds a verified organiser may dispute (reports_organiser_dispute_check).
 // The last four take nothing but a dispute, so the general report dialog never
@@ -695,9 +696,10 @@ export interface ParkCourseAttempt {
 }
 // A park course is reported through ParkCourseReportDialog and the
 // park-course-report Edge Function, with reasons of its own (decisions § 2449).
+// A board time is flagged through flagSegmentEffort (decisions § 2632).
 export type GeneralReportTargetKind = Exclude<
 	ReportTargetKind,
-	'training_plan' | 'gym_routine' | 'challenge' | 'race_listing' | 'park_course'
+	'training_plan' | 'gym_routine' | 'challenge' | 'race_listing' | 'park_course' | 'segment_effort'
 >;
 export type NotificationKind =
 	| 'kudos'

@@ -1,6 +1,7 @@
 import type { MessageKey } from '#lib/i18n/messages.ts';
 import type { ReportTargetKind } from '#lib/types.ts';
 import { disputeTargetHref } from '#lib/social/organiser_dispute.ts';
+import { adminEffortHref } from '#lib/parks/admin_effort_link.ts';
 
 interface ReportTargetSpec {
 	labelKey: MessageKey;
@@ -35,6 +36,9 @@ export const REPORT_TARGETS: Record<ReportTargetKind, ReportTargetSpec> = {
 	// The group belongs to its members; the evidence is the title and inviter
 	// snapshotted on each report.
 	group_invite: { labelKey: 'admin.reports.kind.groupInvite', path: null },
+	// A flagged board time opens its exclude / restore panel on this page
+	// (decisions § 2632).
+	segment_effort: { labelKey: 'admin.reports.kind.segmentEffort', path: adminEffortHref },
 };
 
 export function reportTargetLabelKey(kind: ReportTargetKind): MessageKey | null {
