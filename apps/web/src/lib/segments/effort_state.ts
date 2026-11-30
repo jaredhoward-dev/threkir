@@ -1,0 +1,44 @@
+import type { MessageKey } from '../i18n/messages.ts';
+
+// What a catalogue effort's standing pill says on run detail (issue #1494).
+// The owner can read their own `excluded` and `under_review` efforts
+// (decisions § 2626), and for those the rank RPC has no place to give, so the
+// pill used to read as "rank unknown" with nothing about why. A held effort
+// now names its state in place of the rank, and the reason the decider wrote
+// shows under the row. Pure, so it tests without the runes modules `tsx
+// --test` cannot compile; `RunSegmentEfforts.svelte` renders what it returns.
+//
+// Mirrors `catalogueEffortHeld` in
+// `apps/mobile_android/lib/widgets/run_segment_efforts.dart` (and its iOS twin).
+
+export type EffortStanding =
+	| { kind: 'rank'; rank: number | null }
+	| {
+			kind: 'held';
+			labelKey: 'segmentEfforts.stateExcluded' | 'segmentEfforts.stateUnderReview';
+			reason: string | null;
+	  };
+
+const HELD_KEY = {
+	excluded: 'segmentEfforts.stateExcluded',
+	under_review: 'segmentEfforts.stateUnderReview',
+} as const satisfies Record<string, MessageKey>;
+
+/**
+ * The standing a catalogue effort's pill shows: its state when it is held
+ * (`excluded` / `under_review`), with the trimmed reason or null, else its
+ * rank. A state this build does not know keeps the rank (which the RPC does
+ * not answer for a non-`ok` effort, so it reads as unknown) rather than
+ * guessing a label, as the park course card leaves one out.
+ */
+export function effortStanding(
+	effort: { state?: string | null; state_reason?: string | null },
+	rank: number | null,
+): EffortStanding {
+	const state = effort.state;
+	if (state === 'excluded' || state === 'under_review') {
+		const reason = effort.state_reason?.trim() ?? '';
+		return { kind: 'held', labelKey: HELD_KEY[state], reason: reason === '' ? null : reason };
+	}
+	return { kind: 'rank', rank };
+}

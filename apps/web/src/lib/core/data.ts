@@ -11576,6 +11576,10 @@ export interface GlobalSegmentEffort {
 	created_at: string;
 	/** Absent on a leaderboard row: the board RPC does not return it. */
 	matched_by?: GlobalSegmentMatchedBy;
+	/** `ok`, `excluded` or `under_review` (decisions § 2626); only the owner reads a non-ok row. Absent on a leaderboard row. */
+	state?: string;
+	/** The one sentence the decider wrote for a non-ok effort; null for `ok`. Absent on a leaderboard row. */
+	state_reason?: string | null;
 }
 
 export interface GlobalSegmentLeaderboardEntry {
@@ -12262,6 +12266,8 @@ export async function fetchGlobalSegmentCompletions(
 export async function fetchGlobalEffortsForRun(
 	runId: string,
 ): Promise<GlobalSegmentEffortWithSegment[]> {
+	// `*` carries `state` and `state_reason`: the owner's own held effort
+	// renders its state and reason in place of a rank (issue #1494).
 	const { data: efforts, error } = await supabase
 		.from(TABLES.global_segment_efforts)
 		.select('*')

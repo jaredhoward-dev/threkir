@@ -393,6 +393,15 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
   flagged, or unclassified) and otherwise naming the activity type. The rule
   itself lives only in SQL; the clients word the reason
   (`parks/park_course_standing.ts`, `parkCourseStandingNotes` in Dart).
+- **Held catalogue efforts on run detail** (issue #1494). The run detail
+  segment list (`RunSegmentEfforts.svelte`, `run_segment_efforts.dart` in
+  both phone twins) shows the owner's own `excluded` or `under_review`
+  catalogue effort, park course or not, with its state ("Excluded" /
+  "Under review") in place of the rank pill and the trimmed `state_reason`
+  under the row; the effort read already carries both columns
+  (`select('*')`). An `ok` effort, a board row with no state, and a state the
+  build does not know keep the rank pill. The rule is pure on each side:
+  `segments/effort_state.ts` (`effortStanding`) and `catalogueEffortHeld`.
 
 ### Fixing a time off the board
 
@@ -602,7 +611,10 @@ month is a filter on the same boards, not a stored period and not an entry.
   the effort's month. The sticker prints the month place, plus the year place
   only when it is in the top 10 (`shareCoursePlaces`,
   `SHARE_COURSE_YEAR_PLACE_MAX`), and `pickShareCourse` picks the run's best
-  month place, the year place breaking a tie. The issue's "2nd" ordinals were
+  month place, the year place breaking a tie, among the times that count on
+  the boards (`counts_on_boards`); with nothing placed it takes the first
+  counting time, and with none (every time `excluded` / `under_review` or off
+  the boards) the run gets no course sticker (issue #1494). The issue's "2nd" ordinals were
   not taken: neither catalogue format has an ordinal selector, so the places
   read "#2" as the yearly chip always has.
 - **The period control.** Both boards on the course page have **This month /
@@ -1645,7 +1657,8 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   course** occasion sticker (photo and sticker styles): the course, its park,
   the time and, when the run is the runner's best this season and inside the
   top 100, its place on that season's fastest board (`run_park_course_times`,
-  owner-only; `pickShareCourse` chooses among several).
+  owner-only; `pickShareCourse` chooses among several, and never a time that
+  does not count on the boards, issue #1494).
 
 ## Pre-deploy checklist
 

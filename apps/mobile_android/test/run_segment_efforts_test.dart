@@ -58,7 +58,11 @@ Future<void> _pumpWith(WidgetTester tester, ApiClient api) async {
   await tester.pumpAndSettle();
 }
 
-GlobalSegmentEffortWithSegment _catalogueEffort({int? rank = 4}) =>
+GlobalSegmentEffortWithSegment _catalogueEffort({
+  int? rank = 4,
+  String state = 'ok',
+  String? stateReason,
+}) =>
     GlobalSegmentEffortWithSegment(
       effort: GlobalSegmentEffortRow(
         id: 'ge-1',
@@ -69,7 +73,8 @@ GlobalSegmentEffortWithSegment _catalogueEffort({int? rank = 4}) =>
         startedAt: DateTime.parse('2026-02-01T00:00:00Z'),
         createdAt: DateTime.parse('2026-02-01T00:00:00Z'),
         matchedBy: 'zone',
-        state: 'ok',
+        state: state,
+        stateReason: stateReason,
       ),
       segment: GlobalSegmentRow(
         id: 'gs-1',
@@ -279,6 +284,58 @@ void main() {
         ),
       ]);
       expect(find.byType(GlobalSegmentsScreen), findsNothing);
+    });
+
+    // Issue #1494: the owner's own held effort used to read as "rank unknown"
+    // with nothing about why. It now names its state in place of the rank and
+    // shows the reason the decider wrote.
+    testWidgets('an excluded effort shows its state and reason, not a rank',
+        (tester) async {
+      await _pumpWith(
+        tester,
+        _EffortsApi(globalEfforts: [
+          _catalogueEffort(
+            rank: null,
+            state: 'excluded',
+            stateReason: ' The GPS jumped across the park. ',
+          ),
+        ]),
+      );
+      expect(find.text('Harlem Hill'), findsOneWidget);
+      expect(find.text('Excluded'), findsOneWidget);
+      expect(find.text('The GPS jumped across the park.'), findsOneWidget);
+      expect(find.text(kUnknownRankText), findsNothing);
+    });
+
+    testWidgets('an under-review effort with no reason shows its state only',
+        (tester) async {
+      await _pumpWith(
+        tester,
+        _EffortsApi(globalEfforts: [
+          _catalogueEffort(rank: null, state: 'under_review'),
+        ]),
+      );
+      expect(find.text('Under review'), findsOneWidget);
+      expect(find.text(kUnknownRankText), findsNothing);
+    });
+
+    testWidgets('catalogueEffortHeld: ok and unknown states keep the rank pill',
+        (tester) async {
+      await _pumpWith(tester, _EffortsApi(globalEfforts: [_catalogueEffort()]));
+      final l10n = AppLocalizations.of(tester.element(find.text('Harlem Hill')));
+      expect(catalogueEffortHeld(_catalogueEffort().effort, l10n), isNull);
+      expect(
+        catalogueEffortHeld(
+            _catalogueEffort(state: 'something_new', stateReason: 'x').effort,
+            l10n),
+        isNull,
+      );
+      expect(
+        catalogueEffortHeld(
+            _catalogueEffort(state: 'excluded', stateReason: '  ').effort, l10n),
+        (label: 'Excluded', reason: null),
+      );
+      expect(find.text('#4'), findsOneWidget);
     });
 
     testWidgets('a failed catalogue read keeps the route-segment chips',

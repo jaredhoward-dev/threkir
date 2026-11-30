@@ -11681,6 +11681,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Platzierung nicht verfügbar';
 
   @override
+  String get runSegEffortsStateExcluded => 'Ausgeschlossen';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'In Prüfung';
+
+  @override
   String get runSegEffortsChecking => 'Segmente werden geprüft…';
 
   @override

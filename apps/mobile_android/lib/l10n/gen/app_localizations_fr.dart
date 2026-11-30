@@ -11708,6 +11708,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Classement indisponible';
 
   @override
+  String get runSegEffortsStateExcluded => 'Exclu';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'En cours d\'examen';
+
+  @override
   String get runSegEffortsChecking => 'Vérification des segments…';
 
   @override

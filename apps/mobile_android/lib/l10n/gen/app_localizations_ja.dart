@@ -10862,6 +10862,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSegEffortsRankUnknown => '順位を取得できません';
 
   @override
+  String get runSegEffortsStateExcluded => '除外';
+
+  @override
+  String get runSegEffortsStateUnderReview => '確認中';
+
+  @override
   String get runSegEffortsChecking => 'セグメントを確認中…';
 
   @override

@@ -11665,6 +11665,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runSegEffortsRankUnknown => 'Clasificación no disponible';
 
   @override
+  String get runSegEffortsStateExcluded => 'Excluido';
+
+  @override
+  String get runSegEffortsStateUnderReview => 'En revisión';
+
+  @override
   String get runSegEffortsChecking => 'Comprobando segmentos…';
 
   @override

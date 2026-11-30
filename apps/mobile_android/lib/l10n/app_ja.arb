@@ -3022,6 +3022,8 @@
   "clubPhotosDeleteError": "削除に失敗しました: {error}",
   "clubPhotosCaptionError": "キャプションを更新できませんでした: {error}",
   "runSegEffortsRankUnknown": "順位を取得できません",
+  "runSegEffortsStateExcluded": "除外",
+  "runSegEffortsStateUnderReview": "確認中",
   "runSegEffortsChecking": "セグメントを確認中…",
   "runSegEffortsNoRoute": "セグメントはルートごとに照合されます。このランを保存済みルートに紐付けると、そのランキングで競えます。",
   "runSegEffortsEmpty": "このランにセグメント記録はありません。",

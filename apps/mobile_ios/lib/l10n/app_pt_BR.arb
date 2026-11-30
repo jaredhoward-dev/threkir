@@ -3022,6 +3022,8 @@
   "clubPhotosDeleteError": "Falha ao excluir: {error}",
   "clubPhotosCaptionError": "Não foi possível atualizar a legenda: {error}",
   "runSegEffortsRankUnknown": "Classificação indisponível",
+  "runSegEffortsStateExcluded": "Excluído",
+  "runSegEffortsStateUnderReview": "Em análise",
   "runSegEffortsChecking": "Verificando segmentos…",
   "runSegEffortsNoRoute": "Os segmentos são associados por rota — vincule esta corrida a uma rota salva para competir nas classificações dela.",
   "runSegEffortsEmpty": "Nenhuma tentativa de segmento nesta corrida.",
