@@ -208,7 +208,10 @@ begin
   for v_row in
     select n.id as notice_id,
            n.park_course_time_s as sent_s,
-           (select greatest(1, round(min(o.time_seconds)))::integer
+           -- greatest() skips a NULL, so the 1 s floor is applied only to a
+           -- real minimum: with no ok effort left the answer must stay NULL.
+           (select case when min(o.time_seconds) is null then null
+                        else greatest(1, round(min(o.time_seconds)))::integer end
               from global_segment_efforts o
              where o.user_id = e.user_id
                and o.global_segment_id = e.global_segment_id
