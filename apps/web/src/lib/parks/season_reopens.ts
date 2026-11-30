@@ -7,7 +7,7 @@
  */
 export function seasonReopensLabel(
 	course: { status: string; season_reopens_on: string | null } | null | undefined,
-	locale: string,
+	locale: string | undefined,
 ): string | null {
 	if (course?.status !== 'seasonal' || !course.season_reopens_on) return null;
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(course.season_reopens_on)) return null;
