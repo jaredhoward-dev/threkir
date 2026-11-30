@@ -10,7 +10,7 @@
 // through a production transaction.
 
 import { RACE_DISTANCES_M, haversineM, pathLengthM } from './course_geometry.mjs';
-import { courseClosureOrThrow } from './seasonal_closures.mjs';
+import { MAX_CLOSURES, courseClosureOrThrow } from './seasonal_closures.mjs';
 import { routeGuideRefusal } from './route_guide.mjs';
 import { assertNoThirdPartyMarks } from './third_party_marks.mjs';
 
@@ -243,6 +243,7 @@ function payloadCourse(entry, line, shape) {
 function seasonalClosures(closures, slug) {
 	if (closures == null) return [];
 	check(Array.isArray(closures), `${slug}: seasonal_closures must be an array`);
+	check(closures.length <= MAX_CLOSURES, `${slug}: ${closures.length} seasonal closures, over the ${MAX_CLOSURES} the database allows`);
 	return closures.map((c, i) => courseClosureOrThrow(c, `${slug}: seasonal_closures[${i}]`));
 }
 

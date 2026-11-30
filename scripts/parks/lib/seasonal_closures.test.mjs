@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closureDateForm, courseClosureOrThrow, seasonalClosuresByCourse } from './seasonal_closures.mjs';
+import { MAX_CLOSURES, closedAllYear, closureDateForm, courseClosureOrThrow, seasonalClosuresByCourse } from './seasonal_closures.mjs';
 
 const prose = { trails: 'The whole park', closure: 'Closed in winter.', source_urls: ['https://example.org/park'] };
 
@@ -72,4 +72,25 @@ test('every committed park spec has well-formed seasonal closures', async () => 
 			assert.doesNotThrow(() => seasonalClosuresByCourse(parsed.trail_review, slugs), `${region}/${park}`);
 		}
 	}
+});
+
+test('a course takes at most the 20 closures the database allows', () => {
+	assert.equal(MAX_CLOSURES, 20);
+	const one = (/** @type {number} */ i) => ({ ...prose, courses: 'all', reopens_on: `2030-01-${String(i + 1).padStart(2, '0')}` });
+	assert.doesNotThrow(() => seasonalClosuresByCourse({ seasonal_closures: Array.from({ length: 20 }, (_, i) => one(i)) }, ['a-5k']));
+	assert.throws(
+		() => seasonalClosuresByCourse({ seasonal_closures: Array.from({ length: 21 }, (_, i) => one(i)) }, ['a-5k']),
+		/a-5k: 21 seasonal closures, over the 20/,
+	);
+});
+
+test('yearly seasons that close a course every day are refused; back-to-back ones that leave a day are not', () => {
+	const season = (/** @type {string} */ from, /** @type {string} */ reopens) => ({ ...prose, courses: 'all', closed_from: from, reopens_on: reopens });
+	assert.throws(
+		() => seasonalClosuresByCourse({ seasonal_closures: [season('01-01', '07-01'), season('07-01', '01-01')] }, ['a-5k']),
+		/cover every day of the year/,
+	);
+	assert.equal(closedAllYear([{ closed_from: '11-01', reopens_on: '01-15' }, { closed_from: '01-15', reopens_on: '10-31' }]), false);
+	assert.equal(closedAllYear([{ closed_from: '11-01', reopens_on: '01-15' }, { closed_from: '01-15', reopens_on: '11-01' }]), true);
+	assert.equal(closedAllYear([{ closed_from: null, reopens_on: '2027-03-31' }]), false);
 });
