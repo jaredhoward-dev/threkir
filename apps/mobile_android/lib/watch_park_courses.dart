@@ -177,7 +177,10 @@ List<Map<String, Object?>> pickWearParkCourses(
 /// change of it re-sends the list: the phone's "Park courses" switch writes
 /// the phone's device bag, which the watch never reads, so without it a mute
 /// on the phone would not reach the wrist (decisions § 2652). The watch
-/// prefers it to its universal-bag read.
+/// prefers it to its universal-bag read. The master voice switch
+/// (`voice_feedback_enabled`, [Preferences.audioCues]) has the same gap and
+/// rides the same item the same way (decisions § 2656): the item is the one
+/// the phone states on every launch and the watch keeps for a cold start.
 ///
 /// Fire-and-forget throughout. Nothing on the phone waits on it, and every
 /// failure is logged and left for the next push; recording and the run
@@ -197,9 +200,10 @@ class WatchParkCourses {
 
   static const _wear = MethodChannel(wearChannelName);
 
-  /// The last `courses_json` and voice value that reached the native side.
+  /// The last `courses_json` and voice values that reached the native side.
   String? _lastPushed;
   bool? _lastVoice;
+  bool? _lastMasterVoice;
 
   Preferences? _preferences;
 
@@ -209,6 +213,7 @@ class WatchParkCourses {
     _preferences = null;
     _lastPushed = null;
     _lastVoice = null;
+    _lastMasterVoice = null;
   }
 
   /// State the stored list to the Wear OS watch, and follow [preferences]'s
@@ -220,6 +225,7 @@ class WatchParkCourses {
     }
     _lastPushed = null;
     _lastVoice = null;
+    _lastMasterVoice = null;
     await _publishWear(await _load());
   }
 
@@ -228,10 +234,17 @@ class WatchParkCourses {
   /// [Preferences] attached, which leaves the watch on its own bag read.
   bool? get _voice => _preferences?.voiceCueEnabled(VoiceCue.parkCourse);
 
-  /// Any preference change: re-send only when the voice switch moved.
+  /// The phone's effective master voice switch (`voice_feedback_enabled`,
+  /// universal then device as applied); null with no [Preferences].
+  bool? get _masterVoice => _preferences?.audioCues;
+
+  /// Any preference change: re-send only when a voice switch moved.
   void _onPreferences() {
     if (defaultTargetPlatform != TargetPlatform.android) return;
-    if (_lastPushed == null || _voice == _lastVoice) return;
+    if (_lastPushed == null ||
+        (_voice == _lastVoice && _masterVoice == _lastMasterVoice)) {
+      return;
+    }
     unawaited(_load().then(_publishWear));
   }
 
@@ -306,15 +319,22 @@ class WatchParkCourses {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     final json = jsonEncode(list);
     final voice = _voice;
-    if (json == _lastPushed && voice == _lastVoice) return;
+    final master = _masterVoice;
+    if (json == _lastPushed &&
+        voice == _lastVoice &&
+        master == _lastMasterVoice) {
+      return;
+    }
     try {
       await _wear.invokeMethod<void>('push', {
         'courses_json': json,
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
         'park_course_voice': ?voice,
+        'voice_feedback_enabled': ?master,
       });
       _lastPushed = json;
       _lastVoice = voice;
+      _lastMasterVoice = master;
     } on MissingPluginException catch (e) {
       debugPrint('wear park courses push has no native side: $e');
     } on PlatformException catch (e) {

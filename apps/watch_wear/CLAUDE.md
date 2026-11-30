@@ -599,7 +599,13 @@ changes, because that switch writes the phone's device bag, which the watch
 never reads. `parkCourseCuesEnabled(phoneVoice, universal)` prefers it and
 falls back to the universal bag for a phone that does not send it; the
 result is what `start()` carries through `ACTION_START` (decisions § 2652,
-the fixture's `voice` cases). Wiring pinned by `ParkCourseWiringTest`.
+the fixture's `voice` cases). The master switch has the same gap and rides
+the same item as `voice_feedback_enabled` (bool, optional), the phone's
+effective `Preferences.audioCues`, re-sent when it changes;
+`masterVoiceEnabled(phoneVoice, universal)` prefers it over the universal
+`voice_feedback_enabled` for the `voiceFeedbackEnabled` `start()` carries
+(decisions § 2656, the fixture's `master_voice` cases). Wiring pinned by
+`ParkCourseWiringTest`.
 
 **Checkpoint cues (#1438, decisions § 2646).** Before the first finish, the
 timer follows the newest open start and emits `CourseEvent.Checkpoint`

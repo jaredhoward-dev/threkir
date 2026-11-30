@@ -48,6 +48,10 @@ class WearParkCoursesBridge(context: Context, messenger: BinaryMessenger) :
                     // stays: an older watch ignores it, and absent leaves
                     // the watch on its universal bag.
                     parsed.parkCourseVoice?.let { dataMap.putBoolean("park_course_voice", it) }
+                    // The phone's master voice switch, the effective
+                    // `voice_feedback_enabled` (decisions § 2656), on the
+                    // same terms.
+                    parsed.voiceFeedbackEnabled?.let { dataMap.putBoolean("voice_feedback_enabled", it) }
                 }
                 dataClient.putDataItem(req.asPutDataRequest().setUrgent())
                     .addOnSuccessListener { result.success(null) }
@@ -70,6 +74,7 @@ data class WearParkCoursesPushArgs(
     val coursesJson: String,
     val updatedAtMs: Long,
     val parkCourseVoice: Boolean? = null,
+    val voiceFeedbackEnabled: Boolean? = null,
 )
 
 /// Pure arg parser for `run_app/wear_park_courses` `push`.
@@ -78,8 +83,8 @@ data class WearParkCoursesPushArgs(
 /// defaulted: the watch drops such an item whole, and an empty list has its
 /// own meaning (clear) that this side must never invent. `updated_at_ms`
 /// falls back to [nowMs], as the other bridges' do, so the watch's
-/// stale-push gate still has an order to keep. `park_course_voice` is kept
-/// only as a real bool: anything else is left out, never coerced, so a bad
+/// stale-push gate still has an order to keep. `park_course_voice` and
+/// `voice_feedback_enabled` are each kept only as a real bool: anything else is left out, never coerced, so a bad
 /// value neither mutes the wrist nor un-mutes an explicit off.
 internal fun parseWearParkCoursesPushArgs(
     args: Map<String, Any?>?,
@@ -89,5 +94,10 @@ internal fun parseWearParkCoursesPushArgs(
     val json = args["courses_json"] as? String ?: return null
     if (!json.trimStart().startsWith("[")) return null
     val updatedAtMs = (args["updated_at_ms"] as? Number)?.toLong() ?: nowMs
-    return WearParkCoursesPushArgs(json, updatedAtMs, args["park_course_voice"] as? Boolean)
+    return WearParkCoursesPushArgs(
+        json,
+        updatedAtMs,
+        args["park_course_voice"] as? Boolean,
+        args["voice_feedback_enabled"] as? Boolean,
+    )
 }

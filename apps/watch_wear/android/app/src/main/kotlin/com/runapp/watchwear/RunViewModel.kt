@@ -250,9 +250,11 @@ data class UiState(
     /// PostRun summary renders no calorie line at all.
     val showCalories: Boolean = true,
     /// Universal `voice_feedback_enabled` (default on) — whether the watch
-    /// speaks split / pace cues at all. Flows through `ACTION_START` to the
-    /// recording service, which owns the TTS engine; nothing on the watch
-    /// itself can set it, because the watch has no settings screen.
+    /// speaks split / pace cues at all, unless the phone's own master switch
+    /// ([phoneVoiceFeedbackEnabled]) says otherwise. Flows through
+    /// `ACTION_START` to the recording service, which owns the TTS engine;
+    /// nothing on the watch itself can set it, because the watch has no
+    /// settings screen.
     val voiceFeedbackEnabled: Boolean = true,
     /// Universal `voice_feedback_verbosity`, handed to the recording service
     /// with [voiceFeedbackEnabled] so a spoken workout cue is gated the way
@@ -269,6 +271,10 @@ data class UiState(
     /// `/park_courses` push; null from a phone that does not send it. Wins
     /// over [parkCourseCuesEnabled] at the start (decisions § 2652).
     val phoneParkCourseVoice: Boolean? = null,
+    /// The phone's effective master voice switch, from the last
+    /// `/park_courses` push; null from a phone that does not send it. Wins
+    /// over [voiceFeedbackEnabled] at the start (decisions § 2656).
+    val phoneVoiceFeedbackEnabled: Boolean? = null,
     /// Distance-display unit resolved from `user_settings.prefs
     /// .preferred_unit`. Drives the distance / pace read-outs on the
     /// running + post-run screens and the route "to go" badge. Defaults
@@ -775,6 +781,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             courses = push.courses,
             selectedRoute = if (stillOffered) selected else null,
             phoneParkCourseVoice = push.parkCourseVoice,
+            phoneVoiceFeedbackEnabled = push.voiceFeedbackEnabled,
         )
     }
 
@@ -2075,7 +2082,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             targetPaceSecPerKm = _state.value.targetPaceSecPerKm,
             preferredUnit = _state.value.preferredUnit,
             privacyDefault = universalPrivacyDefault,
-            voiceFeedbackEnabled = _state.value.voiceFeedbackEnabled,
+            voiceFeedbackEnabled = masterVoiceEnabled(
+                phoneVoice = _state.value.phoneVoiceFeedbackEnabled,
+                universal = _state.value.voiceFeedbackEnabled,
+            ),
             voiceFeedbackVerbosity = _state.value.voiceFeedbackVerbosity,
             workoutStepCuesEnabled = _state.value.workoutStepCuesEnabled,
             parkCourseCuesEnabled = parkCourseCuesEnabled(

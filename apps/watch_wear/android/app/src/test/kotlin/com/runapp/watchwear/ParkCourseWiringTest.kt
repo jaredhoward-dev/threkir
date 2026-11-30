@@ -112,6 +112,12 @@ class ParkCourseWiringTest {
         assertTrue(start.contains("parkCourseCuesEnabled = parkCourseCuesEnabled("))
         assertTrue(start.contains("phoneVoice = _state.value.phoneParkCourseVoice"))
         assertTrue(start.contains("universal = _state.value.parkCourseCuesEnabled"))
+        // The phone's master switch rides the same push and wins over the
+        // universal `voice_feedback_enabled` at the start (decisions § 2656).
+        assertTrue(body(vm, "private fun applyParkCourses(").contains("phoneVoiceFeedbackEnabled = push.voiceFeedbackEnabled"))
+        assertTrue(start.contains("voiceFeedbackEnabled = masterVoiceEnabled("))
+        assertTrue(start.contains("phoneVoice = _state.value.phoneVoiceFeedbackEnabled"))
+        assertTrue(start.contains("universal = _state.value.voiceFeedbackEnabled"))
         assertTrue(service.contains("parkCourseCuesEnabled = intent.getBooleanExtra(EXTRA_PARK_COURSE_CUES, true)"))
         assertTrue(service.contains("putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)"))
         assertTrue(Regex("""get\(\) = if \(parkCourseCuesEnabled\) cues else null""").containsMatchIn(service))
