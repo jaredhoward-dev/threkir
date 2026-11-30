@@ -231,7 +231,7 @@ function shapeOf(site: Site): Shape {
 /// returned (as-is, or wrapped, as `strava-webhook` does with `refuseUnread`)
 /// before any other statement runs.
 function returnsDenyFirst(name: string, next: string): boolean {
-  const n = name.replace(/\$/g, '\\$');
+  const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`^if\\s*\\(\\s*${n}\\s*\\)\\s*(?:\\{\\s*)?return\\b[^;]*\\b${n}\\b[^;]*;`);
   return re.test(next);
 }
