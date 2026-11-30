@@ -85,15 +85,15 @@
 //      other status-laundering mapping fails, and a declared exemption nothing
 //      uses fails too — the RESOURCELESS_ACTIONS shape, one file over.
 //
-//   5. WAF scope-down normalisation. The three rate-based rules are the only
-//      thing bounding spend on the only three paths that cost money or engine
-//      CPU to serve, and each is scoped down by a STARTS_WITH match on
+//   5. WAF scope-down normalisation. The rate-based rules are the per-IP
+//      backstop on the paths that cost money, engine CPU or share-Lambda
+//      concurrency to serve, and each is scoped down by a STARTS_WITH match on
 //      `uri_path` — a field WAF does not decode, while CloudFront's behaviour
 //      matching normalises independently. A scope-down with no URL_DECODE
 //      transformation lets an encoded spelling reach the Lambda with the
 //      per-IP cap unapplied, and looks identical in the console to one that
-//      does not (decisions § 1023). A fourth rule copy-pasted from the first
-//      three inherits the gap silently, which is what this claim is for.
+//      does not (decisions § 1023). A new rule copy-pasted from an old one
+//      inherits the gap silently, which is what this claim is for.
 //
 //   6. Engine-URL symmetry. The module takes three routing-engine URLs, each a
 //      string input defaulting to "" (the value that means "no engine, degrade
@@ -1111,9 +1111,9 @@ function distributionCoverage(distribution, errors, ok) {
 function wafCoverage(wafScopeDowns, errors, ok) {
   if (wafScopeDowns.length === 0) {
     errors.push(
-      'no rate-based rule with a scope-down was read from waf.tf. The three of them are the only ' +
-        'thing bounding spend on /api/coach, /api/routes/generate and /api/routes/osrm, so a count ' +
-        'of zero means this scan stopped matching rather than that the rules are gone.',
+      'no rate-based rule with a scope-down was read from waf.tf. They are the per-IP backstop on ' +
+        '/api/coach, the route engines and the public share paths, so a count of zero means this ' +
+        'scan stopped matching rather than that the rules are gone.',
     );
   }
   for (const { rule, searchString, field, positional, transforms } of wafScopeDowns) {

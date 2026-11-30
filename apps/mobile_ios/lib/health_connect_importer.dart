@@ -189,6 +189,14 @@ class HealthConnectImporter {
           MetadataKeys.activityType: activityType,
         };
         if (avgBpm != null) metadata[MetadataKeys.avgBpm] = avgBpm;
+        final provenance = importProvenanceFor(
+          recordingMethod: point.recordingMethod,
+          workoutType: value.workoutActivityType,
+          treadmillTypeReliable: !Platform.isIOS,
+        );
+        if (provenance != null) {
+          metadata[MetadataKeys.importProvenance] = provenance;
+        }
 
         final steps = stepsForWorkout(
           activityType: activityType,
@@ -393,6 +401,46 @@ class HealthConnectImporter {
       ));
     }
     return out;
+  }
+
+  /// The `import_provenance` value for an imported workout (issue #1455,
+  /// decisions § 2623), or null when the source didn't say.
+  ///
+  /// Boards count a run only with no value or `recorded`
+  /// (`private.run_counts_on_boards`), so a hand-entered workout or a
+  /// treadmill session never reaches one. The plugin gives one
+  /// [RecordingMethod] per platform:
+  ///
+  /// * Health Connect: `Metadata.recordingMethod` as recorded by the writing
+  ///   app. Manual entry is `manual`; actively or automatically recorded is
+  ///   `recorded`; unknown (the default for apps that don't set it) is null.
+  /// * HealthKit: `manual` when the workout carries
+  ///   `HKMetadataKeyWasUserEntered = true`, otherwise `automatic`. So on iOS
+  ///   `recorded` means "not marked user-entered", which is all HealthKit
+  ///   offers.
+  ///
+  /// A treadmill workout (`RUNNING_TREADMILL`) that isn't manual is `trainer`,
+  /// Strava's word for the same thing, but only where the type is reliable.
+  /// The iOS health plugin maps RUNNING and RUNNING_TREADMILL to the same
+  /// HealthKit type and picks one of the two names at random per launch, so
+  /// on iOS the treadmill name says nothing and must not mark a run trainer.
+  /// Manual wins over treadmill: it is the stronger statement and both keep
+  /// the run off the boards.
+  @visibleForTesting
+  static String? importProvenanceFor({
+    required RecordingMethod recordingMethod,
+    required HealthWorkoutActivityType workoutType,
+    required bool treadmillTypeReliable,
+  }) {
+    if (recordingMethod == RecordingMethod.manual) return 'manual';
+    if (treadmillTypeReliable &&
+        workoutType == HealthWorkoutActivityType.RUNNING_TREADMILL) {
+      return 'trainer';
+    }
+    return switch (recordingMethod) {
+      RecordingMethod.active || RecordingMethod.automatic => 'recorded',
+      _ => null,
+    };
   }
 
   /// The step count worth recording for an imported workout, or null when

@@ -25,6 +25,7 @@ Waypoint _$WaypointFromJson(Map<String, dynamic> json) => Waypoint(
       ?.toDouble(),
   offTrack: Waypoint._isTrue(json['offTrack']),
   segmentStart: Waypoint._isTrue(json['segmentStart']),
+  mocked: Waypoint._isTrue(json['mocked']),
 );
 
 Map<String, dynamic> _$WaypointToJson(Waypoint instance) => <String, dynamic>{
@@ -43,4 +44,5 @@ Map<String, dynamic> _$WaypointToJson(Waypoint instance) => <String, dynamic>{
   'cumulativeDistanceMetres': ?instance.cumulativeDistanceMetres,
   'offTrack': ?Waypoint._trueOrNull(instance.offTrack),
   'segmentStart': ?Waypoint._trueOrNull(instance.segmentStart),
+  'mocked': ?Waypoint._trueOrNull(instance.mocked),
 };

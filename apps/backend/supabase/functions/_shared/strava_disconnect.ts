@@ -88,3 +88,110 @@ export async function disconnectDeauthorizedAthlete(
 	}
 	return { disconnected, failed };
 }
+
+export type StravaDeauthOutcome = 'ok' | 'skipped' | 'failed';
+
+/// POST /oauth/deauthorize with [accessToken]. Strava revokes the athlete's
+/// grant to this app as a whole, every token it ever issued for that athlete
+/// included, so a caller must never use it on a grant another live
+/// integration still holds. Never throws.
+export async function deauthorizeStravaToken(
+	accessToken: string | null | undefined,
+	fetchImpl: typeof fetch = fetch,
+): Promise<StravaDeauthOutcome> {
+	if (!accessToken) return 'skipped';
+	try {
+		const r = await fetchImpl('https://www.strava.com/oauth/deauthorize', {
+			method: 'POST',
+			headers: { Authorization: `Bearer ${accessToken}` },
+		});
+		await r.body?.cancel();
+		return r.ok ? 'ok' : 'failed';
+	} catch (_) {
+		return 'failed';
+	}
+}
+
+export type AthleteHolders =
+	| { status: 'ok'; userIds: string[] }
+	| { status: 'lookup_failed' };
+
+/// The users whose LIVE integration is linked to [athleteId], most recently
+/// updated first. Needs a service-role client: the lookup crosses users.
+export async function liveStravaAthleteHolders(
+	supabase: DbClient,
+	athleteId: string,
+): Promise<AthleteHolders> {
+	const { data, error } = await supabase
+		.from('integrations')
+		.select('user_id')
+		.eq('provider', 'strava')
+		.eq('external_id', athleteId)
+		.is('disconnected_at', null)
+		.order('updated_at', { ascending: false, nullsFirst: false });
+	if (error) {
+		console.error('strava: athlete holder lookup failed (code):', error.code ?? 'unknown');
+		return { status: 'lookup_failed' };
+	}
+	return { status: 'ok', userIds: (data ?? []).map((r) => r.user_id) };
+}
+
+export type AthleteOwner =
+	| { status: 'none' }
+	| { status: 'one'; userId: string }
+	| { status: 'many'; userId: string; holders: number }
+	| { status: 'lookup_failed' };
+
+/// Which user a Strava event for [athleteId] belongs to. More than one live
+/// holder predates `integrations_live_external_id_uniq` (decisions § 2622):
+/// the most recently updated link wins, the same row
+/// `private.resolve_duplicate_athlete_links` keeps.
+export async function resolveStravaAthleteOwner(
+	supabase: DbClient,
+	athleteId: string,
+): Promise<AthleteOwner> {
+	const holders = await liveStravaAthleteHolders(supabase, athleteId);
+	if (holders.status === 'lookup_failed') return holders;
+	const [first] = holders.userIds;
+	if (first === undefined) return { status: 'none' };
+	if (holders.userIds.length === 1) return { status: 'one', userId: first };
+	return { status: 'many', userId: first, holders: holders.userIds.length };
+}
+
+export type OwnGrantRevoke = 'revoke' | 'shared' | 'lookup_failed';
+
+/// Whether [userId]'s own Strava grant may be revoked, given the athlete's
+/// live holders. Only when no OTHER user holds the athlete live: a
+/// deauthorize revokes the athlete's whole grant to this app, so with a
+/// duplicate link that predates `integrations_live_external_id_uniq`
+/// (decisions § 2622) it would cut the other account off too. A failed
+/// lookup does not revoke: cutting someone else off is irreversible, a
+/// grant left live is not (the athlete can revoke it in Strava's settings).
+export function ownGrantRevokeDecision(userId: string, holders: AthleteHolders): OwnGrantRevoke {
+	if (holders.status === 'lookup_failed') return 'lookup_failed';
+	return holders.userIds.some((id) => id !== userId) ? 'shared' : 'revoke';
+}
+
+/// Look up [userId]'s linked Strava athlete and decide whether revoking that
+/// user's grant (on Disconnect or account deletion) is safe. Read-only.
+/// Needs a service-role client: the holder lookup crosses users. A user with
+/// no Strava row or no athlete id on it has nothing anyone else could share,
+/// so the revoke proceeds as before.
+export async function ownStravaGrantRevocable(
+	supabase: DbClient,
+	userId: string,
+): Promise<OwnGrantRevoke> {
+	const { data, error } = await supabase
+		.from('integrations')
+		.select('external_id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.maybeSingle();
+	if (error) {
+		console.error('strava: own link lookup failed (code):', error.code ?? 'unknown');
+		return 'lookup_failed';
+	}
+	const athleteId = data?.external_id;
+	if (!athleteId) return 'revoke';
+	return ownGrantRevokeDecision(userId, await liveStravaAthleteHolders(supabase, athleteId));
+}

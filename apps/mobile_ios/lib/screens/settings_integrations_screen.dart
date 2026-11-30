@@ -42,6 +42,8 @@ String stravaConnectErrorMessage(
       return l10n.integrationsStravaErrNotConfigured;
     case StravaConnectError.missingScope:
       return l10n.integrationsStravaErrMissingScope;
+    case StravaConnectError.alreadyLinked:
+      return l10n.integrationsStravaErrAlreadyLinked;
     case StravaConnectError.codeRejected:
       return l10n.integrationsStravaErrCodeRejected;
     case StravaConnectError.signedOut:

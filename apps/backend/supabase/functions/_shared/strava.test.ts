@@ -6,7 +6,7 @@
 ///   cd apps/backend && deno test --no-check supabase/functions/_shared/strava.test.ts
 
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { buildTrackFromStreams } from './strava.ts';
+import { buildTrackFromStreams, stravaImportProvenance } from './strava.ts';
 
 const START = '2026-01-01T10:00:00Z';
 const streams = (o: Record<string, unknown[]>) =>
@@ -69,4 +69,22 @@ Deno.test('buildTrackFromStreams — a non-finite time entry does not throw away
 	assertEquals(typeof t[0].ts, 'string'); // 0s → timed
 	assertEquals(t[1].ts, undefined); // NaN → kept, untimed, no throw
 	assertEquals(typeof t[2].ts, 'string'); // 20s → still timed (lastTs not poisoned)
+});
+
+// ── Import provenance (issue #1455, decisions § 2623) ──────────────────────
+
+Deno.test('stravaImportProvenance — flagged beats manual beats trainer', () => {
+  assertEquals(stravaImportProvenance({ flagged: true, manual: true, trainer: true }), 'flagged');
+  assertEquals(stravaImportProvenance({ flagged: false, manual: true, trainer: true }), 'manual');
+  assertEquals(stravaImportProvenance({ flagged: false, manual: false, trainer: true }), 'trainer');
+});
+
+Deno.test('stravaImportProvenance — all three false is a recorded activity', () => {
+  assertEquals(stravaImportProvenance({ flagged: false, manual: false, trainer: false }), 'recorded');
+  // One field present and false is enough to say Strava answered.
+  assertEquals(stravaImportProvenance({ manual: false }), 'recorded');
+});
+
+Deno.test('stravaImportProvenance — no field present is unknown, so no key is written', () => {
+  assertEquals(stravaImportProvenance({}), null);
 });

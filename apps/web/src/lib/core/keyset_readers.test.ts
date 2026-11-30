@@ -270,5 +270,6 @@ test('the recap park lines walk the runner\'s efforts whole', () => {
 	const fn = body('fetchRecapParkCourses');
 	assert.match(fn, /walkKeyset\(EFFORT_ID_ORDER, /);
 	assert.match(fn, /\.select\('id, global_segment_id'\)/, 'the cursor reads id off each effort');
+	assert.match(fn, /\.eq\('state', 'ok'\)/, 'an excluded or held effort is not a recap course (decisions § 2626)');
 	assert.match(fn, /if \(!walk\.complete\) throw dbError\(/);
 });

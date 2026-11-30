@@ -58,11 +58,23 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | **Douthat State Park, 5 km, 10 km, half and marathon (2 laps)** (Virginia DCR, Bath and Alleghany Counties; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/douthat/`, every walked way a named trail in DCR's trail guide, unnamed OSM paths refused; the half is one 20.8 km lap. Mountain course | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Shenandoah River State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Warren County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-river/`, every walked way a named trail in DCR's trail guide (shared with bikes and horses), unnamed OSM connectors refused. No marathon: the longest no-repeat loop is 8.8 km | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Sky Meadows State Park, 5 km, 10 km and half (2 laps)** (Virginia DCR, Fauquier County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sky-meadows/`, every walked way a named trail in DCR's trail guide, the 10 km and half on the Appalachian Trail. No marathon: the only loop that fits three laps measures 13,999 m, under the 14 km minimum lap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Hungry Mother State Park, 5 km, 10 km and half (3 laps)** (Virginia DCR, Smyth County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/hungry-mother/`, every walked way a named trail in DCR's trail guide (Lake Trail Loop, C.C.C., Molly's Knob and Ridge trails, shared with bikes), each a loop that repeats none of its own trail from a Lake Trail Loop lead-in; the 10 km is one 8.1 km lap and the half three 6.4 km laps. Short, steep climbs. No marathon: the best three 14 km laps backtrack 21 % each, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Chippokes State Park, half (3 laps)** (Virginia DCR, Surry County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/chippokes/`, three 6.8 km laps of the eastern Equestrian Trail loop (DCR's trail guide; flat, unpaved, through woods and along the Chippokes Creek marshes, shared with horses and bikes) from a 493 m Equestrian Trail lead-in; each lap repeats about 2 % of itself. The start sits on the lead-in by the equestrian parking area, 338 m from the nearest car park and clear of Chippokes Farm Road. No 5 km or 10 km: OSM's straight "Lower Chippokes Creek" footway (way 20515256, `access=no`) is not a trail on DCR's map and is refused, and without it the shortest loop on DCR's trails is 6.3 km, too long for a one-lap 5 km, while the best two-lap 10 km backtracks 16 %, over the 15 % cap; one 6.8 km lap behind a 1.6 km lead-in would pass the gate only because the lead-in hides about 32 % repeated running, so it was not built | **Live** once a backend release loads it: the half passes the go-live gate (decisions § 2600) |
+| **Caledon State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, King George County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/caledon/`, every walked way a named hiking-only trail in DCR's trail guide (Smoot, Fern Hollow, Poplar Grove, Laurel Glen, Benchmark, Belmont, Cedar Ridge) plus the 60 m visitor-center walkway from the Smoot Trail to the Fern Hollow trailhead, with one 5.1 m join where OSM leaves a near-miss junction. A 429 m lead-in from the Smoot Trail start, then the 5 km and 10 km run 4.6 km laps and the half 6.8 km laps that add Cedar Ridge and a 215 m out and back on the Smoot Trail. Boyd's Hole Trail (eagle-nesting closures in past years) is not walked; the whole park closes a few days each November and December. No marathon: three 14 km laps would backtrack 38 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Grayson Highlands State Park, 5 km and 10 km (2 laps)** (Virginia DCR, Grayson County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/grayson-highlands/`, every walked way a trail in DCR's trail guide (Horse Trail North and East shared with horses; the start on the Appalachian Spur Trail), with one unnamed 118 m OSM way kept as the Cabin Creek Trail's start at Massie Gap and the other unnamed paths refused; a 4.7 km lap. High, rocky course around Massie Gap (1,300 to 1,470 m). No half: the longest no-repeat lap on the named trails is 6.4 km, and its 0.9 km lead-in puts the start 877 m from the nearest car park, over the 800 m limit. No marathon: no lap reaches 14 km | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
+| **Sweet Run State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Loudoun County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sweet-run/`, every walked way a named trail in DCR's trail guide and park map (shared with horses), day-use walkways and unnamed paths refused; the Arnold Trail runs on gravel Arnold Lane (`highway=track`, private to motor vehicles) where DCR draws it. Each course starts on the Derry Loop Trail: the 5 km and 10 km on one 5.0 km loop that repeats none of its own trail, the half on three 6.4 km laps. Four wet crossings from DCR's map are recorded as fords (Piney Run, Lower Sweet Run, Bypass, and Butterfly Alley over Sweet Run, where OSM maps a footbridge from aerial imagery: DCR's word kept until checked on the ground). No marathon: three 14.1 km laps backtrack 33 %, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Manassas National Battlefield Park, 5 km and 10 km (2 laps)** (NPS `mana`; issue #1434): built from OSM, every walked way checked against the NPS Public Trails layer, under `scripts/parks/catalogue/us-va/manassas/`. No half or marathon: every 21.1 km loop crosses US-29 or VA-234 at grade four or more times a lap | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
 | **Prince William Forest Park, 10 km, half and marathon (2 laps)** (NPS `prwi`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/prince-william-forest/`, every walked way matched to the NPS Public Trails layer or one of the park's fire roads (Chopawamsic backcountry left out: permit only); the 10 km is one 9.0 km lap, the half one 21.1 km lap. No horses; bikes on the fire roads only. No 5 km: the scouted loop backtracks 18 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Great Falls Park, 5 km, 10 km (2 laps) and half (3 laps)** (NPS `grfa`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/great-falls/`, every walked way matched to the NPS Public Trails layer; Old Carriage Road and the Ridge and Matildaville trails are shared with horses (and bikes on the first two). The Difficult Run Trail is refused (NPS reports a washout), so the half is three 6.9 km laps rather than the scouted two of 10.6 km. No marathon: it would take four laps | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Elizabeth Furnace and Signal Knob, 5 km, 10 km (2 laps), half and marathon (2 laps)** (USFS, George Washington & Jefferson National Forests; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/elizabeth-furnace/`, every walked way matched to a Forest Service system trail in the NFS Trails layer (Mudhole Gap, Sidewinder, Tuscarora-Bear Wallow, Bear Wallow Spur, Massanutten), none in Wilderness, all shared with bikes and horses. Every course starts from a 453 m lead-in on the Mudhole Gap Trail by the Picket Spring lot; the 5 km is one 4.7 km lap, the half one 20.9 km lap over the ridge past the Signal Knob overlook with an out-and-back on the lower Tuscarora-Bear Wallow Trail, and its lap fords Little Passage Creek. An organised race needs a USFS event permit | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Petersburg National Battlefield, Eastern Front, 5 km, 10 km (2 laps) and half (3 laps)** (NPS `pete`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/petersburg-eastern-front/`, every walked way matched to the NPS Eastern Front trail map and the NPS Public Trails layer. The 5 km is one 4.5 km lap of the Encampment Loop with a short out-and-back, the 10 km two 4.2 km laps of it, the half three 6.9 km laps adding the Harrison Creek Loop; every lap crosses the tour road (Siege Road) twice. Refused: Poor Creek north of Fort Haskell (NPS closed it after a washout), the walking-only interpretive trails at Fort Stedman, and the Harrison Creek stretch OSM marks closed in 2020, so the scouted single-lap 10 km and 2-lap half (both over those ways) are not built. Shared with horses and bikes. No marathon: it would take four laps | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Chancellorsville Battlefield, 5 km and 10 km (2 laps)** (Fredericksburg & Spotsylvania NMP, NPS `frsp`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/chancellorsville/`, every walked way matched to the NPS Public Trails layer and the park's Chancellorsville History Trail map. A 4.6 km loop of the History Trail plus an out-and-back on its eastern arm, 5.0 km a lap; each lap crosses Elys Ford Road and Bullock Road twice and Hooker Drive once at grade | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Appomattox Court House National Historical Park, 5 km and 10 km (2 laps)** (NPS `apco`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/appomattox-court-house/`, every walked way matched to the NPS Public Trails layer and the park's hiking trails page: the Stage Road, Sweeney and Tibbs trails and the village lanes, 5.0 km a lap. The scouted loop's two gap joins (12.4 m and 12.7 m, over the gate's 10 m) and two unnamed paths the NPS map does not show are refused, so the lap takes a longer out-and-back on the Sweeney Trail; the start is on Bocock Lane, within 250 m of the village car park. The village trails are open 9:00 to 5:00 | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Shenandoah National Park, Big Meadows and Skyland, 5 km, 10 km (2 laps), half and marathon** (NPS `shen`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-big-meadows/`, every walked way a trail on the NPS Skyland, Big Meadows, Hawksbill and Whiteoak Canyon maps and the NPS Public Trails layer (the yellow-blazed horse trails and fire roads are shared with hikers; the canyon trails are hiking only). The 5 km and 10 km are a 4.9 km Limberlost and Whiteoak Canyon loop, the half one 19.8 km lap with Cedar Run, and the marathon one 36.5 km lap from Big Meadows to Skyland with a 2.9 km Appalachian Trail lead-in each way. Each lap repeats none of its own trail. Steep mountain courses (the marathon climbs about 1,950 m); the marathon crosses Skyline Drive (OSM `secondary`, so the gate's major-road rule passes it) twice at grade, once across a trail_review join, which the guide and the gate now read as a crossing | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Pandapas Pond and Poverty Creek, 5 km, 10 km, half and marathon (2 laps)** (George Washington & Jefferson National Forests, USFS, Montgomery County; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/pandapas-pond/`, every walked way matched to a Forest Service system trail in the USFS trail layer (the unofficial bike trails left out); none of them restricts foot travel, though six of them are managed for bikes and the Poverty Creek Trail for horses, and the forest roads Horse Nettle follows are closed to motor vehicles. The half and marathon lap is one 21.1 km lap with an out-and-back on May Apple; the courses start beside the pond, and the Poverty Creek Trail meets Forest Service Road 808 over a 9.2 m join. Mountain course, about 530 m of climb a lap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **High Bridge Trail State Park: High Bridge Station 10 km and Pamplin 50 km, 50 miles and 100 km out and back, River Road to Prospect half and Orchard Road to Elam marathon point to point** (Virginia DCR, Farmville; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/high-bridge-trail/`. The 50 mile turns about 4 km past High Bridge Station, just before Rice's Depot Road; the 100K turns about 1.9 km before the trail's east end near Burkeville, so its snapshot carries the two ways past Orchard Road (§ 2593) | **10K and 50K live** once a backend release loads them; the half, marathon, 50 mile and 100K are **held** by the go-live gate: they cross North Main Street (primary) in Farmville at grade with no signal (decisions § 2600, § 2602) |
 | **Washington & Old Dominion Trail: Ashburn to Sterling 5 km, Reston to Vienna 10 km, Leesburg to Sterling half, Purcellville to Reston marathon, Purcellville to Clarks Crossing 50 km, all point to point, and Purcellville to Clarks Crossing and back, 100 km** (NOVA Parks, `kind` trail; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/washington-old-dominion-trail/`. The 10K starts at the Old Reston Avenue lot rather than the Sunset Hills park-and-ride, which is only about 9.2 km from Vienna; the 5K finishes 260 m short of the Pacific Boulevard lot | **5K live** once a backend release loads it; the other five are **held** by the go-live gate: each crosses a primary road at grade with no signal, and the marathon, 50K and 100K also cross motorway ramps at grade (decisions § 2600, § 2602) |
+| **New River Trail State Park: Foster Falls to Hiwassee half, Austinville to Pulaski marathon, Ivanhoe to Pulaski 50 km and Galax to Pulaski 50 miles, all point to point** (Virginia DCR, a rail trail through Grayson, Carroll, Wythe and Pulaski Counties; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/new-river-trail/`, every course starting beside a DCR trailhead lot. Measured from DCR's trailheads the trail is shorter than the issue's figures (taken between unnamed OSM car parks): Foster Falls to Allisonia is only 19.2 km, so the half runs on past Allisonia and finishes about 400 m short of the Hiwassee lot; the 50K starts about 500 m south of the Ivanhoe lot. The whole trail end to end is 79.9 km, so the 50 mile finishes about 1.2 km along the Town of Pulaski's Dora Trail past Dora Junction, and the 50K about 2.4 km along it (open owner question: the Dora Trail is the town's, not the park's) | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600, § 2602) |
 
 ## Model
 
@@ -207,7 +219,11 @@ Every run is scored on the server (decisions § 2392):
   matcher times passes `globalSegmentEffortPhysicsRefusal` (the `segments`
   pair, held by `fixtures/segment_effort_physics_cases.json`) before
   `segment-match` writes it, and the web fallback applies the same check. It
-  first drops a lone multipath spike (a fix 100 m or more from both
+  first refuses a **mocked location** (decisions § 2624): any stored fix
+  carrying `mocked: true` (the platform said it came from a mock or simulated
+  source, [run_recording.md § Mock-location flag](run_recording.md#mock-location-flag))
+  from the last fix at or before the effort's start to the first at or after
+  its end, off-track fixes included. It then drops a lone multipath spike (a fix 100 m or more from both
   neighbours, which lie within half of either hop of each other), since an
   import is scored raw; then it refuses, in order: a **teleport** (consecutive fixes 100 m or more apart at
   the same instant or faster than 50 m/s); a speed over the **sprint
@@ -231,7 +247,15 @@ Every run is scored on the server (decisions § 2392):
   state yet (Phase 2 of #1455), so a genuine elite time more than 5 % past the
   record is refused rather than reviewed; the margin is set wide for that.
   The matcher version was not bumped: no time changes, so efforts stored
-  before the check stay until their run is re-scored.
+  before the check stay until their run is re-scored. So do the ride-checked
+  efforts of a run relabelled on foot before `20280108081455`. Both are
+  reached by `private.requeue_catalogue_effort_rescore` (`20280108111455`,
+  decisions § 2621), which queues one `segment_match` job per run with a track
+  and an effort. It is a dry run by default and no migration calls it: the
+  committed task `20280108111455_preview_catalogue_effort_rescore` records how
+  many runs it would queue, and the live run, which takes refused times off
+  the boards, is a separate task added once the owner signs off
+  ([docs/ops/catalogue_effort_rescore.md](../ops/catalogue_effort_rescore.md)).
 - **Fallback.** Run detail still scores the owner's run on view
   (`computeGlobalSegmentEffortsForRun`), now with the same bbox candidates. It
   also re-matches an effort an older matcher wrote (its run's
@@ -345,6 +369,35 @@ Lake Trail's line), and no real course of either shape is in the boards
 pgTAP test yet. A run scored before this shipped has no attempts until it is scored again
 (a backfill or a track rewrite).
 
+### Mocked location and times off the board
+
+Issue #1455, decisions § 2629. Two more things run detail tells the owner, in
+the same section (web `RunParkCourseAttempts.svelte`, Dart
+`widgets/run_park_course_attempts.dart`):
+
+- **`mocked_location`.** A completed effort the physics check refuses for a
+  mocked fix (decisions § 2624) is not written, and `segment-match` records an
+  attempt with outcome `mocked_location` for it instead (`withMockedAttempts`
+  in `segment-match/lib.ts`: progress the whole course, the diagnosis's own
+  length and checkpoint count). The card says to turn mock location off and
+  record the course again. Only the scorer writes this outcome, since only it
+  knows the refusal reason; the diagnosis on every platform never produces it.
+  The speed refusals (teleport, sprint ceiling, world best) stay log-only.
+  Migrations `20280108190000` / `20280108190001`.
+- **Off the board.** A time the run did set gets a note when it does not
+  count: `excluded` or `under_review` (decisions § 2626) shows the course, the
+  time and the decider's `state_reason` verbatim; an `ok` time the server
+  reports as not counting (`run_park_course_times.counts_on_boards`, from
+  `private.effort_counts_on_boards`, migration `20280108190002`) gets one
+  note for the run, worded from `metadata.import_provenance` (manual, trainer,
+  flagged, or unclassified) and otherwise naming the activity type. The rule
+  itself lives only in SQL; the clients word the reason
+  (`parks/park_course_standing.ts`, `parkCourseStandingNotes` in Dart).
+
+Not built: a "Change activity type" action (no activity-type edit flow exists
+on web or mobile) and "Ask for a review" (no appeal endpoint yet, #1455's
+Appeal line).
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration
@@ -357,6 +410,74 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
   the owner's history, with no place. `scripts/check_shared_constants.mjs`
   fails when a new activity type is unclassified or a board reader stops
   calling the rule. pgTAP: `park_course_boards_on_foot_test.sql`.
+- **Recorded, not typed in** (issue #1455, decisions § 2623, migration
+  `20280108141455`). The same per-effort rule also reads the run's
+  `metadata.import_provenance`: a run counts only when the key is absent (the
+  app's own recordings, older imports) or `recorded`. A Strava activity marked
+  `manual`, `trainer` or `flagged`, a Health Connect workout entered by hand,
+  a HealthKit workout with `HKMetadataKeyWasUserEntered`, and a treadmill
+  workout from either are on no board; their efforts stay, with no place.
+  The importers that write the key are listed in
+  [metadata.md](../backend/metadata.md). Every board reader reaches
+  `private.run_counts_on_boards` through `private.effort_counts_on_boards`
+  (never the bare activity allowlist), which the shared-constants guard
+  enforces. pgTAP:
+  `park_course_boards_provenance_test.sql`.
+- **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
+  `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
+  carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and
+  `state_reason` (the sentence the runner is shown, required unless `ok`).
+  Who decided and when is kept off that table, in
+  `private.segment_effort_state_log`, written by a trigger on every state
+  change and readable by no client role, so the runner never sees the
+  decider. Every board reader calls
+  `private.effort_counts_on_boards(run_id, state)`, which is the run-level
+  rule above and `state = 'ok'`; the shared-constants guard requires that call,
+  `head_to_head` compares only `ok` efforts, the recap's park lines (web
+  `fetchRecapParkCourses` and its Dart twin) read only `ok` efforts, and
+  course closure (`private.close_park_courses_failing_runs`) counts only `ok`
+  efforts as runs that made it round. The base table shows a non-ok effort to
+  its owner alone, and `run_park_course_times` returns `state`,
+  `state_reason` and `counts_on_boards` (§ 2629) so run detail can say why a
+  time has no place. Owners cannot
+  write a non-ok state or delete a non-ok effort; only the service role
+  changes a state. A re-score (`record_segment_match`) never deletes a non-ok
+  effort, even when the pass no longer matches that course, and a re-match
+  updates its time but keeps its state. A restore to `ok` re-runs the park
+  badge and challenge awarders for the runner; an exclusion does not take back
+  a badge, a challenge completion or a month notice already sent (awards only
+  add), though the live boards drop the time at once. A mocked fix still
+  refuses the effort in the matcher and writes no row. Admin exclude /
+  restore, flagging and appeal are later #1455 lines. pgTAP:
+  `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
+- **A scored track rewritten by its owner goes under review** (issue #1455
+  Phase 3, decisions § 2631, migrations `20280108180000`..`20280108180003`,
+  `20280108200000`).
+  Each scoring pass keeps the Storage version and eTag (the MD5 storage-api
+  stamps) of the bytes it scored in `private.run_track_scored_hash`. When an
+  owner's write (their JWT, or a signed upload URL they created) puts
+  different bytes at a scored run's track path, every `ok` effort of that
+  run with a board place is held through `private.set_segment_effort_state`
+  as `under_review`, with a reason naming the track change: the state log
+  records a null (system) decider, the badges it alone earned are revoked
+  and the runner gets one `effort_off_board` notice. The run is marked rewritten after
+  scoring, and any effort a later pass newly matches on it is inserted
+  `under_review` too. The re-score still runs and keeps the state while
+  taking the new time, so the reviewer sees what the new bytes give. Not
+  reviewed: the first upload, a re-upload of the same bytes (mobile sync),
+  and service-role rewrites (the worker's HR erase, Strava re-sync). There is
+  no owner trim or privacy-zone path that rewrites the stored track; privacy
+  zones are clipped on read. pgTAP: `track_rewrite_review_test.sql`,
+  `track_rewrite_review_owner_test.sql`.
+- **Admin exclude / restore** (decisions § 2630). An admin opens a time on
+  `/admin/reports` (the effort-id lookup, or `?effort=<id>`), sees its state,
+  reason and decision history, and excludes it, holds it for review or
+  restores it with a required reason (`admin_set_segment_effort_state`).
+  Awards follow the `ok` state: a time leaving the boards takes back only the
+  park badge tiers, `park_courses` challenge completions and month notice it
+  alone earned, and a restored time earns them again. The runner gets an
+  `effort_off_board` / `effort_back_on_board` notice linking to the run.
+  pgTAP: `admin_effort_state_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.

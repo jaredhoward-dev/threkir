@@ -124,6 +124,7 @@ export function isStravaLookbackReachable(days: number): boolean {
 export type StravaConnectError =
 	| 'not_configured'
 	| 'missing_scope'
+	| 'already_linked'
 	| 'code_rejected'
 	| 'signed_out'
 	| 'reconnect'
@@ -136,6 +137,8 @@ export function stravaConnectError(code: string | null | undefined): StravaConne
 			return 'not_configured';
 		case 'missing_scope':
 			return 'missing_scope';
+		case 'strava_already_linked':
+			return 'already_linked';
 		case 'strava_token_exchange_failed':
 		case 'invalid_code':
 			return 'code_rejected';

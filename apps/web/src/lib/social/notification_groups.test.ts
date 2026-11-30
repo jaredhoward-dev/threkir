@@ -190,6 +190,17 @@ test('groupNotifications: park course month-close notices never collapse', () =>
 	assert.equal(groups.length, 2);
 });
 
+test('groupNotifications: two effort decisions on one run never collapse', () => {
+	const groups = groupNotifications(
+		[
+			n({ id: 'x1', kind: 'effort_off_board', run_id: 'r1', created_at: ago(1000) }),
+			n({ id: 'x2', kind: 'effort_off_board', run_id: 'r1', created_at: ago(2000) }),
+		],
+		NOW,
+	);
+	assert.equal(groups.length, 2);
+});
+
 test('groupNotifications: event RSVPs collapse per event, distinct events split', () => {
 	const groups = groupNotifications(
 		[

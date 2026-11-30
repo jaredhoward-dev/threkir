@@ -382,6 +382,9 @@ cm.Run runFromWatchPayload(Map<String, dynamic> raw) {
           // The first fix of a segment after a pause or a source switch
           // (spec v1.8): the server replays each segment apart from it.
           segmentStart: p['segmentStart'] == true,
+          // The wrist's own mock-location flag (issue #1455): kept so the
+          // server refuses a catalogue effort timed over a spoofed fix.
+          mocked: p['mocked'] == true,
         ));
       }
     }

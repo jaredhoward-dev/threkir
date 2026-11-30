@@ -1,0 +1,296 @@
+{
+ "park": {
+  "slug": "caledon",
+  "name": "Caledon State Park",
+  "kind": "park",
+  "agency": "state",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.dcr.virginia.gov/state-parks/caledon",
+  "osm_boundary": "relation/6259381"
+ },
+ "trail_review": {
+  "checked_at": "2026-11-29",
+  "source_urls": [
+   "https://www.dcr.virginia.gov/state-parks/caledon",
+   "https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-caledon.pdf",
+   "https://www.dcr.virginia.gov/state-parks/document/data/caledon-geo-map.pdf",
+   "https://www.dcr.virginia.gov/state-parks/blog/featured-hike-boyds-hole-trail-4144",
+   "https://www.openstreetmap.org/relation/6259381"
+  ],
+  "designated": [
+   345594892,
+   345594901,
+   421713174,
+   1127611828,
+   1127611830,
+   1127611831,
+   1127611832,
+   1127611835,
+   1127611836,
+   1127611837,
+   1127611838,
+   1127611840
+  ],
+  "refused": {},
+  "fords": [],
+  "joins": [
+   {
+    "nodes": [
+     4214688736,
+     10309643701
+    ],
+    "reason": "Near-miss junction at the visitor-center trailhead: OSM ends the Fern Hollow Trail 5.1 m from the end of footway 421713174, the 60 m walk from the trailhead at the end of the park access road (where Fern Hollow and Boyd's Hole Trail start) to the visitor center, where the Smoot Trail loop starts. DCR's trail guide and park map start both trails at that trailhead, beside the visitor-center lot and its parking, so a runner walks it between them. Join it rather than wait for an OSM edit."
+   }
+  ],
+  "seasonal_closures": [
+   {
+    "trails": "Boyd's Hole Trail and the Flats Trail loop inside it",
+    "closure": "Closed in the warmer months for bald eagle nesting, open Oct. 1 through March 31, guided ranger tours excepted (DCR blog, January 2013). DCR's park page, checked 2026-11-29, now says trails including Boyd's Hole Trail are open year-round and lists only a flooding closure of Boyd's Hole Trail (Nov. 28 to Dec. 1). No course walks either trail.",
+    "source_urls": [
+     "https://www.dcr.virginia.gov/state-parks/blog/featured-hike-boyds-hole-trail-4144",
+     "https://www.dcr.virginia.gov/state-parks/caledon"
+    ]
+   },
+   {
+    "trails": "The whole park",
+    "closure": "Closed to the public two days in November and the first Saturday of December for resource management projects; DCR's Park Alerts give the dates. Every course is affected on those days.",
+    "source_urls": [
+     "https://www.dcr.virginia.gov/state-parks/caledon"
+    ]
+   }
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "caledon-5k",
+   "name": "Caledon State Park, 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    345594892,
+    345594901,
+    421713174,
+    1127611828,
+    1127611830,
+    1127611831,
+    1127611832,
+    1127611835,
+    1127611836,
+    1127611837,
+    1127611838
+   ],
+   "lead_in_via": [
+    3522404056,
+    3522404021,
+    3522403988,
+    4214688738,
+    4214688737,
+    4214688736,
+    10309643701,
+    10309643695,
+    10309643584
+   ],
+   "loop_via": [
+    10309643584,
+    10309643583,
+    10309643559,
+    10309643529,
+    10309643528,
+    10309643505,
+    10309643497,
+    10309643496,
+    10309643481,
+    10309643475,
+    10309643474,
+    3522404006,
+    3522404011,
+    3522403937,
+    10309643914,
+    3522403915,
+    10309643596,
+    10309643597,
+    10309643621,
+    10309643595,
+    10309643633,
+    10309643653,
+    10309643656,
+    10309643657,
+    10309643729,
+    10309643674,
+    10309643584
+   ],
+   "start_note": "Start and finish on the Smoot Trail by the visitor center. One lap over the Fern Hollow, Benchmark, Belmont, Laurel Glen and Poplar Grove trails, hiking-only trails through old forest with short climbs in and out of the ravines.",
+   "route_guide": {
+    "getting_there": "Park at the visitor center lot on Caledon Road and walk onto the Smoot Trail behind the visitor center; the start line is on it, near where the trail to Fern Hollow leaves it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "caledon-10k",
+   "name": "Caledon State Park, 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    345594892,
+    345594901,
+    421713174,
+    1127611828,
+    1127611830,
+    1127611831,
+    1127611832,
+    1127611835,
+    1127611836,
+    1127611837,
+    1127611838
+   ],
+   "lead_in_via": [
+    3522404056,
+    3522404021,
+    3522403988,
+    4214688738,
+    4214688737,
+    4214688736,
+    10309643701,
+    10309643695,
+    10309643584
+   ],
+   "loop_via": [
+    10309643584,
+    10309643583,
+    10309643559,
+    10309643529,
+    10309643528,
+    10309643505,
+    10309643497,
+    10309643496,
+    10309643481,
+    10309643475,
+    10309643474,
+    3522404006,
+    3522404011,
+    3522403937,
+    10309643914,
+    3522403915,
+    10309643596,
+    10309643597,
+    10309643621,
+    10309643595,
+    10309643633,
+    10309643653,
+    10309643656,
+    10309643657,
+    10309643729,
+    10309643674,
+    10309643584
+   ],
+   "start_note": "Start and finish on the Smoot Trail by the visitor center. Two laps over the Fern Hollow, Benchmark, Belmont, Laurel Glen and Poplar Grove trails, hiking-only trails through old forest with short climbs in and out of the ravines.",
+   "route_guide": {
+    "getting_there": "Park at the visitor center lot on Caledon Road and walk onto the Smoot Trail behind the visitor center; the start line is on it, near where the trail to Fern Hollow leaves it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "caledon-half",
+   "name": "Caledon State Park, half marathon",
+   "race_distance": "half",
+   "course_shape": "loop",
+   "laps": 3,
+   "surface": "trail",
+   "osm_ways": [
+    345594892,
+    345594901,
+    421713174,
+    1127611828,
+    1127611830,
+    1127611831,
+    1127611832,
+    1127611835,
+    1127611836,
+    1127611837,
+    1127611838,
+    1127611840
+   ],
+   "lead_in_via": [
+    3522404056,
+    3522404021,
+    3522403988,
+    4214688738,
+    4214688737,
+    4214688736,
+    10309643701,
+    10309643695,
+    10309643584
+   ],
+   "loop_via": [
+    10309643584,
+    10309643695,
+    10309643701,
+    4214688736,
+    4214688737,
+    4214688738,
+    3522403988,
+    3522403979,
+    3522403997,
+    3522404013,
+    3522404023,
+    3522404018,
+    3522404013,
+    3522403997,
+    3522403979,
+    3522403988,
+    4214688738,
+    4214688737,
+    4214688736,
+    10309643701,
+    10309643695,
+    10309643584,
+    10309643583,
+    10309643559,
+    10309643529,
+    10309643528,
+    10309643505,
+    10309643497,
+    10309643496,
+    10309643481,
+    10309643475,
+    10309643474,
+    3522404006,
+    3522404011,
+    3522403937,
+    10309643914,
+    10309643913,
+    10309643899,
+    10309643877,
+    10309643857,
+    10309643843,
+    3522403684,
+    10309643596,
+    10309643597,
+    10309643621,
+    10309643595,
+    10309643633,
+    10309643653,
+    10309643656,
+    10309643657,
+    10309643729,
+    10309643674,
+    10309643584
+   ],
+   "start_note": "Start and finish on the Smoot Trail by the visitor center. Three laps, each out and back on part of the Smoot Trail and then round the Fern Hollow, Benchmark, Belmont, Cedar Ridge, Laurel Glen and Poplar Grove trails, hiking-only trails through old forest with short climbs in and out of the ravines.",
+   "route_guide": {
+    "getting_there": "Park at the visitor center lot on Caledon Road and walk onto the Smoot Trail behind the visitor center; the start line is on it, near where the trail to Fern Hollow leaves it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

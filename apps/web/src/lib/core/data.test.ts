@@ -1073,6 +1073,23 @@ test('computeGlobalSegmentEffortsForRun screens each effort against the client b
 	assert.match(body, /writeEffortsIsolatingRefusals\(rows,/, 'the insert must isolate a refused row');
 });
 
+test('computeGlobalSegmentEffortsForRun leaves a run under server review alone', () => {
+	// Reason (round review of #1455, decisions § 2626 / § 2631): the owner may not
+	// delete a non-ok effort, and on a track rewritten after scoring a new insert
+	// arrives under review and the ok-only insert policy refuses it (42501). The
+	// fallback used to delete the run's ok efforts, fail to write them back, and
+	// log a failure on every view.
+	const source = read('src/lib/core/data.ts');
+	const start = source.indexOf('export async function computeGlobalSegmentEffortsForRun');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /select\('id, global_segment_id, time_seconds, started_at, matched_by, state'\)/);
+	const skipAt = body.indexOf(".some((row) => row.state !== 'ok')) return 0;");
+	const deleteAt = body.indexOf(".delete().in('id', part)");
+	assert.ok(skipAt >= 0 && deleteAt > skipAt, 'a run with a decided effort must return before the stale delete');
+	assert.match(body, /written\.error\.code === '42501'\) return written\.written;/);
+});
+
 test('one refused effort in a batch does not void the others', async () => {
 	const { writeEffortsIsolatingRefusals } = await import('../segments/effort_bounds');
 	const writes: string[][] = [];

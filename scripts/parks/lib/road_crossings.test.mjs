@@ -8,6 +8,7 @@ import {
 	ROAD_HIGHWAY_PATTERN,
 	ROAD_SIGNAL_NEAR_M,
 	crossableRoad,
+	crossingNeighbours,
 	parseRoadCrossings,
 	roadCrossingAt,
 	signalAtNode,
@@ -181,4 +182,16 @@ test('parseRoadCrossings refuses a response that is not Overpass data', () => {
 		() => parseRoadCrossings(overpass([{ type: 'way', id: 9, nodes: [2, 22], tags: { highway: 'x'.repeat(300) } }]), [2]),
 		/string pair/,
 	);
+});
+
+test('crossingNeighbours reads a join as one point, so a crossing across it is seen', () => {
+	const joinAt = (/** @type {number} */ j) => (/** @type {number} */ k) => k === j;
+	const none = () => false;
+	assert.deepEqual(crossingNeighbours(2, 6, none), { prev: 1, next: 3 });
+	// Step 2 -> 3 is a join: point 2 reads out past it, point 3 reads in from before it.
+	assert.deepEqual(crossingNeighbours(2, 6, joinAt(2)), { prev: 1, next: 4 });
+	assert.deepEqual(crossingNeighbours(3, 6, joinAt(2)), { prev: 1, next: 4 });
+	// A join at either end of the sequence has nothing beyond it to read.
+	assert.deepEqual(crossingNeighbours(1, 3, joinAt(0)), { prev: 0, next: 2 });
+	assert.deepEqual(crossingNeighbours(1, 3, joinAt(1)), { prev: 0, next: 2 });
 });

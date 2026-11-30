@@ -967,6 +967,12 @@ func (c *SupabaseClient) FindIntegrationUserByAthlete(ctx context.Context, provi
 	q.Set("provider", "eq."+provider)
 	q.Set("external_id", "eq."+strconv.FormatInt(athleteID, 10))
 	q.Set("select", "user_id")
+	// A disconnected link no longer owns the athlete, and duplicates that
+	// predate the live-athlete unique index resolve to the most recently
+	// updated link, the same keeper strava-webhook and
+	// private.resolve_duplicate_athlete_links pick (decisions § 2622).
+	q.Set("disconnected_at", "is.null")
+	q.Set("order", "updated_at.desc.nullslast")
 	q.Set("limit", "1")
 	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -1221,6 +1227,9 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		schema.MetaImportedFrom:       "strava",
 		schema.MetaImportedAt:         time.Now().UTC().Format(time.RFC3339),
 		schema.MetaStravaActivityType: act.Type,
+	}
+	if provenance := StravaImportProvenance(act); provenance != "" {
+		metadata[schema.MetaImportProvenance] = provenance
 	}
 	if act.AverageHeartrate > 0 {
 		metadata[schema.MetaAvgBPM] = int(math.Round(act.AverageHeartrate))
@@ -2212,6 +2221,23 @@ type exportTableSpec struct {
 	sel    string // select clause; "*" to include every column
 }
 
+// exportDirectMessagesReceivedSelect is the received side of direct_messages:
+// what the recipient was shown, plus their own read_at. It keeps
+// original_body (the text as first sent, decisions § 2373) and leaves out
+// coach_message_id (the sender's private coach_messages row,
+// opaque to the recipient) and deleted_partner_key (always null here: it is
+// set only when the recipient is gone). Twin of
+// DIRECT_MESSAGES_RECEIVED_SELECT in export-data/backup_spec.ts.
+const exportDirectMessagesReceivedSelect = "id,sender_id,recipient_id,body,created_at,read_at,seen_at,route_id,unsent_at,conversation_id,edited_at,original_body,kind,image_id,is_group"
+
+// exportEventOrdersAsHostSelect is the host leg of event_orders: amounts,
+// fees, status and times of orders for the subject's events. It leaves out
+// the buyer's identity (buyer_user_id), the buyer's Stripe Checkout Session
+// and PaymentIntent ids, and reserved_until (the internal capacity-hold
+// timer); the buyer gets those in their own export. Twin of
+// EVENT_ORDERS_AS_HOST_SELECT in export-data/backup_spec.ts.
+const exportEventOrdersAsHostSelect = "id,event_id,instance_start,host_user_id,amount_cents,currency,platform_fee_cents,status,created_at,paid_at,refunded_at,refund_initiated_at"
+
 // exportPersonalDataSpecs is the SINGLE SOURCE OF TRUTH for which
 // personal-data tables the Art 20 export fetches one-row-per-table.
 // `uid` must already be url.QueryEscape'd by the caller (the filter
@@ -2449,9 +2475,12 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			filter: "sender_id=eq." + uid,
 			sel:    "id,sender_id,recipient_id,body,created_at,seen_at,route_id,unsent_at,deleted_partner_key,conversation_id,edited_at,original_body,kind,coach_message_id,image_id,is_group",
 		},
+		// The received side ships what the recipient was shown plus their own
+		// read_at (exportDirectMessagesReceivedSelect), with original_body
+		// (decisions § 2373) and without the sender's private coach_message_id.
 		{
 			name: "direct_messages_received.json", table: schema.TableDirectMessages,
-			filter: "recipient_id=eq." + uid, sel: "*",
+			filter: "recipient_id=eq." + uid, sel: exportDirectMessagesReceivedSelect,
 		},
 		// direct_message_reactions — the reactions the subject put on
 		// messages (migration 20271213121602). Only their own: the partner's
@@ -2750,15 +2779,17 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// transaction the subject was party to — amounts, currency, fees,
 		// status, timestamps — is their own data under Art 15/20. Keyed by
 		// buyer_user_id / host_user_id (NOT user_id), so the guard's user_id
-		// scan can't flag it — wired in explicitly. The Stripe id columns are
-		// references (not secret keys), so `*` leaks no credential.
+		// scan can't flag it — wired in explicitly. The buyer leg ships every
+		// column: the Stripe ids are references to the buyer's own payment, not
+		// secret keys. The host leg leaves out the buyer's identity and payment
+		// internals (exportEventOrdersAsHostSelect, Art 15(4)).
 		{
 			name: "event_orders_as_buyer.json", table: schema.TableEventOrders,
 			filter: "buyer_user_id=eq." + uid, sel: "*",
 		},
 		{
 			name: "event_orders_as_host.json", table: schema.TableEventOrders,
-			filter: "host_user_id=eq." + uid, sel: "*",
+			filter: "host_user_id=eq." + uid, sel: exportEventOrdersAsHostSelect,
 		},
 		// event_pricing — the price sheets the subject set as the host of their
 		// events (migration 20261229_001). event_pricing has no owner column of

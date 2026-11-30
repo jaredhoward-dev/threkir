@@ -6024,6 +6024,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'One of your posts was hidden after being reported';
 
   @override
+  String get profileNotifEffortOffBoard =>
+      'One of your times is off the board. Open the run to see why.';
+
+  @override
+  String get profileNotifEffortBackOnBoard => 'Your time is back on the board.';
+
+  @override
   String get profileNotifDataExportReady =>
       'Your data export is ready to download';
 
@@ -9299,6 +9306,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Strava didn\'t share all your activities. Connect again and leave every permission ticked.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'Strava didn\'t accept the sign-in. Try connecting again.';
 
@@ -10705,6 +10716,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get prefsAdvancedGpsSubtitle =>
       'Records a more detailed track line. Distance is unchanged.';
+
+  @override
+  String get prefsLongCourseSparseFixes => 'Sparse GPS on long courses';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, Android only. While a park course is timed, a GPS fix every 5 s between checkpoints and every second near them. The battery saving has not been measured yet.';
 
   @override
   String get prefsShowRawTrack => 'Show raw GPS track';
@@ -24249,6 +24267,63 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String runDetailParkCourseAttemptWrongDirection(String course) {
     return '$course: no time. You ran it the wrong way round. Follow the arrows on the course map.';
+  }
+
+  @override
+  String get runDetailParkCourseStanding => 'Park course times off the board';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: your $time isn\'t on the board. $reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: your $time isn\'t on the board.';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: your $time is under review, and it\'s off the board until someone has checked it. $reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: your $time is under review, and it\'s off the board until someone has checked it.';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'This run\'s course times aren\'t on the boards because its activity type is $activity. Boards count only runs, walks and hikes on foot.';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'This run\'s course times aren\'t on the boards because it was entered by hand. Boards count only recorded runs.';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'This run\'s course times aren\'t on the boards because it was done on a treadmill or trainer. Boards count only runs on the course itself.';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'This run\'s course times aren\'t on the boards because Strava flagged the activity. Boards don\'t count flagged activities.';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'This run\'s course times aren\'t on the boards because of how it was imported. Boards count only recorded runs.';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: no time. Some of your location fixes came from a mock-location app, so the time can\'t count. Turn mock location off and record the course again.';
   }
 
   @override

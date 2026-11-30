@@ -1,6 +1,6 @@
 /// Every rate-limit call site in the tree must be fail-closed.
 ///
-/// `checkRateLimit` / `checkRateLimitTiered` default to fail-OPEN on an RPC
+/// `checkRateLimit` / `checkRateLimitTiered` / `spendRateLimitSlot` default to fail-OPEN on an RPC
 /// error, so the posture of a call site is decided by whether the author
 /// remembered the fifth-or-sixth argument. Four sites had not — and they were
 /// exactly the four whose work is an outbound call spending a resource that is
@@ -80,7 +80,7 @@ function callSites(): Site[] {
   for (const file of sourceFiles()) {
     if (file === NOT_A_CALL_SITE) continue;
     const src = Deno.readTextFileSync(`${FUNCTIONS_DIR}${file}`);
-    const re = /\bcheckRateLimit(?:Tiered)?\s*\(/g;
+    const re = /\b(?:checkRateLimit(?:Tiered)?|spendRateLimitSlot)\s*\(/g;
     for (const m of src.matchAll(re)) {
       const open = m.index! + m[0].length - 1;
       const args = callArgs(src, open);

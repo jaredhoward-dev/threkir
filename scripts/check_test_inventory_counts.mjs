@@ -10,7 +10,7 @@
 //
 // **The population is the thing that cannot be removed.** A guard keyed on the
 // sentence shape can be escaped by rewording, so this one is keyed on the
-// heading NAMING A FILE: every `### ` heading above the `Suite totals` divider
+// heading NAMING A FILE: every `### ` heading outside a round record (below)
 // must name at least one path (or be exempted by name), and every path it
 // names must carry a count claim (or be exempted, with the reason). Deleting
 // the number therefore fails, and so does deleting the path — a census heading
@@ -24,10 +24,12 @@
 //      `catalogues.test.ts` one per locale; a naive sweep would "correct" two
 //      correct numbers into wrong ones. Each is named in `PARAMETERISED` with
 //      the arithmetic that makes it right.
-//   2. **Everything BELOW the `Suite totals` divider is a per-round historical
-//      record** and is deliberately not refreshed. Twenty of those headings
+//   2. **The per-round sections BELOW the `Suite totals` divider are historical
+//      records** and are deliberately not refreshed. Twenty of those headings
 //      name paths that no longer exist, which is what a record of a past round
-//      looks like.
+//      looks like. They are named one by one in `ROUND_RECORDS`; any other
+//      section below the divider is census, because the end of the file is
+//      where a new section gets appended.
 //
 // The counters are the commands the document prescribes, line-anchored exactly
 // as `grep -cE` applies them, so a commented-out declaration does not count
@@ -81,8 +83,47 @@ export const ROOT = process.env.TEST_INVENTORY_ROOT ?? REPO_ROOT;
 
 export const INVENTORY = 'docs/testing/test_inventory.md';
 
-/** Everything from this heading down is a per-round record, not the census. */
+/**
+ * Where the per-round record starts. Below it, a `## ` section is skipped only
+ * when ROUND_RECORDS names it; any other section is census and checked.
+ */
 export const DIVIDER = /^##\s+Suite totals/;
+
+/**
+ * The `## ` sections below the divider that are per-round historical records:
+ * what one round added, with the counts it measured that day, deliberately not
+ * refreshed. Twenty of their headings name files that have since moved or
+ * gone, which is what a record of a past round looks like.
+ *
+ * This is a closed list, not "everything below the divider". The divider was
+ * once the whole carve-out, and the end of the file is where a new section is
+ * naturally appended, so every section added after the last round record —
+ * five of them, from 2026-10-09 on — was skipped without a word: a pgTAP
+ * heading set one off still passed, and nine of those sections' counts had
+ * already drifted. A section added below the divider is now checked unless it
+ * is added here, and an entry that matches no section fails.
+ * @type {string[]}
+ */
+export const ROUND_RECORDS = [
+	'Suite totals after the #789 coverage round (2026-08-31)',
+	"Round 31 — the guard tier's own coverage (2026-09-02)",
+	'Added by the #789 coverage round 31 — web unit lane (2026-09-02)',
+	'Added by the #789 coverage round 31 — mobile lane (2026-09-02)',
+	'Round 32 — the database tier (2026-09-02)',
+	'Added by the #789 coverage round 32 — infra + Lambda tier (2026-09-02)',
+	'Round 32 — shared Dart packages (2026-09-02)',
+	'#789 round 33 — the Lambda lane (2026-09-02)',
+	'#789 round 34 — web lane (2026-09-02)',
+	'#789 round 34 — the firmware lane (2026-09-02)',
+	'Round 34 — the #789 mobile lane (2026-09-02)',
+	'#789 round 36 — the web guard split (2026-09-03)',
+	'#789 round 44 (2026-09-07)',
+	'#789 round 45 (2026-09-07)',
+	'#789 round 46 — web-data lane (2026-09-07)',
+	'#789 round 46 (2026-09-07)',
+	"#789 round 46 — the phone's exercise catalogue (2026-09-07)",
+	'#789 round 47 — the import-failure collation (2026-09-18)',
+];
 
 /**
  * Census headings that name no file. Each must match at least once, so an
@@ -285,8 +326,46 @@ export function looksLikePath(token) {
 }
 
 /**
+ * The document's lines outside fenced code blocks, each with its 1-based line
+ * number.
+ * @param {string} md
+ * @returns {Array<{ text: string, line: number }>}
+ */
+function unfencedLines(md) {
+	/** @type {Array<{ text: string, line: number }>} */
+	const out = [];
+	let fenced = false;
+	md.split('\n').forEach((text, i) => {
+		if (/^\s{0,3}(?:`{3,}|~{3,})/.test(text)) {
+			fenced = !fenced;
+			return;
+		}
+		if (!fenced) out.push({ text, line: i + 1 });
+	});
+	return out;
+}
+
+/**
+ * The `## ` section headings from the divider down, the divider's own included.
+ * @param {string} md
+ * @returns {string[]}
+ */
+export function sectionsBelowDivider(md) {
+	/** @type {string[]} */
+	const out = [];
+	let below = false;
+	for (const { text } of unfencedLines(md)) {
+		if (DIVIDER.test(text)) below = true;
+		const m = text.match(/^##\s+(.*?)\s*$/);
+		if (below && m) out.push(m[1]);
+	}
+	return out;
+}
+
+/**
  * Census headings, in order, each with its claims, plus the per-file bullets
- * underneath it. A heading is a `### ` line above the divider.
+ * underneath it. A heading is a `### ` line anywhere except inside a section
+ * below the divider that `roundRecords` names.
  *
  * The bullets are a much larger population than the headings — 78 against 148 —
  * and drift for the same reason. They are checked only WHEN THEY STATE A
@@ -295,31 +374,36 @@ export function looksLikePath(token) {
  * number loses no coverage, where a heading losing its number would leave the
  * file it names entirely unquantified.
  * @param {string} md
+ * @param {string[]} [roundRecords]
  * @returns {Array<{ heading: string, line: number, claims: Claim[], bullets: Array<{ line: number, claim: Claim }> }>}
  */
-export function censusHeadings(md) {
+export function censusHeadings(md, roundRecords = ROUND_RECORDS) {
 	/** @type {Array<{ heading: string, line: number, claims: Claim[], bullets: Array<{ line: number, claim: Claim }> }>} */
 	const out = [];
-	const lines = md.split('\n');
-	let fenced = false;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		if (/^\s{0,3}(?:`{3,}|~{3,})/.test(line)) {
-			fenced = !fenced;
+	let below = false;
+	// Inside a round record, or under a `## ` with no `### ` yet: a bullet there
+	// belongs to no census heading and must not attach to the previous one.
+	/** @type {false | 'record' | 'pending'} */
+	let detached = false;
+	for (const { text: line, line: n } of unfencedLines(md)) {
+		if (DIVIDER.test(line)) below = true;
+		const section = line.match(/^##\s+(.*?)\s*$/);
+		if (section) {
+			detached = below && roundRecords.includes(section[1]) ? 'record' : 'pending';
 			continue;
 		}
-		if (fenced) continue;
-		if (DIVIDER.test(line)) break;
+		if (detached === 'record') continue;
 		const m = line.match(/^###\s+(.*?)\s*$/);
 		if (m) {
-			out.push({ heading: m[1], line: i + 1, claims: claimsIn(m[1]), bullets: [] });
+			out.push({ heading: m[1], line: n, claims: claimsIn(m[1]), bullets: [] });
+			detached = false;
 			continue;
 		}
 		const bullet = line.match(/^-\s+\*\*(`[^`]+`)\*\*(.*)$/);
-		if (!bullet || out.length === 0) continue;
+		if (!bullet || out.length === 0 || detached) continue;
 		const [claim] = claimsIn(`${bullet[1]}${bullet[2]}`);
 		if (claim && claim.count !== null) {
-			out[out.length - 1].bullets.push({ line: i + 1, claim });
+			out[out.length - 1].bullets.push({ line: n, claim });
 		}
 	}
 	return out;
@@ -350,9 +434,17 @@ export function sectionDir(claims) {
  * @param {(path: string) => string} read
  * @param {Array<{ heading: string, reason: string }>} [notAFileSection]
  * @param {Array<{ path: string, reason: string }>} [parameterised]
+ * @param {string[]} [roundRecords]
  * @returns {{ errors: string[], ok: string[] }}
  */
-export function check(md, expand, read, notAFileSection = NOT_A_FILE_SECTION, parameterised = PARAMETERISED) {
+export function check(
+	md,
+	expand,
+	read,
+	notAFileSection = NOT_A_FILE_SECTION,
+	parameterised = PARAMETERISED,
+	roundRecords = ROUND_RECORDS,
+) {
 	/** @type {string[]} */
 	const errors = [];
 	/** @type {Set<number>} */
@@ -360,7 +452,7 @@ export function check(md, expand, read, notAFileSection = NOT_A_FILE_SECTION, pa
 	/** @type {Set<number>} */
 	const usedParams = new Set();
 
-	const headings = censusHeadings(md);
+	const headings = censusHeadings(md, roundRecords);
 	let verified = 0;
 
 	for (const { heading, line, claims, bullets } of headings) {
@@ -467,6 +559,14 @@ export function check(md, expand, read, notAFileSection = NOT_A_FILE_SECTION, pa
 				'it rather than leaving a standing permission nobody re-reads.',
 		);
 	});
+	const below = sectionsBelowDivider(md);
+	for (const record of roundRecords) {
+		if (below.includes(record)) continue;
+		errors.push(
+			`the ROUND_RECORDS entry "${record}" matches no section below the divider. Delete ` +
+				'it rather than leaving a standing permission nobody re-reads.',
+		);
+	}
 	parameterised.forEach((p, i) => {
 		if (usedParams.has(i)) return;
 		errors.push(
@@ -657,12 +757,13 @@ export const MIN_INDEXED_SUITES = 900;
  * @param {string} md the inventory document
  * @param {(pattern: string) => string[]} expand
  * @param {string[]} files every tracked path
+ * @param {string[]} [roundRecords]
  * @returns {{ named: Set<string>, suites: string[] }}
  */
-export function indexedSuites(md, expand, files) {
+export function indexedSuites(md, expand, files, roundRecords = ROUND_RECORDS) {
 	/** @type {Set<string>} */
 	const named = new Set();
-	for (const heading of censusHeadings(md)) {
+	for (const heading of censusHeadings(md, roundRecords)) {
 		const dir = sectionDir(heading.claims);
 		for (const claim of [...heading.claims, ...heading.bullets.map((b) => b.claim)]) {
 			const token = claim.token.includes('/')

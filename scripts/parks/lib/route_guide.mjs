@@ -16,7 +16,7 @@
 // result into `manifest.json` and `--check` compares it.
 
 import { haversineM, roadConnectorRuns } from './course_geometry.mjs';
-import { roadCrossingAt } from './road_crossings.mjs';
+import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 
 /** @typedef {import('./course_geometry.mjs').SnapshotNode} SnapshotNode */
 /** @typedef {import('./course_geometry.mjs').SnapshotWay} SnapshotWay */
@@ -390,6 +390,8 @@ export function buildRouteGuide(input) {
 		const pick = [...(named.length > 0 ? named : candidates)].sort((a, b) => a.id - b.id)[0] ?? null;
 		edgeWay.push(pick);
 	}
+	// Which steps are joins, kept for the road-crossing read below.
+	const joinEdge = edgeWay.map((w) => w?.join === true);
 	// A trail_review join closes a gap OSM leaves inside one trail, so it is
 	// read as the trail either side of it and never becomes a step of its own.
 	for (let i = 0; i < edgeWay.length; i++) {
@@ -456,7 +458,8 @@ export function buildRouteGuide(input) {
 		const entry = crossingData[String(sequence[i])];
 		if (!entry || (graded(edgeWay[i - 1]) && graded(edgeWay[i]))) continue;
 		const at = (/** @type {number} */ k) => ({ id: sequence[k], lat: points[k].lat, lon: points[k].lng });
-		const hit = roadCrossingAt(entry, at(i), at(i - 1), at(i + 1));
+		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => joinEdge[k] === true);
+		const hit = roadCrossingAt(entry, at(i), at(prev), at(next));
 		if (!hit) continue;
 		const name = hit.name ? hit.name.slice(0, MAX_NAME_LENGTH) : null;
 		const last = roadCrossings[roadCrossings.length - 1];

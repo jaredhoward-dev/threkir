@@ -416,6 +416,12 @@ struct TrackPointRecord: Codable {
     /// (spec v1.8, docs/features/gps_distance.md § Stored track). Nil, and so
     /// omitted, on every other fix.
     var segmentStart: Bool? = nil
+    /// `true` on a fix CoreLocation reported as simulated
+    /// (`CLLocation.sourceInformation?.isSimulatedBySoftware`), so the server
+    /// refuses a catalogue effort timed over it (issue #1455,
+    /// docs/features/run_recording.md § Mock-location flag). Nil, and so omitted,
+    /// on every other fix.
+    var mocked: Bool? = nil
 
     var isOffTrack: Bool { offTrack == true }
 

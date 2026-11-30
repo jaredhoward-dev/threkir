@@ -6095,6 +6095,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Einer deiner Beiträge wurde nach einer Meldung ausgeblendet';
 
   @override
+  String get profileNotifEffortOffBoard =>
+      'Eine deiner Zeiten steht nicht mehr in der Bestenliste. Öffne den Lauf, um zu sehen, warum.';
+
+  @override
+  String get profileNotifEffortBackOnBoard =>
+      'Deine Zeit steht wieder in der Bestenliste.';
+
+  @override
   String get profileNotifDataExportReady =>
       'Dein Datenexport steht zum Download bereit';
 
@@ -9405,6 +9413,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Strava hat nicht alle deine Aktivitäten freigegeben. Verbinde dich erneut und lass alle Berechtigungen angehakt.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Dieses Strava-Konto ist bereits mit einem anderen Konto verbunden. Trenne es dort zuerst oder verbinde ein anderes Strava-Konto.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'Strava hat die Anmeldung nicht akzeptiert. Versuche es erneut.';
 
@@ -10823,6 +10835,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get prefsAdvancedGpsSubtitle =>
       'Zeichnet einen detaillierteren Track auf. Die Distanz bleibt gleich.';
+
+  @override
+  String get prefsLongCourseSparseFixes => 'Sparsames GPS auf langen Strecken';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimentell, nur Android. Während eine Parkstrecke gezeitet wird, alle 5 s eine GPS-Position zwischen den Kontrollpunkten und in ihrer Nähe jede Sekunde. Die Akkuersparnis ist noch nicht gemessen.';
 
   @override
   String get prefsShowRawTrack => 'Rohen GPS-Track anzeigen';
@@ -24505,6 +24524,64 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String runDetailParkCourseAttemptWrongDirection(String course) {
     return '$course: keine Zeit. Du bist die Strecke falsch herum gelaufen. Folge den Pfeilen auf der Streckenkarte.';
+  }
+
+  @override
+  String get runDetailParkCourseStanding =>
+      'Parkstrecken-Zeiten nicht in der Bestenliste';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: Deine $time steht nicht in der Bestenliste. $reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: Deine $time steht nicht in der Bestenliste.';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: Deine $time wird geprüft und steht nicht in der Bestenliste, bis jemand sie kontrolliert hat. $reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: Deine $time wird geprüft und steht nicht in der Bestenliste, bis jemand sie kontrolliert hat.';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil die Aktivitätsart $activity ist. Bestenlisten zählen nur Läufe, Spaziergänge und Wanderungen zu Fuß.';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er von Hand eingetragen wurde. Bestenlisten zählen nur aufgezeichnete Läufe.';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er auf einem Laufband oder Trainer absolviert wurde. Bestenlisten zählen nur Läufe auf der Strecke selbst.';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil Strava die Aktivität markiert hat. Markierte Aktivitäten zählen nicht.';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'Die Streckenzeiten dieses Laufs stehen nicht in den Bestenlisten, weil er auf diese Weise importiert wurde. Bestenlisten zählen nur aufgezeichnete Läufe.';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: keine Zeit. Ein Teil deines Standorts kam von einer App für simulierte Standorte, deshalb kann die Zeit nicht zählen. Schalte den simulierten Standort aus und zeichne die Strecke erneut auf.';
   }
 
   @override

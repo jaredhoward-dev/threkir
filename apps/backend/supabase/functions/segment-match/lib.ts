@@ -246,6 +246,28 @@ export function attemptRows(
   return rows;
 }
 
+/// Fills in a `mocked_location` attempt for each course whose completed effort
+/// the physics check refused for a mocked fix (decisions § 2629). The runner
+/// reached the finish, so the progress is the whole course; the length and
+/// checkpoint count are the diagnosis's own (`Math.max(1, round(distance_m))`).
+export function withMockedAttempts(
+  attempts: readonly Attempt[],
+  mocked: readonly boolean[],
+  geometries: readonly { distance_m: number; checkpoints?: readonly unknown[] | null }[],
+): Attempt[] {
+  return attempts.map((a, i) => {
+    if (!mocked[i]) return a;
+    const courseM = Math.max(1, Math.round(geometries[i].distance_m));
+    return {
+      outcome: 'mocked_location',
+      progressM: courseM,
+      courseM,
+      missedCheckpoint: null,
+      checkpointCount: geometries[i].checkpoints?.length ?? 0,
+    };
+  });
+}
+
 // ─────────────────────────── one run ───────────────────────────
 
 export type RunOutcome =
@@ -381,18 +403,20 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
 
   const efforts: { global_segment_id: string; time_seconds: number; started_at: string; matched_by: string }[] = [];
   const refused = ids.map(() => false);
+  const mocked = ids.map(() => false);
   for (let i = 0; i < ids.length; i++) {
     const eff = results[i];
     // A refused effort is left out of the efforts while its segment stays a
-    // candidate, so record_segment_match also removes one stored for it.
-    // There is no held-for-review effort state yet (#1455 Phase 2), so an
-    // elite time past the margin is refused, with its reason in the log. Its
-    // span is not a timed one to the diagnosis below, so it hides no other
-    // course's attempt; the refused course itself gets no "why no time" card
-    // yet, since park_course_attempts has no outcome for this reason.
+    // candidate, so record_segment_match also removes one stored for it, and
+    // the refusal reason goes to the log. Its span is not a timed one to the
+    // diagnosis below, so it hides no other course's attempt. A mocked fix is
+    // the one refusal the runner is told about (`mocked_location`, decisions
+    // § 2629): they fix it by recording again. The speed refusals stay
+    // log-only until the review state can hold them instead.
     const refusal = eff ? globalSegmentEffortPhysicsRefusal(points, eff, geometries[i].distance_m, activityType) : null;
     if (refusal) {
       refused[i] = true;
+      mocked[i] = refusal === 'mocked_location';
       console.warn(`segment-match: effort refused by the physics check (${refusal}) on segment ${ids[i]}`);
       continue;
     }
@@ -426,7 +450,11 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
   // time, so a failure here is logged and the pass still counts as recorded:
   // it must never cost the run its times (layered resilience).
   try {
-    const attempts = attemptRows(ids, diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), checkpointRows);
+    const attempts = attemptRows(
+      ids,
+      withMockedAttempts(diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), mocked, geometries),
+      checkpointRows,
+    );
     const { data: attStatus, error: attErr } = await client.rpc('record_park_course_attempts', {
       p_run_id: runId,
       p_track_version: src.track_version,

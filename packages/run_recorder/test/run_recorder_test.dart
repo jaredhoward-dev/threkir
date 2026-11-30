@@ -35,6 +35,7 @@ void main() {
     double speedAccuracy = 1,
     double heading = 90,
     double headingAccuracy = 5,
+    bool isMocked = false,
   }) {
     return Position(
       longitude: lngBase + metresEast / metrePerDegLng,
@@ -47,6 +48,7 @@ void main() {
       headingAccuracy: headingAccuracy,
       speed: speed,
       speedAccuracy: speedAccuracy,
+      isMocked: isMocked,
     );
   }
 
@@ -168,6 +170,45 @@ void main() {
         altitude: 400,
       ));
       expect(r.debugCurrentWaypoint!.baroElevationMetres, isNull);
+      r.dispose();
+    });
+  });
+
+  group('mock-location flag', () {
+    // The platform's mock flag (geolocator's Position.isMocked) must reach
+    // the stored Waypoint.mocked, or the server never sees a spoofed fix and
+    // times a catalogue effort over it (issue #1455).
+    test('a fix the platform reports as mocked is stored mocked', () async {
+      final arrival = _FakeClock();
+      final r = RunRecorder(sourceClock: arrival)..debugPrepareWithoutStream();
+      r.begin();
+      for (var k = 0; k < 6; k++) {
+        arrival.advance(Duration(seconds: k) - arrival.elapsed);
+        r.debugInjectPosition(makePosition(
+          metresEast: 5.0 * k,
+          secondsFromStart: k,
+          speed: 5,
+          isMocked: k >= 3,
+        ));
+        expect(r.debugCurrentWaypoint!.mocked, k >= 3);
+      }
+      final run = await r.stop();
+      expect(run.track, isNotEmpty);
+      for (final w in run.track) {
+        expect(w.mocked, w.timestamp!.second >= 3,
+            reason: 'fix at ${w.timestamp!.second}s');
+      }
+      expect(run.track.any((w) => w.mocked), isTrue);
+      expect(run.track.any((w) => !w.mocked), isTrue);
+      r.dispose();
+    });
+
+    test('a fix the platform reports as real is not stored mocked', () async {
+      final r = RunRecorder()..debugPrepareWithoutStream();
+      r.begin();
+      r.debugInjectPosition(makePosition(metresEast: 0, secondsFromStart: 0));
+      r.debugInjectPosition(makePosition(metresEast: 5, secondsFromStart: 1));
+      expect(r.debugTrack.every((w) => !w.mocked), isTrue);
       r.dispose();
     });
   });

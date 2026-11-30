@@ -39,6 +39,7 @@ enum PreferencesRow {
   keepScreenOn(PreferencesPage.recording),
   dimScreenWhileRecording(PreferencesPage.recording),
   advancedGps(PreferencesPage.recording),
+  longCourseSparseFixes(PreferencesPage.recording),
   showRawTrack(PreferencesPage.recording),
   audioCues(PreferencesPage.recording),
   vibrationCues(PreferencesPage.recording),

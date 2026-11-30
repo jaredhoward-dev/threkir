@@ -2579,6 +2579,8 @@ export type Database = {
           matched_by: string
           run_id: string
           started_at: string
+          state: string
+          state_reason: string | null
           time_seconds: number
           user_id: string
         }
@@ -2589,6 +2591,8 @@ export type Database = {
           matched_by?: string
           run_id: string
           started_at: string
+          state?: string
+          state_reason?: string | null
           time_seconds: number
           user_id: string
         }
@@ -2599,6 +2603,8 @@ export type Database = {
           matched_by?: string
           run_id?: string
           started_at?: string
+          state?: string
+          state_reason?: string | null
           time_seconds?: number
           user_id?: string
         }
@@ -7695,9 +7701,40 @@ export type Database = {
         Args: { p_action: string; p_id: number; p_note?: string }
         Returns: number
       }
+      admin_segment_effort: {
+        Args: { p_effort_id: string }
+        Returns: {
+          display_name: string
+          effort_id: string
+          global_segment_id: string
+          run_id: string
+          segment_name: string
+          started_at: string
+          state: string
+          state_reason: string
+          time_seconds: number
+          user_id: string
+        }[]
+      }
+      admin_segment_effort_history: {
+        Args: { p_effort_id: string }
+        Returns: {
+          decided_at: string
+          decided_by: string
+          decided_by_name: string
+          id: number
+          new_state: string
+          old_state: string
+          reason: string
+        }[]
+      }
       admin_set_park_course_status: {
         Args: { p_course_id: string; p_note?: string; p_status: string }
         Returns: number
+      }
+      admin_set_segment_effort_state: {
+        Args: { p_effort_id: string; p_reason: string; p_state: string }
+        Returns: string
       }
       admin_unhide_target: {
         Args: { p_target_id: string; p_target_kind: string }
@@ -9683,6 +9720,7 @@ export type Database = {
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
+          counts_on_boards: boolean
           course_name: string
           course_slug: string
           effort_id: string
@@ -9695,6 +9733,8 @@ export type Database = {
           season: number
           season_rank: number
           started_at: string
+          state: string
+          state_reason: string
           time_seconds: number
         }[]
       }

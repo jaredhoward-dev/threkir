@@ -722,9 +722,9 @@ test('reading no WAF rule at all is reported, not passed', () => {
   assert.ok(has(errors, /no rate-based rule with a scope-down was read/), errors.join('\n'));
 });
 
-test('the committed waf.tf decodes all three scope-downs and folds no case', () => {
+test('the committed waf.tf decodes all six scope-downs and folds no case', () => {
   const rules = parseWafScopeDowns(readFileSync(WAF_FILE, 'utf-8'));
-  assert.equal(rules.length, 3, JSON.stringify(rules));
+  assert.equal(rules.length, 6, JSON.stringify(rules));
   for (const rule of rules) {
     assert.equal(rule.field, 'uri_path');
     assert.equal(rule.positional, 'STARTS_WITH');
@@ -733,6 +733,33 @@ test('the committed waf.tf decodes all three scope-downs and folds no case', () 
     // The property the whole claim rests on: decoding cannot move a prefix
     // that contains no percent escape, so URL_DECODE only ever widens.
     assert.ok(!rule.searchString?.includes('%'), rule.rule);
+  }
+});
+
+// The public share surfaces reach a Lambda per distinct id (anon Supabase
+// queries, and a resvg render on /og/*), and one IP flooding them takes every
+// reserved-concurrency slot from the real unfurlers. Every CloudFront
+// behaviour on those paths must sit under a rate-based scope-down, so a share
+// route added later without one fails here rather than shipping uncapped.
+test('every /share, /og and /recap/share behaviour is under a WAF rate-limit prefix', () => {
+  const rules = parseWafScopeDowns(readFileSync(WAF_FILE, 'utf-8'));
+  const prefixes = rules
+    .filter((r) => r.field === 'uri_path' && r.positional === 'STARTS_WITH')
+    .map((r) => r.searchString ?? '');
+  for (const p of ['/share/', '/og/', '/recap/share/']) {
+    assert.ok(prefixes.includes(p), `no rate-based rule is scoped to ${p}: ${prefixes.join(', ')}`);
+  }
+  const patterns = [
+    ...readFileSync(MODULE_FILE, 'utf-8').matchAll(/path_pattern\s*=\s*"([^"]+)"/g),
+  ].map((m) => m[1]);
+  const share = patterns.filter((p) => /^\/(share|og|recap\/share)\//.test(p));
+  assert.ok(share.length >= 10, `read only ${share.length} share behaviours: ${share.join(', ')}`);
+  for (const pattern of share) {
+    const literal = pattern.replace(/\*.*$/, '');
+    assert.ok(
+      prefixes.some((prefix) => literal.startsWith(prefix)),
+      `${pattern} reaches a share Lambda with no WAF rate-limit prefix covering it`,
+    );
   }
 });
 

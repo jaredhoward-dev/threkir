@@ -2,6 +2,7 @@ import '../activity_type_labels.dart';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart'
     show ActivityType, DistanceUnit;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
@@ -1870,6 +1871,16 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             onChanged: prefs.setAdvancedGps,
           ),
           ListRow.toggle(
+            title: l10n.prefsLongCourseSparseFixes,
+            anchor: PreferencesRow.longCourseSparseFixes.name,
+            subtitle: l10n.prefsLongCourseSparseFixesSubtitle,
+            value: prefs.longCourseSparseFixes,
+            // iOS has no fix interval to set (run_recording.md).
+            onChanged: defaultTargetPlatform == TargetPlatform.android
+                ? prefs.setLongCourseSparseFixes
+                : null,
+          ),
+          ListRow.toggle(
             title: l10n.prefsShowRawTrack,
             anchor: PreferencesRow.showRawTrack.name,
             subtitle: l10n.prefsShowRawTrackSubtitle,
@@ -2568,6 +2579,7 @@ String preferencesRowTitle(AppLocalizations l10n, PreferencesRow row) =>
       PreferencesRow.keepScreenOn => l10n.prefsKeepScreenOn,
       PreferencesRow.dimScreenWhileRecording => l10n.prefsDimScreenWhileRecording,
       PreferencesRow.advancedGps => l10n.prefsAdvancedGps,
+      PreferencesRow.longCourseSparseFixes => l10n.prefsLongCourseSparseFixes,
       PreferencesRow.showRawTrack => l10n.prefsShowRawTrack,
       PreferencesRow.audioCues => l10n.prefsAudioCues,
       PreferencesRow.vibrationCues => l10n.phoneSurfaceVibrationCues,

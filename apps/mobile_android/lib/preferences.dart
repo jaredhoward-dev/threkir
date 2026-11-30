@@ -132,6 +132,7 @@ class Preferences extends ChangeNotifier {
   static const _kTargetPaceSecPerKm = 'target_pace_sec_per_km';
   static const _kGoalsJson = 'goals_json';
   static const _kAdvancedGps = 'advanced_gps';
+  static const _kLongCourseSparseFixes = 'long_course_sparse_fixes';
   static const _kSplitIntervalMetres = 'split_interval_metres';
   static const _kUndoWindowS = 'undo_window_s';
   // Mirrors the universal `voice_split_pace_mode` settings-bag key: which
@@ -280,6 +281,7 @@ class Preferences extends ChangeNotifier {
   int _targetPaceSecPerKm = 0;
   List<RunGoal> _goals = [];
   bool _advancedGps = false;
+  bool _longCourseSparseFixes = false;
   int _splitIntervalMetres = 0;
   int _undoWindowS = kDefaultUndoWindowS;
   String _splitPaceMode = SplitPaceMode.split;
@@ -330,6 +332,11 @@ class Preferences extends ChangeNotifier {
   bool get turnByTurnCues => _turnByTurnCues;
   bool get onboarded => _onboarded;
   bool get advancedGps => _advancedGps;
+
+  /// Long-course mode (#1446): sparser receiver fixes between a timed park
+  /// course's gates and checkpoints. Device-local, off by default while its
+  /// battery saving is unmeasured.
+  bool get longCourseSparseFixes => _longCourseSparseFixes;
 
   /// Custom split interval in metres. 0 means use the activity-type default
   /// (1 km for run/walk/hike, 5 km for cycling).
@@ -732,6 +739,7 @@ class Preferences extends ChangeNotifier {
     _onboarded = _prefs.getBool(_kOnboarded) ?? false;
     _targetPaceSecPerKm = _prefs.getInt(_kTargetPaceSecPerKm) ?? 0;
     _advancedGps = _prefs.getBool(_kAdvancedGps) ?? false;
+    _longCourseSparseFixes = _prefs.getBool(_kLongCourseSparseFixes) ?? false;
     _writeToHealthConnect = _prefs.getBool(_kWriteToHealthConnect) ?? false;
     _splitIntervalMetres = _prefs.getInt(_kSplitIntervalMetres) ?? 0;
     _undoWindowS = undoWindowSFromPref(_prefs.getInt(_kUndoWindowS));
@@ -903,6 +911,12 @@ class Preferences extends ChangeNotifier {
   Future<void> setAdvancedGps(bool v) async {
     _advancedGps = v;
     await _prefs.setBool(_kAdvancedGps, v);
+    notifyListeners();
+  }
+
+  Future<void> setLongCourseSparseFixes(bool v) async {
+    _longCourseSparseFixes = v;
+    await _prefs.setBool(_kLongCourseSparseFixes, v);
     notifyListeners();
   }
 

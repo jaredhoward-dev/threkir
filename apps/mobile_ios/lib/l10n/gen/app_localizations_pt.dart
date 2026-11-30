@@ -6085,6 +6085,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Uma das suas publicações foi ocultada após ser denunciada';
 
   @override
+  String get profileNotifEffortOffBoard =>
+      'Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.';
+
+  @override
+  String get profileNotifEffortBackOnBoard =>
+      'O seu tempo voltou à classificação.';
+
+  @override
   String get profileNotifDataExportReady =>
       'A sua exportação de dados está pronta para transferir';
 
@@ -9407,6 +9415,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O Strava não partilhou todas as suas atividades. Ligue novamente e deixe todas as permissões assinaladas.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Esta conta Strava já está ligada a outra conta. Desligue-a primeiro nessa conta ou ligue outra conta Strava.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'O Strava não aceitou o início de sessão. Tente ligar novamente.';
 
@@ -10828,6 +10840,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get prefsAdvancedGpsSubtitle =>
       'O trajeto gravado fica mais detalhado. A distância não muda.';
+
+  @override
+  String get prefsLongCourseSparseFixes => 'GPS económico em percursos longos';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, apenas Android. Enquanto um percurso do parque é cronometrado, uma posição GPS a cada 5 s entre os pontos de controlo e a cada segundo perto deles. A poupança de bateria ainda não foi medida.';
 
   @override
   String get prefsShowRawTrack => 'Mostrar trajeto GPS bruto';
@@ -24532,6 +24551,64 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get runDetailParkCourseStanding =>
+      'Tempos de percursos do parque fora da classificação';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: o seu tempo de $time não está na classificação. $reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: o seu tempo de $time não está na classificação.';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: o seu tempo de $time está em análise e fica fora da classificação até alguém o verificar. $reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: o seu tempo de $time está em análise e fica fora da classificação até alguém o verificar.';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'Os tempos de percurso desta atividade não estão nas classificações porque o tipo de atividade é $activity. As classificações só contam corridas, caminhadas e trilhos a pé.';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'Os tempos de percurso desta atividade não estão nas classificações porque foi introduzida à mão. As classificações só contam atividades gravadas.';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'Os tempos de percurso desta atividade não estão nas classificações porque foi feita numa passadeira ou rolo. As classificações só contam corridas no próprio percurso.';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'Os tempos de percurso desta atividade não estão nas classificações porque o Strava assinalou a atividade. As atividades assinaladas não contam.';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'Os tempos de percurso desta atividade não estão nas classificações devido à forma como foi importada. As classificações só contam atividades gravadas.';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: sem tempo. Parte da sua localização veio de uma app de localização fictícia, por isso o tempo não pode contar. Desligue a localização fictícia e grave o percurso outra vez.';
+  }
+
+  @override
   String runDetailParkCourseAttemptProgress(String progress, String total) {
     return '$progress de $total';
   }
@@ -30772,6 +30849,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Uma das suas publicações foi ocultada após ser denunciada';
 
   @override
+  String get profileNotifEffortOffBoard =>
+      'Um dos seus tempos saiu do ranking. Abra a atividade para ver o motivo.';
+
+  @override
+  String get profileNotifEffortBackOnBoard => 'Seu tempo voltou ao ranking.';
+
+  @override
   String get profileNotifDataExportReady =>
       'Sua exportação de dados está pronta para baixar';
 
@@ -34085,6 +34169,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'O Strava não compartilhou todas as suas atividades. Conecte de novo e deixe todas as permissões marcadas.';
 
   @override
+  String get integrationsStravaErrAlreadyLinked =>
+      'Esta conta do Strava já está conectada a outra conta. Desconecte-a primeiro nessa conta ou conecte outra conta do Strava.';
+
+  @override
   String get integrationsStravaErrCodeRejected =>
       'O Strava não aceitou o login. Tente conectar de novo.';
 
@@ -35503,6 +35591,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get prefsAdvancedGpsSubtitle =>
       'Grava um trajeto mais detalhado. A distância não muda.';
+
+  @override
+  String get prefsLongCourseSparseFixes => 'GPS econômico em percursos longos';
+
+  @override
+  String get prefsLongCourseSparseFixesSubtitle =>
+      'Experimental, somente Android. Enquanto um percurso do parque é cronometrado, uma posição GPS a cada 5 s entre os pontos de controle e a cada segundo perto deles. A economia de bateria ainda não foi medida.';
 
   @override
   String get prefsShowRawTrack => 'Mostrar trajeto GPS bruto';
@@ -49198,6 +49293,64 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String runDetailParkCourseAttemptWrongDirection(String course) {
     return '$course: sem tempo. Você correu no sentido contrário. Siga as setas no mapa do percurso.';
+  }
+
+  @override
+  String get runDetailParkCourseStanding =>
+      'Tempos de percursos do parque fora do ranking';
+
+  @override
+  String runDetailParkCourseExcluded(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: seu tempo de $time não está no ranking. $reason';
+  }
+
+  @override
+  String runDetailParkCourseExcludedNoReason(String course, String time) {
+    return '$course: seu tempo de $time não está no ranking.';
+  }
+
+  @override
+  String runDetailParkCourseUnderReview(
+    String course,
+    String time,
+    String reason,
+  ) {
+    return '$course: seu tempo de $time está em análise e fica fora do ranking até alguém verificá-lo. $reason';
+  }
+
+  @override
+  String runDetailParkCourseUnderReviewNoReason(String course, String time) {
+    return '$course: seu tempo de $time está em análise e fica fora do ranking até alguém verificá-lo.';
+  }
+
+  @override
+  String runDetailParkCourseOffBoardActivity(String activity) {
+    return 'Os tempos de percurso desta atividade não estão nos rankings porque o tipo de atividade é $activity. Os rankings só contam corridas, caminhadas e trilhas a pé.';
+  }
+
+  @override
+  String get runDetailParkCourseOffBoardManual =>
+      'Os tempos de percurso desta atividade não estão nos rankings porque ela foi inserida à mão. Os rankings só contam atividades gravadas.';
+
+  @override
+  String get runDetailParkCourseOffBoardTrainer =>
+      'Os tempos de percurso desta atividade não estão nos rankings porque ela foi feita em esteira ou rolo. Os rankings só contam corridas no próprio percurso.';
+
+  @override
+  String get runDetailParkCourseOffBoardFlagged =>
+      'Os tempos de percurso desta atividade não estão nos rankings porque o Strava sinalizou a atividade. Atividades sinalizadas não contam.';
+
+  @override
+  String get runDetailParkCourseOffBoardImported =>
+      'Os tempos de percurso desta atividade não estão nos rankings por causa da forma como ela foi importada. Os rankings só contam atividades gravadas.';
+
+  @override
+  String runDetailParkCourseAttemptMockedLocation(String course) {
+    return '$course: sem tempo. Parte da sua localização veio de um app de localização simulada, então o tempo não pode contar. Desative a localização simulada e grave o percurso de novo.';
   }
 
   @override

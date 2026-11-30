@@ -491,6 +491,14 @@ var inAppOnlyKinds = map[string]bool{
 	// coach's mailbox and tray each time; the unread row is refreshed rather
 	// than repeated for that reason too.
 	"plan_ai_edit": true,
+	// An admin took one of the runner's park course times off the board, or
+	// put it back (decisions § 2630). The notice is bell-only by that
+	// decision: it explains a moderation outcome the runner can already read
+	// on their run's time card, and a review queue working through a batch
+	// would otherwise fan out to mailboxes and trays. The inbox row links to
+	// the run, where the off-board reason is shown.
+	"effort_off_board":     true,
+	"effort_back_on_board": true,
 }
 
 // emailMode reads the channel preference out of the user_settings.prefs
@@ -667,6 +675,12 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// row was written (the mention gate checks exactly that), and
 		// /runs/{id} serves a non-owner the shared view of any run their
 		// audience admits.
+		return runPath(base, n)
+	case "effort_off_board", "effort_back_on_board":
+		// The runner's own run, whose park course time card says why a time is
+		// off the board or that it is back (decisions § 2630), matching
+		// notificationLinkFor on web. Bell-only (inAppOnlyKinds), so this is
+		// the target for the inbox row.
 		return runPath(base, n)
 	case "run_completed":
 		// Fires on a followee's run, so the recipient is NOT the owner, and

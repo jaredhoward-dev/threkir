@@ -955,6 +955,8 @@ void main() {
             lat: (p['lat'] as num).toDouble(),
             lng: (p['lng'] as num).toDouble(),
             timestamp: DateTime.parse(p['ts'] as String),
+            offTrack: p['offTrack'] == true,
+            mocked: p['mocked'] == true,
           ),
       ];
       final refusal = globalSegmentEffortPhysicsRefusal(

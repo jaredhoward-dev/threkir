@@ -964,6 +964,11 @@ export const PAIRS = [
 		clients: [{ file: TS_TYPES, decl: 'SegmentGateSource', shape: 'union' }],
 	},
 	{
+		// The admin exclude / restore panel on /admin/reports (decisions § 2630).
+		tableColumn: 'global_segment_efforts.state',
+		clients: [{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' }],
+	},
+	{
 		tableColumn: 'global_segment_efforts.matched_by',
 		clients: [
 			{ file: TS_TYPES, decl: 'GlobalSegmentMatchedBy', shape: 'union' },

@@ -5,6 +5,7 @@
 	import { fetchRunParkCourseTimes } from '#lib/core/data.ts';
 	import { boardPeriodParam, regionSlug, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
 	import { monthName } from '#lib/format/calendar.ts';
+	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 
 	interface Props {
 		runId: string;
@@ -12,8 +13,13 @@
 		/// Bumped by the page when run detail's own scorer has written this
 		/// run's efforts, so a course timed during this view shows up.
 		refresh?: number;
+		/// Hands each successful read to the page, for the "off the board"
+		/// notes `RunParkCourseAttempts` shows (issue #1455), with the run id
+		/// the read was made for so the page never pins one run's times on
+		/// another.
+		ontimes?: (times: RunParkCourseTime[], forRunId: string) => void;
 	}
-	let { runId, runOwnerId, refresh = 0 }: Props = $props();
+	let { runId, runOwnerId, refresh = 0, ontimes }: Props = $props();
 
 	const isOwner = $derived(auth.user?.id === runOwnerId);
 
@@ -28,12 +34,14 @@
 
 	async function load() {
 		const seq = ++latest;
+		const forRunId = runId;
 		loading = true;
 		try {
-			const next = await fetchRunParkCourseTimes(runId);
+			const next = await fetchRunParkCourseTimes(forRunId);
 			if (seq !== latest) return;
 			times = next;
 			failed = false;
+			ontimes?.(next, forRunId);
 		} catch (e) {
 			if (seq !== latest) return;
 			console.warn('run park course times read failed', e);
@@ -94,6 +102,7 @@
 							<span class="rank">{rank(t)}</span>
 						{/if}
 					</a>
+					<AdminEffortLink effortId={t.effort_id} />
 				</li>
 			{/each}
 		</ul>
@@ -108,6 +117,12 @@
 		gap: var(--space-sm);
 		margin: 0;
 		padding: var(--space-sm) 0;
+	}
+	.park-course-chips li {
+		display: inline-flex;
+		align-items: center;
+		max-width: 100%;
+		min-width: 0;
 	}
 	.park-course-chip {
 		display: inline-flex;

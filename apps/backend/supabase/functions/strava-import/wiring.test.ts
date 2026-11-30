@@ -155,3 +155,85 @@ Deno.test('the dev allow-list carries the callback the mobile clients send', asy
 		);
 	}
 });
+
+function connectHandler(): string {
+	const start = SRC.indexOf('async function handleConnect(');
+	assert(start >= 0, 'handleConnect moved');
+	const end = SRC.indexOf('\nasync function ', start + 1);
+	return SRC.slice(start, end < 0 ? undefined : end);
+}
+
+Deno.test('a connect checks who holds the athlete before it writes, and refuses another owner', () => {
+	const h = connectHandler();
+	const lookup = h.indexOf('liveStravaAthleteHolders(admin, athleteId)');
+	const decision = h.indexOf('connectLinkDecision(userId, holders)');
+	const upsert = h.indexOf(".from('integrations').upsert(");
+	assert(lookup !== -1 && decision !== -1 && upsert !== -1, 'the holder lookup, decision and upsert must all be present');
+	assert(lookup < decision && decision < upsert, 'the athlete-holder check must run before the integration is written');
+	assert(h.includes("connectRefusal('strava_already_linked', 409)"), 'another owner is a coded 409 refusal');
+	assert(h.includes("const admin = createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey())"),
+		'the holder lookup crosses users, so it needs the secret key, not the RLS-scoped client');
+});
+
+Deno.test('a racing connect that trips the unique index reads as already linked', () => {
+	const h = connectHandler();
+	const upsertErr = h.indexOf('if (upsertErr) {');
+	assert(upsertErr !== -1);
+	const branch = h.slice(upsertErr, h.indexOf("connectRefusal('store_integration_failed', 500)", upsertErr));
+	assert(branch.includes("upsertErr.code === '23505'") && branch.includes("connectRefusal('strava_already_linked', 409)"));
+});
+
+Deno.test('a connect makes the link live again', () => {
+	const h = connectHandler();
+	const upsert = h.slice(h.indexOf(".from('integrations').upsert("), h.indexOf("onConflict: 'user_id,provider'"));
+	assert(upsert.includes('disconnected_at: null') && upsert.includes('disconnected_reason: null'),
+		'a reconnect must clear the disconnected stamp, or the link stays invisible to the live-only index and lookups');
+});
+
+Deno.test('the missing-scope refusal revokes the just-issued grant only through the holder guard', () => {
+	const h = connectHandler();
+	const scope = h.indexOf("if (!grantedScopes.includes('activity:read_all')) {");
+	const refusal = h.indexOf("connectRefusal('missing_scope', 400)", scope);
+	assert(scope !== -1 && refusal > scope);
+	const region = h.slice(scope, refusal);
+	const guard = region.indexOf('mayDeauthorizeRefusedGrant(holders)');
+	const revoke = region.indexOf('deauthorizeStravaToken(tokens.access_token)');
+	assert(guard !== -1 && revoke > guard, 'the revoke must sit inside the holder guard, before the refusal');
+});
+
+Deno.test('the previous grant is read before Vault is overwritten and revoked only after the new one is stored', () => {
+	const h = connectHandler();
+	const read = h.indexOf('readPreviousGrant(supabase, userId)');
+	const store = h.indexOf("rpc('set_integration_tokens'");
+	const storeFailed = h.indexOf("connectRefusal('store_tokens_failed', 500)");
+	const revoke = h.indexOf('deauthorizePreviousGrant(previous!');
+	assert(read !== -1 && store !== -1 && revoke !== -1);
+	assert(read < store, 'the old tokens must be read before set_integration_tokens replaces them');
+	assert(storeFailed < revoke, 'a failed store keeps the old grant: the revoke comes after it');
+	const guarded = h.slice(h.indexOf('if (mayDeauthorizePreviousGrant(', storeFailed), revoke);
+	assert(guarded.includes('try {'), 'the revoke is best effort and cannot fail the reconnect');
+});
+
+Deno.test('Disconnect revokes through the shared deauthorize helper', () => {
+	assert(SRC.includes("grant === 'revoke'\n\t\t? await deauthorizeStravaToken(accessToken)"));
+	assert(!SRC.includes("fetch('https://www.strava.com/oauth/deauthorize'"),
+		'the deauthorize call lives in _shared/strava_disconnect.ts only');
+});
+
+Deno.test('Disconnect revokes the grant only when no other live link holds the athlete', () => {
+	const start = SRC.indexOf('async function handleDisconnect(');
+	const end = SRC.indexOf('async function handleConnect(');
+	assert(start !== -1 && end > start);
+	const h = SRC.slice(start, end);
+	const check = h.indexOf('ownStravaGrantRevocable(supabase, userId)');
+	const refresh = h.indexOf('refreshStravaToken(');
+	const revoke = h.indexOf('deauthorizeStravaToken(accessToken)');
+	const local = h.indexOf("disconnectStravaLocally(supabase, userId, 'user_initiated')");
+	assert(check !== -1 && refresh !== -1 && revoke !== -1 && local !== -1);
+	assert(check < refresh, 'the holder check runs before the refresh, so a shared grant is not refreshed');
+	assert(h.includes("grant === 'revoke' && tokenRow?.refresh_token"), 'the refresh runs only for a revoke');
+	assert(revoke < local, 'the local disconnect still runs after the (possibly skipped) revoke');
+	assert(!/if \(grant[^)]*\)\s*\{?\s*return/.test(h), 'a shared or unknown grant must not skip the local disconnect');
+	assert(h.includes(": grant === 'shared'\n\t\t? 'skipped'\n\t\t: 'failed';"),
+		'a shared grant reports skipped and a failed holder lookup reports failed');
+});

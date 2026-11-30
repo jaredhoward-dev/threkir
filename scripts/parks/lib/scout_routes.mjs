@@ -8,6 +8,9 @@
 //   - `two_loops`: two loops that share no trail, joined by the shortest stem
 //     between them (run out and back), plus a spur: a pruned tour of a
 //     network one loop cannot cover.
+// Where no spur on new trail is long enough, a long loop may take one that
+// carries on over its own trail (`mixedSpurFrom`), re-running that part both
+// ways; its share is the gate's `backtrackShare` of the walk.
 // A lap's backtracking is the share of it that re-runs trail the same lap
 // already ran, which is what the go-live gate's `backtrackShare` measures on
 // a built course. It rates Build at the gate's `BACKTRACK_MAX` or less, Maybe
@@ -18,7 +21,7 @@
 // Unit tests: scout_routes.test.mjs.
 
 import { RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
-import { BACKTRACK_MAX, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS } from './golive_gate.mjs';
+import { BACKTRACK_MAX, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS, backtrackShare } from './golive_gate.mjs';
 
 /** The backtracking share up to which a lap rates Maybe (#1430); over it, Drop. */
 export const MAYBE_MAX = 0.3;
@@ -250,6 +253,43 @@ export function spurFrom(net, nodes, blocked, m) {
 	return { edges: walked, m, from: root };
 }
 
+/**
+ * An out-and-back of `m` metres (each way) for a loop whose own trail
+ * (`loopEdges`) must carry part of it, because no spur on new trail alone
+ * reaches that far (`spurFrom` gave null). Its out leg runs as much new trail
+ * as it can, the shortest way from the loop and on to the far end of one more
+ * trail edge, then carries on over any trail but what it just ran, so the
+ * lap re-runs that rest twice, not once. Null when nothing reaches `m`.
+ * `newM` is the new trail its out leg runs.
+ *
+ * @param {Network} net
+ * @param {Set<number>} loopNodes
+ * @param {Set<number>} loopEdges
+ * @param {number} m
+ * @returns {(Spur & { newM: number }) | null}
+ */
+export function mixedSpurFrom(net, loopNodes, loopEdges, m) {
+	if (m <= 0) return null;
+	const tree = shortestFrom(net, loopNodes, loopEdges);
+	/** @type {(Spur & { newM: number }) | null} */
+	let best = null;
+	const tryFrom = (/** @type {number[]} */ newEdges, /** @type {number} */ root, /** @type {number} */ at, /** @type {number} */ newM) => {
+		if (best !== null && newM <= best.newM + 1e-9) return;
+		const rest = spurFrom(net, new Set([at]), new Set(newEdges), m - newM);
+		if (rest !== null) best = { edges: [...newEdges, ...rest.edges], m, from: root, newM };
+	};
+	for (const [u, { m: du, via }] of tree) {
+		const { edges, root } = treePath(tree, u);
+		tryFrom(edges, root, u, du);
+		for (const eid of net.adj.get(u) ?? []) {
+			if (loopEdges.has(eid) || eid === via) continue;
+			const reach = du + net.edges[eid].m;
+			if (reach < m - LENGTH_EPSILON_M) tryFrom([...edges, eid], root, otherEnd(net, eid, u), reach);
+		}
+	}
+	return best;
+}
+
 /** How far apart `loop_via` pins may be along the walk (scripts/parks/README.md § Race courses). */
 export const PIN_SPACING_M = 400;
 
@@ -338,8 +378,8 @@ function walkLengthM(net, walk) {
 }
 
 /**
- * `loop_via` pins for a node walk, in the README's form: the start, every
- * junction and the node after it, every turn (an out-and-back's far end) and
+ * `loop_via` pins for a node walk, in the README's form: the start and the
+ * node after it, every junction and the node after it, every turn (an out-and-back's far end) and
  * the node after it, a node at least every `PIN_SPACING_M`, and the end.
  * The build traces shortest paths between consecutive pins, so with a pin
  * this dense each hop has only the walk's own way to go.
@@ -354,6 +394,9 @@ export function pinsForWalk(net, walk) {
 	const push = (/** @type {number} */ id) => {
 		if (pins[pins.length - 1] !== id) pins.push(id);
 	};
+	// The start is a junction too: pin the node after it, or a hop from the
+	// start could take a shorter parallel trail than the walk's.
+	if (walk.length > 2) push(walk[1]);
 	let sincePin = 0;
 	for (let i = 1; i < walk.length - 1; i++) {
 		sincePin += haversineM(pos(walk[i - 1]), pos(walk[i]));
@@ -396,11 +439,25 @@ export function bestLap(net, lapM, options = {}) {
 		const walk = spur ? splice(base, chainWalk(net, spur.edges, spur.from, spur.m)) : base;
 		return { walk, walkM: walkLengthM(net, walk), loopVia: pinsForWalk(net, walk) };
 	};
-	// Longest first, so the first loop whose spur fits is the best single loop.
-	for (const c of cycles) {
+	// Longest first, so the first loop whose spur fits on new trail is the
+	// best single loop with such a spur. A longer loop before it may still do
+	// better with a spur that re-runs some of its own trail (mixedSpurFrom),
+	// tried on the `PAIR_POOL` longest loops: the lap re-runs the spur's
+	// return, plus its out leg wherever that is not new trail.
+	for (const [k, c] of cycles.entries()) {
 		const rest = Math.max(0, lapM - c.m);
+		// No spur, however it runs, re-runs less than its own return.
+		if (rest / 2 / lapM >= bestShare()) break;
 		const spur = rest > LENGTH_EPSILON_M ? spurFrom(net, new Set(c.nodes), new Set(c.edges), rest / 2) : null;
-		if (rest > LENGTH_EPSILON_M && spur === null) continue;
+		if (rest > LENGTH_EPSILON_M && spur === null) {
+			const mixed = k < PAIR_POOL ? mixedSpurFrom(net, new Set(c.nodes), new Set(c.edges), rest / 2) : null;
+			if (mixed === null) continue;
+			const { newM, ...out } = mixed;
+			const done = finish(cycleWalk(net, c, out.from), out);
+			const share = backtrackShare(done.walk, net.nodes);
+			consider({ shape: 'loop', lapM, loopM: c.m, repeatM: share * lapM, share, start: out.from, ...done, edges: c.edges, spur: out });
+			continue;
+		}
 		const repeatM = rest / 2;
 		const start = spur?.from ?? c.nodes[0];
 		consider({

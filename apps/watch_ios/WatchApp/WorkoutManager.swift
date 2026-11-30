@@ -303,6 +303,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         var distM: Double? = nil
         var offTrack: Bool? = nil
         var segmentStart: Bool? = nil
+        var mocked: Bool? = nil
     }
 
     /// Bytes buffered before `writeTrackJSON` flushes to the output handle.
@@ -358,7 +359,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                 bearingDeg: record.bearingDeg,
                 distM: record.distM,
                 offTrack: record.offTrack,
-                segmentStart: record.segmentStart
+                segmentStart: record.segmentStart,
+                mocked: record.mocked
             )
             guard let encoded = try? encoder.encode(point) else { return }
             if wroteAny { buffer.append(comma) }
@@ -1149,6 +1151,15 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         location.speedAccuracy >= 0 ? location.speedAccuracy : nil
     }
 
+    /// Whether CoreLocation reported [location] as simulated by software (a
+    /// mock-location tool or the simulator): stored `mocked: true` so the
+    /// server refuses a catalogue effort timed over it (issue #1455).
+    /// `sourceInformation` is watchOS 8+, below the deployment target; nil
+    /// means CoreLocation said nothing, which reads as not simulated.
+    static func isSimulated(_ location: CLLocation) -> Bool {
+        location.sourceInformation?.isSimulatedBySoftware == true
+    }
+
     static func bearing(of location: CLLocation) -> Double? {
         location.course >= 0 && location.courseAccuracy >= 0 ? location.course : nil
     }
@@ -1218,7 +1229,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
                 bearingDeg: Self.bearing(of: location),
                 distM: Self.storedDistance(distanceMetres),
                 offTrack: onLine ? nil : true,
-                segmentStart: markSegmentStart ? true : nil
+                segmentStart: markSegmentStart ? true : nil,
+                mocked: Self.isSimulated(location) ? true : nil
             )
             if point.opensSegment(pointsBefore: trackPointCount + newPoints.count) { storedSegmentCount += 1 }
             newPoints.append(point)

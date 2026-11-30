@@ -1,0 +1,1357 @@
+{
+  "park": {
+    "slug": "new-river-trail",
+    "name": "New River Trail State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/new-river-trail",
+    "osm_boundary": "relation/14480184"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "foster-falls-to-hiwassee-half",
+      "name": "Foster Falls to Hiwassee, half-marathon distance",
+      "race_distance": "half",
+      "course_shape": "point_to_point",
+      "distance_m": 21097.5,
+      "start": {
+        "lat": 36.88438,
+        "lng": -80.855987
+      },
+      "finish": {
+        "lat": 36.958185,
+        "lng": -80.717084
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20576597,way/206757921,way/206757926,way/206757928,way/206757937,way/1436092214,way/1436092215",
+      "source_checked_at": "2026-11-30",
+      "geojson": "foster-falls-to-hiwassee-half.geojson",
+      "elevation_m": 3,
+      "checkpoints": [
+        {
+          "lat": 36.899682,
+          "lng": -80.847588
+        },
+        {
+          "lat": 36.905952,
+          "lng": -80.828537
+        },
+        {
+          "lat": 36.92457,
+          "lng": -80.815276
+        },
+        {
+          "lat": 36.923521,
+          "lng": -80.791559
+        },
+        {
+          "lat": 36.932705,
+          "lng": -80.770166
+        },
+        {
+          "lat": 36.937245,
+          "lng": -80.737919
+        }
+      ],
+      "waypoint_count": 249,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Foster Falls (Foster Falls Road off Route 52); water and restrooms are there. Parking at New River Trail State Park lots is $7 a vehicle (self-pay envelope when the contact station is closed). The start line is on the trail beside the lot. Leave a second car at the Hiwassee lot on Julia Simpkins Road.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "New River Trail"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loneash Road",
+            "at_m": 7614
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Depot Road",
+            "at_m": 9910
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16924
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 18112
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 18277
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 18389
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hoover Mountain Access Road",
+            "at_m": 20083
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "austinville-to-pulaski-marathon",
+      "name": "Austinville to Pulaski, marathon distance",
+      "race_distance": "marathon",
+      "course_shape": "point_to_point",
+      "distance_m": 42195,
+      "start": {
+        "lat": 36.850857,
+        "lng": -80.920032
+      },
+      "finish": {
+        "lat": 37.041748,
+        "lng": -80.739467
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20576579,way/20576597,way/34715288,way/34874995,way/206757899,way/206757905,way/206757920,way/206757921,way/206757922,way/206757923,way/206757926,way/206757928,way/206757931,way/206757933,way/206757934,way/206757935,way/206757936,way/206757937,way/206757938,way/206766787,way/206766814,way/925792221,way/1318480260,way/1318480261,way/1436092214,way/1436092215",
+      "source_checked_at": "2026-11-30",
+      "geojson": "austinville-to-pulaski-marathon.geojson",
+      "elevation_m": 143,
+      "checkpoints": [
+        {
+          "lat": 36.869883,
+          "lng": -80.893532
+        },
+        {
+          "lat": 36.873473,
+          "lng": -80.861907
+        },
+        {
+          "lat": 36.897014,
+          "lng": -80.858851
+        },
+        {
+          "lat": 36.896316,
+          "lng": -80.830232
+        },
+        {
+          "lat": 36.921733,
+          "lng": -80.823823
+        },
+        {
+          "lat": 36.919613,
+          "lng": -80.79604
+        },
+        {
+          "lat": 36.933439,
+          "lng": -80.774474
+        },
+        {
+          "lat": 36.936741,
+          "lng": -80.739606
+        },
+        {
+          "lat": 36.958829,
+          "lng": -80.717035
+        },
+        {
+          "lat": 36.968276,
+          "lng": -80.746566
+        },
+        {
+          "lat": 36.993488,
+          "lng": -80.746198
+        },
+        {
+          "lat": 37.017905,
+          "lng": -80.728362
+        }
+      ],
+      "waypoint_count": 508,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Austinville lot on Store Hill Road. Parking at New River Trail State Park lots is $7 a vehicle (self-pay envelope when the contact station is closed). The start line is on the trail beside the lot. Leave a second car at Dora Junction (Xaloy Way, Pulaski).",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "New River Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Store Hill Road",
+            "at_m": 31
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3246,
+            "order": 1,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5791
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 100,
+            "at_m": 5852
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6492,
+            "order": 2,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "State Route 623",
+            "at_m": 7984
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9737,
+            "order": 3,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12983,
+            "order": 4,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loneash Road",
+            "at_m": 15657
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16229,
+            "order": 5,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Depot Road",
+            "at_m": 17953
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19475,
+            "order": 6,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 22720,
+            "order": 7,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 24967
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25966,
+            "order": 8,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 26155
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 26320
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 26432
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hoover Mountain Access Road",
+            "at_m": 28126
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 29212,
+            "order": 9,
+            "of": 12
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 29565
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 29573
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29675
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31841
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 32458,
+            "order": 10,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 33455
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 440,
+            "at_m": 33517
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 33953
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 35703,
+            "order": 11,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 35727
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Brown Road",
+            "at_m": 36638
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 38949,
+            "order": 12,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fleets Crossing",
+            "at_m": 39857
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40145
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 40,
+            "at_m": 40206
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "ivanhoe-to-pulaski-50k",
+      "name": "Ivanhoe to Pulaski, 50 km",
+      "race_distance": "50k",
+      "course_shape": "point_to_point",
+      "distance_m": 50000,
+      "start": {
+        "lat": 36.834758,
+        "lng": -80.953353
+      },
+      "finish": {
+        "lat": 37.04476,
+        "lng": -80.76221
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20576579,way/20576597,way/34854501,way/34874995,way/206757899,way/206757905,way/206757920,way/206757921,way/206757922,way/206757923,way/206757925,way/206757926,way/206757928,way/206757929,way/206757930,way/206757931,way/206757933,way/206757934,way/206757935,way/206757936,way/206757937,way/206757938,way/206766787,way/206766814,way/383491109,way/383491110,way/925792221,way/1313136473,way/1318480260,way/1318480261,way/1436092214,way/1436092215",
+      "source_checked_at": "2026-11-30",
+      "geojson": "ivanhoe-to-pulaski-50k.geojson",
+      "elevation_m": 171,
+      "checkpoints": [
+        {
+          "lat": 36.85412,
+          "lng": -80.937514
+        },
+        {
+          "lat": 36.860851,
+          "lng": -80.907424
+        },
+        {
+          "lat": 36.872265,
+          "lng": -80.877479
+        },
+        {
+          "lat": 36.886041,
+          "lng": -80.854016
+        },
+        {
+          "lat": 36.896435,
+          "lng": -80.84257
+        },
+        {
+          "lat": 36.913813,
+          "lng": -80.829834
+        },
+        {
+          "lat": 36.919697,
+          "lng": -80.807054
+        },
+        {
+          "lat": 36.932727,
+          "lng": -80.786519
+        },
+        {
+          "lat": 36.933345,
+          "lng": -80.749876
+        },
+        {
+          "lat": 36.952069,
+          "lng": -80.722317
+        },
+        {
+          "lat": 36.965253,
+          "lng": -80.738624
+        },
+        {
+          "lat": 36.989077,
+          "lng": -80.752187
+        },
+        {
+          "lat": 37.012217,
+          "lng": -80.730034
+        },
+        {
+          "lat": 37.038052,
+          "lng": -80.735181
+        }
+      ],
+      "end_gate": {
+        "lat": 37.04476,
+        "lng": -80.76221,
+        "bearing_deg": 246.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 683,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Ivanhoe lot on Route 639 (Riverview Road). Parking at New River Trail State Park lots is $7 a vehicle (self-pay envelope when the contact station is closed). Walk about 500 m south along the trail to the start line. Leave a second car at a Dora Trail lot in Pulaski.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "New River Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 263
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2470
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 1,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Store Hill Road",
+            "at_m": 5065
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 2,
+            "of": 14
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10000,
+            "order": 3,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10825
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 100,
+            "at_m": 10886
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "State Route 623",
+            "at_m": 13019
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 13333,
+            "order": 4,
+            "of": 14
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16667,
+            "order": 5,
+            "of": 14
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20000,
+            "order": 6,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loneash Road",
+            "at_m": 20692
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Depot Road",
+            "at_m": 22988
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 23333,
+            "order": 7,
+            "of": 14
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 26667,
+            "order": 8,
+            "of": 14
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 30000,
+            "order": 9,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 30001
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 31189
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 31354
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 31467
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hoover Mountain Access Road",
+            "at_m": 33160
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33333,
+            "order": 10,
+            "of": 14
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 34600
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 34608
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34710
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 36667,
+            "order": 11,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36876
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 38489
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 440,
+            "at_m": 38551
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 38988
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 40000,
+            "order": 12,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40762
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Brown Road",
+            "at_m": 41673
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 43333,
+            "order": 13,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fleets Crossing",
+            "at_m": 44891
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 45179
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 40,
+            "at_m": 45240
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 46667,
+            "order": 14,
+            "of": 14
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 47334
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 90,
+            "at_m": 47394
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Dora Trail",
+            "at_m": 47638
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 48414
+          },
+          {
+            "kind": "finish",
+            "at_m": 50000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "galax-to-pulaski-50mi",
+      "name": "Galax to Pulaski, 50 miles",
+      "race_distance": "50mi",
+      "course_shape": "point_to_point",
+      "distance_m": 80467.2,
+      "start": {
+        "lat": 36.668801,
+        "lng": -80.925826
+      },
+      "finish": {
+        "lat": 37.04414,
+        "lng": -80.74951
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/19937173,way/19937636,way/20576579,way/20576597,way/34854501,way/34874995,way/169790066,way/206757899,way/206757905,way/206757920,way/206757921,way/206757922,way/206757923,way/206757925,way/206757926,way/206757927,way/206757928,way/206757929,way/206757930,way/206757931,way/206757932,way/206757933,way/206757934,way/206757935,way/206757936,way/206757937,way/206757938,way/206766783,way/206766787,way/206766796,way/206766800,way/206766804,way/206766805,way/206766806,way/206766807,way/206766808,way/206766809,way/206766810,way/206766811,way/206766813,way/206766814,way/206766816,way/263295760,way/263295761,way/383491109,way/383491110,way/772240836,way/806097951,way/925792220,way/925792221,way/1108371680,way/1108371681,way/1303196264,way/1313136473,way/1318480260,way/1318480261,way/1436092214,way/1436092215",
+      "source_checked_at": "2026-11-30",
+      "geojson": "galax-to-pulaski-50mi.geojson",
+      "elevation_m": 243,
+      "checkpoints": [
+        {
+          "lat": 36.679796,
+          "lng": -80.918473
+        },
+        {
+          "lat": 36.705311,
+          "lng": -80.916555
+        },
+        {
+          "lat": 36.723249,
+          "lng": -80.916588
+        },
+        {
+          "lat": 36.741837,
+          "lng": -80.931368
+        },
+        {
+          "lat": 36.745902,
+          "lng": -80.956747
+        },
+        {
+          "lat": 36.767985,
+          "lng": -80.953425
+        },
+        {
+          "lat": 36.787687,
+          "lng": -80.936683
+        },
+        {
+          "lat": 36.805238,
+          "lng": -80.927266
+        },
+        {
+          "lat": 36.821829,
+          "lng": -80.950858
+        },
+        {
+          "lat": 36.843413,
+          "lng": -80.942117
+        },
+        {
+          "lat": 36.851565,
+          "lng": -80.918317
+        },
+        {
+          "lat": 36.871811,
+          "lng": -80.89146
+        },
+        {
+          "lat": 36.876834,
+          "lng": -80.860914
+        },
+        {
+          "lat": 36.900293,
+          "lng": -80.856404
+        },
+        {
+          "lat": 36.901626,
+          "lng": -80.829021
+        },
+        {
+          "lat": 36.923943,
+          "lng": -80.816683
+        },
+        {
+          "lat": 36.925254,
+          "lng": -80.791809
+        },
+        {
+          "lat": 36.931701,
+          "lng": -80.764318
+        },
+        {
+          "lat": 36.943609,
+          "lng": -80.732393
+        },
+        {
+          "lat": 36.965341,
+          "lng": -80.724695
+        },
+        {
+          "lat": 36.979124,
+          "lng": -80.748864
+        },
+        {
+          "lat": 37.004014,
+          "lng": -80.739366
+        },
+        {
+          "lat": 37.02952,
+          "lng": -80.727155
+        }
+      ],
+      "waypoint_count": 1133,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Galax lot on East Stuart Drive (Route 58) at Chestnut Creek; water is there. Parking at New River Trail State Park lots is $7 a vehicle (self-pay envelope when the contact station is closed). The start line is on the trail about 50 m from its end. Leave a second car at a Dora Trail lot in Pulaski.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "New River Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 591
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 799
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3353,
+            "order": 1,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cliffview Road",
+            "at_m": 3517
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6706,
+            "order": 2,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8500
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8897
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10058,
+            "order": 3,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Iron Ridge Road",
+            "at_m": 10103
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13226
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 13411,
+            "order": 4,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15039
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Gambetta Road",
+            "at_m": 15075
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 400,
+            "at_m": 16358
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16764,
+            "order": 5,
+            "of": 23
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 80,
+            "at_m": 17716
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18738
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19964
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20117,
+            "order": 6,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Buck Dam Road",
+            "at_m": 23127
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 23470,
+            "order": 7,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Buck Dam Road",
+            "at_m": 25032
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 26822,
+            "order": 8,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Buck Dam Road",
+            "at_m": 27184
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "New River Valley Trail State Park Road",
+            "at_m": 29959
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 30081
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 30175,
+            "order": 9,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31075
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31933
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33528,
+            "order": 10,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34139
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Store Hill Road",
+            "at_m": 36735
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 36881,
+            "order": 11,
+            "of": 23
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 40234,
+            "order": 12,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 42495
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 100,
+            "at_m": 42556
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 43586,
+            "order": 13,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "State Route 623",
+            "at_m": 44689
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 46939,
+            "order": 14,
+            "of": 23
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 50292,
+            "order": 15,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loneash Road",
+            "at_m": 52362
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 53645,
+            "order": 16,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Depot Road",
+            "at_m": 54658
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 56998,
+            "order": 17,
+            "of": 23
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 60350,
+            "order": 18,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 61671
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 62859
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 63024
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Allisonia Road",
+            "at_m": 63137
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 63703,
+            "order": 19,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hoover Mountain Access Road",
+            "at_m": 64830
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 66270
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Julia Simpkins Road",
+            "at_m": 66278
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 66380
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 67056,
+            "order": 20,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 68546
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 70159
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 440,
+            "at_m": 70221
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 70409,
+            "order": 21,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 70658
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 72432
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Brown Road",
+            "at_m": 73343
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 73762,
+            "order": 22,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fleets Crossing",
+            "at_m": 76561
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 76849
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 40,
+            "at_m": 76910
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 77114,
+            "order": 23,
+            "of": 23
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 79004
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 90,
+            "at_m": 79064
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Dora Trail",
+            "at_m": 79308
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 80084
+          },
+          {
+            "kind": "finish",
+            "at_m": 80467
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

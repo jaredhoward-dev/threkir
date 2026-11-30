@@ -130,7 +130,7 @@ func TestKindMute_OnlyEverSubtracts(t *testing.T) {
 // opted into everything from being emailed and pushed a provisional moderation
 // notice with no destination.
 func TestInAppOnlyKinds_NeverLeaveTheInbox(t *testing.T) {
-	for _, kind := range []string{"content_hidden", "plan_ai_edit"} {
+	for _, kind := range []string{"content_hidden", "plan_ai_edit", "effort_off_board", "effort_back_on_board"} {
 		if !inAppOnlyKinds[kind] {
 			t.Fatalf("%s must be in-app only — see the inAppOnlyKinds rationale", kind)
 		}
@@ -252,6 +252,11 @@ func TestRenderNotificationEmail_AllKinds(t *testing.T) {
 		{"personal_record", NotificationRow{Kind: "personal_record", RunID: &run}, base + "/runs/run-1?share=pr"},
 		{"personal_record without a run", NotificationRow{Kind: "personal_record", UserID: "usr-1"}, base + "/u/usr-1?tab=notifications"},
 		{"content_hidden", NotificationRow{Kind: "content_hidden", UserID: "usr-1"}, base + "/u/usr-1?tab=notifications"},
+		// The runner's own run, whose time card explains the board change
+		// (decisions § 2630).
+		{"effort_off_board", NotificationRow{Kind: "effort_off_board", UserID: "usr-1", RunID: &run}, base + "/runs/run-1"},
+		{"effort_back_on_board", NotificationRow{Kind: "effort_back_on_board", UserID: "usr-1", RunID: &run}, base + "/runs/run-1"},
+		{"effort_off_board without a run", NotificationRow{Kind: "effort_off_board", UserID: "usr-1"}, base + "/u/usr-1?tab=notifications"},
 		// The one kind whose link carries no id: the export lives in
 		// data_export_jobs, which the notifications row has no column for,
 		// and the page mints the signed download URL when the subject

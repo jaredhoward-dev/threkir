@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -662,7 +663,10 @@
 												<Avatar url={entry.athlete.avatar_url} name={entry.athlete.display_name} size="1.6rem" font="0.72rem" />
 												<span class="athlete-name">{entry.athlete.display_name ?? m('segments.runnerFallback')}</span>
 											</a>
-											<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
+											<span class="value-cell">
+												<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
+												<AdminEffortLink effortId={entry.effort.id} />
+											</span>
 										</li>
 									{/each}
 								</ol>
@@ -1172,6 +1176,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.value-cell {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-xs);
 	}
 	.value {
 		font-weight: 600;

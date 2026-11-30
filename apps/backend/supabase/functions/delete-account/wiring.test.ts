@@ -465,3 +465,44 @@ Deno.test('OAuth tokens are read before the Vault cleanup erases them, revoked a
 		'the revoke helper must not read Vault itself: by the time it runs the secrets are gone',
 	);
 });
+
+Deno.test('the rate-limit slot is spent with a ticket, fail-closed, and refunded on a 5xx', () => {
+	// A plain checkRateLimit spend cannot be given back, so three transient
+	// server-side failures locked the user out of erasure for an hour.
+	assert(
+		!/\bcheckRateLimit\s*\(/.test(SRC),
+		'delete-account must spend through spendRateLimitSlot, not checkRateLimit',
+	);
+	const spend = SRC.indexOf('spendRateLimitSlot(');
+	assert(spend !== -1, 'handler must call spendRateLimitSlot');
+	const spendCall = SRC.slice(spend, SRC.indexOf(');', spend));
+	assert(/failClosed:\s*true/.test(spendCall), 'the spend must stay fail-closed');
+	assert(/\b3,\s*3600\b/.test(spendCall), 'the budget stays 3 per hour');
+
+	const erase = SRC.indexOf('res = await eraseAccount(');
+	assert(erase !== -1 && spend < erase, 'the spend must precede the erasure');
+	const refundOnStatus = SRC.indexOf('if (refundsDeleteAttempt(res.status))');
+	assert(refundOnStatus > erase, 'the response status must decide the refund');
+	const afterStatus = SRC.slice(refundOnStatus, refundOnStatus + 200);
+	assert(
+		afterStatus.includes('refundRateLimitSlot(userClient, user.id, DELETE_BUCKET, spendId'),
+		'a 5xx must hand the ticket to refundRateLimitSlot',
+	);
+	const catchBlock = SRC.slice(erase, refundOnStatus);
+	assert(
+		/catch \(e\) \{\s*await refundRateLimitSlot\(userClient, user\.id, DELETE_BUCKET, spendId/.test(catchBlock),
+		'a throw (which withSentry turns into a 500) must refund too',
+	);
+	assert(/throw e;/.test(catchBlock), 'the throw must still propagate after the refund');
+});
+
+Deno.test('the Strava revoke is gated on no other live link holding the athlete', () => {
+	const gate = HANDLER.indexOf('stravaRevokeLookup(');
+	const lookup = HANDLER.indexOf("lookupOAuthToken(adminClient, user.id, 'strava')");
+	const holders = HANDLER.indexOf('ownStravaGrantRevocable(adminClient, user.id)');
+	const del = HANDLER.indexOf('admin.deleteUser(');
+	const revoke = HANDLER.indexOf('deauthorizeStrava(stravaToken)');
+	assert(gate !== -1 && lookup > gate && holders > lookup, 'stravaToken must be the gated lookup');
+	assert(holders < del, 'the holder check must read the integrations row before the cascade removes it');
+	assert(holders < revoke, 'the holder check must precede the revoke');
+});

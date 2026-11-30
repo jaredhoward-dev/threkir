@@ -228,6 +228,81 @@ void main() {
     }, timeout: const Timeout(Duration(seconds: 10)));
   });
 
+  group('RunRecorder.setReceiverFixInterval — long-course mode (#1446)', () {
+    test('reopens the receiver at the new interval, clamped to 1-5 s, and '
+        'leaves the platform stream alone', () async {
+      final r = RunRecorder(gnssPositions: receiver.open);
+      await r.prepare();
+      r.begin();
+      expect(r.hasReceiverStream, isTrue);
+
+      r.setReceiverFixInterval(const Duration(seconds: 5));
+      expect(receiver.openedAt,
+          [const Duration(seconds: 1), const Duration(seconds: 5)]);
+      expect(receiver.cancels, 1);
+      expect(receiver.current.hasListener, isTrue);
+      expect(r.receiverFixInterval, const Duration(seconds: 5));
+
+      // Asking again for the same interval is a no-op.
+      r.setReceiverFixInterval(const Duration(seconds: 5));
+      expect(receiver.openedAt, hasLength(2));
+
+      r.setReceiverFixInterval(const Duration(seconds: 30));
+      expect(r.receiverFixInterval, RunRecorder.maxReceiverFixInterval);
+      expect(receiver.openedAt, hasLength(2));
+
+      r.setReceiverFixInterval(Duration.zero);
+      expect(receiver.openedAt.last, const Duration(seconds: 1));
+      expect(platform.subscriptionsOpened, 1);
+      r.dispose();
+    });
+
+    test('a new session opens the receiver at full rate again', () async {
+      final r = RunRecorder(gnssPositions: receiver.open);
+      await r.prepare();
+      r.setReceiverFixInterval(const Duration(seconds: 5));
+      await r.prepare();
+      expect(r.receiverFixInterval, const Duration(seconds: 1));
+      expect(receiver.openedAt.last, const Duration(seconds: 1));
+      expect(receiver.current.hasListener, isTrue);
+      r.dispose();
+    });
+
+    test('is a no-op without a receiver stream', () async {
+      final r = RunRecorder();
+      await r.prepare();
+      expect(r.hasReceiverStream, isFalse);
+      r.setReceiverFixInterval(const Duration(seconds: 5));
+      expect(r.receiverFixInterval, const Duration(seconds: 1));
+      r.dispose();
+    });
+
+    test('a sparse receiver holds the run through 13 s of silence, past the '
+        '12 s full-rate stale window', () async {
+      final arrival = _FakeClock();
+      final r = RunRecorder(gnssPositions: receiver.open, sourceClock: arrival);
+      await r.prepare();
+      r.begin();
+      for (var i = 0; i < 4; i++) {
+        receiver.emit(_pos(metresEast: 3.0 * i, secondsFromStart: i));
+        await _drain();
+      }
+      expect(r.locationProvider, 'gps');
+      r.setReceiverFixInterval(const Duration(seconds: 5));
+
+      // 13 s of silence is inside 3 x 5 s: fused stays off.
+      arrival.advance(const Duration(seconds: 13));
+      platform.emit(_pos(metresEast: 40, secondsFromStart: 16, accuracy: 5));
+      await _drain();
+      expect(r.locationProvider, 'gps');
+
+      receiver.emit(_pos(metresEast: 50, secondsFromStart: 17));
+      await _drain();
+      expect(r.locationProvider, 'gps');
+      r.dispose();
+    });
+  });
+
   group('RunRecorder(gnssPositions:) — its fixes reach arbitration', () {
     test('a steady receiver takes the run and holds the fused stream off until '
         'it goes stale', () async {

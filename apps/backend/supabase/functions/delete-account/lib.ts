@@ -156,6 +156,31 @@ export type DeletionAuditResult =
  */
 export type ThirdPartyOutcome = 'ok' | 'skipped' | 'failed';
 
+/// The token delete-account carries from the up-front Vault read to the
+/// revoke at the end. `accessToken: null` revokes nothing and reads as
+/// `skipped`; `failed: true` reads as `failed`.
+export type OAuthTokenLookup =
+	| { failed: true }
+	| { failed: false; accessToken: string | null };
+
+/// Gate the Strava token on whether the grant is this user's alone
+/// (`ownStravaGrantRevocable`, decisions § 2622). A Strava deauthorize
+/// revokes the athlete's whole grant to this app, so with another live link
+/// on the same athlete the revoke would cut that account off: the token is
+/// dropped and the audit says `skipped`, the existing value for "no revoke
+/// was owed" (the grant is still in use by someone who has not asked to
+/// leave). A failed holder lookup drops it too, as `failed`: no revoke
+/// happened and the grant may still be live, which is what an operator
+/// reading the audit needs to know. A failed token read stays `failed`.
+export function stravaRevokeLookup(
+	lookup: OAuthTokenLookup,
+	grant: 'revoke' | 'shared' | 'lookup_failed',
+): OAuthTokenLookup {
+	if (lookup.failed || grant === 'revoke') return lookup;
+	if (grant === 'shared') return { failed: false, accessToken: null };
+	return { failed: true };
+}
+
 /// A type alias rather than an interface, and that is load-bearing: this
 /// record is written straight into the `deletion_audit_log.third_party_outcomes`
 /// jsonb column, and TypeScript gives an object-literal type alias an implicit
@@ -251,4 +276,14 @@ export function accountDeletionReceiptJobPayload(
 			locale: normalizeReceiptLocale(locale),
 		},
 	};
+}
+
+// Whether a finished delete attempt gives its rate-limit slot back. Only a
+// server-side failure does: a transient Vault / Storage / auth error is not
+// the caller's doing, and with a 3/hour budget three of them would otherwise
+// lock the user out of erasure for an hour. A 4xx (bad request, a 429 that
+// spent nothing) or a success keeps the slot, so the budget still bounds a
+// stolen JWT hammering the endpoint.
+export function refundsDeleteAttempt(status: number): boolean {
+  return status >= 500 && status <= 599;
 }

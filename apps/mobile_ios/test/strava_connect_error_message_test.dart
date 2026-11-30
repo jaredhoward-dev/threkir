@@ -15,6 +15,7 @@ void main() {
     'strava_not_configured',
     'invalid_redirect_uri',
     'missing_scope',
+    'strava_already_linked',
     'strava_token_exchange_failed',
     'invalid_code',
     'unauthorized',
@@ -38,6 +39,8 @@ void main() {
     final l10n = lookupAppLocalizations(const Locale('en'));
     expect(stravaConnectErrorMessage(l10n, StravaConnectError.missingScope),
         l10n.integrationsStravaErrMissingScope);
+    expect(stravaConnectErrorMessage(l10n, StravaConnectError.alreadyLinked),
+        l10n.integrationsStravaErrAlreadyLinked);
     expect(stravaConnectErrorMessage(l10n, StravaConnectError.notConfigured),
         l10n.integrationsStravaErrNotConfigured);
     expect(stravaConnectErrorMessage(l10n, StravaConnectError.codeRejected),

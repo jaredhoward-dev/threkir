@@ -438,6 +438,34 @@ type StravaActivity struct {
 	SportType          string  `json:"sport_type"`           // newer, more granular field
 	AverageHeartrate   float64 `json:"average_heartrate"`
 	HasHeartrate       bool    `json:"has_heartrate"`
+	// How Strava says the activity was made (issue #1455). Pointers, so a
+	// payload without the field reads as unknown rather than false; see
+	// StravaImportProvenance.
+	Manual  *bool `json:"manual,omitempty"`
+	Trainer *bool `json:"trainer,omitempty"`
+	Flagged *bool `json:"flagged,omitempty"`
+}
+
+// StravaImportProvenance folds Strava's flagged / manual / trainer booleans
+// into the runs.metadata.import_provenance value (docs/backend/metadata.md):
+// flagged beats manual beats trainer, all present-and-false is "recorded",
+// and none present is "" (write no key; the run counts as an unknown import).
+// Boards count a run only with no value or "recorded"
+// (private.run_counts_on_boards, decisions § 2623). Mirrors
+// stravaImportProvenance in apps/backend/supabase/functions/_shared/strava.ts.
+func StravaImportProvenance(act *StravaActivity) string {
+	isTrue := func(b *bool) bool { return b != nil && *b }
+	switch {
+	case isTrue(act.Flagged):
+		return "flagged"
+	case isTrue(act.Manual):
+		return "manual"
+	case isTrue(act.Trainer):
+		return "trainer"
+	case act.Flagged != nil || act.Manual != nil || act.Trainer != nil:
+		return "recorded"
+	}
+	return ""
 }
 
 // StravaFetchOutcome bands the three categorical outcomes the

@@ -1,0 +1,209 @@
+{
+ "park": {
+  "slug": "hungry-mother",
+  "name": "Hungry Mother State Park",
+  "kind": "park",
+  "agency": "state",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.dcr.virginia.gov/state-parks/hungry-mother",
+  "osm_boundary": "relation/14480277"
+ },
+ "trail_review": {
+  "checked_at": "2026-11-29",
+  "source_urls": [
+   "https://www.dcr.virginia.gov/state-parks/hungry-mother",
+   "https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-hungrymother.pdf",
+   "https://www.openstreetmap.org/relation/14480277"
+  ],
+  "designated": [
+   181975699,
+   439405000,
+   439405002,
+   564504606,
+   564504769,
+   1098420703,
+   1098420704,
+   1449477140
+  ],
+  "refused": {},
+  "fords": []
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "hungry-mother-5k",
+   "name": "Hungry Mother State Park, 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    181975699,
+    439405002,
+    564504769,
+    1098420703,
+    1098420704
+   ],
+   "lead_in_via": [
+    13305340818,
+    1079498178,
+    13302049750,
+    13302054416
+   ],
+   "loop_via": [
+    13302054416,
+    13300449247,
+    13300449220,
+    13300449189,
+    13300449163,
+    13300449123,
+    13300422274,
+    13299527863,
+    4370200271,
+    13300449277,
+    13300449307,
+    13300449340,
+    13300449374,
+    13302054287,
+    13302054288,
+    13302054322,
+    13302054353,
+    13302054382,
+    13302054410,
+    13302054416
+   ],
+   "start_note": "Start and finish on the Lake Trail Loop. One lap over the Lake Trail Loop and the C.C.C. Trail, which climbs and drops over ridges and crosses a creek several times. Trails are shared with bikes.",
+   "route_guide": {
+    "getting_there": "Park in the lot under 800 m from the start and walk onto the Lake Trail Loop; the start line is on it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "hungry-mother-10k",
+   "name": "Hungry Mother State Park, 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    181975699,
+    439405000,
+    564504606,
+    564504769,
+    1449477140
+   ],
+   "lead_in_via": [
+    13317712251,
+    13317712226,
+    13317712203,
+    13317712164,
+    13317712168
+   ],
+   "loop_via": [
+    13317712168,
+    13317712162,
+    13317712135,
+    13317665993,
+    13317665961,
+    13302049769,
+    13302054203,
+    13302054229,
+    13302054263,
+    13302054287,
+    13302054288,
+    13302054322,
+    13302054353,
+    13302054382,
+    13302054410,
+    13302054416,
+    13300449247,
+    13300449220,
+    13300449189,
+    13300449163,
+    13300449123,
+    13300422274,
+    13299527863,
+    13299527862,
+    13299527818,
+    13299527783,
+    13297359780,
+    13297359784,
+    13299495593,
+    13299527519,
+    13299527546,
+    13299527574,
+    13299527610,
+    13299527622,
+    13299527621,
+    13317712168
+   ],
+   "start_note": "Start and finish on the Lake Trail Loop. One lap over the Lake Trail Loop, the C.C.C. Trail, the Molly's Knob Trail and the Ridge Trail: short, steep climbs. Trails are shared with bikes.",
+   "route_guide": {
+    "getting_there": "Park in the lot under 800 m from the start and walk onto the Lake Trail Loop; the start line is on it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 5
+  },
+  {
+   "slug": "hungry-mother-half",
+   "name": "Hungry Mother State Park, half marathon",
+   "race_distance": "half",
+   "course_shape": "loop",
+   "laps": 3,
+   "surface": "trail",
+   "osm_ways": [
+    181975699,
+    439405000,
+    439405002,
+    564504606,
+    1449477140
+   ],
+   "lead_in_via": [
+    13302054379,
+    13302054350,
+    13302054320,
+    13302054287
+   ],
+   "loop_via": [
+    13302054287,
+    13302054300,
+    13300449348,
+    13300449318,
+    13300449287,
+    13300449256,
+    13299527863,
+    13299527862,
+    13299527818,
+    13299527783,
+    13297359780,
+    13297359784,
+    13299495593,
+    13299527519,
+    13299527546,
+    13299527574,
+    13299527610,
+    13299527622,
+    13299527621,
+    13317712168,
+    13317712162,
+    13317712135,
+    13317665993,
+    13317665961,
+    13302049769,
+    13302054203,
+    13302054229,
+    13302054263,
+    13302054287
+   ],
+   "start_note": "Start and finish on the Lake Trail Loop. Three laps over the C.C.C. Trail, the Molly's Knob Trail, the Ridge Trail and the Lake Trail Loop: short, steep climbs every lap. Trails are shared with bikes.",
+   "route_guide": {
+    "getting_there": "Park in the lot under 800 m from the start and walk onto the Lake Trail Loop; the start line is on it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

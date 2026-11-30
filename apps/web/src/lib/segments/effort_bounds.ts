@@ -53,7 +53,7 @@ export interface EffortWriteResult {
 	written: number;
 	refused: number;
 	/** A failure other than a refusal; the caller should not stamp the run. */
-	error: unknown | null;
+	error: { code?: string } | null;
 }
 
 /**
@@ -73,7 +73,7 @@ export async function writeEffortsIsolatingRefusals<R>(
 
 	let written = 0;
 	let refused = 0;
-	let error: unknown | null = null;
+	let error: { code?: string } | null = null;
 	for (const row of rows) {
 		const one = await write([row]);
 		if (!one.error) written += one.count;

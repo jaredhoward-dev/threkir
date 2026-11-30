@@ -25,6 +25,9 @@ interface FakeActivity {
   name?: string;
   total_elevation_gain?: number;
   average_heartrate?: number;
+  manual?: boolean;
+  trainer?: boolean;
+  flagged?: boolean;
 }
 
 interface StubOptions {
@@ -287,6 +290,34 @@ Deno.test('the inserted row carries the two dedupe keys the next sync reads back
   assertEquals(metadata.elevation_m, 210);
   // The promoted column the vert aggregates SUM, beside the jsonb key.
   assertEquals(row.elevation_gain_m, 210);
+});
+
+Deno.test('the backfill stores Strava\'s provenance on each run, and nothing when Strava gave none', async () => {
+  // Boards read metadata.import_provenance (decisions § 2623): a manual,
+  // trainer or flagged activity must arrive marked, and an activity whose
+  // payload carries none of the three fields must arrive unmarked, so it keeps
+  // counting as an unknown import rather than being called recorded.
+  const stub = dbStub();
+  await walk(
+    stub,
+    [
+      activity({ id: 1, manual: false, trainer: false, flagged: false }),
+      activity({ id: 2, manual: true, trainer: false, flagged: false }),
+      activity({ id: 3, manual: false, trainer: true, flagged: false }),
+      activity({ id: 4, manual: false, trainer: false, flagged: true }),
+      activity({ id: 5 }),
+    ],
+    () => {},
+  );
+  const byId = new Map(
+    stub.inserted.map((r) => [String(r.external_id), (r.metadata as Record<string, unknown>).import_provenance]),
+  );
+  assertEquals(byId.get('strava:1'), 'recorded');
+  assertEquals(byId.get('strava:2'), 'manual');
+  assertEquals(byId.get('strava:3'), 'trainer');
+  assertEquals(byId.get('strava:4'), 'flagged');
+  assertEquals(byId.has('strava:5'), true);
+  assertEquals(byId.get('strava:5'), undefined, 'no provenance field, no key');
 });
 
 Deno.test('every page fetch carries the access token', async () => {

@@ -533,6 +533,8 @@ const denied = await checkRateLimitTiered(supabase, user.id, 'race-results-impor
 
 The SQL function reads `user_profiles.subscription_tier` and the rate-limit row in one transaction, so EF latency stays constant. Lifetime is treated as pro; missing or unknown tier values fall back to free as the conservative default.
 
+When a server-side failure should not cost the caller an attempt, spend through `spendRateLimitSlot` instead (same arguments and responses, plus a `spendId`) and hand the ticket to `refundRateLimitSlot` on the 5xx path; `delete-account` does this so transient errors cannot lock a user out of erasure. The ticket RPCs are `spend_rate_limit_slot` / `refund_rate_limit_slot` (migration `20270827000001`); there is deliberately no bare decrement, since an EF holding only the caller's JWT could not stop the caller resetting their own bucket.
+
 The helper fails open on RPC error — a transient DB blip won't manifest as a wave of 429s — and only emits 429 on a real deny.
 
 Don't apply this to `refresh-tokens` (cron, no user.id), `revenuecat-webhook` (HMAC-validated, RC-side), or `strava-webhook` (Strava-side, URL-secret guarded).

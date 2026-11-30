@@ -420,6 +420,17 @@ class RunParkCourseTime {
   /// Its place on that month's fastest board, when it is the runner's best
   /// that month and in the top 100.
   final int? monthRank;
+
+  /// `ok`, `excluded` or `under_review` (decisions § 2626); only the runner
+  /// sees a non-ok one.
+  final String state;
+
+  /// The one plain sentence the runner is shown for a non-ok time.
+  final String? stateReason;
+
+  /// Whether the boards count it (`private.effort_counts_on_boards`,
+  /// decisions § 2629). True when a server too old to say leaves it out.
+  final bool countsOnBoards;
   const RunParkCourseTime({
     required this.effortId,
     required this.courseName,
@@ -432,6 +443,9 @@ class RunParkCourseTime {
     required this.seasonRank,
     required this.month,
     required this.monthRank,
+    this.state = 'ok',
+    this.stateReason,
+    this.countsOnBoards = true,
   });
 
   factory RunParkCourseTime.fromRow(Map<String, dynamic> row) => RunParkCourseTime(
@@ -446,6 +460,9 @@ class RunParkCourseTime {
         seasonRank: (row['season_rank'] as num?)?.toInt(),
         month: (row['month'] as num).toInt(),
         monthRank: (row['month_rank'] as num?)?.toInt(),
+        state: row['state'] as String? ?? 'ok',
+        stateReason: row['state_reason'] as String?,
+        countsOnBoards: row['counts_on_boards'] as bool? ?? true,
       );
 }
 

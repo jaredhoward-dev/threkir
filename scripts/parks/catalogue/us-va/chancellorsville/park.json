@@ -1,0 +1,145 @@
+{
+ "park": {
+  "slug": "chancellorsville",
+  "name": "Chancellorsville Battlefield, Fredericksburg & Spotsylvania National Military Park",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "frsp",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.nps.gov/frsp/planyourvisit/chancellorsvillebattlefield.htm",
+  "osm_boundary": "relation/6762823"
+ },
+ "trail_review": {
+  "checked_at": "2026-11-29",
+  "source_urls": [
+   "https://www.nps.gov/frsp/planyourvisit/chancellorsvillebattlefield.htm",
+   "https://www.nps.gov/frsp/planyourvisit/trails-brochures.htm",
+   "https://www.nps.gov/frsp/planyourvisit/upload/Chancellorsville-History-Loop-Trail-Map_2018.pdf",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27FRSP%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   206381030,
+   1013397871,
+   1154907749,
+   1177643141,
+   1177643143
+  ],
+  "refused": {},
+  "fords": []
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "chancellorsville-5k",
+   "name": "Chancellorsville Battlefield, 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    206381030,
+    1013397871,
+    1154907749,
+    1177643141,
+    1177643143
+   ],
+   "lead_in_via": [
+    10940296884,
+    10940296883,
+    10940296882
+   ],
+   "loop_via": [
+    10940296882,
+    10740602566,
+    10740602563,
+    10740602562,
+    10940296728,
+    2163880324,
+    2163880326,
+    2163880328,
+    10740602561,
+    10940296730,
+    10940296755,
+    10940296776,
+    10940296803,
+    10940296836,
+    10940279622,
+    10940279623,
+    10940279651,
+    10940279674,
+    10940279701,
+    10940296626,
+    10940296659,
+    10940296694,
+    10940296720,
+    10740602562,
+    10740602563,
+    10740602566,
+    10940296882
+   ],
+   "start_note": "Start and finish on the History Trail's eastern arm, about 160 m east of the Elys Ford Road crossing by the visitor center. One 5.0 km lap: the Chancellorsville History Trail loop west of the visitor center and back, then out and back on the trail's eastern arm. Each lap crosses Elys Ford Road twice, Bullock Road twice and Hooker Drive once, all at grade with no signals: watch for cars. Hiking trail, no bikes or horses; mostly ground surface, flat.",
+   "route_guide": {
+    "getting_there": "Park at the Chancellorsville Battlefield Visitor Center lot, where the History Trail starts. Cross Elys Ford Road and follow the trail east; the start line is about 160 m along.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "chancellorsville-10k",
+   "name": "Chancellorsville Battlefield, 10 km (2 laps)",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    206381030,
+    1013397871,
+    1154907749,
+    1177643141,
+    1177643143
+   ],
+   "lead_in_via": [
+    10940296884,
+    10940296883,
+    10940296882
+   ],
+   "loop_via": [
+    10940296882,
+    10740602566,
+    10740602563,
+    10740602562,
+    10940296728,
+    2163880324,
+    2163880326,
+    2163880328,
+    10740602561,
+    10940296730,
+    10940296755,
+    10940296776,
+    10940296803,
+    10940296836,
+    10940279622,
+    10940279623,
+    10940279651,
+    10940279674,
+    10940279701,
+    10940296626,
+    10940296659,
+    10940296694,
+    10940296720,
+    10740602562,
+    10740602563,
+    10740602566,
+    10940296882
+   ],
+   "start_note": "Start and finish on the History Trail's eastern arm, about 160 m east of the Elys Ford Road crossing by the visitor center. Two 5.0 km laps, each the Chancellorsville History Trail loop west of the visitor center and back, then out and back on the trail's eastern arm. Each lap crosses Elys Ford Road twice, Bullock Road twice and Hooker Drive once, all at grade with no signals: watch for cars. Hiking trail, no bikes or horses; mostly ground surface, flat.",
+   "route_guide": {
+    "getting_there": "Park at the Chancellorsville Battlefield Visitor Center lot, where the History Trail starts. Cross Elys Ford Road and follow the trail east; the start line is about 160 m along.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

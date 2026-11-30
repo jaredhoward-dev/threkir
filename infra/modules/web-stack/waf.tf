@@ -9,6 +9,12 @@
 # scope-down statement filters to /api/coach* before the rate counter
 # applies.
 #
+# The same web ACL also carries per-IP rules on the two route-engine
+# proxies and on the public share surfaces (/share/*, /og/*,
+# /recap/share/*); each is commented where it is declared. The ACL keeps
+# its coach-era name: a web ACL's name cannot be changed in place, so a
+# rename would replace the resource.
+#
 # CLOUDFRONT-scope WAF resources must live in us-east-1 regardless of
 # where the rest of the stack runs. The module's required_providers
 # block already declares the aws.us_east_1 alias for exactly this.
@@ -19,8 +25,9 @@
 # NOT decode that field, while CloudFront's own behaviour matching normalises
 # independently. Two matchers, two normalisations — so any encoded spelling
 # CloudFront resolves to the behaviour but WAF does not resolve to the prefix
-# reaches the Lambda with the per-IP cap NOT applied, on the only three paths
-# on this distribution that cost money or engine CPU to serve. Each scope-down
+# reaches the Lambda with the per-IP cap NOT applied, on the paths on this
+# distribution that cost money, engine CPU or Lambda concurrency to serve
+# (CloudFront decodes for matching: decisions § 1804). Each scope-down
 # therefore carries a URL_DECODE transformation at priority 1 beside the NONE
 # at 0.
 #
@@ -197,6 +204,160 @@ resource "aws_wafv2_web_acl" "coach" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "${local.resource_prefix}-rate-limit-osrm-proxy"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # Fourth to sixth rate-based rules: the public share surfaces. /share/*,
+  # /og/* and /recap/share/* are anon-reachable and each request reaches a
+  # share Lambda that runs anon Supabase queries for the id in the path, and
+  # /og/* also renders a PNG card with resvg. A distinct UUID per request
+  # misses the CloudFront cache every time, and the Lambdas' reserved
+  # concurrency (var.lambda_reserved_concurrency) bounds the bill but not the
+  # queue: one IP flooding these paths takes every slot and the real unfurls
+  # (Slack, iMessage, WhatsApp, search crawlers) are throttled behind it.
+  #
+  # One rule per prefix rather than one or_statement, so each scope-down keeps
+  # the single byte_match shape the three rules above use and that
+  # scripts/check_infra_coverage.mjs claim 5 reads. The counters are
+  # separate, so one IP gets var.waf_share_rate_limit on EACH prefix; an
+  # unfurl fetches one page and one image, so the pair moves together.
+  # The limit sits well above anything an unfurler or crawler does from one
+  # IP, and the rules only bite on a scripted flood.
+  rule {
+    name     = "rate-limit-share"
+    priority = 4
+
+    action {
+      block {}
+    }
+
+    statement {
+      rate_based_statement {
+        limit                 = var.waf_share_rate_limit
+        aggregate_key_type    = "IP"
+        evaluation_window_sec = 300
+
+        scope_down_statement {
+          byte_match_statement {
+            positional_constraint = "STARTS_WITH"
+            search_string         = "/share/"
+
+            field_to_match {
+              uri_path {}
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+
+            # See "Encoded spellings" in the file header.
+            text_transformation {
+              priority = 1
+              type     = "URL_DECODE"
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.resource_prefix}-rate-limit-share"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # /og/* — the resvg-rendered cards. Same limit and reasoning as above.
+  rule {
+    name     = "rate-limit-og"
+    priority = 5
+
+    action {
+      block {}
+    }
+
+    statement {
+      rate_based_statement {
+        limit                 = var.waf_share_rate_limit
+        aggregate_key_type    = "IP"
+        evaluation_window_sec = 300
+
+        scope_down_statement {
+          byte_match_statement {
+            positional_constraint = "STARTS_WITH"
+            search_string         = "/og/"
+
+            field_to_match {
+              uri_path {}
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+
+            # See "Encoded spellings" in the file header.
+            text_transformation {
+              priority = 1
+              type     = "URL_DECODE"
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.resource_prefix}-rate-limit-og"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # /recap/share/* — the share-recap Lambda's page path. Its card is under
+  # /og/recap/*, which the rule above already counts.
+  rule {
+    name     = "rate-limit-recap-share"
+    priority = 6
+
+    action {
+      block {}
+    }
+
+    statement {
+      rate_based_statement {
+        limit                 = var.waf_share_rate_limit
+        aggregate_key_type    = "IP"
+        evaluation_window_sec = 300
+
+        scope_down_statement {
+          byte_match_statement {
+            positional_constraint = "STARTS_WITH"
+            search_string         = "/recap/share/"
+
+            field_to_match {
+              uri_path {}
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+
+            # See "Encoded spellings" in the file header.
+            text_transformation {
+              priority = 1
+              type     = "URL_DECODE"
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.resource_prefix}-rate-limit-recap-share"
       sampled_requests_enabled   = true
     }
   }

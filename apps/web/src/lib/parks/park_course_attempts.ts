@@ -15,6 +15,7 @@ const REASON_KEY = {
 	off_course: 'runDetail.parkCourseAttemptOffCourse',
 	gps_gap: 'runDetail.parkCourseAttemptGpsGap',
 	wrong_direction: 'runDetail.parkCourseAttemptWrongDirection',
+	mocked_location: 'runDetail.parkCourseAttemptMockedLocation',
 } as const satisfies Record<ParkCourseAttemptOutcome, MessageKey>;
 
 export interface AttemptCard {

@@ -118,6 +118,13 @@ export type TrackPoint = {
 	/// here too (docs/features/gps_distance.md § Stored track, spec v1.8).
 	/// Absent, never `false`, on every other point; on the line like any fix.
 	segmentStart?: boolean;
+	/// The platform reported this fix as coming from a mock or simulated
+	/// location source (Android `Location.isMock()`, Apple
+	/// `sourceInformation.isSimulatedBySoftware`). A catalogue effort whose
+	/// timed stretch holds one is refused (issue #1455,
+	/// `globalSegmentEffortPhysicsRefusal`). Absent, never `false`, on every
+	/// other point (docs/features/run_recording.md § Mock-location flag).
+	mocked?: boolean;
 };
 
 // `track` is populated on-demand by `data.ts#fetchRunById` from the gzipped
@@ -488,6 +495,10 @@ export type GateSource = 'derived' | 'organiser';
 // (check_constraint_unions.mjs PAIRS).
 export type SegmentGateSource = 'derived' | 'curator';
 export type GlobalSegmentMatchedBy = 'zone' | 'gate';
+
+/** `global_segment_efforts.state` (decisions § 2626): only `ok` counts on any
+ *  board; an admin sets the other two with a reason (§ 2630). */
+export type SegmentEffortState = 'ok' | 'excluded' | 'under_review';
 // Charity fundraising (fundraising.md, migration 20270213_001). Two
 // narrow-union ↔ CHECK pairs; the Dart side treats both as raw String. Keep
 // each in lockstep with the migration (check_constraint_unions.mjs PAIRS).
@@ -653,7 +664,18 @@ export type OrganiserDisputeTargetKind =
 // Why a run that set out on a park course got no time on it
 // (`park_course_attempts.outcome`, issue #1446). The matcher computes it
 // (`diagnoseGlobalSegmentAttempts` in segments/segments.ts).
-export type ParkCourseAttemptOutcome = 'stopped_short' | 'skipped_checkpoint' | 'off_course' | 'gps_gap' | 'wrong_direction';
+/**
+ * Why a park course got no time. `mocked_location` is the one the diagnosis
+ * never reports: `segment-match` writes it for a completed effort the physics
+ * check refused for a mocked fix (decisions § 2624, § 2629).
+ */
+export type ParkCourseAttemptOutcome =
+	| 'stopped_short'
+	| 'skipped_checkpoint'
+	| 'off_course'
+	| 'gps_gap'
+	| 'wrong_direction'
+	| 'mocked_location';
 /** One row of `get_run_park_course_attempts`, as `fetchParkCourseAttempts` returns it. */
 export interface ParkCourseAttempt {
 	parkCourseId: string;
@@ -713,6 +735,8 @@ export type NotificationKind =
 	| 'organiser_dispute'
 	| 'park_course_report'
 	| 'park_course_month_closed'
+	| 'effort_off_board'
+	| 'effort_back_on_board'
 	| 'race_starting_soon'
 	| 'race_start_moved'
 	| 'group_invite';

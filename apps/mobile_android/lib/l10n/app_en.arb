@@ -7899,6 +7899,14 @@
   "@profileNotifContentHidden": {
     "description": "Notification text for one of the user's own posts being hidden after reports"
   },
+  "profileNotifEffortOffBoard": "One of your times is off the board. Open the run to see why.",
+  "@profileNotifEffortOffBoard": {
+    "description": "Notification text for one of the user's catalogue times taken off the boards (excluded or held for review) by an admin"
+  },
+  "profileNotifEffortBackOnBoard": "Your time is back on the board.",
+  "@profileNotifEffortBackOnBoard": {
+    "description": "Notification text for one of the user's catalogue times restored to the boards by an admin"
+  },
   "profileNotifDataExportReady": "Your data export is ready to download",
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"
@@ -12227,6 +12235,10 @@
   "@integrationsStravaErrMissingScope": {
     "description": "Reason after 'Strava connect failed:' when the runner unticked the activity permission on Strava"
   },
+  "integrationsStravaErrAlreadyLinked": "This Strava account is already connected to a different account. Disconnect it there first, or connect another Strava account.",
+  "@integrationsStravaErrAlreadyLinked": {
+    "description": "Reason after 'Strava connect failed:' when that Strava account is already linked to a different account in the app"
+  },
   "integrationsStravaErrCodeRejected": "Strava didn't accept the sign-in. Try connecting again.",
   "@integrationsStravaErrCodeRejected": {
     "description": "Reason when Strava refused the authorization code or the sign-in returned none"
@@ -14103,6 +14115,14 @@
   "prefsAdvancedGpsSubtitle": "Records a more detailed track line. Distance is unchanged.",
   "@prefsAdvancedGpsSubtitle": {
     "description": "Subtitle of the advanced-GPS toggle"
+  },
+  "prefsLongCourseSparseFixes": "Sparse GPS on long courses",
+  "@prefsLongCourseSparseFixes": {
+    "description": "Toggle title for long-course mode: sparser GPS fixes between a timed park course's checkpoints (issue #1446)"
+  },
+  "prefsLongCourseSparseFixesSubtitle": "Experimental, Android only. While a park course is timed, a GPS fix every 5 s between checkpoints and every second near them. The battery saving has not been measured yet.",
+  "@prefsLongCourseSparseFixesSubtitle": {
+    "description": "Subtitle of the long-course sparse GPS toggle"
   },
   "prefsShowRawTrack": "Show raw GPS track",
   "@prefsShowRawTrack": {
@@ -31498,6 +31518,98 @@
   "runDetailParkCourseAttemptWrongDirection": "{course}: no time. You ran it the wrong way round. Follow the arrows on the course map.",
   "@runDetailParkCourseAttemptWrongDirection": {
     "description": "Run detail park course attempt card: the checkpoints were passed in reverse order (the course run backwards)",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailParkCourseStanding": "Park course times off the board",
+  "@runDetailParkCourseStanding": {
+    "description": "Run detail: heading over the notes saying why a park course time is off the board"
+  },
+  "runDetailParkCourseExcluded": "{course}: your {time} isn't on the board. {reason}",
+  "@runDetailParkCourseExcluded": {
+    "description": "Run detail: the runner's own park course time was excluded from the board; reason is the sentence the decider wrote",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailParkCourseExcludedNoReason": "{course}: your {time} isn't on the board.",
+  "@runDetailParkCourseExcludedNoReason": {
+    "description": "Run detail: the runner's own park course time was excluded from the board, no reason stored",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailParkCourseUnderReview": "{course}: your {time} is under review, and it's off the board until someone has checked it. {reason}",
+  "@runDetailParkCourseUnderReview": {
+    "description": "Run detail: the runner's own park course time is under review; reason is the sentence the decider wrote",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailParkCourseUnderReviewNoReason": "{course}: your {time} is under review, and it's off the board until someone has checked it.",
+  "@runDetailParkCourseUnderReviewNoReason": {
+    "description": "Run detail: the runner's own park course time is under review, no reason stored",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailParkCourseOffBoardActivity": "This run's course times aren't on the boards because its activity type is {activity}. Boards count only runs, walks and hikes on foot.",
+  "@runDetailParkCourseOffBoardActivity": {
+    "description": "Run detail: the run's course times are off every board because its activity type is not on foot; activity is the activity type's label",
+    "placeholders": {
+      "activity": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailParkCourseOffBoardManual": "This run's course times aren't on the boards because it was entered by hand. Boards count only recorded runs.",
+  "@runDetailParkCourseOffBoardManual": {
+    "description": "Run detail: the run's course times are off every board because the import was entered by hand"
+  },
+  "runDetailParkCourseOffBoardTrainer": "This run's course times aren't on the boards because it was done on a treadmill or trainer. Boards count only runs on the course itself.",
+  "@runDetailParkCourseOffBoardTrainer": {
+    "description": "Run detail: the run's course times are off every board because the import was a treadmill or trainer session"
+  },
+  "runDetailParkCourseOffBoardFlagged": "This run's course times aren't on the boards because Strava flagged the activity. Boards don't count flagged activities.",
+  "@runDetailParkCourseOffBoardFlagged": {
+    "description": "Run detail: the run's course times are off every board because Strava flagged the activity"
+  },
+  "runDetailParkCourseOffBoardImported": "This run's course times aren't on the boards because of how it was imported. Boards count only recorded runs.",
+  "@runDetailParkCourseOffBoardImported": {
+    "description": "Run detail: the run's course times are off every board because of an import provenance the app does not classify"
+  },
+  "runDetailParkCourseAttemptMockedLocation": "{course}: no time. Some of your location fixes came from a mock-location app, so the time can't count. Turn mock location off and record the course again.",
+  "@runDetailParkCourseAttemptMockedLocation": {
+    "description": "Run detail park course attempt card: the course was completed but a fix inside it came from a mock-location app, so it was refused",
     "placeholders": {
       "course": {
         "type": "String"

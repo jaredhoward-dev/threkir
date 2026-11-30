@@ -5,7 +5,7 @@
 /// Run with `cd apps/backend && deno test --allow-read supabase/functions/segment-match/lib.test.ts`.
 
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { attemptRows, parsePayload, readPoints, scorableGeometries, serviceGate, serviceKeys } from './lib.ts';
+import { attemptRows, parsePayload, readPoints, scorableGeometries, serviceGate, serviceKeys, withMockedAttempts } from './lib.ts';
 
 const RUN = '5b000000-0000-4000-8000-000000000001';
 const SEG = '5a5a0000-0000-4000-8000-0000000000d1';
@@ -126,4 +126,18 @@ Deno.test('attemptRows keys each attempt by its park course and drops a plain se
     [{ park_course_id: 'pc-1', outcome: 'skipped_checkpoint', progress_m: 1447, course_m: 3595, missed_checkpoint: 2, checkpoint_count: 4 }],
   );
   assertEquals(attemptRows(['course'], [skipped], [{ global_segment_id: 'course', checkpoints: [] }]), []);
+});
+
+Deno.test('withMockedAttempts records a whole-course mocked_location attempt for a mocked refusal only (decisions § 2629)', () => {
+  const short = { outcome: 'stopped_short', progressM: 300, courseM: 1000, missedCheckpoint: null, checkpointCount: 0 };
+  const geometries = [
+    { distance_m: 1000 },
+    { distance_m: 5000.4, checkpoints: [{ lat: 0, lng: 0 }, { lat: 0, lng: 1 }] },
+    { distance_m: 3000 },
+  ];
+  assertEquals(withMockedAttempts([short, null, null], [false, true, false], geometries), [
+    short,
+    { outcome: 'mocked_location', progressM: 5000, courseM: 5000, missedCheckpoint: null, checkpointCount: 2 },
+    null,
+  ]);
 });

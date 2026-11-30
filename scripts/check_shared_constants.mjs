@@ -232,9 +232,18 @@ export const BOARD_READERS = [
 	'achievement_tiers_met',
 	'challenge_leaderboard',
 	'recompute_challenge_completion',
+	'private.park_courses_challenge_value',
+	'private.refresh_park_month_notices_for_effort',
 ];
 
-const ON_FOOT_RULE_CALL = /private\.(?:is_on_foot_activity|run_counts_on_boards)\s*\(/i;
+// Every reader must ask `private.effort_counts_on_boards(run_id, state)`, not
+// the bare activity-type allowlist nor the run-level rule alone: the run-level
+// rule (`private.run_counts_on_boards`) holds the on-foot test and the import
+// provenance (manual, trainer and flagged imports count nowhere, decisions
+// § 2623), and the effort rule adds the effort's own state (only `ok` counts,
+// decisions § 2626), which neither `is_on_foot_activity(activity_type)` nor
+// `run_counts_on_boards(run_id)` ever sees.
+const ON_FOOT_RULE_CALL = /private\.effort_counts_on_boards\s*\(/i;
 
 /** @param {Ctx} ctx @returns {Site[]} */
 function onFootRuleSites(ctx) {
@@ -270,7 +279,7 @@ function onFootBoardReaderSites(ctx) {
 		return {
 			key: 'on-foot',
 			where: `${name}() in ${live?.file ?? '(no live definition)'}`,
-			values: calls ? rule : ['<does not call private.is_on_foot_activity / run_counts_on_boards>'],
+			values: calls ? rule : ['<does not call private.effort_counts_on_boards>'],
 		};
 	});
 }

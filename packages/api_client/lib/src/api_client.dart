@@ -2418,6 +2418,7 @@ class ApiClient {
           'distM': w.cumulativeDistanceMetres,
         if (w.offTrack) 'offTrack': true,
         if (w.segmentStart) 'segmentStart': true,
+        if (w.mocked) 'mocked': true,
       };
 
   static Waypoint _waypointFromJson(Map<String, dynamic> m) => Waypoint(
@@ -2436,6 +2437,7 @@ class ApiClient {
         cumulativeDistanceMetres: (m['distM'] as num?)?.toDouble(),
         offTrack: m['offTrack'] == true,
         segmentStart: m['segmentStart'] == true,
+        mocked: m['mocked'] == true,
       );
 
   /// Auto-link helper: ask the DB which of the user's saved routes
@@ -5984,6 +5986,8 @@ class ApiClient {
             // The board RPC does not return how an effort was matched; no
             // mobile surface reads it.
             matchedBy: (maps[i]['matched_by'] as String?) ?? 'zone',
+            // The board ranks only `ok` efforts (decisions § 2626).
+            state: 'ok',
           ),
           athlete: PublicProfile(
             id: maps[i]['user_id'] as String,
@@ -6452,6 +6456,9 @@ class ApiClient {
           .select(
               '${GlobalSegmentEffortRow.colId}, ${GlobalSegmentEffortRow.colGlobalSegmentId}')
           .eq(GlobalSegmentEffortRow.colUserId, uid)
+          // The owner can read their own excluded or held efforts; the recap
+          // counts only the times that stand (decisions § 2626).
+          .eq(GlobalSegmentEffortRow.colState, 'ok')
           .gte(GlobalSegmentEffortRow.colStartedAt, start.toUtc().toIso8601String())
           .lt(GlobalSegmentEffortRow.colStartedAt, end.toUtc().toIso8601String()),
     );

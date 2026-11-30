@@ -1742,7 +1742,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ),
         RunParkCourseChips(api: widget.apiClient!, runId: run.id),
         RunParkCourseAttempts(
-            api: widget.apiClient!, runId: run.id, unit: unit),
+          api: widget.apiClient!,
+          runId: run.id,
+          unit: unit,
+          activityType: run.metadata?[MetadataKeys.activityType] as String?,
+          metadata: run.metadata,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: RunGearChips(

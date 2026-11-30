@@ -137,3 +137,8 @@ audit-findings-*.md
 # Python bytecode cache (the .claude/hooks/*.py guards + their tests)
 __pycache__/
 *.pyc
+
+# fetch_snapshot.mjs's resumable elevation progress and its write-then-rename
+# temporary; both are removed once a park's snapshot.json is written.
+scripts/parks/catalogue/**/snapshot.elevations.partial.jsonl
+scripts/parks/catalogue/**/snapshot.json.tmp

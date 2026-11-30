@@ -619,7 +619,7 @@ function onFootFixture(extra = {}) {
 	};
 	BOARD_READERS.forEach((name, i) => {
 		files[`20280108051456_reader_${i}.sql`] =
-			`create or replace function ${name}() returns int language sql as $$ select 1 from global_segment_efforts e where private.run_counts_on_boards(e.run_id); $$;`;
+			`create or replace function ${name}() returns int language sql as $$ select 1 from global_segment_efforts e where private.effort_counts_on_boards(e.run_id, e.state); $$;`;
 	});
 	return migrationsFixture({ ...files, ...extra });
 }
@@ -639,6 +639,32 @@ test('on-foot entry: a board reader recreated without the rule is caught by name
 	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
 	assert.equal(errors.length, 1);
 	assert.match(errors[0], /challenge_leaderboard\(\) in 20280109000001_rewrite\.sql/);
+});
+
+test('on-foot entry: a reader asking only the activity-type allowlist is caught (it misses provenance)', () => {
+	// decisions § 2623: manual, trainer and flagged imports are refused inside
+	// run_counts_on_boards, so a reader that filters on is_on_foot_activity
+	// alone would rank them again.
+	const dir = onFootFixture({
+		'20280109000003_bare.sql':
+			'create or replace function achievement_tiers_met() returns int language sql as $$ select 1 from global_segment_efforts e join runs r on r.id = e.run_id and private.is_on_foot_activity(r.activity_type); $$;',
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /achievement_tiers_met\(\) in 20280109000003_bare\.sql/);
+});
+
+test('on-foot entry: a reader asking only the run-level rule is caught (it misses the effort state)', () => {
+	// decisions § 2626: an excluded or under-review effort is refused inside
+	// effort_counts_on_boards, so a reader that asks run_counts_on_boards alone
+	// would rank it again.
+	const dir = onFootFixture({
+		'20280109000004_run_only.sql':
+			'create or replace function global_segment_leaderboard() returns int language sql as $$ select 1 from global_segment_efforts e where private.run_counts_on_boards(e.run_id); $$;',
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: () => '', sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /global_segment_leaderboard\(\) in 20280109000004_run_only\.sql/);
 });
 
 test('on-foot entry: an activity type nobody classified is caught', () => {
