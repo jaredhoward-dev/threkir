@@ -140,6 +140,10 @@
             "of": 4
           },
           {
+            "kind": "turnaround",
+            "at_m": 5000
+          },
+          {
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 5042
@@ -253,6 +257,10 @@
             "at_m": 2500,
             "order": 2,
             "of": 2
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 2500
           },
           {
             "kind": "crossing",
@@ -1067,6 +1075,10 @@
             "at_m": 21098,
             "order": 6,
             "of": 6
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 21098
           },
           {
             "kind": "crossing",
