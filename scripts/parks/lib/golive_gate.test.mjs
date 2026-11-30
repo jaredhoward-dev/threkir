@@ -118,6 +118,42 @@ test('a motorway or trunk crossing fails; a primary fails only without a signal;
 	assert.deepEqual(run({ highway: 'trunk', name: 'Route 5', bridge: 'yes' }), [], 'a road on a bridge is not at grade');
 });
 
+test('a crossing across a trail_review join is caught once, not hidden by the join', () => {
+	// Two trail dead ends on two nodes of a trunk road 4 m apart (A west side, B north of it),
+	// joined across the road, as Shenandoah's Skyline Drive crossing at Big Meadows.
+	const A = 60;
+	const B = 61;
+	const joined = { ...nodes, [A]: { lat: 0, lon: D * 0.5 }, [B]: { lat: 0.00004, lon: D * 0.5 } };
+	const seq = [1, A, B, 2, 3, 4, 1];
+	const joinedWays = [
+		{ id: 11, nodes: [1, A], tags: trail },
+		{ id: 12, nodes: [B, 2, 3, 4, 1], tags: trail },
+		{ id: -1, nodes: [A, B], tags: {}, join: true },
+	];
+	const road = { highway: 'trunk', name: 'Route 5' };
+	const snapshot = {
+		...cleanSnapshot,
+		road_crossings: {
+			nodes: {
+				[A]: { tags: {}, roads: [{ id: 99, tags: road, arms: [{ node: B, lat: 0.00004, lon: D * 0.5 }, { node: 70, lat: -D, lon: D * 0.5 }] }] },
+				[B]: { tags: {}, roads: [{ id: 99, tags: road, arms: [{ node: A, lat: 0, lon: D * 0.5 }, { node: 71, lat: D, lon: D * 0.5 }] }] },
+			},
+		},
+	};
+	const got = gateCourse(
+		input({
+			sequence: seq,
+			nodes: joined,
+			ways: joinedWays,
+			line: seq.map((id) => ({ lat: joined[/** @type {1} */ (id)].lat, lng: joined[/** @type {1} */ (id)].lon })),
+			review: { checked_at: '2026-11-29', source_urls: [], designated: [11, 12], refused: {} },
+			snapshot,
+		}),
+	);
+	assert.deepEqual(checks(got), ['major_road_crossing']);
+	assert.equal(got[0].detail, 'crosses Route 5 (trunk) at grade');
+});
+
 test('road connectors: one stretch over 250 m, or over 15 % of the course, fails', () => {
 	// The whole loop is a road connector: 444 m of road in one go, 100 % of the course.
 	const review = { checked_at: '2026-11-20', source_urls: [], designated: [], refused: {}, road_connectors: { 10: 'tour road' } };
