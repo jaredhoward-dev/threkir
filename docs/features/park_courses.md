@@ -439,6 +439,37 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.
 
+### Signal quality (log-only)
+
+Issue #1455 Phase 3, decisions § 2640. For each run `segment-match` scores
+against at least one catalogue segment, it also computes what the stored track
+says about its own signal (`segment-match/signal_quality.ts`, pure functions
+of the track and `runs.metadata`) and stores it through the service-role-only
+`record_run_signal_quality` in `private.run_signal_quality`, one row per run,
+replaced each pass, refused as `stale` when the bytes changed under the pass,
+gone with the run (migration `20280111110000`). The findings:
+
+| Finding | Reads | Flag (untuned threshold) |
+|---|---|---|
+| Accuracy | per-fix `accuracyMetres`: count, median, p90 | `poor_accuracy`: p90 over 25 m |
+| GNSS summary | `metadata.gnss_signal` (Android and Wear OS only) | `weak_gnss`: median used satellites under 4, or median C/N0 under 25 dB-Hz |
+| Cadence vs speed | `metadata.cadence_spm`, else `steps` over the line's elapsed time; speed over the same span | `walking_cadence_at_speed`: 4.0 m/s or faster at under 140 spm; never a `cycle` |
+| Timing | intervals between on-line fixes: modal interval and its share; hop-speed coefficient of variation | `fabricated_shape`: 60+ intervals, 98 %+ on the mode and a hop-speed CV under 0.03 |
+| Line | hop-to-hop heading changes on hops of 1 m or more | `over_smooth_line`: 60+ turns, 80 %+ of them under 0.5 degrees |
+
+**Nothing reads them to decide anything.** No effort is refused, held or
+excluded, no board, record, badge or notice changes, and the runner sees
+nothing: a flag they could neither act on nor contest, from thresholds with no
+primary source, would only alarm honest runners (canopy, whole-second
+receivers, a steady treadmill-like pace). A failed write is logged and never
+fails the pass. The plan is the issue's: log first, tune the constants on
+real tracks (bumping `SIGNAL_QUALITY_VERSION` with each change, so rows from
+different rules stay apart), then decide which flag may put an effort
+`under_review`, never straight to `excluded`. Whole-second timestamps alone
+are normal for a receiver, which is why `fabricated_shape` needs the even pace
+too. The run-level cadence check reads a run with long stops as slow and skips
+it: a false negative, never a false positive.
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration
