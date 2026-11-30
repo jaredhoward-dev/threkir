@@ -1076,9 +1076,9 @@ test('computeGlobalSegmentEffortsForRun screens each effort against the client b
 test('computeGlobalSegmentEffortsForRun leaves a run under server review alone', () => {
 	// Reason (round review of #1455, decisions § 2626 / § 2631): the owner may not
 	// delete a non-ok effort, and on a track rewritten after scoring a new insert
-	// arrives under review and the ok-only insert policy refuses it (42501). The
-	// fallback used to delete the run's ok efforts, fail to write them back, and
-	// log a failure on every view.
+	// is stored under review. The fallback used to delete the run's ok efforts,
+	// fail to write them back, and log a failure on every view; a 42501 from the
+	// insert policy is still the server pass's, not a reported failure.
 	const source = read('src/lib/core/data.ts');
 	const start = source.indexOf('export async function computeGlobalSegmentEffortsForRun');
 	const next = source.indexOf('\nexport ', start + 1);
