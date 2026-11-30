@@ -146,6 +146,7 @@ Future<void> _pump(
 Map<String, dynamic> _time({
   String state = 'ok',
   String? reason,
+  bool counts = true,
 }) => {
   'effort_id': 'effort-1',
   'course_name': 'Beaver Lake Trail',
@@ -160,6 +161,7 @@ Map<String, dynamic> _time({
   'month_rank': null,
   'state': state,
   'state_reason': reason,
+  'counts_on_boards': counts,
 };
 
 const _barLabel = 'How far along the course you got';
@@ -457,7 +459,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        _FakeApi(times: [_time()]),
+        _FakeApi(times: [_time(counts: false)]),
         activityType: 'cycle',
       );
       expect(
@@ -469,7 +471,7 @@ void main() {
     testWidgets('a manual import says it was entered by hand', (tester) async {
       await _pump(
         tester,
-        _FakeApi(times: [_time()]),
+        _FakeApi(times: [_time(counts: false)]),
         metadata: {'import_provenance': 'manual'},
       );
       expect(find.textContaining('entered by hand'), findsOneWidget);
@@ -494,14 +496,23 @@ void main() {
       );
     });
 
-    test('the run-level rule matches the boards', () {
-      expect(kOnFootActivities, ['run', 'walk', 'hike', 'stroller']);
-      expect(runBoardBlock(null, null), isNull);
-      expect(runBoardBlock('walk', {'import_provenance': 'recorded'}), isNull);
-      expect(runBoardBlock('cycle', null), RunBoardBlock.activity);
-      expect(runBoardBlock('run', {'import_provenance': 'trainer'}), RunBoardBlock.trainer);
-      expect(runBoardBlock('run', {'import_provenance': 'flagged'}), RunBoardBlock.flagged);
-      expect(runBoardBlock('run', {'import_provenance': 'gps'}), RunBoardBlock.imported);
+    testWidgets('a counted time says nothing, whatever the metadata says', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time()]),
+        metadata: {'import_provenance': 'manual'},
+      );
+      expect(find.byKey(const Key('run-park-course-standing')), findsNothing);
+    });
+
+    test('provenance names its own reason, else the activity type', () {
+      expect(runBoardBlock(null), RunBoardBlock.activity);
+      expect(runBoardBlock({'import_provenance': 'recorded'}), RunBoardBlock.activity);
+      expect(runBoardBlock({'import_provenance': 'trainer'}), RunBoardBlock.trainer);
+      expect(runBoardBlock({'import_provenance': 'flagged'}), RunBoardBlock.flagged);
+      expect(runBoardBlock({'import_provenance': 'gps'}), RunBoardBlock.imported);
     });
   });
 }

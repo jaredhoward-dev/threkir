@@ -19,8 +19,8 @@ import 'top_banner.dart';
 /// read leaves the section out, so run detail never depends on it.
 ///
 /// Above them, the notes saying why a time the run did set is off the board
-/// (issue #1455): an excluded or under-review time, or a run the boards'
-/// run-level rule leaves out, read from [activityType] and [metadata].
+/// (issue #1455): an excluded or under-review time, or an `ok` time the
+/// server says does not count, worded from [activityType] and [metadata].
 class RunParkCourseAttempts extends StatefulWidget {
   final ApiClient api;
   final String runId;
@@ -123,7 +123,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
       notes: parkCourseStandingNotes(
         l10n,
         _times,
-        runBoardBlock(widget.activityType, widget.metadata),
+        widget.metadata,
         activityTypeLabelFor(l10n, widget.activityType),
       ),
       unit: widget.unit,
@@ -314,27 +314,18 @@ String parkCourseAttemptText(
   }
 }
 
-/// The activity types a board counts: `private.is_on_foot_activity`'s
-/// allowlist. Mirrors `ON_FOOT_ACTIVITIES` in
-/// `apps/web/src/lib/parks/park_course_standing.ts`.
-const List<String> kOnFootActivities = ['run', 'walk', 'hike', 'stroller'];
-
-/// Why every course time on a run is off the boards (issue #1455).
+/// Why the run-level rule leaves an `ok` time off the boards (issue #1455).
 enum RunBoardBlock { activity, manual, trainer, flagged, imported }
 
-/// The boards' run-level rule (decisions § 2617, § 2623): on foot, and
-/// `import_provenance` absent, null or `recorded`; an unclassified value
-/// counts nowhere. Null when the run counts. Mirrors `runBoardBlock` in
+/// Words the server's "does not count" for an `ok` time: a provenance other
+/// than absent or `recorded` names its own reason (decisions § 2623), and
+/// otherwise the activity type (§ 2617) is the one left. Whether it counts
+/// comes from `run_park_course_times.counts_on_boards` (§ 2629), so the rule
+/// itself lives only in SQL. Mirrors `runBoardBlock` in
 /// `apps/web/src/lib/parks/park_course_standing.ts`.
-RunBoardBlock? runBoardBlock(
-  String? activityType,
-  Map<String, dynamic>? metadata,
-) {
-  if (!kOnFootActivities.contains(activityType ?? 'run')) {
-    return RunBoardBlock.activity;
-  }
+RunBoardBlock runBoardBlock(Map<String, dynamic>? metadata) {
   final raw = metadata?[MetadataKeys.importProvenance];
-  if (raw == null || raw == 'recorded') return null;
+  if (raw == null || raw == 'recorded') return RunBoardBlock.activity;
   return switch (raw) {
     'manual' => RunBoardBlock.manual,
     'trainer' => RunBoardBlock.trainer,
@@ -351,18 +342,23 @@ class StandingNote {
 }
 
 /// One note per excluded or under-review time, with the reason the decider
-/// wrote, then one for the whole run when [block] keeps its times off. A
+/// wrote, then one for the whole run when an `ok` time does not count. A
 /// state this build does not know is left out. Mirrors
 /// `parkCourseStandingNotes` in
 /// `apps/web/src/lib/parks/park_course_standing.ts`.
 List<StandingNote> parkCourseStandingNotes(
   AppLocalizations l10n,
   List<RunParkCourseTime> times,
-  RunBoardBlock? block,
+  Map<String, dynamic>? metadata,
   String activityLabel,
 ) {
   final out = <StandingNote>[];
+  var runBlocked = false;
   for (final t in times) {
+    if (t.state == 'ok') {
+      if (!t.countsOnBoards) runBlocked = true;
+      continue;
+    }
     final time = formatEffortTime(t.timeSeconds.toDouble());
     final reason = t.stateReason?.trim() ?? '';
     final String? text = switch (t.state) {
@@ -376,8 +372,8 @@ List<StandingNote> parkCourseStandingNotes(
     };
     if (text != null) out.add(StandingNote(t.effortId, text));
   }
-  if (block != null && times.isNotEmpty) {
-    out.add(StandingNote('run', switch (block) {
+  if (runBlocked) {
+    out.add(StandingNote('run', switch (runBoardBlock(metadata)) {
       RunBoardBlock.activity =>
         l10n.runDetailParkCourseOffBoardActivity(activityLabel),
       RunBoardBlock.manual => l10n.runDetailParkCourseOffBoardManual,

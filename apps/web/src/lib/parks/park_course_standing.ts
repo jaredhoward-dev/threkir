@@ -2,46 +2,35 @@ import type { MessageKey } from '../i18n/messages.ts';
 import type { RunParkCourseTime } from './park_courses.ts';
 
 // Why a park course time the runner set is not on the board (issue #1455):
-// the effort's own state (decisions § 2626) or the run-level rule every board
-// asks (`private.run_counts_on_boards`: on foot, and an import the source did
-// not mark manual, trainer or flagged, decisions § 2617 and § 2623). Pure, so
-// it tests without the runes modules `tsx --test` cannot compile; the run
-// detail card (`RunParkCourseAttempts.svelte`) renders what it returns.
+// the effort's own state (decisions § 2626), or the run-level rule every
+// board asks. Whether a time counts comes from the server
+// (`run_park_course_times.counts_on_boards`, decisions § 2629), so the rule
+// itself lives only in SQL; this only words the reason. Pure, so it tests
+// without the runes modules `tsx --test` cannot compile; the run detail card
+// (`RunParkCourseAttempts.svelte`) renders what it returns.
 //
 // Mirrors `parkCourseStandingNotes` in
 // `apps/mobile_android/lib/widgets/run_park_course_attempts.dart`.
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
-/**
- * The activity types a board counts: `private.is_on_foot_activity`'s
- * allowlist. A null type reads as `run`, as the SQL's `coalesce` does.
- * `scripts/check_shared_constants.mjs` holds this to the SQL.
- */
-export const ON_FOOT_ACTIVITIES: readonly string[] = ['run', 'walk', 'hike', 'stroller'];
-
-/** Why every course time on the run is off the boards, or null when the run counts. */
-export type RunBoardBlock =
-	| { kind: 'activity' }
-	| { kind: 'manual' }
-	| { kind: 'trainer' }
-	| { kind: 'flagged' }
-	/** A provenance value no reader has classified: it counts nowhere, as the SQL's allowlist does. */
-	| { kind: 'imported' };
+/** Why the run-level rule leaves an `ok` time off the boards. */
+export type RunBoardBlock = 'activity' | 'manual' | 'trainer' | 'flagged' | 'imported';
 
 /**
- * The run-level rule, as the board's SQL reads it: on foot, and
- * `metadata.import_provenance` absent, JSON null or `recorded`.
+ * Words the server's "does not count" for an `ok` time. The run-level rule
+ * has two parts (on foot, and an import the source did not mark, decisions
+ * § 2617 and § 2623): a provenance other than absent or `recorded` names its
+ * own reason, and otherwise the activity type is the one left.
  */
-export function runBoardBlock(activityType: string | null | undefined, metadata: unknown): RunBoardBlock | null {
-	if (!ON_FOOT_ACTIVITIES.includes(activityType ?? 'run')) return { kind: 'activity' };
+export function runBoardBlock(metadata: unknown): RunBoardBlock {
 	const raw =
 		metadata !== null && typeof metadata === 'object'
 			? (metadata as Record<string, unknown>)['import_provenance']
 			: undefined;
-	if (raw === undefined || raw === null || raw === 'recorded') return null;
-	if (raw === 'manual' || raw === 'trainer' || raw === 'flagged') return { kind: raw };
-	return { kind: 'imported' };
+	if (raw === undefined || raw === null || raw === 'recorded') return 'activity';
+	if (raw === 'manual' || raw === 'trainer' || raw === 'flagged') return raw;
+	return 'imported';
 }
 
 const BLOCK_KEY = {
@@ -50,7 +39,7 @@ const BLOCK_KEY = {
 	trainer: 'runDetail.parkCourseOffBoardTrainer',
 	flagged: 'runDetail.parkCourseOffBoardFlagged',
 	imported: 'runDetail.parkCourseOffBoardImported',
-} as const satisfies Record<RunBoardBlock['kind'], MessageKey>;
+} as const satisfies Record<RunBoardBlock, MessageKey>;
 
 export interface StandingNote {
 	/** Stable per note: the effort id, or `run` for the run-level note. */
@@ -61,18 +50,23 @@ export interface StandingNote {
 /**
  * The notes run detail shows its owner: one per course time that is
  * excluded or under review, with the reason the decider wrote, then one for
- * the whole run when the run-level rule keeps all its times off. An `ok` time
- * on a run that counts says nothing. A state this build does not know is left
- * out rather than guessed at.
+ * the whole run when an `ok` time does not count. A counted `ok` time says
+ * nothing. A state this build does not know is left out rather than guessed
+ * at.
  */
 export function parkCourseStandingNotes(
 	times: readonly RunParkCourseTime[],
-	block: RunBoardBlock | null,
+	metadata: unknown,
 	opts: { activityLabel: string; formatTime: (seconds: number) => string },
 	t: Translate,
 ): StandingNote[] {
 	const out: StandingNote[] = [];
+	let runBlocked = false;
 	for (const time of times) {
+		if (time.state === 'ok') {
+			if (!time.counts_on_boards) runBlocked = true;
+			continue;
+		}
 		if (time.state !== 'excluded' && time.state !== 'under_review') continue;
 		const params = {
 			course: time.course_name,
@@ -89,8 +83,8 @@ export function parkCourseStandingNotes(
 					: 'runDetail.parkCourseUnderReviewNoReason';
 		out.push({ id: time.effort_id, text: t(key, params) });
 	}
-	if (block !== null && times.length > 0) {
-		out.push({ id: 'run', text: t(BLOCK_KEY[block.kind], { activity: opts.activityLabel }) });
+	if (runBlocked) {
+		out.push({ id: 'run', text: t(BLOCK_KEY[runBoardBlock(metadata)], { activity: opts.activityLabel }) });
 	}
 	return out;
 }

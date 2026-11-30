@@ -436,6 +436,8 @@ export interface RunParkCourseTime {
 	state: string;
 	/** The one plain sentence the runner is shown for a non-ok time; null for `ok`. */
 	state_reason: string | null;
+	/** Whether the boards count it (`private.effort_counts_on_boards`, decisions § 2629). */
+	counts_on_boards: boolean;
 }
 
 /** The sticker adds the year's place only when it is this high (issue #1343). */

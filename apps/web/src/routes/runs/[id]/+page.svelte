@@ -88,7 +88,7 @@
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
-	import { parkCourseStandingNotes, runBoardBlock } from '#lib/parks/park_course_standing.ts';
+	import { parkCourseStandingNotes } from '#lib/parks/park_course_standing.ts';
 	import type { AchievementTier, ParkCourseAttempt } from '#lib/types.ts';
 	import { lineLat, lineLng, trackLine } from '#lib/runs/track_line.ts';
 	import { computeElevationGain } from '#lib/routes/route_simplify.ts';
@@ -1025,7 +1025,7 @@
 		run && parkCourseAttemptsRunId
 			? parkCourseStandingNotes(
 					parkCourseTimes,
-					runBoardBlock(run.activity_type, run.metadata),
+					run.metadata,
 					{ activityLabel: activityTypeLabel(run.activity_type), formatTime: formatDuration },
 					m,
 				)

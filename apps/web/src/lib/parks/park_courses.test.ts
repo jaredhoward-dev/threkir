@@ -285,6 +285,7 @@ const TIME = {
 	season_rank: null,
 	state: 'ok',
 	state_reason: null,
+	counts_on_boards: true,
 };
 
 test('pickShareCourse: no park course, no sticker', () => {

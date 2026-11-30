@@ -844,6 +844,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 		month_rank: r.month_rank ?? null,
 		state: r.state ?? 'ok',
 		state_reason: r.state_reason ?? null,
+		counts_on_boards: r.counts_on_boards ?? true,
 	}));
 }
 
