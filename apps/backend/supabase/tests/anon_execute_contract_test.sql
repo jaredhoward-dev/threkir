@@ -220,6 +220,7 @@ insert into server_only (fn, keeps_service_role) values
   ('record_map_match_result', true),
   ('record_park_course_attempts', true),
   ('record_park_nps_alerts', true),
+  ('record_run_signal_quality', true),
   ('record_segment_match', true),
   ('refresh_club_member_count', false),
   ('refresh_gym_workout_totals', false),
