@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(30);
+select plan(31);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -344,9 +344,23 @@ select is(
   'three new distinct flags since the restore hold the time again'
 );
 
+-- 29. Each of the three new calls filed its own pending flag.
+select results_eq(
+  $$ select reporter_id from reports
+      where target_kind = 'segment_effort'
+        and target_id = 'f1a3f1a3-0000-0000-0000-0000000000f1'
+        and status = 'pending'
+        and created_at > now() - interval '1 minute'
+      order by reporter_id $$,
+  $$ values ('00000000-0000-0000-0000-0000000f1a04'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a05'::uuid),
+            ('00000000-0000-0000-0000-0000000f1a06'::uuid) $$,
+  'the three flags since the restore are each a pending report'
+);
+
 -- ── A run the caller cannot see ──
 
--- 29. E2 would count on the boards; only its run's visibility keeps it off.
+-- 30. E2 would count on the boards; only its run's visibility keeps it off.
 select ok(
   private.effort_counts_on_boards('f1a2f1a2-0000-0000-0000-00000000a002', 'ok'),
   'fixture: the private run''s time counts on boards for its owner'
@@ -355,7 +369,7 @@ select ok(
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1a01","role":"authenticated"}';
 
--- 30.
+-- 31.
 select throws_ok(
   $$ select flag_segment_effort('f1a3f1a3-0000-0000-0000-0000000000f2', 'Never seen this run.') $$,
   'P0002', 'flag_segment_effort: time not found',
