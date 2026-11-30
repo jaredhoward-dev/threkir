@@ -73,6 +73,7 @@ create or replace function private.segment_effort_flag_threshold()
 returns integer
 language sql
 immutable
+set search_path = ''
 as $$
   -- Distinct runners whose pending flags put a board time under review.
   -- Decisions § 2634.
