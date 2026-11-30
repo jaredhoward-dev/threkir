@@ -8263,6 +8263,8 @@ export const messages = {
 	"parks.guide.surfaceBoardwalk": "{at}: pasarela de madera desde aquí.",
 	"parks.guide.climb": "{at}: subida de {gain} en {length}.",
 	"parks.guide.checkpoint": "{at}: punto de control {n} de {total}.",
+	"parks.guide.turnaround": "{at}: da la vuelta y regresa por el mismo camino.",
+	"parks.guide.turnaroundAt": "{at}: da la vuelta en el cruce con {landmark} y regresa por el mismo camino.",
 	"parks.guide.lap": "{at}: empieza la vuelta {n} de {total} y repite el circuito.",
 	"parks.guide.finish": "{at}: meta.",
 	"parks.guide.laps": "{total, plural, one {# vuelta al circuito.} other {# vueltas al circuito.}}",

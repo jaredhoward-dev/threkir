@@ -6333,6 +6333,8 @@
   "parkGuideSurfaceBoardwalk": "{at} : passerelle en bois à partir d'ici.",
   "parkGuideClimb": "{at} : montée de {gain} sur {length}.",
   "parkGuideCheckpoint": "{at} : point de contrôle {n} sur {total}.",
+  "parkGuideTurnaround": "{at} : faites demi-tour et revenez par le même chemin.",
+  "parkGuideTurnaroundAt": "{at} : faites demi-tour à l'intersection avec {landmark} et revenez par le même chemin.",
   "parkGuideLap": "{at} : début du tour {n} sur {total}, refaites la boucle.",
   "parkGuideFinish": "{at} : arrivée.",
   "parkGuideLaps": "{total, plural, one {{total} tour de la boucle.} other {{total} tours de la boucle.}}",

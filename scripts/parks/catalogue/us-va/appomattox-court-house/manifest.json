@@ -120,6 +120,10 @@
             "at_m": 846
           },
           {
+            "kind": "turnaround",
+            "at_m": 1194
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1250,
             "order": 1,
@@ -324,6 +328,10 @@
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 868
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 1215
           },
           {
             "kind": "checkpoint",

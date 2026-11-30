@@ -247,6 +247,10 @@
             "at_m": 781
           },
           {
+            "kind": "turnaround",
+            "at_m": 915
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1667,
             "order": 1,

@@ -23821,6 +23821,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String parkGuideTurnaround(String at) {
+    return '$at: kehr um und lauf denselben Weg zurück.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: kehr an der Kreuzung mit $landmark um und lauf denselben Weg zurück.';
+  }
+
+  @override
   String parkGuideLap(String at, int n, int total) {
     return '$at: Runde $n von $total beginnen, die Schleife noch einmal laufen.';
   }

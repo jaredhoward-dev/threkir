@@ -22191,6 +22191,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String parkGuideTurnaround(String at) {
+    return '$at：折り返して、来た道を戻ります。';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at：$landmarkとの分岐で折り返して、来た道を戻ります。';
+  }
+
+  @override
   String parkGuideLap(String at, int n, int total) {
     return '$at：$n/$total周目を開始し、ループをもう一度走ります。';
   }

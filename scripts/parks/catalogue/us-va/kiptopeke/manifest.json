@@ -90,6 +90,10 @@
             "at_m": 33
           },
           {
+            "kind": "turnaround",
+            "at_m": 291
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "way": "path",
@@ -225,6 +229,10 @@
             "turn": "right",
             "name": "Baywoods Trail",
             "at_m": 66
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 324
           },
           {
             "kind": "junction",

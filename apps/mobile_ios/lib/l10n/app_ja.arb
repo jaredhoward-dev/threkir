@@ -6333,6 +6333,8 @@
   "parkGuideSurfaceBoardwalk": "{at}：ここから木道。",
   "parkGuideClimb": "{at}：{length}で{gain}の上り。",
   "parkGuideCheckpoint": "{at}：チェックポイント {n}/{total}。",
+  "parkGuideTurnaround": "{at}：折り返して、来た道を戻ります。",
+  "parkGuideTurnaroundAt": "{at}：{landmark}との分岐で折り返して、来た道を戻ります。",
   "parkGuideLap": "{at}：{n}/{total}周目を開始し、ループをもう一度走ります。",
   "parkGuideFinish": "{at}：フィニッシュ。",
   "parkGuideLaps": "{total, plural, other {周回コースを{total}周します。}}",

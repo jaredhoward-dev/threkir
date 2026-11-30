@@ -552,6 +552,10 @@
             "of": 7
           },
           {
+            "kind": "turnaround",
+            "at_m": 8638
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Snakeroot",
@@ -695,6 +699,11 @@
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 20004
+          },
+          {
+            "kind": "turnaround",
+            "landmark": "Lady Slipper",
+            "at_m": 21076
           },
           {
             "kind": "finish",
@@ -938,6 +947,10 @@
             "of": 14
           },
           {
+            "kind": "turnaround",
+            "at_m": 8659
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Snakeroot",
@@ -1141,6 +1154,11 @@
             "at_m": 39382,
             "order": 14,
             "of": 14
+          },
+          {
+            "kind": "turnaround",
+            "landmark": "Lady Slipper",
+            "at_m": 42152
           },
           {
             "kind": "finish",

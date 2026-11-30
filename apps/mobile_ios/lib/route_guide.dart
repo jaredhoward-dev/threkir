@@ -8,7 +8,7 @@
 /// (docs/architecture/parity_pairs.md). Both read the case table in
 /// `fixtures/route_guide_cases.json`, so which template a step takes, and with
 /// which values, changes there or nowhere. The vocabularies mirror the CHECK
-/// `private.park_course_route_guide_ok` (migration 20280105001344) and the
+/// `private.park_course_route_guide_ok` (migration 20280113120000) and the
 /// generator `scripts/parks/lib/route_guide.mjs`.
 library;
 
@@ -209,6 +209,19 @@ RouteGuideStep? _readStep(Object? raw) {
       return order != null && of != null && order >= 1 && order <= of
           ? RouteGuideStep(kind: 'checkpoint', atM: atM, order: order, of: of)
           : null;
+    case 'turnaround':
+      // Only its own fields, as the CHECK holds it: a name here would be a
+      // different step's, so the guide is not one we can read.
+      if (s.keys.any((k) => k != 'kind' && k != 'at_m' && k != 'landmark')) {
+        return null;
+      }
+      if (!s.containsKey('landmark')) {
+        return RouteGuideStep(kind: 'turnaround', atM: atM);
+      }
+      final landmark = _label(s['landmark']);
+      return landmark == null
+          ? null
+          : RouteGuideStep(kind: 'turnaround', atM: atM, landmark: landmark);
     case 'finish':
       return RouteGuideStep(kind: 'finish', atM: atM);
     default:
@@ -285,6 +298,8 @@ const List<String> kGuideLineKeys = [
   'surfaceBoardwalk',
   'climb',
   'checkpoint',
+  'turnaround',
+  'turnaroundAt',
   'lap',
   'finish',
   'laps',
@@ -350,6 +365,12 @@ GuideLine _crossingLine(RouteGuideStep s) {
   return GuideLine(key, at: s.atM, name: s.name);
 }
 
+/// The line for a turnaround: where, and at which trail when one meets the
+/// course there.
+GuideLine _turnaroundLine(RouteGuideStep s) => s.landmark != null
+    ? GuideLine('turnaroundAt', at: s.atM, landmark: s.landmark)
+    : GuideLine('turnaround', at: s.atM);
+
 /// The line for a stretch of road between two pieces of trail.
 GuideLine _roadLine(RouteGuideStep s) => s.name != null
     ? GuideLine('roadNamed', at: s.atM, name: s.name, length: s.lengthM)
@@ -380,6 +401,8 @@ List<GuideLine> routeGuideLines(RouteGuide guide) {
             : GuideLine('${s.turn}${_waySuffix[s.way]}', at: s.atM));
       case 'road':
         rest.add(_roadLine(s));
+      case 'turnaround':
+        rest.add(_turnaroundLine(s));
       case 'crossing':
         rest.add(_crossingLine(s));
       case 'surface':
@@ -428,7 +451,7 @@ const int kGuideSectionM = 5000;
 /// - `summary`: the start, the direction, how many laps, how many times the
 ///   course crosses a road (only when it does; each lap counted), the turns where the
 ///   trail changes (a left or right onto a different trail or kind of way)
-///   on the first lap, where each later lap starts (so nobody stops at the
+///   on the first lap, its turnarounds (decisions § 2656), where each later lap starts (so nobody stops at the
 ///   box after the first), and the finish.
 /// - `sections`: every step but the start and direction, grouped by lap (the
 ///   laps after the first read "Repeat the loop" rather than the same steps
@@ -477,6 +500,12 @@ const int kGuideSectionM = 5000;
         body.add((at: s.atM, line: line));
       case 'road':
         body.add((at: s.atM, line: _roadLine(s)));
+      case 'turnaround':
+        // A runner who misses a turnaround runs on, so the short view keeps
+        // lap 1's with the turns (decisions § 2656).
+        final line = _turnaroundLine(s);
+        if (lapAt == null || s.atM < lapAt) turns.add(line);
+        body.add((at: s.atM, line: line));
       case 'crossing':
         body.add((at: s.atM, line: _crossingLine(s)));
       case 'surface':
@@ -631,6 +660,9 @@ const Map<String, String> guideEn = {
   'surfaceBoardwalk': '{at}: boardwalk from here.',
   'climb': '{at}: a climb of {gain} over {length}.',
   'checkpoint': '{at}: checkpoint {n} of {total}.',
+  'turnaround': '{at}: turn around and come back the way you came.',
+  'turnaroundAt':
+      '{at}: turn around at the {landmark} junction and come back the way you came.',
   'lap': '{at}: start lap {n} of {total} and repeat the loop.',
   'finish': '{at}: finish.',
   'laps': '{total, plural, one {{total} lap of the loop.} other {{total} laps of the loop.}}',
@@ -714,6 +746,8 @@ String guideLineMessage(
     'surfaceBoardwalk' => l10n.parkGuideSurfaceBoardwalk(s('at')),
     'climb' => l10n.parkGuideClimb(s('at'), s('gain'), s('length')),
     'checkpoint' => l10n.parkGuideCheckpoint(s('at'), i('n'), i('total')),
+    'turnaround' => l10n.parkGuideTurnaround(s('at')),
+    'turnaroundAt' => l10n.parkGuideTurnaroundAt(s('at'), s('landmark')),
     'lap' => l10n.parkGuideLap(s('at'), i('n'), i('total')),
     'finish' => l10n.parkGuideFinish(s('at')),
     'laps' => l10n.parkGuideLaps(i('total')),
