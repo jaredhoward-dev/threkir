@@ -414,6 +414,15 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
   refuses the effort in the matcher and writes no row. Admin exclude /
   restore, flagging and appeal are later #1455 lines. pgTAP:
   `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
+- **Admin exclude / restore** (decisions § 2630). An admin opens a time on
+  `/admin/reports` (the effort-id lookup, or `?effort=<id>`), sees its state,
+  reason and decision history, and excludes it, holds it for review or
+  restores it with a required reason (`admin_set_segment_effort_state`).
+  Awards follow the `ok` state: a time leaving the boards takes back only the
+  park badge tiers, `park_courses` challenge completions and month notice it
+  alone earned, and a restored time earns them again. The runner gets an
+  `effort_off_board` / `effort_back_on_board` notice linking to the run.
+  pgTAP: `admin_effort_state_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
