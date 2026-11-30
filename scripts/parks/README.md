@@ -136,6 +136,11 @@ Per course in `park.json`:
 - `getting_there` is free text in English (the guide's `lang`), at most 500
   characters: where to park and how to reach the start line. Write only what
   the park's own map or the spec's `start_note` supports.
+- A course's `start_note` in `park.json` is the reviewer's summary of the
+  course, read by no build, payload or client: nothing in it reaches a
+  runner. Anything a runner must know before setting out goes in
+  `getting_there` or comes from the data as a step (a ford, a road crossing),
+  never only in `start_note` (decisions § 2664).
 - `ground_checked_at` stays `null` until a person has walked the guide at the
   park. While it is null, every surface says the guide is drafted from map
   data and not yet checked on the ground.
@@ -220,6 +225,16 @@ Checking a guide (an owner step, done at the park):
    Where OSM draws a bridge the land manager's map shows as a wet crossing,
    list the way in `trail_review.fords`: the guide follows that list over
    OSM's `bridge` tag, as the review does, and calls the crossing a ford.
+   Where a listed ford way carries no `bridge` or `ford` tag (a long trail
+   that crosses a stream through a shared node, or simply over it), the guide
+   places a ford step wherever the walked line crosses one of the snapshot's
+   `waterways`: the streams and rivers within 25 m of the listed ways
+   (`lib/waterways.mjs`), which `fetch_snapshot.mjs` fetches whenever
+   `trail_review.fords` lists a way, and `--waterways-only` adds to an
+   existing snapshot without moving a course. A stream under a way the list
+   does not name gives no step (OSM may simply not draw its culvert or
+   bridge), and a listed way no waterway crosses gives none. Shenandoah's
+   Elkwallow half is the first (decisions § 2664).
 4. When every step matches, set `ground_checked_at` to the date you walked it
    (`YYYY-MM-DD`), rebuild, and commit `park.json` with `manifest.json`. The
    next backend release writes it as `park_courses.route_guide_checked_at`.
