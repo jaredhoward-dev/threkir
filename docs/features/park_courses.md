@@ -389,21 +389,31 @@ pgTAP test yet. A run scored before this shipped has no attempts until it is sco
   enforces. pgTAP:
   `park_course_boards_provenance_test.sql`.
 - **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
-  `20280108154723` + `20280108154724`). A catalogue effort carries
-  `state` (`ok`, `excluded` or `under_review`, default `ok`), `state_reason`
-  (the sentence the runner is shown, required unless `ok`),
-  `state_decided_by` (an admin's id, null when the system decided) and
-  `state_decided_at`. Every board reader now calls
-  `private.effort_counts_on_boards(run_id, state)`, which is the run-level rule
-  above and `state = 'ok'`; the shared-constants guard requires that call, and
-  `head_to_head` compares only `ok` efforts. The base table shows a non-ok
-  effort to its owner alone, and `run_park_course_times` returns `state` and
+  `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
+  carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and
+  `state_reason` (the sentence the runner is shown, required unless `ok`).
+  Who decided and when is kept off that table, in
+  `private.segment_effort_state_log`, written by a trigger on every state
+  change and readable by no client role, so the runner never sees the
+  decider. Every board reader calls
+  `private.effort_counts_on_boards(run_id, state)`, which is the run-level
+  rule above and `state = 'ok'`; the shared-constants guard requires that call,
+  `head_to_head` compares only `ok` efforts, the recap's park lines (web
+  `fetchRecapParkCourses` and its Dart twin) read only `ok` efforts, and
+  course closure (`private.close_park_courses_failing_runs`) counts only `ok`
+  efforts as runs that made it round. The base table shows a non-ok effort to
+  its owner alone, and `run_park_course_times` returns `state` and
   `state_reason` so run detail can say why a time has no place. Owners cannot
-  write a non-ok state or delete a non-ok effort (so it cannot be re-inserted
-  as `ok`); only the service role changes a state, and a re-score keeps it.
-  A mocked fix still refuses the effort in the matcher and writes no row.
-  Admin exclude / restore, flagging and appeal are later #1455 lines. pgTAP:
-  `park_course_effort_state_test.sql`.
+  write a non-ok state or delete a non-ok effort; only the service role
+  changes a state. A re-score (`record_segment_match`) never deletes a non-ok
+  effort, even when the pass no longer matches that course, and a re-match
+  updates its time but keeps its state. A restore to `ok` re-runs the park
+  badge and challenge awarders for the runner; an exclusion does not take back
+  a badge, a challenge completion or a month notice already sent (awards only
+  add), though the live boards drop the time at once. A mocked fix still
+  refuses the effort in the matcher and writes no row. Admin exclude /
+  restore, flagging and appeal are later #1455 lines. pgTAP:
+  `park_course_effort_state_test.sql`, `park_course_effort_state_rescore_test.sql`.
 - A season is the calendar year in the **park's** timezone, computed from the
   effort's `started_at`. Nothing is stored per season. A catalogue segment no
   park owns falls back to UTC.
