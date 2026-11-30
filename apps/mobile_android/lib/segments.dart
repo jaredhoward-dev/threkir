@@ -640,6 +640,7 @@ int _attemptRank(ParkCourseAttemptOutcome o) => switch (o) {
       ParkCourseAttemptOutcome.gpsGap => 2,
       ParkCourseAttemptOutcome.skippedCheckpoint => 3,
       ParkCourseAttemptOutcome.wrongDirection => 4,
+      ParkCourseAttemptOutcome.mockedLocation => 5,
     };
 
 /// Why a run that set out on a gated course got no time on it (issue #1446).

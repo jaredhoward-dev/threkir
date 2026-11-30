@@ -370,6 +370,7 @@ const PARK_COURSE_ATTEMPT_OUTCOMES: readonly ParkCourseAttemptOutcome[] = [
 	'off_course',
 	'gps_gap',
 	'wrong_direction',
+	'mocked_location',
 ];
 
 /** One `get_run_park_course_attempts` row as PostgREST hands it over. */
@@ -431,6 +432,10 @@ export interface RunParkCourseTime {
 	month: number;
 	/** Its place on that month's fastest board, when it is the runner's best that month and in the top 100. */
 	month_rank: number | null;
+	/** `ok`, `excluded` or `under_review` (decisions § 2626); only the runner sees a non-ok one. */
+	state: string;
+	/** The one plain sentence the runner is shown for a non-ok time; null for `ok`. */
+	state_reason: string | null;
 }
 
 /** The sticker adds the year's place only when it is this high (issue #1343). */

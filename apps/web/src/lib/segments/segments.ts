@@ -683,6 +683,7 @@ const ATTEMPT_OUTCOME_RANK: Record<ParkCourseAttemptOutcome, number> = {
 	gps_gap: 2,
 	skipped_checkpoint: 3,
 	wrong_direction: 4,
+	mocked_location: 5,
 };
 
 /** Why a run that set out on a gated course got no time on it (issue #1446). */

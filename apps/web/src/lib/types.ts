@@ -660,7 +660,18 @@ export type OrganiserDisputeTargetKind =
 // Why a run that set out on a park course got no time on it
 // (`park_course_attempts.outcome`, issue #1446). The matcher computes it
 // (`diagnoseGlobalSegmentAttempts` in segments/segments.ts).
-export type ParkCourseAttemptOutcome = 'stopped_short' | 'skipped_checkpoint' | 'off_course' | 'gps_gap' | 'wrong_direction';
+/**
+ * Why a park course got no time. `mocked_location` is the one the diagnosis
+ * never reports: `segment-match` writes it for a completed effort the physics
+ * check refused for a mocked fix (decisions § 2624, § 2629).
+ */
+export type ParkCourseAttemptOutcome =
+	| 'stopped_short'
+	| 'skipped_checkpoint'
+	| 'off_course'
+	| 'gps_gap'
+	| 'wrong_direction'
+	| 'mocked_location';
 /** One row of `get_run_park_course_attempts`, as `fetchParkCourseAttempts` returns it. */
 export interface ParkCourseAttempt {
 	parkCourseId: string;
