@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/race_finish.dart';
+import '../lib/review_prompt.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
@@ -340,6 +342,66 @@ class _UndoableRaceSocial extends _RaceResultSocial {
 }
 
 /// Captures the race cues the run screen speaks.
+/// Signed in, and every run push lands: the finish is clean and synced.
+class _SyncingApi extends ApiClient {
+  @override
+  String? get userId => 'u-review';
+
+  @override
+  Future<void> saveRun(cm.Run run,
+      {bool? isPublic, bool followersOnly = false}) async {}
+}
+
+/// Holds two shorter runs before the recorded one, so the recorded run is
+/// the third and the longest yet: a moment the store rating may be asked at.
+class _SeasonedRunStore extends _CapturingRunStore {
+  static final _earlier = [
+    for (var i = 0; i < 2; i++)
+      cm.Run(
+        id: 'earlier-$i',
+        startedAt: DateTime(2026, 11, 1 + i),
+        duration: const Duration(minutes: 1),
+        distanceMetres: 10,
+        source: cm.RunSource.app,
+      ),
+  ];
+
+  @override
+  List<cm.Run> get runs => [..._earlier, ...captured.cast<cm.Run>()];
+
+  @override
+  Future<void> markSynced(String runId) async {}
+}
+
+/// Records what the run screen hands the prompter, and asks a store that is
+/// only a counter.
+class _SpyReviewPrompter extends ReviewPrompter {
+  int calls = 0;
+  int requests = 0;
+  ReviewMoment? moment;
+  bool? hadError;
+
+  _SpyReviewPrompter() : super(appVersion: () async => '1.0.0');
+
+  @override
+  Future<bool> maybeAsk({
+    required ReviewMoment? moment,
+    required bool Function() isRecording,
+    required bool hadError,
+    required int completedRuns,
+  }) async {
+    calls++;
+    this.moment = moment;
+    this.hadError = hadError;
+    final asked = !isRecording() &&
+        !hadError &&
+        moment != null &&
+        completedRuns >= ReviewPromptPolicy.minCompletedRuns;
+    if (asked) requests++;
+    return asked;
+  }
+}
+
 class _SpokenCues extends AudioCues {
   final List<String> spoken = [];
 
@@ -3271,6 +3333,118 @@ void main() {
           lineFinish.add(const Duration(milliseconds: 2500)).toUtc()
               .toIso8601String(),
           reason: 'the undone finish rides the run on the server clock');
+      await unmount(tester);
+    });
+  });
+
+  group('RunScreen — the store rating ask on the summary (decisions § 2685)',
+      () {
+    Future<_SeasonedRunStore> finishRun(WidgetTester tester,
+        {required ApiClient? api, required _SpyReviewPrompter prompter}) async {
+      final runStore = _SeasonedRunStore();
+      await runStore.init(overrideDirectory: runsDir);
+      final s = await makeStores();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunStopDock(
+            docked: true,
+            child: RunScreen(
+              apiClient: api,
+              runStore: runStore,
+              routeStore: s.routeStore,
+              preferences: s.prefs,
+              audioCues: s.audioCues,
+              social: s.social,
+              raceController: s.raceController,
+              training: s.training,
+              heartRate: s.heartRate,
+              treadmill: s.treadmill,
+              reviewPrompter: prompter,
+              liveCourseNearbyLookup: (_, _) async => const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      runStartRequests.request(RunStartRequest.start);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+      tester.takeException();
+      for (var i = 0; i < 6; i++) {
+        geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      await tester.runAsync(() async => runStopRequests.request());
+      await pumpUntil(tester, () => runSummaryShowing.value,
+          describe: 'the finished summary');
+      return runStore;
+    }
+
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+    }
+
+    recordingWidgetTest('Done on a clean, synced longest run asks, once the '
+        'screen is idle', (tester) async {
+      final prompter = _SpyReviewPrompter();
+      await finishRun(tester, api: _SyncingApi(), prompter: prompter);
+      await pumpUntil(tester, () => find.text('Done').evaluate().isNotEmpty,
+          describe: 'the summary Done');
+      await tester.runAsync(() async {
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pump();
+      expect(prompter.calls, 0, reason: 'nothing is asked over the summary');
+
+      await tester.ensureVisible(find.text('Done'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(prompter.calls, 1);
+      expect(prompter.hadError, isFalse);
+      expect(prompter.moment, ReviewMoment.milestone);
+      expect(prompter.requests, 1);
+      expect(runIdleShowing.value, isTrue);
+      await unmount(tester);
+    });
+
+    recordingWidgetTest('Done on a run that did not sync never asks',
+        (tester) async {
+      final prompter = _SpyReviewPrompter();
+      await finishRun(tester, api: null, prompter: prompter);
+      await tester.ensureVisible(find.text('Done'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(prompter.calls, 1);
+      expect(prompter.hadError, isTrue);
+      expect(prompter.moment, isNull);
+      expect(prompter.requests, 0);
+      await unmount(tester);
+    });
+
+    recordingWidgetTest('a Log-run action over the summary never asks',
+        (tester) async {
+      final prompter = _SpyReviewPrompter();
+      await finishRun(tester, api: _SyncingApi(), prompter: prompter);
+      runSummaryDismissRequests.request();
+      await tester.pump();
+      expect(runSummaryShowing.value, isFalse);
+      expect(prompter.calls, 0);
+      expect(prompter.requests, 0);
       await unmount(tester);
     });
   });

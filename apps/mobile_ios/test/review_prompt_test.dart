@@ -166,7 +166,7 @@ void main() {
       ReviewMoment? moment = ReviewMoment.courseFinished,
     }) => p.maybeAsk(
       moment: moment,
-      recording: recording,
+      isRecording: () => recording,
       hadError: hadError,
       completedRuns: 8,
     );
@@ -213,6 +213,40 @@ void main() {
       expect(await maybeAsk(prompter(), recording: true), isFalse);
       expect(await maybeAsk(prompter(), hadError: true), isFalse);
       expect(requests, 0);
+    });
+
+    test('a recording that starts during the platform reads is not asked '
+        'over', () async {
+      SharedPreferences.setMockInitialValues({
+        kReviewFirstSeenKey: now
+            .subtract(const Duration(days: 30))
+            .millisecondsSinceEpoch,
+      });
+      var recording = false;
+      final p = ReviewPrompter(
+        isAvailable: () async {
+          // Done, then Start: the countdown begins while the store is read.
+          recording = true;
+          return true;
+        },
+        request: () async => requests++,
+        appVersion: () async => '1.4.0',
+        now: () => clock,
+      );
+      final asked = await p.maybeAsk(
+        moment: ReviewMoment.courseFinished,
+        isRecording: () => recording,
+        hadError: false,
+        completedRuns: 8,
+      );
+      expect(asked, isFalse);
+      expect(requests, 0);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getInt(kReviewLastAskedKey),
+        isNull,
+        reason: 'an ask that never reached the store spends no turn',
+      );
     });
 
     test('no store on the device spends nothing', () async {

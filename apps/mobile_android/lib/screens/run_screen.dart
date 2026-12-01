@@ -295,6 +295,11 @@ class RunScreen extends StatefulWidget {
   @visibleForTesting
   final RunRecorder Function()? recorderFactory;
 
+  /// Asks for a store rating from the summary's Done. Defaults to
+  /// [appReviewPrompter]; tests hand in one with no store behind it.
+  @visibleForTesting
+  final ReviewPrompter? reviewPrompter;
+
   const RunScreen({
     super.key,
     this.apiClient,
@@ -319,6 +324,7 @@ class RunScreen extends StatefulWidget {
     this.liveCourseLookup,
     this.liveCourseNearbyLookup,
     this.recorderFactory,
+    this.reviewPrompter,
   });
 
   @override
@@ -1766,9 +1772,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       );
     }
     _discard();
-    unawaited(reviewPrompter.maybeAsk(
+    final prompter = widget.reviewPrompter ?? appReviewPrompter;
+    unawaited(prompter.maybeAsk(
       moment: moment,
-      recording: _state != _ScreenState.idle,
+      // A disposed screen reads as recording: nothing is asked over a page
+      // the runner has left.
+      isRecording: () => !mounted || _state != _ScreenState.idle,
       hadError: !clean,
       completedRuns: completedRuns,
     ));
