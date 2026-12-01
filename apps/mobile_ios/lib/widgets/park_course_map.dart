@@ -1592,6 +1592,17 @@ class _RenderEdgeClamp extends RenderShiftedBox {
   }
 }
 
+/// The edge both marker chips draw: the theme's line token at full
+/// strength. On a tile as light as the light chip's white fill, or as dark as
+/// the dark chip's, the edge is the only thing separating chip from map, so it
+/// is a boundary and owes 3:1 against every tile (decisions § 2663): the line
+/// token reads 3.607:1 / 5.822:1 over white / black tiles in light and
+/// 4.935:1 / 4.255:1 in dark, where the `onSurface@0.10` it replaced read
+/// 1.224:1 on a white tile in light and 1.617:1 on a black one in dark.
+/// Measured in park_course_map_test.dart.
+@visibleForTesting
+Color parkChipEdge(ColorScheme scheme) => scheme.outlineVariant;
+
 /// The chip both marker kinds share: a 48 dp pill on the surface with a
 /// hairline edge and a soft two-layer shadow, which shrinks to 0.97 while
 /// pressed and wears a focus ring (2 dp surface gap, 2 dp primary) when a
@@ -1696,7 +1707,7 @@ class _ParkGroupChip extends StatelessWidget {
     final base = theme.textTheme.labelLarge;
     return _MarkerChip(
       fill: scheme.surface,
-      edge: scheme.onSurface.withValues(alpha: 0.10),
+      edge: parkChipEdge(scheme),
       padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
       label: l10n.parksMapGroupLabel(count),
       onTap: onTap,
@@ -1770,7 +1781,7 @@ class _ParkPinChip extends StatelessWidget {
     final courses = l10n.parksCourseCount(pin.courseCount);
     return _MarkerChip(
       fill: scheme.surface,
-      edge: scheme.onSurface.withValues(alpha: 0.10),
+      edge: parkChipEdge(scheme),
       padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
       label: l10n.parksMapMarkerLabel(pin.name, courses),
       onTap: onTap,
