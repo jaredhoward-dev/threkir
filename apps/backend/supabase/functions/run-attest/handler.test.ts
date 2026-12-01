@@ -5,7 +5,9 @@
 /// Run with `cd apps/backend && deno test supabase/functions/run-attest/`.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeRunAttestHandler, type RunAttestDeps, type RunAttestSource } from './handler.ts';
+import { fixture } from './testdata/app_attest_fixture.ts';
+import { type AppAttestDeps, makeRunAttestHandler, type RunAttestDeps, type RunAttestSource } from './handler.ts';
+import { pemToDer } from './app_attest.ts';
 import { attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
 
 const RUN = '5b000000-0000-4000-8000-000000000001';
@@ -52,6 +54,7 @@ function harness(over: Partial<RunAttestDeps> & { payload?: unknown; src?: RunAt
       recorded.push({ trackVersion, summary });
       return 'recorded';
     },
+    appAttest: null,
     now: () => NOW,
     ...over,
   };
@@ -175,4 +178,141 @@ Deno.test('unreadable stored bytes: 422, nothing decoded', async () => {
   const h = harness({ trackBytes: async () => null });
   assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 422);
   assertEquals(h.decoded, []);
+});
+
+// ─── iOS App Attest (decisions § 2671) ────────────────────────────────────
+// The fixture's request hash is boundHash() for TRACK, under a generated test
+// CA (testdata/gen_app_attest_fixture.py).
+
+const fx = fixture;
+
+function keyStore(taken = false, allowDevelopment = false) {
+  const keys = new Map<
+    string,
+    { userId: string; publicKey: string; counter: number; environment: 'production' | 'development' }
+  >();
+  const deps: AppAttestDeps = {
+    config: { appId: fx.appId, allowDevelopment, rootDer: pemToDer(fx.rootPem) },
+    key: async (keyId, userId) => {
+      const k = keys.get(keyId);
+      return k && k.userId === userId
+        ? { publicKey: k.publicKey, counter: k.counter, environment: k.environment }
+        : null;
+    },
+    registerKey: async (keyId, userId, publicKey, environment) => {
+      if (taken) return 'taken';
+      if (!keys.has(keyId)) keys.set(keyId, { userId, publicKey, counter: 0, environment });
+      return 'registered';
+    },
+    advanceCounter: async (keyId, userId, counter) => {
+      const k = keys.get(keyId);
+      if (!k || k.userId !== userId || k.counter >= counter) return false;
+      k.counter = counter;
+      return true;
+    },
+  };
+  return { deps, keys };
+}
+
+const attestBody = (kind: 'attestation' | 'assertion', token: string) => ({
+  run_id: RUN,
+  platform: 'app_attest',
+  token,
+  key_id: fx.production.keyId,
+  kind,
+});
+
+Deno.test('the fixture is bound to this run and track', async () => {
+  assertEquals(fx.requestHash, await boundHash());
+});
+
+Deno.test('app_attest: attestation registers the key, then assertions pass once each', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps });
+  const handler = makeRunAttestHandler(h.deps);
+  assertEquals((await handler(post(attestBody('attestation', fx.production.attestation)))).status, 200);
+  assertEquals(h.recorded[0].summary, {
+    passed: true,
+    reasons: [],
+    appVerdict: 'production',
+    deviceVerdicts: ['attestation'],
+    licensingVerdict: null,
+    tokenIssuedAt: null,
+  });
+  assertEquals(store.keys.get(fx.production.keyId)?.userId, OWNER);
+  assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
+  assert(h.recorded[1].summary.passed);
+  assertEquals(h.recorded[1].summary.deviceVerdicts, ['assertion']);
+  assertEquals(h.recorded[1].summary.appVerdict, 'production');
+  // The same assertion again is a replay: recorded, failed on the counter.
+  assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
+  assertEquals(h.recorded[2].summary.reasons, ['counter']);
+  assertEquals(h.decoded, []);
+});
+
+Deno.test('app_attest: bytes other than the attested ones fail the nonce', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps, trackBytes: async () => new TextEncoder().encode('[]') });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(attestBody('attestation', fx.production.attestation)))).status, 200);
+  assertEquals(h.recorded[0].summary.reasons, ['nonce_mismatch']);
+  assertEquals(store.keys.size, 0);
+});
+
+Deno.test('app_attest: a key another account registered is not taken over', async () => {
+  const h = harness({ appAttest: keyStore(true).deps });
+  await makeRunAttestHandler(h.deps)(post(attestBody('attestation', fx.production.attestation)));
+  assertEquals(h.recorded[0].summary.reasons, ['key_taken']);
+});
+
+Deno.test('app_attest: an assertion by an unregistered key is 409 unknown_key, nothing recorded', async () => {
+  const h = harness({ appAttest: keyStore().deps });
+  const res = await makeRunAttestHandler(h.deps)(post(attestBody('assertion', fx.assertions.counter1)));
+  assertEquals(res.status, 409);
+  assertEquals(await res.json(), { error: 'unknown_key' });
+  assertEquals(h.recorded, []);
+});
+
+Deno.test('app_attest: no App ID configured is 503 before the track is read', async () => {
+  let read = false;
+  const h = harness({
+    trackBytes: async () => {
+      read = true;
+      return TRACK;
+    },
+  });
+  const res = await makeRunAttestHandler(h.deps)(post(attestBody('attestation', fx.production.attestation)));
+  assertEquals(res.status, 503);
+  assertEquals(await res.json(), { error: 'not_configured' });
+  assertEquals(read, false);
+});
+
+Deno.test('app_attest: a key-store failure is 503 and records nothing', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: { ...store.deps, key: () => Promise.reject(new Error('db')) } });
+  const res = await makeRunAttestHandler(h.deps)(post(attestBody('assertion', fx.assertions.counter1)));
+  assertEquals(res.status, 503);
+  assertEquals(h.recorded, []);
+});
+
+Deno.test('app_attest: a development key asserts only while development keys are allowed', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps });
+  const handler = makeRunAttestHandler(h.deps);
+  await handler(post(attestBody('attestation', fx.production.attestation)));
+  // As if registered under APP_ATTEST_ALLOW_DEVELOPMENT=true, since turned off.
+  store.keys.get(fx.production.keyId)!.environment = 'development';
+  await handler(post(attestBody('assertion', fx.assertions.counter1)));
+  assertEquals(h.recorded[1].summary.passed, false);
+  assertEquals(h.recorded[1].summary.reasons, ['environment']);
+  assertEquals(h.recorded[1].summary.appVerdict, 'development');
+  assertEquals(store.keys.get(fx.production.keyId)!.counter, 0);
+
+  const allowed = keyStore(false, true);
+  const h2 = harness({ appAttest: allowed.deps });
+  const handler2 = makeRunAttestHandler(h2.deps);
+  await handler2(post(attestBody('attestation', fx.production.attestation)));
+  allowed.keys.get(fx.production.keyId)!.environment = 'development';
+  await handler2(post(attestBody('assertion', fx.assertions.counter1)));
+  assert(h2.recorded[1].summary.passed);
+  assertEquals(h2.recorded[1].summary.appVerdict, 'development');
 });

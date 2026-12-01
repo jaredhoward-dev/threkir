@@ -416,8 +416,7 @@ void main() {
       await pumpUntilFound(tester, StoreSelectors.liveStats,
           describe: 'the countdown to start the recording');
       await settle(tester, kLiveRunDuration);
-      live = liveRunNumbers(
-          tester, location.sent * kLiveRunMetresPerSecond);
+      live = liveRunNumbers(tester, location.metres);
       shots.captures.add(await captureScreen(tester,
           name: 'live-run',
           boundary: boundary,
@@ -427,7 +426,7 @@ void main() {
           }));
       await close();
     } finally {
-      await location.dispose();
+      location.dispose();
       GeolocatorPlatform.instance = platform;
       await app.runStore.clearInProgress();
       orphanedRecording.value = null;

@@ -1,0 +1,273 @@
+{
+  "park": {
+    "slug": "lake-anna",
+    "name": "Lake Anna State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/lake-anna",
+    "osm_boundary": "relation/16320724"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-01",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "lake-anna-half",
+      "name": "Lake Anna State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6770.1,
+      "lead_in_m": 781.3,
+      "start_line_from_lead_in_start_m": 387.6,
+      "start_finish": {
+        "lat": 38.119673,
+        "lng": -77.820397
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/696004652,way/696004653,way/696194708,way/696194710,way/696224359,way/696227494,way/1206169357,way/1206169361,way/1206739281,way/1206739282,way/1206739283,way/1206739284",
+      "source_checked_at": "2026-12-01",
+      "geojson": "lake-anna-half.geojson",
+      "elevation_m": 260,
+      "checkpoints": [
+        {
+          "lat": 38.104348,
+          "lng": -77.822863
+        },
+        {
+          "lat": 38.103534,
+          "lng": -77.820701
+        },
+        {
+          "lat": 38.1109,
+          "lng": -77.818475
+        },
+        {
+          "lat": 38.107774,
+          "lng": -77.823382
+        },
+        {
+          "lat": 38.100372,
+          "lng": -77.819141
+        },
+        {
+          "lat": 38.108439,
+          "lng": -77.815793
+        },
+        {
+          "lat": 38.110847,
+          "lng": -77.820631
+        },
+        {
+          "lat": 38.097828,
+          "lng": -77.816327
+        },
+        {
+          "lat": 38.106697,
+          "lng": -77.811395
+        }
+      ],
+      "waypoint_count": 835,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The nearest mapped car park is about 190 m west of the start line. The start line is on the Sawtooth Trail, about 210 m west of where the trail crosses Cabin Road. From the trailhead car park at the south end of Cabin Road, where the Turkey Run and Mill Pond Trails begin, take the short trail west to the Sawtooth Trail and follow it north across Cabin Road to the start line, about 550 m.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sawtooth Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cabin Road",
+            "at_m": 211
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1589
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Glenora Trail",
+            "at_m": 1731
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Woods Trail",
+            "at_m": 2999
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4228
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 460,
+            "at_m": 4228
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Turkey Run Trail",
+            "at_m": 4723
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Cedar Run Trail",
+            "at_m": 4775
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Turkey Run Trail",
+            "at_m": 6047
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6992
+          },
+          {
+            "kind": "road",
+            "length_m": 13,
+            "at_m": 6992
+          },
+          {
+            "kind": "lap",
+            "at_m": 7164,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sawtooth Trail",
+            "at_m": 7164
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13934,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sawtooth Trail",
+            "at_m": 13934
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sawtooth Trail",
+            "at_m": 20704
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cabin Road",
+            "at_m": 20886
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
