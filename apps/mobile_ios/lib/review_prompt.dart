@@ -144,14 +144,17 @@ class ReviewPrompter {
 
   /// Asks for a rating if [moment] earns one and the throttle allows it.
   /// Returns whether the store was asked (the OS may still show nothing).
+  ///
+  /// [isRecording] is read twice: before any I/O, and again right before the
+  /// store is asked, because the platform reads between them take real time
+  /// and a runner who taps Done and then Start is counting down by then.
   Future<bool> maybeAsk({
     required ReviewMoment? moment,
-    required bool recording,
+    required bool Function() isRecording,
     required bool hadError,
     required int completedRuns,
   }) async {
-    // Checked before any I/O, so a recording never even reads the throttle.
-    if (recording || hadError || moment == null) return false;
+    if (isRecording() || hadError || moment == null) return false;
     try {
       final prefs = await _prefs();
       final now = _now();
@@ -171,7 +174,7 @@ class ReviewPrompter {
       final version = await _appVersion();
       if (!policy.shouldAsk(
         moment: moment,
-        recording: recording,
+        recording: isRecording(),
         hadError: hadError,
         completedRuns: completedRuns,
         state: state,
@@ -181,6 +184,7 @@ class ReviewPrompter {
         return false;
       }
       if (!await _isAvailable()) return false;
+      if (isRecording()) return false;
       // Stamped before the call: a sheet the OS declines to show still spends
       // this version's turn, so a quiet OS is not asked after every run.
       await prefs.setInt(kReviewLastAskedKey, now.millisecondsSinceEpoch);
@@ -195,7 +199,7 @@ class ReviewPrompter {
 }
 
 /// The app-wide prompter the run screen asks through.
-final ReviewPrompter reviewPrompter = ReviewPrompter();
+final ReviewPrompter appReviewPrompter = ReviewPrompter();
 
 /// Opens Threkir's store listing (on iOS, its write-a-review page) from the
 /// Settings row. The runner asked, so this is not throttled; a failure throws
