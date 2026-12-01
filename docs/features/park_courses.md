@@ -422,21 +422,43 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
 Issue #1455, decisions § 2635. Each note offers the fix that applies to it
 (`StandingAction` from `parkCourseStandingNotes` on both platforms):
 
-- **Ask for a review** on an `excluded` or `under_review` time. A required note
-  of 1 to 500 characters goes to `appeal_segment_effort(effort, notes)`
-  (migrations `20280110120000` + `20280110120001`), which files a pending
-  `segment_effort` report with the `appeal` reason. Only the effort's owner,
-  signed in, may file one, and only while the time is off the board: another
-  runner's effort or a missing one answers "not found" (`P0002`), an `ok` time
-  answers `22023`, a second pending appeal on the same time `23505`, and it
-  shares the 10-an-hour `create_report` limit. The appeal changes nothing by
-  itself: it lands in `/admin/reports` like a flag, labelled "Appeal from the
-  runner" and linked to the effort panel, where an admin restores or keeps the
-  time. Appeals never count towards the flag threshold. Web
-  `ParkCourseAppealDialog.svelte`, Dart `showParkCourseAppealDialog`
-  (`widgets/park_course_fix_dialogs.dart`); once sent the button reads "Review
-  requested" for the rest of the visit. pgTAP:
-  `segment_effort_appeals_test.sql`.
+- **Ask for a review** on an `excluded` or `under_review` time. An optional
+  note of up to 500 characters goes to `appeal_segment_effort(effort, notes)`
+  (migrations `20280110120000` + `20280110120001`, amended by
+  `20280115100000`, decisions § 2669), which files a pending `segment_effort`
+  report with the `appeal` reason. Only the effort's owner, signed in, may
+  file one, and only while the time is off the board: another runner's effort
+  or a missing one answers "not found" (`P0002`), an `ok` time answers
+  `22023`, and it shares the 10-an-hour `create_report` limit. A second call
+  while an appeal waits returns that appeal, so a retry files one row. A time
+  whose appeal was decided, with no decision on it since, answers `22023`
+  with hint `appeal_reviewed`: one appeal per decision. The appeal changes
+  nothing by itself: it lands in `/admin/reports` like a flag, labelled
+  "Appeal from the runner" and linked to the effort panel. Appeals never
+  count towards the flag threshold. Web `ParkCourseAppealDialog.svelte`, Dart
+  `showParkCourseAppealDialog` (`widgets/park_course_fix_dialogs.dart`).
+  pgTAP: `segment_effort_appeals_test.sql`.
+- **A person answers it** on the effort panel (`SegmentEffortPanel.svelte`),
+  which shows the runner's note and, while the appeal waits, offers only
+  "Restore to the board" and "Keep off the board" with a required reason:
+  `admin_decide_segment_effort_appeal(effort, restore, reason)`. Restore puts
+  the time back through `private.set_segment_effort_state` (the runner gets
+  `effort_back_on_board`); keep makes it `excluded` with the admin's reason
+  and sends `effort_off_board` again, whose "Open the run to see why" lands on
+  the card. The appeal closes `reviewed` (restored) or `dismissed` (kept),
+  the reason as its resolution. No other admin path closes it silently: the
+  queue's generic Dismiss / Mark reviewed (`resolve_target_reports`) skip
+  appeals and the detail points the admin at the panel instead, and
+  `admin_set_segment_effort_state` refuses while one is pending (`22023`,
+  hint `appeal_pending`). The card reads `run_park_course_times.appeal_status`:
+  "Review requested" while it waits (also straight after sending, on this
+  visit), "Reviewed: a person checked this time and kept it off the board"
+  beside the admin's reason once kept, and the button again after a newer
+  decision on the time. Whether the EU Digital Services Act's internal
+  complaint-handling rules apply to a board decision is a counsel question,
+  a pre-deploy item. pgTAP: `segment_effort_appeal_decisions_test.sql`;
+  Playwright `parks/park-course-appeal.spec.ts`; Flutter
+  `run_park_course_attempts_test.dart`.
 - **Change activity type** on the run note when the activity type is what keeps
   the times off (no import provenance blocks them). The dialog offers the four
   on-foot types (`ON_FOOT_ACTIVITY_TYPES` / `kOnFootActivityTypes`, which
