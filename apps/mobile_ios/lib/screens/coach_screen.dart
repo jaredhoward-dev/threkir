@@ -1310,7 +1310,6 @@ class _CoachScreenState extends State<CoachScreen> {
           if (_ctx != null || _plans.isNotEmpty)
             _buildContextStrip(theme, l10n),
           if (_viewingArchiveAt != null) _buildArchiveBanner(theme, l10n),
-          if (_remaining <= 3) _buildLimitBanner(theme, l10n, cs),
         ],
       ),
       body: _threadLoaded
@@ -1321,8 +1320,21 @@ class _CoachScreenState extends State<CoachScreen> {
               rowHeight: 72,
               hasLeading: false,
             ),
-      footer:
-          _viewingArchiveAt == null ? _buildComposer(theme, l10n, cs) : null,
+      // The allowance banner sits on the composer it explains, as web's
+      // limit bar does. In the header it fell under the header's height cap
+      // on a 360 x 800 phone once the peer and context strips were above it,
+      // so the exhausted banner and its See Pro link were scrolled out of
+      // sight (issue #1374 finding 11).
+      footer: _viewingArchiveAt == null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_remaining <= 3) _buildLimitBanner(theme, l10n, cs),
+                _buildComposer(theme, l10n, cs),
+              ],
+            )
+          : null,
     );
   }
 

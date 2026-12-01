@@ -4,8 +4,8 @@
 /// branch with no network.
 ///
 /// Contract, shared with every client that attests (Android by Play
-/// Integrity, iOS by App Attest — `app_attest.ts`, § 2671 — and the watches
-/// later, each by its own `platform`):
+/// Integrity, iOS by App Attest — `app_attest.ts`, § 2671 — and a watch's
+/// run by the paired phone that uploads it, § 2677):
 ///
 ///   requestHash = hex(SHA-256(UTF-8("threkir-run-attest-v1:" + run_id + ":" + trackSha256)))
 ///
@@ -43,11 +43,23 @@ export const SERVICE_ACCOUNT_ENV = 'PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON';
 
 export type AttestPlatform = 'play_integrity' | 'app_attest';
 
+/// Who made the token: the device that recorded the run, or (decisions
+/// § 2677) the paired phone that relayed a watch's run and uploaded it. The
+/// body states it as `via: 'paired_phone'`; absent means the recorder.
+export type AttestedBy = 'recorder' | 'paired_phone';
+
 export type AttestRequest =
-  | { runId: string; platform: 'play_integrity'; token: string }
+  | { runId: string; platform: 'play_integrity'; token: string; attestedBy: AttestedBy }
   /// iOS App Attest (decisions § 2671): `token` is the base64 CBOR attestation
   /// object (`kind: 'attestation'`, the key's first run) or assertion.
-  | { runId: string; platform: 'app_attest'; token: string; keyId: string; kind: 'attestation' | 'assertion' };
+  | {
+    runId: string;
+    platform: 'app_attest';
+    token: string;
+    keyId: string;
+    kind: 'attestation' | 'assertion';
+    attestedBy: AttestedBy;
+  };
 
 /// A key id is the base64 SHA-256 of the key's public point.
 const KEY_ID = /^[A-Za-z0-9+/]{43}=$/;
@@ -64,11 +76,15 @@ export function parseAttestBody(
   if (typeof b.token !== 'string' || b.token.length === 0 || b.token.length > MAX_TOKEN_CHARS) {
     return { ok: false, error: 'invalid_token' };
   }
+  if (b.via !== undefined && b.via !== 'paired_phone') return { ok: false, error: 'invalid_via' };
+  const attestedBy: AttestedBy = b.via === 'paired_phone' ? 'paired_phone' : 'recorder';
   const runId = b.run_id.toLowerCase();
-  if (b.platform === 'play_integrity') return { ok: true, request: { runId, platform: 'play_integrity', token: b.token } };
+  if (b.platform === 'play_integrity') {
+    return { ok: true, request: { runId, platform: 'play_integrity', token: b.token, attestedBy } };
+  }
   if (typeof b.key_id !== 'string' || !KEY_ID.test(b.key_id)) return { ok: false, error: 'invalid_key_id' };
   if (b.kind !== 'attestation' && b.kind !== 'assertion') return { ok: false, error: 'invalid_kind' };
-  return { ok: true, request: { runId, platform: 'app_attest', token: b.token, keyId: b.key_id, kind: b.kind } };
+  return { ok: true, request: { runId, platform: 'app_attest', token: b.token, keyId: b.key_id, kind: b.kind, attestedBy } };
 }
 
 export async function sha256HexOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {

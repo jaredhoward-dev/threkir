@@ -566,6 +566,9 @@ void main() {
 
       expect(find.byIcon(Icons.near_me), findsOneWidget);
       expect(find.text('Nobody nearby yet'), findsOneWidget);
+      // A section under Suggested gets the one-row empty, not a second
+      // whole-page block (#1374).
+      expect(tester.widget<Icon>(find.byIcon(Icons.near_me)).size, 20);
     });
 
     testWidgets('the empty state offers a real way into Preferences',
@@ -582,7 +585,7 @@ void main() {
       await tester.pumpWidget(_wrap(PeopleScreen(api: api)));
       await _settle(tester);
 
-      final action = find.widgetWithText(FilledButton, 'Open privacy settings');
+      final action = find.widgetWithText(TextButton, 'Open privacy settings');
       expect(action, findsOneWidget);
       await tester.ensureVisible(action);
       await tester.pump();

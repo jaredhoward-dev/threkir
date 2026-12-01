@@ -8,10 +8,14 @@
 --   U  never attested                        not verified with the gate on
 -- With the gate off (its seeded state) all four are verified, which is
 -- § 2639's rule unchanged.
+--
+-- Decisions § 2677 (migration 20280117104500): a fifth run W recorded by a
+-- watch and attested by the paired phone that relayed it verifies like P,
+-- and the summary records the watch as recorder and the phone as attester.
 
 begin;
 
-select plan(13);
+select plan(18);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -48,6 +52,20 @@ from ra_runs;
 
 insert into private.run_track_scored_hash (run_id, scored_version, scored_etag)
 select run_id, 'v1', 'etag-v1' from ra_runs
+on conflict (run_id) do nothing;
+
+-- W: a watch-recorded run, relayed and uploaded by the paired phone.
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, metadata, is_public, track_url)
+values ('fbfbfbfb-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000fa001', '2026-10-16T14:00:00Z',
+        5000, 1200, 'watch', 'run', '{}', true,
+        '00000000-0000-0000-0000-0000000fa001/fbfbfbfb-0000-0000-0000-000000000005.json.gz');
+insert into storage.objects (bucket_id, name, version, metadata)
+values ('runs', '00000000-0000-0000-0000-0000000fa001/fbfbfbfb-0000-0000-0000-000000000005.json.gz', 'v1', '{"eTag":"etag-v1"}');
+insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, server_matched_at)
+values ('fafafafa-0000-0000-0000-0000000000e1', 'fbfbfbfb-0000-0000-0000-000000000005',
+        '00000000-0000-0000-0000-0000000fa001', 340, '2026-10-16T14:00:00Z', now());
+insert into private.run_track_scored_hash (run_id, scored_version, scored_etag)
+values ('fbfbfbfb-0000-0000-0000-000000000005', 'v1', 'etag-v1')
 on conflict (run_id) do nothing;
 
 -- ── 1. the gate is seeded off ──
@@ -107,6 +125,44 @@ select results_eq(
 
 select is(public.run_attestation_enabled(), true, 'run_attestation_enabled reads the gate');
 
+-- ── § 2677: a watch run attested by the paired phone ──
+select is(
+  public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000001', 'v1', 'app_attest', true,
+    '{}', '{assertion}', 1, null, null, null, 'paired_phone'),
+  'not_relayed',
+  'record_run_attestation refuses a relay claim on a run the phone recorded'
+);
+
+select is(
+  public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000005', 'v1', 'app_attest', true,
+    '{}', '{assertion}', 1, 'production', null, null, 'paired_phone'),
+  'recorded',
+  'record_run_attestation stores a paired-phone verdict for a watch run'
+);
+
+select results_eq(
+  $$ select recorder, attested_by from private.run_attestations
+      where run_id in ('fbfbfbfb-0000-0000-0000-000000000001', 'fbfbfbfb-0000-0000-0000-000000000005')
+      order by run_id $$,
+  $$ values ('phone'::text, 'recorder'::text), ('watch'::text, 'paired_phone'::text) $$,
+  'the summary names the recorder from the run''s source and who attested'
+);
+
+select is(
+  private.effort_is_verified((select id from global_segment_efforts
+                               where run_id = 'fbfbfbfb-0000-0000-0000-000000000005')),
+  true,
+  'gate on: a watch run attested by the paired phone for the scored bytes verifies'
+);
+
+select throws_ok(
+  $$ update private.run_attestations set attested_by = 'paired_phone'
+      where run_id = 'fbfbfbfb-0000-0000-0000-000000000001' $$,
+  '23514',
+  null,
+  'the table refuses paired_phone on a phone-recorded run'
+);
+
 -- ── 7. a re-attestation replaces the row ──
 select public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000002', 'v1', 'play_integrity', true,
   '{}', '{MEETS_DEVICE_INTEGRITY}', 1, 'PLAY_RECOGNIZED', 'LICENSED', now());
@@ -122,9 +178,9 @@ update private.feature_flags set enabled = false where name = 'park_course_attes
 -- ── grants ──
 select ok(
   not has_function_privilege('authenticated',
-    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz)', 'execute')
+    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text)', 'execute')
   and not has_function_privilege('anon',
-    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz)', 'execute'),
+    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text)', 'execute'),
   'record_run_attestation is service role only'
 );
 

@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/devices_screen.dart';
@@ -55,6 +55,11 @@ class _DevicesApi extends ApiClient {
       ];
 }
 
+class _NoDevicesApi extends ApiClient {
+  @override
+  Future<List<UserDeviceSettingRow>> fetchMyDevices() async => const [];
+}
+
 void main() {
   setUpAll(_ensureSupabase);
 
@@ -80,6 +85,21 @@ void main() {
     testWidgets('first frame shows the list skeleton', (tester) async {
       await _pump(tester);
       expect(find.byType(ListSkeleton), findsOneWidget);
+    });
+
+    testWidgets('no devices is the shared EmptyState, not bare centred text',
+        (tester) async {
+      // Issue #1374 finding 5.
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DevicesScreen(
+            api: _NoDevicesApi(), currentDeviceId: 'this-device-id'),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.byIcon(Icons.watch_outlined), findsOneWidget);
     });
   });
 

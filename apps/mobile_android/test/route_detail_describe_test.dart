@@ -11,6 +11,7 @@ import '../lib/preferences.dart';
 import '../lib/route_describe_client.dart';
 import '../lib/route_description.dart';
 import '../lib/screens/route_detail_screen.dart';
+import '../lib/settings_destination.dart';
 
 cm.Route _route() => cm.Route(
       id: 'r1',
@@ -102,6 +103,21 @@ void main() {
       expect(find.text('See Pro'), findsOneWidget);
       expect(find.text("Written by AI from this route's stats"), findsNothing);
       expect(aiCalled, isFalse);
+    });
+
+    testWidgets('tapping See Pro on the upgrade hint asks the shell for Pro',
+        (tester) async {
+      // Issue #1374 finding 11: the hint used to stop at the sentence. The
+      // shell turns this request into SettingsProScreen
+      // (home_screen_test.dart's settings-destination arms).
+      pendingSettingsDestination.value = null;
+      addTearDown(() => pendingSettingsDestination.value = null);
+      await _pump(tester, checkPro: () async => false);
+      await _tapDescribe(tester);
+      await tester.ensureVisible(find.text('See Pro'));
+      await tester.pump();
+      await tester.tap(find.text('See Pro'));
+      expect(pendingSettingsDestination.value, SettingsDestination.pro);
     });
 
     testWidgets('Pro replaces the baseline with the AI text + attribution',
