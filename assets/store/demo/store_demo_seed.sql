@@ -330,7 +330,7 @@ INSERT INTO events (id, club_id, title, description, starts_at, timezone, durati
 VALUES ('5d000000-0000-4000-8000-0000000000d2', '5d000000-0000-4000-8000-0000000000d1',
         'Saturday long run', '16 km at conversation pace, two groups. Coffee after.',
         ((current_date + 2) + time '07:30') AT TIME ZONE 'America/New_York', 'America/New_York', 100,
-        'Columbus Circle gate', 16000, 360, '5d000000-0000-4000-8000-000000000002');
+        'Wrenfield Common, south gate', 16000, 360, '5d000000-0000-4000-8000-000000000002');
 INSERT INTO event_attendees (event_id, user_id, status, instance_start)
 SELECT '5d000000-0000-4000-8000-0000000000d2', m.id::uuid, 'going',
        ((current_date + 2) + time '07:30') AT TIME ZONE 'America/New_York'
@@ -354,8 +354,9 @@ INSERT INTO club_posts (club_id, author_id, body, created_at) VALUES
    now() - interval '2 days');
 
 -- The park course the park-course panel opens (kDemoParkSlug and
--- kDemoParkCourseSlug in demo_data.dart): the same Central Park loop of
--- drives the hero run follows, from hero_route.dart taken every 200 m, with
+-- kDemoParkCourseSlug in demo_data.dart): Wrenfield Common, a fictional park
+-- like the Wrenfield race, laid on the loop the hero run follows
+-- (hero_route.dart taken every 200 m) so its map draws a real line, with
 -- this season's board of the five other runners. Each time is a public run
 -- of theirs this year in the park's timezone, placed between the start of
 -- the year and now so a capture on 1 January still has a board. The demo
@@ -369,14 +370,14 @@ DELETE FROM parks WHERE id = '5d000000-0000-4000-8000-0000000000e0';
 DELETE FROM global_segments WHERE id = '5d000000-0000-4000-8000-0000000000e1';
 
 INSERT INTO global_segments (id, name, description, waypoints, distance_m, elevation_m, surface, region, country_code)
-VALUES ('5d000000-0000-4000-8000-0000000000e1', 'Central Park full loop',
-        'The full loop of drives, counter-clockwise from Columbus Circle.',
-        '[{"lat":40.76927,"lng":-73.97992},{"lat":40.7678,"lng":-73.9788},{"lat":40.76723,"lng":-73.97664},{"lat":40.76877,"lng":-73.9755},{"lat":40.76993,"lng":-73.97386},{"lat":40.76977,"lng":-73.97169},{"lat":40.7712,"lng":-73.97033},{"lat":40.77254,"lng":-73.96889},{"lat":40.77427,"lng":-73.96907},{"lat":40.77549,"lng":-73.96738},{"lat":40.77723,"lng":-73.96694},{"lat":40.77881,"lng":-73.96587},{"lat":40.7803,"lng":-73.9646},{"lat":40.78153,"lng":-73.963},{"lat":40.78173,"lng":-73.96073},{"lat":40.78329,"lng":-73.95955},{"lat":40.78486,"lng":-73.9584},{"lat":40.78644,"lng":-73.95726},{"lat":40.78818,"lng":-73.95688},{"lat":40.78986,"lng":-73.95729},{"lat":40.79137,"lng":-73.95602},{"lat":40.79287,"lng":-73.95504},{"lat":40.79461,"lng":-73.95458},{"lat":40.7959,"lng":-73.95353},{"lat":40.79572,"lng":-73.95562},{"lat":40.79724,"lng":-73.95461},{"lat":40.79882,"lng":-73.95494},{"lat":40.79944,"lng":-73.95712},{"lat":40.79856,"lng":-73.95845},{"lat":40.79735,"lng":-73.95705},{"lat":40.79573,"lng":-73.95739},{"lat":40.79469,"lng":-73.95919},{"lat":40.79369,"lng":-73.96103},{"lat":40.79219,"lng":-73.96229},{"lat":40.79084,"lng":-73.96372},{"lat":40.78918,"lng":-73.96429},{"lat":40.78823,"lng":-73.96626},{"lat":40.78674,"lng":-73.96751},{"lat":40.78499,"lng":-73.96711},{"lat":40.78345,"lng":-73.96821},{"lat":40.78205,"lng":-73.96944},{"lat":40.78048,"lng":-73.97027},{"lat":40.77917,"lng":-73.97187},{"lat":40.77799,"lng":-73.97365},{"lat":40.77629,"lng":-73.97407},{"lat":40.77473,"lng":-73.97473},{"lat":40.77349,"lng":-73.97627},{"lat":40.77182,"lng":-73.97712},{"lat":40.77055,"lng":-73.9788},{"lat":40.76927,"lng":-73.97992}]', 9773, 45, 'road', 'Central Park, New York', 'US');
+VALUES ('5d000000-0000-4000-8000-0000000000e1', 'Wrenfield Common loop',
+        'The full loop of park drives, counter-clockwise from the south gate.',
+        '[{"lat":40.76927,"lng":-73.97992},{"lat":40.7678,"lng":-73.9788},{"lat":40.76723,"lng":-73.97664},{"lat":40.76877,"lng":-73.9755},{"lat":40.76993,"lng":-73.97386},{"lat":40.76977,"lng":-73.97169},{"lat":40.7712,"lng":-73.97033},{"lat":40.77254,"lng":-73.96889},{"lat":40.77427,"lng":-73.96907},{"lat":40.77549,"lng":-73.96738},{"lat":40.77723,"lng":-73.96694},{"lat":40.77881,"lng":-73.96587},{"lat":40.7803,"lng":-73.9646},{"lat":40.78153,"lng":-73.963},{"lat":40.78173,"lng":-73.96073},{"lat":40.78329,"lng":-73.95955},{"lat":40.78486,"lng":-73.9584},{"lat":40.78644,"lng":-73.95726},{"lat":40.78818,"lng":-73.95688},{"lat":40.78986,"lng":-73.95729},{"lat":40.79137,"lng":-73.95602},{"lat":40.79287,"lng":-73.95504},{"lat":40.79461,"lng":-73.95458},{"lat":40.7959,"lng":-73.95353},{"lat":40.79572,"lng":-73.95562},{"lat":40.79724,"lng":-73.95461},{"lat":40.79882,"lng":-73.95494},{"lat":40.79944,"lng":-73.95712},{"lat":40.79856,"lng":-73.95845},{"lat":40.79735,"lng":-73.95705},{"lat":40.79573,"lng":-73.95739},{"lat":40.79469,"lng":-73.95919},{"lat":40.79369,"lng":-73.96103},{"lat":40.79219,"lng":-73.96229},{"lat":40.79084,"lng":-73.96372},{"lat":40.78918,"lng":-73.96429},{"lat":40.78823,"lng":-73.96626},{"lat":40.78674,"lng":-73.96751},{"lat":40.78499,"lng":-73.96711},{"lat":40.78345,"lng":-73.96821},{"lat":40.78205,"lng":-73.96944},{"lat":40.78048,"lng":-73.97027},{"lat":40.77917,"lng":-73.97187},{"lat":40.77799,"lng":-73.97365},{"lat":40.77629,"lng":-73.97407},{"lat":40.77473,"lng":-73.97473},{"lat":40.77349,"lng":-73.97627},{"lat":40.77182,"lng":-73.97712},{"lat":40.77055,"lng":-73.9788},{"lat":40.76927,"lng":-73.97992}]', 9773, 45, 'road', 'Wrenfield', 'US');
 
 INSERT INTO parks (id, slug, name, description, agency, region_code, country_code, timezone,
                    centroid_lat, centroid_lng, bbox_min_lat, bbox_min_lng, bbox_max_lat, bbox_max_lng)
-VALUES ('5d000000-0000-4000-8000-0000000000e0', 'store-demo-central-park', 'Central Park',
-        'The park''s full loop of drives, closed to cars.', 'other', 'US-NY', 'US',
+VALUES ('5d000000-0000-4000-8000-0000000000e0', 'wrenfield-common', 'Wrenfield Common',
+        'A loop of park drives closed to cars, with a lake at the north end.', 'other', 'US-NY', 'US',
         'America/New_York', 40.78340, -73.96536, 40.76718, -73.97997, 40.79956, -73.95330);
 
 INSERT INTO park_courses (id, park_id, global_segment_id, slug, course_shape, status,

@@ -79,10 +79,18 @@ const kDemoClubEventTitle = 'Saturday long run';
 const kDemoClubGoing = 5;
 const kDemoClubPosts = 3;
 
+/// The seeded posts' bodies, newest first, mirrored from the seed.
+const kDemoClubPostBodies = [
+  'Saturday we split at the gate: 5:30 and 6:15 groups. Water at the reservoir.',
+  'Tempo tonight felt great. Thanks for pacing the last rep, Leo!',
+  'Anyone up for an easy 8 km on Thursday morning? Meeting at 6:45.',
+];
+
 /// The park course the park-course capture opens, seeded by
-/// store_demo_seed.sql: Central Park's loop of drives with this season's
+/// store_demo_seed.sql: a fictional park laid on the hero run's loop, with this season's
 /// board of [kDemoParkBoardSize] other runners, fastest first.
-const kDemoParkSlug = 'store-demo-central-park';
+const kDemoParkSlug = 'wrenfield-common';
+const kDemoParkName = 'Wrenfield Common';
 const kDemoParkCourseSlug = 'full-loop';
 const kDemoParkBoardSize = 5;
 

@@ -14,6 +14,7 @@ import '../../lib/local_routine_store.dart' show StoredRoutine;
 import '../../lib/pace_analysis.dart';
 import '../../lib/preferences.dart' show UnitFormat, formatDistanceForPref;
 import '../../lib/race_predictor.dart';
+import '../../lib/screens/club_detail_screen.dart' show ClubDetailScreen;
 import '../../lib/screens/run_screen.dart' show LiveStatsOverlay;
 import '../../lib/widgets/live_run_map.dart' show LiveRunMap;
 import '../../lib/run_altitude.dart';
@@ -361,8 +362,8 @@ Map<String, Object?> routineNumbers(
 /// prints and how much of the run the map draws. The clock must have passed
 /// a minute and the distance the panel prints must be what the scripted
 /// location covered, give or take the recorder's filtering, or the capture
-/// fails; `trace_points` is the track the map draws, and `map_in_view`
-/// whether the map fills the screen above the stats panel.
+/// fails; `trace_points` is the track the map draws, and `map_share` the
+/// share of the captured screen the map covers.
 Map<String, Object?> liveRunNumbers(
     WidgetTester tester, double scriptedMetres) {
   final stats = tester.widget<LiveStatsOverlay>(StoreSelectors.liveStats);
@@ -377,8 +378,8 @@ Map<String, Object?> liveRunNumbers(
     fail('the live panel reads ${stats.distanceValue} ${stats.distanceUnit} '
         'after ${scriptedMetres.round()} m of scripted fixes');
   }
-  final mapRect = tester.getRect(StoreSelectors.liveMap);
-  final statsRect = tester.getRect(StoreSelectors.liveStats);
+  final view = _clearView(tester);
+  final mapRect = tester.getRect(StoreSelectors.liveMap).intersect(view);
   return {
     'clock': stats.time,
     'elapsed_s': seconds,
@@ -387,35 +388,51 @@ Map<String, Object?> liveRunNumbers(
     'distance_m': metres.round(),
     'pace': stats.primaryValue,
     'trace_points': map.track.length,
-    'map_in_view': mapRect.top <= 0.5 && mapRect.height >= statsRect.height,
+    'map_share': ((mapRect.width * mapRect.height) /
+                (view.width * view.height) *
+                100)
+            .round() /
+        100,
     'paused': stats.paused,
   };
 }
 
-/// Read while the club capture is on screen: the club's name in the app
-/// bar, the next-event card and the post cards wholly in view.
-Map<String, Object?> clubNumbers(WidgetTester tester) {
+/// Read while the club capture is on screen: the next-event card (its
+/// title and the going count it prints) and the post cards wholly in view,
+/// each checked against the seeded post it should be. The composer is a
+/// card too, so a card holding a text field is not a post.
+Map<String, Object?> clubNumbers(WidgetTester tester, AppLocalizations l10n) {
   final clear = _clearView(tester);
   final event = StoreSelectors.clubNextEvent;
   if (event.evaluate().isEmpty) fail('the club draws no next-event card');
-  final eventInView = _fullyIn(clear, tester.getRect(event.first));
+  final goingText = l10n.clubDetailGoingCount(kDemoClubGoing);
+  final going = find.descendant(
+      of: find.byType(ClubDetailScreen), matching: find.text(goingText));
   final cards = StoreSelectors.clubPostCards;
+  final posts = <String>[];
   var postsInView = 0;
   for (var i = 0; i < cards.evaluate().length; i++) {
-    if (_fullyIn(clear, tester.getRect(cards.at(i)))) postsInView++;
+    final card = cards.at(i);
+    if (find.descendant(of: card, matching: find.byType(TextField))
+        .evaluate()
+        .isNotEmpty) {
+      continue;
+    }
+    final texts = textsUnder(tester, card);
+    final body = kDemoClubPostBodies.where(texts.contains).firstOrNull;
+    if (body == null) {
+      fail('a club post card reads "${texts.join(' | ')}", none of the seeded posts');
+    }
+    posts.add(body);
+    if (_fullyIn(clear, tester.getRect(card))) postsInView++;
   }
-  final going = find
-      .descendant(
-          of: find.byType(Scaffold).last,
-          matching: find.textContaining('$kDemoClubGoing'))
-      .evaluate()
-      .isNotEmpty;
   return {
     'event': kDemoClubEventTitle,
-    'event_in_view': eventInView,
-    'going_shown': going,
-    'going': kDemoClubGoing,
-    'posts': cards.evaluate().length,
+    'event_in_view': _fullyIn(clear, tester.getRect(event.first)),
+    'going': going.evaluate().isEmpty ? null : kDemoClubGoing,
+    'going_in_view':
+        going.evaluate().isNotEmpty && _fullyIn(clear, tester.getRect(going.first)),
+    'posts': posts.length,
     'posts_in_view': postsInView,
   };
 }

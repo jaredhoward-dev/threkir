@@ -356,7 +356,7 @@ void main() {
     // the members' posts, seeded by store_demo_seed.sql.
     await open(StoreSelectors.club(app), StoreSelectors.clubNextEvent,
         theme: ThemeMode.light);
-    final club = clubNumbers(tester);
+    final club = clubNumbers(tester, l10n);
     shots.captures.add(await captureScreen(tester,
         name: 'club',
         boundary: boundary,
@@ -399,6 +399,9 @@ void main() {
     // the run store or the server. One a failed run left is dropped first.
     await app.runStore.clearInProgress();
     orphanedRecording.value = null;
+    // Past the one-time pre-run hint a runner has already met, so START goes
+    // straight into the countdown.
+    await app.preferences.setBatteryOptHintShown();
     final location = ScriptedLocation();
     final platform = ScriptedLocation.install(location);
     final Map<String, Object?> live;
