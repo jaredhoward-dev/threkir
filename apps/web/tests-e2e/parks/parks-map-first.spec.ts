@@ -236,16 +236,40 @@ test.describe('park courses on a phone', () => {
 		await expect
 			.poll(async () => (await dot.boundingBox())!.x, { message: 'the point moved to the right edge' })
 			.toBeGreaterThan(340);
-		const box = await chip.boundingBox();
-		expect(box!.x, 'the chip stays inside the left edge').toBeGreaterThanOrEqual(0);
-		expect(box!.x + box!.width, 'the chip stays inside the right edge').toBeLessThanOrEqual(390);
+		// The drag ends in MapLibre's inertia ease, so the marker is still gliding
+		// when the dot first crosses 340. Wait until it is still, then read the
+		// three boxes in one frame: separate reads straddled a moving frame and
+		// put the dot 2.6 px and 4.9 px off its own marker in CI.
+		let last = Number.NaN;
+		await expect
+			.poll(
+				async () => {
+					const x = (await dot.boundingBox())!.x;
+					const still = x === last;
+					last = x;
+					return still;
+				},
+				{ message: 'the map came to rest', intervals: [250] },
+			)
+			.toBe(true);
+		const { box, anchor, dotBox } = await pin.evaluate((el) => {
+			const rect = (e: Element) => {
+				const r = e.getBoundingClientRect();
+				return { x: r.x, width: r.width };
+			};
+			return {
+				box: rect(el.querySelector('.park-marker-chip')!),
+				anchor: rect(el),
+				dotBox: rect(el.querySelector('.park-marker-dot')!),
+			};
+		});
+		expect(box.x, 'the chip stays inside the left edge').toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width, 'the chip stays inside the right edge').toBeLessThanOrEqual(390);
 		// The dot stays on the point: MapLibre anchors the marker's own box
 		// bottom-centre on it, and only the chip inside slides.
-		const anchor = await pin.boundingBox();
-		const dotBox = await dot.boundingBox();
-		const anchorX = anchor!.x + anchor!.width / 2;
-		expect(Math.abs(dotBox!.x + dotBox!.width / 2 - anchorX), 'the dot is on the point').toBeLessThan(1);
-		expect(box!.x + box!.width / 2, 'the chip slid in from the edge').toBeLessThan(anchorX - 1);
+		const anchorX = anchor.x + anchor.width / 2;
+		expect(Math.abs(dotBox.x + dotBox.width / 2 - anchorX), 'the dot is on the point').toBeLessThan(1);
+		expect(box.x + box.width / 2, 'the chip slid in from the edge').toBeLessThan(anchorX - 1);
 	});
 
 	test('a search finds the park in the list view and its card opens it', async ({ page }) => {
