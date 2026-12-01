@@ -2210,6 +2210,32 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'app_attest_key',
+    {
+      why: 'drops `k.user_id = p_user_id`, which binds an App Attest key to the account that attested it; keeps `k.key_id = p_key_id`, the key the caller is asking about',
+      sql: `create or replace function public.app_attest_key(p_key_id text, p_user_id uuid)
+ returns table(public_key text, sign_count bigint, environment text)
+ language sql stable security definer set search_path to 'public', 'private', 'pg_temp'
+as $neutralised$
+  select k.public_key, k.sign_count, k.environment
+    from private.app_attest_keys k
+   where k.key_id = p_key_id
+     and ${mine('k')};
+$neutralised$;`,
+      subject: 'private.app_attest_keys k',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000a771', 'authenticated', 'authenticated',
+           'pgtap-guard-app-attest@witness.local', '', now(), now());
+ insert into private.app_attest_keys (key_id, user_id, public_key, environment)
+   values ('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA=',
+           '00000000-0000-0000-0000-00000000a771', 'pgtap-guard-witness-pk', 'production');`,
+        probe: `select count(*) from public.app_attest_key('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA=',
+                  '00000000-0000-0000-0000-00000000a772');`,
+      },
+    },
+  ],
 ]);
 
 // Definer relations a zero-or-empty assertion reads and that deliberately have
