@@ -4,6 +4,7 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppSemanticColors,
         AppSpace,
+        EmptyState,
         ListCard,
         PageHeader,
         ProgressBar,
@@ -79,16 +80,9 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     return PushedPage(
       title: title,
       body: progress == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Text(
-                  l10n.gymExerciseEmpty,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+          ? EmptyState(
+              icon: Icons.fitness_center,
+              title: l10n.gymExerciseEmpty,
             )
           : _body(progress, title, theme, l10n),
     );

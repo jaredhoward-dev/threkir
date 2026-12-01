@@ -164,12 +164,17 @@ class _RoutinePublicLibraryScreenState
                     ? AppErrorState(
                         message: l10n.gymLibraryLoadError, onRetry: _load)
                     : _routines.isEmpty
-                        ? Center(
-                            child: Text(
-                              _query.trim().isEmpty
+                        // Pullable like the rows, so an empty library is
+                        // never a dead end (issue #1374 FS-3).
+                        ? RefreshIndicator(
+                            onRefresh: _load,
+                            child: EmptyState(
+                              icon: _query.trim().isEmpty
+                                  ? Icons.library_books_outlined
+                                  : Icons.search_off,
+                              title: _query.trim().isEmpty
                                   ? l10n.gymLibraryEmpty
                                   : l10n.gymLibraryEmptySearch(_query),
-                              textAlign: TextAlign.center,
                             ),
                           )
                         : RefreshIndicator(

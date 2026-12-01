@@ -2,7 +2,13 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppBarAction, DetailHero, DetailPage, StatGrid, StatTile;
+    show
+        AppBarAction,
+        DetailHero,
+        DetailPage,
+        EmptyState,
+        StatGrid,
+        StatTile;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -238,17 +244,9 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
               ? AppErrorState(
                   message: l10n.publicRouteLoadError, onRetry: _load)
               : _route == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          l10n.publicRouteUnavailable,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                  ? EmptyState(
+                      icon: Icons.lock_outline,
+                      title: l10n.publicRouteUnavailable,
                     )
                   : LayoutBuilder(
                       builder: (context, viewport) =>

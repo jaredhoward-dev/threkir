@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:ui_kit/ui_kit.dart' show EmptyState;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
@@ -87,7 +88,12 @@ void main() {
     await tester.pumpWidget(_screen(seeded.store, 'Deadlift'));
     await tester.pump();
 
-    expect(find.text('No history for this exercise yet.'), findsOneWidget);
+    // The shared empty state, not bare centred text (decisions § 2686).
+    expect(
+        find.descendant(
+            of: find.byType(EmptyState),
+            matching: find.text('No history for this exercise yet.')),
+        findsOneWidget);
     // The AppBar still carries the requested name.
     expect(find.text('Deadlift'), findsOneWidget);
   });
