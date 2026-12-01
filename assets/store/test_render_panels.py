@@ -90,6 +90,33 @@ class NumbersTest(unittest.TestCase):
         n = Numbers(raw)
         self.assertIn("no screens.session", n.check("session_plan_yoga_steps"))
         self.assertIn("no screens.routine", n.check("routine_sets_planned"))
+        self.assertIn("no screens.live_run", n.check("live_run_map_trace"))
+        self.assertIn("no screens.club", n.check("club_event_and_posts"))
+        self.assertIn("no screens.park_board", n.check("park_board_ranked"))
+
+    def test_live_run_claim_thresholds(self):
+        claim = "live_run_map_trace"
+        self.assertIsNone(self._claim_with(claim, "live_run", elapsed_s=180, distance_m=400, trace_points=100,
+                                           map_share=0.5))
+        self.assertIn("paused", self._claim_with(claim, "live_run", paused=True))
+        self.assertIn("at least 3:00", self._claim_with(claim, "live_run", elapsed_s=179))
+        self.assertIn("at least 400 m", self._claim_with(claim, "live_run", distance_m=399))
+        self.assertIn("at least 100", self._claim_with(claim, "live_run", trace_points=99))
+        self.assertIn("at least half", self._claim_with(claim, "live_run", map_share=0.49))
+
+    def test_club_claim_thresholds(self):
+        claim = "club_event_and_posts"
+        self.assertIsNone(self._claim_with(claim, "club", posts_in_view=2))
+        self.assertIn("next event", self._claim_with(claim, "club", event_in_view=False))
+        self.assertIn("going count", self._claim_with(claim, "club", going=None))
+        self.assertIn("going count", self._claim_with(claim, "club", going_in_view=False))
+        self.assertIn("at least 2", self._claim_with(claim, "club", posts_in_view=1))
+
+    def test_park_board_claim_thresholds(self):
+        claim = "park_board_ranked"
+        self.assertIn("fastest first", self._claim_with(claim, "park_board", times_s=[2458, 2391, 2547, 2689, 2902]))
+        self.assertIn("at least 5", self._claim_with(claim, "park_board", rows_in_view=4))
+        self.assertIn("at least 5", self._claim_with(claim, "park_board", rows_in_view=6))
 
     def test_session_claim_thresholds(self):
         claim = "session_plan_yoga_steps"
@@ -297,13 +324,20 @@ class LayoutTest(unittest.TestCase):
             return out
 
     def test_every_panel_composes_at_both_sizes(self):
-        for target, count in (("play-phone", 8), ("appstore-6.9", 9)):
+        for target, count in (("play-phone", 8), ("appstore-6.9", 10)):
             out = self.compose_all(target=target)
             self.assertEqual(len([k for k in out if k[0] == target]), count)
         play = self.compose_all()
         self.assertIn(("play-phone-variant-b", "slowest-km-alt"), play)
         self.assertNotIn(("play-phone", "pacing"), play)
-        self.assertIn(("play-phone", "gym-routine"), play)
+        self.assertNotIn(("play-phone", "gym-routine"), play)
+        apps = self.compose_all(target="appstore-6.9")
+        self.assertNotIn(("appstore-6.9", "pacing"), apps)
+        self.assertNotIn(("appstore-6.9", "splits-zones"), apps)
+        self.assertIn(("appstore-6.9", "gym-routine"), apps)
+        for panel in ("live-run", "club", "park-course"):
+            self.assertIn(("play-phone", panel), play)
+            self.assertIn(("appstore-6.9", panel), apps)
 
     def test_a_target_refuses_more_panels_than_its_store_takes(self):
         config = rp.load_config()

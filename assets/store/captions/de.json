@@ -5,6 +5,12 @@
       "Gemeinsam."
     ]
   },
+  "live-run": {
+    "headline": [
+      "Jeder Schritt",
+      "auf der Karte."
+    ]
+  },
   "slowest-km": {
     "kicker": "Dein langsamster km",
     "headline": [
@@ -59,6 +65,20 @@
       "Ein Coach, der",
       "deinen Plan und",
       "deine Läufe liest."
+    ]
+  },
+  "club": {
+    "headline": [
+      "Der nächste Lauf",
+      "deines Clubs",
+      "und jeder Post."
+    ]
+  },
+  "park-course": {
+    "headline": [
+      "Parkrunden mit",
+      "der Bestenliste",
+      "der Saison."
     ]
   },
   "session-plan": {

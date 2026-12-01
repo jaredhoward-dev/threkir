@@ -215,6 +215,42 @@ class Numbers:
             if not e.get("in_view"):
                 return f"{e.get('name')}'s card is not wholly in view, so the panel shows part of the routine"
 
+    def claim_live_run_map_trace(self):
+        r = self._screen("live_run")
+        if r is None:
+            return "numbers.json has no screens.live_run, so the live-run capture did not run"
+        if r.get("paused"):
+            return "the recording is paused; the panel shows a run in progress"
+        if r.get("elapsed_s", 0) < 180:
+            return f"the clock reads {r.get('clock')!r}; the panel needs at least 3:00 of running"
+        if r.get("distance_m", 0) < 400:
+            return f"the panel reads {r.get('distance_m')} m; the trace needs at least 400 m to read as a route"
+        if r.get("trace_points", 0) < 100:
+            return f"the map draws {r.get('trace_points')} track points; a trace needs at least 100"
+        if r.get("map_share", 0) < 0.5:
+            return f"the map covers {r.get('map_share')} of the screen; 'on the map' needs at least half"
+
+    def claim_club_event_and_posts(self):
+        c = self._screen("club")
+        if c is None:
+            return "numbers.json has no screens.club, so the club capture did not run"
+        if not c.get("event_in_view"):
+            return "the club's next event is not wholly in view"
+        if not c.get("going") or not c.get("going_in_view"):
+            return "the next event's going count is not drawn in view"
+        if c.get("posts_in_view", 0) < 2:
+            return f"{c.get('posts_in_view')} member posts wholly in view; the caption needs at least 2"
+
+    def claim_park_board_ranked(self):
+        b = self._screen("park_board")
+        if b is None:
+            return "numbers.json has no screens.park_board, so the park-course capture did not run"
+        times = b.get("times_s") or []
+        if times != sorted(times):
+            return f"the board's times {times} are not fastest first"
+        if b.get("rows_in_view", 0) < 5 or b.get("rows_in_view", 0) > len(times):
+            return f"{b.get('rows_in_view')} board rows wholly in view of {len(times)}; the panel needs at least 5"
+
     def check(self, claim: str):
         fn = getattr(self, f"claim_{claim}", None)
         if fn is None:
