@@ -246,10 +246,17 @@ staged rollout at 1%, and commits the edit, which sends it for review. The
 `production` environment approval the job already waits on is the human gate,
 as on iOS ([decisions § 2478](../architecture/decisions.md), [§ 2040](../architecture/decisions.md)).
 Re-running is safe: an upload Play already holds is skipped, and production
-already carrying the build is a no-op. It fails the job, changing nothing,
-when a different build is still rolling out on production (complete or halt
-it first) or when other changes are already in review (it never cancels a
-review to send its own). The app's first production release goes out in
+already carrying the build is a no-op. When Play is busy, because other
+changes are already in review (a Wear OS release, a listing change) or a
+different build is still rolling out on production, the step ends green with
+a notice, changes nothing, and leaves the build on Internal: it never cancels
+a review to send its own. The Internal upload names its release with the tag
+and stores the What's New on it, and `play-rollout.yml`'s `promote-pending`
+sends that build to production with those notes once Play is free, the same
+way the Wear OS path works below ([decisions § 2687](../architecture/decisions.md)).
+It promotes only an Internal release named with a `mobile_android@` tag, so a
+build added to Internal by hand in Play Console never reaches production from
+the daily job. The app's first production release goes out in
 full, because Play offers staged rollouts for updates only. Once Play has
 published the release, `play-rollout.yml` moves it 1% → 2% → 5% → 10% → 20%
 → 50% → 100%, one step a day at 15:00 UTC, mirroring Apple's 7-day phased
@@ -257,7 +264,8 @@ release; it skips a day while anything is in review, and a **Halt rollout**
 in Play Console stops it for good, since nothing here resumes a halt. To send
 a build Play already holds to production without rebuilding it, run
 **Release Android** by hand with the tag (Actions → Run workflow); that job
-waits for the same approval. The runbook is
+waits for the same approval, and fails rather than defers when Play is busy,
+because whoever dispatched it is watching. The runbook is
 [`apps/mobile_android/deployment.md`](../../apps/mobile_android/deployment.md#release-workflow--mobile_android).
 
 The Wear OS release (`watch_wear@*`) goes to the Wear OS internal track of
@@ -279,6 +287,21 @@ release named with its GitHub tag, which the release job sets, so a build put
 on the Wear internal track by hand in Play Console never reaches production
 from the daily job. The upload itself still fails
 while a phone release is in review; re-run it once the review clears.
+
+**Approving a phone and a watch release together is safe.** Both can be cut
+from one batch and approved minutes apart. Whichever promote commits first
+goes to review; the other ends green with a notice (*"Google Play has other
+changes in review … stays on the internal track"*) and waits. The daily
+`play-rollout.yml` run at 15:00 UTC advances both rollouts first, then runs
+the phone's `promote-pending`, then Wear's: when both are waiting, the phone
+goes first and the watch finds it in review and waits for a later day, which
+costs a day, never a cancelled review. To tell a build is waiting: its
+release run's promote step shows that notice, Play Console shows the version
+on the internal track (Wear: the Wear OS internal track) and not on
+production, and each daily run's `promote-pending` step logs *"Version code N
+(the tag) is on the internal track and not yet on production"* until it is
+sent. To send it sooner, once the review clears, re-run the release job's
+failed or deferred promote, or dispatch **Release Android** with the tag.
 
 ## Required GitHub Secrets
 
