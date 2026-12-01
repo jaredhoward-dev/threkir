@@ -654,7 +654,8 @@ void main() async {
         password: devPassword,
       )) {
         try {
-          await api!.signIn(email: devEmail!, password: devPassword!);
+          await signInWithRetry(
+              () => api!.signIn(email: devEmail!, password: devPassword!));
         } catch (e) {
           debugPrint('Auto sign-in failed: $e');
         }
