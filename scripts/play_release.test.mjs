@@ -191,10 +191,11 @@ function fakePlay(seed = {}) {
 			return reply(200, { kind: 'androidpublisher#bundlesListResponse', bundles: extras.bundles.map((v) => ({ versionCode: Number(v), sha1: 'x', sha256: 'y' })) });
 		}
 		if (init.method === 'GET' && tail === '/tracks') {
-			const names = ['production', 'beta', 'alpha', 'internal', ...Object.keys(extras.tracks)];
+			const names = [...new Set(['production', 'beta', 'alpha', 'internal', ...Object.keys(extras.tracks)])];
 			return reply(200, { kind: 'androidpublisher#tracksListResponse', tracks: names.map((track) => ({ track })) });
 		}
-		const ff = /^\/tracks\/([a-z_]+:[a-z]+)$/.exec(tail);
+		// Form-factor tracks, and the phone's `internal` when a test seeds it.
+		const ff = /^\/tracks\/([a-z_]+(?::[a-z]+)?)$/.exec(tail);
 		if (ff && ff[1] in extras.tracks) {
 			const track = ff[1];
 			if (init.method === 'GET') return reply(200, extras.tracks[track].length ? { track, releases: extras.tracks[track] } : { track });
@@ -206,7 +207,7 @@ function fakePlay(seed = {}) {
 				return reply(200, body);
 			}
 		}
-		if (ff) return refuse(404, `Track not found: ${ff[1]}`);
+		if (ff && ff[1].includes(':')) return refuse(404, `Track not found: ${ff[1]}`);
 		if (init.method === 'GET' && tail === '/tracks/production') {
 			return reply(200, staged.length ? { track: 'production', releases: staged } : { track: 'production' });
 		}
@@ -729,11 +730,75 @@ test('the CLI takes --form-factor and --when-busy, and refuses bad values before
 	const deps = { apiFor: () => play.api, print: (/** @type {string} */ l) => lines.push(l) };
 	await assert.rejects(main(['promote', '--version-code', WEAR_NEW, '--notes', notes, '--form-factor', 'wear', '--when-busy', 'wait'], {}, deps), /"fail" or "leave"/);
 	await assert.rejects(main(['promote', '--version-code', WEAR_NEW, '--notes', notes, '--form-factor', 'Wear OS'], {}, deps), /not a form factor track prefix/);
-	await assert.rejects(main(['promote-pending'], {}, deps), /Usage/);
+	await assert.rejects(main(['promote-pending', '--form-factor', 'Wear OS'], {}, deps), /not a form factor track prefix/);
 	await assert.rejects(main(['advance', '--form-factor', 'Wear OS'], {}, deps), /not a form factor track prefix/);
 	assert.equal(play.requests.length, 0);
 	await main(['promote', '--version-code', WEAR_NEW, '--notes', notes, '--form-factor', 'wear', '--when-busy', 'leave'], {}, deps);
 	assert.match(lines.at(-1) ?? '', /^::notice::Google Play has other changes in review/);
+});
+
+// --- Phone: leave on Internal when Play is busy, promote-pending later ----------------
+
+const PHONE_TAG = 'mobile_android@1.34.0';
+
+test("with --when-busy leave, the phone's promote ends with a notice and writes nothing when a Wear release is in review or the last phone rollout runs", async () => {
+	const review = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], inReview: true });
+	const left = await promote({ api: review.api, versionCode: '5158', notes: NOTES, whenBusy: 'leave' });
+	assert.equal(left.level, 'notice');
+	assert.match(left.message, /other changes in review.*Version code 5158 stays on the internal track; play-rollout\.yml sends it to production once that clears/);
+	assert.deepEqual(review.releases, [SERVING], 'a busy promote changed production');
+
+	const rolling = { versionCodes: ['5100'], status: 'inProgress', userFraction: 0.2 };
+	const busy = fakePlay({ bundles: ['5100', '5158'], releases: [rolling] });
+	const waits = await promote({ api: busy.api, versionCode: '5158', notes: NOTES, whenBusy: 'leave' });
+	assert.match(waits.message, /^Production is still rolling out version code 5100 at 20%\. Version code 5158 stays on the internal track/);
+	assert.equal(busy.writes().length, 0);
+});
+
+test("promote-pending without a form factor sends the phone's tagged Internal build with its stored notes, and only that", async () => {
+	const internal = [{ name: PHONE_TAG, versionCodes: ['5158'], status: 'completed', releaseNotes: [{ language: 'en-US', text: NOTES }] }];
+	const play = fakePlay({ bundles: ['5100', '5158', WEAR_NEW], releases: [SERVING], tracks: { internal, 'wear:qa': [{ name: WEAR_TAG, versionCodes: [WEAR_NEW], status: 'completed' }], 'wear:production': [WEAR_SERVING] } });
+	const lines = /** @type {string[]} */ ([]);
+	const sent = await promotePending({ api: play.api, log: (l) => lines.push(l) });
+	assert.match(sent.message, /staged rollout at 1%/);
+	assert.ok(lines.some((l) => l === `Version code 5158 (${PHONE_TAG}) is on the internal track and not yet on production.`));
+	assert.deepEqual(play.releases.find((r) => r.status === 'inProgress'), { versionCodes: ['5158'], status: 'inProgress', userFraction: RAMP[0], releaseNotes: [{ language: 'en-US', text: NOTES }] });
+	assert.deepEqual(play.tracks['wear:production'], [WEAR_SERVING], 'the phone promote-pending touched the Wear track');
+	assert.match((await promotePending({ api: play.api })).message, /^production already carries version code 5158 or newer/);
+
+	for (const name of [undefined, '1.34.0', '5158 (1.34.0)']) {
+		const byHand = { ...(name ? { name } : {}), versionCodes: ['5158'], status: 'completed', releaseNotes: [{ language: 'en-US', text: NOTES }] };
+		const hand = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], tracks: { internal: [byHand] } });
+		const outcome = await promotePending({ api: hand.api });
+		assert.equal(outcome.level, 'notice');
+		assert.match(outcome.message, /Version code 5158 on internal is not named with a release tag .*not promoted from here/);
+		assert.equal(hand.writes().length, 0);
+	}
+});
+
+test("the phone's promote-pending waits on a Wear review, then sends the build the next day; the Wear one waits behind it", async () => {
+	const phoneInternal = [{ name: PHONE_TAG, versionCodes: ['5158'], status: 'completed', releaseNotes: [{ language: 'en-US', text: NOTES }] }];
+	const wearInternal = [{ name: WEAR_TAG, versionCodes: [WEAR_NEW], status: 'completed', releaseNotes: [{ language: 'en-US', text: WEAR_NOTES }] }];
+	const play = fakePlay({ bundles: ['5100', '5158', WEAR_OLD, WEAR_NEW], releases: [SERVING], tracks: { internal: phoneInternal, 'wear:qa': wearInternal, 'wear:production': [WEAR_SERVING] }, inReview: true });
+	const day1 = await promotePending({ api: play.api });
+	assert.equal(day1.level, 'notice');
+	assert.match(day1.message, /other changes in review/);
+	assert.deepEqual(play.releases, [SERVING]);
+
+	play.inReview = false;
+	assert.match((await promotePending({ api: play.api })).message, /staged rollout at 1%/);
+	play.inReview = true; // the phone's release is now the change in review
+	assert.match((await promotePending({ api: play.api, formFactor: 'wear' })).message, /other changes in review.*sends it to wear:production/);
+	assert.deepEqual(play.tracks['wear:production'], [WEAR_SERVING]);
+});
+
+test("the CLI's promote-pending without --form-factor is the phone's", async () => {
+	const internal = [{ name: PHONE_TAG, versionCodes: ['5158'], status: 'completed', releaseNotes: [{ language: 'en-US', text: NOTES }] }];
+	const play = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], tracks: { internal }, inReview: true });
+	const lines = /** @type {string[]} */ ([]);
+	await main(['promote-pending'], {}, { apiFor: () => play.api, print: (/** @type {string} */ l) => lines.push(l) });
+	assert.match(lines.at(-1) ?? '', /^::notice::Google Play has other changes in review.*sends it to production/);
+	assert.ok(play.requests.some((r) => r.path.endsWith('/tracks/internal')));
 });
 
 // --- Wiring ---------------------------------------------------------------------
@@ -762,7 +827,12 @@ test('release-android.yml checks the notes before the build, skips a duplicate u
 	assert.match(probe.body, /id: uploaded/);
 	assert.match(probe.body, /play_release\.mjs uploaded --version-code "\$VERSION_CODE"/);
 	assert.match(upload.body, /if: steps\.uploaded\.outputs\.uploaded != 'true'/);
-	assert.match(prom.body, /play_release\.mjs promote --version-code "\$VERSION_CODE" --notes "\$RUNNER_TEMP\/play-notes\.txt"/);
+	// promote-pending promotes only an internal release named with its tag, and reads its notes back.
+	assert.match(upload.body, /releaseName: \$\{\{ github\.event\.release\.tag_name \}\}\n/);
+	assert.match(upload.body, /whatsNewDirectory: \$\{\{ runner\.temp \}\}\/whatsnew\n/);
+	assert.match(upload.body, /track: internal\n/);
+	assert.match(notes.body, /cp "\$RUNNER_TEMP\/play-notes\.txt" "\$RUNNER_TEMP\/whatsnew\/whatsnew-en-US"/);
+	assert.match(prom.body, /play_release\.mjs promote --version-code "\$VERSION_CODE" --notes "\$RUNNER_TEMP\/play-notes\.txt" --when-busy leave\n/);
 	for (const s of [notes, prom]) assert.ok(!/\bif:/.test(s.body) && !/continue-on-error/.test(s.body), 'a gate step is skippable');
 	for (const s of [probe, prom]) {
 		assert.ok(s.body.includes('PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}'));
@@ -795,12 +865,14 @@ test('play-rollout.yml advances daily on its own reviewer-less environment, not 
 	assert.ok(ROLLOUT.includes('PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}'));
 	const phone = step(ROLLOUT, 'Advance the rollout');
 	const wear = step(ROLLOUT, 'Advance the Wear OS rollout');
+	const phonePending = step(ROLLOUT, 'Send a phone build left on the internal track to production');
 	const pending = step(ROLLOUT, 'Send a Wear OS build left on the internal track to production');
-	assert.ok(phone.i < wear.i && wear.i < pending.i);
+	assert.ok(phone.i < wear.i && wear.i < phonePending.i && phonePending.i < pending.i);
 	assert.match(shell(phone.body), /^ node scripts\/play_release\.mjs advance\n/);
 	assert.match(wear.body, /run: node scripts\/play_release\.mjs advance --form-factor wear\n/);
+	assert.match(phonePending.body, /run: node scripts\/play_release\.mjs promote-pending\n/);
 	assert.match(pending.body, /run: node scripts\/play_release\.mjs promote-pending --form-factor wear\n/);
-	for (const s of [wear, pending]) {
+	for (const s of [wear, phonePending, pending]) {
 		assert.match(s.body, /if: \$\{\{ !cancelled\(\) \}\}/, 'a phone failure would hold the watch back');
 		assert.ok(s.body.includes('PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}'));
 		assert.ok(!/\$\{\{ secrets\./.test(shell(s.body)), 'a secret is interpolated into the shell');
