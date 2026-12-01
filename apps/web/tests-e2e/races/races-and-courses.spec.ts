@@ -250,6 +250,54 @@ test.describe('races & courses', () => {
 		await expect(page.getByTestId('races-any-time-error')).toHaveCount(0);
 	});
 
+	test('a race search answered late never replaces the search typed after it', async ({ page }) => {
+		// The first read (the page's own, no words) is held and answered with a
+		// race; the read for the typed words answers at once with none.
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => (release = resolve));
+		let landed!: () => void;
+		const firstLanded = new Promise<void>((resolve) => (landed = resolve));
+		let reads = 0;
+		await page.route('**/rest/v1/rpc/search_race_listings*', async (route) => {
+			reads += 1;
+			if (reads === 1) {
+				await held;
+				await route.fulfill({
+					json: [
+						{
+							id: '00000000-0000-4000-8000-0000000e2e01',
+							provider: 'manual',
+							provider_race_id: null,
+							name: 'Stale Answer 10K',
+							race_date: '2099-06-01',
+							distance_m: 10_000,
+							location_label: null,
+							entry_url: null,
+							results_url: null,
+							is_verified: false,
+							distance_m_away: null,
+							organiser_is_official: false,
+						},
+					],
+				});
+				landed();
+				return;
+			}
+			await route.fulfill({ json: [] });
+		});
+		const firstRead = page.waitForRequest('**/rest/v1/rpc/search_race_listings*');
+		await page.goto('/races?show=races');
+		await firstRead;
+		await page.getByTestId('races-search').fill('no race has this name');
+		await expect(page.getByTestId('races-empty')).toBeVisible({ timeout: 10_000 });
+
+		release();
+		await firstLanded;
+		await page.waitForTimeout(250);
+		await expect(page.getByTestId('races-empty')).toBeVisible();
+		await expect(page.getByText('Stale Answer 10K')).toHaveCount(0);
+	});
+
 	test('a failed course read leaves the race calendar standing, and Retry recovers', async ({ page }) => {
 		let fail = true;
 		await page.route('**/rest/v1/park_courses*', (route) =>

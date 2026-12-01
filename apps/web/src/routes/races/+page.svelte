@@ -155,7 +155,13 @@
 		return out;
 	});
 
+	// Each search counts itself, and only the latest one's answer is shown:
+	// typing on while a search is out sends another, and the first can answer
+	// last.
+	let runSeq = 0;
+
 	async function run() {
+		const seq = ++runSeq;
 		loading = true;
 		error = false;
 		const f: RaceListingFilters = {};
@@ -172,12 +178,14 @@
 			if (radiusM != null) f.radiusM = radiusM;
 		}
 		try {
-			results = await searchRaceListings(f);
+			const rows = await searchRaceListings(f);
+			if (seq !== runSeq) return;
+			results = rows;
 			probeLegsIn(results);
 		} catch {
-			error = true;
+			if (seq === runSeq) error = true;
 		} finally {
-			loading = false;
+			if (seq === runSeq) loading = false;
 		}
 	}
 
@@ -390,6 +398,7 @@
 
 	async function pickPlace(place: PlaceSearchResult) {
 		clearTimeout(placeTimer);
+		placeSeq += 1;
 		center = { lng: place.lng, lat: place.lat };
 		radiusM = undefined;
 		nearPlace = '';
@@ -414,8 +423,12 @@
 	});
 
 	let placeTimer: ReturnType<typeof setTimeout> | undefined;
+	// The place typed last, or cleared since: a lookup that answers after it
+	// sets nothing.
+	let placeSeq = 0;
 	function onNearPlaceInput(value: string) {
 		clearTimeout(placeTimer);
+		const seq = ++placeSeq;
 		nearPlace = value;
 		const term = value.trim();
 		if (!term) {
@@ -431,6 +444,7 @@
 			// calendar is not limited to where the parks are.
 			const proximity = coursePlaceBias([], coursePoints).proximity;
 			const place = await geocodePlace(term, undefined, proximity ? { proximity } : undefined);
+			if (seq !== placeSeq) return;
 			if (place) {
 				center = place.center;
 				radiusM = place.radiusM;
@@ -453,6 +467,8 @@
 		}
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
+				clearTimeout(placeTimer);
+				placeSeq += 1;
 				center = { lng: pos.coords.longitude, lat: pos.coords.latitude };
 				radiusM = undefined;
 				nearPlace = '';
@@ -468,6 +484,7 @@
 
 	function clearNear() {
 		clearTimeout(placeTimer);
+		placeSeq += 1;
 		nearPlace = '';
 		center = null;
 		radiusM = undefined;
