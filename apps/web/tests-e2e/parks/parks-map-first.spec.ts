@@ -232,14 +232,18 @@ test.describe('park courses on a phone', () => {
 		// 28 px in from the edge: past the 8 px margin plus the chip's 16 px stem inset (§ 2663).
 		await page.mouse.move(startX + (362 - startX) / 2, startY, { steps: 5 });
 		await page.mouse.move(362, startY, { steps: 5 });
+		// Held still past MapLibre's 160 ms inertia window before letting go,
+		// so the drag ends where it was put: released while moving, the map
+		// glides on and carried the point to 387, where the chip's stem-capped
+		// slide can no longer keep it inside (403 px on a 390 px screen).
+		await page.waitForTimeout(300);
 		await page.mouse.up();
 		await expect
 			.poll(async () => (await dot.boundingBox())!.x, { message: 'the point moved to the right edge' })
 			.toBeGreaterThan(340);
-		// The drag ends in MapLibre's inertia ease, so the marker is still gliding
-		// when the dot first crosses 340. Wait until it is still, then read the
-		// three boxes in one frame: separate reads straddled a moving frame and
-		// put the dot 2.6 px and 4.9 px off its own marker in CI.
+		// Wait until the marker is still, then read the three boxes in one frame:
+		// separate reads straddled a moving frame and put the dot 2.6 px and
+		// 4.9 px off its own marker in CI.
 		let last = Number.NaN;
 		await expect
 			.poll(
