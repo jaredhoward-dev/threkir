@@ -340,7 +340,10 @@ one they gain later.
 **The secret scan is called AND scheduled, and only the called half gates.**
 `secret-scan.yml` runs TruffleHog over the event's commit range plus the
 checked-out tree, and fails on a verified or unknown finding (unverified ones
-only warn). The `workflow_call` path from `ci.yml` scans the PR's or push's
+only warn). A reviewed false positive that only a past commit holds is listed in
+`.github/secret-scan-reviewed.json`, which `.github/scripts/secret_scan_report.mjs`
+applies; the weekly sweep fails on an entry that has gone stale ([decisions
+§ 2689](../architecture/decisions.md)). The `workflow_call` path from `ci.yml` scans the PR's or push's
 range; the weekly `cron` is the only
 scan that reads the whole of `main`'s history, and it reaches the gate by no
 route at all -- it runs on no PR. It failed every week from 2026-05-18 to
