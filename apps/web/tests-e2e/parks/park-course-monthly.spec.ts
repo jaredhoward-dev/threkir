@@ -184,6 +184,38 @@ test.describe('monthly park course boards', () => {
 		await expect(page).toHaveURL(new RegExp(`${base}$`));
 	});
 
+	test('a board read that lands after a newer pick is dropped, not shown under the newer month', async ({ page, mockRoute }) => {
+		const p = planted!;
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => (release = resolve));
+		const isLastMonth = (url: string) => {
+			const q = new URL(url).searchParams;
+			return q.get('p_season') === String(lastMonth.year) && q.get('p_month') === String(lastMonth.month);
+		};
+		await mockRoute(page, '**/rest/v1/rpc/global_segment_leaderboard*', async (route) => {
+			if (isLastMonth(route.request().url())) await held;
+			await route.fallback();
+		});
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop?period=${period(thisMonth)}`);
+		const first = page.getByTestId('park-board').locator('li').nth(0).locator('.value');
+		await expect(first).toHaveText('10:00');
+
+		// Last month's board is slow; the runner steps back to this month first.
+		await page.getByTestId('park-period-prev').click();
+		await expect(page.getByTestId('park-period-month')).toHaveText(label(lastMonth));
+		await page.getByTestId('park-period-next').click();
+		await expect(page.getByTestId('park-period-month')).toHaveText(label(thisMonth));
+		await expect(first).toHaveText('10:00');
+
+		const landed = page.waitForResponse((r) => r.url().includes('global_segment_leaderboard') && isLastMonth(r.url()));
+		release();
+		await landed;
+		// Let the page handle the late answer before reading the board again.
+		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+		await expect(first).toHaveText('10:00');
+		await expect(page.getByTestId('park-board').locator('li').nth(1).locator('.value')).toHaveText('11:40');
+	});
+
 	test('a ?period= link opens straight on that month, and a month still to come opens this year', async ({ page }) => {
 		const p = planted!;
 		const base = `/parks/us-va/${p.parkSlug}/month-loop`;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -320,6 +321,34 @@ class _ParksApi extends ApiClient {
         rank: 1,
       ),
     ];
+  }
+}
+
+/// The all-time fastest board answers only once [allTime] completes.
+class _SlowAllTimeApi extends _ParksApi {
+  final allTime = Completer<void>();
+
+  @override
+  Future<List<GlobalSegmentLeaderboardEntry>> fetchGlobalSegmentLeaderboard(
+    String segmentId, {
+    String? gender,
+    String? ageBand,
+    String? clubId,
+    int? season,
+    int? month,
+    int limit = 50,
+  }) async {
+    final board = super.fetchGlobalSegmentLeaderboard(
+      segmentId,
+      gender: gender,
+      ageBand: ageBand,
+      clubId: clubId,
+      season: season,
+      month: month,
+      limit: limit,
+    );
+    if (season == null) await allTime.future;
+    return board;
   }
 }
 
@@ -1538,6 +1567,41 @@ void main() {
         await _settle(tester);
         expect(api.completionSeasons, [null]);
         expect(find.text('3 days'), findsOneWidget);
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'a board read that lands after a newer pick is dropped, not shown '
+      'under the newer chip',
+      (tester) async {
+        tallView(tester);
+        final api = _SlowAllTimeApi();
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: api,
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(),
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(find.text('7:10'), findsOneWidget);
+
+        // All time is slow; the runner goes back to this year before it lands.
+        await tester.tap(find.text('All time'));
+        await _settle(tester);
+        await tester.tap(find.text('This year (2026)'));
+        await _settle(tester);
+        expect(find.text('7:10'), findsOneWidget);
+
+        api.allTime.complete();
+        await _settle(tester);
+        expect(api.leaderboardSeasons, [2026, null, 2026]);
+        // This year's board stays: Me's 7:10, not the all-time 6:40.
+        expect(find.text('7:10'), findsOneWidget);
+        expect(find.text('6:40'), findsNothing);
         await _unmount(tester);
       },
     );

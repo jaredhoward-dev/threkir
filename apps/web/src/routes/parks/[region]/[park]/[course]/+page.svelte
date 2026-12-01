@@ -263,23 +263,31 @@
 		}
 	}
 
+	/// Bumped by every board read; a read that lands after a newer one began
+	/// is dropped, so a slow board never shows under a newer pick.
+	let boardRead = 0;
+
 	async function refreshBoard(segmentId: string) {
+		const read = ++boardRead;
 		boardFailed = false;
 		fastest = null;
 		completions = null;
 		const args = periodArgs ?? { season: null, month: null };
 		try {
 			if (boardKind === 'fastest') {
-				fastest = await fetchGlobalSegmentLeaderboard(segmentId, {
+				const board = await fetchGlobalSegmentLeaderboard(segmentId, {
 					gender: genderFilter,
 					ageBand: ageFilter,
 					season: args.season,
 					month: args.month,
 				});
+				if (read === boardRead) fastest = board;
 			} else {
-				completions = await fetchGlobalSegmentCompletions(segmentId, args.season, 50, args.month);
+				const board = await fetchGlobalSegmentCompletions(segmentId, args.season, 50, args.month);
+				if (read === boardRead) completions = board;
 			}
 		} catch (e) {
+			if (read !== boardRead) return;
 			console.error('park course board failed', e);
 			boardFailed = true;
 		}
