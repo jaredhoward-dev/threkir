@@ -11,12 +11,11 @@ import '../integration_test/store/scripted_location.dart';
 double _metresBetween(Position a, Position b) => Geolocator.distanceBetween(
     a.latitude, a.longitude, b.latitude, b.longitude);
 
-// The close completes on the event loop, which a widget test's fake clock
-// only turns when pumped.
+// The stream's close completes on the real event loop, which a widget
+// test's fake clock never turns.
 Future<void> _dispose(WidgetTester tester, ScriptedLocation source) async {
-  final closed = source.dispose();
-  await tester.pump();
-  await closed;
+  source.stop();
+  await tester.runAsync(source.dispose);
 }
 
 void main() {
