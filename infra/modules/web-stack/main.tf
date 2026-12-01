@@ -106,7 +106,7 @@ locals {
     # every request to (the `anthropic-workspace-id` header). It names the
     # workspace and authorises nothing: the request is SigV4-signed by the
     # execution role, and var.claude_platform_workspace_arn is what lets that
-    # role invoke it (decisions § 2687). Unset with that provider means 503.
+    # role invoke it (decisions § 2688). Unset with that provider means 503.
     "ANTHROPIC_AWS_WORKSPACE_ID",
   ]
 
@@ -638,7 +638,7 @@ resource "aws_iam_role_policy_attachment" "lambda_xray" {
 # GetWebIdentityToken is held to that gateway and Anthropic's two audiences,
 # the condition AWS's own Anthropic managed policies use. AWS models no
 # resource for either STS action. The role is shared by the eight functions;
-# only the coach bundle builds a Claude client (decisions § 2687).
+# only the coach bundle builds a Claude client (decisions § 2688).
 resource "aws_iam_role_policy" "claude_platform" {
   count = var.claude_platform_workspace_arn == null ? 0 : 1
   name  = "${local.resource_prefix}-claude-platform"

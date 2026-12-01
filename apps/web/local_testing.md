@@ -117,7 +117,7 @@ Same pattern as Google. Apple requires a paid developer account and a more invol
 
 ### AI coach (Anthropic and Ollama)
 
-The coach endpoint at `/api/coach/+server.ts` supports three providers, picked by `COACH_PROVIDER` in `.env.local`; the assistant endpoints beside it (`/api/coach/*`) follow the same switch for their Claude client. Local dev uses the API key or Ollama. `COACH_PROVIDER=anthropic-aws` (Claude Platform on AWS, what production moves to, decisions § 2687) also works locally if `ANTHROPIC_AWS_WORKSPACE_ID` and `AWS_REGION` are set and your shell has AWS credentials allowed to call that workspace, but it is not the dev path.
+The coach endpoint at `/api/coach/+server.ts` supports three providers, picked by `COACH_PROVIDER` in `.env.local`; the assistant endpoints beside it (`/api/coach/*`) follow the same switch for their Claude client. Local dev uses the API key or Ollama. `COACH_PROVIDER=anthropic-aws` (Claude Platform on AWS, what production moves to, decisions § 2688) also works locally if `ANTHROPIC_AWS_WORKSPACE_ID` and `AWS_REGION` are set and your shell has AWS credentials allowed to call that workspace, but it is not the dev path.
 
 **Prod path — Anthropic (default)**
 1. `COACH_PROVIDER=anthropic` (or unset), `ANTHROPIC_API_KEY=sk-ant-...`.

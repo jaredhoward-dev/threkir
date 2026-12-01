@@ -613,7 +613,7 @@ function writeResult(
 // `anthropic-aws` the key goes unused: the workspace id is a plain env var
 // (it names the workspace, it does not authorise anything) and AWS_REGION is
 // the one the Lambda runtime sets, so the request is signed by this
-// function's own role (decisions § 2687).
+// function's own role (decisions § 2688).
 function claudeAccessFrom(anthropicApiKey: string | undefined): ClaudeAccess {
 	return claudeAccessFromEnv({
 		COACH_PROVIDER: process.env.COACH_PROVIDER,

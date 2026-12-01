@@ -82,7 +82,7 @@ variable "alert_emails" {
 }
 
 variable "claude_platform_workspace_arn" {
-  description = "Claude Platform on AWS workspace ARN the coach Lambda's role may invoke (COACH_PROVIDER=anthropic-aws). Non-secret. Null grants nothing. See infra/modules/web-stack/variables.tf and decisions § 2687."
+  description = "Claude Platform on AWS workspace ARN the coach Lambda's role may invoke (COACH_PROVIDER=anthropic-aws). Non-secret. Null grants nothing. See infra/modules/web-stack/variables.tf and decisions § 2688."
   type        = string
   default     = null
 }

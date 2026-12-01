@@ -25,7 +25,7 @@ For the orthogonal "how a tag triggers a build" mechanics, see [releasing.md](re
 | Apple Watch | `apps/watch_ios/` | Bundled inside the iOS app — no separate listing | Plan |
 | RevenueCat | (third party) | RevenueCat dashboard — webhook to `apps/backend/supabase/functions/revenuecat-webhook` | Plan |
 | MapTiler | (third party) | MapTiler Cloud — `PUBLIC_MAPTILER_KEY` shared by web + Wear OS | Plan |
-| Anthropic API | (third party) | Moving to Claude Platform on AWS (`COACH_PROVIDER=anthropic-aws`, `aws-external-anthropic.<region>.api.aws`, SigV4 from the Lambda's role, no key — [decisions § 2687](../architecture/decisions.md)) at the owner's cutover below. Until then api.anthropic.com — `ANTHROPIC_API_KEY` reaches the coach Lambda as part of a KMS ciphertext the handler decrypts at cold start, never as a plaintext env var (Terraform reads it from the sops file in the private estate repo and encrypts it under the env's own CMK — [decisions § 1671](../architecture/decisions.md)) | Plan |
+| Anthropic API | (third party) | Moving to Claude Platform on AWS (`COACH_PROVIDER=anthropic-aws`, `aws-external-anthropic.<region>.api.aws`, SigV4 from the Lambda's role, no key — [decisions § 2688](../architecture/decisions.md)) at the owner's cutover below. Until then api.anthropic.com — `ANTHROPIC_API_KEY` reaches the coach Lambda as part of a KMS ciphertext the handler decrypts at cold start, never as a plaintext env var (Terraform reads it from the sops file in the private estate repo and encrypts it under the env's own CMK — [decisions § 1671](../architecture/decisions.md)) | Plan |
 
 Per-service deep dives:
 
@@ -1033,7 +1033,7 @@ state. Do this under the operator's own SSO profile, preview first:
 
 ### Claude Platform on AWS — the owner's cutover
 
-Every AI endpoint can reach Claude through Claude Platform on AWS (`COACH_PROVIDER=anthropic-aws`), signed by the coach Lambda's execution role with no stored key ([decisions § 2687](../architecture/decisions.md)). It is built and off: production stays on `anthropic` and `ANTHROPIC_API_KEY` until these steps, in order, are done by the owner.
+Every AI endpoint can reach Claude through Claude Platform on AWS (`COACH_PROVIDER=anthropic-aws`), signed by the coach Lambda's execution role with no stored key ([decisions § 2688](../architecture/decisions.md)). It is built and off: production stays on `anthropic` and `ANTHROPIC_API_KEY` until these steps, in order, are done by the owner.
 
 1. Subscribe to Claude Platform on AWS in the threkir AWS account (AWS Marketplace).
 2. Create the workspace in the coach Lambda's region (`us-east-1`), with a spend limit: it replaces the API key's console cap as the ceiling on a runaway bill.

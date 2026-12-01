@@ -1,7 +1,7 @@
 // The one place a Claude client is built. Every AI endpoint (the Coach turn
 // and the seven non-streaming assistants) reaches the model through
 // `createClaudeClient`, so `COACH_PROVIDER` picks the transport for all of
-// them at once (decisions § 2687).
+// them at once (decisions § 2688).
 //
 // `anthropic` signs with an API key. `anthropic-aws` is Claude Platform on
 // AWS: the same Messages API and bare model IDs, operated by Anthropic,

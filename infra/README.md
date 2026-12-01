@@ -429,7 +429,7 @@ effect only under `COACH_PROVIDER=anthropic-aws`. The account also needs
 `aws iam enable-outbound-web-identity-federation --profile threkir` once. The
 full cutover, in order, is in
 [docs/ops/deployment.md § Claude Platform on AWS](../docs/ops/deployment.md#claude-platform-on-aws--the-owners-cutover);
-the reasoning is [decisions § 2687](../docs/architecture/decisions.md).
+the reasoning is [decisions § 2688](../docs/architecture/decisions.md).
 
 ## State
 

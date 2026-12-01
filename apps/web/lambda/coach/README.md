@@ -43,7 +43,7 @@ The CI workflow (`.github/workflows/release-web.yml`) runs the same script.
   (Claude Platform on AWS), with the `AWS_REGION` the runtime sets. Plain on
   purpose: it names the workspace, and the request is SigV4-signed by the
   execution role, which Terraform grants `CreateInference` on that one
-  workspace when `claude_platform_workspace_arn` is set (decisions § 2687).
+  workspace when `claude_platform_workspace_arn` is set (decisions § 2688).
   Unset under that provider, every endpoint refuses before spending quota.
 - `SENTRY_DSN` — optional, and it is what makes a failure visible anywhere
   but CloudWatch. Terraform feeds it from `local.sentry_env`; unset means the

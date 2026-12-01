@@ -60,7 +60,7 @@ variable "extra_lambda_env" {
 }
 
 variable "claude_platform_workspace_arn" {
-  description = "ARN of the Claude Platform on AWS workspace the coach Lambda calls when COACH_PROVIDER=anthropic-aws (arn:aws:aws-external-anthropic:<region>:<account>:workspace/<id>). Non-secret. Null (the default) grants nothing, and the provider refuses before any call. Set it with ANTHROPIC_AWS_WORKSPACE_ID in the sops file; the workspace must be in the Lambda's region. decisions § 2687."
+  description = "ARN of the Claude Platform on AWS workspace the coach Lambda calls when COACH_PROVIDER=anthropic-aws (arn:aws:aws-external-anthropic:<region>:<account>:workspace/<id>). Non-secret. Null (the default) grants nothing, and the provider refuses before any call. Set it with ANTHROPIC_AWS_WORKSPACE_ID in the sops file; the workspace must be in the Lambda's region. decisions § 2688."
   type        = string
   default     = null
   validation {

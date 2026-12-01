@@ -28,5 +28,5 @@ budget_alert_emails      = ["you@example.com"]
 alert_emails = ["you@example.com"]
 
 # Claude Platform on AWS workspace the coach Lambda may call under
-# COACH_PROVIDER=anthropic-aws (decisions § 2687). Null grants nothing.
+# COACH_PROVIDER=anthropic-aws (decisions § 2688). Null grants nothing.
 # claude_platform_workspace_arn = "arn:aws:aws-external-anthropic:us-east-1:<account>:workspace/<id>"
