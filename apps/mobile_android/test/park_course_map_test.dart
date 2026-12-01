@@ -4,6 +4,7 @@ import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/course_jump.dart';
 import '../lib/gate_crossing.dart' show Gate;
@@ -168,6 +169,34 @@ void main() {
   });
 
   group('ParksMap markers (issue #1508, decisions § 2663)', () {
+    // The chip's fill is opaque `surface`, white in light and nightRaised in
+    // dark, so on a tile that matches it the edge is the whole boundary. A
+    // tile can be anything, so the edge is measured against both extremes;
+    // passing at both bounds passes for every tile between them.
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
+      test('$name: the chip edge clears 3:1 over white and black tiles', () {
+        final scheme = theme.colorScheme;
+        final edge = Color.alphaBlend(parkChipEdge(scheme), scheme.surface);
+        for (final tile in const [Color(0xFFFFFFFF), Color(0xFF000000)]) {
+          expect(_contrast(edge, tile), greaterThanOrEqualTo(3.0),
+              reason: '$name chip edge over $tile');
+        }
+      });
+
+      test('$name: the onSurface@0.10 hairline it replaced did not', () {
+        final scheme = theme.colorScheme;
+        final old = Color.alphaBlend(
+            scheme.onSurface.withValues(alpha: 0.10), scheme.surface);
+        final matching = theme.brightness == Brightness.light
+            ? const Color(0xFFFFFFFF)
+            : const Color(0xFF000000);
+        expect(_contrast(old, matching), lessThan(3.0));
+      });
+    }
+
     const longName = 'Sir Walter Raleigh Memorial State Recreation Area';
 
     ParkMapPin pin(
@@ -433,4 +462,16 @@ void main() {
       await _unmount(tester);
     });
   });
+}
+
+double _luminance(Color c) {
+  double chan(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * chan(c.r) + 0.7152 * chan(c.g) + 0.0722 * chan(c.b);
+}
+
+double _contrast(Color a, Color b) {
+  final la = _luminance(a);
+  final lb = _luminance(b);
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }

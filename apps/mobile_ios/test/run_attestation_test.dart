@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -204,6 +203,7 @@ void main() {
       AppAttestKeyState? state,
       bool supported = true,
       Object? platformError,
+      Object? generateError,
       Object? postError,
     }) {
       final calls = <String>[];
@@ -217,6 +217,7 @@ void main() {
             case 'isSupported':
               return supported;
             case 'generateKey':
+              if (generateError != null) throw generateError;
               return 'key-1';
             default:
               if (platformError != null) throw platformError;
@@ -313,6 +314,45 @@ void main() {
       );
       await expectLater(transient.source.requestToken(hash), throwsA(isA<PlatformException>()));
       expect(transient.saved, isEmpty);
+    });
+
+    test('a 409 stale or a gate-off answer to an attestation keeps the key, unattested', () async {
+      for (final error in ['stale', 'attestation_disabled']) {
+        final h = harness(postError: FunctionException(status: 409, details: {'error': error}));
+        final token = (await h.source.requestToken(hash))!;
+        await expectLater(h.source.submit(runId, token), throwsA(isA<FunctionException>()));
+        expect(h.saved.map((s) => (s?.keyId, s?.attested)), [('key-1', false)], reason: error);
+      }
+    });
+
+    test('server not configured: keeps the key and asks nothing more this session', () async {
+      final h = harness(
+        state: const AppAttestKeyState('key-1', attested: true),
+        postError: FunctionException(status: 503, details: {'error': 'not_configured'}),
+      );
+      final token = (await h.source.requestToken(hash))!;
+      await expectLater(h.source.submit(runId, token), throwsA(isA<FunctionException>()));
+      expect(h.saved, isEmpty);
+      h.calls.clear();
+      expect(await h.source.requestToken(hash), isNull);
+      expect(h.calls, isEmpty);
+    });
+
+    test('a build without the App Attest entitlement makes no key and stops asking', () async {
+      final h = harness(generateError: PlatformException(code: 'unsupported'));
+      expect(await h.source.requestToken(hash), isNull);
+      expect(h.saved, isEmpty);
+      expect(await h.source.requestToken(hash), isNull);
+      expect(h.calls, ['isSupported', 'generateKey']);
+    });
+
+    test('unsupported while attesting an existing key keeps the key', () async {
+      final h = harness(
+        state: const AppAttestKeyState('key-1'),
+        platformError: PlatformException(code: 'unsupported'),
+      );
+      expect(await h.source.requestToken(hash), isNull);
+      expect(h.saved, isEmpty);
     });
 
     test('an unsupported device asks for nothing', () async {

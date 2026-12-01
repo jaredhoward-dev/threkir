@@ -221,17 +221,22 @@ Deno.test('unreadable stored bytes: 422, nothing decoded', async () => {
 
 const fx = fixture;
 
-function keyStore(taken = false) {
-  const keys = new Map<string, { userId: string; publicKey: string; counter: number }>();
+function keyStore(taken = false, allowDevelopment = false) {
+  const keys = new Map<
+    string,
+    { userId: string; publicKey: string; counter: number; environment: 'production' | 'development' }
+  >();
   const deps: AppAttestDeps = {
-    config: { appId: fx.appId, allowDevelopment: false, rootDer: pemToDer(fx.rootPem) },
+    config: { appId: fx.appId, allowDevelopment, rootDer: pemToDer(fx.rootPem) },
     key: async (keyId, userId) => {
       const k = keys.get(keyId);
-      return k && k.userId === userId ? { publicKey: k.publicKey, counter: k.counter } : null;
+      return k && k.userId === userId
+        ? { publicKey: k.publicKey, counter: k.counter, environment: k.environment }
+        : null;
     },
-    registerKey: async (keyId, userId, publicKey) => {
+    registerKey: async (keyId, userId, publicKey, environment) => {
       if (taken) return 'taken';
-      if (!keys.has(keyId)) keys.set(keyId, { userId, publicKey, counter: 0 });
+      if (!keys.has(keyId)) keys.set(keyId, { userId, publicKey, counter: 0, environment });
       return 'registered';
     },
     advanceCounter: async (keyId, userId, counter) => {
@@ -273,6 +278,7 @@ Deno.test('app_attest: attestation registers the key, then assertions pass once 
   assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
   assert(h.recorded[1].summary.passed);
   assertEquals(h.recorded[1].summary.deviceVerdicts, ['assertion']);
+  assertEquals(h.recorded[1].summary.appVerdict, 'production');
   // The same assertion again is a replay: recorded, failed on the counter.
   assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
   assertEquals(h.recorded[2].summary.reasons, ['counter']);
@@ -333,4 +339,27 @@ Deno.test('app_attest: a key-store failure is 503 and records nothing', async ()
   const res = await makeRunAttestHandler(h.deps)(post(attestBody('assertion', fx.assertions.counter1)));
   assertEquals(res.status, 503);
   assertEquals(h.recorded, []);
+});
+
+Deno.test('app_attest: a development key asserts only while development keys are allowed', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps });
+  const handler = makeRunAttestHandler(h.deps);
+  await handler(post(attestBody('attestation', fx.production.attestation)));
+  // As if registered under APP_ATTEST_ALLOW_DEVELOPMENT=true, since turned off.
+  store.keys.get(fx.production.keyId)!.environment = 'development';
+  await handler(post(attestBody('assertion', fx.assertions.counter1)));
+  assertEquals(h.recorded[1].summary.passed, false);
+  assertEquals(h.recorded[1].summary.reasons, ['environment']);
+  assertEquals(h.recorded[1].summary.appVerdict, 'development');
+  assertEquals(store.keys.get(fx.production.keyId)!.counter, 0);
+
+  const allowed = keyStore(false, true);
+  const h2 = harness({ appAttest: allowed.deps });
+  const handler2 = makeRunAttestHandler(h2.deps);
+  await handler2(post(attestBody('attestation', fx.production.attestation)));
+  allowed.keys.get(fx.production.keyId)!.environment = 'development';
+  await handler2(post(attestBody('assertion', fx.assertions.counter1)));
+  assert(h2.recorded[1].summary.passed);
+  assertEquals(h2.recorded[1].summary.appVerdict, 'development');
 });

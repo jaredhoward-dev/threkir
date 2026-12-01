@@ -1266,8 +1266,9 @@ double parkChipStemInset(double chipHeight) =>
     chipHeight * kParkChipStemInset / _kParkChipHeight;
 
 /// How tall a marker chip is at [scaler]: the 48 dp floor, or its tallest
-/// content once the text outgrows it, a line of the 14 dp chip text (the
-/// name, or the count in the crowd's 32 dp disc) in [base]. The chips have
+/// content once the text outgrows it, a line of the chip text (the name, or
+/// the count in the crowd's 32 dp disc) in [base], `labelLarge`'s 14 dp step
+/// at w800 as the chips set it. The chips have
 /// no vertical padding, so this is the height they lay out at, the web's
 /// `markerBox` rule (decisions § 2663).
 @visibleForTesting
@@ -1275,8 +1276,8 @@ double parkChipHeight(TextStyle? base, TextScaler scaler) {
   final line = TextPainter(
     text: TextSpan(
       text: 'Hg',
-      style: base?.copyWith(fontSize: 14, fontWeight: FontWeight.w800) ??
-          const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+      style: base?.copyWith(fontWeight: FontWeight.w800) ??
+          const TextStyle(fontWeight: FontWeight.w800),
     ),
     textDirection: TextDirection.ltr,
     textScaler: scaler,
@@ -1591,6 +1592,17 @@ class _RenderEdgeClamp extends RenderShiftedBox {
   }
 }
 
+/// The edge both marker chips draw: the theme's line token at full
+/// strength. On a tile as light as the light chip's white fill, or as dark as
+/// the dark chip's, the edge is the only thing separating chip from map, so it
+/// is a boundary and owes 3:1 against every tile (decisions § 2663): the line
+/// token reads 3.607:1 / 5.822:1 over white / black tiles in light and
+/// 4.935:1 / 4.255:1 in dark, where the `onSurface@0.10` it replaced read
+/// 1.224:1 on a white tile in light and 1.617:1 on a black one in dark.
+/// Measured in park_course_map_test.dart.
+@visibleForTesting
+Color parkChipEdge(ColorScheme scheme) => scheme.outlineVariant;
+
 /// The chip both marker kinds share: a 48 dp pill on the surface with a
 /// hairline edge and a soft two-layer shadow, which shrinks to 0.97 while
 /// pressed and wears a focus ring (2 dp surface gap, 2 dp primary) when a
@@ -1695,7 +1707,7 @@ class _ParkGroupChip extends StatelessWidget {
     final base = theme.textTheme.labelLarge;
     return _MarkerChip(
       fill: scheme.surface,
-      edge: scheme.onSurface.withValues(alpha: 0.10),
+      edge: parkChipEdge(scheme),
       padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
       label: l10n.parksMapGroupLabel(count),
       onTap: onTap,
@@ -1715,7 +1727,6 @@ class _ParkGroupChip extends StatelessWidget {
                 '$count',
                 maxLines: 1,
                 style: base?.copyWith(
-                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: scheme.onPrimary,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -1730,7 +1741,6 @@ class _ParkGroupChip extends StatelessWidget {
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
                 style: base?.copyWith(
-                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.14,
                   color: scheme.onSurface,
@@ -1771,7 +1781,7 @@ class _ParkPinChip extends StatelessWidget {
     final courses = l10n.parksCourseCount(pin.courseCount);
     return _MarkerChip(
       fill: scheme.surface,
-      edge: scheme.onSurface.withValues(alpha: 0.10),
+      edge: parkChipEdge(scheme),
       padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
       label: l10n.parksMapMarkerLabel(pin.name, courses),
       onTap: onTap,
@@ -1790,7 +1800,6 @@ class _ParkPinChip extends StatelessWidget {
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
                   style: base?.copyWith(
-                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.14,
                     color: scheme.onSurface,
@@ -1819,8 +1828,7 @@ class _ParkPinChip extends StatelessWidget {
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
-                  style: base?.copyWith(
-                    fontSize: 12,
+                  style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: semantic.success,
                     fontFeatures: const [FontFeature.tabularFigures()],

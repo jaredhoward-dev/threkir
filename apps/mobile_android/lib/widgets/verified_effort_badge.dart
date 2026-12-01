@@ -21,6 +21,7 @@ class VerifiedEffortBadge extends StatelessWidget {
       excludeFromSemantics: true,
       child: Semantics(
         label: label,
+        excludeSemantics: true,
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 4),
           child: Icon(

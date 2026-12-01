@@ -96,9 +96,12 @@ class ScriptedLocation extends GeolocatorPlatform {
     _timer = null;
   }
 
-  Future<void> dispose() async {
+  /// Stop the fixes and close the stream. The close is not awaited: its
+  /// future waits on the done event reaching every listener, which a
+  /// listener that has gone away never acknowledges.
+  void dispose() {
     stop();
-    await _out?.close();
+    _out?.close();
     _out = null;
   }
 

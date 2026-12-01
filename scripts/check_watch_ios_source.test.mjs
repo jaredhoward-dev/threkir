@@ -193,7 +193,7 @@ test('a failing claim withholds its own ok line and no other', () => {
 	const cases = [
 		{
 			what: 'claim (1), the first claim in the file',
-			mutate: (dir) => edit(dir, COPY, (s) => s.replace('Text("RUNNING")', 'Text("Still going")')),
+			mutate: (dir) => edit(dir, COPY, (s) => s.replace('Text("Tap to start")', 'Text("Still going")')),
 			own: /^(every localizing literal|all \d+ String Catalog entries)/,
 		},
 		{
@@ -335,7 +335,7 @@ test('a Text literal with no String Catalog entry is refused', () => {
 	// The quiet one. LocalizedStringKey falls back to the key, so every locale
 	// renders the English literal and nothing throws.
 	const { errors } = runMutated((dir) => {
-		edit(dir, COPY, (s) => s.replace('Text("RUNNING")', 'Text("Still going")'));
+		edit(dir, COPY, (s) => s.replace('Text("Tap to start")', 'Text("Still going")'));
 	});
 	assert.equal(matched(errors, /Text\("Still going"\).*no.*String Catalog entry/s).length, 1, errors.join('\n'));
 });
@@ -356,7 +356,7 @@ test('Text(verbatim:) is not a localization key and needs no catalog entry', () 
 	// the guard that recommends it.
 	const { errors } = runMutated((dir) => {
 		edit(dir, COPY, (s) =>
-			s.replace('Text("RUNNING")', 'Text("RUNNING")\n                    Text(verbatim: "Still going")'),
+			s.replace('Text("Tap to start")', 'Text("Tap to start")\n                Text(verbatim: "Still going")'),
 		);
 	});
 	assert.deepEqual(errors, []);
@@ -912,7 +912,7 @@ const PARK = join('WatchApp', 'ParkCourse.swift');
 test('the shipped park course rails agree on every key and the envelope', () => {
 	const { errors, ok } = runMutated(() => {});
 	assert.deepEqual(errors, []);
-	assert.ok(ok.some((o) => /^all 13 park course keys agree/.test(o)), ok.join('\n'));
+	assert.ok(ok.some((o) => /^all 15 park course keys agree/.test(o)), ok.join('\n'));
 	assert.ok(ok.some((o) => /^the `park_course` envelope key agrees/.test(o)), ok.join('\n'));
 });
 
