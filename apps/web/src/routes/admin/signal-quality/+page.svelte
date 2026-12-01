@@ -358,7 +358,7 @@
 		white-space: nowrap;
 	}
 	.beyond {
-		color: var(--color-danger);
+		color: var(--color-danger-text);
 		font-weight: 600;
 	}
 	.filter {
