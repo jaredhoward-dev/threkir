@@ -12965,6 +12965,18 @@
   "@aboutUpdateFailed": {
     "description": "Banner shown when the in-app update flow fails to start"
   },
+  "aboutRateApp": "Rate Threkir",
+  "@aboutRateApp": {
+    "description": "Settings row (About) that opens the app's store listing to rate it"
+  },
+  "aboutRateAppSubtitle": "Leave a rating or review on the store page",
+  "@aboutRateAppSubtitle": {
+    "description": "Subtitle of the Rate Threkir row"
+  },
+  "aboutRateFailed": "Couldn't open the store page. Try again later.",
+  "@aboutRateFailed": {
+    "description": "Banner shown when the store listing fails to open from the Rate Threkir row"
+  },
   "legalPrivacy": "Privacy Policy",
   "@legalPrivacy": {
     "description": "Label for the Privacy Policy link (settings About screen + sign-up consent)"

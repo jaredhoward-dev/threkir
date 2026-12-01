@@ -15242,6 +15242,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t start the update. Try again from the Play Store.'**
   String get aboutUpdateFailed;
 
+  /// Settings row (About) that opens the app's store listing to rate it
+  ///
+  /// In en, this message translates to:
+  /// **'Rate Threkir'**
+  String get aboutRateApp;
+
+  /// Subtitle of the Rate Threkir row
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a rating or review on the store page'**
+  String get aboutRateAppSubtitle;
+
+  /// Banner shown when the store listing fails to open from the Rate Threkir row
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the store page. Try again later.'**
+  String get aboutRateFailed;
+
   /// Label for the Privacy Policy link (settings About screen + sign-up consent)
   ///
   /// In en, this message translates to:

@@ -9954,6 +9954,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Update konnte nicht gestartet werden. Versuche es erneut über den Play Store.';
 
   @override
+  String get aboutRateApp => 'Threkir bewerten';
+
+  @override
+  String get aboutRateAppSubtitle => 'Hinterlasse eine Bewertung im Store';
+
+  @override
+  String get aboutRateFailed =>
+      'Die Store-Seite konnte nicht geöffnet werden. Versuche es später erneut.';
+
+  @override
   String get legalPrivacy => 'Datenschutzerklärung';
 
   @override
