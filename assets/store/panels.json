@@ -9,6 +9,15 @@
   "panels": [
     { "id": "opener", "kind": "opener", "ground": "ramp", "numbers": [] },
     {
+      "id": "live-run",
+      "kind": "device",
+      "ground": "dark",
+      "theme": "dark",
+      "numbers": [],
+      "claims": ["live_run_map_trace"],
+      "screen": { "capture": "live-run" }
+    },
+    {
       "id": "slowest-km",
       "ground": "dark",
       "theme": "dark",
@@ -34,6 +43,7 @@
     },
     {
       "id": "splits-zones",
+      "targets": ["play-phone"],
       "ground": "ramp",
       "theme": "dark",
       "column_dp": 320,
@@ -59,21 +69,8 @@
       "valign": "center"
     },
     {
-      "id": "pacing",
-      "targets": ["appstore-6.9", "appstore-6.3"],
-      "ground": "ramp",
-      "theme": "dark",
-      "column_dp": 320,
-      "numbers": [],
-      "claims": ["raw_positive_gap_even"],
-      "crops": [
-        { "capture": "run-pacing", "from": "splits-title", "to": "splits-title" },
-        { "capture": "run-pacing", "from": "pacing-card", "lift": true }
-      ],
-      "valign": "center"
-    },
-    {
       "id": "predictor",
+      "targets": ["appstore-6.9", "appstore-6.3"],
       "ground": "light",
       "theme": "light",
       "column_dp": 360,
@@ -97,7 +94,26 @@
       ]
     },
     {
+      "id": "club",
+      "kind": "device",
+      "ground": "ramp",
+      "theme": "light",
+      "numbers": [],
+      "claims": ["club_event_and_posts"],
+      "screen": { "capture": "club" }
+    },
+    {
+      "id": "park-course",
+      "kind": "device",
+      "ground": "light",
+      "theme": "light",
+      "numbers": [],
+      "claims": ["park_board_ranked"],
+      "screen": { "capture": "park-course" }
+    },
+    {
       "id": "session-plan",
+      "targets": ["appstore-6.9", "appstore-6.3"],
       "kind": "device",
       "ground": "light",
       "theme": "light",
@@ -107,6 +123,7 @@
     },
     {
       "id": "gym-routine",
+      "targets": ["appstore-6.9", "appstore-6.3"],
       "kind": "device",
       "ground": "dark",
       "theme": "dark",
@@ -116,6 +133,19 @@
     }
   ],
   "alternates": [
+    {
+      "id": "pacing",
+      "ground": "ramp",
+      "theme": "dark",
+      "column_dp": 320,
+      "numbers": [],
+      "claims": ["raw_positive_gap_even"],
+      "crops": [
+        { "capture": "run-pacing", "from": "splits-title", "to": "splits-title" },
+        { "capture": "run-pacing", "from": "pacing-card", "lift": true }
+      ],
+      "valign": "center"
+    },
     {
       "id": "slowest-km-alt",
       "ground": "dark",
@@ -146,6 +176,7 @@
   ],
   "variants": [
     { "name": "variant-b", "targets": ["play-phone"], "replace": { "slowest-km": "slowest-km-alt" } },
-    { "name": "watch", "targets": ["play-phone", "appstore-6.9", "appstore-6.3"], "replace": { "splits-zones": "watch" } }
+    { "name": "watch", "targets": ["play-phone"], "replace": { "splits-zones": "watch" } },
+    { "name": "watch", "targets": ["appstore-6.9", "appstore-6.3"], "replace": { "predictor": "watch" } }
   ]
 }

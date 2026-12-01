@@ -4,17 +4,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart' show GeolocatorPlatform;
 import 'package:integration_test/integration_test.dart';
 
 import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
 import '../../lib/main.dart';
+import '../../lib/orphaned_recording.dart';
+import '../../lib/screens/park_courses_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
 import '../../lib/screens/run_detail_screen.dart';
 import '../../lib/widgets/disclosure_section.dart';
 import '../app_harness.dart';
 import 'demo_data.dart';
+import 'scripted_location.dart';
 import 'store_capture_kit.dart';
 import 'store_numbers.dart';
 import 'store_selectors.dart';
@@ -43,7 +47,7 @@ import 'store_selectors.dart';
 //
 // Each capture is named for what assets/store/panels.json crops from it
 // (run-zones, run-splits, run-pacing, progress, plan, coach, session-plan,
-// gym-routine) and is the
+// gym-routine, club, park-course, live-run) and is the
 // pushed screen's own layer rather than a platform screenshot
 // (store_capture_kit.dart), so the Android emulator and the iOS simulator
 // produce the same files: the PNGs, bounds.json (where each section sits)
@@ -348,6 +352,83 @@ void main() {
     await close();
     await routines.deleteLocal(created.id);
 
+    // ---- the club, device width, light: its feed with the next event and
+    // the members' posts, seeded by store_demo_seed.sql.
+    await open(StoreSelectors.club(app), StoreSelectors.clubNextEvent,
+        theme: ThemeMode.light);
+    final club = clubNumbers(tester, l10n);
+    shots.captures.add(await captureScreen(tester,
+        name: 'club',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'club-next-event': [StoreSelectors.clubNextEvent],
+        }));
+    await close();
+
+    // ---- the park course, device width, light: scrolled to this season's
+    // board, seeded by store_demo_seed.sql.
+    final found = await api.fetchParkCourseBySlugs(kDemoParkSlug, kDemoParkCourseSlug);
+    if (found == null) {
+      fail('the demo park course $kDemoParkSlug/$kDemoParkCourseSlug did not load');
+    }
+    await open(StoreSelectors.parkCourse(api, found), find.byType(ParkCourseScreen),
+        theme: ThemeMode.light);
+    await scrollUntilBuilt(tester, verticalListOf(ParkCourseScreen),
+        StoreSelectors.parkBoardControls);
+    await pumpUntil(tester,
+        () => StoreSelectors.parkBoardRows.evaluate().length >= kDemoParkBoardSize,
+        describe: 'the park board to list its $kDemoParkBoardSize runners');
+    await revealNearTop(tester, StoreSelectors.parkBoardControls, marginDp: 96);
+    await settle(tester, const Duration(seconds: 2));
+    final park = parkBoardNumbers(tester);
+    shots.captures.add(await captureScreen(tester,
+        name: 'park-course',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'park-board-controls': [StoreSelectors.parkBoardControls],
+        }));
+    await close();
+
+    // ---- a run in progress, device width, dark: the Run page recording on
+    // the scripted location (scripted_location.dart) for kLiveRunDuration,
+    // then photographed with the map and the stats panel as the runner sees
+    // them. The run never ends: popping the screen checkpoints it as an
+    // in-progress run, which is dropped straight after, so nothing reaches
+    // the run store or the server. One a failed run left is dropped first.
+    await app.runStore.clearInProgress();
+    orphanedRecording.value = null;
+    // Past the one-time pre-run hint a runner has already met, so START goes
+    // straight into the countdown.
+    await app.preferences.setBatteryOptHintShown();
+    final location = ScriptedLocation();
+    final platform = ScriptedLocation.install(location);
+    final Map<String, Object?> live;
+    try {
+      await open(StoreSelectors.runScreen(app), StoreSelectors.runIdleStart,
+          theme: ThemeMode.dark);
+      await tester.tap(StoreSelectors.runIdleStart);
+      await pumpUntilFound(tester, StoreSelectors.liveStats,
+          describe: 'the countdown to start the recording');
+      await settle(tester, kLiveRunDuration);
+      live = liveRunNumbers(
+          tester, location.sent * kLiveRunMetresPerSecond);
+      shots.captures.add(await captureScreen(tester,
+          name: 'live-run',
+          boundary: boundary,
+          pixelRatio: deviceDpr,
+          sections: {
+            'live-stats': [StoreSelectors.liveStats],
+          }));
+      await close();
+    } finally {
+      await location.dispose();
+      GeolocatorPlatform.instance = platform;
+      await app.runStore.clearInProgress();
+      orphanedRecording.value = null;
+    }
+
     // The same read the coach uses to pick its daily allowance.
     final tier = await api.isPro() ? 'pro' : 'free';
 
@@ -358,7 +439,13 @@ void main() {
       'run': run,
       'predictor': predictor,
       'plan': plan,
-      'screens': {'session': session, 'routine': routine},
+      'screens': {
+        'session': session,
+        'routine': routine,
+        'club': club,
+        'park_board': park,
+        'live_run': live,
+      },
     });
   });
 }

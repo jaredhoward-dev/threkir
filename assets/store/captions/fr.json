@@ -6,6 +6,12 @@
       "Ensemble."
     ]
   },
+  "live-run": {
+    "headline": [
+      "Chaque pas,",
+      "sur la carte."
+    ]
+  },
   "slowest-km": {
     "kicker": "Ton km le plus lent",
     "headline": [
@@ -66,6 +72,20 @@
       "Un coach qui lit",
       "ton plan et",
       "tes sorties."
+    ]
+  },
+  "club": {
+    "headline": [
+      "La sortie",
+      "du club,",
+      "et ses messages."
+    ]
+  },
+  "park-course": {
+    "headline": [
+      "Des parcs et",
+      "leur classement",
+      "de saison."
     ]
   },
   "session-plan": {

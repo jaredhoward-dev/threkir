@@ -2,6 +2,9 @@
   "opener": {
     "headline": ["Run. Train.", "Together."]
   },
+  "live-run": {
+    "headline": ["Every step", "on the map."]
+  },
   "slowest-km": {
     "kicker": "Your slowest km",
     "headline": ["{slowest.raw} up the hill.", "{slowest.gap} on the flat."],
@@ -29,6 +32,12 @@
   },
   "coach": {
     "headline": ["A coach that", "reads your plan", "and your runs."]
+  },
+  "club": {
+    "headline": ["Your club’s", "next run and", "every post."]
+  },
+  "park-course": {
+    "headline": ["Park loops,", "with a season", "leaderboard."]
   },
   "session-plan": {
     "headline": ["Yoga for runners,", "step by step."]

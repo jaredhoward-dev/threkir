@@ -1021,6 +1021,11 @@ def panel_sets(config: dict, targets: list[str]):
         yield target, target, listing
         for variant in config.get("variants", []):
             if target in variant["targets"]:
+                missing = sorted(set(variant["replace"]) - {p["id"] for p in listing})
+                if missing:
+                    raise RenderError(f"variant {variant['name']} replaces {', '.join(missing)}, which "
+                                      f"{target}'s listing doesn't hold, so the variant would render "
+                                      f"the listing unchanged")
                 swapped = [by_id[variant["replace"].get(p["id"], p["id"])] for p in listing]
                 yield target, f"{target}-{variant['name']}", swapped
 

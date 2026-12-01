@@ -286,6 +286,57 @@
     1080,
     2337
    ]
+  },
+  "club": {
+   "file": "club.png",
+   "theme": "light",
+   "dpr": 2.625,
+   "sections": {
+    "club-next-event": [
+     42,
+     180,
+     996,
+     300
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "park-course": {
+   "file": "park-course.png",
+   "theme": "light",
+   "dpr": 2.625,
+   "sections": {
+    "park-board-controls": [
+     42,
+     250,
+     996,
+     140
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "live-run": {
+   "file": "live-run.png",
+   "theme": "dark",
+   "dpr": 2.625,
+   "sections": {
+    "live-stats": [
+     0,
+     1500,
+     1080,
+     800
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
   }
  }
 }
