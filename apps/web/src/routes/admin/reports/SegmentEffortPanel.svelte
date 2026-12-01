@@ -2,13 +2,18 @@
 	// One catalogue effort's state, reason and decision history, with the
 	// exclude / hold / restore actions (issue #1455, decisions § 2630). The
 	// server checks the admin, logs the decision against them, revokes what an
-	// effort leaving the boards alone earned and tells the runner.
+	// effort leaving the boards alone earned and tells the runner. While the
+	// runner's appeal waits, the actions are its answer instead: restore, or
+	// keep off with the reason the runner reads (decisions § 2669).
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import {
+		adminDecideSegmentEffortAppeal,
 		adminSetSegmentEffortState,
 		fetchAdminSegmentEffort,
+		fetchAdminSegmentEffortAppeal,
 		fetchSegmentEffortHistory,
 		type AdminSegmentEffort,
+		type AdminSegmentEffortAppeal,
 		type SegmentEffortStateLogEntry,
 	} from '#lib/core/data.ts';
 	import { formatDuration, formatRelativeTime } from '#lib/format/time.ts';
@@ -33,21 +38,26 @@
 
 	let effort = $state<AdminSegmentEffort | null>(null);
 	let history = $state<SegmentEffortStateLogEntry[]>([]);
+	let appeal = $state<AdminSegmentEffortAppeal | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let reason = $state('');
 	let busy = $state(false);
 	let confirming = $state<EffortAction | null>(null);
+	let confirmingAppeal = $state<'restore' | 'keep' | null>(null);
 
 	async function load(id: string) {
 		loading = true;
 		loadError = null;
 		try {
 			effort = await fetchAdminSegmentEffort(id);
-			history = effort ? await fetchSegmentEffortHistory(id) : [];
+			[history, appeal] = effort
+				? await Promise.all([fetchSegmentEffortHistory(id), fetchAdminSegmentEffortAppeal(id)])
+				: [[], null];
 		} catch (e) {
 			effort = null;
 			history = [];
+			appeal = null;
 			loadError = errorCopy(e, t, 'admin.reports.effort.loadFailed');
 		} finally {
 			loading = false;
@@ -57,6 +67,21 @@
 	$effect(() => {
 		void load(effortId);
 	});
+
+	async function decideAppeal(restore: boolean) {
+		if (!effort || busy || !effortReasonValid(reason)) return;
+		busy = true;
+		try {
+			await adminDecideSegmentEffortAppeal(effort.effort_id, restore, trimEffortReason(reason));
+			showToast(t('admin.reports.effort.appealDecided'), 'success');
+			reason = '';
+			await load(effort.effort_id);
+		} catch (e) {
+			showToast(t('admin.reports.effort.failed', { error: errorCopy(e, t, 'admin.reports.effort.failed') }), 'error');
+		} finally {
+			busy = false;
+		}
+	}
 
 	async function decide(state: SegmentEffortState) {
 		if (!effort || busy || !effortReasonValid(reason)) return;
@@ -98,6 +123,13 @@
 			<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
 			{#if effort.state_reason}: {effort.state_reason}{/if}
 		</p>
+		{#if appeal}
+			<div class="appeal" data-testid="admin-effort-appeal">
+				<strong>{t('admin.reports.effort.appealTitle')}</strong>
+				<span class="muted">· {formatRelativeTime(appeal.created_at)}</span>
+				<p class="notes">{appeal.notes ?? t('admin.reports.effort.appealNoNote')}</p>
+			</div>
+		{/if}
 		<label class="reason">
 			<span>{t('admin.reports.effort.reasonLabel')}</span>
 			<textarea
@@ -109,17 +141,36 @@
 			></textarea>
 		</label>
 		<p class="muted">{t('admin.reports.effort.reasonHint')}</p>
-		<div class="actions">
-			{#each effortActions(effort.state) as action (action.state)}
+		{#if appeal && effort.state !== 'ok'}
+			<div class="actions">
 				<button
 					type="button"
-					class={action.destructive ? 'btn btn-danger' : 'btn btn-secondary'}
+					class="btn btn-secondary"
 					disabled={busy || !effortReasonValid(reason)}
-					data-testid={`admin-effort-${action.state}`}
-					onclick={() => (confirming = action)}
-				>{t(action.labelKey)}</button>
-			{/each}
-		</div>
+					data-testid="admin-effort-appeal-restore"
+					onclick={() => (confirmingAppeal = 'restore')}
+				>{t('admin.reports.effort.appealRestore')}</button>
+				<button
+					type="button"
+					class="btn btn-danger"
+					disabled={busy || !effortReasonValid(reason)}
+					data-testid="admin-effort-appeal-keep"
+					onclick={() => (confirmingAppeal = 'keep')}
+				>{t('admin.reports.effort.appealKeep')}</button>
+			</div>
+		{:else}
+			<div class="actions">
+				{#each effortActions(effort.state) as action (action.state)}
+					<button
+						type="button"
+						class={action.destructive ? 'btn btn-danger' : 'btn btn-secondary'}
+						disabled={busy || !effortReasonValid(reason)}
+						data-testid={`admin-effort-${action.state}`}
+						onclick={() => (confirming = action)}
+					>{t(action.labelKey)}</button>
+				{/each}
+			</div>
+		{/if}
 		{#if history.length > 0}
 			<h4>{t('admin.reports.effort.historyTitle')}</h4>
 			<ul class="history" data-testid="admin-effort-history">
@@ -137,6 +188,21 @@
 		{/if}
 	{/if}
 </section>
+
+<ConfirmDialog
+	open={confirmingAppeal !== null}
+	title={confirmingAppeal === 'keep' ? t('admin.reports.effort.appealKeep') : t('admin.reports.effort.appealRestore')}
+	message={confirmingAppeal === 'keep' ? t('admin.reports.effort.appealConfirmKeep') : t('admin.reports.effort.confirmRestore')}
+	confirmLabel={confirmingAppeal === 'keep' ? t('admin.reports.effort.appealKeep') : t('admin.reports.effort.appealRestore')}
+	danger={confirmingAppeal === 'keep'}
+	onconfirm={async () => {
+		const choice = confirmingAppeal;
+		confirmingAppeal = null;
+		if (choice) await decideAppeal(choice === 'restore');
+	}}
+	oncancel={() => (confirmingAppeal = null)}
+	data-testid="admin-effort-appeal-confirm"
+/>
 
 <ConfirmDialog
 	open={confirming !== null}
@@ -172,6 +238,11 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-sm);
+	}
+	.appeal {
+		padding: var(--space-sm);
+		background: var(--color-bg-tertiary);
+		border-radius: var(--radius-md);
 	}
 	.history {
 		list-style: none;
