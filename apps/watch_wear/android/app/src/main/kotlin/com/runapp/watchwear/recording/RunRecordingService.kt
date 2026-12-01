@@ -178,6 +178,17 @@ class RunRecordingService : Service() {
     private var voiceFeedbackVerbosity: VoiceVerbosity = VoiceVerbosity.FULL
     private var workoutStepCuesEnabled: Boolean = true
 
+    /// Universal `voice_cue_types.park_course`, from the same intent: with
+    /// [voiceFeedbackEnabled] it decides whether a park course's start,
+    /// checkpoint, missed-checkpoint and finish lines are spoken
+    /// ([courseCues]). The buzzes ignore it, as on the phone.
+    private var parkCourseCuesEnabled: Boolean = true
+
+    /// The announcer for park course lines: [cues] under the `park_course`
+    /// cue toggle as well as the master gate.
+    private val courseCues: TtsAnnouncer?
+        get() = if (parkCourseCuesEnabled) cues else null
+
     /// The announcer, or null when the runner has the cues switched off.
     /// Every announce site goes through this rather than through [tts], so a
     /// cue added later is silenced by default rather than by remembering to
@@ -249,6 +260,7 @@ class RunRecordingService : Service() {
                     intent.getStringExtra(EXTRA_VOICE_VERBOSITY),
                 ),
                 workoutStepCuesEnabled = intent.getBooleanExtra(EXTRA_WORKOUT_STEP_CUES, true),
+                parkCourseCuesEnabled = intent.getBooleanExtra(EXTRA_PARK_COURSE_CUES, true),
                 workoutJson = intent.getStringExtra(EXTRA_WORKOUT_JSON),
             )
             ACTION_PAUSE -> pauseRecording()
@@ -256,10 +268,14 @@ class RunRecordingService : Service() {
             ACTION_LAP -> markLap()
             ACTION_STOP -> stopRecording()
             ACTION_RACE_CUE -> raceCue(intent.getStringExtra(EXTRA_RACE_CUE))
-            ACTION_COURSE_CUE -> courseCue(
-                intent.getStringExtra(EXTRA_COURSE_CUE),
-                intent.getDoubleExtra(EXTRA_COURSE_ELAPSED_S, Double.NaN),
-            )
+            ACTION_COURSE_CUE -> when (val kind = intent.getStringExtra(EXTRA_COURSE_CUE)) {
+                RACE_CUE_CHECKPOINT, RACE_CUE_MISSED -> courseCheckpointCue(
+                    kind == RACE_CUE_MISSED,
+                    intent.getIntExtra(EXTRA_COURSE_CHECKPOINT, 0),
+                    intent.getIntExtra(EXTRA_COURSE_CHECKPOINT_COUNT, 0),
+                )
+                else -> courseCue(kind, intent.getDoubleExtra(EXTRA_COURSE_ELAPSED_S, Double.NaN))
+            }
         }
         return START_STICKY
     }
@@ -287,6 +303,7 @@ class RunRecordingService : Service() {
         voiceFeedbackEnabled: Boolean,
         voiceFeedbackVerbosity: VoiceVerbosity,
         workoutStepCuesEnabled: Boolean,
+        parkCourseCuesEnabled: Boolean,
         workoutJson: String?,
     ) {
         if (RecordingRepository.metrics.value.isActive) return
@@ -299,6 +316,7 @@ class RunRecordingService : Service() {
         this.voiceFeedbackEnabled = voiceFeedbackEnabled
         this.voiceFeedbackVerbosity = voiceFeedbackVerbosity
         this.workoutStepCuesEnabled = workoutStepCuesEnabled
+        this.parkCourseCuesEnabled = parkCourseCuesEnabled
         startedAtMs = System.currentTimeMillis()
         pausedAccumulatedMs = 0
         pausedSinceMs = 0
@@ -602,9 +620,27 @@ class RunRecordingService : Service() {
         }
         try {
             val label = if (start || !elapsedS.isFinite()) null else formatCourseTime(elapsedS)
-            cues?.announceCourse(start, label)
+            courseCues?.announceCourse(start, label)
         } catch (e: Throwable) {
             android.util.Log.w(TAG, "course $kind cue not spoken", e)
+        }
+    }
+
+    /// A park course checkpoint passed (the workout's step buzz, the phone's
+    /// `stepWork`) or missed (the "speed up" pace-alert buzz, the phone's
+    /// `paceSpeedUp`), and its spoken line under the same voice gate as the
+    /// start and finish. Each its own L4 effect.
+    private fun courseCheckpointCue(missed: Boolean, number: Int, count: Int) {
+        if (number <= 0 || (!missed && count <= 0)) return
+        try {
+            if (missed) vibratePaceAlert(tooSlow = true) else vibrate(WorkoutHaptics.STEP, "course checkpoint")
+        } catch (e: Throwable) {
+            android.util.Log.w(TAG, "course checkpoint haptic failed", e)
+        }
+        try {
+            courseCues?.announceCourseCheckpoint(missed, number, count)
+        } catch (e: Throwable) {
+            android.util.Log.w(TAG, "course checkpoint cue not spoken", e)
         }
     }
 
@@ -1242,6 +1278,13 @@ class RunRecordingService : Service() {
         const val ACTION_COURSE_CUE = "com.runapp.watchwear.action.COURSE_CUE"
         const val EXTRA_COURSE_CUE = "course_cue"
         const val EXTRA_COURSE_ELAPSED_S = "course_elapsed_s"
+        /// A park course checkpoint passed or missed (#1438, decisions
+        /// § 2646): [RACE_CUE_CHECKPOINT] or [RACE_CUE_MISSED] in
+        /// [EXTRA_COURSE_CUE], with the checkpoint and the course's count.
+        const val RACE_CUE_CHECKPOINT = "checkpoint"
+        const val RACE_CUE_MISSED = "missed"
+        const val EXTRA_COURSE_CHECKPOINT = "course_checkpoint"
+        const val EXTRA_COURSE_CHECKPOINT_COUNT = "course_checkpoint_count"
         const val EXTRA_RUN_ID = "run_id"
         const val EXTRA_ACTIVITY_TYPE = "activity_type"
         /// JSON array of `{"lat": .., "lng": ..}` objects — the picked
@@ -1267,6 +1310,8 @@ class RunRecordingService : Service() {
         const val EXTRA_VOICE_VERBOSITY = "voice_feedback_verbosity"
         /// `voice_cue_types.workout_steps`. Absent means ON.
         const val EXTRA_WORKOUT_STEP_CUES = "workout_step_cues"
+        /// `voice_cue_types.park_course`. Absent means ON.
+        const val EXTRA_PARK_COURSE_CUES = "park_course_cues"
         /// Today's workout as the phone pushed it (`WorkoutBridge`), JSON
         /// text. Absent means a free run.
         const val EXTRA_WORKOUT_JSON = "workout_json"
@@ -1329,6 +1374,7 @@ class RunRecordingService : Service() {
             voiceFeedbackEnabled: Boolean = true,
             voiceFeedbackVerbosity: VoiceVerbosity = VoiceVerbosity.FULL,
             workoutStepCuesEnabled: Boolean = true,
+            parkCourseCuesEnabled: Boolean = true,
             workoutJson: String? = null,
         ) {
             val intent = Intent(context, RunRecordingService::class.java).apply {
@@ -1339,6 +1385,7 @@ class RunRecordingService : Service() {
                 putExtra(EXTRA_AUDIO_CUES, voiceFeedbackEnabled)
                 putExtra(EXTRA_VOICE_VERBOSITY, voiceFeedbackVerbosity.token)
                 putExtra(EXTRA_WORKOUT_STEP_CUES, workoutStepCuesEnabled)
+                putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)
                 if (!privacyDefault.isNullOrEmpty()) {
                     putExtra(EXTRA_PRIVACY_DEFAULT, privacyDefault)
                 }
@@ -1372,6 +1419,17 @@ class RunRecordingService : Service() {
                     action = ACTION_COURSE_CUE
                     putExtra(EXTRA_COURSE_CUE, kind)
                     if (elapsedS != null) putExtra(EXTRA_COURSE_ELAPSED_S, elapsedS)
+                },
+            )
+        }
+
+        fun courseCheckpointCue(context: Context, missed: Boolean, number: Int, count: Int) {
+            context.startService(
+                Intent(context, RunRecordingService::class.java).apply {
+                    action = ACTION_COURSE_CUE
+                    putExtra(EXTRA_COURSE_CUE, if (missed) RACE_CUE_MISSED else RACE_CUE_CHECKPOINT)
+                    putExtra(EXTRA_COURSE_CHECKPOINT, number)
+                    putExtra(EXTRA_COURSE_CHECKPOINT_COUNT, count)
                 },
             )
         }

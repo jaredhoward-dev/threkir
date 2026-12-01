@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/park_courses_screen.dart';
+import '../lib/park_courses.dart' show parseParkCourseAppealStatus;
+import '../lib/widgets/board_flag_dialog.dart' show kFlagNoteMax;
+import '../lib/widgets/park_course_fix_dialogs.dart' show appealNoteValid;
 import '../lib/widgets/run_park_course_attempts.dart';
 
 ParkCourseAttempt _attempt(
@@ -112,6 +115,7 @@ class _FakeApi extends ApiClient {
           status: 'open',
           geometrySource: 'osm',
           checkpoints: const [],
+          seasonalClosures: const [],
           createdAt: created,
         ),
         segment: GlobalSegmentRow(
@@ -159,6 +163,7 @@ Map<String, dynamic> _time({
   String state = 'ok',
   String? reason,
   bool counts = true,
+  String? appeal,
 }) => {
   'effort_id': 'effort-1',
   'course_name': 'Beaver Lake Trail',
@@ -174,6 +179,7 @@ Map<String, dynamic> _time({
   'state': state,
   'state_reason': reason,
   'counts_on_boards': counts,
+  'appeal_status': appeal,
 };
 
 const _barLabel = 'How far along the course you got';
@@ -425,6 +431,19 @@ void main() {
     );
   });
 
+  group('appealNoteValid (decisions § 2669)', () {
+    test('an empty or blank note is allowed', () {
+      expect(appealNoteValid(''), isTrue);
+      expect(appealNoteValid('   '), isTrue);
+    });
+
+    test('the limit counts code points, not UTF-16 units', () {
+      expect(appealNoteValid('a' * kFlagNoteMax), isTrue);
+      expect(appealNoteValid('a' * (kFlagNoteMax + 1)), isFalse);
+      expect(appealNoteValid('\u{1F3C3}' * kFlagNoteMax), isTrue);
+    });
+  });
+
   group('why a time is off the board (issue #1455)', () {
     testWidgets('an excluded time names the course, the time and the reason', (
       tester,
@@ -529,7 +548,9 @@ void main() {
       expect(find.text('Ask for a review?'), findsOneWidget);
       expect(find.text('Beaver Lake Trail · 21:42'), findsOneWidget);
       final submit = find.byKey(const Key('park-course-appeal-submit'));
-      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      // The note is optional (decisions § 2669).
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+      expect(find.text('Optional'), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('park-course-appeal-note')),
         '  I ran it on foot.  ',
@@ -545,6 +566,84 @@ void main() {
       );
       expect(find.byKey(const Key('run-park-course-appeal-effort-1')), findsNothing);
       await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('an appeal with no note is filed', (tester) async {
+      final api = _FakeApi(times: [_time(state: 'under_review')]);
+      await _pump(tester, api);
+      await tester.tap(find.byKey(const Key('run-park-course-appeal-effort-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('park-course-appeal-submit')));
+      await tester.pump();
+      await tester.pump();
+      expect(api.appeals, ['effort-1: ']);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a pending appeal from the server reads as requested, with no button', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(times: [_time(state: 'excluded', reason: 'Too fast.', appeal: 'pending')]),
+      );
+      expect(
+        find.byKey(const Key('run-park-course-appeal-requested-effort-1')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('run-park-course-appeal-effort-1')), findsNothing);
+    });
+
+    testWidgets('a reviewed appeal says a person kept it off, beside their reason', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeApi(
+          times: [
+            _time(
+              state: 'excluded',
+              reason: 'Faster than the course allows on foot.',
+              appeal: 'reviewed',
+            ),
+          ],
+        ),
+      );
+      expect(
+        find.byKey(const Key('run-park-course-appeal-reviewed-effort-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Reviewed: a person checked this time and kept it off the board.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Faster than the course allows on foot.'), findsOneWidget);
+      expect(find.byKey(const Key('run-park-course-appeal-effort-1')), findsNothing);
+    });
+
+    test('appealView: reviewed outranks requested; one sent here reads as requested', () {
+      StandingNote note(String? status) => StandingNote('e1', '', appealStatus: status);
+      expect(appealView(note(null), {}), AppealView.ask);
+      expect(appealView(note(null), {'e1'}), AppealView.requested);
+      expect(appealView(note(null), {'e2'}), AppealView.ask);
+      expect(appealView(note('pending'), {}), AppealView.requested);
+      expect(appealView(note('reviewed'), {'e1'}), AppealView.reviewed);
+    });
+
+    test('parseParkCourseAppealStatus: the two known states, anything else none', () {
+      expect(parseParkCourseAppealStatus('pending'), 'pending');
+      expect(parseParkCourseAppealStatus('reviewed'), 'reviewed');
+      expect(parseParkCourseAppealStatus(null), isNull);
+      expect(parseParkCourseAppealStatus('decided'), isNull);
+    });
+
+    test('appealNoteValid: optional, at most 500 code points after trimming', () {
+      expect(appealNoteValid(''), isTrue);
+      expect(appealNoteValid('   '), isTrue);
+      expect(appealNoteValid('x' * 500), isTrue);
+      expect(appealNoteValid(' ${'x' * 500} '), isTrue);
+      expect(appealNoteValid('x' * 501), isFalse);
+      expect(appealNoteValid('🏃' * 500), isTrue);
     });
 
     testWidgets('a ride offers the activity change and saves the chosen type', (

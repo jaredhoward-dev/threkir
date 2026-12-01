@@ -19,6 +19,7 @@ import {
 	regionCodeFromSlug,
 	regionName,
 	regionSlug,
+	parseParkCourseAppealStatus,
 	pickShareCourse,
 	recapParkSummary,
 	shareCoursePlaces,
@@ -286,6 +287,7 @@ const TIME = {
 	state: 'ok',
 	state_reason: null,
 	counts_on_boards: true,
+	appeal_status: null,
 };
 
 test('pickShareCourse: no park course, no sticker', () => {
@@ -564,3 +566,10 @@ test('parkKindOf: only an explicit trail is a trail', () => {
 		assert.equal(parkCourseAttemptFromRow({ ...row, missed_checkpoint: 'two' as unknown as number }), null);
 	});
 }
+
+test('parseParkCourseAppealStatus: the two known states, anything else is none', () => {
+	assert.equal(parseParkCourseAppealStatus('pending'), 'pending');
+	assert.equal(parseParkCourseAppealStatus('reviewed'), 'reviewed');
+	assert.equal(parseParkCourseAppealStatus(null), null);
+	assert.equal(parseParkCourseAppealStatus('decided'), null);
+});

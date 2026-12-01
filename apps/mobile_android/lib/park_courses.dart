@@ -431,6 +431,11 @@ class RunParkCourseTime {
   /// Whether the boards count it (`private.effort_counts_on_boards`,
   /// decisions § 2629). True when a server too old to say leaves it out.
   final bool countsOnBoards;
+
+  /// The runner's appeal on a non-ok time (decisions § 2669): `pending`,
+  /// `reviewed` (decided, with no decision since), or null. A value this
+  /// build does not know reads as none.
+  final String? appealStatus;
   const RunParkCourseTime({
     required this.effortId,
     required this.courseName,
@@ -446,6 +451,7 @@ class RunParkCourseTime {
     this.state = 'ok',
     this.stateReason,
     this.countsOnBoards = true,
+    this.appealStatus,
   });
 
   factory RunParkCourseTime.fromRow(Map<String, dynamic> row) => RunParkCourseTime(
@@ -463,8 +469,15 @@ class RunParkCourseTime {
         state: row['state'] as String? ?? 'ok',
         stateReason: row['state_reason'] as String?,
         countsOnBoards: row['counts_on_boards'] as bool? ?? true,
+        appealStatus: parseParkCourseAppealStatus(row['appeal_status']),
       );
 }
+
+/// `run_park_course_times.appeal_status`: the two known states, anything
+/// else none. Mirrors `parseParkCourseAppealStatus` in
+/// `apps/web/src/lib/parks/park_courses.ts`.
+String? parseParkCourseAppealStatus(Object? raw) =>
+    raw == 'pending' || raw == 'reviewed' ? raw as String : null;
 
 /// The sticker adds the year's place only when it is this high (issue #1343).
 const int kShareCourseYearPlaceMax = 10;

@@ -107,6 +107,12 @@ class Numbers:
         _need(self.plan, "goal_distance_m", "plan", (int, float))
         self.plan["goal_s"] = clock_seconds(_need(self.plan, "goal", "plan", str))
         _need(self.plan, "vdot", "plan", str)
+        # The whole-screen captures (session plan, gym routine). Optional so
+        # the analysis panels render from an older capture; each claim that
+        # needs a screen fails naming it.
+        self.screens = raw.get("screens") or {}
+        if not isinstance(self.screens, dict):
+            raise DataError(f"{source}: screens should be an object")
 
     def placeholders(self) -> dict[str, str]:
         half = self.rungs["half"]
@@ -174,6 +180,77 @@ class Numbers:
             return (f"the VDOT chip reads {self.plan['vdot']}, but the app derives {expected} from the "
                     f"{self.plan['goal']} goal (spec open issue 2)")
 
+    def _screen(self, name: str):
+        s = self.screens.get(name)
+        return s if isinstance(s, dict) else None
+
+    def claim_session_plan_yoga_steps(self):
+        s = self._screen("session")
+        if s is None:
+            return "numbers.json has no screens.session, so the session-plan capture did not run"
+        if str(s.get("discipline") or "").lower() != "yoga":
+            return f"the session plan's discipline is {s.get('discipline')!r}; the caption says yoga"
+        steps, in_view = s.get("steps", 0), s.get("steps_in_view", 0)
+        if in_view > steps:
+            return f"{in_view} step rows in view for a plan of {steps} steps: these are not the plan's rows"
+        if steps < 8 or in_view < 6:
+            return (f"the session plan has {steps} steps, {in_view} wholly in view; "
+                    "'step by step' needs at least 8, and 6 in view")
+        if not s.get("sided_pair_in_view"):
+            return "no left and right step of one movement are both in view"
+
+    def claim_routine_sets_planned(self):
+        r = self._screen("routine")
+        if r is None:
+            return "numbers.json has no screens.routine, so the gym-routine capture did not run"
+        exercises = r.get("exercises") or []
+        if r.get("exercise_count") != len(exercises) or len(exercises) < 4:
+            return (f"the routine lists {len(exercises)} exercises against a count of {r.get('exercise_count')}; "
+                    "the panel needs at least 4, matching")
+        for e in exercises:
+            if e.get("sets_drawn") != e.get("sets"):
+                return f"{e.get('name')} draws {e.get('sets_drawn')} set rows against {e.get('sets')} planned"
+            if e.get("sets", 0) < 2:
+                return f"{e.get('name')} plans fewer than 2 sets; 'set by set' needs every exercise planned"
+            if not e.get("in_view"):
+                return f"{e.get('name')}'s card is not wholly in view, so the panel shows part of the routine"
+
+    def claim_live_run_map_trace(self):
+        r = self._screen("live_run")
+        if r is None:
+            return "numbers.json has no screens.live_run, so the live-run capture did not run"
+        if r.get("paused"):
+            return "the recording is paused; the panel shows a run in progress"
+        if r.get("elapsed_s", 0) < 180:
+            return f"the clock reads {r.get('clock')!r}; the panel needs at least 3:00 of running"
+        if r.get("distance_m", 0) < 400:
+            return f"the panel reads {r.get('distance_m')} m; the trace needs at least 400 m to read as a route"
+        if r.get("trace_points", 0) < 100:
+            return f"the map draws {r.get('trace_points')} track points; a trace needs at least 100"
+        if r.get("map_share", 0) < 0.5:
+            return f"the map covers {r.get('map_share')} of the screen; 'on the map' needs at least half"
+
+    def claim_club_event_and_posts(self):
+        c = self._screen("club")
+        if c is None:
+            return "numbers.json has no screens.club, so the club capture did not run"
+        if not c.get("event_in_view"):
+            return "the club's next event is not wholly in view"
+        if not c.get("going") or not c.get("going_in_view"):
+            return "the next event's going count is not drawn in view"
+        if c.get("posts_in_view", 0) < 2:
+            return f"{c.get('posts_in_view')} member posts wholly in view; the caption needs at least 2"
+
+    def claim_park_board_ranked(self):
+        b = self._screen("park_board")
+        if b is None:
+            return "numbers.json has no screens.park_board, so the park-course capture did not run"
+        times = b.get("times_s") or []
+        if times != sorted(times):
+            return f"the board's times {times} are not fastest first"
+        if b.get("rows_in_view", 0) < 5 or b.get("rows_in_view", 0) > len(times):
+            return f"{b.get('rows_in_view')} board rows wholly in view of {len(times)}; the panel needs at least 5"
+
     def check(self, claim: str):
         fn = getattr(self, f"claim_{claim}", None)
         if fn is None:
@@ -194,7 +271,19 @@ STORE_BANNED = [
     r"miles?", r"mi", r"feet", r"ft",
     # A model estimate is never "real" or "true" pace.
     r"real", r"true", r"live", r"instant",
+    # The same promo words in the six other shipped locales (de, fr, es, ja,
+    # pt-PT, pt-BR), so a translated caption is held to the English rules.
+    # The English words above apply to every locale too, so a Spanish line
+    # must not say "mi" (my) nor a Portuguese one "real".
+    r"kostenlos", r"gratis", r"gratuite?s?", r"gratuitos?", r"grátis",
+    r"beste[nrs]?", r"meilleure?s?", r"mejor(?:es)?", r"melhor(?:es)?",
+    r"neue?[nrs]?", r"nouveaux?", r"nouvelles?", r"nuevos?", r"nuevas?", r"novos?", r"novas?",
+    r"jetzt", r"maintenant", r"ahora", r"agora",
+    r"herunterladen", r"télécharge[rz]?", r"descarga[r]?", r"baixe", r"baixar", r"descarregar",
+    r"angebot", r"promo", r"oferta",
 ]
+# Japanese has no spaces between words, so these match anywhere in a line.
+STORE_BANNED_CJK = ["無料", "最高", "ナンバーワン", "1位", "新登場", "今すぐ", "ダウンロード", "セール"]
 CURRENCY = re.compile(r"[$€£¥₹]|\b(?:usd|eur|gbp|price)\b", re.I)
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿]")
 
@@ -203,6 +292,9 @@ def store_rule_problems(text: str) -> list[str]:
     found = []
     for word in STORE_BANNED:
         if re.search(rf"(?<![\w#]){word}(?!\w)", text, re.I):
+            found.append(f"uses {word!r}")
+    for word in STORE_BANNED_CJK:
+        if word in text:
             found.append(f"uses {word!r}")
     if CURRENCY.search(text):
         found.append("names a price or currency")

@@ -1,0 +1,370 @@
+{
+  "park": {
+    "slug": "huckleberry-trail",
+    "name": "Huckleberry Trail",
+    "kind": "trail",
+    "agency": "other",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.huckleberrytrail.org/",
+    "osm_boundary": "relation/9193693"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "huckleberry-york-drive-to-merrimac-5k",
+      "name": "York Drive to Merrimac, 5 km",
+      "race_distance": "5k",
+      "course_shape": "point_to_point",
+      "distance_m": 5000,
+      "start": {
+        "lat": 37.153165,
+        "lng": -80.425373
+      },
+      "finish": {
+        "lat": 37.189445,
+        "lng": -80.422427
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/1305855437,way/286157928,way/286157923,way/286157933,way/1338294738,way/417042618,way/661234903,way/169790056,way/25192343,way/1533142569,way/25192341,way/426061464,way/426061465,way/1533142570,way/426060507,way/1305855434,way/1305855433,way/426060514,way/886681596,way/886681597,way/426060513,way/426060517,way/426060511,way/426060510,way/58577061",
+      "source_checked_at": "2026-11-30",
+      "geojson": "huckleberry-york-drive-to-merrimac-5k.geojson",
+      "elevation_m": 14,
+      "checkpoints": [
+        {
+          "lat": 37.162944,
+          "lng": -80.429275
+        },
+        {
+          "lat": 37.173158,
+          "lng": -80.43129
+        },
+        {
+          "lat": 37.184218,
+          "lng": -80.432937
+        }
+      ],
+      "waypoint_count": 114,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the trail lot on York Drive in Christiansburg. Walk the short access path onto the Huckleberry Trail, cross Cambria Street on the trail and go about 60 m north to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Huckleberry Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1030
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1570
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3095
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3512
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4401
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4674
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Merrimac Road",
+            "at_m": 4715
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4757
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "huckleberry-merrimac-to-heritage-park-10k",
+      "name": "Merrimac to Heritage Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "point_to_point",
+      "distance_m": 10000,
+      "start": {
+        "lat": 37.189871,
+        "lng": -80.424862
+      },
+      "finish": {
+        "lat": 37.237718,
+        "lng": -80.458175
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/886681597,way/426060513,way/426060517,way/426060511,way/426060510,way/58577061,way/886681595,way/886681594,way/58577058,way/1417409093,way/1417409094,way/1417409095,way/1417409092,way/169790053,way/265137209,way/1416723625,way/627625117,way/32865935,way/699098490,way/25706178,way/102062703,way/699098488,way/1161801611,way/1161801610,way/32865929,way/720538259,way/1429881833,way/1429881832,way/1428208780,way/1304016130,way/1304016133,way/1304171902,way/1304171901,way/1304171900,way/1422430302,way/1304169109,way/1422430303,way/1422430300,way/1312564941,way/1422430301,way/465636131,way/1422775538,way/348752938,way/698025800,way/421829600,way/520126933",
+      "source_checked_at": "2026-11-30",
+      "geojson": "huckleberry-merrimac-to-heritage-park-10k.geojson",
+      "elevation_m": 124,
+      "checkpoints": [
+        {
+          "lat": 37.193431,
+          "lng": -80.415235
+        },
+        {
+          "lat": 37.203352,
+          "lng": -80.418684
+        },
+        {
+          "lat": 37.210081,
+          "lng": -80.429408
+        },
+        {
+          "lat": 37.214978,
+          "lng": -80.439784
+        },
+        {
+          "lat": 37.22058,
+          "lng": -80.448044
+        },
+        {
+          "lat": 37.220326,
+          "lng": -80.454741
+        },
+        {
+          "lat": 37.229993,
+          "lng": -80.455321
+        }
+      ],
+      "waypoint_count": 234,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Coal Mining Heritage Park lot near Merrimac and Hightop Roads. Join the Huckleberry Trail beside the lot and walk north, away from Merrimac Road, to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Huckleberry Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 0
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 337
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Hightop Road",
+            "at_m": 709
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Huckleberry Lane",
+            "at_m": 741
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Mabry Lane",
+            "at_m": 1669
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 1748
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1915
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2009
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 7
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Huckleberry Trail North",
+            "at_m": 3384
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Plantation Road",
+            "at_m": 4897
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 4,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5269
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6250,
+            "order": 5,
+            "of": 7
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Huntington Lane",
+            "at_m": 6382
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Heather Drive",
+            "signal": true,
+            "at_m": 6608
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Prices Fork Road",
+            "signal": true,
+            "at_m": 6631
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 6,
+            "of": 7
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8750,
+            "order": 7,
+            "of": 7
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 9021
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 560,
+            "at_m": 9159
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9173
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Linwood Lane",
+            "at_m": 9512
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Glade Road",
+            "at_m": 9716
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

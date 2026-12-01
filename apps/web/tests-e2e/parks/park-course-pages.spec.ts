@@ -2,7 +2,8 @@ import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { USER_A } from '../fixtures/users';
+import { deleteRun, insertRun } from '../fixtures/simulate';
+import { USER_A, USER_B } from '../fixtures/users';
 
 /**
  * The park course pages as the owner reviewed them (issue #1352): a park's
@@ -17,6 +18,8 @@ import { USER_A } from '../fixtures/users';
  *
  * Every row is planted (service role) in one park under a unique slug, at
  * (37.4, -78.4), which no seed row or other spec uses, and removed afterwards.
+ * The verified-badge test plants its own park beside it, so the boards above
+ * stay empty.
  */
 
 const M_PER_DEG_LAT = 111_320;
@@ -409,6 +412,153 @@ test.describe('park course pages', () => {
 		await expect(page.getByTestId('park-course-ends-instruction')).toHaveText(
 			'Start recording in the start box. Follow the arrows to the Turn around mark, then back to the box.',
 		);
+	});
+});
+
+test.describe('park course board verified tier', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	// A verified time is one private.effort_is_verified passes (decisions
+	// § 2639): an `ok` effort on an on-foot app run with no import provenance,
+	// a scored-track hash row with no owner rewrite, and server_matched_at set
+	// by a record_segment_match pass. Only the server writes those, so the
+	// spec writes them with the service role: the run's track is uploaded as
+	// a sync uploads it, a run_track_extents row names its Storage version
+	// (whose trigger writes the scored-track hash row, as a matcher pass
+	// does), and the effort carries the stamp the matcher sets. The track
+	// lies ~2 km off the course, so a matcher pass that did run would not
+	// count the course as a candidate and would leave both efforts alone.
+	test('a server-matched effort shows the verified badge; one without the stamp does not', async ({ page }) => {
+		const admin = getAdminClient();
+		const slug = `e2e-verified-park-${TAG}`;
+		const name = `E2E Verified State Park ${TAG}`;
+		const courseName = `Verified 1 km ${TAG}`;
+		const lng = LNG + 0.2;
+		const runIds: string[] = [];
+		let verifiedParkId: string | null = null;
+		let verifiedSegmentId: string | null = null;
+		try {
+			const park = await admin
+				.from('parks')
+				.insert({
+					slug,
+					name,
+					kind: 'park',
+					agency: 'state',
+					region_code: 'US-VA',
+					country_code: 'US',
+					timezone: 'America/New_York',
+				})
+				.select('id')
+				.single();
+			if (park.error) throw park.error;
+			verifiedParkId = park.data.id;
+			const seg = await admin
+				.from('global_segments')
+				.insert({
+					name: courseName,
+					waypoints: [
+						{ lat: BASE_LAT, lng },
+						{ lat: BASE_LAT + 1000 / M_PER_DEG_LAT, lng },
+					],
+					distance_m: 1_000,
+					surface: 'trail',
+					country_code: 'US',
+				})
+				.select('id')
+				.single();
+			if (seg.error) throw seg.error;
+			verifiedSegmentId = seg.data.id;
+			const course = await admin.from('park_courses').insert({
+				park_id: verifiedParkId,
+				global_segment_id: verifiedSegmentId,
+				slug: '1k',
+				course_shape: 'point_to_point',
+				geometry_source: 'osm',
+				checkpoints: [],
+				laps: null,
+			});
+			if (course.error) throw course.error;
+
+			const now = new Date();
+			const trackLat = BASE_LAT + 2000 / M_PER_DEG_LAT;
+			const track = [0, 1, 2].map((i) => ({
+				lat: trackLat + (i * 100) / M_PER_DEG_LAT,
+				lng: lng + 0.03,
+				ts: new Date(now.getTime() + i * 30_000).toISOString(),
+			}));
+
+			// USER_B's 9:10: recorded by the app and matched by the server.
+			const verifiedRun = await insertRun({
+				user_id: USER_B.id,
+				started_at: now.toISOString(),
+				duration_s: 610,
+				distance_m: 1_000,
+				source: 'app',
+				is_public: true,
+				track,
+			});
+			runIds.push(verifiedRun);
+			const trackUrl = `${USER_B.id}/${verifiedRun}.json.gz`;
+			const version = await admin.rpc('runs_track_object_version', { p_track_url: trackUrl });
+			if (version.error) throw version.error;
+			expect(version.data, 'the uploaded track has a Storage version').toBeTruthy();
+			const extents = await admin.from('run_track_extents').insert({
+				run_id: verifiedRun,
+				track_version: version.data,
+				min_lat: track[0].lat,
+				min_lng: track[0].lng,
+				max_lat: track[2].lat,
+				max_lng: track[2].lng,
+			});
+			if (extents.error) throw extents.error;
+			const verifiedEffort = await admin.from('global_segment_efforts').insert({
+				global_segment_id: verifiedSegmentId,
+				run_id: verifiedRun,
+				user_id: USER_B.id,
+				time_seconds: 550,
+				started_at: now.toISOString(),
+				matched_by: 'gate',
+				server_matched_at: now.toISOString(),
+			});
+			if (verifiedEffort.error) throw verifiedEffort.error;
+
+			// USER_A's 10:00: the same kind of run, but no server pass stamped it.
+			const plainRun = await insertRun({
+				user_id: USER_A.id,
+				started_at: now.toISOString(),
+				duration_s: 660,
+				distance_m: 1_000,
+				source: 'app',
+				is_public: true,
+			});
+			runIds.push(plainRun);
+			const plainEffort = await admin.from('global_segment_efforts').insert({
+				global_segment_id: verifiedSegmentId,
+				run_id: plainRun,
+				user_id: USER_A.id,
+				time_seconds: 600,
+				started_at: now.toISOString(),
+				matched_by: 'gate',
+			});
+			if (plainEffort.error) throw plainEffort.error;
+
+			await page.goto(`/parks/us-va/${slug}/1k`);
+			await expect(page.getByRole('heading', { level: 1, name: courseName })).toBeVisible({ timeout: 15_000 });
+			const rows = page.getByTestId('park-board').locator('li');
+			await expect(rows).toHaveCount(2, { timeout: 15_000 });
+			await expect(rows.nth(0).locator('.value')).toHaveText('9:10');
+			await expect(rows.nth(0).getByTestId('board-verified')).toHaveCount(1);
+			await expect(rows.nth(1).locator('.value')).toHaveText('10:00');
+			await expect(rows.nth(1)).toHaveClass(/viewer/);
+			await expect(rows.nth(1).getByTestId('board-verified')).toHaveCount(0);
+		} finally {
+			for (const id of runIds) await deleteRun(id).catch(() => {});
+			if (verifiedParkId) await admin.from('parks').delete().eq('id', verifiedParkId).then(() => {}, () => {});
+			if (verifiedSegmentId) {
+				await admin.from('global_segments').delete().eq('id', verifiedSegmentId).then(() => {}, () => {});
+			}
+		}
 	});
 });
 

@@ -10,7 +10,7 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 |---|---|
 | `parks` + `park_courses` tables, RLS, grants | Shipped (migration `20271115002383`) |
 | Checkpoint rule in the catalogue matcher (`segments` parity pair) | Shipped, web + Dart |
-| Live course timing on the Apple Watch (#1446): "Timing started" on leaving the start box, "Finished! 8:42:10" on entering the finish box, each with a buzz (every lap buzzes; the line kept on screen and on the summary is the fastest lap, the one the board keeps: "Finished! Best 21:42" once there are two), by the box rule streamed on the watch's own line fixes (`CourseBoxTiming.swift`, a one-way port of `_scoreByGates`, held to `segments_gate_cases.json` and `park_course_runs.json` to the millisecond) (decisions § 2598, § 2599) | Built and simulator-tested on watchOS; the phone sends the `park_course` push on Run this course (row below). No device run |
+| Live course timing on the Apple Watch (#1446): "Timing started" on leaving the start box, "Finished! 8:42:10" on entering the finish box, each with a buzz (every lap buzzes; the line kept on screen and on the summary is the fastest lap, the one the board keeps: "Finished! Best 21:42" once there are two), by the box rule streamed on the watch's own line fixes (`CourseBoxTiming.swift`, a one-way port of `_scoreByGates`, held to `segments_gate_cases.json` and `park_course_runs.json` to the millisecond) (decisions § 2598, § 2599) | Built and simulator-tested on watchOS; the phone sends the `park_course` push on Run this course (row below). The rectangular complication shows the same line in place of RUNNING (#1438, decisions § 2643). Checkpoint cues (#1438, decisions § 2646): "Checkpoint 2 of 6" (`.start` buzz) and once "Missed checkpoint 3. Go back to it, or this run won't count." (`.notification` buzz) on the screen and the complication, by the phone's rule, following the course line the `park_course` push carries (`line_lat` / `line_lng`, thinned to 200 points by the phone, decisions § 2652), or, from a phone that predates it, the armed route when it is this course (`ParkCourse.line(from:)`); XCTests written, run on the macOS CI job only. No device run |
 | Season argument on `global_segment_leaderboard` (`p_season`) | Shipped |
 | Most-completions board (`global_segment_completions`) | Shipped |
 | `park_season` computed field (current year where the park is) | Shipped |
@@ -25,8 +25,8 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | Mobile `ParksScreen` → `ParkScreen` → `ParkCourseScreen` (from Races & courses: the park cards, a searched course card and its park link, and the section heading's **Map**; a course screen's park name links back to its park; decisions § 2480) | Shipped |
 | Local fixture park (`seed.sql`, "Fixture State Park") | Shipped, local and CI only |
 | Geometry pipeline (`scripts/parks/`) and the load (`private.load_park_catalogue`, migrations `20271126002425` + `20271127002429`, last replaced by `20280101001431`; the full list is in [api_database.md](../backend/api_database.md); decisions § 2425, § 2429), run by the release's "Sync production state" step (`scripts/parks/sync.mjs`) | Shipped. Pocahontas (Beaver Lake Trail + the five Swift Creek distances) was loaded by hand on 2026-11-10; every backend release since re-syncs it. The Virginia Capital Trail (a `trail`, nine point-to-point and out-and-back courses up to 50 miles, decisions § 2581) is staged by the go-live gate (every course crosses a trunk road, or a primary road with no signal, at grade; the Shiplock marathon and the Jamestown marathon also have no public car park within 800 m of an end). High Bridge Trail State Park (a state park that is a rail trail, so a `park`: it has its own hours; six linear race courses, 10K to 100K) loads its 10K and 50K and holds the other four (§ 2602). Whether a park loads is the gate's call (decisions § 2600). See *Loading courses* |
-| Live course timing on the Wear OS watch: "Timing started" / "Finished! 8:42:10" with a buzz (each lap announced with its own time; the screen and the summary keep the fastest, "Finished! Best 21:42", what the board keeps), fed every stored line fix at its stored `ts`, by the matcher's box rule ported to Kotlin (`LiveCourseTimer.kt`, the `live_course_timer` pair, held to `fixtures/park_course_runs.json`; issue #1446, decisions § 2595) (decisions § 2595, § 2599) | Built and unit-tested; the phone writes the `/park_courses` Data Layer item (row below), not yet run on a device |
-| The phone puts courses on the watches (#1446): Run this course sends the course to the wrist. Wear OS gets the courses the runner navigated, newest first, up to 8, as `/park_courses` (`watch_park_courses.dart` + `WearParkCoursesBridge.kt`, held to `fixtures/wear_park_courses_payload.json`), restated at startup and emptied on sign-out; the Apple Watch gets the one being navigated as its armed route plus the `park_course` push (`AppleWatchRouteBridge.armParkCourse`, claim (7c) of `check_watch_ios_source.mjs`), and every other arm clears it. Public catalogue geometry only | Built and unit-tested on both phones, no paired device run |
+| Live course timing on the Wear OS watch: "Timing started" / "Finished! 8:42:10" with a buzz (each lap announced with its own time; the screen and the summary keep the fastest, "Finished! Best 21:42", what the board keeps), fed every stored line fix at its stored `ts`, by the matcher's box rule ported to Kotlin (`LiveCourseTimer.kt`, the `live_course_timer` pair, held to `fixtures/park_course_runs.json`; issue #1446, decisions § 2595) (decisions § 2595, § 2599); the active-run tile shows the same line in place of RUNNING (#1438, decisions § 2643); checkpoint cues (#1438, decisions § 2646): "Checkpoint 2 of 6" with the step buzz and once "Missed checkpoint 3. Go back to it, or this run won't count." with the "speed up" buzz, spoken only while `voice_feedback_enabled` and `voice_cue_types.park_course` are on (the start and finish lines too; the phone's own "Park courses" switch, a device-bag write the watch cannot read, rides the `/park_courses` item as `park_course_voice` and is re-sent when it changes, and wins over the universal bag, which still decides for a phone that does not send it, decisions § 2652; the master switch `voice_feedback_enabled` rides the same item and wins the same way, and the phone sends either key only once it knows the value, decisions § 2656; the buzzes always fire), on the screen and the tile, by the phone's rule over the pushed course line (`CourseLinePlacer.kt`; `LiveCourseCheckpointCuesTest`) | Built and unit-tested; the phone writes the `/park_courses` Data Layer item (row below), not yet run on a device |
+| The phone puts courses on the watches (#1446): Run this course sends the course to the wrist. Wear OS gets the courses the runner navigated, newest first, up to 8, as `/park_courses` (`watch_park_courses.dart` + `WearParkCoursesBridge.kt`, held to `fixtures/wear_park_courses_payload.json`), restated at startup and emptied on sign-out; the Apple Watch gets the one being navigated as its armed route plus the `park_course` push, which carries the course line too (`AppleWatchRouteBridge.armParkCourse`, claim (7c) of `check_watch_ios_source.mjs`), and every other arm clears it. Public catalogue geometry only | Built and unit-tested on both phones, no paired device run |
 | Server-side matching (issue #1313 Phase 1) | Shipped (migration `20271117002392`, decisions § 2392 / § 2393). See *Matching* |
 | Launch backfill (`enqueue_segment_backfill`) | Shipped; an operator call per new course |
 | Start and end lines; loop courses | Shipped (#1308, migration `20271122002402`, decisions § 2402 / § 2403). See *Matching* |
@@ -38,7 +38,7 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; tests left to CI |
+| Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
 | Route guide per course (`park_courses.route_guide`, migration `20271212001344`, decisions § 2448): generated with the geometry, shown on the course page, the share page, its search text and the GPX, web + mobile | Shipped; every guide stays marked as a draft until someone sets its `ground_checked_at`, which holds no park back (decisions § 2600). See *Route guide* |
@@ -62,19 +62,33 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | **Chippokes State Park, half (3 laps)** (Virginia DCR, Surry County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/chippokes/`, three 6.8 km laps of the eastern Equestrian Trail loop (DCR's trail guide; flat, unpaved, through woods and along the Chippokes Creek marshes, shared with horses and bikes) from a 493 m Equestrian Trail lead-in; each lap repeats about 2 % of itself. The start sits on the lead-in by the equestrian parking area, 338 m from the nearest car park and clear of Chippokes Farm Road. No 5 km or 10 km: OSM's straight "Lower Chippokes Creek" footway (way 20515256, `access=no`) is not a trail on DCR's map and is refused, and without it the shortest loop on DCR's trails is 6.3 km, too long for a one-lap 5 km, while the best two-lap 10 km backtracks 16 %, over the 15 % cap; one 6.8 km lap behind a 1.6 km lead-in would pass the gate only because the lead-in hides about 32 % repeated running, so it was not built | **Live** once a backend release loads it: the half passes the go-live gate (decisions § 2600) |
 | **Caledon State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, King George County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/caledon/`, every walked way a named hiking-only trail in DCR's trail guide (Smoot, Fern Hollow, Poplar Grove, Laurel Glen, Benchmark, Belmont, Cedar Ridge) plus the 60 m visitor-center walkway from the Smoot Trail to the Fern Hollow trailhead, with one 5.1 m join where OSM leaves a near-miss junction. A 429 m lead-in from the Smoot Trail start, then the 5 km and 10 km run 4.6 km laps and the half 6.8 km laps that add Cedar Ridge and a 215 m out and back on the Smoot Trail. Boyd's Hole Trail (eagle-nesting closures in past years) is not walked; the whole park closes a few days each November and December. No marathon: three 14 km laps would backtrack 38 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Grayson Highlands State Park, 5 km and 10 km (2 laps)** (Virginia DCR, Grayson County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/grayson-highlands/`, every walked way a trail in DCR's trail guide (Horse Trail North and East shared with horses; the start on the Appalachian Spur Trail), with one unnamed 118 m OSM way kept as the Cabin Creek Trail's start at Massie Gap and the other unnamed paths refused; a 4.7 km lap. High, rocky course around Massie Gap (1,300 to 1,470 m). No half: the longest no-repeat lap on the named trails is 6.4 km, and its 0.9 km lead-in puts the start 877 m from the nearest car park, over the 800 m limit. No marathon: no lap reaches 14 km | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
-| **Sweet Run State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Loudoun County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sweet-run/`, every walked way a named trail in DCR's trail guide and park map (shared with horses), day-use walkways and unnamed paths refused; the Arnold Trail runs on gravel Arnold Lane (`highway=track`, private to motor vehicles) where DCR draws it. Each course starts on the Derry Loop Trail: the 5 km and 10 km on one 5.0 km loop that repeats none of its own trail, the half on three 6.4 km laps. Four wet crossings from DCR's map are recorded as fords (Piney Run, Lower Sweet Run, Bypass, and Butterfly Alley over Sweet Run, where OSM maps a footbridge from aerial imagery: DCR's word kept until checked on the ground; the route guide follows the list there too and calls it a ford, so the 5 km and 10 km pages show the no-bridge notice, issue #1492). No marathon: three 14.1 km laps backtrack 33 %, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Sweet Run State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Loudoun County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/sweet-run/`, every walked way a named trail in DCR's trail guide and park map (shared with horses), day-use walkways and unnamed paths refused; the Arnold Trail runs on gravel Arnold Lane (`highway=track`, private to motor vehicles) where DCR draws it. Each course starts on the Derry Loop Trail: the 5 km and 10 km on one 5.0 km loop that repeats none of its own trail, the half on three 6.4 km laps. Four wet crossings from DCR's map are recorded as fords (Piney Run, Lower Sweet Run, Bypass, and Butterfly Alley over Sweet Run, where OSM maps a footbridge from aerial imagery: DCR's word kept until checked on the ground; the route guide follows the list there too and calls it a ford, issue #1492; the other listed crossings are placed from the snapshot's `waterways`, decisions § 2664, so every Sweet Run course shows the no-bridge notice). No marathon: three 14.1 km laps backtrack 33 %, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Twin Lakes State Park, 5 km and 10 km (2 laps)** (Virginia DCR, Prince Edward County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/twin-lakes/`, every walked way a named trail in DCR's trail guide: a 457 m Beaver Point Trail lead-in (hiking only), then a 4.6 km lap of the Otter's Path Trail (shared with bikes) that takes Poplar Pass, OSM's name for DCR's Otter's Path High Water Route, and crosses Cedar Crest Road. The unnamed track 744519186 is refused. No half: on DCR's named trails the best is three 7.0 km laps that each repeat 17 % of themselves, over the 15 % cap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Occoneechee State Park, 10 km, half (3 laps) and marathon (3 laps)** (Virginia DCR, Mecklenburg County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/occoneechee/`, every walked way part of DCR's Panhandle Multi-use Trail (shared with bikes and horses), every course from one 380 m lead-in from the trail's west end. The half: three 6.9 km laps of the PMT Loop, each with a 175 m out and back on the Panhandle Trail (3 % repeated), its start about 450 m from the nearest car park. The 10 km: one 10.0 km lap (a 180 m out and back on the trail's western branch, the PMT Loop and its 0.4 mi cut-off), start about 600 m from the car park. The marathon: three 14.0 km laps over the PMT Loop's eastern 1.5 mi section with a 770 m out and back at the far end, start about 550 m from the car park; the scout put the 10 km and marathon laps at 13 % and 14 % repeated, under the 15 % cap. No 5 km: the Beaver Pond Trail's 4.7 km ring is reached by a 1.9 km connector from the PMT car park, the only one OSM maps near it, so no start lies within 800 m of a car park | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Kiptopeke State Park, 5 km and 10 km (2 laps)** (Virginia DCR, Northampton County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/kiptopeke/`, on the Baywoods, Raptor and Songbird trails (named in OSM) and the Brown Pelican and Mockingbird trails (unnamed in OSM, drawn where DCR's trail guide map draws them), all hiking and biking trails on DCR's guide. Each course starts on the Wren Trail by the cabins and runs one 4.9 km lap (two for the 10 km) that goes out to the Baywoods Trail's north end and back, about 3 % of the lap: the loop alone is 4.8 km, too short for a 5 km behind the 144 m Wren Trail lead-in. The unnamed paths by the camp store and Monarch Meadow are refused | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Powhatan State Park, 5 km and 10 km** (Virginia DCR, Powhatan County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/powhatan/`, every walked way a trail on DCR's trail guide (the unnamed OSM ways are the Pine Trail's inner links and the Cabin Trail's east hook as the guide map draws them). The 5 km is one 4.4 km loop of the Campground, Pine, Big Woods and Cabin trails behind a 338 m Coyote Run and Campground Trail lead-in. The 10 km is one 9.9 km lap that adds Coyote Run, Gold Dust, Turkey and River trails, starts on the River Trail by the canoe launch, crosses Powhatan State Park Road twice and re-runs the Campground Trail link and a short Gold Dust spur, within the 15 % cap. The issue's 2 × 5 km at 12 % was beaten by the single 10 km lap. DCR closes the trails to bikes and horses in wet weather; foot use stays open | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Machicomoco State Park, 5 km, 10 km (2 laps) and half (3 laps)** (Virginia DCR, Gloucester County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/machicomoco/`, every walked way a trail in DCR's trail guide: the paved Loop Trail (hiking and biking) around the park road and the Forestry Trail (hiking only), joined by an unnamed 81 m OSM way read as the Forestry Trail's link where the guide map draws it meeting the Loop Trail. The 5 km and 10 km start on that link and run one or two 4.9 km laps of the Loop Trail, crossing Timberneck Farm Road and Braeburn Lane each lap. The half starts on the Forestry Trail and runs three 7.0 km laps: the Loop Trail, the Forestry Trail back through the woods, and a 0.5 km out and back on the Loop Trail that turns about 50 m short of the Forestry Trail junction (7 % repeated; the route guide's turnaround step gives the turn, decisions § 2655). No join is needed. The unnamed paved path off the Loop Trail's north side is refused. Nearest mapped car park about 600 m from each start. No marathon: three 14.1 km laps would repeat 43 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Seven Bends State Park, 10 km and half (2 laps)** (Virginia DCR, Shenandoah County; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/seven-bends/`, every walked way a trail in DCR's trail guide or October 2026 park map (Pawpaw Hollow, River Bend Rise, Talus, Reservoir and, for the half, Stonecrop Ridge; hiking and biking, no horses), plus 2.3 km of the Forest Service's Massanutten Trail and the 2.4 km switchback link up to it (unnamed in OSM) that DCR's map draws outside the park on National Forest land. Both courses start on a 1.5 km Pawpaw Hollow Trail lead-in from the Bass Bight Trail, the start line within 800 m of the Hollingsworth Access car park, then the 10 km runs one 8.1 km lap (back to Reservoir Trail by its lower link) and the half two 9.4 km laps that add the Stonecrop Ridge Trail; no lap repeats its own trail. Steep mountain course (about 440 m of climb for the 10 km, 930 m for the half). The unnamed track 974090034 beside the Stonecrop Ridge Trail is refused. No 5 km: the best 5 km lap backtracks 29 %, over the 15 % cap. No marathon: it would take four laps | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
 | **Manassas National Battlefield Park, 5 km and 10 km (2 laps)** (NPS `mana`; issue #1434): built from OSM, every walked way checked against the NPS Public Trails layer, under `scripts/parks/catalogue/us-va/manassas/`. No half or marathon: every 21.1 km loop crosses US-29 or VA-234 at grade four or more times a lap | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
 | **Prince William Forest Park, 10 km, half and marathon (2 laps)** (NPS `prwi`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/prince-william-forest/`, every walked way matched to the NPS Public Trails layer or one of the park's fire roads (Chopawamsic backcountry left out: permit only); the 10 km is one 9.0 km lap, the half one 21.1 km lap. No horses; bikes on the fire roads only. No 5 km: the scouted loop backtracks 18 % | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Great Falls Park, 5 km, 10 km (2 laps) and half (3 laps)** (NPS `grfa`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/great-falls/`, every walked way matched to the NPS Public Trails layer; Old Carriage Road and the Ridge and Matildaville trails are shared with horses (and bikes on the first two). The Difficult Run Trail is refused (NPS reports a washout), so the half is three 6.9 km laps rather than the scouted two of 10.6 km. No marathon: it would take four laps | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
-| **Elizabeth Furnace and Signal Knob, 5 km, 10 km (2 laps), half and marathon (2 laps)** (USFS, George Washington & Jefferson National Forests; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/elizabeth-furnace/`, every walked way matched to a Forest Service system trail in the NFS Trails layer (Mudhole Gap, Sidewinder, Tuscarora-Bear Wallow, Bear Wallow Spur, Massanutten), none in Wilderness, all shared with bikes and horses. Every course starts from a 453 m lead-in on the Mudhole Gap Trail by the Picket Spring lot; the 5 km is one 4.7 km lap, the half one 20.9 km lap over the ridge past the Signal Knob overlook with an out-and-back on the lower Tuscarora-Bear Wallow Trail, and its lap fords Little Passage Creek. An organised race needs a USFS event permit | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Elizabeth Furnace and Signal Knob, 5 km, 10 km (2 laps), half and marathon (2 laps)** (USFS, George Washington & Jefferson National Forests; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/elizabeth-furnace/`, every walked way matched to a Forest Service system trail in the NFS Trails layer (Mudhole Gap, Sidewinder, Tuscarora-Bear Wallow, Bear Wallow Spur, Massanutten), none in Wilderness, all shared with bikes and horses. Every course starts from a 453 m lead-in on the Mudhole Gap Trail by the Picket Spring lot; the 5 km is one 4.7 km lap, the half one 20.9 km lap over the ridge past the Signal Knob overlook with an out-and-back on the lower Tuscarora-Bear Wallow Trail, and its lap fords Little Passage Creek (a ford step in the half's and marathon's guides, placed from the snapshot's `waterways`, decisions § 2664). An organised race needs a USFS event permit | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Petersburg National Battlefield, Eastern Front, 5 km, 10 km (2 laps) and half (3 laps)** (NPS `pete`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/petersburg-eastern-front/`, every walked way matched to the NPS Eastern Front trail map and the NPS Public Trails layer. The 5 km is one 4.5 km lap of the Encampment Loop with a short out-and-back, the 10 km two 4.2 km laps of it, the half three 6.9 km laps adding the Harrison Creek Loop; every lap crosses the tour road (Siege Road) twice. Refused: Poor Creek north of Fort Haskell (NPS closed it after a washout), the walking-only interpretive trails at Fort Stedman, and the Harrison Creek stretch OSM marks closed in 2020, so the scouted single-lap 10 km and 2-lap half (both over those ways) are not built. Shared with horses and bikes. No marathon: it would take four laps | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Chancellorsville Battlefield, 5 km and 10 km (2 laps)** (Fredericksburg & Spotsylvania NMP, NPS `frsp`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/chancellorsville/`, every walked way matched to the NPS Public Trails layer and the park's Chancellorsville History Trail map. A 4.6 km loop of the History Trail plus an out-and-back on its eastern arm, 5.0 km a lap; each lap crosses Elys Ford Road and Bullock Road twice and Hooker Drive once at grade | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Theodore Roosevelt Island, 5 km and 10 km (2 laps)** (George Washington Memorial Parkway area, NPS `this`, region US-DC; issue #1434): built from OSM under `scripts/parks/catalogue/us-dc/theodore-roosevelt-island/`, filed under DC per the owner's decision (the island is in the District; only its lot is in Arlington), every walked way matched to the NPS Public Trails layer (THIS and GWMP). A 3.7 km loop of the island's Swamp, Woods and Upland Trails, reached by a 750 m lead-in from the Mount Vernon Trail by the Virginia-shore lot (bikes on that stretch) over the footbridge; the 10K's 4.3 km lap adds out-and-backs to the island's south tip and toward the memorial plaza. The scouted 3% lap ran through the memorial plaza, which OSM has since remapped with gaps over the 10 m join limit, so it was not used. The lead-in crosses the lot's driveway at a marked crosswalk; the island is foot only | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Appomattox Court House National Historical Park, 5 km and 10 km (2 laps)** (NPS `apco`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/appomattox-court-house/`, every walked way matched to the NPS Public Trails layer and the park's hiking trails page: the Stage Road, Sweeney and Tibbs trails and the village lanes, 5.0 km a lap. The scouted loop's two gap joins (12.4 m and 12.7 m, over the gate's 10 m) and two unnamed paths the NPS map does not show are refused, so the lap takes a longer out-and-back on the Sweeney Trail; the start is on Bocock Lane, within 250 m of the village car park. The village trails are open 9:00 to 5:00 | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Shenandoah National Park, Big Meadows and Skyland, 5 km, 10 km (2 laps), half and marathon** (NPS `shen`; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-big-meadows/`, every walked way a trail on the NPS Skyland, Big Meadows, Hawksbill and Whiteoak Canyon maps and the NPS Public Trails layer (the yellow-blazed horse trails and fire roads are shared with hikers; the canyon trails are hiking only). The 5 km and 10 km are a 4.9 km Limberlost and Whiteoak Canyon loop, the half one 19.8 km lap with Cedar Run, and the marathon one 36.5 km lap from Big Meadows to Skyland with a 2.9 km Appalachian Trail lead-in each way. Each lap repeats none of its own trail. Steep mountain courses (the marathon climbs about 1,950 m); the marathon crosses Skyline Drive (OSM `secondary`, so the gate's major-road rule passes it) twice at grade, once across a trail_review join, which the guide and the gate now read as a crossing | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Shenandoah National Park, Loft Mountain and Big Run, 5 km, 10 km (2 laps), half and marathon** (NPS `shen`, south district; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-loft-mountain/`, every walked way a trail on the NPS Public Trails layer, the Appalachian Trail (not in that layer's SHEN features) or Madison Run Fire Road (an NPS fire road open to hikers and horses); the unnamed OSM ways read from the layer are listed in `trail_review.access_notes`. The 5 km and 10 km are a 4.96 km Loft Mountain loop (Frazier Discovery Trail, Appalachian Trail and campground trails) from Amphitheater Parking, crossing Loft Mountain Road twice a lap; the half is one 17.8 km Big Run lap (Big Run Portal, Rockytop and Big Run Loop trails) with a 1.65 km lead-in each way (the start line is 230 m along the 1.9 km walk from Browns Gap parking); the marathon is one 42.15 km lap from Blackrock Summit Parking through Trayfoot Mountain, Furnace Mountain, Madison Run, Austin Mountain, Rockytop, Big Run and the Doyles River and Jones Run trails, crossing Skyline Drive (OSM `secondary`) twice at grade. Steep and remote mountain courses (the marathon climbs about 1,820 m, the half about 735 m); the Big Run Portal Trail and Madison Run Fire Road are shared with horses | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Shenandoah National Park, Elkwallow and Jeremys Run, half** (NPS `shen`, north district; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/shenandoah-elkwallow/`, every walked way a trail on the NPS Public Trails layer (Jeremys Run Upper Trail, hiking only; Knob Mtn Trail, shared with horses; Knob Mtn Cutoff Trail) or the Appalachian Trail (not in that layer's SHEN features). One 17.1 km lap of the Knob Mountain Cutoff, Knob Mountain and Jeremys Run trails with a 1.98 km lead-in each way (from the start line) down the Appalachian Trail and the Jeremys Run Trail from Elkwallow Picnic Area (Skyline Drive mile 24); about 770 m of climb. The lap crosses Jeremys Run 17 times with no bridge mapped and OSM tags none as a ford, so the three ways are listed in `trail_review.fords` so the route guide places a ford step at each crossing of a mapped stream (24 a lap, Jeremys Run and its side streams, plus one side stream on the lead-in out and back, from the snapshot's `waterways`; culverts are not fords, and a split channel crossed beside the main run is one ford) and the course page shows the no-bridge notice; the getting-there note also says the course fords the run with no bridges and is not for high water (decisions § 2664). Not the scout's Mathews Arm lap, which needs a 12.4 m gap mapped in OSM (over the 10 m join limit) | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
 | **Pandapas Pond and Poverty Creek, 5 km, 10 km, half and marathon (2 laps)** (George Washington & Jefferson National Forests, USFS, Montgomery County; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/pandapas-pond/`, every walked way matched to a Forest Service system trail in the USFS trail layer (the unofficial bike trails left out); none of them restricts foot travel, though six of them are managed for bikes and the Poverty Creek Trail for horses, and the forest roads Horse Nettle follows are closed to motor vehicles. The half and marathon lap is one 21.1 km lap with an out-and-back on May Apple; the courses start beside the pond, and the Poverty Creek Trail meets Forest Service Road 808 over a 9.2 m join. Mountain course, about 530 m of climb a lap | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600) |
+| **Lake Moomaw (Bolar Mountain), 5 km** (USFS, George Washington & Jefferson National Forests, Bath County; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/lake-moomaw/`, every walked way matched to a Forest Service system trail in the NFS Trails layer (Fee Booth Spur, Sugar Hollow, Bolar Loop), hiker use managed all year, shared with bikes. One 4.5 km lap plus a 240 m lead-in each way, 5.0 km in all, with about 220 m of climb (505 to 653 m): the start line is on the Fee Booth Spur, 240 m below the Bolar Loop junction, and the lap runs up to that junction and back before going round Sugar Hollow and the Bolar Loop. The recreation area's campgrounds, beach and day-use area run a summer season (2026 road construction noted in the issue), but no source read on 2026-11-30 dates it or closes the trails: the Forest Service's recreation-area record gives day-use hours "when open for the season" and no dates, Recreation.gov's facility record states no season, the NFS Trails layer manages every Bolar Mountain trail for hikers all year, nothing read says whether the entrance road is gated out of season, and the fs.usda.gov pages refused automated reads (403). Nearby Forest Service sites run Memorial Day to Labor Day weekends, dates that move every year. So its `trail_review.seasonal_closures` entry stays prose only (decisions § 2660) and the course loads `open` all year. Its route guide names the beach-area lots as the summer day-use car parks and tells runners outside the summer to call the Forest Service ranger district office (540-839-2521) before driving. An organised race needs a USFS event permit | **Live** once a backend release loads it: the course passes the go-live gate (decisions § 2600), open all year: the trails are not closed by any source; only the campgrounds, beach and day-use area are seasonal |
 | **High Bridge Trail State Park: High Bridge Station 10 km and Pamplin 50 km, 50 miles and 100 km out and back, River Road to Prospect half and Orchard Road to Elam marathon point to point** (Virginia DCR, Farmville; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/high-bridge-trail/`. The 50 mile turns about 4 km past High Bridge Station, just before Rice's Depot Road; the 100K turns about 1.9 km before the trail's east end near Burkeville, so its snapshot carries the two ways past Orchard Road (§ 2593) | **10K and 50K live** once a backend release loads them; the half, marathon, 50 mile and 100K are **held** by the go-live gate: they cross North Main Street (primary) in Farmville at grade with no signal (decisions § 2600, § 2602) |
 | **Washington & Old Dominion Trail: Ashburn to Sterling 5 km, Reston to Vienna 10 km, Leesburg to Sterling half, Purcellville to Reston marathon, Purcellville to Clarks Crossing 50 km, all point to point, and Purcellville to Clarks Crossing and back, 100 km** (NOVA Parks, `kind` trail; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/washington-old-dominion-trail/`. The 10K starts at the Old Reston Avenue lot rather than the Sunset Hills park-and-ride, which is only about 9.2 km from Vienna; the 5K finishes 260 m short of the Pacific Boulevard lot | **5K live** once a backend release loads it; the other five are **held** by the go-live gate: each crosses a primary road at grade with no signal, and the marathon, 50K and 100K also cross motorway ramps at grade (decisions § 2600, § 2602) |
 | **New River Trail State Park: Foster Falls to Hiwassee half, Austinville to Pulaski marathon, Ivanhoe to Pulaski 50 km and Galax to Pulaski 50 miles, all point to point** (Virginia DCR, a rail trail through Grayson, Carroll, Wythe and Pulaski Counties; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/new-river-trail/`, every course starting beside a DCR trailhead lot. Measured from DCR's trailheads the trail is shorter than the issue's figures (taken between unnamed OSM car parks): Foster Falls to Allisonia is only 19.2 km, so the half runs on past Allisonia and finishes about 400 m short of the Hiwassee lot; the 50K starts about 500 m south of the Ivanhoe lot. The whole trail end to end is 79.9 km, so the 50 mile finishes about 1.2 km along the Town of Pulaski's Dora Trail past Dora Junction, and the 50K about 2.4 km along it (open owner question: the Dora Trail is the town's, not the park's) | **Live** once a backend release loads it: every course passes the go-live gate (decisions § 2600, § 2602) |
+| **Mount Vernon Trail: Belle Haven 5 km and Roosevelt Island 10 km out and back, Gravelly Point to Fort Hunt half point to point, and Roosevelt Island marathon out and back** (NPS `gwmp`, `kind` trail; issue #1432): built from OSM route relation 1161688 under `scripts/parks/catalogue/us-va/mount-vernon-trail/`. OSM routes the trail along about 1.6 km of Old Town Alexandria streets and about 400 m of Northdown Road and Alexandria Avenue, listed as `road_connectors` (decisions § 2651). The 5K is an out-and-back from Belle Haven rather than the issue's Belle Haven to Chadwick Avenue, which runs the Northdown Road stretch; the 10K is an out-and-back from 100 m south of the Roosevelt Island lot, turning just south of Gravelly Point about 2 km short of the airport ramp, rather than the issue's Roosevelt Island to Slaters Lane, which the gate held on that ramp's unsignalled crossing and on Slaters Lane having no mapped car park within 800 m; the half finishes about 200 m past the parkway lot near Fort Hunt | **5K and 10K live** once a backend release loads them; the half and marathon are **held** by the go-live gate: each crosses the airport ramp off the parkway at a marked crossing with no signal, and each runs the Old Town streets in one stretch over 250 m (1,646 m of Pendleton Street; the marathon's return also 1,646 m of South Union Street). Both also fail on the south road stretch: 396 m in one go of the way OSM names "Mount Vernon Trail" (the service road the trail follows south of Belle View), and the marathon a further 396 m of Alexandria Avenue (the manifest's `gate_failures`; decisions § 2600, § 2602) |
+| **Huckleberry Trail: York Drive to Merrimac 5 km and Merrimac to Heritage Park 10 km, both point to point** (Blacksburg, Christiansburg and Montgomery County, `kind` trail, paved; issue #1432): built from OSM route relation 9193693 under `scripts/parks/catalogue/us-va/huckleberry-trail/`, every walked way tagged `foot=designated` or `foot=yes` and open on foot per the Friends of the Huckleberry Trail map page. The issue measured the 5K at 4.96 km between lots; the course starts about 60 m north of the trail's Cambria Street crossing by the York Drive access (clear of the road for the start runout) and finishes about 280 m past the Coal Mining Heritage Park lot to make 5.0 km. The 10K starts about 75 m north of the Merrimac Road crossing by the same lot, joins the Huckleberry Trail North and finishes about 300 m past the Glade Road crossing, short of the Heritage Park lot. It crosses ten roads at grade, Prices Fork Road and Heather Drive at a signal; the 5K crosses Merrimac Road. | **Live** once a backend release loads it: both courses pass the go-live gate (decisions § 2600) |
+| **Virginia Creeper Trail: Abingdon half and marathon, out and back** (the towns of Abingdon and Damascus on the open section, USFS Mount Rogers NRA past Damascus; `kind` trail, `agency` other; issue #1432): built from OSM route relation 1715009 under `scripts/parks/catalogue/us-va/virginia-creeper-trail/`, both starting 100 m east of the Abingdon trailhead and turning toward Damascus (the half at 10.5 km, the marathon at 21.1 km). Only the open Abingdon to Damascus section is designated: Damascus (from Trestle 16) to Whitetop has been closed since Hurricane Helene and reopens on 2027-03-31, recorded in the park spec's `trail_review` notes (`seasonal_closures` and `access_notes`), which no pipeline step reads; the courses stay on the open section by their geometry. The issue's 50K (Abingdon to Damascus and back) is not built: the open trail from the Abingdon end to Trestle 16 is 24.9 km in OSM, so the turn at 25 km would land on Trestle 16, the closure's edge, and the trail offers no other 0.2 km to add | **Both live** once a backend release loads them: they pass every gate check (the Virginia Creeper Trail Parking lot is 43 m from the start, and the end runout is clear). Each course crosses unsignalled roads at grade (Meade Drive, Watauga Road, Keller Road; the marathon also Alvarado and Delmar Roads), all local roads, not primary |
+| **Fall Line Trail: Ashland 10 km out and back** (`kind` trail, agency `other`; Town of Ashland, Hanover and Henrico counties; issue #1432): built from OSM route relation 17953307 under `scripts/parks/catalogue/us-va/fall-line-trail/`, every walked way paved and tagged `foot=designated`. Starts 50 m south of the trail's north end in Ashland (by Ashcake Road and Maple Street, beside unnamed OSM car parks about 70 m away) and runs south on the Ashland Trolley Line and Hanover Power Line sections, turning 5 km out, short of the open section's end at Woodman Road. The route guide names five road crossings each way (Giddy-Up Lane, Maple Street, Gwathmey Church Road, Cobbs Road, Cedar Lane), none a trunk or unsignalled primary road | **Live** once a backend release loads it: the course passes the go-live gate (decisions § 2600) |
 
 ## Model
 
@@ -408,21 +422,43 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
 Issue #1455, decisions § 2635. Each note offers the fix that applies to it
 (`StandingAction` from `parkCourseStandingNotes` on both platforms):
 
-- **Ask for a review** on an `excluded` or `under_review` time. A required note
-  of 1 to 500 characters goes to `appeal_segment_effort(effort, notes)`
-  (migrations `20280110120000` + `20280110120001`), which files a pending
-  `segment_effort` report with the `appeal` reason. Only the effort's owner,
-  signed in, may file one, and only while the time is off the board: another
-  runner's effort or a missing one answers "not found" (`P0002`), an `ok` time
-  answers `22023`, a second pending appeal on the same time `23505`, and it
-  shares the 10-an-hour `create_report` limit. The appeal changes nothing by
-  itself: it lands in `/admin/reports` like a flag, labelled "Appeal from the
-  runner" and linked to the effort panel, where an admin restores or keeps the
-  time. Appeals never count towards the flag threshold. Web
-  `ParkCourseAppealDialog.svelte`, Dart `showParkCourseAppealDialog`
-  (`widgets/park_course_fix_dialogs.dart`); once sent the button reads "Review
-  requested" for the rest of the visit. pgTAP:
-  `segment_effort_appeals_test.sql`.
+- **Ask for a review** on an `excluded` or `under_review` time. An optional
+  note of up to 500 characters goes to `appeal_segment_effort(effort, notes)`
+  (migrations `20280110120000` + `20280110120001`, amended by
+  `20280115100000`, decisions § 2669), which files a pending `segment_effort`
+  report with the `appeal` reason. Only the effort's owner, signed in, may
+  file one, and only while the time is off the board: another runner's effort
+  or a missing one answers "not found" (`P0002`), an `ok` time answers
+  `22023`, and it shares the 10-an-hour `create_report` limit. A second call
+  while an appeal waits returns that appeal, so a retry files one row. A time
+  whose appeal was decided, with no decision on it since, answers `22023`
+  with hint `appeal_reviewed`: one appeal per decision. The appeal changes
+  nothing by itself: it lands in `/admin/reports` like a flag, labelled
+  "Appeal from the runner" and linked to the effort panel. Appeals never
+  count towards the flag threshold. Web `ParkCourseAppealDialog.svelte`, Dart
+  `showParkCourseAppealDialog` (`widgets/park_course_fix_dialogs.dart`).
+  pgTAP: `segment_effort_appeals_test.sql`.
+- **A person answers it** on the effort panel (`SegmentEffortPanel.svelte`),
+  which shows the runner's note and, while the appeal waits, offers only
+  "Restore to the board" and "Keep off the board" with a required reason:
+  `admin_decide_segment_effort_appeal(effort, restore, reason)`. Restore puts
+  the time back through `private.set_segment_effort_state` (the runner gets
+  `effort_back_on_board`); keep makes it `excluded` with the admin's reason
+  and sends `effort_off_board` again, whose "Open the run to see why" lands on
+  the card. The appeal closes `reviewed` (restored) or `dismissed` (kept),
+  the reason as its resolution. No other admin path closes it silently: the
+  queue's generic Dismiss / Mark reviewed (`resolve_target_reports`) skip
+  appeals and the detail points the admin at the panel instead, and
+  `admin_set_segment_effort_state` refuses while one is pending (`22023`,
+  hint `appeal_pending`). The card reads `run_park_course_times.appeal_status`:
+  "Review requested" while it waits (also straight after sending, on this
+  visit), "Reviewed: a person checked this time and kept it off the board"
+  beside the admin's reason once kept, and the button again after a newer
+  decision on the time. Whether the EU Digital Services Act's internal
+  complaint-handling rules apply to a board decision is a counsel question,
+  a pre-deploy item. pgTAP: `segment_effort_appeal_decisions_test.sql`;
+  Playwright `parks/park-course-appeal.spec.ts`; Flutter
+  `run_park_course_attempts_test.dart`.
 - **Change activity type** on the run note when the activity type is what keeps
   the times off (no import provenance blocks them). The dialog offers the four
   on-foot types (`ON_FOOT_ACTIVITY_TYPES` / `kOnFootActivityTypes`, which
@@ -438,6 +474,67 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
 
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.
+
+### Signal quality (log-only)
+
+Issue #1455 Phase 3, decisions § 2640. For each run `segment-match` scores
+against at least one catalogue segment, it also computes what the stored track
+says about its own signal (`segment-match/signal_quality.ts`, pure functions
+of the track and `runs.metadata`) and stores it through the service-role-only
+`record_run_signal_quality` in `private.run_signal_quality`, one row per run,
+replaced each pass, refused as `stale` when the bytes changed under the pass,
+gone with the run (migration `20280111110000`). The findings, with detector
+version 1's thresholds:
+
+| Finding | Reads | Flag (untuned threshold) |
+|---|---|---|
+| Accuracy | per-fix `accuracyMetres`: count, median, p90 | `poor_accuracy`: p90 over 25 m |
+| GNSS summary | `metadata.gnss_signal` (Android and Wear OS only) | `weak_gnss`: median used satellites under 4, or median C/N0 under 25 dB-Hz |
+| Cadence vs speed | `metadata.cadence_spm`, else `steps` over the line's elapsed time; speed over the same span | `walking_cadence_at_speed`: 4.0 m/s or faster at under 140 spm; never a `cycle` |
+| Timing | intervals between on-line fixes: modal interval and its share; hop-speed coefficient of variation | `fabricated_shape`: 60+ intervals, 98 %+ on the mode and a hop-speed CV under 0.03 |
+| Line | hop-to-hop heading changes on hops of 1 m or more | `over_smooth_line`: 60+ turns, 80 %+ of them under 0.5 degrees |
+
+**Nothing reads them to decide anything.** No effort is refused, held or
+excluded, no board, record, badge or notice changes, and the runner sees
+nothing: a flag they could neither act on nor contest, from thresholds with no
+primary source, would only alarm honest runners (canopy, whole-second
+receivers, a steady treadmill-like pace). A failed write is logged and never
+fails the pass. The plan is the issue's: log first, tune the constants on
+real tracks, then decide which flag may put an effort
+`under_review`, never straight to `excluded`. Whole-second timestamps alone
+are normal for a receiver, which is why `fabricated_shape` needs the even pace
+too. The run-level cadence check reads a run with long stops as slow and skips
+it: a false negative, never a false positive.
+
+**Tuning them** (decisions § 2650, migration `20280112110000`). An admin
+reads the findings at `/admin/signal-quality` (linked from `/admin/reports`):
+for the newest detector version, each measured value's threshold, how many
+runs had it, how many carry its flag, and its 10th/50th/90th/99th
+percentiles, a percentile past its threshold marked; below it, the flagged
+runs newest first, filterable by flag, each with the values past their
+threshold, the stored findings and a link to each of the run's course times
+in the effort panel. Versions are never pooled: the page takes the version
+the summary resolved and asks for that version on every flagged-runs page
+(the first, each filter change, each "load more"), refuses a page holding
+another version, judges each run against its own version's thresholds, and
+drops a page a newer filter change has superseded (decisions § 2657,
+`signal_quality_load.ts`). The page shows no runner name; it changes
+nothing.
+
+**The thresholds travel with the detector version** (decisions § 2653). They
+live in `segment-match/signal_quality_thresholds.ts`, one row per
+`SIGNAL_QUALITY_VERSION`; the detector reads the current row, and
+`signalFlags` takes any row, so a replay can run an older version's cuts. To
+tune, add a row under the next version with the changed values and bump
+`SIGNAL_QUALITY_VERSION`; never edit a shipped row (a Deno test pins version
+1, and another requires a row for every version up to the current one). The
+page keeps its own copy per version (`THRESHOLDS_BY_VERSION`), and its unit
+test imports the detector's table and fails unless the page has exactly the
+detector's versions with the same values, so a bump lands with the page's row
+in the same change. The page reads the row of the version it shows; for a
+version it has no row for (a backend deployed ahead of the web), it shows no
+threshold, marks no percentile and says the version's thresholds are not in
+the page yet, rather than comparing against another version's cuts.
 
 ## Seasons and boards
 
@@ -464,6 +561,41 @@ provenance is not the runner's to change.
   (never the bare activity allowlist), which the shared-constants guard
   enforces. pgTAP:
   `park_course_boards_provenance_test.sql`.
+- **Verified times** (issue #1455, decisions § 2639, migrations
+  `20280111100000`, `20280111100001`). `global_segment_leaderboard` returns
+  a `verified` flag per row, derived on read by `private.effort_is_verified`
+  and never written by a client: the effort holds a board place, its run's
+  `source` is `app` or `watch`, its `metadata` has no `import_provenance`
+  key, a segment-match pass scored the track since the scored-track hash
+  shipped (the same release whose matcher refuses a mocked fix in the timing
+  window, § 2624), the owner never rewrote that track (§ 2631), and the
+  effort carries `server_matched_at`, which only `record_segment_match`
+  writes on the efforts it matched (a client write never sets it; migrations
+  `20280111100100`, `20280111100101`), so a web-fallback effort on a course
+  the matcher never considered stays unverified. An unverified time keeps its place; the board shows a
+  "Verified" badge beside the verified ones (web course page and segment
+  page, both phone twins). Records, awards and notices still follow the
+  board rule, not the verified tier, until the re-score has stamped stored
+  efforts (§ 2639). pgTAP: `park_course_verified_test.sql`.
+- **App attestation** (issue #1455, decisions § 2670, migration
+  `20280115120000`, gated on `park_course_attestation`, seeded off and off
+  in `apps/backend/ops/prod_config.json`). With the gate on, an effort is
+  verified only when its run also has a passing attestation in
+  `private.run_attestations` for the exact Storage version the segment-match
+  pass scored. The Android app, after a save lands, asks Play Integrity's
+  Standard API for a token bound to
+  `sha256("threkir-run-attest-v1:<run id>:<sha256 of the inflated track>")`
+  and posts it to the `run-attest` Edge Function, which recomputes that hash
+  from the stored bytes, decodes the token with Google and stores only the
+  verdict summary (pass, reasons, the app / device / licensing verdicts, the
+  token's time), never the token. A pass needs this package, the bound hash,
+  a token under ten minutes old, `PLAY_RECOGNIZED`, `MEETS_DEVICE_INTEGRITY`
+  (or strong) and `LICENSED`. Off, the phone requests nothing and the rule is
+  § 2639's. iOS App Attest and the watches are not built: while the gate is
+  on, their runs are unverified, so the gate waits for them (followups).
+  Pre-deploy: the privacy and store sign-off, and the
+  `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON` secret and the Cloud project number
+  build define. pgTAP: `run_attestation_test.sql`.
 - **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
   `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
   carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and
@@ -550,6 +682,43 @@ provenance is not the runner's to change.
   `questionable_data` reports count towards the threshold, so the owner's
   appeal (decisions § 2635) never does. pgTAP:
   `segment_effort_flags_test.sql`.
+- **Automatic outlier check** (decisions § 2641, migrations
+  `20280111120000` + `20280111120001`). Every newly scored time that counts on
+  the boards, and every re-score that makes one faster, is read against two
+  rules in `private.segment_effort_outlier_reasons`, each threshold a named
+  constant: (a) at least 30 % faster than the runner's own earlier best on
+  that course (`private.segment_effort_outlier_improvement_fraction()`), and
+  (b) within the fastest 1 % of the course's runners
+  (`_top_fraction()`, rounded up), on a course at least 20 others have run
+  (`_min_runners()`), from an account younger than 30 days
+  (`_new_account_days()`) or with fewer than 5 earlier runs
+  (`_few_prior_runs()`). A hit files one pending `segment_effort` report with
+  the `outlier` reason, no reporter (`reports_outlier_check`) and the rules'
+  sentences as its note, so it reaches `/admin/reports` beside flags and
+  appeals, labelled "Automatic outlier check" and linked to the effort panel.
+  It never changes the time's state: the time stays on the board until an
+  admin decides, and the report never counts towards the flag threshold.
+  Since `20280112100000` (decisions § 2647) the check is off the scorer's
+  write path: the triggers only put the time in
+  `private.segment_effort_outlier_queue`, and the pg_cron sweep
+  `segment-effort-outlier-sweep` (`private.drain_segment_effort_outlier_queue`)
+  checks the queued times every minute, so a report lands a minute or two
+  after the time and rule b reads the board as it stands then. Neither a
+  failed enqueue, a failed check nor a timeout can lose the scored time. A
+  re-score during a sweep adds its own queue row, which the sweep leaves for
+  the next minute; a check that fails (a deadlock, a cancel) is retried, behind
+  fresh times, and given up after five attempts (`20280112100100`). The rules read
+  only what they need: an established account stops before rule b reads the
+  board, and a new account's time counts the runners faster than it and other
+  runners only as far as the top share needs. The sweep is bounded in time
+  (`20280113100000`, decisions § 2654): it takes no new time once its 20 s
+  budget is spent, a check waits at most 5 s for a lock, the cron run carries
+  a 50 s statement timeout (binding because hosted Supabase runs pg_cron over
+  libpq, not background workers; pgTAP fails if that changes, decisions
+  § 2658), and a cancel or timeout counts one attempt for that
+  time and ends the run, so a hung check cannot hold the sweep past the minute
+  and the untaken times wait for the next one.
+  Existing times are not swept. pgTAP: `segment_effort_outlier_test.sql`.
 - **A decision outlives the run, not the account** (decisions § 2636,
   migration `20280110100000`). Deleting a run used to cascade away an
   excluded or held effort and its state log, so the same activity uploaded or
@@ -820,28 +989,34 @@ The owner reads at a large OS text size and found the list and the park page
 too compact; from clickable previews they picked map-first pages. Both
 platforms:
 
-- **Parks index = a map of parks.** One pin per park: its course count in a
-  green circle and its name, a link (web `<a>`) or button (mobile) to the
-  park, named "{park}, {n} courses". The pin sits on the park's stored
+- **Parks index = a map of parks.** One marker per park, a link (web `<a>`)
+  or button (mobile) to the park, named "{park}, {n} courses". Markers are
+  one chip family (design B, decisions § 2663, issue #1508): a 48 px chip
+  over a stem and a dot on the exact point; a park's chip holds its name on
+  one line, cut with an ellipsis within 168 px, and a "{n} courses" tag on
+  the success tint; a chip near the map's side edge slides in to stay whole
+  while its dot stays on the point (`chipEdgeShift`), never further than
+  half the chip less a third of its height, so the stem meets the chip
+  near flat at any text size. The pin sits on the park's stored
   centroid, else the middle of the box round its course lines (most
   catalogue parks carry no centroid; the `park_map` parity pair,
   `parkMarkerPoint`, `fixtures/park_map_cases.json`), and a park with
   neither has no pin but stays in the list. Where pins would overlap at the
-  current zoom (a 200 x 60 px box on mobile, 224 x 60 on web), one **N
-  parks** pill stands for the crowd and zooms in on it, at most to zoom 14,
+  current zoom (a box the chip's size at the reader's text size, 176 x 68 px at the default, read where each chip sits once slid in from the edges, § 2663), one **N
+  parks** chip (the count in a primary disc, the word, a zoom-in glyph)
+  stands for the crowd and zooms in on it, at most to zoom 14,
   from which every park gets its own pin (`groupOverlapping`, same pair;
   parks with more courses are placed first so they keep their pill). The
   first cut drew every pill at every zoom, and a regional view of Virginia
-  stacked them into an unreadable pile. The N parks pill is filled opaque
-  (web: the primary tint laid over `--color-surface`; mobile:
-  `primaryContainer`), so the map's labels never read through it (issue
+  stacked them into an unreadable pile. Every chip is filled opaque with
+  the surface colour, so the map's labels never read through it (issue
   #1485). The search filters the pins and
   the list together (same `parkSearchMatches` rule; on mobile it sits on the
   map's top edge in the solid header, because a floating field covered Near
   me and the List button at 2x text on a 320 dp phone). **Near me** centres
   the map on a browse fix (web `navigator.geolocation`, mobile
   `locateForBrowse`; no new permission flow). A bottom-centre **List · N
-  parks** button (ICU plural; N is the parks inside the map's current view,
+  parks** button (a dark pill of the marker family, § 2663) (ICU plural; N is the parks inside the map's current view,
   `countInView`) opens the grouped-by-region list: web `/parks?view=list`, so
   the browser's back returns to the map, and its own Map button; mobile
   `ParksListScreen`, a pushed page sharing the map's search. The basemap
@@ -1103,6 +1278,41 @@ platforms:
   map key (without checkpoints, which the public lookup does not carry),
   elevation profile and notices callout.
 
+**Phone map markers (issue #1508, decisions § 2663).** On mobile the parks
+map's markers are design B's one chip family (`ParksMap` in
+`widgets/park_course_map.dart`): each marker is a 48 dp pill chip on the
+surface (hairline edge, soft shadow) over a 2 x 8 dp stem and a 10 dp dot on
+the exact spot. A park's chip holds its name on one line, cut with an
+ellipsis, and a "{n} courses" tag in a soft success tint (success at 12 %
+over the surface, `AppSemanticColors.success` ink); it is at most 168 dp wide
+at 1.0x text and grows with the text size only up to the map's width less
+8 dp each side, so at 2x the name gives way first and the chip never leaves
+the screen; the tag shrinks only once the name is gone. A crowd is one chip
+with the count in a primary disc, "parks" (`parksMapGroupNoun`) and a
+zoom-in glyph; #1482's tap-to-zoom is unchanged. Each chip slides sideways
+to stay 8 dp inside the map's edges while its stem and dot stay on the
+point, never more than half the chip less a third of its height (16 dp on
+the 48 dp chip; `parkChipShift`, the twin of web's `chipEdgeShift`), so a
+park off screen keeps its chip off screen and the stem meets the chip near
+flat at any text size; the marker box is only as wide as that slide, so the
+map culls a marker whose chip could not reach the screen. Grouping runs on
+where the chips are drawn (each slid as the widest chip would be), in a box
+the widest chip plus 8 dp wide and as tall as the chip really lays out
+(`parkChipHeight`: the 48 dp floor until a line of its 14 dp text outgrows
+it, as the web's box follows its 2.5rem content) plus the stem and dot, and
+repeats until no two chips overlap, so the clamp can never push two
+separate chips together. There is no selected look: a park opens
+as a full page, so an inverted chip would only flash through the
+transition. A pressed chip scales to 0.97 and a keyboard-focused one wears
+a 2 dp surface gap and 2 dp primary ring. The List button is the one dark
+pill (text-colour fill, surface ink, 48 dp; `park_courses_screen_test.dart`
+checks both themes). `park_course_map_test.dart` pins the ellipsis at
+168 dp, "1 course", the group chip, no overflow at 1.0x and 2.0x on a 360 dp
+screen, the clamp and its cap, the stem inset growing with the chip, the
+grouping box's height matching the laid-out chip at 1x, 2x and 3.5x, the
+off-screen cull, grouping on clamped chips, and a 2x crowd beside an
+edge-clamped chip.
+
 ## Route guide
 
 Issue #1344, [decisions § 2448](../architecture/decisions.md). Each course has
@@ -1121,7 +1331,9 @@ changes and climbs on the way, the checkpoints and the laps.
   `road` with an optional `name` and `signal: true`: a motor road crossed at
   grade, since migration `20280105001344`),
   `surface` (`paved` / `gravel` / `dirt` / `unpaved` / `boardwalk`), `climb`
-  (`gain_m`, `length_m`), `checkpoint` (`order`, `of`) and `finish`, each with
+  (`gain_m`, `length_m`), `checkpoint` (`order`, `of`), `turnaround`
+  (an optional `landmark`: where an out-and-back stretch doubles back, since
+  migration `20280113120000`, decisions § 2655) and `finish`, each with
   its whole-metre `at_m` along the course. The CHECK
   `private.park_course_route_guide_ok` holds that shape; the generator's
   `routeGuideRefusal` and the payload refuse the same before a release
@@ -1132,8 +1344,11 @@ changes and climbs on the way, the checkpoints and the laps.
   `parkGuide*`) in all seven locales, so no course needs a translated copy.
   Trail names stay as OSM has them; `getting_there` is free text in the
   guide's `lang` (English today) and is shown with that `lang` attribute. A
-  guide any part of which cannot be read is hidden whole, never shown with a
-  step missing.
+  guide any step of which cannot be read is hidden whole, never shown with a
+  step missing; a step of a kind the reader does not know (a newer
+  generator's) is skipped and the rest shown, so a new kind does not hide
+  every guide on builds that predate it (decisions § 2655; the release order
+  is in [docs/ops/releasing.md](../ops/releasing.md#before-cutting-a-release)).
 - **Generated, never invented.** `scripts/parks/lib/route_guide.mjs` derives
   the steps from the ordered OSM ways: a junction where the trail name changes
   (a short unnamed bridge or split inside one trail is not one), a road step
@@ -1142,12 +1357,21 @@ changes and climbs on the way, the checkpoints and the laps.
   step across a near-miss junction is read as the trail either side and adds
   none), a junction
   between unnamed ways only where the snapshot shows a branch and the course
-  turns, crossings from `bridge` / `ford` tags, a road crossing for each motor
+  turns, crossings from `bridge` / `ford` tags (and a ford wherever a way `trail_review.fords` lists crosses one of the snapshot's `waterways` and the stream carries on past it: no culvert, no stream that only ends on the trail; decisions § 2664), a road crossing for each motor
   road the course crosses at grade (from the snapshot's `road_crossings`, which
   `fetch_snapshot.mjs --road-crossings-only` adds without moving a course;
   named service roads only, no bridges or tunnels, the carriageways of one road
   merged; the rule is in
   [scripts/parks/README.md § Road crossings](../../scripts/parks/README.md#road-crossings)),
+  a turnaround wherever the walked node sequence doubles back on itself
+  (… A, B, A …) and retraces at least 60 m of the published course on both
+  sides of the turn (`TURNAROUND_MIN_M`, so a stub of trace in and out of a
+  junction, a turn in the start lead-in or the finish run-out, and a second
+  reversal close to the first are none), except at a lap boundary, where a
+  lollipop goes back out its start stub and the lap step says so; its
+  landmark is the name of another named trail meeting the course at that
+  node ("turn around at the Forestry Trail junction"), never one the runner
+  is on, when there is one,
   surfaces from `surface` tags
   (stretches under 150 m ignored), climbs of at least 12 m at 3.5 %, the
   checkpoints where the build placed them, and the rotation of the loop. A
@@ -1169,7 +1393,8 @@ changes and climbs on the way, the checkpoints and the laps.
   table `views`): the start, the direction, how many laps ("2 laps of the
   loop."), how many times the course crosses a road ("12 road crossings on
   this course. Watch for cars.", only when there is at least one; a crossing
-  on the loop counts once a lap, and the full view names each road), the first lap's turns where the trail changes (a left or right
+  on the loop counts once a lap, and the full view names each road), the first lap's turnarounds ("1.3 km: turn
+  around and come back the way you came.", decisions § 2655) and turns where the trail changes (a left or right
   onto a different trail or kind of way; a straight-on or a turn that stays
   on the same trail is left out), where each later lap starts ("25.0 km:
   start lap 2 of 2 and repeat the loop.", so nobody stops at the box after
@@ -1295,6 +1520,34 @@ land-manager request is honoured by closing the course within two business
 days (the condition recorded on #1097). The sync never touches an admin's
 closure, and an admin cannot reopen a catalogue closure (it would be closed
 again on the next release; put the course back in the manifest instead).
+
+**Seasonal closures** (decisions § 2660, migration `20280114120000`). A
+park's spec dates a closure in `trail_review.seasonal_closures`: beside its
+prose (`trails`, `closure`, `source_urls`) a dated entry names the `courses`
+it closes (`"all"` or slugs; `[]` for a section no course walks),
+`closed_from` and `reopens_on`, both park-local, `MM-DD` for a season that
+comes back every year (it may wrap the new year) or `YYYY-MM-DD` for a
+one-off closure (`closed_from` may be left out when it is already in force).
+`reopens_on` is the first open day. An entry without those fields stays prose
+and closes nothing (dates that move each year; a season no source dates yet,
+as at Lake Moomaw, whose course loads open until one is added). The build
+(`scripts/parks/lib/seasonal_closures.mjs`) refuses a malformed entry and
+copies a course's closures into its manifest entry, the payload checks them
+again, and the load stores them on `park_courses.seasonal_closures`. The
+database keeps the status true by its own clock, at season boundaries:
+`private.sync_park_course_seasons` runs hourly (pg_cron
+`sync-park-course-seasons`) and at the end of every load. On the park's
+calendar day it works out the first open day after the course's closures
+(closures that meet or overlap run on as one) and stores it in
+`season_reopens_on`. An open course entering its season becomes `seasonal`,
+a seasonal one leaving it becomes `open`, and nothing else moves the status:
+an admin's change between boundaries (a course opened early, or marked
+seasonal out of season) holds until the next one, and a closed course stays
+closed. Each change the sync makes is in the status history with no actor.
+The build refuses more than 20 closures on a course and yearly seasons that
+close it every day. A seasonal course still times runs. The web course page and the
+phone course screen read "Seasonal closure. Reopens {date}." for it, with
+any status note on its own line.
 
 **Reporting.** Every course page has "Report a problem with this course" with
 its notices, away from Run this course / See the route (web: under `ParkCourseNotices`; mobile: at the
@@ -1543,6 +1796,10 @@ designated, a parkrun or parkwalk string) is still a build refusal: that is a
 spec to fix, not a park to stage. `course_ends` comes from
 `fetch_snapshot.mjs --course-ends-only` (one Overpass query a park: car parks
 within 1.5 km and motor roads within 60 m of each end of the built lines).
+Every Overpass query fails over between public instances (`lib/overpass.mjs`,
+`PARKS_OVERPASS_URL` to override, decisions § 2661), and `road_crossings` and
+`course_ends` record which instance answered (`overpass_endpoint`) and its OSM
+data date (`osm_base`).
 
 The release sync validates every park, staged ones included, but calls the
 load only for live parks; each course of a staged park and each held course is
@@ -1727,11 +1984,15 @@ These gate going live, not the code:
   the view count; apart, overlapping, touching, order and no-snowball for
   `groupOverlapping`); `park_courses_screen_test.dart` pins the "2 parks"
   pill and its zoom-in; `parks/park_course_colours.test.ts` holds the web course
-  colours to app.css's `--kind-*` marks. Playwright
+  colours to app.css's `--kind-*` marks; `parks/map_marker_clamp.test.ts`
+  the edge clamp and `components/parks/parks_map_overlays.test.ts` the
+  opaque chips and the one-line name (§ 2663). Playwright
   `parks/parks-map-first.spec.ts` at 390 px: the index is a map, List opens
   `?view=list` and back returns to the map, a pin names its park and course
-  count and opens it, two crowded parks share a "2 parks" button that zooms
-  in until each has its own pin, a park opens on its map with the whole long name on
+  count and opens it with a "2 courses" tag, two crowded parks share a "2
+  parks" chip that zooms in until each has its own pin, a long park name
+  ellipsizes and its chip stays inside the viewport with its point dragged
+  near the right edge (§ 2663), a park opens on its map with the whole long name on
   its card, a card previews with Board (and no See the route without an
   official route), About this park holds the description, website and
   notices, and nothing scrolls sideways at 320 px. Flutter

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../lib/dev_auto_login.dart';
 
@@ -53,6 +54,43 @@ void main() {
       expect(shouldAutoLogin(url: url, email: 'runner@test.com', password: null),
           isFalse);
       expect(shouldAutoLogin(url: url, email: null, password: null), isFalse);
+    });
+  });
+  group('signInWithRetry', () {
+    test('tries again after a retryable auth failure', () async {
+      var calls = 0;
+      await signInWithRetry(() async {
+        calls++;
+        if (calls < 3) {
+          throw AuthRetryableFetchException(message: 'request_timeout');
+        }
+      }, backoff: Duration.zero);
+      expect(calls, 3);
+    });
+
+    test('gives up after the last attempt and rethrows', () async {
+      var calls = 0;
+      await expectLater(
+        signInWithRetry(() async {
+          calls++;
+          throw AuthRetryableFetchException(message: 'request_timeout');
+        }, backoff: Duration.zero),
+        throwsA(isA<AuthRetryableFetchException>()),
+      );
+      expect(calls, 3);
+    });
+
+    test('a wrong password is final: no second attempt', () async {
+      var calls = 0;
+      await expectLater(
+        signInWithRetry(() async {
+          calls++;
+          throw const AuthApiException('Invalid login credentials',
+              statusCode: '400');
+        }, backoff: Duration.zero),
+        throwsA(isA<AuthApiException>()),
+      );
+      expect(calls, 1);
     });
   });
 }

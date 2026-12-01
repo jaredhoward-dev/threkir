@@ -69,11 +69,64 @@ class ParkCourseWiringTest {
         val publish = body(vm, "private fun publishCourseEvents(")
         assertTrue(publish.contains("RunRecordingService.courseCue("))
         assertTrue(publish.contains("courseCueAfter("))
-        assertTrue(service.contains("ACTION_COURSE_CUE -> courseCue("))
+        assertTrue(service.contains("ACTION_COURSE_CUE -> when ("))
+        assertTrue(service.contains("else -> courseCue(kind,"))
         val cue = body(service, "private fun courseCue(")
         assertTrue(cue.contains("vibrate("))
-        assertTrue(cue.contains("cues?.announceCourse("))
+        assertTrue(cue.contains("courseCues?.announceCourse("))
         assertTrue("the buzz and the speech each catch", Regex("catch").findAll(cue).count() >= 2)
+    }
+
+    /// #1438: a checkpoint passed or missed buzzes and speaks through the
+    /// same service path and voice gate, each effect apart, and the timer's
+    /// missed checkpoint is restated so a restarted lap drops an old warning.
+    @Test
+    fun `checkpoint cues buzz and speak through the service, and the missed line follows the timer`() {
+        val publish = body(vm, "private fun publishCourseEvents(")
+        assertTrue(publish.contains("RunRecordingService.courseCheckpointCue(getApplication(), missed = false"))
+        assertTrue(publish.contains("RunRecordingService.courseCheckpointCue(getApplication(), missed = true"))
+        assertTrue(publish.contains(".withMissed(missed)"))
+        assertTrue(body(vm, "private fun advanceCourseTimer(").contains("timer.missedCheckpoint"))
+        assertTrue(service.contains("RACE_CUE_CHECKPOINT, RACE_CUE_MISSED -> courseCheckpointCue("))
+        val cue = body(service, "private fun courseCheckpointCue(")
+        assertTrue(cue.contains("vibratePaceAlert(tooSlow = true)"))
+        assertTrue(cue.contains("vibrate(WorkoutHaptics.STEP"))
+        assertTrue(cue.contains("courseCues?.announceCourseCheckpoint("))
+        assertTrue("the buzz and the speech each catch", Regex("catch").findAll(cue).count() >= 2)
+        assertTrue(read("ParkCourseBridge.kt").contains("line = waypoints.map { GatePoint(it.lat, it.lng) }"))
+    }
+
+    /// The phone's "Park courses" voice toggle (`voice_cue_types.park_course`)
+    /// reaches the wrist: read from the universal bag, overridden by the
+    /// phone's own value on the `/park_courses` push, carried through
+    /// ACTION_START, and every spoken course line (start, checkpoint, missed,
+    /// finish) goes through the gated announcer while the buzzes do not.
+    @Test
+    fun `every spoken course line is gated on the park_course cue toggle, and no buzz is`() {
+        val settings = body(vm, "private fun applyUniversalPrefsAsync(")
+        assertTrue(settings.contains("parkCourseCuesEnabled = settings.parkCourseCuesEnabled"))
+        // The phone's own switch, carried by the `/park_courses` push, wins
+        // over the universal bag at the start (decisions § 2652).
+        assertTrue(body(vm, "private fun applyParkCourses(").contains("phoneParkCourseVoice = push.parkCourseVoice"))
+        val start = body(vm, "fun start(")
+        assertTrue(start.contains("parkCourseCuesEnabled = parkCourseCuesEnabled("))
+        assertTrue(start.contains("phoneVoice = _state.value.phoneParkCourseVoice"))
+        assertTrue(start.contains("universal = _state.value.parkCourseCuesEnabled"))
+        // The phone's master switch rides the same push and wins over the
+        // universal `voice_feedback_enabled` at the start (decisions § 2656).
+        assertTrue(body(vm, "private fun applyParkCourses(").contains("phoneVoiceFeedbackEnabled = push.voiceFeedbackEnabled"))
+        assertTrue(start.contains("voiceFeedbackEnabled = masterVoiceEnabled("))
+        assertTrue(start.contains("phoneVoice = _state.value.phoneVoiceFeedbackEnabled"))
+        assertTrue(start.contains("universal = _state.value.voiceFeedbackEnabled"))
+        assertTrue(service.contains("parkCourseCuesEnabled = intent.getBooleanExtra(EXTRA_PARK_COURSE_CUES, true)"))
+        assertTrue(service.contains("putExtra(EXTRA_PARK_COURSE_CUES, parkCourseCuesEnabled)"))
+        assertTrue(Regex("""get\(\) = if \(parkCourseCuesEnabled\) cues else null""").containsMatchIn(service))
+        for (sig in listOf("private fun courseCue(", "private fun courseCheckpointCue(")) {
+            val cue = body(service, sig)
+            assertTrue("$sig speaks only through courseCues", cue.contains("courseCues?.announce"))
+            assertTrue("$sig never through the ungated announcer", !cue.replace("courseCues?.", "").contains("cues?.announce"))
+            assertTrue("$sig: the buzz is not gated", !cue.contains("parkCourseCuesEnabled"))
+        }
     }
 
     @Test
@@ -85,9 +138,20 @@ class ParkCourseWiringTest {
     }
 
     @Test
+    fun `the course line reaches the active-run tile, scoped to this run`() {
+        val publish = body(vm, "private fun publishCourseEvents(")
+        assertTrue(publish.contains("publishCourseGlance(_state.value.thisRunId, cue)"))
+        val glance = body(vm, "private fun publishCourseGlance(")
+        assertTrue(glance.contains("it.runId == runId) it.copy(courseCue = cue) else it"))
+        assertTrue(glance.contains("ActiveRunTileService.requestUpdate(getApplication())"))
+        assertTrue(glance.contains("catch (e: Throwable)"))
+        assertTrue(read("tiles/ActiveRunTileService.kt").contains("activeStatusLabel(metrics)"))
+    }
+
+    @Test
     fun `the running screen and the summary say the best lap once there are two, from the cue`() {
-        val text = body(ui, "private fun courseCueText(")
-        assertTrue(text.contains("if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished"))
+        assertTrue("one wording for the screen and the tile", body(ui, "private fun courseCueText(").contains("courseCueLabel(cue)"))
+        assertTrue(read("LiveCourseTimer.kt").contains("if (cue.laps > 1) R.string.course_finished_best else R.string.course_finished"))
         val call = ui.indexOf("Stage.PostRun -> PostRunScreen(")
         assertTrue(call >= 0)
         assertTrue("the summary gets the cue", ui.substring(call, ui.indexOf("Stage.RoutePicker", call)).contains("courseCue = state.courseCue"))

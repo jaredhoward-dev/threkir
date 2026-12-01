@@ -552,6 +552,10 @@
             "of": 7
           },
           {
+            "kind": "turnaround",
+            "at_m": 8638
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Snakeroot",
@@ -936,6 +940,10 @@
             "at_m": 8439,
             "order": 3,
             "of": 14
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 8659
           },
           {
             "kind": "junction",

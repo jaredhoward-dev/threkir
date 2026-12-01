@@ -1,0 +1,497 @@
+{
+  "park": {
+    "slug": "seven-bends",
+    "name": "Seven Bends State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/seven-bends",
+    "osm_boundary": "relation/12287370"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-11-30",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "seven-bends-10k",
+      "name": "Seven Bends State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 8062.1,
+      "lead_in_m": 1498.8,
+      "start_line_from_lead_in_start_m": 529.9,
+      "start_finish": {
+        "lat": 38.853965,
+        "lng": -78.483903
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/904892559,way/904892562,way/1541097872,way/377769056,way/974090046,way/974090036,way/974090037,way/974090032",
+      "source_checked_at": "2026-11-30",
+      "geojson": "seven-bends-10k.geojson",
+      "elevation_m": 444,
+      "checkpoints": [
+        {
+          "lat": 38.856506,
+          "lng": -78.473517
+        },
+        {
+          "lat": 38.852985,
+          "lng": -78.470762
+        },
+        {
+          "lat": 38.842142,
+          "lng": -78.479266
+        },
+        {
+          "lat": 38.845779,
+          "lng": -78.485041
+        }
+      ],
+      "start_gate": {
+        "lat": 38.853965,
+        "lng": -78.483903,
+        "bearing_deg": 65.2,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.853965,
+        "lng": -78.483903,
+        "bearing_deg": 245.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 535,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Hollingsworth Access Area (2111 S. Hollingsworth Rd.; parking fee) and walk the Bass Bight Trail to the Pawpaw Hollow Trail; the start line is on the Pawpaw Hollow Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Pawpaw Hollow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 440,
+            "at_m": 1238
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "River Bend Rise Trail",
+            "at_m": 1468
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2035
+          },
+          {
+            "kind": "climb",
+            "gain_m": 196,
+            "length_m": 2440,
+            "at_m": 2035
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Massanutten Trail",
+            "at_m": 4393
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 330,
+            "at_m": 4583
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Talus Trail",
+            "at_m": 6697
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Reservoir Trail",
+            "at_m": 7565
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 7762
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7918
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 210,
+            "at_m": 7918
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 350,
+            "at_m": 8214
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 220,
+            "at_m": 8748
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pawpaw Hollow Trail",
+            "at_m": 9031
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "seven-bends-half",
+      "name": "Seven Bends State Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 9439.2,
+      "lead_in_m": 1498.8,
+      "start_line_from_lead_in_start_m": 389.2,
+      "start_finish": {
+        "lat": 38.854499,
+        "lng": -78.482846
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/904892559,way/904892562,way/1541097872,way/377769056,way/974090046,way/974090036,way/20476521,way/974090035,way/974090032",
+      "source_checked_at": "2026-11-30",
+      "geojson": "seven-bends-half.geojson",
+      "elevation_m": 926,
+      "checkpoints": [
+        {
+          "lat": 38.853694,
+          "lng": -78.476246
+        },
+        {
+          "lat": 38.853305,
+          "lng": -78.473462
+        },
+        {
+          "lat": 38.851037,
+          "lng": -78.470324
+        },
+        {
+          "lat": 38.83976,
+          "lng": -78.481808
+        },
+        {
+          "lat": 38.845875,
+          "lng": -78.489684
+        },
+        {
+          "lat": 38.846426,
+          "lng": -78.483267
+        },
+        {
+          "lat": 38.854759,
+          "lng": -78.473255
+        },
+        {
+          "lat": 38.853026,
+          "lng": -78.472771
+        },
+        {
+          "lat": 38.848926,
+          "lng": -78.472349
+        },
+        {
+          "lat": 38.837653,
+          "lng": -78.483815
+        },
+        {
+          "lat": 38.847007,
+          "lng": -78.489489
+        },
+        {
+          "lat": 38.848261,
+          "lng": -78.481371
+        }
+      ],
+      "start_gate": {
+        "lat": 38.854499,
+        "lng": -78.482846,
+        "bearing_deg": 225.8,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.854499,
+        "lng": -78.482846,
+        "bearing_deg": 45.8,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1046,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Hollingsworth Access Area (2111 S. Hollingsworth Rd.; parking fee) and walk the Bass Bight Trail to the Pawpaw Hollow Trail; the start line is on the Pawpaw Hollow Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Pawpaw Hollow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 440,
+            "at_m": 1379
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "River Bend Rise Trail",
+            "at_m": 1609
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1623,
+            "order": 1,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2176
+          },
+          {
+            "kind": "climb",
+            "gain_m": 196,
+            "length_m": 2440,
+            "at_m": 2176
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3246,
+            "order": 2,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Massanutten Trail",
+            "at_m": 4533
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 330,
+            "at_m": 4724
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4869,
+            "order": 3,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6492,
+            "order": 4,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Talus Trail",
+            "at_m": 6838
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Stonecrop Ridge Trail",
+            "at_m": 7706
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8114,
+            "order": 5,
+            "of": 12
+          },
+          {
+            "kind": "climb",
+            "gain_m": 89,
+            "length_m": 1190,
+            "at_m": 8455
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 9240
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Reservoir Trail",
+            "at_m": 9435
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 9435
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 350,
+            "at_m": 9731
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9737,
+            "order": 6,
+            "of": 12
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 220,
+            "at_m": 10265
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Pawpaw Hollow Trail",
+            "at_m": 10549
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11360,
+            "order": 7,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12983,
+            "order": 8,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14606,
+            "order": 9,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16229,
+            "order": 10,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17852,
+            "order": 11,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19475,
+            "order": 12,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pawpaw Hollow Trail",
+            "at_m": 19988
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

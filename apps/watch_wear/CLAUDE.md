@@ -85,7 +85,8 @@ apps/watch_wear/
             │   ├── RaceResultOutbox.kt      # every event_results write + undo delete for a race, in one order (bank, send, void)
             │   ├── RaceResultStore.kt       # DataStore: race results owed the server, withdrawn finishes still to delete, the cached race and its course, the kept server clock offset (24 h) and an undone finish (decisions § 2450)
             │   ├── CourseGates.kt           # box half of the `course_gates` pair, one-way port: `gateBoxParts`, `gateTimingEdges`, `linesChain` (fixtures/course_gates_cases.json)
-            │   ├── LiveCourseTimer.kt       # live park-course timer (#1446, decisions § 2595): the matcher's box rule streamed fix by fix, `CourseEvent.Started` / `Finished`, `settle` on Stop; held to fixtures/park_course_runs.json
+            │   ├── LiveCourseTimer.kt       # live park-course timer (#1446, decisions § 2595): the matcher's box rule streamed fix by fix, `CourseEvent.Started` / `Finished`, `settle` on Stop; held to fixtures/park_course_runs.json; `Checkpoint` / `MissedCheckpoint` cues (#1438, § 2646)
+            │   ├── CourseLinePlacer.kt      # one-way port of the phone's `CourseLinePlacer`: follows the runner along the course line for the missed-checkpoint warning (decisions § 2642)
             │   ├── ParkCourseBridge.kt      # Wearable Data Layer listener for the park courses the phone puts on the watch (`/park_courses`, fail-closed; fixtures/wear_park_courses_payload.json)
             │   ├── LineCalibration.kt       # debug builds only: the #1304 line-calibration capture + scoring + CSV, Kotlin half of the phone's `line_calibration.dart` (decisions § 2453)
             │   ├── ui/RunWatchApp.kt        # Compose-for-Wear screens
@@ -539,7 +540,7 @@ is not a denial — `POST_NOTIFICATIONS` is only requested from API 33
 `tiles/ActiveRunTileService.kt` is a `TileService` (Wear Tiles + ProtoLayout) that renders a glanceable summary of the live run on the watch face's tile carousel. Two states:
 
 - **Idle** — single "Tap to start" prompt that launches `MainActivity` (deliberate: a one-tap "this starts a run NOW" tile would be a foot-gun for a casual swipe).
-- **Active** (Recording or Paused) — three-line layout: status pip ("RUNNING" / "PAUSED"), elapsed time as the headline (`mm:ss` under an hour, `h:mm:ss` over), and a stats row "5.12 km · 5:30/km".
+- **Active** (Recording or Paused) — three-line layout: status pip ("RUNNING" / "PAUSED", or on a park course the running screen's course line, "Timing started" / "Finished! 21:42", from `Metrics.courseCue` through `activeStatusLabel`; #1438, decisions § 2643), elapsed time as the headline (`mm:ss` under an hour, `h:mm:ss` over), and a stats row "5.12 km · 5:30/km".
 
 Pure formatters (`formatElapsed`, `formatStatRow`, `formatPaceSecPerKm`) are the only testable surface — the layouts themselves can't be unit-tested without Robolectric. 7 tests in `test/.../tiles/ActiveRunTileFormattersTest.kt` cover the boundary cases (zero-elapsed, sub-/over-hour crossover, negative-clamp, distance decimals at the 10 km cutoff, null/non-finite/non-positive pace).
 
@@ -591,8 +592,44 @@ is the server matcher's (`LiveCourseTimerTest` replays
 `WearParkCoursesBridge.kt`, contract `fixtures/wear_park_courses_payload.json`,
 path and keys held by `DataLayerContractTest`): the courses the runner pressed
 Run this course on, newest first, up to 8 and under ~90 KB, restated at
-phone startup and emptied on sign-out. Wiring pinned by
+phone startup and emptied on sign-out. The item also carries
+`park_course_voice` (bool, optional): the phone's effective
+`voice_cue_types.park_course`, re-sent when the phone's "Park courses" switch
+changes, because that switch writes the phone's device bag, which the watch
+never reads. `parkCourseCuesEnabled(phoneVoice, universal)` prefers it and
+falls back to the universal bag for a phone that does not send it; the
+result is what `start()` carries through `ACTION_START` (decisions § 2652,
+the fixture's `voice` cases). The master switch has the same gap and rides
+the same item as `voice_feedback_enabled` (bool, optional), the phone's
+effective `Preferences.audioCues`, re-sent when it changes;
+`masterVoiceEnabled(phoneVoice, universal)` prefers it over the universal
+`voice_feedback_enabled` for the `voiceFeedbackEnabled` `start()` carries
+(decisions § 2656, the fixture's `master_voice` cases). The phone leaves
+both keys out until it knows the value (after a server-hydrated sync, or
+set on that phone; the fixture's `phone_known` cases), so an absent key
+must stay "use the universal bag", never "on". Wiring pinned by
 `ParkCourseWiringTest`.
+
+**Checkpoint cues (#1438, decisions § 2646).** Before the first finish, the
+timer follows the newest open start and emits `CourseEvent.Checkpoint`
+("Checkpoint 2 of 6", the step buzz) as the matcher's walk passes each
+checkpoint and `CourseEvent.MissedCheckpoint` once per checkpoint ("Missed
+checkpoint 3. Go back to it, or this run won't count.", the pace alert's
+"speed up" buzz) by the phone tracker's rule (§ 2642): `CourseLinePlacer`
+follows the runner along the pushed course line (`CourseTimingSpec.line`, the
+`/park_courses` waypoints), placing every line fix (repeated timestamps
+included), and a checkpoint not passed is missed once the furthest placed
+point is 35 m past it, or the finish was entered as the attempt card reads it
+(the edge crossed forward, or the lane reached across a GPS gap) with the
+length guard covered from the interpolated start crossing (decisions § 2648). Both speak through `RunRecordingService.courseCheckpointCue`
+under the same `voice_feedback_enabled` and `park_course` cue gates as the start and finish, each
+effect in its own catch. The running screen and the tile show them through
+`courseCueLabel` (a finish outranks a missed checkpoint, which outranks the
+last checkpoint passed); `RunViewModel` restates `LiveCourseTimer.missedCheckpoint`
+(`withMissed`), so passing it, or going back into the start box, clears the
+warning. Pinned by `LiveCourseCheckpointCuesTest` (every
+`park_course_runs.json` run warns exactly where the attempt card reports
+`skipped_checkpoint`) and `ParkCourseWiringTest`.
 
 **Post-run Discard is a two-press confirm, like the recovery prompt's.**
 `PostRunScreen`'s bottom-end `×` renders only on the `!synced` branch, and

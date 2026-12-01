@@ -123,6 +123,10 @@
             "of": 3
           },
           {
+            "kind": "turnaround",
+            "at_m": 5000
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "River Road",
@@ -764,6 +768,10 @@
             "of": 10
           },
           {
+            "kind": "turnaround",
+            "at_m": 25000
+          },
+          {
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 25285
@@ -1129,6 +1137,10 @@
             "at_m": 40234,
             "order": 16,
             "of": 16
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 40234
           },
           {
             "kind": "crossing",
@@ -1614,6 +1626,10 @@
             "at_m": 50000,
             "order": 20,
             "of": 20
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 50000
           },
           {
             "kind": "crossing",

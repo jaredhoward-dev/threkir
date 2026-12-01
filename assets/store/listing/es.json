@@ -1,0 +1,33 @@
+{
+  "store_locales": {
+    "app_store": "es-ES",
+    "play": "es-ES"
+  },
+  "app_store": {
+    "name": "Threkir: planes y entrenador",
+    "subtitle": "Parciales, zonas y cuestas",
+    "keywords": "correr,running,corredor,plan de entrenamiento,maratón,media maratón,ritmo,parciales,gps,pulso,10k",
+    "promotional_text": "Prepara tu próxima carrera con un plan hecho para tu objetivo y descubre adónde fue tu ritmo: parciales, ritmo ajustado a la pendiente y zonas de pulso.",
+    "description": [
+      "Threkir es una app para correr con la que preparas una carrera y entiendes cada salida que registras.",
+      "Registra tus salidas con GPS y sigue la ruta en el mapa. Cada salida tiene un parcial por kilómetro, un ritmo ajustado a la pendiente que muestra lo que te costaron las cuestas y el tiempo que pasaste en cada zona de frecuencia cardiaca.",
+      "Elige una carrera objetivo y un tiempo meta, y Threkir crea un plan para llegar, con el ritmo de cada sesión calculado según tu forma. El predictor de tiempos lee tus últimas salidas y estima tu marca en 5 km, 10 km, media maratón y maratón.",
+      "Pregunta al entrenador por tu plan y tus salidas: lee ambos antes de responder.",
+      "Únete a clubes, encuentra sus eventos y habla en mensajes de grupo. Registra rutinas de gimnasio y sesiones de yoga o pilates junto a tus salidas.",
+      "Todas las pantallas están abiertas a todos los corredores. Una suscripción Pro opcional sube el límite diario de mensajes del entrenador."
+    ]
+  },
+  "play": {
+    "title": "Threkir: planes y entrenador",
+    "short_description": "Planes de entrenamiento, parciales, ritmo en cuestas, zonas de pulso y coach.",
+    "full_description": [
+      "Threkir es una app para correr con la que preparas una carrera y entiendes cada salida que registras.",
+      "Registra tus salidas con GPS y sigue la ruta en el mapa. Cada salida tiene un parcial por kilómetro, un ritmo ajustado a la pendiente que muestra lo que te costaron las cuestas y el tiempo que pasaste en cada zona de frecuencia cardiaca.",
+      "Elige una carrera objetivo y un tiempo meta, y Threkir crea un plan para llegar, con el ritmo de cada sesión calculado según tu forma. El predictor de tiempos lee tus últimas salidas y estima tu marca en 5 km, 10 km, media maratón y maratón.",
+      "Pregunta al entrenador por tu plan y tus salidas: lee ambos antes de responder.",
+      "Únete a clubes, encuentra sus eventos y habla en mensajes de grupo. Registra rutinas de gimnasio y sesiones de yoga o pilates junto a tus salidas.",
+      "Importa con Health Connect las salidas que registraste en otro sitio.",
+      "Todas las pantallas están abiertas a todos los corredores. Una suscripción Pro opcional sube el límite diario de mensajes del entrenador."
+    ]
+  }
+}

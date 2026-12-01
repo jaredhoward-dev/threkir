@@ -462,6 +462,11 @@
             "of": 9
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 6959
+          },
+          {
             "kind": "climb",
             "gain_m": 231,
             "length_m": 3340,
@@ -536,6 +541,10 @@
             "at_m": 18988,
             "order": 9,
             "of": 9
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 19351
           },
           {
             "kind": "junction",
@@ -730,6 +739,11 @@
             "of": 18
           },
           {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 7051
+          },
+          {
             "kind": "climb",
             "gain_m": 231,
             "length_m": 3340,
@@ -798,6 +812,10 @@
             "gain_m": 110,
             "length_m": 1340,
             "at_m": 18099
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 19443
           },
           {
             "kind": "checkpoint",

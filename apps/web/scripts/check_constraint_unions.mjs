@@ -1039,8 +1039,9 @@ export const PAIRS = [
 				// course reasons are a park course's only, filed through
 				// ParkCourseReportDialog (decisions § 2449, § 2469). questionable_data is a
 				// flagged board time's only, filed by BoardFlagDialog (§ 2634), and appeal an
-				// owner's own off-board time, filed by the appeal dialog (§ 2635).
-				allowMissing: ['organiser_dispute', 'course_hazard', 'course_closure', 'course_off_trail', 'land_manager_request', 'rights_holder_request', 'questionable_data', 'appeal'],
+				// owner's own off-board time, filed by the appeal dialog (§ 2635); outlier is
+				// filed by the automatic outlier check alone, never a person (§ 2641).
+				allowMissing: ['organiser_dispute', 'course_hazard', 'course_closure', 'course_off_trail', 'land_manager_request', 'rights_holder_request', 'questionable_data', 'appeal', 'outlier'],
 			},
 			{
 				file: 'apps/mobile_android/lib/widgets/report_sheet.dart',
@@ -1051,7 +1052,7 @@ export const PAIRS = [
 				// reasons are offered by the park course report sheet only (§ 2449), and
 				// questionable_data by the board flag dialog only (§ 2634), appeal by the
 				// appeal dialog only (§ 2635).
-				allowMissing: ['organiser_dispute', 'course_hazard', 'course_closure', 'course_off_trail', 'land_manager_request', 'rights_holder_request', 'questionable_data', 'appeal'],
+				allowMissing: ['organiser_dispute', 'course_hazard', 'course_closure', 'course_off_trail', 'land_manager_request', 'rights_holder_request', 'questionable_data', 'appeal', 'outlier'],
 			},
 			{
 				file: 'apps/mobile_android/lib/widgets/report_sheet.dart',
@@ -1060,7 +1061,7 @@ export const PAIRS = [
 				// The dispute reason has its own label next to its own radio; the
 				// course reasons are labelled by courseReportReasonLabel; a flag carries
 				// questionable_data alone and an appeal appeal alone; neither needs a label.
-				allowMissing: ['other', 'organiser_dispute', 'course_hazard', 'course_closure', 'course_off_trail', 'land_manager_request', 'rights_holder_request', 'questionable_data', 'appeal'],
+				allowMissing: ['other', 'organiser_dispute', 'course_hazard', 'course_closure', 'course_off_trail', 'land_manager_request', 'rights_holder_request', 'questionable_data', 'appeal', 'outlier'],
 			},
 			// A park course takes the five course reasons or 'other' only
 			// (reports_park_course_check, decisions § 2449, § 2469).
@@ -1068,25 +1069,25 @@ export const PAIRS = [
 				file: 'apps/web/src/lib/parks/course_report.ts',
 				decl: 'COURSE_REPORT_REASONS',
 				shape: 'strings',
-				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal'],
+				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal', 'outlier'],
 			},
 			{
 				file: 'apps/backend/supabase/functions/park-course-report/lib.ts',
 				decl: 'COURSE_REPORT_REASONS',
 				shape: 'strings',
-				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal'],
+				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal', 'outlier'],
 			},
 			{
 				file: 'apps/mobile_android/lib/park_course_report.dart',
 				decl: 'kCourseReportReasons',
 				shape: 'strings',
-				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal'],
+				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal', 'outlier'],
 			},
 			{
 				file: 'apps/mobile_android/lib/widgets/park_course_report_sheet.dart',
 				decl: 'courseReportReasonLabel',
 				shape: 'switch',
-				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal'],
+				allowMissing: ['spam', 'harassment', 'inappropriate', 'impersonation', 'organiser_dispute', 'questionable_data', 'appeal', 'outlier'],
 			},
 		],
 	},

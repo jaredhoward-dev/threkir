@@ -1,19 +1,25 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart' show GeolocatorPlatform;
 import 'package:integration_test/integration_test.dart';
+import 'package:permission_handler/permission_handler.dart';
 
+import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
 import '../../lib/main.dart';
+import '../../lib/orphaned_recording.dart';
+import '../../lib/screens/park_courses_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
 import '../../lib/screens/run_detail_screen.dart';
+import '../../lib/screens/today_screen.dart';
 import '../../lib/widgets/disclosure_section.dart';
 import '../app_harness.dart';
 import 'demo_data.dart';
+import 'scripted_location.dart';
 import 'store_capture_kit.dart';
 import 'store_numbers.dart';
 import 'store_selectors.dart';
@@ -41,7 +47,8 @@ import 'store_selectors.dart';
 // makes fails closed instead of reaching production.
 //
 // Each capture is named for what assets/store/panels.json crops from it
-// (run-zones, run-splits, run-pacing, progress, plan, coach) and is the
+// (run-zones, run-splits, run-pacing, progress, plan, coach, session-plan,
+// gym-routine, club, park-course, live-run) and is the
 // pushed screen's own layer rather than a platform screenshot
 // (store_capture_kit.dart), so the Android emulator and the iOS simulator
 // produce the same files: the PNGs, bounds.json (where each section sits)
@@ -75,11 +82,7 @@ void main() {
     await pumpUntil(tester, () => api.userId != null,
         describe: 'the dev auto-login to sign in as $kDemoEmail');
 
-    // The sign-in sync pushes the seeded runs; asking again is a no-op while
-    // that push is in flight and a retry if it failed.
-    unawaited(app.syncService.triggerSync('manual'));
-    await pumpUntil(tester, () => runs.every((r) => app.runStore.isSynced(r.id)),
-        describe: 'the ${runs.length} seeded runs to reach the server');
+    await pumpUntilSeedPushed(tester, app, [for (final r in runs) r.id]);
     final onDevice = app.runStore.summaryRuns.length;
     if (onDevice != runs.length) {
       fail('the device holds $onDevice runs where ${runs.length} were seeded: '
@@ -88,10 +91,15 @@ void main() {
 
     final l10n = l10nOf(tester, StoreSelectors.shell);
     themeModeNotifier.value = ThemeMode.dark;
-    for (final ready in StoreSelectors.todayReady) {
-      await pumpUntilFound(tester, ready,
-          describe: 'Today to draw ${ready.toString(describeSelf: true)}');
-    }
+    await pumpUntilFound(tester, StoreSelectors.todayHeroPlanDay,
+        describe: 'Today to draw the plan day in its hero');
+    // The progress card closes the page, below the demo club's upcoming
+    // event, so the list only builds it once scrolled to; then back to the
+    // top, where the missed-session prompt below is drawn.
+    final todayList = verticalListOf(TodayScreen);
+    await scrollUntilBuilt(tester, todayList, StoreSelectors.todayProgressSummary);
+    tester.state<ScrollableState>(todayList).position.jumpTo(0);
+    await tester.pump();
     // The plan panel's week grid ticks a session only once the server has
     // linked its run, which Today shows by dropping its "missed" prompt.
     await pumpUntil(tester, () => StoreSelectors.todayMissedPrompt.evaluate().isEmpty,
@@ -302,6 +310,129 @@ void main() {
         forbidden: StoreSelectors.coachForbidden));
     await close();
 
+    // ---- the yoga session plan, device width, light: shown whole in the
+    // device frame, so the sections only prove what loaded.
+    await open(StoreSelectors.sessionPlan(app), StoreSelectors.sessionHero,
+        theme: ThemeMode.light);
+    final session =
+        await sessionPlanNumbers(tester, api, kDemoSessionPlanId, l10n);
+    shots.captures.add(await captureScreen(tester,
+        name: 'session-plan',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'session-hero': [StoreSelectors.sessionHero],
+          'session-first-step': [StoreSelectors.sessionStepRows.first],
+        }));
+    await close();
+
+    // ---- the gym routine, device width, dark, also whole. Written into the
+    // device's routine store as the routine editor writes one, and dropped
+    // again after the capture. A pending create is removed outright rather
+    // than tombstoned, so nothing here ever reaches the server, and a copy a
+    // failed run left on a reused emulator is dropped before writing anew.
+    final routines = LocalRoutineStore();
+    await routines.init();
+    for (final stale in routines.routines
+        .where((r) => r.title == kDemoRoutineTitle)
+        .toList()) {
+      await routines.deleteLocal(stale.id);
+    }
+    final created = await routines.createLocal(
+        title: kDemoRoutineTitle, exercises: demoRoutineExercises());
+    await open(StoreSelectors.gymRoutine(app, routines, created.id),
+        StoreSelectors.routineHero,
+        theme: ThemeMode.dark);
+    final routine = routineNumbers(tester, routines.byId(created.id)!, l10n);
+    shots.captures.add(await captureScreen(tester,
+        name: 'gym-routine',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'routine-hero': [StoreSelectors.routineHero],
+        }));
+    await close();
+    await routines.deleteLocal(created.id);
+
+    // ---- the club, device width, light: its feed with the next event and
+    // the members' posts, seeded by store_demo_seed.sql.
+    await open(StoreSelectors.club(app), StoreSelectors.clubNextEvent,
+        theme: ThemeMode.light);
+    final club = clubNumbers(tester, l10n);
+    shots.captures.add(await captureScreen(tester,
+        name: 'club',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'club-next-event': [StoreSelectors.clubNextEvent],
+        }));
+    await close();
+
+    // ---- the park course, device width, light: scrolled to this season's
+    // board, seeded by store_demo_seed.sql.
+    final found = await api.fetchParkCourseBySlugs(kDemoParkSlug, kDemoParkCourseSlug);
+    if (found == null) {
+      fail('the demo park course $kDemoParkSlug/$kDemoParkCourseSlug did not load');
+    }
+    await open(StoreSelectors.parkCourse(api, found), find.byType(ParkCourseScreen),
+        theme: ThemeMode.light);
+    await scrollUntilBuilt(tester, verticalListOf(ParkCourseScreen),
+        StoreSelectors.parkBoardControls);
+    await pumpUntil(tester,
+        () => StoreSelectors.parkBoardRows.evaluate().length >= kDemoParkBoardSize,
+        describe: 'the park board to list its $kDemoParkBoardSize runners');
+    await revealNearTop(tester, StoreSelectors.parkBoardControls, marginDp: 96);
+    await settle(tester, const Duration(seconds: 2));
+    final park = parkBoardNumbers(tester);
+    shots.captures.add(await captureScreen(tester,
+        name: 'park-course',
+        boundary: boundary,
+        pixelRatio: deviceDpr,
+        sections: {
+          'park-board-controls': [StoreSelectors.parkBoardControls],
+        }));
+    await close();
+
+    // ---- a run in progress, device width, dark: the Run page recording on
+    // the scripted location (scripted_location.dart) for kLiveRunDuration,
+    // then photographed with the map and the stats panel as the runner sees
+    // them. The run never ends: popping the screen checkpoints it as an
+    // in-progress run, which is dropped straight after, so nothing reaches
+    // the run store or the server. One a failed run left is dropped first.
+    await app.runStore.clearInProgress();
+    orphanedRecording.value = null;
+    // Past the one-time pre-run hints a runner has already met, so START goes
+    // straight into the countdown.
+    await app.preferences.setBatteryOptHintShown();
+    await app.preferences.setBackgroundLocationNudgeDismissed(true);
+    await grantRunPermissions(tester);
+    final location = ScriptedLocation();
+    final platform = ScriptedLocation.install(location);
+    final Map<String, Object?> live;
+    try {
+      await open(StoreSelectors.runScreen(app), StoreSelectors.runIdleStart,
+          theme: ThemeMode.dark);
+      await tester.tap(StoreSelectors.runIdleStart);
+      await pumpUntilFound(tester, StoreSelectors.liveStats,
+          describe: 'the countdown to start the recording');
+      await settle(tester, kLiveRunDuration);
+      live = liveRunNumbers(
+          tester, location.sent * kLiveRunMetresPerSecond);
+      shots.captures.add(await captureScreen(tester,
+          name: 'live-run',
+          boundary: boundary,
+          pixelRatio: deviceDpr,
+          sections: {
+            'live-stats': [StoreSelectors.liveStats],
+          }));
+      await close();
+    } finally {
+      await location.dispose();
+      GeolocatorPlatform.instance = platform;
+      await app.runStore.clearInProgress();
+      orphanedRecording.value = null;
+    }
+
     // The same read the coach uses to pick its daily allowance.
     final tier = await api.isPro() ? 'pro' : 'free';
 
@@ -312,6 +443,13 @@ void main() {
       'run': run,
       'predictor': predictor,
       'plan': plan,
+      'screens': {
+        'session': session,
+        'routine': routine,
+        'club': club,
+        'park_board': park,
+        'live_run': live,
+      },
     });
   });
 }
@@ -324,6 +462,69 @@ Future<void> settle(WidgetTester tester,
   final end = DateTime.now().add(duration);
   while (DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Pump real frames until every run in [ids] is synced, asking the app for
+/// another push each time one ends short of that (SeedPushRetry). The sign-in
+/// sync pushes them first; asking while it is in flight is a no-op. The wait
+/// is longer than [pumpUntil]'s: a push that times out on a slow local stack
+/// takes 35 s to fail (run 46579494143), and the next needs room to land.
+Future<void> pumpUntilSeedPushed(
+  WidgetTester tester,
+  RunApp app,
+  List<String> ids, {
+  Duration timeout = const Duration(seconds: 240),
+}) async {
+  final retry = SeedPushRetry();
+  bool synced() => ids.every(app.runStore.isSynced);
+  final deadline = DateTime.now().add(timeout);
+  while (!synced()) {
+    if (!DateTime.now().isBefore(deadline)) {
+      final left = ids.where((id) => !app.runStore.isSynced(id)).length;
+      fail('timed out after ${timeout.inSeconds} s waiting for the '
+          '${ids.length} seeded runs to reach the server: $left still '
+          'unsynced after ${retry.describe()}. The SyncService and '
+          'saveRunsBatch lines above say what the server answered; a '
+          'statement timeout (57014) or DatabaseTimeout (544) is the local '
+          'stack being too slow, not the app');
+    }
+    if (retry.due(DateTime.now())) {
+      retry.start(app.syncService.triggerSync('manual'), DateTime.now);
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Ask capture.sh for the Run screen's runtime permissions and, on Android,
+/// wait until every one is granted, so START goes straight to its countdown
+/// instead of behind a system dialog. iOS needs nothing: the app compiles
+/// permission_handler's iOS requests out (no PERMISSION_ macros in its
+/// Podfile), so they answer without a dialog, and location comes through
+/// geolocator, which capture.sh grants with `simctl privacy`.
+Future<void> grantRunPermissions(WidgetTester tester,
+    {Duration timeout = const Duration(seconds: 60)}) async {
+  // ignore: avoid_print
+  print(kGrantRunPermissionsLine);
+  if (!Platform.isAndroid) return;
+  final byName = <String, Permission>{
+    'ACCESS_FINE_LOCATION': Permission.location,
+    'POST_NOTIFICATIONS': Permission.notification,
+    'ACTIVITY_RECOGNITION': Permission.activityRecognition,
+  };
+  final deadline = DateTime.now().add(timeout);
+  while (true) {
+    final granted = {
+      for (final e in byName.entries) e.key: await e.value.isGranted,
+    };
+    final missing = missingPermissions(granted);
+    if (missing.isEmpty) return;
+    if (!DateTime.now().isBefore(deadline)) {
+      fail('timed out after ${timeout.inSeconds} s waiting for capture.sh to '
+          'grant ${missing.join(', ')} after the permissions marker line; START '
+          'would raise a system dialog the test cannot answer');
+    }
+    await tester.pump(const Duration(milliseconds: 250));
   }
 }
 

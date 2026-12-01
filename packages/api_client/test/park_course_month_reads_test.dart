@@ -67,6 +67,7 @@ Map<String, dynamic> _course() => {
       'course_shape': 'loop',
       'status': 'open',
       'geometry_source': 'osm',
+      'seasonal_closures': const <dynamic>[],
       'checkpoints': const <dynamic>[],
       'created_at': '2026-01-01T00:00:00Z',
       'global_segments': {
@@ -103,6 +104,29 @@ void main() {
     expect(req.method, 'GET');
     expect(req.url.queryParameters['p_season'], '2026');
     expect(req.url.queryParameters['p_month'], '10');
+  });
+
+  test('a board row reads the server verified flag, false when absent', () async {
+    Map<String, dynamic> row(String id, double t, [Object? verified = _absent]) => {
+          'effort_id': id,
+          'user_id': 'u-$id',
+          'run_id': 'r-$id',
+          'time_seconds': t,
+          'started_at': '2026-10-01T08:00:00Z',
+          'display_name': null,
+          'avatar_url': null,
+          'gender': null,
+          'age': null,
+          if (!identical(verified, _absent)) 'verified': verified,
+        };
+    fake.bodyByPath[_leaderboardPath] = [
+      row('a', 600, true),
+      row('b', 610, false),
+      row('c', 620, null),
+      row('d', 630),
+    ];
+    final board = await api.fetchGlobalSegmentLeaderboard('s1');
+    expect([for (final e in board) e.verified], [true, false, false, false]);
   });
 
   test('the year and all-time boards send no month', () async {
@@ -157,3 +181,5 @@ void main() {
     expect(fake.to(_parksPath), isEmpty);
   });
 }
+
+const Object _absent = Object();

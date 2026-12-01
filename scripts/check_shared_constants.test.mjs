@@ -47,6 +47,12 @@ import {
 	parseNamedInt,
 	parseNamedNumber,
 	parseNearbyCase,
+	parseFrozenStringList,
+	parseGuideKindCase,
+	ROUTE_GUIDE_GENERATOR,
+	WEB_ROUTE_GUIDE,
+	ANDROID_ROUTE_GUIDE,
+	IOS_ROUTE_GUIDE,
 	parseNumberList,
 	parseStringList,
 	parseGuidedRunLibrary,
@@ -321,15 +327,16 @@ test('an Apple Watch cap raised on the phone alone is caught in the real entry s
 	const sources = {
 		'apps/watch_ios/WatchApp/ArmedRoute.swift':
 			'    static let maxPoints = 512\n    static let maxRoutes = 12\n    static let maxPointsPerRoute = 128\n',
-		'apps/watch_ios/WatchApp/ParkCourse.swift': '    static let maxCheckpoints = 50\n',
+		'apps/watch_ios/WatchApp/ParkCourse.swift': '    static let maxCheckpoints = 50\n    static let maxLinePoints = 200\n',
 		'apps/mobile_ios/ios/Runner/WatchIngestBridge.swift':
 			'    static let maxRoutePoints = 512\n    static let maxSavedRoutes = 30\n    static let maxSavedRoutePoints = 128\n' +
-			'    static let maxParkCourseCheckpoints = 50\n',
+			'    static let maxParkCourseCheckpoints = 50\n    static let maxParkCourseLinePoints = 200\n',
 		'apps/mobile_android/lib/apple_watch_route_bridge.dart':
 			'const int kMaxAppleWatchRoutePoints = 512;\n' +
 			'const int kMaxAppleWatchSavedRoutes = 30;\n' +
 			'const int kMaxAppleWatchSavedRoutePoints = 128;\n' +
-			'const int kMaxAppleWatchParkCourseCheckpoints = 50;\n',
+			'const int kMaxAppleWatchParkCourseCheckpoints = 50;\n' +
+			'const int kMaxAppleWatchParkCourseLinePoints = 200;\n',
 	};
 	const entry = /** @type {any} */ (REGISTRY.find((e) => e.name === 'Apple Watch route-push budgets'));
 	const { errors } = checkEntry(entry, {
@@ -1621,4 +1628,78 @@ test('the real watch rail fails when the watch goes back to application/json', (
 	assert.match(errors[0], /watch_wear .* 'application\/json'/);
 	const entry = /** @type {any} */ (REGISTRY.find((e) => e.name === RUNS_TRACK_UPLOAD_ENTRY));
 	assert.match(checkEntry(entry, ctx).errors.join('\n'), /two homes disagree/);
+});
+
+// ── Park course route guide step kinds (decisions § 2655) ────────────────────
+
+const GUIDE_KINDS = ['start', 'junction', 'turnaround', 'finish'];
+
+/** @param {string[]} kinds */
+function guideCheckMigration(kinds) {
+	const arms = kinds.map((k) => `      when '${k}' then array['kind', 'at_m']`).join('\n');
+	return (
+		'create or replace function private.park_course_route_guide_ok(p_guide jsonb) returns boolean language plpgsql as $$\n' +
+		'declare v_kind text; v_allowed text[];\nbegin\n' +
+		`    v_allowed := case v_kind\n${arms}\n    end;\n` +
+		"    return v_allowed is not null and v_kind <> 'x';\nend;\n$$;"
+	);
+}
+
+/** @param {{ web?: string[], ios?: string[] }} [drift] */
+function guideSources(drift = {}) {
+	const q = (/** @type {string[]} */ ks) => ks.map((k) => `'${k}'`).join(', ');
+	return {
+		[ROUTE_GUIDE_GENERATOR]: `export const STEP_KINDS = Object.freeze([${q(GUIDE_KINDS)}]);`,
+		[WEB_ROUTE_GUIDE]: `export const GUIDE_STEP_KINDS = [${q(drift.web ?? GUIDE_KINDS)}] as const;`,
+		[ANDROID_ROUTE_GUIDE]: `const List<String> kGuideStepKinds = [${q(GUIDE_KINDS)}];`,
+		[IOS_ROUTE_GUIDE]: `const List<String> kGuideStepKinds = [${q(drift.ios ?? GUIDE_KINDS)}];`,
+	};
+}
+
+const guideEntry = () => /** @type {any} */ (REGISTRY.find((e) => e.name === 'park course route guide step kinds'));
+
+test('route guide kinds: the generator list is read through Object.freeze, and the CHECK from its case arms', () => {
+	assert.deepEqual(parseFrozenStringList("export const STEP_KINDS = Object.freeze([\n\t'start',\n\t'finish',\n]);", 'STEP_KINDS'), ['start', 'finish']);
+	assert.deepEqual(parseFrozenStringList("export const GUIDE_STEP_KINDS = ['lap'];", 'STEP_KINDS'), []);
+	assert.deepEqual(parseGuideKindCase(guideCheckMigration(GUIDE_KINDS)), GUIDE_KINDS);
+	assert.deepEqual(parseGuideKindCase('select 1;'), []);
+});
+
+test('route guide kinds: five rails that agree pass (positive control)', () => {
+	const dir = migrationsFixture({ '20280113120000_guide.sql': guideCheckMigration(GUIDE_KINDS) });
+	const sources = guideSources();
+	const { errors } = checkEntry(guideEntry(), { read: (/** @type {string} */ rel) => /** @type {any} */ (sources)[rel], sql: indexMigrations(dir) });
+	assert.deepEqual(errors, []);
+});
+
+test('route guide kinds: a reader list missing a kind the CHECK accepts is caught by name', () => {
+	const dir = migrationsFixture({ '20280113120000_guide.sql': guideCheckMigration(GUIDE_KINDS) });
+	const sources = guideSources({ web: ['start', 'junction', 'finish'] });
+	const { errors } = checkEntry(guideEntry(), { read: (/** @type {string} */ rel) => /** @type {any} */ (sources)[rel], sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1, errors.join('\n'));
+	assert.match(errors[0], /GUIDE_STEP_KINDS/);
+	assert.match(errors[0], /turnaround/);
+});
+
+test('route guide kinds: the CHECK is read from the latest migration that redefines it', () => {
+	const dir = migrationsFixture({
+		'20280105001344_guide.sql': guideCheckMigration(['start', 'junction', 'finish']),
+		'20280113120000_guide.sql': guideCheckMigration(GUIDE_KINDS),
+	});
+	const sources = guideSources();
+	const read = (/** @type {string} */ rel) => /** @type {any} */ (sources)[rel];
+	assert.deepEqual(checkEntry(guideEntry(), { read, sql: indexMigrations(dir) }).errors, []);
+
+	const stale = migrationsFixture({ '20280105001344_guide.sql': guideCheckMigration(['start', 'junction', 'finish']) });
+	const { errors } = checkEntry(guideEntry(), { read, sql: indexMigrations(stale) });
+	assert.equal(errors.length, 1, errors.join('\n'));
+	assert.match(errors[0], /park_course_route_guide_ok\(\) in 20280105001344_guide\.sql/);
+});
+
+test('route guide kinds: the iOS twin is a rail of its own', () => {
+	const dir = migrationsFixture({ '20280113120000_guide.sql': guideCheckMigration(GUIDE_KINDS) });
+	const sources = guideSources({ ios: ['start', 'junction', 'finish'] });
+	const { errors } = checkEntry(guideEntry(), { read: (/** @type {string} */ rel) => /** @type {any} */ (sources)[rel], sql: indexMigrations(dir) });
+	assert.equal(errors.length, 1, errors.join('\n'));
+	assert.match(errors[0], /ios/);
 });

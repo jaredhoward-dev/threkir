@@ -246,6 +246,97 @@
     1080,
     2337
    ]
+  },
+  "session-plan": {
+   "file": "session-plan.png",
+   "theme": "light",
+   "dpr": 2.625,
+   "sections": {
+    "session-hero": [
+     42,
+     300,
+     996,
+     160
+    ],
+    "session-first-step": [
+     42,
+     560,
+     996,
+     150
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "gym-routine": {
+   "file": "gym-routine.png",
+   "theme": "dark",
+   "dpr": 2.625,
+   "sections": {
+    "routine-hero": [
+     42,
+     300,
+     996,
+     260
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "club": {
+   "file": "club.png",
+   "theme": "light",
+   "dpr": 2.625,
+   "sections": {
+    "club-next-event": [
+     42,
+     180,
+     996,
+     300
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "park-course": {
+   "file": "park-course.png",
+   "theme": "light",
+   "dpr": 2.625,
+   "sections": {
+    "park-board-controls": [
+     42,
+     250,
+     996,
+     140
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
+  },
+  "live-run": {
+   "file": "live-run.png",
+   "theme": "dark",
+   "dpr": 2.625,
+   "sections": {
+    "live-stats": [
+     0,
+     1500,
+     1080,
+     800
+    ]
+   },
+   "size": [
+    1080,
+    2337
+   ]
   }
  }
 }

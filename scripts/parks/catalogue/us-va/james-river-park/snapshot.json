@@ -20908,6 +20908,16 @@
    }
   }
  },
+ "waterways": {
+  "fetched_at": "2026-11-30",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-11-30T23:10:05Z",
+  "ford_ways": [
+   587327555
+  ],
+  "ways": []
+ },
  "course_ends": {
   "fetched_at": "2026-11-20",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",

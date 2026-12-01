@@ -9,7 +9,7 @@
  * (docs/architecture/parity_pairs.md). Both read the case table in
  * `fixtures/route_guide_cases.json`, so which template a step takes, and with
  * which values, changes there or nowhere. The vocabularies mirror the CHECK
- * `private.park_course_route_guide_ok` (migration 20280105001344) and the
+ * `private.park_course_route_guide_ok` (migration 20280113120000) and the
  * generator `scripts/parks/lib/route_guide.mjs`.
  */
 
@@ -44,6 +44,8 @@ export type RouteGuideStep =
 	| { kind: 'surface'; at_m: number; surface: (typeof GUIDE_SURFACES)[number] }
 	| { kind: 'climb'; at_m: number; gain_m: number; length_m: number }
 	| { kind: 'checkpoint'; at_m: number; order: number; of: number }
+	/** Where an out-and-back stretch doubles back; `landmark` is a named trail meeting the course there. */
+	| { kind: 'turnaround'; at_m: number; landmark?: string }
 	| { kind: 'finish'; at_m: number };
 
 export interface RouteGuide {
@@ -125,6 +127,12 @@ function readStep(raw: unknown): RouteGuideStep | null {
 			return isWhole(s.order) && isWhole(s.of) && s.order >= 1 && s.order <= s.of
 				? { kind: 'checkpoint', at_m, order: s.order, of: s.of }
 				: null;
+		case 'turnaround':
+			// Only its own fields, as the CHECK holds it: a name here would be a
+			// different step's, so the guide is not one we can read.
+			if (Object.keys(s).some((k) => k !== 'kind' && k !== 'at_m' && k !== 'landmark')) return null;
+			if (!('landmark' in s)) return { kind: 'turnaround', at_m };
+			return isLabel(s.landmark) ? { kind: 'turnaround', at_m, landmark: s.landmark.trim() } : null;
 		case 'finish':
 			return { kind: 'finish', at_m };
 		default:
@@ -132,9 +140,32 @@ function readStep(raw: unknown): RouteGuideStep | null {
 	}
 }
 
+/** Every step kind this reader knows; the CHECK's vocabulary when this build shipped. */
+export const GUIDE_STEP_KINDS = [
+	'start',
+	'direction',
+	'lap',
+	'junction',
+	'road',
+	'crossing',
+	'surface',
+	'climb',
+	'checkpoint',
+	'turnaround',
+	'finish',
+] as const;
+
+const isUnknownKind = (raw: unknown): boolean =>
+	raw !== null &&
+	typeof raw === 'object' &&
+	!Array.isArray(raw) &&
+	typeof (raw as Record<string, unknown>).kind === 'string' &&
+	!(GUIDE_STEP_KINDS as readonly string[]).includes((raw as Record<string, unknown>).kind as string);
+
 /**
  * Reads `park_courses.route_guide`. Null — never a guide with a step left
- * out — when anything in it cannot be read: a guide missing one turn sends a
+ * out — when any step of a known kind cannot be read (a step of a kind this
+ * build does not know is skipped, decisions § 2655): a guide missing one turn sends a
  * runner the wrong way, so the section is hidden instead.
  */
 export function parseRouteGuide(raw: unknown): RouteGuide | null {
@@ -152,6 +183,10 @@ export function parseRouteGuide(raw: unknown): RouteGuide | null {
 	const steps: RouteGuideStep[] = [];
 	let prev = 0;
 	for (const raw of g.steps) {
+		// A step of a kind this build does not know is one a newer generator
+		// wrote (decisions § 2655): skip it and show the rest, rather than hide
+		// every guide the catalogue adds a new kind to until the app updates.
+		if (isUnknownKind(raw)) continue;
 		const step = readStep(raw);
 		if (!step || step.at_m < prev) return null;
 		prev = step.at_m;
@@ -199,6 +234,8 @@ export const GUIDE_LINE_KEYS = [
 	'surfaceBoardwalk',
 	'climb',
 	'checkpoint',
+	'turnaround',
+	'turnaroundAt',
 	'lap',
 	'finish',
 	'laps',
@@ -239,6 +276,13 @@ function crossingLine(s: Extract<RouteGuideStep, { kind: 'crossing' }>): GuideLi
 	return s.name !== undefined ? { key, at: s.at_m, name: s.name } : { key, at: s.at_m };
 }
 
+/** The line for a turnaround: where, and at which trail when one meets the course there. */
+function turnaroundLine(s: Extract<RouteGuideStep, { kind: 'turnaround' }>): GuideLine {
+	return s.landmark !== undefined
+		? { key: 'turnaroundAt', at: s.at_m, landmark: s.landmark }
+		: { key: 'turnaround', at: s.at_m };
+}
+
 /** The line for a stretch of road between two pieces of trail. */
 function roadLine(s: Extract<RouteGuideStep, { kind: 'road' }>): GuideLine {
 	return s.name !== undefined
@@ -275,6 +319,9 @@ export function routeGuideLines(guide: RouteGuide): GuideLine[] {
 				break;
 			case 'road':
 				rest.push(roadLine(s));
+				break;
+			case 'turnaround':
+				rest.push(turnaroundLine(s));
 				break;
 			case 'crossing':
 				rest.push(crossingLine(s));
@@ -321,7 +368,7 @@ export const GUIDE_SECTION_M = 5000;
  * - `summary`: the start, the direction, how many laps, how many times the
  *   course crosses a road (only when it does; each lap counted), the turns where the
  *   trail changes (a left or right onto a different trail or kind of way) on
- *   the first lap, where each later lap starts (so nobody stops at the box
+ *   the first lap, its turnarounds (decisions § 2655), where each later lap starts (so nobody stops at the box
  *   after the first), and the finish.
  * - `sections`: every step but the start and direction, grouped by lap (the
  *   laps after the first read "Repeat the loop" rather than the same steps
@@ -368,6 +415,14 @@ export function routeGuideView(guide: RouteGuide): { summary: GuideLine[]; secti
 			case 'road':
 				body.push({ at: s.at_m, line: roadLine(s) });
 				break;
+			case 'turnaround': {
+				// A runner who misses a turnaround runs on, so the short view keeps
+				// lap 1's with the turns (decisions § 2655).
+				const line = turnaroundLine(s);
+				if (s.at_m < lapAt) turns.push(line);
+				body.push({ at: s.at_m, line });
+				break;
+			}
 			case 'crossing':
 				body.push({ at: s.at_m, line: crossingLine(s) });
 				break;
@@ -488,6 +543,8 @@ export const GUIDE_EN: Readonly<Record<GuideLineKey | 'pending' | 'checked', str
 	surfaceBoardwalk: "{at}: boardwalk from here.",
 	climb: "{at}: a climb of {gain} over {length}.",
 	checkpoint: "{at}: checkpoint {n} of {total}.",
+	turnaround: "{at}: turn around and come back the way you came.",
+	turnaroundAt: "{at}: turn around at the {landmark} junction and come back the way you came.",
 	lap: "{at}: start lap {n} of {total} and repeat the loop.",
 	finish: "{at}: finish.",
 	laps: "{total, plural, one {# lap of the loop.} other {# laps of the loop.}}",

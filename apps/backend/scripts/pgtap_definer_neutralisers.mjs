@@ -523,14 +523,15 @@ $neutralised$;`,
    p_season integer default null::integer, p_month integer default null::integer)
  returns table(effort_id uuid, user_id uuid, run_id uuid, time_seconds integer,
                started_at timestamptz, display_name text, avatar_url text,
-               gender text, age integer)
+               gender text, age integer, verified boolean)
  language sql stable security definer set search_path to 'public', 'private'
 as $neutralised$
   select distinct on (se.user_id)
     se.id, se.user_id, se.run_id, se.time_seconds::integer, se.started_at,
     up.display_name, up.avatar_url, up.gender,
     case when up.date_of_birth is not null
-      then extract(year from age(up.date_of_birth))::integer end
+      then extract(year from age(up.date_of_birth))::integer end,
+    private.effort_is_verified(se.id)
   from public.global_segment_efforts se
   join public.user_profiles up on up.id = se.user_id
   where se.global_segment_id = p_segment_id

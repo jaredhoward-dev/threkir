@@ -1,0 +1,33 @@
+{
+  "store_locales": {
+    "app_store": "pt-PT",
+    "play": "pt-PT"
+  },
+  "app_store": {
+    "name": "Threkir: planos e treinador",
+    "subtitle": "Parciais, zonas e subidas",
+    "keywords": "corrida,correr,running,plano de treino,maratona,meia maratona,ritmo,parciais,gps,pulsação,10k",
+    "promotional_text": "Treina para a tua próxima prova com um plano feito para o teu objetivo e vê para onde foi o teu ritmo: parciais, ritmo ajustado ao declive e zonas cardíacas.",
+    "description": [
+      "A Threkir é uma app de corrida para treinares para uma prova e perceberes cada corrida que registas.",
+      "Regista as tuas corridas com GPS e acompanha o percurso no mapa. Cada corrida tem um parcial por quilómetro, um ritmo ajustado ao declive que mostra o que as subidas te custaram e o tempo que passaste em cada zona de frequência cardíaca.",
+      "Escolhe uma prova e um tempo objetivo, e a Threkir cria um plano para lá chegares, com o ritmo de cada sessão calculado a partir da tua forma. O previsor de tempos lê as tuas corridas recentes e estima o teu tempo nos 5 km, 10 km, meia maratona e maratona.",
+      "Pergunta ao treinador pelo teu plano e pelas tuas corridas: ele lê ambos antes de responder.",
+      "Junta-te a clubes, encontra os seus eventos e conversa em mensagens de grupo. Regista rotinas de ginásio e sessões de ioga ou pilates ao lado das tuas corridas.",
+      "Todos os ecrãs estão abertos a todos os corredores. Uma subscrição Pro opcional aumenta o limite diário de mensagens do treinador."
+    ]
+  },
+  "play": {
+    "title": "Threkir: planos e treinador",
+    "short_description": "Planos de treino, parciais, ritmo ajustado ao declive, zonas cardíacas e coach.",
+    "full_description": [
+      "A Threkir é uma app de corrida para treinares para uma prova e perceberes cada corrida que registas.",
+      "Regista as tuas corridas com GPS e acompanha o percurso no mapa. Cada corrida tem um parcial por quilómetro, um ritmo ajustado ao declive que mostra o que as subidas te custaram e o tempo que passaste em cada zona de frequência cardíaca.",
+      "Escolhe uma prova e um tempo objetivo, e a Threkir cria um plano para lá chegares, com o ritmo de cada sessão calculado a partir da tua forma. O previsor de tempos lê as tuas corridas recentes e estima o teu tempo nos 5 km, 10 km, meia maratona e maratona.",
+      "Pergunta ao treinador pelo teu plano e pelas tuas corridas: ele lê ambos antes de responder.",
+      "Junta-te a clubes, encontra os seus eventos e conversa em mensagens de grupo. Regista rotinas de ginásio e sessões de ioga ou pilates ao lado das tuas corridas.",
+      "Importa através do Health Connect as corridas que registaste noutro sítio.",
+      "Todos os ecrãs estão abertos a todos os corredores. Uma subscrição Pro opcional aumenta o limite diário de mensagens do treinador."
+    ]
+  }
+}

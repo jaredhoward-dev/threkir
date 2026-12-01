@@ -61,12 +61,34 @@ import { SHARED_USES } from './lib/catalogue_payload.mjs';
 import { GATE_CHECKS, GATE_VERSION, gateCourse, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
+import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
 
 const METERS_PER_MILE = 1609.344;
 
 /** Below a metre the course line is GPS-noise scale; above it a switchback starts to flatten. */
 const SIMPLIFY_EPSILON_M = 1;
+
+/**
+ * Refuses a snapshot whose `waterways` were not fetched around every way
+ * `trail_review.fords` lists, so the guide cannot silently drop the ford
+ * steps of a newly listed way (decisions § 2664).
+ *
+ * @param {string} dir
+ * @param {{ fords?: number[] } | undefined} review
+ * @param {{ waterways?: { ford_ways?: number[] } }} snapshot
+ */
+export function assertWaterwaysCoverFords(dir, review, snapshot) {
+	const fords = review?.fords ?? [];
+	if (fords.length === 0) return;
+	const fetched = new Set(snapshot.waterways?.ford_ways ?? []);
+	const missing = fords.filter((id) => !fetched.has(id));
+	if (missing.length > 0) {
+		throw new Error(
+			`${path.join(dir, 'snapshot.json')}: trail_review.fords lists way(s) ${missing.join(', ')} that its waterways were not fetched around; run node scripts/parks/fetch_snapshot.mjs --waterways-only ${dir}`,
+		);
+	}
+}
 
 /**
  * @param {string} dir
@@ -83,8 +105,18 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		);
 	}
 	const snapshot = JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8'));
+	assertWaterwaysCoverFords(dir, spec.trail_review, snapshot);
 	/** @type {Map<string, string>} */
 	const outputs = new Map();
+	const closures = seasonalClosuresByCourse(
+		spec.trail_review,
+		[...(spec.courses ?? []), ...(spec.race_courses ?? [])].map((/** @type {{ slug: string }} */ c) => c.slug),
+	);
+	/** @param {string} slug */
+	const closuresOf = (slug) => {
+		const own = closures.get(slug) ?? [];
+		return own.length > 0 ? { seasonal_closures: own } : {};
+	};
 	const courses = [];
 	/** @type {Array<{ slug: string, failures: import('./lib/golive_gate.mjs').GateFailure[] }>} */
 	const gated = [];
@@ -158,6 +190,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
 			fords: spec.trail_review?.fords,
+			waterways: snapshot.waterways?.ways,
 		});
 
 		const geojson = {
@@ -193,6 +226,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			surface: course.surface,
 			difficulty: course.difficulty,
 			...sharedUseOrThrow(course),
+			...closuresOf(course.slug),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(sequence, ways),
 			geometry_source: 'osm',
@@ -227,7 +261,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		if (race.course_shape !== 'loop') {
 			const built = buildLinearRace(spec, snapshot, race, ways, targetM, warn);
 			outputs.set(path.join(dir, `${race.slug}.geojson`), built.geojson);
-			raceCourses.push(built.entry);
+			raceCourses.push({ ...built.entry, ...closuresOf(race.slug) });
 			gated.push({ slug: race.slug, failures: built.entry.gate_failures });
 			continue;
 		}
@@ -277,6 +311,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
 			fords: spec.trail_review?.fords,
+			waterways: snapshot.waterways?.ways,
 		});
 		const startFinish = { lat: waypoints[0].lat, lng: waypoints[0].lng };
 
@@ -325,6 +360,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			start_finish: startFinish,
 			surface: race.surface,
 			...sharedUseOrThrow(race),
+			...closuresOf(race.slug),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(sequence, ways),
 			geometry_source: 'osm',
@@ -442,6 +478,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		roadConnectors: roadConnectorIds(spec.trail_review),
 		roadCrossings: snapshot.road_crossings?.nodes,
 		fords: spec.trail_review?.fords,
+		waterways: snapshot.waterways?.ways,
 	});
 	const start = { lat: waypoints[0].lat, lng: waypoints[0].lng };
 	const last = waypoints[waypoints.length - 1];

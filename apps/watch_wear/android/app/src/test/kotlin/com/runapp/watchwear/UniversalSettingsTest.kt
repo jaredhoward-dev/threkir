@@ -183,6 +183,31 @@ class UniversalSettingsTest {
     }
 
     @Test
+    fun `the park_course voice cue is off only on an explicit false, apart from workout_steps`() {
+        val muted = parseUniversalSettings("""[{"prefs":{"voice_cue_types":{"park_course":false}}}]""")
+        assertEquals(false, muted?.parkCourseCuesEnabled)
+        // Muting the course lines leaves the workout's step cues speaking,
+        // and the other way round: each id gates only its own cues.
+        assertEquals(true, muted?.workoutStepCuesEnabled)
+        assertEquals(
+            true,
+            parseUniversalSettings("""[{"prefs":{"voice_cue_types":{"workout_steps":false}}}]""")
+                ?.parkCourseCuesEnabled,
+        )
+        for (body in listOf(
+            """[{"prefs":{"voice_cue_types":{"park_course":true}}}]""",
+            """[{"prefs":{"voice_cue_types":{"start_finish":false}}}]""",
+            """[{"prefs":{"voice_cue_types":{"park_course":"false"}}}]""",
+            """[{"prefs":{"voice_cue_types":{"park_course":0}}}]""",
+            """[{"prefs":{"voice_cue_types":false}}]""",
+            """[{"prefs":{}}]""",
+            """[]""",
+        )) {
+            assertEquals(body, true, parseUniversalSettings(body)?.parkCourseCuesEnabled)
+        }
+    }
+
+    @Test
     fun `the cue switch and the unit ride the same bag read`() {
         // One fetch feeds both, and the Apple Watch carries the same pair
         // over WCSession. A parse that dropped one would leave that wrist

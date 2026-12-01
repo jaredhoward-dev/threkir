@@ -2,6 +2,7 @@
 // list of structured steps a newcomer can follow, derived from what the
 // pipeline already holds — the OSM ways in course order and their names, the
 // junctions where the named trail changes, the bridges and fords, the
+// turnarounds where an out-and-back stretch doubles back, the
 // roads it crosses at grade (`road_crossings.mjs`), the stretches of road that join two pieces of trail (a trail_review join across
 // a near-miss junction is no step: it is the same trail), the surface,
 // the climbs in the elevation profile, the checkpoints and the laps.
@@ -17,6 +18,7 @@
 
 import { haversineM, roadConnectorRuns } from './course_geometry.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
+import { fordCrossingsAlong } from './waterways.mjs';
 
 /** @typedef {import('./course_geometry.mjs').SnapshotNode} SnapshotNode */
 /** @typedef {import('./course_geometry.mjs').SnapshotWay} SnapshotWay */
@@ -34,6 +36,7 @@ export const STEP_KINDS = Object.freeze([
 	'surface',
 	'climb',
 	'checkpoint',
+	'turnaround',
 	'finish',
 ]);
 export const TURNS = Object.freeze(['left', 'right', 'straight']);
@@ -75,6 +78,18 @@ export const CROSSING_MERGE_M = 30;
  * is the crossing's.
  */
 export const ROAD_CROSSING_MERGE_M = 40;
+/**
+ * A course doubles back on itself where its walked node sequence reverses
+ * (… A, B, A …). It is a turnaround step only when the stretch it retraces
+ * is at least this long on the published course, both before and after the
+ * turn (decisions § 2655). Measured over today's catalogue, the stubs a trace
+ * walks in and out of (Powhite Park's 23 m and 31 m, Poor Farm's 47 m, the
+ * Pandapas Pond finish run-outs of 21 m and 24 m) sit below it and the
+ * shortest out-and-back a runner has to be told about (Kiptopeke's 73 m)
+ * above it. Two turnarounds are at least this far apart, since the stretch
+ * between them is retraced.
+ */
+export const TURNAROUND_MIN_M = 60;
 /** A lap-2+ step within this of its lap-1 twin is a repeat. */
 export const LAP_MATCH_M = 15;
 /** The most characters of an OSM name a step carries. */
@@ -327,6 +342,7 @@ function mergeShortRuns(runs, cum) {
  *   roadConnectors?: number[],
  *   roadCrossings?: Record<string, CrossingNode>,
  *   fords?: number[],
+ *   waterways?: import('./waterways.mjs').Waterway[],
  *   lang: string,
  *   gettingThere?: string | null,
  * }} GuideInput
@@ -347,8 +363,11 @@ function mergeShortRuns(runs, cum) {
  * park's `trail_review.fords`: the land manager's list of ways that cross
  * water with no bridge. It wins over OSM's tags, as it does in the review, so
  * a listed way OSM draws as a bridge is a `ford` crossing. A listed way OSM
- * marks as neither gives no step: the list says the way crosses water, not
- * where along it, and the guide names no place it cannot place.
+ * marks as neither is a `ford` crossing wherever its walked line crosses one
+ * of `waterways` (the snapshot's streams and rivers around the listed ways,
+ * `lib/waterways.mjs`, decisions § 2664); without a crossing there, or
+ * without `waterways`, it gives no step: the list says the way crosses
+ * water, not where along it, and the guide names no place it cannot place.
  */
 
 /**
@@ -444,6 +463,43 @@ export function buildRouteGuide(input) {
 		});
 	}
 
+	// Where the walked sequence doubles back (… A, B, A …) the runner turns
+	// round, when that is an instruction a runner needs (decisions § 2655):
+	// the stretch retraced is at least TURNAROUND_MIN_M of the published course
+	// on both sides of the turn, so a stub of trace in and out of a junction, a
+	// turn in the start lead-in or the finish run-out, and a second reversal
+	// closer than that to the first are none; and a reversal at a lap boundary
+	// is the lap step's (the course goes back out its start stub), not a
+	// turnaround. The landmark is another named trail meeting the course at
+	// that node, the first by name, never a way the runner is on while
+	// retracing.
+	/** @type {number[]} */
+	const lapBounds = [];
+	if (input.laps && input.laps.count > 1) {
+		for (let j = 1; j < input.laps.count; j++) lapBounds.push(input.laps.firstStartM + j * input.laps.lapM);
+	}
+	for (let i = 1; i < sequence.length - 1; i++) {
+		if (sequence[i - 1] !== sequence[i + 1]) continue;
+		let k = 1;
+		while (i - k - 1 >= 0 && i + k + 1 < sequence.length && sequence[i - k - 1] === sequence[i + k + 1]) k++;
+		const before = cum[i] - Math.max(cum[i - k], offsetM);
+		const after = Math.min(cum[i + k], offsetM + lengthM) - cum[i];
+		if (Math.min(before, after) < TURNAROUND_MIN_M) continue;
+		if (lapBounds.some((b) => Math.abs(cum[i] - b) <= LAP_MATCH_M)) continue;
+		const onNames = new Set(
+			edgeWay
+				.slice(i - k, i)
+				.map((w) => w?.tags?.name?.trim().toLowerCase())
+				.filter(Boolean),
+		);
+		const landmark = allWays
+			.filter((w) => w.nodes.includes(sequence[i]))
+			.map((w) => w.tags?.name?.trim() ?? '')
+			.filter((n) => n && !onNames.has(n.toLowerCase()))
+			.sort()[0];
+		raw.push({ kind: 'turnaround', at: cum[i], ...(landmark ? { landmark: landmark.slice(0, MAX_NAME_LENGTH) } : {}) });
+	}
+
 	/** @type {{ at: number, crossing: string }[]} */
 	const crossings = [];
 	for (let i = 0; i < edgeWay.length; i++) {
@@ -454,6 +510,21 @@ export function buildRouteGuide(input) {
 		if (last && last.crossing === crossing && cum[i] - last.at < CROSSING_MERGE_M) continue;
 		crossings.push({ at: cum[i], crossing });
 	}
+	const listedFords = fordCrossingsAlong({
+		points,
+		cum,
+		isFordEdge: (i) => {
+			const w = edgeWay[i];
+			return !joinEdge[i] && w !== null && fordIds.has(w.id) && waterCrossing(w) === null;
+		},
+		waterways: input.waterways ?? [],
+		mergeM: CROSSING_MERGE_M,
+	});
+	for (const at of listedFords) {
+		if (crossings.some((c) => c.crossing === 'ford' && Math.abs(c.at - at) < CROSSING_MERGE_M)) continue;
+		crossings.push({ at, crossing: 'ford' });
+	}
+	crossings.sort((a, b) => a.at - b.at);
 	for (const c of crossings) raw.push({ kind: 'crossing', at: c.at, crossing: c.crossing });
 
 	// A road on a bridge or in a tunnel is not at grade, and neither is a
@@ -623,6 +694,7 @@ const STEP_FIELDS = Object.freeze({
 	surface: ['kind', 'at_m', 'surface'],
 	climb: ['kind', 'at_m', 'gain_m', 'length_m'],
 	checkpoint: ['kind', 'at_m', 'order', 'of'],
+	turnaround: ['kind', 'at_m', 'landmark'],
 	finish: ['kind', 'at_m'],
 });
 
@@ -633,7 +705,7 @@ const isLabel = (v) => typeof v === 'string' && v.trim().length >= 1 && v.trim()
 
 /**
  * Why a route guide is not one the database's CHECK accepts, or null when it
- * is. Mirrors `private.park_course_route_guide_ok` (migration 20280105001344)
+ * is. Mirrors `private.park_course_route_guide_ok` (migration 20280113120000)
  * rule for rule, so a bad manifest fails before a release connects.
  *
  * @param {any} guide
@@ -679,6 +751,9 @@ export function routeGuideRefusal(guide) {
 			if (('keep_on' in s) !== ('landmark' in s)) return `${where} keep_on and landmark go together`;
 			if ('keep_on' in s && !SIDES.includes(s.keep_on)) return `${where} keep_on must be left or right`;
 			if ('landmark' in s && !isLabel(s.landmark)) return `${where} landmark must be 1-${MAX_NAME_LENGTH} characters`;
+		}
+		if (s.kind === 'turnaround' && 'landmark' in s && !isLabel(s.landmark)) {
+			return `${where} landmark must be 1-${MAX_NAME_LENGTH} characters`;
 		}
 		if (s.kind === 'junction' && !TURNS.includes(s.turn)) return `${where} turn ${s.turn} is not one of ${TURNS.join(', ')}`;
 		if (s.kind === 'crossing') {

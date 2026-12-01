@@ -402,7 +402,14 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // to 11.12 measured 2765, so the rest is the small bumps (marked, Sentry,
 // SvelteKit). 2766 + the same 6 KB of cover. With #1491's park effort
 // review merged in as well, the combined branch (PR #1497) cleared 2772 in CI.
-export const MAX_CODE_KB = 2772;
+// Raised for the operator signal-quality page and the segment-effort appeal
+// decisions (PR #1504, decisions § 2650 and § 2669): the /admin/signal-quality
+// route and its load and threshold helpers, and the appeal block in the admin
+// segment-effort panel. Route-level code only, no dependency change in any
+// package.json, and the largest chunk stayed 293 KB. CI measured 2780 KB on
+// the branch (run 46579494410). 2780 + the same 6 KB of cover (decisions
+// § 2470, amended 2026-12-01).
+export const MAX_CODE_KB = 2786;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

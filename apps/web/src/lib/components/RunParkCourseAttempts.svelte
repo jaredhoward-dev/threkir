@@ -2,7 +2,7 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { attemptCard } from '#lib/parks/park_course_attempts.ts';
-	import type { StandingNote } from '#lib/parks/park_course_standing.ts';
+	import { appealView, type StandingNote } from '#lib/parks/park_course_standing.ts';
 	import type { ParkCourseAttempt } from '#lib/types.ts';
 
 	interface Props {
@@ -33,7 +33,10 @@
 					<span>{n.text}</span>
 					{#if n.action?.kind === 'appeal' && onappeal}
 						{@const action = n.action}
-						{#if appealed.has(action.effortId)}
+						{@const view = appealView(n, appealed)}
+						{#if view === 'reviewed'}
+							<span class="requested" data-testid="run-park-course-appeal-reviewed">{m('runDetail.parkCourseAppealReviewed')}</span>
+						{:else if view === 'requested'}
 							<span class="requested" data-testid="run-park-course-appeal-requested">{m('runDetail.parkCourseAppealRequested')}</span>
 						{:else}
 							<button

@@ -86,6 +86,7 @@ ParkCourseListing _course({
   Object? routeGuide,
   DateTime? routeGuideCheckedAt,
   String? sharedUse,
+  DateTime? seasonReopensOn,
   String surface = 'trail',
   ({double lat, double lng, double bearing, double halfWidth})? startGate,
   ({double lat, double lng, double bearing, double halfWidth})? endGate,
@@ -100,6 +101,8 @@ ParkCourseListing _course({
     status: status,
     geometrySource: 'osm',
     checkpoints: checkpoints,
+    seasonalClosures: const [],
+    seasonReopensOn: seasonReopensOn,
     laps: laps,
     attribution: attribution,
     routeGuide: routeGuide,
@@ -132,8 +135,9 @@ GlobalSegmentLeaderboardEntry _fast(
   String userId,
   String name,
   int rank,
-  double t,
-) => GlobalSegmentLeaderboardEntry(
+  double t, {
+  bool verified = false,
+}) => GlobalSegmentLeaderboardEntry(
   effort: GlobalSegmentEffortRow(
     id: 'e-$userId',
     globalSegmentId: 's-c1',
@@ -147,6 +151,7 @@ GlobalSegmentLeaderboardEntry _fast(
   ),
   athlete: PublicProfile(id: userId, displayName: name),
   rank: rank,
+  verified: verified,
 );
 
 class _ParksApi extends ApiClient {
@@ -588,17 +593,19 @@ void main() {
       // Framed at zoom 12 the two sit ~30 px apart: one pill for both.
       expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsNothing);
       expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsNothing);
-      expect(find.text('2 parks'), findsOneWidget);
+      final group = find.byKey(const ValueKey('parks-map-group-n1'));
+      expect(group, findsOneWidget);
+      expect(find.text('parks'), findsOneWidget);
       expect(
         find.bySemanticsLabel('2 parks here. Zoom in to see them'),
         findsOneWidget,
       );
       expect(find.text('List · 2 parks'), findsOneWidget);
-      await tester.tap(find.text('2 parks'));
+      await tester.tap(group);
       await _settle(tester);
       expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsOneWidget);
       expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsOneWidget);
-      expect(find.text('2 parks'), findsNothing);
+      expect(group, findsNothing);
       semantics.dispose();
       await _unmount(tester);
     });
@@ -670,6 +677,31 @@ void main() {
       expect(find.text('List · 0 parks'), findsOneWidget);
       await _unmount(tester);
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('the List button is the inverse of the surface in '
+          '${brightness.name} mode, at least 48 dp tall '
+          '(decisions § 2663)', (tester) async {
+        phoneView(tester);
+        final theme = ThemeData(brightness: brightness);
+        await tester.pumpWidget(_host(Theme(
+          data: theme,
+          child: ParksScreen(api: _ParksApi(parks: twoParks)),
+        )));
+        await _settle(tester);
+        final button = find.byKey(const Key('parks-list-button'));
+        final material = tester.widget<Material>(
+          find.descendant(of: button, matching: find.byType(Material)).first,
+        );
+        final scheme = theme.colorScheme;
+        // The body ink as the fill, the surface as the ink: dark on the
+        // light map, light on the dark one.
+        expect(material.color, scheme.onSurface);
+        expect(material.textStyle?.color, scheme.surface);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        await _unmount(tester);
+      });
+    }
 
     testWidgets('List opens the parks grouped by region, each a card with '
         'its courses, count and distance range', (tester) async {
@@ -1615,6 +1647,44 @@ void main() {
       final whole = seconds.toInt();
       final shown = '${whole ~/ 60}:${(whole % 60).toString().padLeft(2, '0')}';
       expect(find.text(shown), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a verified time carries the badge, an unverified one none', (
+      tester,
+    ) async {
+      tallView(tester);
+      final api = _ParksApi(
+        seasonBoard: [
+          _fast('u2', 'Bea', 1, 410, verified: true),
+          _fast('u3', 'Cy', 2, 430),
+        ],
+      );
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(distanceM: 3595),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final semantics = tester.ensureSemantics();
+      final badge = find.byKey(const Key('board-verified-badge'));
+      expect(badge, findsOneWidget);
+      final beaRow = find.ancestor(
+        of: find.text('Bea'),
+        matching: find.byType(Row),
+      ).last;
+      expect(find.descendant(of: beaRow, matching: badge), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Verified\. Recorded live on the app or a watch'),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
       await _unmount(tester);
     });
 
@@ -2582,6 +2652,45 @@ void main() {
       expect(find.byKey(const Key('park-course-run')), findsNothing);
       expect(find.byKey(const Key('park-course-guide')), findsNothing);
       expect(find.byKey(const Key('park-course-safety')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a seasonal course shows the day it reopens; an open one '
+        'shows none', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(
+              status: 'seasonal',
+              seasonReopensOn: DateTime.utc(2027, 5, 15),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('park-course-season-reopens')))
+            .data,
+        'Seasonal closure. Reopens May 15, 2027.',
+      );
+      expect(find.byKey(const Key('park-course-closed')), findsNothing);
+      await _unmount(tester);
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(seasonReopensOn: DateTime.utc(2027, 5, 15)),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-season-reopens')), findsNothing);
       await _unmount(tester);
     });
 

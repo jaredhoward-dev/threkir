@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -46,13 +47,19 @@ def numbers_raw() -> dict:
 class CaptureDir:
     """A temporary capture directory: fixture bounds + numbers + PNGs."""
 
-    def __init__(self, numbers=None, bounds=None):
+    def __init__(self, numbers=None, bounds=None, watch=None):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name)
         bounds = bounds or json.loads((FIXTURES / "bounds.json").read_text())
         for entry in bounds["captures"].values():
             write_png(self.path / entry["file"], *entry["size"])
         (self.path / "bounds.json").write_text(json.dumps(bounds))
+        if watch is not False:
+            # The watchOS job's own index, as the compose job merges it in.
+            watch = watch or json.loads((FIXTURES / "watch.json").read_text())
+            for entry in watch["captures"].values():
+                write_png(self.path / entry["file"], *entry["size"], rgb=(0, 0, 0))
+            (self.path / "watch.json").write_text(json.dumps(watch))
         (self.path / "numbers.json").write_text(json.dumps(numbers or numbers_raw()))
 
     def __enter__(self):
@@ -73,6 +80,71 @@ class NumbersTest(unittest.TestCase):
         v = Numbers(numbers_raw()).placeholders()
         self.assertEqual((v["slowest.km"], v["slowest.raw"], v["slowest.gap"]), ("6", "5:55", "5:08"))
         self.assertEqual((v["plan.goal_hm"], v["predictor.half_hm"], v["plan.weeks"]), ("1:45", "1:45", "12"))
+
+    def _claim_with(self, claim, screen, **changes):
+        raw = numbers_raw()
+        raw["screens"][screen].update(changes)
+        return Numbers(raw).check(claim)
+
+    def _routine_claim_with(self, index, **changes):
+        raw = numbers_raw()
+        raw["screens"]["routine"]["exercises"][index].update(changes)
+        return Numbers(raw).check("routine_sets_planned")
+
+    def test_screen_claims_refuse_a_missing_screen(self):
+        raw = numbers_raw()
+        del raw["screens"]
+        n = Numbers(raw)
+        self.assertIn("no screens.session", n.check("session_plan_yoga_steps"))
+        self.assertIn("no screens.routine", n.check("routine_sets_planned"))
+        self.assertIn("no screens.live_run", n.check("live_run_map_trace"))
+        self.assertIn("no screens.club", n.check("club_event_and_posts"))
+        self.assertIn("no screens.park_board", n.check("park_board_ranked"))
+
+    def test_live_run_claim_thresholds(self):
+        claim = "live_run_map_trace"
+        self.assertIsNone(self._claim_with(claim, "live_run", elapsed_s=180, distance_m=400, trace_points=100,
+                                           map_share=0.5))
+        self.assertIn("paused", self._claim_with(claim, "live_run", paused=True))
+        self.assertIn("at least 3:00", self._claim_with(claim, "live_run", elapsed_s=179))
+        self.assertIn("at least 400 m", self._claim_with(claim, "live_run", distance_m=399))
+        self.assertIn("at least 100", self._claim_with(claim, "live_run", trace_points=99))
+        self.assertIn("at least half", self._claim_with(claim, "live_run", map_share=0.49))
+
+    def test_club_claim_thresholds(self):
+        claim = "club_event_and_posts"
+        self.assertIsNone(self._claim_with(claim, "club", posts_in_view=2))
+        self.assertIn("next event", self._claim_with(claim, "club", event_in_view=False))
+        self.assertIn("going count", self._claim_with(claim, "club", going=None))
+        self.assertIn("going count", self._claim_with(claim, "club", going_in_view=False))
+        self.assertIn("at least 2", self._claim_with(claim, "club", posts_in_view=1))
+
+    def test_park_board_claim_thresholds(self):
+        claim = "park_board_ranked"
+        self.assertIn("fastest first", self._claim_with(claim, "park_board", times_s=[2458, 2391, 2547, 2689, 2902]))
+        self.assertIn("at least 5", self._claim_with(claim, "park_board", rows_in_view=4))
+        self.assertIn("at least 5", self._claim_with(claim, "park_board", rows_in_view=6))
+
+    def test_session_claim_thresholds(self):
+        claim = "session_plan_yoga_steps"
+        self.assertIsNone(self._claim_with(claim, "session", steps=8, steps_in_view=6))
+        self.assertIn("at least 8", self._claim_with(claim, "session", steps=7, steps_in_view=6))
+        self.assertIn("6 in view", self._claim_with(claim, "session", steps=11, steps_in_view=5))
+        self.assertIn("not the plan's rows", self._claim_with(claim, "session", steps=8, steps_in_view=9))
+        self.assertIn("says yoga", self._claim_with(claim, "session", discipline="Pilates"))
+        self.assertIn("left and right", self._claim_with(claim, "session", sided_pair_in_view=False))
+
+    def test_routine_claim_thresholds(self):
+        claim = "routine_sets_planned"
+        raw = numbers_raw()
+        raw["screens"]["routine"]["exercises"] = raw["screens"]["routine"]["exercises"][:3]
+        raw["screens"]["routine"]["exercise_count"] = 3
+        self.assertIn("at least 4", Numbers(raw).check(claim))
+        self.assertIn("count of 5", self._claim_with(claim, "routine", exercise_count=5))
+        self.assertIn("draws 2 set rows against 3",
+                      self._routine_claim_with(3, sets_drawn=2))
+        self.assertIn("fewer than 2 sets", self._routine_claim_with(3, sets=1, sets_drawn=1))
+        self.assertIn("Plank's card is not wholly in view", self._routine_claim_with(3, in_view=False))
 
     def test_slowest_index_must_match_splits(self):
         raw = numbers_raw()
@@ -145,13 +217,102 @@ class CaptionTest(unittest.TestCase):
                      "A coach that reads your plan"):
             self.assertEqual(store_rule_problems(good), [], good)
 
+    def test_translated_store_rules(self):
+        for bad in ("Kostenlos laufen", "Le meilleur plan", "Mi km más lento", "Ritmo real", "無料で走る",
+                    "Jetzt laden"):
+            self.assertTrue(store_rule_problems(bad), bad)
+        for good in ("Nichts gesperrt.", "Rien de verrouillé.", "Tu km más lento", "ロックなし。"):
+            self.assertEqual(store_rule_problems(good), [], good)
+
     def test_every_shipped_caption_resolves(self):
         config = rp.load_config()
+        deferred = config.get("deferred_locales", {})
         for locale_file in (HERE / "captions").glob("*.json"):
             captions = json.loads(locale_file.read_text())
             for target, _, panels in rp.panel_sets(config, list(config["targets"])):
-                _, _, problems = rp.prepare(config, captions, Numbers(numbers_raw()), target, panels)
-                self.assertEqual(problems, [], locale_file.name)
+                _, _, problems = rp.prepare(config, captions, Numbers(numbers_raw()), target, panels,
+                                            locale_file.stem)
+                if locale_file.stem in deferred:
+                    # Linted like any locale; only the font may stop it. When
+                    # the font can draw it, drop it from deferred_locales.
+                    self.assertTrue(problems, f"{locale_file.stem} renders now; drop it from deferred_locales")
+                    self.assertTrue(all("no glyph" in p for p in problems), problems)
+                else:
+                    self.assertEqual(problems, [], locale_file.name)
+
+    def test_every_rendered_locale_fits_every_target(self):
+        config = rp.load_config()
+        locales = [p.stem for p in (HERE / "captions").glob("*.json")
+                   if p.stem not in config.get("deferred_locales", {})]
+        self.assertIn("de", locales)
+        self.assertIn("ja", locales)
+        with CaptureDir() as d:
+            captures, n = rp.load_capture_dir(d)
+            for locale in locales:
+                captions = json.loads((HERE / "captions" / f"{locale}.json").read_text())
+                for tgt, name, panels in rp.panel_sets(config, list(config["targets"])):
+                    resolved, values, problems = rp.prepare(config, captions, n, tgt, panels, locale)
+                    self.assertEqual(problems, [], locale)
+                    for panel in panels:
+                        with self.subTest(locale=locale, target=name, panel=panel["id"]):
+                            rp.compose(panel, tgt, config["targets"][tgt], resolved[panel["id"]], captures, n, values)
+
+    def test_a_character_the_font_cannot_draw_fails(self):
+        config = rp.load_config()
+        panel = {"id": "x", "numbers": [], "claims": []}
+        local = {"claims": [], "locale_fonts": config["locale_fonts"]}
+
+        def problems(line, locale):
+            return rp.prepare(local, {"x": {"headline": [line]}}, Numbers(numbers_raw()), "play-phone",
+                              [panel], locale)[2]
+        # Hangul is in no face the panels carry.
+        self.assertTrue(any("no glyph" in p for p in problems("달리기", "ja")))
+        # Japanese draws only where the locale names the fallback face.
+        self.assertEqual(problems("遅くなかった。", "ja"), [])
+        self.assertTrue(any("Manrope has no glyph" in p for p in problems("遅くなかった。", "de")))
+        self.assertTrue(any("no glyph" in p for p in problems("遅くなかった。", None)))
+        # A kanji outside the subset fails with the face named, so the fix
+        # (rerun gen-noto-jp-panels.py) is findable.
+        self.assertTrue(any("Manrope or Noto Sans JP Panels has no glyph for '鬱'" in p
+                            for p in problems("鬱", "ja")))
+        self.assertNotIn("ja", config.get("deferred_locales", {}))
+        self.assertIn("ja", rp.default_locales(config))
+
+
+class LocaleFontTest(unittest.TestCase):
+    def test_every_locale_font_has_metrics_at_every_caption_weight(self):
+        import font_metrics
+        for locale, family in rp.load_config()["locale_fonts"].items():
+            self.assertTrue((HERE / "captions" / f"{locale}.json").is_file(), locale)
+            directory, stem, weights = font_metrics.FALLBACKS[family]
+            self.assertEqual(set(weights), {500, 700, 800}, family)
+            for name in weights.values():
+                self.assertTrue((directory / f"{stem}-{name}.otf").is_file(), name)
+            self.assertTrue((directory / "OFL.txt").is_file())
+
+    def test_japanese_is_measured_in_the_fallback_not_as_notdef(self):
+        import font_metrics
+        fb = "Noto Sans JP Panels"
+        # Kana and kanji are full-width (1 em) in Noto Sans CJK; Latin and
+        # digits in a mixed line keep Manrope's advances.
+        self.assertAlmostEqual(font_metrics.text_width("走る。", 100, 800, fallback=fb), 300, delta=1)
+        self.assertEqual(font_metrics.text_width("1:52", 100, 800, fallback=fb),
+                         font_metrics.text_width("1:52", 100, 800))
+        self.assertEqual(font_metrics.missing_glyphs("走る。1:52", 800, fb), [])
+        self.assertEqual(font_metrics.missing_glyphs("走", 800), ["走"])
+
+    def test_ja_headline_names_the_fallback_family(self):
+        config = rp.load_config()
+        captions = json.loads((HERE / "captions" / "ja.json").read_text())
+        opener = next(p for p in config["panels"] if p["id"] == "opener")
+        with CaptureDir() as d:
+            _, n = rp.load_capture_dir(d)
+            resolved, _, problems = rp.prepare(config, captions, n, "play-phone", [opener], "ja")
+        self.assertEqual(problems, [])
+        svg, report = rp.compose(opener, "play-phone", config["targets"]["play-phone"], resolved["opener"],
+                                 {}, n, {})
+        self.assertIn("font-family=\"Manrope, 'Noto Sans JP Panels'\"", svg)
+        self.assertGreaterEqual(report["headline_px"] / 1080, rp.HEAD_MIN_W)
 
 
 class LayoutTest(unittest.TestCase):
@@ -170,10 +331,42 @@ class LayoutTest(unittest.TestCase):
             return out
 
     def test_every_panel_composes_at_both_sizes(self):
-        for target in ("play-phone", "appstore-6.9"):
+        for target, count in (("play-phone", 8), ("appstore-6.9", 10)):
             out = self.compose_all(target=target)
-            self.assertEqual(len([k for k in out if k[0] == target]), 6)
-        self.assertIn(("play-phone-variant-b", "slowest-km-alt"), self.compose_all())
+            self.assertEqual(len([k for k in out if k[0] == target]), count)
+        play = self.compose_all()
+        self.assertIn(("play-phone-variant-b", "slowest-km-alt"), play)
+        self.assertIn(("play-phone-watch", "watch"), play)
+        self.assertNotIn(("play-phone", "watch"), play)
+        self.assertNotIn(("play-phone", "pacing"), play)
+        self.assertNotIn(("play-phone", "gym-routine"), play)
+        apps = self.compose_all(target="appstore-6.9")
+        self.assertNotIn(("appstore-6.9", "pacing"), apps)
+        self.assertNotIn(("appstore-6.9", "splits-zones"), apps)
+        self.assertIn(("appstore-6.9", "gym-routine"), apps)
+        for panel in ("live-run", "club", "park-course"):
+            self.assertIn(("play-phone", panel), play)
+            self.assertIn(("appstore-6.9", panel), apps)
+
+    def test_a_target_refuses_more_panels_than_its_store_takes(self):
+        config = rp.load_config()
+        config["targets"]["play-phone"]["max_panels"] = 3
+        with self.assertRaisesRegex(rp.RenderError, "at most 3 screenshots"):
+            list(rp.panel_sets(config, ["play-phone"]))
+
+    def test_every_variant_puts_the_watch_panel_in_each_target_it_names(self):
+        config = rp.load_config()
+        for target in config["targets"]:
+            sets = {name: [p["id"] for p in panels]
+                    for _, name, panels in rp.panel_sets(config, [target])}
+            self.assertIn("watch", sets[f"{target}-watch"], target)
+
+    def test_a_variant_refuses_to_replace_a_panel_its_target_lacks(self):
+        config = rp.load_config()
+        config["variants"] = [{"name": "x", "targets": ["appstore-6.9"],
+                               "replace": {"splits-zones": "watch"}}]
+        with self.assertRaisesRegex(rp.RenderError, "variant x replaces splits-zones"):
+            list(rp.panel_sets(config, ["appstore-6.9"]))
 
     def test_layout_follows_the_spec(self):
         out = self.compose_all()
@@ -210,7 +403,7 @@ class LayoutTest(unittest.TestCase):
         config = rp.load_config()
         with CaptureDir(bounds=bounds) as d:
             captures, n = rp.load_capture_dir(d)
-            panel = config["panels"][0]
+            panel = next(p for p in config["panels"] if p["id"] == "slowest-km")
             pieces = rp.build_stack(panel, "play-phone", captures, n.placeholders(), 960, 1)
         images = [p for p in pieces if isinstance(p, rp.ImagePiece)]
         kept = sum(p.y1 - p.y0 for p in images)
@@ -276,6 +469,242 @@ class LayoutTest(unittest.TestCase):
         self.assertAlmostEqual(r * 255, 0x12, delta=1)
 
 
+def device_panel(**screen) -> dict:
+    return {"id": "plan-device", "kind": "device", "ground": "light", "theme": "light", "numbers": [],
+            "screen": {"capture": "plan", **screen}}
+
+
+class DeviceTest(unittest.TestCase):
+    caption = {"headline": ["Twelve weeks", "to race day."], "accent": []}
+
+    def compose(self, panel, bounds=None, target="play-phone"):
+        config = rp.load_config()
+        with CaptureDir(bounds=bounds) as d:
+            captures, n = rp.load_capture_dir(d)
+            return rp.compose(panel, target, config["targets"][target], self.caption, captures, n, {})
+
+    def test_frame_source_and_export_agree(self):
+        frame = rp.load_frame()
+        self.assertEqual((frame["width"], frame["height"]), (1000, 2134))
+        sx, sy, sw, sh = frame["screen"]
+        self.assertAlmostEqual(sw / sh, 9 / 20, places=3)  # the Pixel 6 captures' 1080x2400
+        self.assertLessEqual(sx + sw, frame["width"])
+        self.assertLessEqual(sy + sh, frame["height"])
+        w, h, depth, colour = rp.png_header(rp.FRAME_PNG)
+        self.assertEqual((w, h, depth, colour), (2000, 4268, 8, 6))  # 2x, RGBA
+
+    def test_composites_the_capture_into_the_frame(self):
+        svg, report = self.compose(device_panel())
+        x, y, w, h = report["device"]
+        self.assertEqual(y, 470)                       # where a card would start
+        self.assertEqual(y + h, 1920 - 80)             # as tall as the room allows
+        self.assertAlmostEqual(w / h, 1000 / 2134, places=2)
+        self.assertAlmostEqual(x, (1080 - w) / 2, delta=1)
+        self.assertEqual(report["screen_from_px"], 0)
+        self.assertIn('clip-path="url(#screen)"', svg)
+        self.assertIn("plan.png", svg)
+        # The frame is drawn over the capture, so its bezel hides the clip edge.
+        self.assertLess(svg.index("plan.png"), svg.index("device-frame.png"))
+        self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_width_is_capped_on_a_short_panel(self):
+        _, report = self.compose(device_panel(), target="appstore-6.9")
+        self.assertLessEqual(report["device"][2], rp.DEVICE_MAX_W * 1320 + 1)
+
+    def test_scrolls_to_a_section_and_clamps_at_the_end(self):
+        bounds = json.loads((FIXTURES / "bounds.json").read_text())
+        week = bounds["captures"]["plan"]["sections"]["plan-week"]
+        _, report = self.compose(device_panel(**{"from": "plan-week"}), bounds)
+        # The fixture capture is shorter than a screen past plan-week, so the
+        # window stops at the capture's bottom instead of showing empty screen.
+        self.assertLessEqual(report["screen_from_px"], week[1])
+        bounds["captures"]["plan"]["size"][1] = 6000
+        _, report = self.compose(device_panel(**{"from": "plan-week", "pad_top_dp": 8}), bounds)
+        self.assertEqual(report["screen_from_px"], round(week[1] - 8 * 2.625))
+
+    def test_refuses_a_missing_section_a_wrong_theme_or_a_forbidden_widget(self):
+        with self.assertRaisesRegex(rp.RenderError, "no section 'nope'"):
+            self.compose(device_panel(**{"from": "nope"}))
+        panel = device_panel()
+        panel["theme"] = panel["ground"] = "dark"
+        with self.assertRaisesRegex(rp.RenderError, "is light, the panel needs dark"):
+            self.compose(panel)
+        bounds = json.loads((FIXTURES / "bounds.json").read_text())
+        bounds["captures"]["plan"]["forbidden"] = {"usage-banner": [0, 300, 1080, 40]}
+        with self.assertRaisesRegex(rp.RenderError, "shows usage-banner"):
+            self.compose(device_panel(), bounds)
+
+    def test_unknown_kind_fails(self):
+        panel = device_panel()
+        panel["kind"] = "tablet"
+        with self.assertRaisesRegex(rp.RenderError, "unknown panel kind 'tablet'"):
+            self.compose(panel)
+
+    @unittest.skipUnless(shutil.which("magick"), "needs ImageMagick 7")
+    def test_export_is_current_with_its_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp) / "frame.png"
+            subprocess.run(["bash", str(HERE / "gen-device-frame.sh"), str(fresh)], check=True,
+                           capture_output=True)
+            diff = subprocess.run(["magick", "compare", "-metric", "AE", "-fuzz", "2%", str(fresh),
+                                   str(rp.FRAME_PNG), "null:"], capture_output=True, text=True)
+            self.assertEqual(diff.stderr.split()[0], "0", "device-frame.png is stale: run gen-device-frame.sh")
+
+
+def watch_panel() -> dict:
+    return copy.deepcopy(next(p for p in rp.load_config()["alternates"] if p["id"] == "watch"))
+
+
+class WatchTest(unittest.TestCase):
+    caption = {"headline": ["Record on", "your wrist, read it", "on your phone."], "accent": []}
+
+    def compose(self, panel=None, target="play-phone", watch=None):
+        config = rp.load_config()
+        with CaptureDir(watch=watch) as d:
+            captures, n = rp.load_capture_dir(d)
+            return rp.compose(panel or watch_panel(), target, config["targets"][target], self.caption,
+                              captures, n, {})
+
+    def test_frames_source_and_export_agree(self):
+        round_, rect_ = rp.load_watch_frame("round"), rp.load_watch_frame("rect")
+        # The round screen is the Wear renders' 454 px; the rect one the
+        # 46 mm simulator's 416:496. Both screens are centred in the frame,
+        # which gen-watch-frames.sh checks by the export's alpha.
+        self.assertEqual(round_["screen"][2:], (454.0, 454.0))
+        self.assertAlmostEqual(rect_["screen"][2] / rect_["screen"][3], 416 / 496, places=3)
+        for frame in (round_, rect_):
+            x, y, w, h = frame["screen"]
+            self.assertAlmostEqual(x + w / 2, frame["width"] / 2)
+            self.assertAlmostEqual(y + h / 2, frame["height"] / 2)
+            cx, cy, cw, ch = frame["case"]
+            self.assertTrue(cx < x and cy < y and cx + cw > x + w and cy + ch > y + h, "the case holds the screen")
+            pw, ph, depth, colour = rp.png_header(frame["png"])
+            self.assertEqual((pw, ph, depth, colour), (2 * frame["width"], 2 * frame["height"], 8, 6))
+
+    def test_play_composes_the_wear_render_in_the_round_frame(self):
+        svg, report = self.compose()
+        self.assertEqual(report["watch_frame"], "round")
+        px, py, pw, ph = report["device"]
+        wx, wy, ww, wh = report["watch"]
+        self.assertEqual(px, rp.MARGIN)                         # phone on the headline margin
+        # Where a card would start under a three-line headline.
+        self.assertAlmostEqual(py, rp.CARD_Y + round(1080 * rp.HEAD_W) * rp.LEAD, delta=1)
+        self.assertAlmostEqual(py + ph, 1920 - 80, delta=1)     # as tall as the room allows
+        self.assertEqual(ww, round(rp.WATCH_W * 1080))
+        self.assertEqual(wx + ww, 1080 - rp.MARGIN)             # watch on the right margin
+        self.assertEqual(wy + wh, round(py + ph - rp.WATCH_DROP * ph))
+        self.assertLess(wx, px + pw)                            # overlapping the phone
+        self.assertIn("wear/en-US/02-running.png", svg)
+        self.assertIn("watch-frame-round.png", svg)
+        self.assertIn("<circle", svg)
+        # Drawn phone, then watch over it, then the frame over its screen.
+        self.assertLess(svg.index("device-frame.png"), svg.index("02-running.png"))
+        self.assertLess(svg.index("02-running.png"), svg.index("watch-frame-round.png"))
+        self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_app_store_composes_the_watchos_capture_in_the_rect_frame(self):
+        svg, report = self.compose(target="appstore-6.9")
+        self.assertEqual(report["watch_frame"], "rect")
+        self.assertIn("watch-running.png", svg)
+        self.assertIn("watch-frame-rect.png", svg)
+        self.assertNotIn("02-running.png", svg)
+        self.assertLessEqual(report["device"][2], rp.WATCH_PHONE_MAX_W * 1320 + 1)
+
+    def test_is_deterministic(self):
+        (a, ra), (b, rb) = self.compose(), self.compose()
+        self.assertEqual(ra, rb)
+        # Only the temporary capture directory's name differs between runs.
+        strip = lambda svg: re.sub(r"file://[^\"]*/(tmp[^/\"]+)/", "file://CAPTURES/", svg)
+        self.assertEqual(strip(a), strip(b))
+
+    def test_fails_on_a_missing_input(self):
+        with self.assertRaisesRegex(rp.RenderError, "no capture 'watch-running'.*capture-watchos.sh"):
+            self.compose(target="appstore-6.9", watch=False)
+        panel = watch_panel()
+        panel["watch"]["play-phone"]["file"] = "wear/en-US/99-missing.png"
+        with self.assertRaisesRegex(rp.RenderError, "99-missing.png is missing"):
+            self.compose(panel)
+        panel = watch_panel()
+        del panel["watch"]["play-phone"]
+        with self.assertRaisesRegex(rp.RenderError, "no watch screen for play-phone"):
+            self.compose(panel)
+        panel = watch_panel()
+        panel["watch"]["play-phone"]["frame"] = "oval"
+        with self.assertRaisesRegex(rp.RenderError, "unknown watch frame 'oval'"):
+            self.compose(panel)
+        panel = watch_panel()
+        panel["screen"] = {"capture": "nope"}
+        with self.assertRaisesRegex(rp.RenderError, "no capture 'nope'"):
+            self.compose(panel)
+
+    def test_round_frame_refuses_a_non_square_screen(self):
+        panel = watch_panel()
+        panel["watch"]["appstore-6.9"]["frame"] = "round"
+        with self.assertRaisesRegex(rp.RenderError, "416x496; a round watch screen needs a square"):
+            self.compose(panel, target="appstore-6.9")
+
+    def test_watch_index_may_not_shadow_a_phone_capture(self):
+        watch = json.loads((FIXTURES / "watch.json").read_text())
+        watch["captures"]["plan"] = {**watch["captures"].pop("watch-running"), "file": "plan-watch.png"}
+        with self.assertRaisesRegex(rp.RenderError, r"both name \['plan'\]"):
+            self.compose(target="appstore-6.9", watch=watch)
+
+    def test_wear_renders_are_play_sized_squares(self):
+        for png in sorted((HERE / "wear" / "en-US").glob("*.png")):
+            w, h, _, _ = rp.png_header(png)
+            self.assertEqual((w, h), (454, 454), png.name)
+
+    @unittest.skipUnless(shutil.which("magick"), "needs ImageMagick 7")
+    def test_exports_are_current_with_their_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["bash", str(HERE / "watch" / "gen-watch-frames.sh"), tmp], check=True,
+                           capture_output=True)
+            for shape in rp.WATCH_SHAPES:
+                diff = subprocess.run(["magick", "compare", "-metric", "AE", "-fuzz", "2%",
+                                       str(Path(tmp) / f"watch-frame-{shape}.png"),
+                                       str(rp.WATCH_DIR / f"watch-frame-{shape}.png"), "null:"],
+                                      capture_output=True, text=True)
+                self.assertEqual(diff.stderr.split()[0], "0",
+                                 f"watch-frame-{shape}.png is stale: run watch/gen-watch-frames.sh")
+
+
+class OpenerTest(unittest.TestCase):
+    def compose(self, target="play-phone"):
+        config = rp.load_config()
+        panel = next(p for p in config["panels"] if p["id"] == "opener")
+        captions = json.loads((HERE / "captions" / "en.json").read_text())
+        caption = resolve_caption("opener", captions["opener"], [], {})
+        return rp.compose(panel, target, config["targets"][target], caption, {}, None, {})
+
+    def test_opens_the_listing(self):
+        config = rp.load_config()
+        opener = config["panels"][0]
+        self.assertEqual((opener["id"], opener["kind"], opener["ground"]), ("opener", "opener", "ramp"))
+        self.assertNotIn("crops", opener)
+
+    def test_mark_wordmark_and_headline_without_a_capture(self):
+        for target, W, H in (("play-phone", 1080, 1920), ("appstore-6.9", 1320, 2868)):
+            svg, report = self.compose(target)
+            self.assertNotIn("<image", svg)
+            self.assertIn(f'<path d="{rp.mark_path()}"/>', svg)
+            self.assertIn(f">{rp.WORDMARK}</text>", svg)
+            self.assertIn("Together.", svg)
+            x, y, w, h = report["mark"]
+            self.assertEqual(x, round(rp.MARGIN * W / 1080))  # on the headline's margin
+            self.assertEqual(h, round(rp.MARK_H * W))
+            # The block sits a little above centre: more ground below it than above.
+            self.assertGreater(H - y - h, y)
+            self.assertEqual(set(report["contrast"]), {"headline", "mark", "wordmark"})
+            self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_mark_comes_from_the_app_icon(self):
+        icon = (HERE.parent / "icon.svg").read_text()
+        self.assertIn(f'd="{rp.mark_path()}"', icon)
+        # MARK_BOX is the path's bounds: the bar from x 30, the bowl's arc to 58 + 21.
+        self.assertTrue(rp.mark_path().startswith("M30 10 H44 V90"))
+        self.assertEqual(rp.MARK_BOX, (30.0, 10.0, 79.0 - 30.0, 90.0 - 10.0))
+
+
 class TargetsTest(unittest.TestCase):
     def test_missing_ios_captures_fail_without_the_flag(self):
         config = rp.load_config()
@@ -296,9 +725,21 @@ class RenderTest(unittest.TestCase):
                  "--appstore-from-android", "--out", out], capture_output=True, text=True, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             files = sorted(p.relative_to(out).as_posix() for p in Path(out).rglob("*.png"))
-            self.assertEqual(len(files), 24)
-            self.assertIn("en/appstore-6.3/01-slowest-km.png", files)
-            self.assertIn("en/play-phone-variant-b/01-slowest-km-alt.png", files)
+            # Every rendered locale gets every panel set: each target's
+            # listing, Play's variant B and the watch variant of all three.
+            config = rp.load_config()
+            sets = list(rp.panel_sets(config, list(config["targets"])))
+            expected = sorted(f"{locale}/{folder}/{i:02d}-{panel['id']}.png"
+                              for locale in rp.default_locales(config)
+                              for _, folder, panels in sets
+                              for i, panel in enumerate(panels, 1))
+            self.assertEqual(files, expected)
+            self.assertIn("en/play-phone-watch/04-watch.png", files)
+            self.assertIn("en/appstore-6.9-watch/05-watch.png", files)
+            self.assertIn("en/appstore-6.3/01-opener.png", files)
+            self.assertIn("en/appstore-6.3/03-slowest-km.png", files)
+            self.assertIn("en/play-phone-variant-b/03-slowest-km-alt.png", files)
+            self.assertIn("ja/play-phone/01-opener.png", files)
             self.assertIn("::warning::appstore-6.9", result.stderr)
 
 

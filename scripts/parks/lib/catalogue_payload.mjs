@@ -10,6 +10,7 @@
 // through a production transaction.
 
 import { RACE_DISTANCES_M, haversineM, pathLengthM } from './course_geometry.mjs';
+import { MAX_CLOSURES, courseClosureOrThrow } from './seasonal_closures.mjs';
 import { routeGuideRefusal } from './route_guide.mjs';
 import { assertNoThirdPartyMarks } from './third_party_marks.mjs';
 
@@ -78,6 +79,7 @@ export const RACE_DISTANCE_WORDS = Object.freeze({
  *   description: string | null, laps: number | null, checkpoints: { lat: number, lng: number }[], waypoints: LatLng[],
  *   start_gate: PayloadGate | null, end_gate: PayloadGate | null,
  *   route_guide: object | null, route_guide_checked_at: string | null, shared_use: string | null,
+ *   seasonal_closures: import('./seasonal_closures.mjs').CourseClosure[],
  * }} PayloadCourse
  * @typedef {{ lat: number, lng: number, bearing_deg: number, half_width_m: number }} PayloadGate
  * @typedef {{
@@ -227,7 +229,22 @@ function payloadCourse(entry, line, shape) {
 		route_guide: guide,
 		route_guide_checked_at: guideCheckedAt,
 		shared_use: sharedUse,
+		seasonal_closures: seasonalClosures(entry.seasonal_closures, slug),
 	};
+}
+
+/**
+ * A course's seasonal closures (decisions § 2660), checked again here so a
+ * hand-edited manifest fails before the load.
+ *
+ * @param {unknown} closures
+ * @param {string} slug
+ */
+function seasonalClosures(closures, slug) {
+	if (closures == null) return [];
+	check(Array.isArray(closures), `${slug}: seasonal_closures must be an array`);
+	check(closures.length <= MAX_CLOSURES, `${slug}: ${closures.length} seasonal closures, over the ${MAX_CLOSURES} the database allows`);
+	return closures.map((c, i) => courseClosureOrThrow(c, `${slug}: seasonal_closures[${i}]`));
 }
 
 /**

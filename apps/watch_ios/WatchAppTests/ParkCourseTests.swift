@@ -54,6 +54,34 @@ final class ParkCourseTests: XCTestCase {
         XCTAssertNotNil(c.makeTimer())
     }
 
+    /// Decisions § 2652: the push carries the course line, kept in order.
+    func testThePushedCourseLineDecodesAndSurvivesTheStore() throws {
+        let lat = [37.386024, 37.384171, 37.382147, 37.386024]
+        let lng = [-77.584133, -77.585807, -77.590548, -77.584133]
+        let c = try XCTUnwrap(ParkCourse.decode(course(["line_lat": lat, "line_lng": lng])))
+        XCTAssertEqual(c.lineLatitudes, lat)
+        XCTAssertEqual(c.lineLongitudes, lng)
+        XCTAssertEqual(c.line(from: nil), zip(lat, lng).map { CourseBox.Point(lat: $0, lng: $1) })
+        ParkCourseStore.apply(.course(c), defaults: defaults)
+        XCTAssertEqual(ParkCourseStore.load(defaults: defaults), c)
+    }
+
+    /// An older phone sends no line: the course still decodes, with none, and
+    /// the armed route stands in (`line(from:)`).
+    func testACourseFromAnOlderPhoneHasNoLineAndStillDecodes() throws {
+        let c = try XCTUnwrap(ParkCourse.decode(course()))
+        XCTAssertNil(c.lineLatitudes)
+        XCTAssertNil(c.lineLongitudes)
+    }
+
+    /// A course stored by a build before the line existed still loads.
+    func testACourseStoredBeforeTheLineStillLoads() throws {
+        let old = #"{"id":"c","name":"N","distanceMetres":400,"startGate":{"lat":37.5,"lng":-77.5,"bearingDeg":90,"halfWidthM":15},"endGate":{"lat":37.5,"lng":-77.49,"bearingDeg":90,"halfWidthM":15},"checkpointLatitudes":[],"checkpointLongitudes":[]}"#
+        defaults.set(Data(old.utf8), forKey: "park_course_v1")
+        let loaded = try XCTUnwrap(ParkCourseStore.load(defaults: defaults))
+        XCTAssertNil(loaded.lineLatitudes)
+    }
+
     func testACourseWithNoCheckpointsDecodes() {
         XCTAssertNotNil(ParkCourse.decode(course(["checkpoint_lat": [Double](), "checkpoint_lng": [Double]()])))
     }
@@ -87,6 +115,16 @@ final class ParkCourseTests: XCTestCase {
             course([
                 "checkpoint_lat": [Double](repeating: 37.38, count: ParkCourse.maxCheckpoints + 1),
                 "checkpoint_lng": [Double](repeating: -77.5, count: ParkCourse.maxCheckpoints + 1),
+            ]),
+            // A line that is there is read as strictly as the rest.
+            course(["line_lat": [37.38, 37.39]]),
+            course(["line_lat": [37.38, 37.39], "line_lng": [-77.5]]),
+            course(["line_lat": [37.38], "line_lng": [-77.5]]),
+            course(["line_lat": [37.38, 91.0], "line_lng": [-77.5, -77.5]]),
+            course(["line_lat": [37.38, "x"], "line_lng": [-77.5, -77.5]]),
+            course([
+                "line_lat": [Double](repeating: 37.38, count: ParkCourse.maxLinePoints + 1),
+                "line_lng": [Double](repeating: -77.5, count: ParkCourse.maxLinePoints + 1),
             ]),
         ]
         for (i, c) in refused.enumerated() {

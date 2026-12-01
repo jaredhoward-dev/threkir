@@ -98,6 +98,47 @@ class ParkCourseBridgeTest {
         assertNotNull(ParkCourseBridge.parseParkCoursesPush(1, "[]", 1L))
     }
 
+    /// The phone's park course voice switch (decisions § 2652): the push
+    /// carries it under the fixture's key, and the watch prefers it to its
+    /// universal-bag read.
+    @Test
+    fun `the phone's park course voice switch wins over the universal bag`() {
+        val voice = root["voice"]!!.jsonObject
+        assertEquals(voice["key"]!!.jsonPrimitive.content, ParkCourseBridge.KEY_VOICE)
+        val cases = voice["cases"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.isNotEmpty())
+        for (c in cases) {
+            val p = c["phone"]
+            val phone = if (p == null || p is JsonNull) null else p.jsonPrimitive.content.toBooleanStrict()
+            val universal = c["universal"]!!.jsonPrimitive.content.toBooleanStrict()
+            val expected = c["expected"]!!.jsonPrimitive.content.toBooleanStrict()
+            val push = ParkCourseBridge.parseParkCoursesPush(1, "[]", 1L, parkCourseVoice = phone)!!
+            assertEquals(c.name(), phone, push.parkCourseVoice)
+            assertEquals(c.name(), expected, parkCourseCuesEnabled(push.parkCourseVoice, universal))
+        }
+    }
+
+    /// The phone's master voice switch (decisions § 2656): the push carries
+    /// it under the fixture's `master_voice.key`, independent of the park
+    /// course switch, and the watch prefers it to its universal-bag read.
+    @Test
+    fun `the phone's master voice switch wins over the universal bag`() {
+        val master = root["master_voice"]!!.jsonObject
+        assertEquals(master["key"]!!.jsonPrimitive.content, ParkCourseBridge.KEY_MASTER_VOICE)
+        val cases = master["cases"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.isNotEmpty())
+        for (c in cases) {
+            val p = c["phone"]
+            val phone = if (p == null || p is JsonNull) null else p.jsonPrimitive.content.toBooleanStrict()
+            val universal = c["universal"]!!.jsonPrimitive.content.toBooleanStrict()
+            val expected = c["expected"]!!.jsonPrimitive.content.toBooleanStrict()
+            val push = ParkCourseBridge.parseParkCoursesPush(1, "[]", 1L, voiceFeedbackEnabled = phone)!!
+            assertEquals(c.name(), phone, push.voiceFeedbackEnabled)
+            assertNull(c.name(), push.parkCourseVoice)
+            assertEquals(c.name(), expected, masterVoiceEnabled(push.voiceFeedbackEnabled, universal))
+        }
+    }
+
     @Test
     fun `an older delivery never rolls the courses back`() {
         assertTrue(shouldApplyParkCoursesPush(0L, 5L))

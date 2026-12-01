@@ -143,5 +143,83 @@
   "goal_distance_m": 21097.5,
   "vdot": "42.6",
   "race_name": "Fixture Half"
+ },
+ "screens": {
+  "session": {
+   "title": "Runner's yoga: hips and hamstrings",
+   "discipline": "Yoga",
+   "steps": 11,
+   "steps_in_view": 8,
+   "sided_pair_in_view": true,
+   "kinds": [
+    "flow",
+    "hold",
+    "reps"
+   ]
+  },
+  "routine": {
+   "title": "Runner strength A",
+   "exercise_count": 4,
+   "exercises": [
+    {
+     "name": "Goblet squat",
+     "modality": "weight_reps",
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
+    },
+    {
+     "name": "Romanian deadlift",
+     "modality": "weight_reps",
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
+    },
+    {
+     "name": "Bulgarian split squat",
+     "modality": "weight_reps",
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
+    },
+    {
+     "name": "Plank",
+     "modality": "time",
+     "sets": 3,
+     "sets_drawn": 3,
+     "in_view": true
+    }
+   ]
+  },
+  "club": {
+   "event": "Saturday long run",
+   "event_in_view": true,
+   "going": 5,
+   "going_in_view": true,
+   "posts": 3,
+   "posts_in_view": 3
+  },
+  "park_board": {
+   "rows": 5,
+   "rows_in_view": 5,
+   "times_s": [
+    2391,
+    2458,
+    2547,
+    2689,
+    2902
+   ]
+  },
+  "live_run": {
+   "clock": "3:05",
+   "elapsed_s": 185,
+   "distance": "0.55",
+   "distance_unit": "km",
+   "distance_m": 550,
+   "pace": "5:36",
+   "trace_points": 181,
+   "map_share": 0.62,
+   "paused": false
+  }
  }
 }

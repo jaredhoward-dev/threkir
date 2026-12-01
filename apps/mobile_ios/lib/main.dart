@@ -38,6 +38,7 @@ import 'preferences.dart';
 import 'push_messaging_bridge.dart';
 import 'push_target.dart';
 import 'race_controller.dart';
+import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'settings_cache.dart';
@@ -282,6 +283,7 @@ void main() async {
     // FirebasePushMessaging.isAvailable == false. Never blocks startup.
     initFirebaseForPush(),
   ]);
+  if (hasSupabase && ApiClient.isInitialized) installRunAttestor();
 
   // Expose the loaded Preferences via the top-level accessor in
   // `preferences.dart` so screens that don't take a Preferences
@@ -626,8 +628,9 @@ void main() async {
     // The same list on the other wrist. `AppleWatchRouteBridge` no-ops off
     // iOS, so this costs an Android build one early return.
     AppleWatchRouteBridge().attach(routeStore);
-    // The park courses the runner navigated, restated to the Wear OS watch.
-    unawaited(WatchParkCourses().attach());
+    // The park courses the runner navigated, restated to the Wear OS watch,
+    // with the phone's park course voice switch (re-sent when it changes).
+    unawaited(WatchParkCourses().attach(preferences: prefs));
     // Native-push device-token registration. No-ops when Firebase isn't
     // configured on the device (FirebasePushMessaging.isAvailable == false).
     // L4 auxiliary effect — attach() never throws into the startup path.
@@ -651,7 +654,8 @@ void main() async {
         password: devPassword,
       )) {
         try {
-          await api!.signIn(email: devEmail!, password: devPassword!);
+          await signInWithRetry(
+              () => api!.signIn(email: devEmail!, password: devPassword!));
         } catch (e) {
           debugPrint('Auto sign-in failed: $e');
         }

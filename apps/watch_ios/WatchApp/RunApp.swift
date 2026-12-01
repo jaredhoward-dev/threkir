@@ -51,7 +51,15 @@ struct RunApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if StoreDemo.requested {
+                StoreDemoRunView()
+            } else {
+                ContentView()
+            }
+            #else
             ContentView()
+            #endif
         }
     }
 }

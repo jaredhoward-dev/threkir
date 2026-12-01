@@ -206,10 +206,12 @@ final class WatchIngestBridgeTests: XCTestCase {
             "end_gate_half_width_m": 15.0,
             "checkpoint_lat": [37.384171, 37.382147],
             "checkpoint_lng": [-77.585807, -77.590548],
+            "line_lat": [37.386024, 37.384171, 37.386024],
+            "line_lng": [-77.584133, -77.585807, -77.584133],
         ]
     }
 
-    func testParkCoursePushRepacksTheThirteenKeysUnderItsOwnKey() {
+    func testParkCoursePushRepacksTheFifteenKeysUnderItsOwnKey() {
         let payload = WatchIngestBridge.parkCourseUserInfo(from: ["park_course": parkCourse])
         XCTAssertEqual(payload?.keys.sorted(), ["park_course"])
         let course = payload?["park_course"] as? [String: Any]
@@ -217,6 +219,7 @@ final class WatchIngestBridgeTests: XCTestCase {
         XCTAssertEqual(course?["course_id"] as? String, "course-1")
         XCTAssertEqual(course?["end_gate_bearing_deg"] as? Double, 191.48459767326835)
         XCTAssertEqual(course?["checkpoint_lng"] as? [Double], [-77.585807, -77.590548])
+        XCTAssertEqual(course?["line_lat"] as? [Double], [37.386024, 37.384171, 37.386024])
     }
 
     func testParkCoursePushForwardsTheEmptyClear() {
@@ -248,6 +251,24 @@ final class WatchIngestBridgeTests: XCTestCase {
         XCTAssertFalse(refused {
             $0["checkpoint_lat"] = Array(repeating: 37.0, count: 50)
             $0["checkpoint_lng"] = Array(repeating: -77.0, count: 50)
+        })
+        // The course line (decisions § 2652): the Dart encoder always sends
+        // it, so a missing, uneven, one-point, oversized or off-globe line is
+        // a payload the phone refuses before the queue.
+        XCTAssertTrue(refused { $0.removeValue(forKey: "line_lat") })
+        XCTAssertTrue(refused { $0["line_lng"] = [-77.0] })
+        XCTAssertTrue(refused {
+            $0["line_lat"] = [37.0]
+            $0["line_lng"] = [-77.0]
+        })
+        XCTAssertTrue(refused { $0["line_lat"] = [37.0, 91.0, 37.0] })
+        XCTAssertTrue(refused {
+            $0["line_lat"] = Array(repeating: 37.0, count: 201)
+            $0["line_lng"] = Array(repeating: -77.0, count: 201)
+        })
+        XCTAssertFalse(refused {
+            $0["line_lat"] = Array(repeating: 37.0, count: 200)
+            $0["line_lng"] = Array(repeating: -77.0, count: 200)
         })
     }
 

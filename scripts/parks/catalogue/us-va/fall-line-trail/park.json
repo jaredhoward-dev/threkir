@@ -1,0 +1,105 @@
+{
+  "park": {
+    "slug": "fall-line-trail",
+    "name": "Fall Line Trail",
+    "kind": "trail",
+    "agency": "other",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.falllinetrail.org/",
+    "osm_boundary": "relation/17953307"
+  },
+  "trail_review": {
+    "checked_at": "2026-11-30",
+    "source_urls": [
+      "https://www.falllinetrail.org/",
+      "https://www.falllinetrail.org/explore/trail-sections/",
+      "https://www.openstreetmap.org/relation/17953307"
+    ],
+    "designated": [
+      96284745,
+      610557809,
+      790755518,
+      1236075348,
+      1328267704,
+      1328267705,
+      1418422730,
+      1419573364,
+      1419573365,
+      1448676650,
+      1448676651,
+      1448676652,
+      1448676653,
+      1448676656,
+      1448676657,
+      1448676658,
+      1448676659,
+      1448676660,
+      1448676661,
+      1448676662,
+      1448676663,
+      1448676664,
+      1449494694,
+      1449494695,
+      1449494696,
+      1449494697
+    ],
+    "refused": {},
+    "foot_confirmed": {},
+    "access_notes": [
+      "Fall Line Trail site (checked 2026-11-30): the Ashland Trolley Line Section (0.6 mile) and the Hanover Power Line Section (4 miles) are open as a multi-use trail; it lists Carter Park (1112 Maple St, limited during pool season) and the Ashland Library downtown lot (201 S Railroad Ave) as access points. Every walked way is in OSM route relation 17953307 and tagged foot=designated.",
+      "The Henrico section south to Woodman Road is open in OSM (highway=cycleway, foot=designated, asphalt); the Villa Park section beyond it is planned for 2027 (issue #1432). Not re-checked against a Henrico County page here."
+    ]
+  },
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "flt-ashland-10k",
+      "name": "Ashland, 10 km",
+      "race_distance": "10k",
+      "course_shape": "out_and_back",
+      "surface": "road",
+      "osm_ways": [
+        96284745,
+        610557809,
+        790755518,
+        1236075348,
+        1328267704,
+        1328267705,
+        1418422730,
+        1419573364,
+        1419573365,
+        1448676650,
+        1448676651,
+        1448676652,
+        1448676653,
+        1448676656,
+        1448676657,
+        1448676658,
+        1448676659,
+        1448676660,
+        1448676661,
+        1448676662,
+        1448676663,
+        1448676664,
+        1449494694,
+        1449494695,
+        1449494696,
+        1449494697
+      ],
+      "via": [
+        7392451986,
+        11476489086
+      ],
+      "anchor": "via_start",
+      "offset_m": 50,
+      "start_note": "Start and finish on the trail about 50 m south of its north end in Ashland, by Ashcake Road and Maple Street; run south on the Ashland Trolley Line and Hanover Power Line sections and turn on the trail 5 km out, short of the Henrico section's end at Woodman Road.",
+      "route_guide": {
+        "getting_there": "Park in the lots beside the trail's north end off Maple Street in Ashland (unnamed in OSM, about 70 m from the start line). The trail's site lists Carter Park (1112 Maple St, limited during pool season) and the Ashland Library lot (201 S Railroad Ave) as access points.",
+        "ground_checked_at": null
+      },
+      "checkpoint_count": 4
+    }
+  ]
+}

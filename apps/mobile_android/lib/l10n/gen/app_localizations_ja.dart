@@ -3786,6 +3786,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '「作成」をタップして地図上にルートを描くか、GPX・KML・KMZ・GeoJSON・TCX ファイルをインポートしてください。';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      '「インポート」をタップして、GPX・KML・KMZ・GeoJSON・TCX ファイルを追加してください。';
+
+  @override
   String get routesBuild => '作成';
 
   @override
@@ -21188,6 +21192,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'このコースは閉鎖中です。タイムとランキングは残りますが、再開するまで走らないでください。';
 
   @override
+  String parksSeasonReopens(String date) {
+    return '季節閉鎖中。$dateに再開します。';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return '状況確認日: $date';
   }
@@ -21517,12 +21526,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksMapLabel => '公園コースの地図';
 
   @override
-  String parksMapGroup(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '公園$nか所',
-    );
+  String parksMapGroupNoun(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '公園');
     return '$_temp0';
   }
 
@@ -22188,6 +22193,16 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String parkGuideCheckpoint(String at, int n, int total) {
     return '$at：チェックポイント $n/$total。';
+  }
+
+  @override
+  String parkGuideTurnaround(String at) {
+    return '$at：折り返して、来た道を戻ります。';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at：$landmarkとの分岐で折り返して、来た道を戻ります。';
   }
 
   @override
@@ -22953,6 +22968,17 @@ class AppLocalizationsJa extends AppLocalizations {
       '依頼を送信できませんでした。もう一度お試しください。';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      '確認済み：担当者がこのタイムを確認し、ランキングから外したままにしました。';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => '任意';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'このタイムはすでに担当者が確認しました。状況が変わったら、もう一度依頼できます。';
+
+  @override
   String get runDetailParkCourseActivityAction => 'アクティビティの種類を変更';
 
   @override
@@ -23128,7 +23154,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      '公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」';
+      '公園コースを走っている間に読み上げます：緑のスタートボックスを出て計測が始まったとき、各チェックポイント、赤のゴールボックスに入ったときのコースタイム。例：「チェックポイント 2/6」チェックポイントを通らずに先へ進んだときは、戻らないと記録されないことを知らせます。';
 
   @override
   String runCourseCheckpoint(int number, int count) {
@@ -23136,7 +23162,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'チェックポイント$numberを通過していません。戻らないとこのランは記録されません。';
+  }
+
+  @override
   String get boardFlagAction => 'このタイムを報告';
+
+  @override
+  String get parkCourseVerifiedBadge => '認証済み';
+
+  @override
+  String get parkCourseVerifiedHint => 'アプリまたはウォッチでライブ記録';
 
   @override
   String get boardFlagTitle => 'このタイムを報告しますか？';

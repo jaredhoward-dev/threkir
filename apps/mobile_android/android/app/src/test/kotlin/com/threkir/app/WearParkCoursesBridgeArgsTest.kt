@@ -46,4 +46,54 @@ class WearParkCoursesBridgeArgsTest {
         val parsed = parseWearParkCoursesPushArgs(mapOf("courses_json" to "[]"), nowMs)!!
         assertEquals(nowMs, parsed.updatedAtMs)
     }
+
+    @Test
+    fun `the phone's park course voice switch passes through as a bool`() {
+        val off = parseWearParkCoursesPushArgs(
+            mapOf("courses_json" to "[]", "park_course_voice" to false),
+            nowMs,
+        )!!
+        assertEquals(false, off.parkCourseVoice)
+        val on = parseWearParkCoursesPushArgs(
+            mapOf("courses_json" to "[]", "park_course_voice" to true),
+            nowMs,
+        )!!
+        assertEquals(true, on.parkCourseVoice)
+    }
+
+    @Test
+    fun `an absent or non-bool voice value is left out, never coerced`() {
+        assertNull(parseWearParkCoursesPushArgs(mapOf("courses_json" to "[]"), nowMs)!!.parkCourseVoice)
+        assertNull(
+            parseWearParkCoursesPushArgs(
+                mapOf("courses_json" to "[]", "park_course_voice" to "false"),
+                nowMs,
+            )!!.parkCourseVoice,
+        )
+        assertNull(
+            parseWearParkCoursesPushArgs(
+                mapOf("courses_json" to "[]", "park_course_voice" to 0),
+                nowMs,
+            )!!.parkCourseVoice,
+        )
+    }
+
+    /// Decisions § 2656: the master voice switch rides beside it, on the
+    /// same bool-only terms, independent of the park course switch.
+    @Test
+    fun `the phone's master voice switch passes through as a bool only`() {
+        val off = parseWearParkCoursesPushArgs(
+            mapOf("courses_json" to "[]", "voice_feedback_enabled" to false, "park_course_voice" to true),
+            nowMs,
+        )!!
+        assertEquals(false, off.voiceFeedbackEnabled)
+        assertEquals(true, off.parkCourseVoice)
+        assertNull(parseWearParkCoursesPushArgs(mapOf("courses_json" to "[]"), nowMs)!!.voiceFeedbackEnabled)
+        assertNull(
+            parseWearParkCoursesPushArgs(
+                mapOf("courses_json" to "[]", "voice_feedback_enabled" to "false"),
+                nowMs,
+            )!!.voiceFeedbackEnabled,
+        )
+    }
 }

@@ -1,5 +1,6 @@
 import type { MessageKey } from '../i18n/messages.ts';
-import type { RunParkCourseTime } from './park_courses.ts';
+import { FLAG_NOTE_MAX, trimFlagNote } from './flag_time.ts';
+import type { ParkCourseAppealStatus, RunParkCourseTime } from './park_courses.ts';
 
 // Why a park course time the runner set is not on the board (issue #1455):
 // the effort's own state (decisions § 2626), or the run-level rule every
@@ -65,6 +66,27 @@ export interface StandingNote {
 	id: string;
 	text: string;
 	action?: StandingAction;
+	/** Where the runner's appeal on this time stands (decisions § 2669). */
+	appealStatus?: ParkCourseAppealStatus | null;
+}
+
+/**
+ * What an appeal note shows: the "Ask for a review" button, "Review
+ * requested" (waiting on the server, or sent on this page), or "Reviewed"
+ * (a person decided and kept it off, with nothing decided since; the note's
+ * text already carries the reason they wrote).
+ */
+export type AppealView = 'ask' | 'requested' | 'reviewed';
+
+export function appealView(note: StandingNote, sentHere: ReadonlySet<string>): AppealView {
+	if (note.appealStatus === 'reviewed') return 'reviewed';
+	if (note.appealStatus === 'pending' || sentHere.has(note.id)) return 'requested';
+	return 'ask';
+}
+
+/** The appeal note is optional, at most 500 characters after trimming, as `appeal_segment_effort` counts them. */
+export function appealNoteValid(note: string): boolean {
+	return [...trimFlagNote(note)].length <= FLAG_NOTE_MAX;
 }
 
 /**
@@ -111,6 +133,7 @@ export function parkCourseStandingNotes(
 			id: time.effort_id,
 			text: t(key, params),
 			action: { kind: 'appeal', effortId: time.effort_id, label: `${time.course_name} · ${params.time}` },
+			appealStatus: time.appeal_status ?? null,
 		});
 	}
 	if (runBlocked) {

@@ -70,6 +70,10 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         switch haptic {
         case .started: WKInterfaceDevice.current().play(.start)
         case .finished: WKInterfaceDevice.current().play(.success)
+        // #1438: the workout's step buzz for a checkpoint passed (the phone's
+        // stepWork), the pace alert's for one missed (its paceSpeedUp).
+        case .checkpoint: WKInterfaceDevice.current().play(.start)
+        case .missedCheckpoint: WKInterfaceDevice.current().play(.notification)
         }
     }
 
@@ -530,7 +534,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     /// A fresh timer for the course the phone last sent, if any.
     func armCourseTiming(_ course: ParkCourse? = ParkCourseStore.load()) {
-        courseTimer = course?.makeTimer()
+        courseTimer = course?.makeTimer(line: course?.line(from: ArmedRouteStore.load()) ?? [])
         courseTiming = nil
     }
 
@@ -550,10 +554,15 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func publishCourseTiming(_ events: [CourseTimingEvent], buzz: Bool = true) {
-        guard !events.isEmpty else { return }
+        let missed = courseTimer?.missedCheckpoint
+        let reconciled = CourseTimingDisplay.reconcile(courseTiming, missed: missed)
+        guard !events.isEmpty || reconciled != courseTiming else { return }
         let haptic = CourseTimingDisplay.haptic(for: events, before: courseTiming)
-        courseTiming = CourseTimingDisplay.next(courseTiming, after: events)
+        let before = courseTiming
+        courseTiming = CourseTimingDisplay.reconcile(CourseTimingDisplay.next(courseTiming, after: events), missed: missed)
         if buzz, let haptic { courseHaptic(haptic) }
+        // The same words on the complication (#1438), only when they change.
+        if courseTiming != before { publishComplicationSnapshot() }
     }
 
     /// `priorSteps` is what a continued run had counted before the app was
@@ -957,6 +966,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             distanceMeters: distanceMetres,
             paceSecPerKm: currentPace,
             lastUpdatedEpoch: Date().timeIntervalSince1970,
+            courseLine: isActive ? courseTiming?.glanceLine : nil
         )
         ActiveRunBridge.write(snapshot)
         WidgetCenter.shared.reloadTimelines(ofKind: ActiveRunBridge.complicationKind)
@@ -1470,3 +1480,31 @@ struct PaceWindow {
         return seconds / gained * 1000
     }
 }
+
+#if DEBUG
+/// The store listing's watch capture (assets/store/watch/capture-watchos.sh):
+/// a debug build launched with `-store-demo-running` opens on the running
+/// screen with fixed demo values, so `simctl io screenshot` shows a run in
+/// progress without a workout session, a GPS fix or a HealthKit prompt.
+enum StoreDemo {
+    static let launchArgument = "-store-demo-running"
+
+    static var requested: Bool {
+        ProcessInfo.processInfo.arguments.contains(launchArgument)
+    }
+}
+
+extension WorkoutManager {
+    /// The demo run: 6.12 km in 30:38 at 5:00/km, heart rate 152. Set
+    /// directly, never through `start()`, so nothing is recorded or synced.
+    func seedStoreDemoRun() {
+        state = .recording
+        elapsedSeconds = 1_838
+        distanceMetres = 6_120
+        currentPace = 300
+        trackPointCount = 1_838
+        gpsBanner = .healthy
+        healthKit.currentBPM = 152
+    }
+}
+#endif

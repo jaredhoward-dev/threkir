@@ -1,0 +1,178 @@
+/// run-attest's handler against injected deps: the gate, ownership, the hash
+/// the token must be bound to (recomputed from the stored bytes), and what is
+/// stored (decisions § 2670). No stack, no network.
+///
+/// Run with `cd apps/backend && deno test supabase/functions/run-attest/`.
+
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { makeRunAttestHandler, type RunAttestDeps, type RunAttestSource } from './handler.ts';
+import { attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
+
+const RUN = '5b000000-0000-4000-8000-000000000001';
+const OWNER = '5a000000-0000-4000-8000-0000000000a1';
+const NOW = Date.parse('2026-11-30T12:00:00Z');
+const TRACK = new TextEncoder().encode('[{"lat":37.5,"lng":-77.5}]');
+
+async function boundHash(bytes: Uint8Array<ArrayBuffer> = TRACK): Promise<string> {
+  return attestRequestHash(RUN, await sha256HexOf(bytes));
+}
+
+function verdict(requestHash: string): unknown {
+  return {
+    requestDetails: { requestPackageName: PACKAGE_NAME, requestHash, timestampMillis: String(NOW - 1000) },
+    appIntegrity: { appRecognitionVerdict: 'PLAY_RECOGNIZED', packageName: PACKAGE_NAME },
+    deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_DEVICE_INTEGRITY'] },
+    accountDetails: { appLicensingVerdict: 'LICENSED' },
+  };
+}
+
+interface Harness {
+  deps: RunAttestDeps;
+  recorded: Array<{ trackVersion: string; summary: VerdictSummary }>;
+  decoded: string[];
+}
+
+function harness(over: Partial<RunAttestDeps> & { payload?: unknown; src?: RunAttestSource | null } = {}): Harness {
+  const recorded: Harness['recorded'] = [];
+  const decoded: string[] = [];
+  const src: RunAttestSource | null = over.src === undefined
+    ? { user_id: OWNER, source: 'app', track_url: `${OWNER}/${RUN}.json.gz`, track_version: 'v1' }
+    : over.src;
+  const deps: RunAttestDeps = {
+    resolveUser: async () => OWNER,
+    attestationEnabled: async () => true,
+    limitUser: async () => null,
+    runSource: async () => src,
+    trackBytes: async () => TRACK,
+    decodeToken: async (token) => {
+      decoded.push(token);
+      return over.payload ?? verdict(await boundHash());
+    },
+    record: async (_r, trackVersion, summary) => {
+      recorded.push({ trackVersion, summary });
+      return 'recorded';
+    },
+    now: () => NOW,
+    ...over,
+  };
+  return { deps, recorded, decoded };
+}
+
+function post(body: unknown): Request {
+  return new Request('http://x/run-attest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user.jwt' },
+    body: JSON.stringify(body),
+  });
+}
+
+const BODY = { run_id: RUN, platform: 'play_integrity', token: 'integrity.token' };
+
+Deno.test('a bound, clean verdict is recorded as passed against the hashed version', async () => {
+  const h = harness();
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true });
+  assertEquals(h.decoded, ['integrity.token']);
+  assertEquals(h.recorded.length, 1);
+  assertEquals(h.recorded[0].trackVersion, 'v1');
+  assert(h.recorded[0].summary.passed);
+});
+
+Deno.test('flag off: 409 and Google is never called', async () => {
+  const h = harness({ attestationEnabled: async () => false });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 409);
+  assertEquals(await res.json(), { error: 'attestation_disabled' });
+  assertEquals(h.decoded, []);
+  assertEquals(h.recorded, []);
+});
+
+Deno.test('a token bound to other bytes is recorded as failed, and the caller is not told why', async () => {
+  const h = harness({ payload: verdict(await boundHash(new TextEncoder().encode('[]'))) });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true });
+  assertEquals(h.recorded[0].summary.passed, false);
+  assertEquals(h.recorded[0].summary.reasons, ['request_hash_mismatch']);
+});
+
+Deno.test('another user\'s run answers as missing, before any Google call', async () => {
+  const h = harness({ src: { user_id: 'someone-else', source: 'app', track_url: 'p', track_version: 'v1' } });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 404);
+  assertEquals(h.decoded, []);
+});
+
+Deno.test('an unknown run answers as missing', async () => {
+  const h = harness({ src: null });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 404);
+});
+
+Deno.test('only app-recorded runs are attestable', async () => {
+  const h = harness({ src: { user_id: OWNER, source: 'strava', track_url: 'p', track_version: 'v1' } });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 422);
+  assertEquals(h.decoded, []);
+});
+
+Deno.test('a run whose track is not uploaded yet answers 409', async () => {
+  const h = harness({ src: { user_id: OWNER, source: 'app', track_url: 'p', track_version: null } });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 409);
+});
+
+Deno.test('unconfigured credentials: 503 not_configured', async () => {
+  const h = harness({ decodeToken: null });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 503);
+  assertEquals(await res.json(), { error: 'not_configured' });
+});
+
+Deno.test('a Google failure records nothing and answers 502', async () => {
+  const h = harness({
+    decodeToken: async () => {
+      throw new Error('decodeIntegrityToken 500');
+    },
+  });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 502);
+  assertEquals(h.recorded, []);
+});
+
+Deno.test('bytes changed under the check: 409 stale', async () => {
+  const h = harness({ record: async () => 'stale' });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 409);
+  assertEquals(await res.json(), { error: 'stale' });
+});
+
+Deno.test('signed out: 401 before the gate is read', async () => {
+  let gateRead = false;
+  const h = harness({
+    resolveUser: async () => null,
+    attestationEnabled: async () => {
+      gateRead = true;
+      return true;
+    },
+  });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 401);
+  assertEquals(gateRead, false);
+});
+
+Deno.test('the rate limit answers for itself', async () => {
+  const h = harness({ limitUser: async () => Response.json({ error: 'rate_limited' }, { status: 429 }) });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 429);
+  assertEquals(h.decoded, []);
+});
+
+Deno.test('a malformed body and a wrong method are refused before anything runs', async () => {
+  const h = harness({ resolveUser: async () => { throw new Error('must not run'); } });
+  const handler = makeRunAttestHandler(h.deps);
+  assertEquals((await handler(post({ run_id: 'x', platform: 'play_integrity', token: 't' }))).status, 400);
+  assertEquals((await handler(new Request('http://x/run-attest'))).status, 405);
+});
+
+Deno.test('unreadable stored bytes: 422, nothing decoded', async () => {
+  const h = harness({ trackBytes: async () => null });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 422);
+  assertEquals(h.decoded, []);
+});

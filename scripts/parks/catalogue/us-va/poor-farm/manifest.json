@@ -594,6 +594,10 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "turnaround",
+            "at_m": 173
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "way": "path",

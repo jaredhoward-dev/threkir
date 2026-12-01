@@ -36,6 +36,7 @@ Map<String, dynamic> _course({Object? segment = const {}}) => {
       'course_shape': 'loop',
       'status': 'open',
       'geometry_source': 'osm',
+      'seasonal_closures': const <dynamic>[],
       'checkpoints': [
         {'lat': 37.5, 'lng': -77.5},
       ],

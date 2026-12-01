@@ -36,7 +36,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { reportTargetHref, reportTargetLabelKey } from './report_target';
+	import { reportTargetHref, reportTargetLabelKey, resolvableByQueue } from './report_target';
 	import SegmentEffortPanel from './SegmentEffortPanel.svelte';
 	import { parseEffortId } from './segment_effort.ts';
 	import {
@@ -88,7 +88,8 @@
 	let confirmUnhide = $state(false);
 	let holdBusy = $state<string | null>(null);
 	let confirmLiftHold = $state<TargetReport | null>(null);
-	let hasPending = $derived(detail.some((r) => r.status === 'pending' && r.reason !== 'organiser_dispute'));
+	let hasPending = $derived(detail.some((r) => r.status === 'pending' && resolvableByQueue(r.reason)));
+	let hasPendingAppeal = $derived(detail.some((r) => r.status === 'pending' && r.reason === 'appeal'));
 	let hasPendingDispute = $derived(
 		detail.some((r) => r.status === 'pending' && r.reason === 'organiser_dispute') &&
 			!!selected &&
@@ -137,6 +138,7 @@
 		rights_holder_request: 'admin.reports.reason.rightsHolderRequest',
 		questionable_data: 'admin.reports.reason.questionableData',
 		appeal: 'admin.reports.reason.appeal',
+		outlier: 'admin.reports.reason.outlier',
 	};
 
 	function reasonLabel(reason: string): string {
@@ -453,6 +455,9 @@
 					</a>
 				</p>
 			{/if}
+			<p class="nps-pending">
+				<a href="/admin/signal-quality" data-testid="admin-signal-quality-link">{t('admin.signalQuality.navLink')}</a>
+			</p>
 		</PageHeader>
 
 		<form
@@ -734,9 +739,11 @@
 							<p class="report-by muted">
 								{r.reporter_id
 									? t('admin.reports.reportBy', { id: r.reporter_id.slice(0, 8) })
-									: r.signed_out
-										? t('admin.reports.course.signedOut')
-										: t('admin.reports.reporterDeleted')}
+									: r.reason === 'outlier'
+										? t('admin.reports.reporterSystem')
+										: r.signed_out
+											? t('admin.reports.course.signedOut')
+											: t('admin.reports.reporterDeleted')}
 							</p>
 							{#if r.contact_email}
 								<p class="report-by" data-testid="admin-report-contact">
@@ -946,6 +953,17 @@
 							</ul>
 						{/if}
 					</section>
+				{/if}
+
+				{#if hasPendingAppeal && selected}
+					<p class="muted" data-testid="admin-appeal-on-panel">
+						{t('admin.reports.appealOnPanel')}
+						{#if reportTargetHref(selected.target_kind, selected.page_id)}
+							<a href={reportTargetHref(selected.target_kind, selected.page_id)} class="target-link"
+								>{t('admin.reports.appealOpenPanel')}</a
+							>
+						{/if}
+					</p>
 				{/if}
 
 				{#if hasPending}
