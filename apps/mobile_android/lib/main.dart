@@ -16,6 +16,7 @@ import 'apple_watch_route_bridge.dart';
 import 'audio_cues.dart';
 import 'auth_stream_error.dart';
 import 'background_sync.dart';
+import 'crash_context.dart';
 import 'dev_auto_login.dart';
 import 'dm_drafts.dart';
 import 'engagement_cache.dart';
@@ -711,30 +712,21 @@ void main() async {
   }
 
   if (shouldUseSentry) {
+    // Before init, so the first screen's note is in place for a process the
+    // OS kills during the launch itself.
+    screenTrail.enable(
+      addBreadcrumb: (crumb) => unawaited(Sentry.addBreadcrumb(crumb)),
+      leaveNote: const ProcessExitBridge().setScreen,
+    );
     await SentryFlutter.init(
-      (options) {
-        options.dsn = sentryDsn;
-        options.release = appRelease;
-        options.tracesSampleRate = 0.1;
-        options.environment = appRelease == 'dev' ? 'development' : 'production';
-        // audit/app-store-privacy (2026-05-25): Sentry's default
-        // behaviour attaches the client IP and (depending on the
-        // platform) device identifiers to events. The Play Data
-        // Safety form + iOS Privacy Manifest declare crash data as
-        // "not linked to user", so we have to hold Sentry to that
-        // contract by opting out of identity attachment.
-        options.sendDefaultPii = false;
-        // Drop the user's Authorization header from breadcrumbs — the
-        // bearer token would otherwise land on every Sentry event.
-        options.beforeSend = (event, hint) {
-          final scrubbed = event;
-          // Sentry's default PII scrubbing handles most of it; this is
-          // belt-and-braces for the Supabase JWT path specifically.
-          return scrubbed;
-        };
-      },
+      (options) => configureErrorReporting(
+        options,
+        dsn: sentryDsn,
+        release: appRelease,
+      ),
       appRunner: startApp,
     );
+    unawaited(reportPreviousExit());
     // Consent-gated with the rest of error reporting: an opted-out or debug
     // launch never initialised Sentry, and its trace is never handed over.
     launchTrace.flush((m) => Sentry.addBreadcrumb(Breadcrumb(
@@ -940,6 +932,7 @@ class _RunAppState extends State<RunApp> {
           return MaterialApp(
             title: 'Threkir',
             navigatorKey: appNavigatorKey,
+            navigatorObservers: [ScreenTrailObserver()],
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,

@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import '../crash_context.dart';
 import '../fab_clearance.dart';
 import '../preferences.dart'
     show compactDistanceForPref, formatDistanceForPref;
@@ -124,6 +125,7 @@ class _RacesScreenState extends State<RacesScreen> {
 
   void _onShow() {
     if (!mounted) return;
+    screenTrail.enter('races/${_show.value.name}');
     setState(() {});
     if (_racesStale && _show.value != RacesShow.courses) _run();
   }
