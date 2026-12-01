@@ -6,10 +6,12 @@ name: Advance the Play production rollout
 # (decisions § 2478). The phone's production track and Wear OS's
 # (`wear:production`) each roll out on their own. release-android.yml and
 # release-watch-wear.yml start the rollout at 1%; this only moves one already
-# published. It also sends a Wear build its release job left on the internal
-# track, because Play was busy with the phone's review, to Wear OS production
-# (decisions § 2659): only a release that job named with its tag, so only a
-# build its production approval already covered. It does nothing while the release is in review
+# published. It also sends a phone or Wear build its release job left on the
+# internal track, because Play was busy with the other's review, to production
+# (decisions § 2659, § 2687): only a release that job named with its tag, so
+# only a build its production approval already covered. The phone goes first;
+# when both are waiting, the second finds the first in review and waits for a
+# later day, which costs a day, never a cancelled review. It does nothing while the release is in review
 # or waiting to be published, while other changes are in review, or when the
 # rollout is halted: a halt in Play Console is the brake, and only Play
 # Console lifts it.
@@ -26,7 +28,7 @@ name: Advance the Play production rollout
 # workflow code that reached `main` through the CI gate can read the key —
 # the pattern rotate-apple-client-secret.yml set (decisions § 1824). The
 # environment approval still gates what reaches production at all; this job
-# only widens a release a human already approved, or sends on a Wear build a
+# only widens a release a human already approved, or sends on a build a
 # human approved in its release run (named with its tag; promote-pending
 # refuses any other).
 #
@@ -75,6 +77,14 @@ jobs:
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: node scripts/play_release.mjs advance --form-factor wear
+
+      # After both advances, so a rollout step is never held back by a review
+      # this job started itself.
+      - name: Send a phone build left on the internal track to production
+        if: ${{ !cancelled() }}
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play_release.mjs promote-pending
 
       - name: Send a Wear OS build left on the internal track to production
         if: ${{ !cancelled() }}
