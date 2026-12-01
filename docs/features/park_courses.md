@@ -605,9 +605,13 @@ the page yet, rather than comparing against another version's cuts.
   `WatchIngestQueue`), so the iPhone attests the bytes it uploaded with its
   own App Attest key and sends `via: 'paired_phone'` (decisions § 2677,
   migration `20280117104500`); the summary row records `recorder` (`phone` or
-  `watch`, read from the run's `source` by `record_run_attestation`) and
-  `attested_by` (`recorder` or `paired_phone`, which a CHECK keeps to watch
-  runs), and the verified rule accepts it like a phone run. This vouches for
+  `watch`, read from the run's declared, client-written `source` by
+  `record_run_attestation`) and `attested_by` (`recorder` or `paired_phone`),
+  which the database derives rather than takes from the body: an App Attest
+  verdict on a watch run is the relaying iPhone's (`paired_phone`), anything
+  else the recorder's, and a CHECK keeps `paired_phone` to watch runs. The
+  `via` claim is only checked (a relay claim on a phone run, or with a Play
+  Integrity token, is refused). The verified rule accepts it like a phone run. This vouches for
   the bytes the genuine iPhone app received and uploaded, not for the watch.
   A Wear OS watch uploads its own runs straight to the server, so no phone
   can relay one: its runs stay unverified while the gate is on until the Wear
