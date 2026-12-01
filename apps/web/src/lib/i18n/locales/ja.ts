@@ -6985,6 +6985,8 @@ export const messages = {
 	"admin.reports.effort.appealKeep": "ランキングから外したままにする",
 	"admin.reports.effort.appealConfirmKeep": "このタイムは理由とともにランキング外のままとなり、依頼は終了し、ランナーに通知されます。",
 	"admin.reports.effort.appealDecided": "依頼への判断を保存しました。ランナーに通知されました。",
+	"admin.reports.appealOnPanel": "ランナーの依頼はタイムのパネルで回答します。パネルでタイムを判断し、ランナーに通知します。「却下」と「確認済みにする」では依頼は閉じません。",
+	"admin.reports.appealOpenPanel": "タイムを開く",
 	"admin.reports.effort.unchanged": "変更はありません。",
 	"admin.reports.effort.failed": "判断を保存できませんでした: {error}",
 	"admin.reports.effort.badId": "タイムのIDではありません。",

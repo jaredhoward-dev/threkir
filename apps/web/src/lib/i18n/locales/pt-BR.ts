@@ -6989,6 +6989,8 @@ export const messages = {
 	"admin.reports.effort.appealKeep": "Manter fora do ranking",
 	"admin.reports.effort.appealConfirmKeep": "O tempo fica fora dos rankings com o seu motivo, o pedido é encerrado e o corredor é avisado.",
 	"admin.reports.effort.appealDecided": "Pedido decidido. O corredor foi avisado.",
+	"admin.reports.appealOnPanel": "O pedido do corredor é respondido no painel do tempo, que decide sobre o tempo e o avisa. Descartar e Marcar como revisado o deixam aberto.",
+	"admin.reports.appealOpenPanel": "Abrir o tempo",
 	"admin.reports.effort.unchanged": "Nada mudou.",
 	"admin.reports.effort.failed": "Não foi possível salvar a decisão: {error}",
 	"admin.reports.effort.badId": "Isso não é um id de tempo.",

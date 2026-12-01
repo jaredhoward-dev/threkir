@@ -6990,6 +6990,8 @@ export const messages = {
 	"admin.reports.effort.appealKeep": "Mantener fuera de la clasificación",
 	"admin.reports.effort.appealConfirmKeep": "El tiempo sigue fuera de las clasificaciones con tu motivo, la solicitud se cierra y se avisa al corredor.",
 	"admin.reports.effort.appealDecided": "Solicitud resuelta. Se avisó al corredor.",
+	"admin.reports.appealOnPanel": "La solicitud del corredor se responde en el panel del tiempo, que decide sobre el tiempo y le avisa. Descartar y Marcar como revisado la dejan abierta.",
+	"admin.reports.appealOpenPanel": "Abrir el tiempo",
 	"admin.reports.effort.unchanged": "No ha cambiado nada.",
 	"admin.reports.effort.failed": "No se pudo guardar la decisión: {error}",
 	"admin.reports.effort.badId": "Eso no es un id de tiempo.",

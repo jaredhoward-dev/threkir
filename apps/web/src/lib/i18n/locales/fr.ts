@@ -6990,6 +6990,8 @@ export const messages = {
 	"admin.reports.effort.appealKeep": "Laisser hors du classement",
 	"admin.reports.effort.appealConfirmKeep": "Le temps reste hors des classements avec votre motif, la demande est close et le coureur est prévenu.",
 	"admin.reports.effort.appealDecided": "Demande tranchée. Le coureur a été prévenu.",
+	"admin.reports.appealOnPanel": "La demande du coureur se traite dans le panneau du temps, qui statue sur le temps et le prévient. Rejeter et Marquer comme examiné la laissent ouverte.",
+	"admin.reports.appealOpenPanel": "Ouvrir le temps",
 	"admin.reports.effort.unchanged": "Rien n'a changé.",
 	"admin.reports.effort.failed": "Impossible d'enregistrer la décision : {error}",
 	"admin.reports.effort.badId": "Ce n'est pas un identifiant de temps.",

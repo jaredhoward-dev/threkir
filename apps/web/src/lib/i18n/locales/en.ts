@@ -7006,6 +7006,8 @@ export const en = {
 	"admin.reports.effort.appealKeep": "Keep off the board",
 	"admin.reports.effort.appealConfirmKeep": "The time stays off the boards with your reason, the appeal is closed and the runner is told.",
 	"admin.reports.effort.appealDecided": "Appeal decided. The runner has been told.",
+	"admin.reports.appealOnPanel": "The runner's appeal is answered on the time's panel, which decides the time and tells them. Dismiss and Mark reviewed leave it open.",
+	"admin.reports.appealOpenPanel": "Open the time",
 	"admin.reports.effort.unchanged": "Nothing changed.",
 	"admin.reports.effort.failed": "Couldn't save the decision: {error}",
 	"admin.reports.effort.badId": "That isn't a time id.",

@@ -6990,6 +6990,8 @@ export const messages = {
 	"admin.reports.effort.appealKeep": "Nicht in die Bestenliste",
 	"admin.reports.effort.appealConfirmKeep": "Die Zeit bleibt mit deiner Begründung außerhalb der Bestenlisten, die Anfrage wird geschlossen und der Läufer benachrichtigt.",
 	"admin.reports.effort.appealDecided": "Anfrage entschieden. Der Läufer wurde benachrichtigt.",
+	"admin.reports.appealOnPanel": "Die Anfrage des Läufers wird im Panel der Zeit beantwortet, das über die Zeit entscheidet und ihn benachrichtigt. „Ablehnen“ und „Als geprüft markieren“ lassen sie offen.",
+	"admin.reports.appealOpenPanel": "Zeit öffnen",
 	"admin.reports.effort.unchanged": "Nichts geändert.",
 	"admin.reports.effort.failed": "Die Entscheidung konnte nicht gespeichert werden: {error}",
 	"admin.reports.effort.badId": "Das ist keine Zeit-ID.",
