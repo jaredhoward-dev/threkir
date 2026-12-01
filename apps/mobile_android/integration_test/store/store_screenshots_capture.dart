@@ -419,8 +419,7 @@ void main() {
       await pumpUntilFound(tester, StoreSelectors.liveStats,
           describe: 'the countdown to start the recording');
       await settle(tester, kLiveRunDuration);
-      live = liveRunNumbers(
-          tester, location.sent * kLiveRunMetresPerSecond);
+      live = liveRunNumbers(tester, location.metres);
       shots.captures.add(await captureScreen(tester,
           name: 'live-run',
           boundary: boundary,
