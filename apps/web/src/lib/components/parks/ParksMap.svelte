@@ -338,7 +338,7 @@
 		box-sizing: border-box;
 		min-height: var(--tap-target-min);
 		padding-block: var(--space-xs);
-		border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
+		border: 1px solid var(--color-border);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-md);
