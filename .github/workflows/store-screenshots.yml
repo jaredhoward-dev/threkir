@@ -47,7 +47,12 @@ jobs:
     # listing refresh is for, and this repo's hosted runners are free.
     name: Capture on the Android emulator
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
+    # Read by compose and preview, so a failed preview recording never costs
+    # the screenshots (and the reverse).
+    outputs:
+      screens: ${{ steps.screens.outcome }}
+      preview: ${{ steps.preview.outcome }}
     # The emulator setup is mobile-android-e2e's (ci.yml), with two
     # differences: a Pixel 6 hardware profile, so the screens are a current
     # phone's 1080x2400 rather than the runner's default small screen, under
@@ -179,6 +184,7 @@ jobs:
       # The emulator runner runs each script line as its own command, so the
       # flutter drive invocation lives in assets/store/capture.sh.
       - name: Capture the store screens
+        id: screens
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
@@ -201,6 +207,32 @@ jobs:
           name: store-screenshots-raw
           path: build/store-captures/play-phone/
           if-no-files-found: error
+      # The promo video's footage (issue #1461): the App Preview script on the
+      # same emulator and stack, screen-recorded (assets/store/record-preview.sh).
+      - name: Record the preview footage
+        id: preview
+        if: ${{ !cancelled() }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
+          MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          avd-name: store-pixel-6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash assets/store/record-preview.sh emulator-5554 build/store-preview/android
+      - name: Upload the preview footage
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-preview-raw
+          path: build/store-preview/android/
+          if-no-files-found: error
 
   capture-ios:
     # The App Store set. The same suite as the Android job, from the
@@ -218,7 +250,10 @@ jobs:
     # compose job still renders the Play set.
     name: Capture on the iOS simulator
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 105
+    outputs:
+      screens: ${{ steps.screens.outcome }}
+      preview: ${{ steps.preview.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -385,6 +420,7 @@ jobs:
           echo "Booted $devtype on $runtime as $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Capture the store screens
+        id: screens
         env:
           STORE_APP: mobile_ios
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
@@ -409,6 +445,24 @@ jobs:
         with:
           name: store-screenshots-raw-ios
           path: build/store-captures/appstore-6.9/
+          if-no-files-found: error
+      # The App Preview's footage comes from the iOS app and nowhere else,
+      # as the screenshots do (assets/store/README.md, "App Preview").
+      - name: Record the preview footage
+        id: preview
+        if: ${{ !cancelled() }}
+        env:
+          STORE_APP: mobile_ios
+          SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
+          MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: bash assets/store/record-preview.sh "$SIM_UDID" build/store-preview/ios
+      - name: Upload the preview footage
+        if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-preview-raw-ios
+          path: build/store-preview/ios/
           if-no-files-found: error
 
   capture-watchos:
@@ -468,7 +522,7 @@ jobs:
     # Renders the Play set whenever its captures exist, even when the iOS job
     # failed, so a macOS-only problem never costs the Play panels. The run
     # still fails at the end in that case, naming the missing App Store set.
-    if: ${{ !cancelled() && needs.capture.result == 'success' && needs.renderer-tests.result == 'success' }}
+    if: ${{ !cancelled() && needs.capture.outputs.screens == 'success' && needs.renderer-tests.result == 'success' }}
     name: Compose the captioned panels
     # Pinned to a release rather than ubuntu-latest so the apt Inkscape is a
     # known one (1.2.x on 24.04): the renderer needs 1.2+ for
@@ -483,7 +537,7 @@ jobs:
         with:
           name: store-screenshots-raw
           path: build/store-captures/play-phone
-      - if: ${{ needs.capture-ios.result == 'success' }}
+      - if: ${{ needs.capture-ios.outputs.screens == 'success' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: store-screenshots-raw-ios
@@ -502,7 +556,7 @@ jobs:
           inkscape --version
       - name: Render the panels
         env:
-          IOS_CAPTURED: ${{ needs.capture-ios.result == 'success' && needs.capture-watchos.result == 'success' }}
+          IOS_CAPTURED: ${{ needs.capture-ios.outputs.screens == 'success' && needs.capture-watchos.result == 'success' }}
         run: |
           if [ "$IOS_CAPTURED" = true ]; then
             bash assets/store/gen-store-screenshots.sh \
@@ -521,10 +575,75 @@ jobs:
           path: build/store-panels/
           if-no-files-found: error
       - name: The App Store set was rendered
-        if: ${{ needs.capture-ios.result != 'success' || needs.capture-watchos.result != 'success' }}
+        if: ${{ needs.capture-ios.outputs.screens != 'success' || needs.capture-watchos.result != 'success' }}
         env:
-          IOS_RESULT: ${{ needs.capture-ios.result }}
+          IOS_RESULT: ${{ needs.capture-ios.outputs.screens || needs.capture-ios.result }}
           WATCHOS_RESULT: ${{ needs.capture-watchos.result }}
         run: |
           echo "::error::The iOS capture ($IOS_RESULT) or the watchOS capture ($WATCHOS_RESULT) did not succeed, so store-screenshots-panels holds the Play set only. The App Store set comes from the iOS simulator and nowhere else (guideline 2.3.10); see the 'Capture on the iOS simulator' and 'Capture on the watchOS simulator' jobs."
           exit 1
+
+  preview:
+    needs: [capture, capture-ios, renderer-tests]
+    # The App Preview (App Store, from the iOS footage) and the promo video
+    # master for Play's YouTube link (from the Android footage), cut,
+    # framed and captioned per locale by assets/store/gen-app-preview.sh,
+    # which checks each file against the spec with ffprobe. Either half
+    # renders without the other; the job fails at the end naming a missing one.
+    if: ${{ !cancelled() && needs.renderer-tests.result == 'success' && (needs.capture.outputs.preview == 'success' || needs.capture-ios.outputs.preview == 'success') }}
+    name: Cut the App Preview and promo video
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ needs.capture-ios.outputs.preview == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-preview-raw-ios
+          path: build/store-preview/ios
+      - if: ${{ needs.capture.outputs.preview == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-preview-raw
+          path: build/store-preview/android
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg
+          ffmpeg -version | head -1
+      - name: Cut the App Preview from the iOS footage
+        id: appstore
+        if: ${{ needs.capture-ios.outputs.preview == 'success' }}
+        run: |
+          if ! bash assets/store/gen-app-preview.sh --footage build/store-preview/ios --target appstore --out build/store-preview-video; then
+            echo "::error::The App Preview did not cut or failed the App Store spec check; the lines above name the scene or the property."
+            exit 1
+          fi
+      - name: Cut the promo video from the Android footage
+        id: play
+        if: ${{ !cancelled() && needs.capture.outputs.preview == 'success' }}
+        run: |
+          if ! bash assets/store/gen-app-preview.sh --footage build/store-preview/android --target play --out build/store-preview-video; then
+            echo "::error::The Play promo video did not cut or failed its spec check; the lines above name the scene or the property."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: store-preview-video
+          path: build/store-preview-video/
+          if-no-files-found: error
+      - name: Both videos were cut
+        if: ${{ !cancelled() }}
+        env:
+          IOS_PREVIEW: ${{ needs.capture-ios.outputs.preview }}
+          ANDROID_PREVIEW: ${{ needs.capture.outputs.preview }}
+          APPSTORE_CUT: ${{ steps.appstore.outcome }}
+          PLAY_CUT: ${{ steps.play.outcome }}
+        run: |
+          if [ "$APPSTORE_CUT" != success ] || [ "$PLAY_CUT" != success ]; then
+            echo "::error::store-preview-video is incomplete: iOS footage $IOS_PREVIEW, App Store cut $APPSTORE_CUT; Android footage $ANDROID_PREVIEW, Play cut $PLAY_CUT."
+            exit 1
+          fi
