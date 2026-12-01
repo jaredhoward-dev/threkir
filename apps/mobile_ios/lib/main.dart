@@ -38,6 +38,7 @@ import 'preferences.dart';
 import 'push_messaging_bridge.dart';
 import 'push_target.dart';
 import 'race_controller.dart';
+import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'settings_cache.dart';
@@ -282,6 +283,7 @@ void main() async {
     // FirebasePushMessaging.isAvailable == false. Never blocks startup.
     initFirebaseForPush(),
   ]);
+  if (hasSupabase && ApiClient.isInitialized) installRunAttestor();
 
   // Expose the loaded Preferences via the top-level accessor in
   // `preferences.dart` so screens that don't take a Preferences
