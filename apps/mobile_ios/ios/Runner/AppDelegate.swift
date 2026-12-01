@@ -1,5 +1,6 @@
 import AudioToolbox
 import CoreMotion
+import DeviceCheck
 import Flutter
 import UIKit
 import workmanager_apple
@@ -104,7 +105,80 @@ import workmanager_apple
       ScreenBrightnessBridge.shared.attach(binaryMessenger: messenger)
       BarometerBridge.shared.attach(binaryMessenger: messenger)
       RunHapticsBridge.shared.attach(binaryMessenger: messenger)
+      AppAttestBridge.shared.attach(binaryMessenger: messenger)
     }
+  }
+}
+
+/// App Attest for the verified tier (decisions § 2671), over
+/// `run_app/app_attest`. Dart side: `IosAppAttestSource` in
+/// `lib/run_attestation.dart`, which keeps the key id and decides between an
+/// attestation (a key's first run) and an assertion. The client data hash is
+/// the § 2670 request hash as 32 raw bytes; this bridge only relays it. The
+/// private key never leaves the Secure Enclave. Kept in this file so it needs
+/// no new entry in the Xcode project.
+final class AppAttestBridge {
+  static let shared = AppAttestBridge()
+
+  private var channel: FlutterMethodChannel?
+
+  func attach(binaryMessenger: FlutterBinaryMessenger) {
+    let attest = FlutterMethodChannel(
+      name: "run_app/app_attest",
+      binaryMessenger: binaryMessenger
+    )
+    attest.setMethodCallHandler { call, result in
+      let service = DCAppAttestService.shared
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "isSupported":
+        result(service.isSupported)
+      case "generateKey":
+        service.generateKey { keyId, error in
+          DispatchQueue.main.async {
+            if let keyId { result(keyId) } else { result(Self.flutterError(error)) }
+          }
+        }
+      case "attestKey", "generateAssertion":
+        guard let keyId = args["keyId"] as? String,
+              let hash = (args["clientDataHash"] as? FlutterStandardTypedData)?.data,
+              hash.count == 32
+        else {
+          result(FlutterError(code: "bad_args", message: "keyId and a 32-byte clientDataHash", details: nil))
+          return
+        }
+        let done: (Data?, Error?) -> Void = { object, error in
+          DispatchQueue.main.async {
+            if let object {
+              result(FlutterStandardTypedData(bytes: object))
+            } else {
+              result(Self.flutterError(error))
+            }
+          }
+        }
+        if call.method == "attestKey" {
+          service.attestKey(keyId, clientDataHash: hash, completionHandler: done)
+        } else {
+          service.generateAssertion(keyId, clientDataHash: hash, completionHandler: done)
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    channel = attest
+  }
+
+  /// `invalid_key` tells the Dart side to drop the key and start over (the
+  /// key was lost, e.g. after a restore onto another device); anything else
+  /// is retried with the same key on the next run.
+  private static func flutterError(_ error: Error?) -> FlutterError {
+    let ns = error as NSError?
+    let invalid = ns?.domain == DCError.errorDomain && ns?.code == DCError.Code.invalidKey.rawValue
+    return FlutterError(
+      code: invalid ? "invalid_key" : "attest_failed",
+      message: ns?.localizedDescription,
+      details: ns?.code
+    )
   }
 }
 
