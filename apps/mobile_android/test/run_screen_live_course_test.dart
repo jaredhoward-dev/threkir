@@ -377,6 +377,7 @@ void main() {
     Map<String, bool> voiceCues = const {},
     bool sparseFixes = false,
     RunRecorder Function()? recorderFactory,
+    cm.Run? resumable,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
@@ -393,6 +394,8 @@ void main() {
     final social = SocialService();
     final cues = _SpyAudioCues(throwOnCue: throwOnCue);
     final looked = <String>[];
+    final routeStore = LocalRouteStore();
+    if (resumable != null) routeStore.debugSeed([route ?? _route]);
 
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -400,7 +403,7 @@ void main() {
       home: RunScreen(
         apiClient: null,
         runStore: runStore,
-        routeStore: LocalRouteStore(),
+        routeStore: routeStore,
         preferences: prefs,
         audioCues: cues,
         social: social,
@@ -416,10 +419,47 @@ void main() {
             },
         liveCourseNearbyLookup: nearby ?? (lat, lng) async => const [],
         recorderFactory: recorderFactory,
+        initialResumablePartial: resumable,
       ),
     ));
     await tester.pump();
     return (cues: cues, runStore: runStore);
+  }
+
+  /// A recording the process was killed in after leaving the start box:
+  /// -20 m to 100 m east at 4 m/s, its fixes timed as [runEast] times them.
+  cm.Run killedMidCourse({String? routeId}) {
+    final track = [
+      for (var m = -20.0, s = 0; m <= 100; m += 4, s++)
+        cm.Waypoint(
+          lat: _lat,
+          lng: _lng + m / _metrePerDegLng,
+          timestamp: DateTime(2026, 4, 10, 10, 0, s),
+        ),
+    ];
+    return cm.Run(
+      id: 'resume-course-1',
+      startedAt: DateTime(2026, 4, 10, 10),
+      duration: Duration(seconds: track.length - 1),
+      distanceMetres: 120,
+      track: track,
+      routeId: routeId,
+      source: cm.RunSource.app,
+      metadata: {
+        'activity_type': 'run',
+        'in_progress_saved_at':
+            DateTime(2026, 4, 10, 10, 1).toIso8601String(),
+      },
+    );
+  }
+
+  Future<void> resume(WidgetTester tester) async {
+    await tester.pump();
+    await tester.tap(find.text('Resume'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    tester.takeException();
+    expect(find.text('Resume your run?'), findsNothing);
   }
 
   Future<void> startRecording(WidgetTester tester) async {
@@ -513,6 +553,52 @@ void main() {
     expect(
         find.text("This won't count as a course time. Your run is still saved."),
         findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run resumed after a crash on a followed course is still timed, '
+      'without saying "Timing started" again', (tester) async {
+    final partial = killedMidCourse(routeId: _routeId);
+    final s =
+        await pumpRunScreen(tester, course: _course, resumable: partial);
+    await resume(tester);
+
+    clock = partial.track.length;
+    await runEast(tester, 104, 240);
+    expect(s.cues.spoken, isNot(contains('Timing started')),
+        reason: 'the killed process said it; the course was fed silently');
+    final finished = s.cues.spoken.where((t) => t.startsWith('Finished! '));
+    expect(finished, hasLength(1),
+        reason: 'the course started before the crash still finishes live');
+    expect(finished.single, matches(RegExp(r'^Finished! 0:\d\d$')));
+
+    await holdFinish(tester);
+    expect(s.runStore.captured.single.id, 'resume-course-1');
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a course found nearby and started before a crash is taken up '
+      'silently on resume and finished live', (tester) async {
+    final partial = killedMidCourse();
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      resumable: partial,
+      nearby: (lat, lng) async =>
+          [LiveCourseCandidate(name: 'Lake loop', segment: _course)],
+    );
+    await resume(tester);
+
+    clock = partial.track.length;
+    await runEast(tester, 104, 240);
+    expect(s.cues.spoken.where((t) => t.startsWith('Timing started')),
+        isEmpty);
+    expect(s.cues.spoken.where((t) => t.startsWith('Finished! ')),
+        hasLength(1));
+
+    await holdFinish(tester);
     await unmount(tester);
   });
 
