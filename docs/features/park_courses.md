@@ -1058,6 +1058,16 @@ platforms:
   `InfoTipButton` in the top bar, both linking the help guide). From 64rem
   the web list sits beside the map and both show. The map waits for cookie
   consent (web) like every MapTiler map; the list is always reachable.
+- **At catalogue scale** (decisions § 2699): each park's pin point is worked
+  out once per read of the parks or the courses, never per build (web: a
+  `$derived` on the data; mobile: `parkPinPoints`), because placing a park
+  with no centroid decodes its course lines; the mobile pins layer groups
+  only the parks within one map of the view (`parkPinNearView`), since it
+  regroups on every camera frame (web regroups on `zoomend`); and the mobile
+  `ParksListScreen` builds its cards as they near the screen, each card
+  carrying a live tile map. The list read still carries every course's full
+  line (`fetchAllParkCourses`); a lighter read waits on a stored preview line,
+  see § 2699.
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map of about two
   fifths of the screen with every course in its own colour (the categorical
