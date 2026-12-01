@@ -5,6 +5,7 @@
 /// Run with `cd apps/backend && deno test supabase/functions/run-attest/`.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { fixture } from './testdata/app_attest_fixture.ts';
 import { type AppAttestDeps, makeRunAttestHandler, type RunAttestDeps, type RunAttestSource } from './handler.ts';
 import { pemToDer } from './app_attest.ts';
 import { attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
@@ -183,13 +184,7 @@ Deno.test('unreadable stored bytes: 422, nothing decoded', async () => {
 // The fixture's request hash is boundHash() for TRACK, under a generated test
 // CA (testdata/gen_app_attest_fixture.py).
 
-const fx = JSON.parse(await Deno.readTextFile(new URL('./testdata/app_attest_fixture.json', import.meta.url))) as {
-  appId: string;
-  requestHash: string;
-  rootPem: string;
-  production: { keyId: string; attestation: string };
-  assertions: { counter1: string; counter2: string };
-};
+const fx = fixture;
 
 function keyStore(taken = false) {
   const keys = new Map<string, { userId: string; publicKey: string; counter: number }>();

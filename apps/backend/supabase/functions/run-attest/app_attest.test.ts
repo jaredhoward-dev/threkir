@@ -5,6 +5,7 @@
 /// Run with `cd apps/backend && deno test supabase/functions/run-attest/`.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { fixture } from './testdata/app_attest_fixture.ts';
 import {
   APPLE_APP_ATTEST_ROOT_PEM,
   b64ToBytes,
@@ -18,14 +19,7 @@ import {
   verifyAttestation,
 } from './app_attest.ts';
 
-const fx = JSON.parse(await Deno.readTextFile(new URL('./testdata/app_attest_fixture.json', import.meta.url))) as {
-  appId: string;
-  requestHash: string;
-  rootPem: string;
-  production: { keyId: string; attestation: string };
-  development: { keyId: string; attestation: string };
-  assertions: { counter1: string; counter2: string };
-};
+const fx = fixture;
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 const CDH = hexToBytes(fx.requestHash);
