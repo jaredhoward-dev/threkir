@@ -60,6 +60,33 @@ List<ParkListing> parksMatching(
   ];
 }
 
+/// Where each park's marker goes, by park id ([parkMarkerPoint]); a park with
+/// nowhere to go is left out. A park with a stored centroid is placed without
+/// reading its courses; one without is placed from its course lines, the
+/// map's only read of course geometry, so the caller works this out once per
+/// read, not per build (decisions § 2699): decoding every line cost 5 ms
+/// a build at 142 courses on a laptop and 39 ms at 1,500.
+Map<String, ParkMapPoint> parkPinPoints(
+  List<ParkListing> parks,
+  Map<String, List<ParkCourseListing>> coursesByPark,
+) {
+  double? degrees(Object? v) => v is num ? v.toDouble() : null;
+  return {
+    for (final listing in parks)
+      listing.park.id: ?(parkMarkerPoint(
+            (lat: listing.park.centroidLat, lng: listing.park.centroidLng),
+            const [],
+          ) ??
+          parkMarkerPoint(null, [
+            for (final c in coursesByPark[listing.park.id] ?? const [])
+              [
+                for (final w in c.segment.waypoints)
+                  (lat: degrees(w['lat']), lng: degrees(w['lng'])),
+              ],
+          ])),
+  };
+}
+
 Future<void> _pushPark(
   BuildContext context,
   ApiClient? api,
@@ -107,6 +134,11 @@ class _ParksScreenState extends State<ParksScreen> {
   /// with no stored centroid and decorates the list, so a failure leaves the
   /// parks listed without their lines.
   Map<String, List<ParkCourseListing>> _coursesByPark = const {};
+
+  /// Each park's marker point, worked out once per read ([parkPinPoints])
+  /// rather than on every build: the page rebuilds on every settled pan and
+  /// every search.
+  Map<String, ParkMapPoint> _points = const {};
 
   late final _searchCtl = TextEditingController(text: widget.initialQuery);
   Timer? _debounce;
@@ -158,6 +190,7 @@ class _ParksScreenState extends State<ParksScreen> {
       if (!mounted) return;
       setState(() {
         _parks = parks;
+        _points = parkPinPoints(parks, _coursesByPark);
         _loading = false;
       });
     } catch (_) {
@@ -179,7 +212,11 @@ class _ParksScreenState extends State<ParksScreen> {
       for (final c in courses) {
         byPark.putIfAbsent(c.course.parkId, () => []).add(c);
       }
-      if (mounted) setState(() => _coursesByPark = byPark);
+      if (!mounted) return;
+      setState(() {
+        _coursesByPark = byPark;
+        _points = parkPinPoints(_parks, byPark);
+      });
     } catch (e) {
       debugPrint('parks index: course read failed: $e');
     }
@@ -187,17 +224,7 @@ class _ParksScreenState extends State<ParksScreen> {
 
   List<ParkMapPin> _pins(List<ParkListing> shown) => [
         for (final listing in shown)
-          if (parkMarkerPoint(
-            (lat: listing.park.centroidLat, lng: listing.park.centroidLng),
-            [
-              for (final c in _coursesByPark[listing.park.id] ?? const [])
-                [
-                  for (final w in ApiClient.globalSegmentGeometry(c.segment))
-                    (lat: w.lat, lng: w.lng),
-                ],
-            ],
-          )
-              case final point?)
+          if (_points[listing.park.id] case final point?)
             ParkMapPin(
               id: listing.park.id,
               name: listing.park.name,
@@ -422,77 +449,67 @@ class _ParksListScreenState extends State<ParksListScreen> {
           courses: widget.coursesByPark[listing.park.id],
           onTap: () => _pushPark(context, widget.api, listing),
         );
+    // One row per region heading and per card (two cards a row when wide),
+    // built as they near the screen: every card carries a live tile map, and
+    // a column of every park mounted them all at once (decisions § 2699).
+    final rows = <Widget>[
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            title: l10n.parksTitle,
+            padding: const EdgeInsets.only(bottom: 8),
+          ),
+          AppSearchField(
+            key: const Key('parks-list-search'),
+            controller: widget.search,
+            hint: l10n.parksSearchPlaceholder,
+            clearTooltip: l10n.commonClearSearch,
+            onChanged: _onSearch,
+          ),
+          if (groups.isEmpty)
+            EmptyState(
+              key: const Key('parks-no-match'),
+              icon: Icons.search_off,
+              title: l10n.parksNoMatch(_query.trim()),
+              ctaLabel: l10n.commonClearSearch,
+              ctaIcon: Icons.close,
+              onCta: _clearSearch,
+            ),
+        ],
+      ),
+      for (final group in groups) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 20, bottom: 8),
+          child: SectionHeader.title(label: regionName(group.regionCode)),
+        ),
+        if (wide)
+          for (var i = 0; i < group.parks.length; i += 2)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: card(group.parks[i])),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: i + 1 < group.parks.length
+                      ? card(group.parks[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            )
+        else
+          for (final l in group.parks) card(l),
+      ],
+    ];
     return PushedPage(
       title: l10n.parksTitle,
-      body: ListView(
+      body: ListView.builder(
         key: const Key('parks-list'),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          contentColumn(
-            context,
-            maxWidth: 1080,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PageHeader(
-                  title: l10n.parksTitle,
-                  padding: const EdgeInsets.only(bottom: 8),
-                ),
-                AppSearchField(
-                  key: const Key('parks-list-search'),
-                  controller: widget.search,
-                  hint: l10n.parksSearchPlaceholder,
-                  clearTooltip: l10n.commonClearSearch,
-                  onChanged: _onSearch,
-                ),
-                if (groups.isEmpty)
-                  EmptyState(
-                    key: const Key('parks-no-match'),
-                    icon: Icons.search_off,
-                    title: l10n.parksNoMatch(_query.trim()),
-                    ctaLabel: l10n.commonClearSearch,
-                    ctaIcon: Icons.close,
-                    onCta: _clearSearch,
-                  ),
-                for (final group in groups) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20, bottom: 8),
-                    child: SectionHeader.title(
-                      label: regionName(group.regionCode),
-                    ),
-                  ),
-                  if (wide)
-                    _TwoColumns(
-                      children: [for (final l in group.parks) card(l)],
-                    )
-                  else
-                    for (final l in group.parks) card(l),
-                ],
-              ],
-            ),
-          ),
-        ],
+        itemCount: rows.length,
+        itemBuilder: (context, i) =>
+            contentColumn(context, maxWidth: 1080, rows[i]),
       ),
     );
   }
-}
-
-/// Lays [children] out two to a row, each half the width.
-class _TwoColumns extends StatelessWidget {
-  final List<Widget> children;
-  const _TwoColumns({required this.children});
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          const gap = 12.0;
-          final w = (constraints.maxWidth - gap) / 2;
-          return Wrap(
-            spacing: gap,
-            children: [
-              for (final c in children) SizedBox(width: w, child: c),
-            ],
-          );
-        },
-      );
 }
