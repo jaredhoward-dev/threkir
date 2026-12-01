@@ -630,7 +630,7 @@ The group error sentences (issue #1365 slice 3, decisions § 2468): each `GroupR
 
 "Flag this time" on a park course board entry (issue #1455, decisions § 2634): `canFlagEntry` offers the action to a signed-in runner on another runner's time only; `trimFlagNote` / `flagNoteValid` hold the server's 1-500 character rule after trimming, counted in code points; the dialog keeps Flag time disabled until a note is written, sends it trimmed and closes reporting a send; Cancel sends nothing; one looped declaration runs each refusal (23505 already flagged, P0002 no longer on the board, anything else) and requires its own sentence with the dialog still up. Nine declarations, 11 cases at run time.
 
-### `apps/mobile_android/test/run_park_course_attempts_test.dart` — 27 tests
+### `apps/mobile_android/test/run_park_course_attempts_test.dart` — 33 tests
 
 Run detail's park course section over an in-file fake `ApiClient`: the "why no time" attempt cards (stopped short, missed checkpoint, off course, wrong way, GPS gap, mocked location) in the runner's unit, opening the course, and silent while loading, signed out or on a failed read; the off-board notes (issue #1455, decisions § 2629) for an excluded or under-review time and for an `ok` time the server says does not count, worded from the provenance or the activity type. The self-fixes (decisions § 2635): an excluded time's "Ask for a review" keeps Send disabled until a note is written, sends it trimmed through `appealSegmentEffort` and then reads "Review requested"; a ride offers "Change activity type" only with an edit path, offering the on-foot types only and handing back the chosen one; a run already on foot says its times are being checked again and offers nothing; a manual import offers neither; `kOnFootActivityTypes` / `isOnFootActivity` match the boards.
 
@@ -1171,7 +1171,7 @@ Who listed a race and where its course came from. `race_source.ts` takes the cat
 
 The signed-in runner's `show_mascot` outside the settings page. The reading rules live in the rune-free `mascot_pref_read.ts` with the user id and the settings cache passed in; `mascot_pref.ts` wires `auth.user?.id`, `peekCachedSettings` and `loadSettings` (pinned by a source-read case). Covers signed out and a cold cache as unknown, a stored true / false and the device override, the server answer winning, a failed read falling back to the cache, peek and load agreeing on one stored value, and storage that throws (a private window) reading as unknown rather than crashing the empty state or rejecting the load.
 
-### `apps/web/src/lib/parks/park_course_standing.test.ts` — 14 tests
+### `apps/web/src/lib/parks/park_course_standing.test.ts` — 17 tests
 
 Run detail's off-board notes (issue #1455, decisions § 2629 + § 2635): the provenance-or-activity block, the excluded and under-review sentences with and without a reason, an unknown state left out, the run note after the per-time notes; each excluded or under-review note offers an appeal naming the course and time, the activity note offers the activity change and a provenance note nothing, a run already on foot reads "being checked again" with no action, `ON_FOOT_ACTIVITY_TYPES` / `isOnFootActivity`, and `parkCourseTimesFor` never explains run B with run A's read.
 
@@ -1597,7 +1597,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,722 declared tests across 706 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,724 declared tests across 707 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 

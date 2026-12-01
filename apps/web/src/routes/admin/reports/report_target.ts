@@ -50,3 +50,13 @@ export function reportTargetHref(kind: ReportTargetKind, pageId: string | null):
 	if (!path || !pageId) return null;
 	return path(pageId);
 }
+
+/**
+ * Whether the queue's generic "Dismiss" / "Mark reviewed" closes a report of
+ * this reason. An organiser dispute has its own actions, and a runner's
+ * appeal is answered on the time's panel, which decides the time and tells
+ * the runner (`resolve_target_reports` skips both, decisions § 2669).
+ */
+export function resolvableByQueue(reason: string): boolean {
+	return reason !== 'organiser_dispute' && reason !== 'appeal';
+}

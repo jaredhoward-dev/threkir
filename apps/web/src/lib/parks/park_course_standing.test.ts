@@ -6,6 +6,8 @@ import type { MessageKey } from '../i18n/messages.ts';
 import type { RunParkCourseTime } from './park_courses.ts';
 import {
 	ON_FOOT_ACTIVITY_TYPES,
+	appealNoteValid,
+	appealView,
 	isOnFootActivity,
 	parkCourseStandingNotes,
 	parkCourseTimesFor,
@@ -31,6 +33,7 @@ function time(over: Partial<RunParkCourseTime> = {}): RunParkCourseTime {
 		state: 'ok',
 		state_reason: null,
 		counts_on_boards: true,
+		appeal_status: null,
 		...over,
 	};
 }
@@ -62,6 +65,7 @@ test('an excluded time names the course, the time and the reason the decider wro
 			id: 'e1',
 			text: "Lake Loop: your 21:42 isn't on the board. The pace on this stretch is faster than a person can run.",
 			action: { kind: 'appeal', effortId: 'e1', label: 'Lake Loop · 21:42' },
+			appealStatus: null,
 		},
 	]);
 });
@@ -170,4 +174,39 @@ test("parkCourseTimesFor: run A's read never explains run B", () => {
 	assert.deepEqual(parkCourseTimesFor(read, 'run-b'), []);
 	assert.deepEqual(parkCourseTimesFor(read, null), []);
 	assert.deepEqual(parkCourseTimesFor(null, 'run-a'), []);
+});
+
+test('the appeal note carries the server\'s appeal state (decisions § 2669)', () => {
+	const [pending, reviewed, none] = parkCourseStandingNotes(
+		[
+			time({ effort_id: 'p', state: 'excluded', appeal_status: 'pending' }),
+			time({ effort_id: 'r', state: 'excluded', state_reason: 'Faster than the course allows.', appeal_status: 'reviewed' }),
+			time({ effort_id: 'n', state: 'under_review' }),
+		],
+		{},
+		opts,
+		t,
+	);
+	assert.equal(pending.appealStatus, 'pending');
+	assert.equal(reviewed.appealStatus, 'reviewed');
+	assert.match(reviewed.text, /Faster than the course allows\.$/);
+	assert.equal(none.appealStatus, null);
+});
+
+test('appealView: reviewed outranks requested; a request sent on this page reads as requested', () => {
+	const note = (appealStatus: 'pending' | 'reviewed' | null) => ({ id: 'e1', text: '', appealStatus });
+	assert.equal(appealView(note(null), new Set()), 'ask');
+	assert.equal(appealView(note(null), new Set(['e1'])), 'requested');
+	assert.equal(appealView(note(null), new Set(['e2'])), 'ask');
+	assert.equal(appealView(note('pending'), new Set()), 'requested');
+	assert.equal(appealView(note('reviewed'), new Set(['e1'])), 'reviewed');
+});
+
+test('appealNoteValid: the note is optional and at most 500 code points after trimming', () => {
+	assert.equal(appealNoteValid(''), true);
+	assert.equal(appealNoteValid('   '), true);
+	assert.equal(appealNoteValid('x'.repeat(500)), true);
+	assert.equal(appealNoteValid(` ${'x'.repeat(500)} `), true);
+	assert.equal(appealNoteValid('x'.repeat(501)), false);
+	assert.equal(appealNoteValid('🏃'.repeat(500)), true);
 });

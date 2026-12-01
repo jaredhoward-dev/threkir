@@ -438,6 +438,15 @@ export interface RunParkCourseTime {
 	state_reason: string | null;
 	/** Whether the boards count it (`private.effort_counts_on_boards`, decisions § 2629). */
 	counts_on_boards: boolean;
+	/** The runner's appeal on a non-ok time (decisions § 2669): waiting, decided with no decision since, or none. */
+	appeal_status: ParkCourseAppealStatus | null;
+}
+
+export type ParkCourseAppealStatus = 'pending' | 'reviewed';
+
+/** The server's `appeal_status`; a value this build does not know reads as none. */
+export function parseParkCourseAppealStatus(raw: unknown): ParkCourseAppealStatus | null {
+	return raw === 'pending' || raw === 'reviewed' ? raw : null;
 }
 
 /** The sticker adds the year's place only when it is this high (issue #1343). */

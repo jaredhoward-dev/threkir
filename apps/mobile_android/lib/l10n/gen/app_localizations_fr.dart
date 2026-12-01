@@ -24709,6 +24709,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'envoyer la demande. Réessayez.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Examiné : une personne a vérifié ce temps et l\'a laissé hors du classement.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Facultatif';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Une personne a déjà examiné ce temps. Vous pourrez redemander si quelque chose change.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Changer le type d\'activité';
 
   @override

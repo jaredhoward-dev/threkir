@@ -227,6 +227,7 @@ import {
 	courseAttribution,
 	parkCourseAttemptFromRow,
 	parseCourseCheckpoints,
+	parseParkCourseAppealStatus,
 	regionSlug,
 	type CourseCheckpoint,
 	type RecapParkRow,
@@ -848,6 +849,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 		state: r.state ?? 'ok',
 		state_reason: r.state_reason ?? null,
 		counts_on_boards: r.counts_on_boards ?? true,
+		appeal_status: parseParkCourseAppealStatus(r.appeal_status),
 	}));
 }
 
@@ -12605,7 +12607,8 @@ export async function flagSegmentEffort(effortId: string, notes: string): Promis
 //
 // appeal_segment_effort files an appeal report on the caller's own excluded or
 // under-review park course time. It changes nothing by itself: an admin
-// decides in /admin/reports.
+// decides in /admin/reports. The note is optional, and a second call while one
+// waits returns that appeal (decisions § 2669).
 
 export async function appealSegmentEffort(effortId: string, notes: string): Promise<string> {
 	const { data, error } = await supabase.rpc('appeal_segment_effort', {
@@ -12615,6 +12618,9 @@ export async function appealSegmentEffort(effortId: string, notes: string): Prom
 	if (error) {
 		if (isDuplicateKeyError(error)) {
 			throw new AppError('runDetail.parkCourseAppealErrorAlready');
+		}
+		if (error.code === '22023' && error.hint === 'appeal_reviewed') {
+			throw new AppError('runDetail.parkCourseAppealErrorReviewed');
 		}
 		if (error.code === 'P0002' || error.code === '22023') {
 			throw new AppError('runDetail.parkCourseAppealErrorGone');
@@ -16774,6 +16780,39 @@ export async function adminSetSegmentEffortState(
 	});
 	if (error) throw dbError(error);
 	return data === 'unchanged' ? 'unchanged' : parseSegmentEffortState(data);
+}
+
+/** The runner's pending appeal on an effort (decisions § 2669), or null. */
+export interface AdminSegmentEffortAppeal {
+	report_id: string;
+	notes: string | null;
+	created_at: string;
+}
+
+export async function fetchAdminSegmentEffortAppeal(effortId: string): Promise<AdminSegmentEffortAppeal | null> {
+	const { data, error } = await supabase.rpc('admin_segment_effort_appeal', { p_effort_id: effortId });
+	if (error) throw dbError(error);
+	const row = (data ?? [])[0];
+	return row ? { report_id: row.report_id, notes: row.notes ?? null, created_at: row.created_at } : null;
+}
+
+/**
+ * The admin's answer to a runner's appeal: restore the time, or keep it off
+ * the board with the reason the runner reads. Closes the appeal and tells the
+ * runner (`admin_decide_segment_effort_appeal`, decisions § 2669).
+ */
+export async function adminDecideSegmentEffortAppeal(
+	effortId: string,
+	restore: boolean,
+	reason: string,
+): Promise<SegmentEffortState> {
+	const { data, error } = await supabase.rpc('admin_decide_segment_effort_appeal', {
+		p_effort_id: effortId,
+		p_restore: restore,
+		p_reason: reason.trim(),
+	});
+	if (error) throw dbError(error);
+	return parseSegmentEffortState(data);
 }
 
 /** `park_course_nps_alerts.match`, a rail in check_constraint_unions.mjs. */

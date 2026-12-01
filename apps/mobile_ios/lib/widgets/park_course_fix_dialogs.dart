@@ -4,12 +4,18 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
-import 'board_flag_dialog.dart' show flagNoteValid, kFlagNoteMax, trimFlagNote;
+import 'board_flag_dialog.dart' show kFlagNoteMax, trimFlagNote;
 import 'run_park_course_attempts.dart' show kOnFootActivityTypes;
 
 /// The two self-fixes run detail offers for a park course time that is off
 /// the board (issue #1455, decisions § 2635). Mirrors web
 /// `ParkCourseAppealDialog.svelte` and `ParkCourseActivityDialog.svelte`.
+
+/// The appeal note is optional (decisions § 2669), at most [kFlagNoteMax]
+/// characters after trimming, counted in code points as
+/// `appeal_segment_effort` counts them. Mirrors `appealNoteValid` on web.
+bool appealNoteValid(String note) =>
+    trimFlagNote(note).runes.length <= kFlagNoteMax;
 
 /// "Ask for a review" of the runner's own excluded or under-review time.
 /// [submit] files it (`api.appealSegmentEffort`); returns true when sent.
@@ -72,6 +78,8 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
       if (!mounted) return;
       setState(
         () => _error = switch (e.code) {
+          '22023' when e.hint == 'appeal_reviewed' =>
+            l10n.runDetailParkCourseAppealErrorReviewed,
           '23505' => l10n.runDetailParkCourseAppealErrorAlready,
           'P0002' || '22023' => l10n.runDetailParkCourseAppealErrorGone,
           _ => l10n.runDetailParkCourseAppealErrorFailed,
@@ -113,6 +121,7 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
               maxLines: 4,
               decoration: InputDecoration(
                 labelText: l10n.runDetailParkCourseAppealNoteLabel,
+                helperText: l10n.runDetailParkCourseAppealNoteOptional,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -134,7 +143,7 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
         ),
         FilledButton(
           key: const Key('park-course-appeal-submit'),
-          onPressed: !_busy && flagNoteValid(_noteCtl.text) ? _send : null,
+          onPressed: !_busy && appealNoteValid(_noteCtl.text) ? _send : null,
           child: Text(l10n.runDetailParkCourseAppealSubmit),
         ),
       ],
