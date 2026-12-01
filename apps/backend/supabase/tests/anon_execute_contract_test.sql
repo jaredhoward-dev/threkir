@@ -229,6 +229,7 @@ insert into server_only (fn, keeps_service_role) values
   ('refresh_gym_workout_totals', false),
   ('refresh_route_run_count', false),
   ('register_app_attest_key', true),
+  ('review_run_signal_quality', true),
   ('revoke_unmet_distance_achievements', false),
   ('route_photo_orphan_paths', true),
   ('run_attestation_source', true),
