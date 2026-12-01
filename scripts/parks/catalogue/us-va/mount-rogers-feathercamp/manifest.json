@@ -1,0 +1,309 @@
+{
+  "park": {
+    "slug": "mount-rogers-feathercamp",
+    "name": "Mount Rogers NRA: Iron Mountain and Feathercamp",
+    "kind": "park",
+    "agency": "usfs",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.fs.usda.gov/r08/gwj"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-01",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "mount-rogers-feathercamp-half",
+      "name": "Mount Rogers NRA: Iron Mountain and Feathercamp, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 15837.4,
+      "lead_in_m": 2630.2,
+      "start_line_from_lead_in_start_m": 0.2,
+      "start_finish": {
+        "lat": 36.66428,
+        "lng": -81.691139
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/15482303,way/15486136,way/15492512,way/15494396,way/330941430,way/424181206,way/424181235,way/424181237,way/424185778,way/424185779,way/808088633,way/808088634,way/808088642,way/1038392001,way/1038392002,way/1038392003,way/1038392005,way/1038392006",
+      "source_checked_at": "2026-12-01",
+      "geojson": "mount-rogers-feathercamp-half.geojson",
+      "elevation_m": 826,
+      "checkpoints": [
+        {
+          "lat": 36.676533,
+          "lng": -81.6843
+        },
+        {
+          "lat": 36.687618,
+          "lng": -81.691551
+        },
+        {
+          "lat": 36.685259,
+          "lng": -81.702677
+        },
+        {
+          "lat": 36.671099,
+          "lng": -81.704223
+        },
+        {
+          "lat": 36.669465,
+          "lng": -81.711171
+        },
+        {
+          "lat": 36.662781,
+          "lng": -81.717593
+        },
+        {
+          "lat": 36.666797,
+          "lng": -81.699604
+        },
+        {
+          "lat": 36.676533,
+          "lng": -81.6843
+        }
+      ],
+      "waypoint_count": 841,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Beartree Recreation Area day-use lots off Beartree Gap Road (FS 837), north of US 58 east of Damascus. Walk about 200 m north up Beartree Gap Road to the Yancy Trail and follow it about 400 m west to the Beartree Gap Trail; the start line is at that junction. The beach and picnic area were listed closed while Beartree Lake is drained: check with the Mount Rogers NRA office before you go.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Beartree Gap Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 125,
+            "length_m": 1730,
+            "at_m": 441
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2344,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Chestnut Ridge Trail",
+            "at_m": 2630
+          },
+          {
+            "kind": "climb",
+            "gain_m": 37,
+            "length_m": 400,
+            "at_m": 3338
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sturgill Road",
+            "at_m": 5397
+          },
+          {
+            "kind": "climb",
+            "gain_m": 96,
+            "length_m": 1240,
+            "at_m": 5643
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 5643
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7032,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 410,
+            "at_m": 7708
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 480,
+            "at_m": 8198
+          },
+          {
+            "kind": "climb",
+            "gain_m": 116,
+            "length_m": 1530,
+            "at_m": 8983
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 86,
+            "length_m": 1230,
+            "at_m": 10643
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Feather Camp Road",
+            "at_m": 10849
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 10849
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sawmill Trail",
+            "at_m": 11128
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11721,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Iron Mountain Trail",
+            "at_m": 12529
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 390,
+            "at_m": 12591
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Feather Camp Ridge Trail",
+            "at_m": 12997
+          },
+          {
+            "kind": "climb",
+            "gain_m": 51,
+            "length_m": 700,
+            "at_m": 13144
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Iron Mountain Trail",
+            "at_m": 13414
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 13414
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 79,
+            "length_m": 650,
+            "at_m": 15121
+          },
+          {
+            "kind": "climb",
+            "gain_m": 71,
+            "length_m": 520,
+            "at_m": 16027
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16409,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 420,
+            "at_m": 16751
+          },
+          {
+            "kind": "climb",
+            "gain_m": 33,
+            "length_m": 370,
+            "at_m": 17400
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Beartree Gap Trail",
+            "at_m": 18467
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 460,
+            "at_m": 18467
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
