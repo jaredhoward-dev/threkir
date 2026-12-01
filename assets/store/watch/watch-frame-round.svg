@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The generic round watch the store panels put a Wear OS screen in
+  (render_panels.py, panel kind "watch"). Edit it in Inkscape, then run
+  gen-watch-frames.sh to refresh watch-frame-round.png beside it.
+
+  render_panels.py reads the <circle id="screen"> for where the capture goes
+  and the <circle id="case"> for the body that casts the lift shadow, so keep
+  both ids and keep them plain circles. The screen's 454 px diameter is the
+  Wear renders' 454x454 (assets/store/wear/). Colours are the app's own
+  (packages/ui_kit app_theme.dart), as in device-frame.svg.
+-->
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     width="600" height="760" viewBox="0 0 600 760">
+  <sodipodi:namedview id="namedview" pagecolor="#ffffff" inkscape:document-units="px"/>
+  <g id="layer-strap" inkscape:groupmode="layer" inkscape:label="strap">
+    <rect id="strap-top" x="175" y="0" width="250" height="150" rx="36" fill="#2A2533"
+          stroke="#736D85" stroke-opacity="0.45" stroke-width="3"/>
+    <rect id="strap-bottom" x="175" y="610" width="250" height="150" rx="36" fill="#2A2533"
+          stroke="#736D85" stroke-opacity="0.45" stroke-width="3"/>
+  </g>
+  <g id="layer-body" inkscape:groupmode="layer" inkscape:label="body">
+    <rect id="crown" x="548" y="338" width="40" height="84" rx="12" fill="#1A1722"
+          stroke="#736D85" stroke-opacity="0.6" stroke-width="3"/>
+    <path id="frame" fill="#1A1722" fill-rule="evenodd"
+          d="M 300,118 A 262,262 0 1 1 300,642 A 262,262 0 1 1 300,118 Z
+             M 300,153 A 227,227 0 1 0 300,607 A 227,227 0 1 0 300,153 Z"/>
+  </g>
+  <g id="layer-edges" inkscape:groupmode="layer" inkscape:label="edges">
+    <circle id="edge" cx="300" cy="380" r="260" fill="none" stroke="#736D85" stroke-opacity="0.6" stroke-width="4"/>
+    <circle id="bezel" cx="300" cy="380" r="230" fill="none" stroke="#0B0A0E" stroke-width="6"/>
+  </g>
+  <g id="layer-guides" inkscape:groupmode="layer" inkscape:label="case and screen (guides)">
+    <circle id="case" cx="300" cy="380" r="262" fill="none" stroke="none"/>
+    <circle id="screen" cx="300" cy="380" r="227" fill="none" stroke="none"/>
+  </g>
+</svg>

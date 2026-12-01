@@ -13,7 +13,10 @@ and locale, renders it with Inkscape, and writes
 
 A panel's kind is "cards" (the default: a rounded card of cropped screen
 sections), "device" (one capture, whole-width, in the phone frame drawn in
-device-frame.svg and exported by gen-device-frame.sh) or "opener" (the brand
+device-frame.svg and exported by gen-device-frame.sh), "watch" (a framed
+phone capture with a watch screen beside it: Play's from the committed Wear
+OS renders in a round frame, the App Store's from the watchOS simulator
+capture in a rectangular one; frames under watch/) or "opener" (the brand
 ground, the app icon's mark and the wordmark, and the headline; no capture).
 
 It fails, writing nothing for that locale, when a caption types a number,
@@ -93,6 +96,15 @@ THEMES = {
 FRAME_SVG = HERE / "device-frame.svg"
 FRAME_PNG = HERE / "device-frame.png"
 DEVICE_MAX_W = 0.82
+
+# The watch panel: the phone (as the device panel draws it) on the left, and
+# a watch beside it overlapping its lower right, in one of the frames under
+# watch/ (drawn in watch-frame-<shape>.svg, exported by gen-watch-frames.sh).
+WATCH_DIR = HERE / "watch"
+WATCH_SHAPES = ("round", "rect")
+WATCH_PHONE_MAX_W = 0.62  # the phone's width cap, share of W
+WATCH_W = 0.46            # the watch frame's width, share of W
+WATCH_DROP = 0.06         # watch bottom above the phone's, share of phone height
 
 # The opener: the app icon's mark (assets/icon.svg) and the wordmark beside
 # it, as the feature graphic sets them, above the headline.
@@ -272,8 +284,20 @@ def load_capture_dir(directory: Path) -> tuple[dict[str, Capture], Numbers]:
     bounds = json.loads(bounds_path.read_text())
     if bounds.get("schema") != 1:
         raise RenderError(f"{bounds_path}: schema should be 1")
+    entries = dict(bounds.get("captures", {}))
+    # The watchOS capture (watch/capture-watchos.sh) runs in its own job and
+    # writes its own index, which lands in the same directory.
+    watch_path = directory / "watch.json"
+    if watch_path.is_file():
+        watch = json.loads(watch_path.read_text())
+        if watch.get("schema") != 1:
+            raise RenderError(f"{watch_path}: schema should be 1")
+        clash = set(watch.get("captures", {})) & set(entries)
+        if clash:
+            raise RenderError(f"{watch_path} and {bounds_path} both name {sorted(clash)}")
+        entries.update(watch.get("captures", {}))
     captures = {}
-    for name, entry in bounds.get("captures", {}).items():
+    for name, entry in entries.items():
         path = directory / entry.get("file", f"{name}.png")
         if not path.is_file():
             raise RenderError(f"{bounds_path} names {path.name}, which is not in {directory}")
@@ -640,8 +664,10 @@ def compose(panel: dict, target: str, size: dict, caption: dict, captures: dict[
         return compose_opener(panel, target, size, caption)
     if kind == "device":
         return compose_device(panel, target, size, caption, captures)
+    if kind == "watch":
+        return compose_watch(panel, target, size, caption, captures)
     if kind != "cards":
-        raise RenderError(f"{panel['id']}: unknown panel kind {kind!r} (cards, device or opener)")
+        raise RenderError(f"{panel['id']}: unknown panel kind {kind!r} (cards, device, watch or opener)")
     W, H = size["width"], size["height"]
     k = W / 1080
     ground, T = panel["ground"], THEMES[panel["theme"]]
@@ -751,15 +777,11 @@ def load_frame() -> dict:
     return {"width": fw, "height": fh, "screen": (sx, sy, sw, sh), "screen_rx": rx, "body_rx": rx + sx}
 
 
-def compose_device(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
-    """The headline over one capture shown whole-width in the phone frame,
-    scrolled to `from` when given, the frame as tall as the room under the
-    headline allows and no wider than DEVICE_MAX_W."""
-    W, H = size["width"], size["height"]
-    k = W / 1080
-    ground, T = panel["ground"], THEMES[panel["theme"]]
-    report = {"id": panel["id"], "target": target}
-    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+def _phone(panel: dict, target: str, captures: dict[str, Capture], top: float, room: float,
+           max_w: float, x: float | None, W: int, T: dict, report: dict):
+    """The phone frame with one capture whole-width in its screen, scrolled
+    to `from` when given, as tall as `room` allows and no wider than `max_w`,
+    centred unless `x` is given. Returns (defs, body, (x, top, w, h))."""
     screen_cfg = panel["screen"]
     if "capture" not in screen_cfg:
         screen_cfg = screen_cfg.get(target, screen_cfg.get("default"))
@@ -769,13 +791,9 @@ def compose_device(panel: dict, target: str, size: dict, caption: dict, captures
     if cap.theme != panel["theme"]:
         raise RenderError(f"{panel['id']}: capture {cap.name!r} is {cap.theme}, the panel needs {panel['theme']}")
     frame = load_frame()
-    top = CARD_Y * k + max(0.0, extra_lines)
-    if caption.get("subline"):
-        top = max(top, text_bottom + 40 * k)
-    room = H - top - CARD_BOTTOM * k
-    f = min(room / frame["height"], DEVICE_MAX_W * W / frame["width"])
+    f = min(room / frame["height"], max_w / frame["width"])
     dw, dh = frame["width"] * f, frame["height"] * f
-    dx = (W - dw) / 2
+    dx = (W - dw) / 2 if x is None else x
     sx, sy, sw, sh = (v * f for v in frame["screen"])
     sx, sy = dx + sx, top + sy
     scale = sw / cap.width
@@ -791,7 +809,6 @@ def compose_device(panel: dict, target: str, size: dict, caption: dict, captures
         if box[1] < y0 + window - 0.5 and box[1] + box[3] > y0 + 0.5:
             raise RenderError(f"{panel['id']}: the screen of {cap.name!r} shows {fname}; scroll past it "
                               f"(`from`), never hide it in the app (spec, demo data item 2)")
-    report["device"] = [round(dx), round(top), round(dw), round(dh)]
     report["screen_from_px"] = round(y0)
     href = escape(cap.path.as_uri(), {'"': "&quot;"})
     frame_href = escape(FRAME_PNG.as_uri(), {'"': "&quot;"})
@@ -803,9 +820,138 @@ def compose_device(panel: dict, target: str, size: dict, caption: dict, captures
         f'<g clip-path="url(#screen)"><image x="{f1(sx)}" y="{f1(sy - y0 * scale)}" '
         f'width="{f1(sw)}" height="{f1(cap.height * scale)}" preserveAspectRatio="none" xlink:href="{href}"/></g>',
         f'<image x="{f1(dx)}" y="{f1(top)}" width="{f1(dw)}" height="{f1(dh)}" preserveAspectRatio="none" '
-        f'xlink:href="{frame_href}"/>',
-        head])
-    return _svg_doc(W, H, ground, defs, body), report
+        f'xlink:href="{frame_href}"/>'])
+    return defs, body, (dx, top, dw, dh)
+
+
+def _frame_top(caption: dict, text_bottom: float, extra_lines: float, k: float) -> float:
+    top = CARD_Y * k + max(0.0, extra_lines)
+    if caption.get("subline"):
+        top = max(top, text_bottom + 40 * k)
+    return top
+
+
+def compose_device(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
+    """The headline over one capture shown whole-width in the phone frame,
+    scrolled to `from` when given, the frame as tall as the room under the
+    headline allows and no wider than DEVICE_MAX_W."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground, T = panel["ground"], THEMES[panel["theme"]]
+    report = {"id": panel["id"], "target": target}
+    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+    top = _frame_top(caption, text_bottom, extra_lines, k)
+    room = H - top - CARD_BOTTOM * k
+    defs, phone, box = _phone(panel, target, captures, top, room, DEVICE_MAX_W * W, None, W, T, report)
+    report["device"] = [round(v) for v in box]
+    return _svg_doc(W, H, ground, defs, phone + "\n" + head), report
+
+
+def load_watch_frame(shape: str) -> dict:
+    """A watch frame's size, its screen and its case (circle or rect), read
+    from watch/watch-frame-<shape>.svg, with the PNG export checked against it."""
+    if shape not in WATCH_SHAPES:
+        raise RenderError(f"unknown watch frame {shape!r} ({', '.join(WATCH_SHAPES)})")
+    svg, png = WATCH_DIR / f"watch-frame-{shape}.svg", WATCH_DIR / f"watch-frame-{shape}.png"
+    if not png.is_file():
+        raise RenderError(f"{png.name} is missing; run watch/gen-watch-frames.sh")
+    root = ET.parse(svg).getroot()
+    fw, fh = float(root.get("width")), float(root.get("height"))
+    out = {"width": fw, "height": fh, "shape": shape, "png": png}
+    for key in ("screen", "case"):
+        el = next((e for e in root.iter() if e.get("id") == key), None)
+        if el is None:
+            raise RenderError(f"{svg.name} has no element with id=\"{key}\"")
+        if shape == "round":
+            if not el.tag.endswith("circle"):
+                raise RenderError(f"{svg.name}: #{key} should be a <circle>")
+            cx, cy, r = (float(el.get(a)) for a in ("cx", "cy", "r"))
+            out[key], out[f"{key}_rx"] = (cx - r, cy - r, 2 * r, 2 * r), r
+        else:
+            if not el.tag.endswith("rect"):
+                raise RenderError(f"{svg.name}: #{key} should be a <rect>")
+            out[key] = tuple(float(el.get(a)) for a in ("x", "y", "width", "height"))
+            out[f"{key}_rx"] = float(el.get("rx", 0))
+    pw, ph, _, colour = png_header(png)
+    if colour != 6 or abs(pw / ph - fw / fh) > 0.001:
+        raise RenderError(f"{png.name} ({pw}x{ph}, colour type {colour}) does not match "
+                          f"{svg.name} ({fw:g}x{fh:g}, RGBA); run watch/gen-watch-frames.sh")
+    return out
+
+
+def watch_screen(panel: dict, target: str, captures: dict[str, Capture]) -> tuple[str, Path, int, int]:
+    """The watch frame shape and the screen image for a target: Play's a
+    committed Wear OS render (`file`, under assets/store), the App Store's
+    the watchOS simulator capture (`capture`, from the target's captures)."""
+    spec = panel.get("watch", {}).get(target)
+    if spec is None:
+        raise RenderError(f"{panel['id']}: no watch screen for {target} (panels.json `watch`)")
+    shape = spec.get("frame")
+    if "file" in spec:
+        path = (HERE / spec["file"]).resolve()
+        if not path.is_file():
+            raise RenderError(f"{panel['id']}: {spec['file']} is missing; run wear/gen-wear-screenshots.sh")
+        w, h, _, _ = png_header(path)
+    elif "capture" in spec:
+        cap = captures.get(spec["capture"])
+        if cap is None:
+            raise RenderError(f"{panel['id']}: no capture {spec['capture']!r} for {target}; the watchOS "
+                              f"capture (watch/capture-watchos.sh) writes it with watch.json")
+        path, w, h = cap.path, cap.width, cap.height
+    else:
+        raise RenderError(f"{panel['id']}: the {target} watch screen needs `file` or `capture`")
+    if shape == "round" and w != h:
+        raise RenderError(f"{panel['id']}: {path.name} is {w}x{h}; a round watch screen needs a square")
+    return shape, path, w, h
+
+
+def compose_watch(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
+    """The headline over the phone (left, on the headline margin, as the
+    device panel frames it) and a watch overlapping its lower right, the
+    watch's screen scaled to cover its frame's screen and centred."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground, T = panel["ground"], THEMES[panel["theme"]]
+    report = {"id": panel["id"], "target": target}
+    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+    top = _frame_top(caption, text_bottom, extra_lines, k)
+    room = H - top - CARD_BOTTOM * k
+    defs, phone, (px, py, pw, ph) = _phone(panel, target, captures, top, room, WATCH_PHONE_MAX_W * W,
+                                           MARGIN * k, W, T, report)
+    shape, image, iw, ih = watch_screen(panel, target, captures)
+    frame = load_watch_frame(shape)
+    f = WATCH_W * W / frame["width"]
+    ww, wh = frame["width"] * f, frame["height"] * f
+    wx = W - MARGIN * k - ww
+    wy = py + ph - WATCH_DROP * ph - wh
+    sx, sy, sw, sh = frame["screen"]
+    sx, sy, sw, sh = wx + sx * f, wy + sy * f, sw * f, sh * f
+    cx, cy, cw, ch = frame["case"]
+    cx, cy, cw, ch = wx + cx * f, wy + cy * f, cw * f, ch * f
+    scale = max(sw / iw, sh / ih)
+    ix, iy = sx + (sw - iw * scale) / 2, sy + (sh - ih * scale) / 2
+    if shape == "round":
+        body_shape = f'<circle cx="{f1(cx + cw / 2)}" cy="{f1(cy + ch / 2)}" r="{f1(cw / 2)}" fill="#1A1722"/>'
+        clip = f'<circle cx="{f1(sx + sw / 2)}" cy="{f1(sy + sh / 2)}" r="{f1(sw / 2)}"/>'
+    else:
+        body_shape = rect(cx, cy, cw, ch, "#1A1722", frame["case_rx"] * f)
+        clip = rect(sx, sy, sw, sh, "#000", frame["screen_rx"] * f)
+    if wx > px + pw or wy + wh < py:
+        raise RenderError(f"{panel['id']}: the watch does not overlap the phone at {target}")
+    report["device"] = [round(px), round(py), round(pw), round(ph)]
+    report["watch"] = [round(wx), round(wy), round(ww), round(wh)]
+    report["watch_frame"] = shape
+    href = escape(image.as_uri(), {'"': "&quot;"})
+    frame_href = escape(frame["png"].as_uri(), {'"': "&quot;"})
+    defs += f'<clipPath id="watch-screen">{clip}</clipPath>'
+    watch = "\n".join([
+        f'<g filter="url(#lift)">{body_shape}</g>',
+        f'<g clip-path="url(#watch-screen)">{rect(sx, sy, sw, sh, "#000000")}'
+        f'<image x="{f1(ix)}" y="{f1(iy)}" width="{f1(iw * scale)}" height="{f1(ih * scale)}" '
+        f'preserveAspectRatio="none" xlink:href="{href}"/></g>',
+        f'<image x="{f1(wx)}" y="{f1(wy)}" width="{f1(ww)}" height="{f1(wh)}" preserveAspectRatio="none" '
+        f'xlink:href="{frame_href}"/>'])
+    return _svg_doc(W, H, ground, defs, "\n".join([phone, watch, head])), report
 
 
 def mark_path() -> str:

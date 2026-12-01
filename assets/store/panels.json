@@ -129,9 +129,23 @@
       ],
       "callout": { "kind": "split", "section": "split-row-{slowest.km}", "scale": 2.5 },
       "dim": ["split-row-"]
+    },
+    {
+      "id": "watch",
+      "kind": "watch",
+      "ground": "dark",
+      "theme": "dark",
+      "numbers": [],
+      "screen": { "capture": "run-splits", "from": "splits-title" },
+      "watch": {
+        "play-phone": { "frame": "round", "file": "wear/en-US/02-running.png" },
+        "appstore-6.9": { "frame": "rect", "capture": "watch-running" },
+        "appstore-6.3": { "frame": "rect", "capture": "watch-running" }
+      }
     }
   ],
   "variants": [
-    { "name": "variant-b", "targets": ["play-phone"], "replace": { "slowest-km": "slowest-km-alt" } }
+    { "name": "variant-b", "targets": ["play-phone"], "replace": { "slowest-km": "slowest-km-alt" } },
+    { "name": "watch", "targets": ["play-phone", "appstore-6.9", "appstore-6.3"], "replace": { "splits-zones": "watch" } }
   ]
 }

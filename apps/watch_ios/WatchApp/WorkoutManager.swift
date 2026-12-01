@@ -1480,3 +1480,31 @@ struct PaceWindow {
         return seconds / gained * 1000
     }
 }
+
+#if DEBUG
+/// The store listing's watch capture (assets/store/watch/capture-watchos.sh):
+/// a debug build launched with `-store-demo-running` opens on the running
+/// screen with fixed demo values, so `simctl io screenshot` shows a run in
+/// progress without a workout session, a GPS fix or a HealthKit prompt.
+enum StoreDemo {
+    static let launchArgument = "-store-demo-running"
+
+    static var requested: Bool {
+        ProcessInfo.processInfo.arguments.contains(launchArgument)
+    }
+}
+
+extension WorkoutManager {
+    /// The demo run: 6.12 km in 30:38 at 5:00/km, heart rate 152. Set
+    /// directly, never through `start()`, so nothing is recorded or synced.
+    func seedStoreDemoRun() {
+        state = .recording
+        elapsedSeconds = 1_838
+        distanceMetres = 6_120
+        currentPace = 300
+        trackPointCount = 1_838
+        gpsBanner = .healthy
+        healthKit.currentBPM = 152
+    }
+}
+#endif

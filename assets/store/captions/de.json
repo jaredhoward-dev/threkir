@@ -27,6 +27,13 @@
       "Nichts gesperrt."
     ]
   },
+  "watch": {
+    "headline": [
+      "Am Handgelenk",
+      "aufzeichnen, am",
+      "Handy auswerten."
+    ]
+  },
   "plan": {
     "headline": [
       "{plan.weeks} Wochen zum",

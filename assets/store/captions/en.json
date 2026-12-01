@@ -13,6 +13,9 @@
   "splits-zones": {
     "headline": ["Splits and zones.", "Nothing locked."]
   },
+  "watch": {
+    "headline": ["Record on", "your wrist, read it", "on your phone."]
+  },
   "plan": {
     "headline": ["{plan.weeks} weeks to a", "{plan.goal_hm} half."],
     "accent": ["{plan.goal_hm}"]

@@ -28,6 +28,13 @@
       "Rien de verrouillé."
     ]
   },
+  "watch": {
+    "headline": [
+      "Enregistrez",
+      "au poignet, relisez",
+      "sur le téléphone."
+    ]
+  },
   "plan": {
     "headline": [
       "{plan.weeks} semaines",

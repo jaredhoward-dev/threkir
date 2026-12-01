@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The generic rectangular watch the store panels put a watchOS simulator
+  capture in (render_panels.py, panel kind "watch"). Edit it in Inkscape,
+  then run gen-watch-frames.sh to refresh watch-frame-rect.png beside it.
+
+  render_panels.py reads the <rect id="screen"> for where the capture goes
+  and the <rect id="case"> for the body that casts the lift shadow, so keep
+  both ids and keep them plain rects. The screen's 416:496 is the 46 mm
+  simulator's screenshot; another size is scaled to cover it and centred.
+  It is a generic watch, not a vendor's device art. Colours are the app's
+  own (packages/ui_kit app_theme.dart), as in device-frame.svg.
+-->
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     width="560" height="780" viewBox="0 0 560 780">
+  <sodipodi:namedview id="namedview" pagecolor="#ffffff" inkscape:document-units="px"/>
+  <g id="layer-strap" inkscape:groupmode="layer" inkscape:label="strap">
+    <rect id="strap-top" x="110" y="0" width="340" height="140" rx="40" fill="#2A2533"
+          stroke="#736D85" stroke-opacity="0.45" stroke-width="3"/>
+    <rect id="strap-bottom" x="110" y="640" width="340" height="140" rx="40" fill="#2A2533"
+          stroke="#736D85" stroke-opacity="0.45" stroke-width="3"/>
+  </g>
+  <g id="layer-body" inkscape:groupmode="layer" inkscape:label="body">
+    <rect id="crown" x="508" y="250" width="40" height="80" rx="12" fill="#1A1722"
+          stroke="#736D85" stroke-opacity="0.6" stroke-width="3"/>
+    <rect id="side-button" x="512" y="380" width="26" height="100" rx="10" fill="#1A1722"
+          stroke="#736D85" stroke-opacity="0.6" stroke-width="3"/>
+    <path id="frame" fill="#1A1722" fill-rule="evenodd"
+          d="M 156,110 H 404 A 116,116 0 0 1 520,226 V 554 A 116,116 0 0 1 404,670 H 156 A 116,116 0 0 1 40,554 V 226 A 116,116 0 0 1 156,110 Z
+             M 156,142 H 404 A 84,84 0 0 1 488,226 V 554 A 84,84 0 0 1 404,638 H 156 A 84,84 0 0 1 72,554 V 226 A 84,84 0 0 1 156,142 Z"/>
+  </g>
+  <g id="layer-edges" inkscape:groupmode="layer" inkscape:label="edges">
+    <rect id="edge" x="42" y="112" width="476" height="556" rx="114" fill="none"
+          stroke="#736D85" stroke-opacity="0.6" stroke-width="4"/>
+    <rect id="bezel" x="69" y="139" width="422" height="502" rx="87" fill="none"
+          stroke="#0B0A0E" stroke-width="6"/>
+  </g>
+  <g id="layer-guides" inkscape:groupmode="layer" inkscape:label="case and screen (guides)">
+    <rect id="case" x="40" y="110" width="480" height="560" rx="116" fill="none" stroke="none"/>
+    <rect id="screen" x="72" y="142" width="416" height="496" rx="84" fill="none" stroke="none"/>
+  </g>
+</svg>

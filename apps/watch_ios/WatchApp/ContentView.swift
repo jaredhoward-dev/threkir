@@ -1368,3 +1368,23 @@ extension WatchWorkoutView {
         return name
     }
 }
+
+#if DEBUG
+/// The running screen on `StoreDemo`'s seeded run, for the store capture.
+/// Skips `ContentView`'s `.task`, which would raise the HealthKit prompt.
+struct StoreDemoRunView: View {
+    @StateObject private var workoutManager = StoreDemoRunView.seeded()
+
+    private static func seeded() -> WorkoutManager {
+        let manager = WorkoutManager()
+        manager.seedStoreDemoRun()
+        return manager
+    }
+
+    var body: some View {
+        NavigationStack {
+            RunningView(workoutManager: workoutManager, healthKit: workoutManager.healthKit)
+        }
+    }
+}
+#endif
