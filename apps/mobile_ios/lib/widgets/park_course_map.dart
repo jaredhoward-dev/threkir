@@ -1266,8 +1266,9 @@ double parkChipStemInset(double chipHeight) =>
     chipHeight * kParkChipStemInset / _kParkChipHeight;
 
 /// How tall a marker chip is at [scaler]: the 48 dp floor, or its tallest
-/// content once the text outgrows it, a line of the 14 dp chip text (the
-/// name, or the count in the crowd's 32 dp disc) in [base]. The chips have
+/// content once the text outgrows it, a line of the chip text (the name, or
+/// the count in the crowd's 32 dp disc) in [base], `labelLarge`'s 14 dp step
+/// at w800 as the chips set it. The chips have
 /// no vertical padding, so this is the height they lay out at, the web's
 /// `markerBox` rule (decisions § 2663).
 @visibleForTesting
@@ -1275,8 +1276,8 @@ double parkChipHeight(TextStyle? base, TextScaler scaler) {
   final line = TextPainter(
     text: TextSpan(
       text: 'Hg',
-      style: base?.copyWith(fontSize: 14, fontWeight: FontWeight.w800) ??
-          const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+      style: base?.copyWith(fontWeight: FontWeight.w800) ??
+          const TextStyle(fontWeight: FontWeight.w800),
     ),
     textDirection: TextDirection.ltr,
     textScaler: scaler,
@@ -1715,7 +1716,6 @@ class _ParkGroupChip extends StatelessWidget {
                 '$count',
                 maxLines: 1,
                 style: base?.copyWith(
-                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: scheme.onPrimary,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -1730,7 +1730,6 @@ class _ParkGroupChip extends StatelessWidget {
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
                 style: base?.copyWith(
-                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.14,
                   color: scheme.onSurface,
@@ -1790,7 +1789,6 @@ class _ParkPinChip extends StatelessWidget {
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
                   style: base?.copyWith(
-                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.14,
                     color: scheme.onSurface,
@@ -1819,8 +1817,7 @@ class _ParkPinChip extends StatelessWidget {
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
-                  style: base?.copyWith(
-                    fontSize: 12,
+                  style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: semantic.success,
                     fontFeatures: const [FontFeature.tabularFigures()],

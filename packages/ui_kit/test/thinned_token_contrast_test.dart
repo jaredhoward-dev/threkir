@@ -215,6 +215,27 @@ void main() {
       });
     });
 
+    // The park map's chip markers sit on basemap tiles with an opaque
+    // `surface` fill and an `onSurface@0.10` hairline edge. The edge is too
+    // faint to be a boundary, so it must not be the thing that identifies the
+    // chip: the content on the opaque fill does, and that is what owes a floor.
+    group('$name the park map chip content', () {
+      test('the edge is a hairline, not the boundary', () {
+        expect(_contrast(_thin(s.onSurface, 0.10, s.surface), s.surface),
+            lessThan(_aaMark));
+      });
+      test('the name and the count clear AA on their opaque fills', () {
+        expect(_contrast(s.onSurface, s.surface), greaterThanOrEqualTo(_aaText),
+            reason: 'the park name and "parks" on the chip');
+        expect(_contrast(s.onPrimary, s.primary), greaterThanOrEqualTo(_aaText),
+            reason: 'the crowd count in its primary disc');
+      });
+      test('the zoom-in glyph clears the non-text floor', () {
+        expect(_contrast(s.onSurfaceVariant, s.surface),
+            greaterThanOrEqualTo(_aaMark));
+      });
+    });
+
     // The nine translucent panels over the live map have no deterministic
     // background at all, so the floor is checked against the extremes a tile
     // can be. Passing at both bounds passes for every tile between them.

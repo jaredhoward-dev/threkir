@@ -99,6 +99,16 @@ const _register = <String, int>{
   'lib/widgets/gym_execution_band.dart': 1,
   // Map overlay pill; its `success` label reads 4.839/6.397 at the worst tile.
   'lib/widgets/live_share_indicator.dart': 1,
+  // The park map's chip markers, drawn on basemap TILES. Six, none carrying
+  // meaning on its own. Four are `shadow` lifts (0.3 under the pin dot, 0.06
+  // and 0.10 under each chip): washes. Two are the chips' `onSurface@0.10`
+  // hairline edge (under 3:1 on the opaque `surface` fill, pinned, so not
+  // the boundary): the chip is identified by its own content, measured in
+  // thinned_token_contrast_test.dart ("the park map chip content"), and the
+  // fill is full `surface`. The stem `onSurface@0.28` joins chip to dot over
+  // tiles, so no ratio is computable (the privacy-zone disc's case); the dot,
+  // ringed in full `surface` at 2 px, is the mark that carries the place.
+  'lib/widgets/park_course_map.dart': 6,
   // The dev-only hint's fill (1.064/1.179). A wash now that its border is full
   // `error` at 3.271/4.179 and carries the boundary.
   'lib/widgets/missing_map_tiles_hint.dart': 1,
