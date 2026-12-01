@@ -150,6 +150,81 @@ test.describe('admin effort decisions', () => {
 	});
 });
 
+test.describe('admin effort panel — opening another time', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	async function segmentName(segmentId: string): Promise<string> {
+		const { data, error } = await getAdminClient().from('global_segments').select('name').eq('id', segmentId).single();
+		if (error) throw error;
+		return data.name;
+	}
+
+	async function openByLookup(page: import('@playwright/test').Page, effortId: string) {
+		const lookup = page.getByTestId('admin-effort-lookup');
+		await lookup.getByTestId('admin-effort-id').fill(effortId);
+		await lookup.getByRole('button').click();
+	}
+
+	test('drops the reason typed for the time before', async ({ page }) => {
+		const planted: { segmentId: string; effortId: string }[] = [];
+		try {
+			planted.push(await plantEffort(), await plantEffort());
+			const [a, b] = planted;
+
+			await page.goto(`/admin/reports?effort=${a.effortId}`);
+			const panel = page.getByTestId('admin-effort-panel').first();
+			await expect(panel).toContainText(await segmentName(a.segmentId));
+			await panel.getByTestId('admin-effort-reason').fill('Written about the first time, not the second.');
+
+			await openByLookup(page, b.effortId);
+			await expect(panel).toContainText(await segmentName(b.segmentId));
+			await expect(panel.getByTestId('admin-effort-reason')).toHaveValue('');
+			await expect(panel.getByTestId('admin-effort-excluded')).toBeDisabled();
+		} finally {
+			for (const p of planted) await cleanUp(p.segmentId);
+		}
+	});
+
+	test('shows the time asked for last when the one before answers late', async ({ page }) => {
+		const planted: { segmentId: string; effortId: string }[] = [];
+		try {
+			planted.push(await plantEffort(), await plantEffort());
+			const [a, b] = planted;
+			const nameB = await segmentName(b.segmentId);
+
+			// Hold the first time's read until the second has shown.
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => (release = resolve));
+			let landed!: () => void;
+			const firstLanded = new Promise<void>((resolve) => (landed = resolve));
+			await page.route(/\/rest\/v1\/rpc\/admin_segment_effort\?/, async (route) => {
+				if (route.request().url().includes(a.effortId)) {
+					const response = await route.fetch();
+					await held;
+					await route.fulfill({ response });
+					landed();
+					return;
+				}
+				await route.continue();
+			});
+
+			await page.goto(`/admin/reports?effort=${a.effortId}`);
+			const panel = page.getByTestId('admin-effort-panel').first();
+			await expect(panel).toBeVisible();
+			await openByLookup(page, b.effortId);
+			await expect(panel).toContainText(nameB);
+
+			release();
+			await firstLanded;
+			await page.waitForTimeout(250);
+			await expect(panel).toContainText(nameB);
+			await expect(panel).not.toContainText(await segmentName(a.segmentId));
+		} finally {
+			for (const p of planted) await cleanUp(p.segmentId);
+		}
+	});
+});
+
 test.describe('admin effort decisions — a non-admin', () => {
 	test.use({ storageState: USER_B.storageStatePath });
 
