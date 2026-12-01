@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/park_courses_screen.dart';
 import '../lib/park_courses.dart' show parseParkCourseAppealStatus;
+import '../lib/widgets/board_flag_dialog.dart' show kFlagNoteMax;
 import '../lib/widgets/park_course_fix_dialogs.dart' show appealNoteValid;
 import '../lib/widgets/run_park_course_attempts.dart';
 
@@ -428,6 +429,19 @@ void main() {
       ),
       1.0,
     );
+  });
+
+  group('appealNoteValid (decisions § 2669)', () {
+    test('an empty or blank note is allowed', () {
+      expect(appealNoteValid(''), isTrue);
+      expect(appealNoteValid('   '), isTrue);
+    });
+
+    test('the limit counts code points, not UTF-16 units', () {
+      expect(appealNoteValid('a' * kFlagNoteMax), isTrue);
+      expect(appealNoteValid('a' * (kFlagNoteMax + 1)), isFalse);
+      expect(appealNoteValid('\u{1F3C3}' * kFlagNoteMax), isTrue);
+    });
   });
 
   group('why a time is off the board (issue #1455)', () {
