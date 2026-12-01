@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -10,13 +11,6 @@ import '../integration_test/store/scripted_location.dart';
 
 double _metresBetween(Position a, Position b) => Geolocator.distanceBetween(
     a.latitude, a.longitude, b.latitude, b.longitude);
-
-// The stream's close completes on the real event loop, which a widget
-// test's fake clock never turns.
-Future<void> _dispose(WidgetTester tester, ScriptedLocation source) async {
-  source.stop();
-  await tester.runAsync(source.dispose);
-}
 
 void main() {
   test('along interpolates the 20 m route points and heads along the segment',
@@ -48,54 +42,60 @@ void main() {
     expect(again.longitude, closeTo(first.longitude, 1e-9));
   });
 
-  testWidgets('listening starts the fixes: the start at once, then one a second',
-      (tester) async {
-    final source = ScriptedLocation();
-    final fixes = <Position>[];
-    final sub = source.getPositionStream().listen(fixes.add);
-    await tester.pump();
-    expect(fixes, hasLength(1));
-    expect(source.metres, 0);
+  test('listening starts the fixes: the start at once, then one a second', () {
+    fakeAsync((async) {
+      final source = ScriptedLocation();
+      final fixes = <Position>[];
+      final sub = source.getPositionStream().listen(fixes.add);
+      async.flushMicrotasks();
+      expect(fixes, hasLength(1));
+      expect(source.metres, 0);
 
-    for (var s = 0; s < 10; s++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(fixes, hasLength(11));
-    expect(source.sent, 11);
-    expect(source.metres, 30);
-    for (var i = 1; i < fixes.length; i++) {
-      expect(_metresBetween(fixes[i - 1], fixes[i]),
-          closeTo(kLiveRunMetresPerSecond, 0.5));
-    }
-    final here = await source.getCurrentPosition();
-    expect(_metresBetween(here, fixes.last), lessThan(0.01));
+      async.elapse(const Duration(seconds: 10));
+      expect(fixes, hasLength(11));
+      expect(source.sent, 11);
+      expect(source.metres, 30);
+      for (var i = 1; i < fixes.length; i++) {
+        expect(_metresBetween(fixes[i - 1], fixes[i]),
+            closeTo(kLiveRunMetresPerSecond, 0.5));
+      }
+      Position? here;
+      source.getCurrentPosition().then((p) => here = p);
+      async.flushMicrotasks();
+      expect(_metresBetween(here!, fixes.last), lessThan(0.01));
 
-    await sub.cancel();
-    await _dispose(tester, source);
+      sub.cancel();
+      source.dispose();
+      async.flushMicrotasks();
+      expect(async.pendingTimers, isEmpty);
+    });
   });
 
-  testWidgets('startOnListen: false holds the fixes back until start, and stop '
-      'ends them', (tester) async {
-    final source = ScriptedLocation(startOnListen: false);
-    final fixes = <Position>[];
-    final sub = source.getPositionStream().listen(fixes.add);
-    await tester.pump(const Duration(seconds: 5));
-    expect(fixes, isEmpty);
+  test('startOnListen: false holds the fixes back until start, and stop ends '
+      'them', () {
+    fakeAsync((async) {
+      final source = ScriptedLocation(startOnListen: false);
+      final fixes = <Position>[];
+      final sub = source.getPositionStream().listen(fixes.add);
+      async.elapse(const Duration(seconds: 5));
+      expect(fixes, isEmpty);
 
-    source.start();
-    source.start();
-    await tester.pump();
-    expect(fixes, hasLength(1));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-    expect(fixes, hasLength(3));
+      source.start();
+      source.start();
+      async.flushMicrotasks();
+      expect(fixes, hasLength(1));
+      async.elapse(const Duration(seconds: 2));
+      expect(fixes, hasLength(3));
 
-    source.stop();
-    await tester.pump(const Duration(seconds: 3));
-    expect(fixes, hasLength(3));
+      source.stop();
+      async.elapse(const Duration(seconds: 3));
+      expect(fixes, hasLength(3));
 
-    await sub.cancel();
-    await _dispose(tester, source);
+      sub.cancel();
+      source.dispose();
+      async.flushMicrotasks();
+      expect(async.pendingTimers, isEmpty);
+    });
   });
 
   test('install swaps the platform in and hands back the one it replaced',
