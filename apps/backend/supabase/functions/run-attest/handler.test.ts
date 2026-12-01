@@ -132,6 +132,17 @@ Deno.test('a watch run relayed by the paired phone is verified and recorded as a
   assertEquals(h.recorded[0].attestedBy, 'paired_phone');
 });
 
+// Decisions § 2682: a Wear OS watch uploads its own run and attests it with
+// Play Integrity on the watch, so the body carries no `via`.
+Deno.test('a Wear OS run the watch attested itself is recorded as attested by its recorder', async () => {
+  const h = harness({ src: WATCH_SRC });
+  const res = await makeRunAttestHandler(h.deps)(post(BODY));
+  assertEquals(res.status, 200);
+  assertEquals(h.recorded.length, 1);
+  assert(h.recorded[0].summary.passed);
+  assertEquals(h.recorded[0].attestedBy, 'recorder');
+});
+
 Deno.test('a phone-recorded run is recorded as attested by its recorder', async () => {
   const h = harness();
   assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 200);

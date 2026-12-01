@@ -485,6 +485,21 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     )
     private val lastRunStore = com.runapp.watchwear.complications.LastRunStore(application)
 
+    /// Play Integrity attestation of each uploaded run (decisions § 2682).
+    /// Null in a build without a Cloud project number, which is every build
+    /// until the release workflow passes one: then no track is hashed and
+    /// nothing reaches Google or `run-attest`.
+    private val runAttestor: RunAttestor? =
+        parseCloudProjectNumber(BuildConfig.PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER)?.let { project ->
+            val integrity = PlayIntegrityTokenSource(application, project)
+            RunAttestor(
+                gateOpen = { supabase.runAttestationEnabled() },
+                requestToken = { hash -> integrity.requestToken(hash) },
+                submit = { body -> supabase.postRunAttest(body) },
+                onFailure = { what, e -> Log.w(TAG, what, e) },
+            )
+        }
+
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -2850,6 +2865,23 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             metadata = metadata,
             isPublic = run.isPublic,
         )
+        if (trackFile != null) attestUploadedRun(run.id, trackFile)
+    }
+
+    /// Hands a run whose track this push uploaded to [runAttestor]. The hash
+    /// is taken now, while the file the upload read is still on disk (the
+    /// drain deletes it once the queue entry is gone); the token request and
+    /// the POST run off the drain, so a slow Play Integrity call never holds
+    /// the queue.
+    private suspend fun attestUploadedRun(runId: String, trackFile: File) {
+        val attestor = runAttestor ?: return
+        val trackSha = try {
+            withContext(Dispatchers.IO) { sha256HexOfFile(trackFile) }
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "run $runId not attested: track not hashed", e)
+            return
+        }
+        launchGuarded { attestor.attest(runId, trackSha) }
     }
 
     /// Bring the track directory and the upload queue back into agreement.

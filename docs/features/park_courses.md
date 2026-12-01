@@ -609,12 +609,17 @@ the page yet, rather than comparing against another version's cuts.
   runs), and the verified rule accepts it like a phone run. This vouches for
   the bytes the genuine iPhone app received and uploaded, not for the watch.
   A Wear OS watch uploads its own runs straight to the server, so no phone
-  can relay one: its runs stay unverified while the gate is on until the Wear
-  app attests with Play Integrity itself (the server already accepts a
-  `play_integrity` token on a `watch` run with no `via`; followups).
-  Pre-deploy: the privacy and store sign-off, and the
-  `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON` secret and the Cloud project number
-  build define. pgTAP: `run_attestation_test.sql`.
+  can relay one: the Wear app attests each run it uploaded with Play
+  Integrity itself (decisions § 2682): after the upload it hashes the track
+  file it gzipped, asks the Standard API on the wrist for a token over the
+  same request hash, and posts it to `run-attest` with no `via`, which the
+  server records as `recorder` `watch`, `attested_by` `recorder`. Like the
+  phone, it reads the gate first and requests nothing while it is off, and
+  it is installed only in a build carrying the Cloud project number
+  (`-PPLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` on Wear OS). Pre-deploy: the
+  privacy and store sign-off, the `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON`
+  secret, and the Cloud project number in the phone and Wear OS release
+  builds. pgTAP: `run_attestation_test.sql`.
 - **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
   `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
   carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and
