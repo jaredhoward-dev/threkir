@@ -298,16 +298,14 @@ class _RacesScreenState extends State<RacesScreen> {
           if (api != null && _show.value != RacesShow.races)
             // Keyed so switching views keeps its courses, records and fix
             // rather than reading them again.
-            SliverToBoxAdapter(
+            RunAnyTimeSection(
               key: const Key('races-any-time-sliver'),
-              child: RunAnyTimeSection(
-                api: api,
-                limit: _show.value == RacesShow.courses
-                    ? null
-                    : kRunAnyTimeLimit,
-                query: _settledQuery,
-                onClearQuery: _clearSearch,
-              ),
+              api: api,
+              limit: _show.value == RacesShow.courses
+                  ? null
+                  : kRunAnyTimeLimit,
+              query: _settledQuery,
+              onClearQuery: _clearSearch,
             ),
           SliverToBoxAdapter(
             child: SizedBox(height: fabScrollClearance(context)),

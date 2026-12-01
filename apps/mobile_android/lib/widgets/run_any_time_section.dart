@@ -203,30 +203,37 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final listing = _loading || _failed ? null : _listing();
-    return Column(
+    // A sliver, not a Column: the Courses view lists every park, each card a
+    // live tile map, and a Column mounted all of them at once, which ran a
+    // phone out of memory (PR #1517). A sliver list builds only the rows near
+    // the viewport.
+    return SliverMainAxisGroup(
       key: const Key('races-any-time'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-          child: SectionHeader.title(
-            label: l10n.racesSectionAnyTime,
-            // The way to the parks map, whenever there is a park to put on
-            // it: a cut list and a whole one alike (decisions § 2613).
-            trailing: listing != null && _courses.isNotEmpty
-                ? TextButton.icon(
-                    key: const Key('races-any-time-map'),
-                    onPressed: _openMap,
-                    icon: const Icon(Icons.map_outlined),
-                    label: Text(
-                      l10n.racesAnyTimeMap,
-                      semanticsLabel: l10n.parksMapLabel,
-                    ),
-                  )
-                : null,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+            child: SectionHeader.title(
+              label: l10n.racesSectionAnyTime,
+              // The way to the parks map, whenever there is a park to put on
+              // it: a cut list and a whole one alike (decisions § 2613).
+              trailing: listing != null && _courses.isNotEmpty
+                  ? TextButton.icon(
+                      key: const Key('races-any-time-map'),
+                      onPressed: _openMap,
+                      icon: const Icon(Icons.map_outlined),
+                      label: Text(
+                        l10n.racesAnyTimeMap,
+                        semanticsLabel: l10n.parksMapLabel,
+                      ),
+                    )
+                  : null,
+            ),
           ),
         ),
-        ..._body(l10n, theme, listing),
+        SliverList(
+          delegate: SliverChildListDelegate(_body(l10n, theme, listing)),
+        ),
       ],
     );
   }
