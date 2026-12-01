@@ -10,12 +10,13 @@
 -- § 2639's rule unchanged.
 --
 -- Decisions § 2677 (migration 20280117104500): a fifth run W recorded by a
--- watch and attested by the paired phone that relayed it verifies like P,
--- and the summary records the watch as recorder and the phone as attester.
+-- watch and attested with App Attest (by the iPhone that relayed it) verifies
+-- like P; the summary records the watch as recorder and the attester the
+-- database derives from the platform.
 
 begin;
 
-select plan(18);
+select plan(20);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -128,16 +129,16 @@ select is(public.run_attestation_enabled(), true, 'run_attestation_enabled reads
 -- ── § 2677: a watch run attested by the paired phone ──
 select is(
   public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000001', 'v1', 'app_attest', true,
-    '{}', '{assertion}', 1, null, null, null, 'paired_phone'),
-  'not_relayed',
-  'record_run_attestation refuses a relay claim on a run the phone recorded'
+    '{}', '{assertion}', 1, 'production'),
+  'recorded',
+  'record_run_attestation stores an App Attest verdict for a phone-recorded run'
 );
 
 select is(
   public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000005', 'v1', 'app_attest', true,
-    '{}', '{assertion}', 1, 'production', null, null, 'paired_phone'),
+    '{}', '{assertion}', 1, 'production'),
   'recorded',
-  'record_run_attestation stores a paired-phone verdict for a watch run'
+  'record_run_attestation stores an App Attest verdict for a watch run'
 );
 
 select results_eq(
@@ -145,7 +146,7 @@ select results_eq(
       where run_id in ('fbfbfbfb-0000-0000-0000-000000000001', 'fbfbfbfb-0000-0000-0000-000000000005')
       order by run_id $$,
   $$ values ('phone'::text, 'recorder'::text), ('watch'::text, 'paired_phone'::text) $$,
-  'the summary names the recorder from the run''s source and who attested'
+  'the database derives the attester: App Attest on a watch run is the relaying iPhone, on a phone run the recorder'
 );
 
 select is(
@@ -163,6 +164,21 @@ select throws_ok(
   'the table refuses paired_phone on a phone-recorded run'
 );
 
+-- A Play Integrity verdict on a watch run is the watch's own (a Wear OS watch
+-- uploads directly; no Android phone relays one).
+select is(
+  public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000005', 'v1', 'play_integrity', true,
+    '{}', '{MEETS_DEVICE_INTEGRITY}', 1, 'PLAY_RECOGNIZED', 'LICENSED', now()),
+  'recorded',
+  'record_run_attestation stores a Play Integrity verdict for a watch run'
+);
+
+select is(
+  (select attested_by from private.run_attestations where run_id = 'fbfbfbfb-0000-0000-0000-000000000005'),
+  'recorder',
+  'a Play Integrity verdict on a watch run is attested by the recorder'
+);
+
 -- ── 7. a re-attestation replaces the row ──
 select public.record_run_attestation('fbfbfbfb-0000-0000-0000-000000000002', 'v1', 'play_integrity', true,
   '{}', '{MEETS_DEVICE_INTEGRITY}', 1, 'PLAY_RECOGNIZED', 'LICENSED', now());
@@ -178,9 +194,9 @@ update private.feature_flags set enabled = false where name = 'park_course_attes
 -- ── grants ──
 select ok(
   not has_function_privilege('authenticated',
-    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text)', 'execute')
+    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz)', 'execute')
   and not has_function_privilege('anon',
-    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text)', 'execute'),
+    'public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz)', 'execute'),
   'record_run_attestation is service role only'
 );
 

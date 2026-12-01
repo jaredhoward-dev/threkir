@@ -9529,7 +9529,6 @@ export type Database = {
       record_run_attestation: {
         Args: {
           p_app_verdict?: string
-          p_attested_by?: string
           p_device_verdicts: string[]
           p_licensing_verdict?: string
           p_passed: boolean

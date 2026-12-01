@@ -138,10 +138,9 @@ const handler = makeRunAttestHandler({
       p_app_verdict: s.appVerdict ?? undefined,
       p_licensing_verdict: s.licensingVerdict ?? undefined,
       p_token_issued_at: s.tokenIssuedAt ?? undefined,
-      p_attested_by: request.attestedBy,
     });
     if (error) throw new Error(error.code ?? 'unknown');
-    return data === 'stale' || data === 'missing' || data === 'not_relayed' ? data : 'recorded';
+    return data === 'stale' || data === 'missing' ? data : 'recorded';
   },
   appAttest,
   now: () => Date.now(),
