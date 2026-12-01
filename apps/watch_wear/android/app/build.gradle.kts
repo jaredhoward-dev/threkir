@@ -125,6 +125,16 @@ android {
             "String", "APP_RELEASE",
             "\"${(project.findProperty("APP_RELEASE") as String?) ?: "dev"}\"",
         )
+        // Play Integrity's Cloud project number for run attestation
+        // (decisions § 2670, § 2682): the number the phone builds in with
+        // `--dart-define=PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, passed here as
+        // `-PPLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`. Not a secret. Empty (every
+        // build today), the watch never asks Google for a token. Set here
+        // only, so debug and release read the same flag.
+        buildConfigField(
+            "String", "PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER",
+            "\"${((project.findProperty("PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER") as String?) ?: "").filter { it.isDigit() }}\"",
+        )
     }
 
     buildFeatures {
@@ -288,6 +298,10 @@ tasks.withType<Test>().configureEach {
             root.resolve("fixtures/park_course_runs.json"),
             root.resolve("fixtures/course_gates_cases.json"),
             root.resolve("fixtures/wear_park_courses_payload.json"),
+            // RunAttestationTest: the server's request-hash prefix and the
+            // phone's Play Integrity pin.
+            root.resolve("apps/backend/supabase/functions/run-attest/lib.ts"),
+            root.resolve("apps/mobile_android/android/app/build.gradle.kts"),
         )
             .withPathSensitivity(PathSensitivity.NAME_ONLY)
             .withPropertyName("guardedCrossTreeFiles")
@@ -361,6 +375,12 @@ dependencies {
 
     // Location
     implementation("com.google.android.gms:play-services-location:21.4.0")
+
+    // Play Integrity Standard API, for run attestation (decisions § 2670,
+    // § 2682). The phone's version (apps/mobile_android/android/app/
+    // build.gradle.kts); move the two together. Only called while the
+    // server gate is on and a Cloud project number is built in.
+    implementation("com.google.android.play:integrity:1.6.0")
 
     // Wearable Data Layer — receives Supabase session handoff from the paired phone.
     implementation("com.google.android.gms:play-services-wearable:20.0.1")

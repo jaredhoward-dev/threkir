@@ -662,6 +662,19 @@ class SupabaseClient(
         }
     }
 
+    /// Whether the server wants run attestations (decisions § 2670). Throws
+    /// on a failed read; [RunAttestor] treats that as off.
+    suspend fun runAttestationEnabled(): Boolean {
+        val token = accessToken ?: throw IllegalStateException("not authenticated")
+        return parseRunAttestationEnabled(execute(buildRunAttestationEnabledRequest(baseUrl, anonKey, token)))
+    }
+
+    /// Posts a [buildRunAttestBody] body to `run-attest`; throws on a non-2xx.
+    suspend fun postRunAttest(body: String) {
+        val token = accessToken ?: throw IllegalStateException("not authenticated")
+        execute(buildRunAttestRequest(baseUrl, anonKey, token, body))
+    }
+
     private suspend fun uploadTrack(path: String, gzFile: File, token: String) {
         val req = buildUploadTrackRequest(
             baseUrl = baseUrl,
