@@ -51,7 +51,7 @@ STORE_SCREENSHOTS_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
   --dart-define=DEV_USER_PASSWORD=storedemo
 
-for name in run-zones.png run-splits.png run-pacing.png progress.png plan.png coach.png bounds.json numbers.json; do
+for name in run-zones.png run-splits.png run-pacing.png progress.png plan.png coach.png session-plan.png gym-routine.png club.png park-course.png live-run.png bounds.json numbers.json; do
   [ -s "$OUT/$name" ] || { echo "error: the capture wrote no $name" >&2; exit 1; }
 done
 echo "captures in $OUT"
