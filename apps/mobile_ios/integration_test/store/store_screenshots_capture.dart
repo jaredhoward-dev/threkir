@@ -521,7 +521,7 @@ Future<void> grantRunPermissions(WidgetTester tester,
     if (missing.isEmpty) return;
     if (!DateTime.now().isBefore(deadline)) {
       fail('timed out after ${timeout.inSeconds} s waiting for capture.sh to '
-          'grant ${missing.join(', ')} on $kGrantRunPermissionsLine; START '
+          'grant ${missing.join(', ')} after the permissions marker line; START '
           'would raise a system dialog the test cannot answer');
     }
     await tester.pump(const Duration(milliseconds: 250));

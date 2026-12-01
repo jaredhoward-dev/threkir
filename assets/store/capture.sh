@@ -48,13 +48,13 @@ grant_run_permissions() {
   case "$STORE_APP" in
     mobile_android)
       for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do
-        adb -s "$DEVICE" shell pm grant "$BUNDLE" "android.permission.$p" \
+        adb -s "$DEVICE" shell -n pm grant "$BUNDLE" "android.permission.$p" </dev/null \
           || echo "warning: pm grant android.permission.$p failed" >&2
       done
       ;;
     mobile_ios)
-      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" || echo "warning: simctl could not grant location" >&2
-      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" || echo "warning: simctl could not grant motion" >&2
+      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" </dev/null || echo "warning: simctl could not grant location" >&2
+      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" </dev/null || echo "warning: simctl could not grant motion" >&2
       ;;
   esac
 }
@@ -80,7 +80,7 @@ done < <(STORE_SCREENSHOTS_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
   --dart-define=WEB_BASE_URL="http://$HOST:7777" \
   --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; echo "THREKIR_DRIVE_EXIT=$?")
+  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$?")
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the capture failed (its log is above)" >&2; exit 1; }
 
 for name in run-zones.png run-splits.png run-pacing.png progress.png plan.png coach.png session-plan.png gym-routine.png club.png park-course.png live-run.png bounds.json numbers.json; do
