@@ -43,6 +43,7 @@ apps/backend/
         ├── delete-account/index.ts
         ├── export-data/index.ts
         ├── park-course-report/{index,handler,lib}.ts   # signed-in or signed-out park course reports (§ 2449)
+        ├── run-attest/{index,handler,lib}.ts            # Play Integrity verdicts for the verified tier, gated (§ 2670)
         ├── plan-calendar/{index,handler,lib}.ts   # subscribable plan .ics behind a revocable URL token
         ├── refresh-tokens/index.ts
         ├── revenuecat-webhook/index.ts
