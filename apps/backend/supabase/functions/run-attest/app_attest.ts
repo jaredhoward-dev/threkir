@@ -80,6 +80,18 @@ export function bytesToB64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+/// The key id as Apple encodes it: canonical base64 of 32 bytes. `atob` also
+/// accepts non-canonical spellings of the same bytes (unused low bits in the
+/// last character), which would let one key register under several ids.
+export function isCanonicalKeyId(keyId: string): boolean {
+  try {
+    const bytes = b64ToBytes(keyId);
+    return bytes.length === 32 && bytesToB64(bytes) === keyId;
+  } catch {
+    return false;
+  }
+}
+
 export function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   if (!/^(?:[0-9a-f]{2})*$/i.test(hex)) throw new Error('bad hex');
   const out = new Uint8Array(hex.length / 2);
@@ -355,11 +367,39 @@ async function verifyEcdsa(
 
 /// True when `cert` was issued and signed by `issuer` and both are inside
 /// their validity at `nowMs`.
-async function issuedBy(cert: Certificate, issuer: Certificate, nowMs: number): Promise<boolean> {
-  if (!equal(cert.issuer, issuer.subject)) return false;
-  for (const c of [cert, issuer]) {
-    if (nowMs < c.notBefore || nowMs > c.notAfter) return false;
+/// How long after its notAfter a CREDENTIAL certificate still verifies. The
+/// phone attests at upload time, but a delivery can be slow and the device's
+/// clock is not ours; Apple's credential certificates are short-lived, so a
+/// strict check at receipt could refuse a fresh attestation that crossed its
+/// notAfter in flight. Seven days bounds that, and only for the leaf: the
+/// intermediate and the root are checked strictly (decisions § 2671).
+export const LEAF_EXPIRY_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+const BASIC_CONSTRAINTS_OID = '2.5.29.19';
+
+/// True when the certificate's basicConstraints says cA = TRUE.
+export function isCa(cert: Certificate): boolean {
+  const ext = cert.extensions.get(BASIC_CONSTRAINTS_OID);
+  if (!ext) return false;
+  try {
+    const first = children(readTlv(ext, 0))[0];
+    return !!first && first.tag === 0x01 && first.value.length === 1 && first.value[0] !== 0;
+  } catch {
+    return false;
   }
+}
+
+function within(c: Certificate, nowMs: number, graceAfterMs: number): boolean {
+  return nowMs >= c.notBefore && nowMs <= c.notAfter + graceAfterMs;
+}
+
+/// True when `cert` was issued and signed by `issuer`, the issuer is a CA,
+/// and both are inside their validity at `nowMs` (the cert itself with
+/// `certGraceMs` past its notAfter).
+async function issuedBy(cert: Certificate, issuer: Certificate, nowMs: number, certGraceMs = 0): Promise<boolean> {
+  if (!equal(cert.issuer, issuer.subject)) return false;
+  if (!isCa(issuer)) return false;
+  if (!within(cert, nowMs, certGraceMs) || !within(issuer, nowMs, 0)) return false;
   return verifyEcdsa(issuer.spki, issuer.curve, cert.sigHash, cert.signature, cert.tbs);
 }
 
@@ -451,7 +491,7 @@ export async function verifyAttestation(
   }
 
   const reasons: AppAttestFailReason[] = [];
-  if (!(await issuedBy(inter, root, nowMs)) || !(await issuedBy(leaf, inter, nowMs))) {
+  if (!(await issuedBy(inter, root, nowMs)) || !(await issuedBy(leaf, inter, nowMs, LEAF_EXPIRY_GRACE_MS))) {
     reasons.push('certificate_chain');
   }
 

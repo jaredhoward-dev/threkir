@@ -89,6 +89,12 @@ Deno.test('parseAttestBody: refuses each malformed field', () => {
     ok: false,
     error: 'invalid_key_id',
   });
+  // KEY_ID ends in 'c=' (low bits clear); 'd=' decodes to the same bytes.
+  const twin = KEY_ID.slice(0, 42) + 'd=';
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', key_id: twin, kind: 'assertion' }), {
+    ok: false,
+    error: 'invalid_key_id',
+  });
   assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', key_id: KEY_ID, kind: 'x' }), {
     ok: false,
     error: 'invalid_kind',
