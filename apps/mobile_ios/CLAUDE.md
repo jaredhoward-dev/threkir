@@ -11,6 +11,7 @@ Flutter iOS app. **`lib/`, `test/` and `integration_test/` are byte-for-byte ide
 **Build here:**
 
 - **iOS-led features** (the physical-exception list in §24, applied to iOS): live GPS recording with `CLLocationManager.allowsBackgroundLocationUpdates`, on-device crash recovery, BLE chest-strap HR, pedometer / cadence, haptic / TTS pace alerts, OS share sheets, **HealthKit** import (replaces Health Connect on Android), **Apple Sign-In** (replaces Google Sign-In on Android), **Watch Connectivity** ingest from `watch_ios` (already live in `WatchIngestBridge.swift`).
+- **Run attestation is Android-only for now.** `lib/run_attestation.dart` is in the shared `lib/` and installs nothing on iOS (no Play Integrity); App Attest is the planned iOS slice ([decisions § 2670](../../docs/architecture/decisions.md)).
 - **Mirroring** of an already-shipped web feature, scoped to the gap analysis in `reviews/mobile-ios/gap-analysis.md` and the iOS rows in `parity.md` where web is `✓` and iOS is `✗` / `Partial`. Use `mobile_android` as the **Flutter implementation reference** (idioms, store shape, screen layout) — not as the feature spec.
 
 **Don't build here first:**

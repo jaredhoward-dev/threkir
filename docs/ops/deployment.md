@@ -411,8 +411,10 @@ dropped, or an entry there this list never mentions, fails `workflow-lint`.
   [§ 2412](../architecture/decisions.md), [§ 2452](../architecture/decisions.md),
   [§ 2457](../architecture/decisions.md)).
 - `store-screenshots.yml` -- it captures the store-listing screens on an
-  emulator against a seeded local stack and composes the captioned panels,
-  which are images for the owner to judge rather than a verdict. Its
+  emulator and the iOS and watchOS simulators against a seeded local stack,
+  composes the captioned panels, and records and cuts the App Preview and
+  promo video (decisions § 2667, § 2668); all of it is media for the owner to
+  judge rather than a verdict. Its
   `pull_request` trigger is filtered to the pipeline's own files. A fold would
   put a second emulator and a Supabase stack on every PR and gate merges on
   MapTiler serving tiles, and the capture suite already compiles under the

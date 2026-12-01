@@ -88,6 +88,8 @@ All under `WatchApp/` inside `WatchApp.xcodeproj`:
 - `LiveRace.swift` / `RaceBannerView.swift` — see above; the phone end is `apple_watch_race_bridge.dart` on the `run_app/watch_race` channel
 - `AppTheme.swift` — `Color` palette + reusable text styles for the watch UI (single source of truth so the SwiftUI subviews — `PreRunView`, `RunningView`, `PausedView`, `RecoveryView`, `PostRunView` — share dimensions and colours rather than each redefining their own)
 
+**Store demo (DEBUG only).** Launched with `-store-demo-running`, the app opens on the running screen with fixed values (`StoreDemoRunView`, `WorkoutManager.seedStoreDemoRun()`): no workout session, GPS, HealthKit prompt or sync. Only `assets/store/watch/capture-watchos.sh` uses it, and it compiles out of release builds ([decisions § 2667](../../docs/architecture/decisions.md)).
+
 ## Localization
 
 The watch UI is localised to seven locales:
