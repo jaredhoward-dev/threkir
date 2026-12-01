@@ -5,7 +5,8 @@
 /// malformed request spends nothing); then the caller's JWT; then the gate —
 /// off, nothing else runs and nothing reaches Google; then the per-user rate
 /// limit (fail closed); then the run, which must be the caller's own, recorded
-/// by the app, with its track uploaded; then the track bytes, whose hash the
+/// live by the phone or a watch (a watch run attested by the phone that
+/// relayed it, § 2677), with its track uploaded; then the track bytes, whose hash the
 /// token must be bound to; then Google (Play Integrity) or the App Attest
 /// check against the caller's registered key (§ 2671); then the summary is
 /// stored. The raw
@@ -58,7 +59,7 @@ export interface RunAttestDeps {
     trackVersion: string,
     summary: VerdictSummary,
     verifierVersion: number,
-  ) => Promise<'recorded' | 'stale' | 'missing'>;
+  ) => Promise<'recorded' | 'stale' | 'missing' | 'not_relayed'>;
   /// iOS App Attest (decisions § 2671). Null when APP_ATTEST_APP_ID is unset.
   appAttest: AppAttestDeps | null;
   now: () => number;
@@ -157,7 +158,13 @@ export function makeRunAttestHandler(deps: RunAttestDeps): (req: Request) => Pro
     }
     // Someone else's run answers as a missing one, so ids cannot be probed.
     if (!src || src.user_id !== userId) return json({ error: 'not_found' }, 404);
-    if (src.source !== 'app') return json({ error: 'not_attestable' }, 422);
+    // A run the phone or a watch recorded live. A watch run relayed through
+    // the phone is attested by the phone (`via: paired_phone`, § 2677); a
+    // phone's own run cannot claim a relay.
+    if (src.source !== 'app' && src.source !== 'watch') return json({ error: 'not_attestable' }, 422);
+    if (request.attestedBy === 'paired_phone' && src.source !== 'watch') {
+      return json({ error: 'not_attestable' }, 422);
+    }
     if (!src.track_url || !src.track_version) return json({ error: 'track_not_uploaded' }, 409);
 
     if (request.platform === 'play_integrity' ? !deps.decodeToken : !deps.appAttest) {
@@ -195,7 +202,7 @@ export function makeRunAttestHandler(deps: RunAttestDeps): (req: Request) => Pro
       summary = evaluatePlayVerdict(payload, expected, deps.now());
     }
 
-    let outcome: 'recorded' | 'stale' | 'missing';
+    let outcome: 'recorded' | 'stale' | 'missing' | 'not_relayed';
     try {
       outcome = await deps.record(request, src.track_version, summary, VERIFIER_VERSION);
     } catch {
@@ -203,6 +210,8 @@ export function makeRunAttestHandler(deps: RunAttestDeps): (req: Request) => Pro
     }
     if (outcome === 'missing') return json({ error: 'not_found' }, 404);
     if (outcome === 'stale') return json({ error: 'stale' }, 409);
+    // The run's source moved off 'watch' between the read and the write.
+    if (outcome === 'not_relayed') return json({ error: 'not_attestable' }, 422);
     return json({ ok: true }, 200);
   };
 }

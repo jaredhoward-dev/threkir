@@ -30,7 +30,7 @@ function verdict(requestHash: string): unknown {
 
 interface Harness {
   deps: RunAttestDeps;
-  recorded: Array<{ trackVersion: string; summary: VerdictSummary }>;
+  recorded: Array<{ trackVersion: string; summary: VerdictSummary; attestedBy: string }>;
   decoded: string[];
 }
 
@@ -50,8 +50,8 @@ function harness(over: Partial<RunAttestDeps> & { payload?: unknown; src?: RunAt
       decoded.push(token);
       return over.payload ?? verdict(await boundHash());
     },
-    record: async (_r, trackVersion, summary) => {
-      recorded.push({ trackVersion, summary });
+    record: async (r, trackVersion, summary) => {
+      recorded.push({ trackVersion, summary, attestedBy: r.attestedBy });
       return 'recorded';
     },
     appAttest: null,
@@ -112,11 +112,46 @@ Deno.test('an unknown run answers as missing', async () => {
   assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 404);
 });
 
-Deno.test('only app-recorded runs are attestable', async () => {
+Deno.test('only runs the phone or a watch recorded live are attestable', async () => {
   const h = harness({ src: { user_id: OWNER, source: 'strava', track_url: 'p', track_version: 'v1' } });
   const res = await makeRunAttestHandler(h.deps)(post(BODY));
   assertEquals(res.status, 422);
   assertEquals(h.decoded, []);
+});
+
+// Decisions § 2677: an Apple Watch run reaches the server only through the
+// paired iPhone, which attests the bytes it uploaded.
+const WATCH_SRC: RunAttestSource = { user_id: OWNER, source: 'watch', track_url: `${OWNER}/${RUN}.json.gz`, track_version: 'v1' };
+
+Deno.test('a watch run relayed by the paired phone is verified and recorded as attested by it', async () => {
+  const h = harness({ src: WATCH_SRC });
+  const res = await makeRunAttestHandler(h.deps)(post({ ...BODY, via: 'paired_phone' }));
+  assertEquals(res.status, 200);
+  assertEquals(h.recorded.length, 1);
+  assert(h.recorded[0].summary.passed);
+  assertEquals(h.recorded[0].attestedBy, 'paired_phone');
+});
+
+Deno.test('a phone-recorded run is recorded as attested by its recorder', async () => {
+  const h = harness();
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 200);
+  assertEquals(h.recorded[0].attestedBy, 'recorder');
+});
+
+Deno.test('a phone\'s own run cannot claim a relay: 422 before Google', async () => {
+  const h = harness();
+  const res = await makeRunAttestHandler(h.deps)(post({ ...BODY, via: 'paired_phone' }));
+  assertEquals(res.status, 422);
+  assertEquals(await res.json(), { error: 'not_attestable' });
+  assertEquals(h.decoded, []);
+  assertEquals(h.recorded, []);
+});
+
+Deno.test('a relay the database refuses (source moved off watch) answers 422', async () => {
+  const h = harness({ src: WATCH_SRC, record: async () => 'not_relayed' });
+  const res = await makeRunAttestHandler(h.deps)(post({ ...BODY, via: 'paired_phone' }));
+  assertEquals(res.status, 422);
+  assertEquals(await res.json(), { error: 'not_attestable' });
 });
 
 Deno.test('a run whose track is not uploaded yet answers 409', async () => {
@@ -242,6 +277,18 @@ Deno.test('app_attest: attestation registers the key, then assertions pass once 
   assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
   assertEquals(h.recorded[2].summary.reasons, ['counter']);
   assertEquals(h.decoded, []);
+});
+
+Deno.test('app_attest: the iPhone attests a relayed Apple Watch run with its own key', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps, src: WATCH_SRC });
+  const res = await makeRunAttestHandler(h.deps)(
+    post({ ...attestBody('attestation', fx.production.attestation), via: 'paired_phone' }),
+  );
+  assertEquals(res.status, 200);
+  assert(h.recorded[0].summary.passed);
+  assertEquals(h.recorded[0].attestedBy, 'paired_phone');
+  assertEquals(store.keys.get(fx.production.keyId)?.userId, OWNER);
 });
 
 Deno.test('app_attest: bytes other than the attested ones fail the nonce', async () => {

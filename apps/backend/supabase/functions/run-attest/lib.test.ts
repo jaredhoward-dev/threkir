@@ -46,7 +46,7 @@ function payload(over: {
 Deno.test('parseAttestBody: accepts the contract and lower-cases the id', () => {
   const r = parseAttestBody({ run_id: RUN.toUpperCase(), platform: 'play_integrity', token: 'tok' });
   assert(r.ok);
-  if (r.ok) assertEquals(r.request, { runId: RUN, platform: 'play_integrity', token: 'tok' });
+  if (r.ok) assertEquals(r.request, { runId: RUN, platform: 'play_integrity', token: 'tok', attestedBy: 'recorder' });
 });
 
 const KEY_ID = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
@@ -55,8 +55,22 @@ Deno.test('parseAttestBody: an App Attest body carries its key id and kind', () 
   const r = parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 'obj', key_id: KEY_ID, kind: 'attestation' });
   assertEquals(r, {
     ok: true,
-    request: { runId: RUN, platform: 'app_attest', token: 'obj', keyId: KEY_ID, kind: 'attestation' },
+    request: { runId: RUN, platform: 'app_attest', token: 'obj', keyId: KEY_ID, kind: 'attestation', attestedBy: 'recorder' },
   });
+});
+
+Deno.test('parseAttestBody: via paired_phone marks a watch run the phone relayed (decisions § 2677)', () => {
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: 'tok', via: 'paired_phone' }), {
+    ok: true,
+    request: { runId: RUN, platform: 'play_integrity', token: 'tok', attestedBy: 'paired_phone' },
+  });
+  assertEquals(
+    parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 'o', key_id: KEY_ID, kind: 'assertion', via: 'paired_phone' }),
+    {
+      ok: true,
+      request: { runId: RUN, platform: 'app_attest', token: 'o', keyId: KEY_ID, kind: 'assertion', attestedBy: 'paired_phone' },
+    },
+  );
 });
 
 Deno.test('parseAttestBody: refuses each malformed field', () => {
@@ -77,6 +91,10 @@ Deno.test('parseAttestBody: refuses each malformed field', () => {
   assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', key_id: KEY_ID, kind: 'x' }), {
     ok: false,
     error: 'invalid_kind',
+  });
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: 't', via: 'watch' }), {
+    ok: false,
+    error: 'invalid_via',
   });
   assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: '' }), {
     ok: false,
