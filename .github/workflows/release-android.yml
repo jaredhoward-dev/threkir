@@ -59,6 +59,15 @@ name: Release Android
 #   MOBILE_REVENUECAT_API_KEY_ANDROID  RevenueCat Android key (optional; empty
 #                                 → Subscribe falls back to the web page)
 #
+# REPOSITORY VARIABLE (Settings → Secrets and variables → Actions → Variables;
+# not a secret, the number ships in the app):
+#   PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER  the Google Cloud project number linked
+#                                 to Play Integrity for com.threkir.app (digits
+#                                 only). Unset or not all digits → the build
+#                                 carries an empty number and the app never
+#                                 asks for a token (decisions § 2670, § 2702).
+#                                 The Wear OS release reads the same variable.
+#
 # See docs/ops/releasing.md for the end-to-end flow.
 
 # Release-triggered: publishing a GitHub Release whose tag is `mobile_android@*`
@@ -269,7 +278,17 @@ jobs:
           STRAVA_CLIENT_ID: ${{ secrets.MOBILE_STRAVA_CLIENT_ID }}
           REVENUECAT_API_KEY_ANDROID: ${{ secrets.MOBILE_REVENUECAT_API_KEY_ANDROID }}
           APP_RELEASE: ${{ steps.version.outputs.name }}
+          # A repository variable, not a secret: the Cloud project number is
+          # compiled into the app. Anything but digits is dropped, so a typo
+          # leaves attestation off rather than shipping a broken number.
+          PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER: ${{ vars.PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER }}
         run: |
+          if [[ ! "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" =~ ^[0-9]+$ ]]; then
+            if [[ -n "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" ]]; then
+              echo "::warning::PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER is not all digits; building without app attestation."
+            fi
+            PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=""
+          fi
           flutter build appbundle --release \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
@@ -283,6 +302,7 @@ jobs:
             --dart-define=APPLE_REDIRECT_URI="$APPLE_REDIRECT_URI" \
             --dart-define=STRAVA_CLIENT_ID="$STRAVA_CLIENT_ID" \
             --dart-define=REVENUECAT_API_KEY_ANDROID="$REVENUECAT_API_KEY_ANDROID" \
+            --dart-define=PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER="$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" \
             --dart-define=APP_RELEASE="$APP_RELEASE"
 
       - name: The bundle carries its R8 mapping and native symbols
