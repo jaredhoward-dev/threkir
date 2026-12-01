@@ -45,19 +45,23 @@ OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT/recording.mp4" "$OUT/marks.json" "$OUT/recording.json"
 
 recorder=""
+# Called from inside the read loop below, whose stdin is flutter drive's
+# output: every command here reads /dev/null instead (adb shell -n), or a
+# backgrounded adb shell swallows the rest of the stream, the exit marker with
+# it, and a passing run reads as "exited without a status".
 start_recording() {
   case "$STORE_APP" in
     mobile_android)
       for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do
-        adb -s "$DEVICE" shell pm grant "$BUNDLE" "android.permission.$p" 2>/dev/null || true
+        adb -s "$DEVICE" shell -n pm grant "$BUNDLE" "android.permission.$p" </dev/null 2>/dev/null || true
       done
       # screenrecord stops itself at 180 s, far past the script's ~45 s.
-      adb -s "$DEVICE" shell screenrecord --bit-rate 12000000 /sdcard/threkir-preview.mp4 &
+      adb -s "$DEVICE" shell -n screenrecord --bit-rate 12000000 /sdcard/threkir-preview.mp4 </dev/null &
       ;;
     mobile_ios)
-      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" || true
-      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" || true
-      xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$OUT/recording.mp4" &
+      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" </dev/null || true
+      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" </dev/null || true
+      xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$OUT/recording.mp4" </dev/null &
       ;;
   esac
   recorder=$!
@@ -94,7 +98,7 @@ while IFS= read -r line; do
     start_recording
     started_at=$(date +%s.%N)
     python3 -c "import json,sys; json.dump({'offset_s': round(float(sys.argv[2]) - float(sys.argv[1]), 3)}, open(sys.argv[3], 'w'))" \
-      "$ready_at" "$started_at" "$OUT/recording.json"
+      "$ready_at" "$started_at" "$OUT/recording.json" </dev/null
   fi
 done < <(STORE_PREVIEW_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --driver integration_test/store/app_preview_driver.dart \
@@ -104,7 +108,7 @@ done < <(STORE_PREVIEW_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
   --dart-define=WEB_BASE_URL="http://$HOST:7777" \
   --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; echo "THREKIR_DRIVE_EXIT=$?")
+  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$?")
 stop_recording
 
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the preview script failed (its log is above)" >&2; exit 1; }
