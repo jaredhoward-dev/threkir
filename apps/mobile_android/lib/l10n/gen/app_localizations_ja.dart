@@ -9212,6 +9212,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aboutUpdateFailed => 'アップデートを開始できませんでした。Play ストアからもう一度お試しください。';
 
   @override
+  String get aboutRateApp => 'Threkirを評価';
+
+  @override
+  String get aboutRateAppSubtitle => 'ストアで評価やレビューを書く';
+
+  @override
+  String get aboutRateFailed => 'ストアのページを開けませんでした。しばらくしてからもう一度お試しください。';
+
+  @override
   String get legalPrivacy => 'プライバシーポリシー';
 
   @override
