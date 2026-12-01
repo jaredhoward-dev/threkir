@@ -452,7 +452,13 @@ class _PeopleScreenState extends State<PeopleScreen> {
                 onRetry: _loadNearby,
               ))
             else if (_nearby.isEmpty)
-              box(EmptyState(
+              // A second section under Suggested, so the one-row form: the
+              // full block stacked under an empty Suggested reads as two
+              // whole-page states (#1374, decisions § 2678).
+              box(Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+                child: EmptyState.inline(
                 icon: Icons.near_me,
                 title: l10n.peopleNearbyEmptyTitle,
                 body: l10n.peopleNearbyEmptyBody,
@@ -464,7 +470,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
                 ctaLabel: l10n.peopleNearbyEmptyAction,
                 ctaIcon: Icons.settings,
                 onCta: () => openSettingsRow(PreferencesRow.discoverableNearby),
-              ))
+              )))
             else
               SliverList.separated(
                 itemBuilder: (_, i) => _NearbyRow(

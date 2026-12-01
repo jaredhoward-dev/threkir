@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:ui_kit/ui_kit.dart' show ListCard, PageHeader, PushedPage;
+import 'package:ui_kit/ui_kit.dart' show ListCard, LoadingState, PageHeader, PushedPage;
 
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -199,10 +199,7 @@ class _NearbyAreaScreenState extends State<NearbyAreaScreen> {
             padding: const EdgeInsets.only(top: 16, bottom: 16),
           ),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
+            LoadingState.section(label: l10n.commonLoading, rows: 1)
           else if (_loadFailed)
             AppErrorState(
               message: l10n.nearbyAreaLoadFailed,
@@ -242,10 +239,7 @@ class _NearbyAreaScreenState extends State<NearbyAreaScreen> {
             onChanged: _onSearchChanged,
           ),
           if (_searching)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
+            LoadingState.section(label: l10n.commonLoading, hasLeading: false)
           else if (_searchUnavailable)
             Padding(
               padding: const EdgeInsets.only(top: 16),

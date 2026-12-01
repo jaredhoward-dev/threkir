@@ -1189,7 +1189,7 @@ A list group's uppercased eyebrow is ui_kit's `SectionHeader`. It is deliberatel
 
 ## Mobile empty states — ui_kit `EmptyState`
 
-On the Flutter apps, a whole-surface "nothing here yet / not found" state renders ui_kit's `EmptyState` (icon 48, `all(32)` padding, titleMedium title, bodySmall body, optional CTA — reusing the icon size and padding of `ErrorState`, which sits beside it in ui_kit since issue #1374; [decisions.md § 485](decisions.md)), never a hand-rolled centred `Text` or bespoke icon column; tiny inline empty hints inside a larger card/list section stay inline. `architecture_guards_test.dart` fails any `class …EmptyState` declared in `lib/`.
+On the Flutter apps, a whole-surface "nothing here yet / not found" state renders ui_kit's `EmptyState` (icon 48, `all(32)` padding, titleMedium title, bodySmall body, optional CTA — reusing the icon size and padding of `ErrorState`, which sits beside it in ui_kit since issue #1374; [decisions.md § 485](decisions.md)), never a hand-rolled centred `Text` or bespoke icon column. A section that is empty under its heading while the page has, or can have, other sections uses the one-row `EmptyState.inline` (20 dp icon, bodyMedium title, optional text-button action; the sibling of `ErrorState.inline`), not bare text and not a second full block; a surface with more than one next step passes `secondaryActions` (`EmptyStateAction`s, drawn as text buttons under the CTA) rather than laying out buttons in `footer` ([decisions.md § 2678](decisions.md)). `architecture_guards_test.dart` fails any `class …EmptyState` declared in `lib/`.
 
 ## Loading surfaces — a skeleton shaped like the screen it becomes
 
