@@ -67,7 +67,10 @@ export interface RunAttestDeps {
 export interface AppAttestDeps {
   config: AppAttestConfig;
   /// The caller's registered key, or null when this user registered none by that id.
-  key: (keyId: string, userId: string) => Promise<{ publicKey: string; counter: number } | null>;
+  key: (
+    keyId: string,
+    userId: string,
+  ) => Promise<{ publicKey: string; counter: number; environment: AppAttestEnvironment } | null>;
   /// 'taken' when another user already registered this key id.
   registerKey: (
     keyId: string,
@@ -118,8 +121,11 @@ export async function appAttestVerdict(
   if (!key) return 'unknown_key';
   const r = await verifyAssertion(request.token, key.publicKey, key.counter, clientDataHash, deps.config.appId);
   const reasons = [...r.reasons];
+  // A key registered while development keys were allowed stops counting once
+  // they are not.
+  if (key.environment === 'development' && !deps.config.allowDevelopment) reasons.push('environment');
   if (reasons.length === 0 && !(await deps.advanceCounter(request.keyId, userId, r.counter))) reasons.push('counter');
-  return appAttestSummary(reasons, 'assertion', null);
+  return appAttestSummary(reasons, 'assertion', key.environment);
 }
 
 const json = (body: unknown, status: number) => Response.json(body, { status });

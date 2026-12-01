@@ -91,14 +91,15 @@ client_data_hash = bytes.fromhex(REQUEST_HASH)
 rp_id_hash = hashlib.sha256(APP_ID.encode()).digest()
 
 
-def attestation(aaguid):
+def attestation(aaguid, leaf_signer=None, counter=0):
     key = ec.generate_private_key(ec.SECP256R1())
     point = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     key_id = hashlib.sha256(point).digest()
-    auth_data = rp_id_hash + bytes([0x40]) + struct.pack(">I", 0) + aaguid + struct.pack(">H", 32) + key_id
+    auth_data = rp_id_hash + bytes([0x40]) + struct.pack(">I", counter) + aaguid + struct.pack(">H", 32) + key_id
     nonce = hashlib.sha256(auth_data + client_data_hash).digest()
     ext = x509.UnrecognizedExtension(NONCE_OID, bytes([0x30, 0x24, 0xA1, 0x22, 0x04, 0x20]) + nonce)
-    leaf = cert(key_id.hex(), "Test App Attestation CA 1", key.public_key(), inter_key, hashes.SHA256(), False, ext)
+    leaf = cert(key_id.hex(), "Test App Attestation CA 1", key.public_key(), leaf_signer or inter_key, hashes.SHA256(), False,
+                ext)
     obj = {"fmt": "apple-appattest", "attStmt": {"x5c": [der(leaf), der(inter)], "receipt": b"receipt"},
            "authData": auth_data}
     return key, b64(key_id), b64(cbor(obj))
@@ -113,6 +114,11 @@ def assertion(key, counter, cdh=client_data_hash):
 
 prod_key, prod_key_id, prod_attestation = attestation(b"appattest" + bytes(7))
 _, dev_key_id, dev_attestation = attestation(b"appattestdevelop")
+# A leaf naming the real intermediate as issuer but signed by a stray key.
+_, stray_key_id, stray_attestation = attestation(b"appattest" + bytes(7), leaf_signer=ec.generate_private_key(
+    ec.SECP384R1()))
+# Otherwise valid, but the authData counter is not 0.
+_, counter_key_id, counter_attestation = attestation(b"appattest" + bytes(7), counter=1)
 
 out = {
     "appId": APP_ID,
@@ -120,6 +126,8 @@ out = {
     "rootPem": root.public_bytes(serialization.Encoding.PEM).decode(),
     "production": {"keyId": prod_key_id, "attestation": prod_attestation},
     "development": {"keyId": dev_key_id, "attestation": dev_attestation},
+    "strayLeaf": {"keyId": stray_key_id, "attestation": stray_attestation},
+    "nonzeroCounter": {"keyId": counter_key_id, "attestation": counter_attestation},
     "assertions": {"counter1": assertion(prod_key, 1), "counter2": assertion(prod_key, 2)},
 }
 # A module rather than JSON, so the tests import it and need no --allow-read.

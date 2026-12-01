@@ -169,13 +169,24 @@ final class AppAttestBridge {
   }
 
   /// `invalid_key` tells the Dart side to drop the key and start over (the
-  /// key was lost, e.g. after a restore onto another device); anything else
-  /// is retried with the same key on the next run.
+  /// key was lost, e.g. after a restore onto another device). `unsupported`
+  /// is App Attest unavailable to this build, which is what a build signed
+  /// without the appattest-environment entitlement gets (decisions § 2671):
+  /// the Dart side stops asking for the session and keeps any key. Anything
+  /// else is retried with the same key on the next run.
   private static func flutterError(_ error: Error?) -> FlutterError {
     let ns = error as NSError?
-    let invalid = ns?.domain == DCError.errorDomain && ns?.code == DCError.Code.invalidKey.rawValue
+    let dc = ns?.domain == DCError.errorDomain
+    let code: String
+    if dc && ns?.code == DCError.Code.invalidKey.rawValue {
+      code = "invalid_key"
+    } else if dc && ns?.code == DCError.Code.featureUnsupported.rawValue {
+      code = "unsupported"
+    } else {
+      code = "attest_failed"
+    }
     return FlutterError(
-      code: invalid ? "invalid_key" : "attest_failed",
+      code: code,
       message: ns?.localizedDescription,
       details: ns?.code
     )

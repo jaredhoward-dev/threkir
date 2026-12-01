@@ -47,13 +47,13 @@ comment on table private.app_attest_keys is
 -- ─── 3. the Edge Function's key-store reads and writes ────────────────────
 
 create or replace function public.app_attest_key(p_key_id text, p_user_id uuid)
-returns table (public_key text, sign_count bigint)
+returns table (public_key text, sign_count bigint, environment text)
 language sql
 stable
 security definer
 set search_path = public, private, pg_temp
 as $$
-  select k.public_key, k.sign_count
+  select k.public_key, k.sign_count, k.environment
     from private.app_attest_keys k
    where k.key_id = p_key_id
      and k.user_id = p_user_id;
@@ -63,7 +63,7 @@ revoke execute on function public.app_attest_key(text, uuid) from public, anon, 
 grant execute on function public.app_attest_key(text, uuid) to service_role;
 
 comment on function public.app_attest_key(text, uuid) is
-  'The public key and assertion counter of an App Attest key the user registered, or no row. Service role only (run-attest). Decisions § 2671.';
+  'The public key, assertion counter and environment of an App Attest key the user registered, or no row. Service role only (run-attest). Decisions § 2671.';
 
 create or replace function public.register_app_attest_key(
   p_key_id      text,
