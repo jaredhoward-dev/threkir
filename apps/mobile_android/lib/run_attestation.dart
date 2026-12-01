@@ -31,19 +31,31 @@ String attestRequestHash(String runId, String trackSha256) => sha256
 /// carries it. Play Integrity sends only [token]; App Attest (decisions
 /// § 2671) also names the key and whether [token] is the key's attestation
 /// object or an assertion, both base64 CBOR.
+///
+/// [relayed] marks a watch's run that this phone received from the paired
+/// watch and uploaded (decisions § 2677): the phone attests the bytes it
+/// uploaded with its own platform attestation, and the body says so with
+/// `via: 'paired_phone'`.
 class AttestToken {
   const AttestToken.playIntegrity(this.token)
       : platform = 'play_integrity',
         keyId = null,
-        kind = null;
+        kind = null,
+        relayed = false;
 
   const AttestToken.appAttest({required this.token, required String this.keyId, required String this.kind})
-      : platform = 'app_attest';
+      : platform = 'app_attest',
+        relayed = false;
+
+  const AttestToken._(this.platform, this.token, this.keyId, this.kind, this.relayed);
 
   final String platform;
   final String token;
   final String? keyId;
   final String? kind;
+  final bool relayed;
+
+  AttestToken asRelayed() => AttestToken._(platform, token, keyId, kind, true);
 
   Map<String, dynamic> body(String runId) => {
         'run_id': runId,
@@ -51,12 +63,19 @@ class AttestToken {
         'token': token,
         if (keyId != null) 'key_id': keyId,
         if (kind != null) 'kind': kind,
+        if (relayed) 'via': 'paired_phone',
       };
 }
 
 /// Asks the platform to vouch for each run the phone recorded and just
 /// uploaded, and hands the token to the `run-attest` Edge Function, which
 /// decides whether the run counts toward the verified tier.
+///
+/// With [attestsWatchRuns], a watch-recorded run the phone uploaded is
+/// attested too, by this phone, as a relay (decisions § 2677). Only the
+/// iPhone sets it: an Apple Watch run reaches the server only through the
+/// paired iPhone's `WatchIngestQueue`, while a Wear OS watch uploads its own
+/// runs straight to the server, so an Android phone never relays one.
 ///
 /// Layered resilience (conventions.md): this is an L4 auxiliary effect on an
 /// upload that has already succeeded. Every step is caught and logged; a
@@ -70,8 +89,11 @@ class RunAttestor {
     required this.submit,
     this.trackSha = _trackShaOffIsolate,
     this.gateTtl = const Duration(hours: 1),
+    this.attestsWatchRuns = false,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  final bool attestsWatchRuns;
 
   /// Whether the server wants attestations (`run_attestation_enabled`).
   final Future<bool> Function() gateOpen;
@@ -111,13 +133,16 @@ class RunAttestor {
     return _gate!;
   }
 
-  /// Attest every phone-recorded run in [runs]. Never throws.
+  /// Attest every phone-recorded run in [runs], and every watch-recorded one
+  /// when [attestsWatchRuns]. Never throws.
   Future<void> attest(List<Run> runs) => _tail = _tail.then((_) => _attest(runs));
 
   Future<void> _attest(List<Run> runs) async {
     final eligible = [
       for (final r in runs)
-        if (r.source == RunSource.app && r.track.isNotEmpty) r,
+        if ((r.source == RunSource.app || (attestsWatchRuns && r.source == RunSource.watch)) &&
+            r.track.isNotEmpty)
+          r,
     ];
     if (eligible.isEmpty) return;
     if (!await _gateIsOpen()) return;
@@ -126,7 +151,7 @@ class RunAttestor {
         final hash = attestRequestHash(run.id, await trackSha(run.track));
         final token = await requestToken(hash);
         if (token == null || token.token.isEmpty) continue;
-        await submit(run.id, token);
+        await submit(run.id, run.source == RunSource.watch ? token.asRelayed() : token);
       } catch (e) {
         debugPrint('RunAttestor: run ${run.id} not attested: $e');
       }
@@ -216,11 +241,15 @@ const _appAttestKeyPref = 'run_attest.app_attest_key_id';
 const _appAttestAttestedPref = 'run_attest.app_attest_key_attested';
 
 /// Wire the attestor into [ApiClient.onTracksSaved]: Play Integrity on an
-/// Android build that carries a Cloud project number, App Attest on iOS
-/// (decisions § 2670, § 2671). Anywhere else this does nothing.
+/// Android build that carries a Cloud project number, App Attest on iOS,
+/// which also attests the Apple Watch runs it relays (decisions § 2670,
+/// § 2671, § 2677). Anywhere else this does nothing.
 void installRunAttestor() {
   if (kIsWeb) return;
   final AttestorSource source;
+  // An Apple Watch run reaches the server only through this iPhone; a Wear OS
+  // watch uploads its own (decisions § 2677).
+  final attestsWatchRuns = Platform.isIOS;
   if (Platform.isAndroid && kPlayIntegrityCloudProjectNumber.isNotEmpty) {
     const channel = MethodChannel('run_app/play_integrity');
     source = (
@@ -264,6 +293,7 @@ void installRunAttestor() {
         await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled') == true,
     requestToken: source.requestToken,
     submit: source.submit,
+    attestsWatchRuns: attestsWatchRuns,
   );
   ApiClient.onTracksSaved = (runs) => unawaited(attestor.attest(runs));
 }
