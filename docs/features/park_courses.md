@@ -591,8 +591,16 @@ the page yet, rather than comparing against another version's cuts.
   token's time), never the token. A pass needs this package, the bound hash,
   a token under ten minutes old, `PLAY_RECOGNIZED`, `MEETS_DEVICE_INTEGRITY`
   (or strong) and `LICENSED`. Off, the phone requests nothing and the rule is
-  § 2639's. iOS App Attest and the watches are not built: while the gate is
-  on, their runs are unverified, so the gate waits for them (followups).
+  § 2639's. The iPhone app attests with App Attest (decisions § 2671,
+  migration `20280116093000`): one key per install, whose attestation object
+  goes with its first run and registers the key (`private.app_attest_keys`,
+  public key and counter), and an assertion with every later run, each made
+  over the same request hash as the client data hash. The server checks the
+  chain to Apple's App Attest root, the nonce, the key id, the App ID hash
+  (`APP_ATTEST_APP_ID`), the production environment and a rising counter,
+  and stores the verdict under platform `app_attest`. The watches are not
+  built: while the gate is on, their runs are unverified, so the gate waits
+  for them (followups).
   Pre-deploy: the privacy and store sign-off, and the
   `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON` secret and the Cloud project number
   build define. pgTAP: `run_attestation_test.sql`.
