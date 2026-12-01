@@ -21,6 +21,19 @@
 --    why. Either way the pending appeal is closed ('reviewed' for a restore,
 --    'dismissed' for a keep), with the reason as its resolution. Admin only.
 --
+--    Restore is accepted on a time already back on the board (a system path
+--    put it back while the appeal waited) and only closes the appeal.
+--
+-- 2b. No other admin path closes or bypasses a pending appeal, so the runner
+--    is always told. resolve_target_reports leaves 'appeal' reports alone, as
+--    it leaves organiser disputes (body otherwise 20271202000003's), and
+--    admin_set_segment_effort_state refuses while the effort's owner has an
+--    appeal pending (22023, hint 'appeal_pending'): the admin answers it with
+--    the decision above. The system writers (flag threshold, outlier check,
+--    track rewrite hold) call private.set_segment_effort_state directly and
+--    are unaffected; a decision of theirs is newer than the appeal, which the
+--    admin then still answers.
+--
 -- 3. public.admin_segment_effort_appeal(effort): the pending appeal's id, note
 --    and date, for the admin effort panel. Admin only.
 --
@@ -201,13 +214,18 @@ begin
       using errcode = 'P0002';
   end if;
 
-  if v_effort.state = 'ok' then
+  -- A time a system path put back while the appeal waited can still be
+  -- answered with a restore (the runner was told by that path); keeping off a
+  -- time that is on the board is not a decision this can make.
+  if v_effort.state = 'ok' and not p_restore then
     raise exception 'admin_decide_segment_effort_appeal: the time is already on the board'
       using errcode = '22023';
   end if;
 
   if p_restore then
-    perform private.set_segment_effort_state(p_effort_id, 'ok', v_reason);
+    if v_effort.state <> 'ok' then
+      perform private.set_segment_effort_state(p_effort_id, 'ok', v_reason);
+    end if;
   else
     perform private.set_segment_effort_state(p_effort_id, 'excluded', v_reason);
     insert into notifications (user_id, kind, run_id)
@@ -227,6 +245,88 @@ $$;
 
 revoke execute on function public.admin_decide_segment_effort_appeal(uuid, boolean, text) from public, anon;
 grant execute on function public.admin_decide_segment_effort_appeal(uuid, boolean, text) to authenticated;
+
+-- ─── 2b. no silent close: the generic paths leave an appeal to its decision ─
+
+create or replace function resolve_target_reports(
+  p_target_kind text,
+  p_target_id   uuid,
+  p_status      text,
+  p_resolution  text default null
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  v_admin uuid := auth.uid();
+  v_count integer;
+begin
+  if not private.is_admin(v_admin) then
+    raise exception 'resolve_target_reports: not authorized'
+      using errcode = '42501';
+  end if;
+
+  if p_status not in ('reviewed', 'dismissed') then
+    raise exception 'resolve_target_reports: invalid status %', p_status
+      using errcode = '22023';
+  end if;
+
+  -- An appeal is closed only by admin_decide_segment_effort_appeal, which
+  -- decides the time and tells the runner (decisions § 2669).
+  update reports
+    set status      = p_status,
+        resolution  = p_resolution,
+        reviewed_by = v_admin,
+        reviewed_at = now()
+  where target_kind = p_target_kind
+    and target_id = p_target_id
+    and status = 'pending'
+    and reason not in ('organiser_dispute', 'appeal');
+
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+revoke execute on function resolve_target_reports(text, uuid, text, text) from public, anon;
+grant execute on function resolve_target_reports(text, uuid, text, text) to authenticated;
+
+create or replace function public.admin_set_segment_effort_state(
+  p_effort_id uuid,
+  p_state     text,
+  p_reason    text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+begin
+  if not private.is_admin(auth.uid()) then
+    raise exception 'admin_set_segment_effort_state: not authorized'
+      using errcode = '42501';
+  end if;
+  if exists (
+    select 1
+      from reports r
+      join global_segment_efforts e on e.id = r.target_id
+     where r.target_kind = 'segment_effort'
+       and r.target_id = p_effort_id
+       and r.reason = 'appeal'
+       and r.reporter_id = e.user_id
+       and r.status = 'pending'
+  ) then
+    raise exception 'admin_set_segment_effort_state: the runner''s appeal is pending; answer it instead'
+      using errcode = '22023', hint = 'appeal_pending';
+  end if;
+  return private.set_segment_effort_state(p_effort_id, p_state, p_reason);
+end;
+$$;
+
+revoke execute on function public.admin_set_segment_effort_state(uuid, text, text) from public, anon;
+grant execute on function public.admin_set_segment_effort_state(uuid, text, text) to authenticated;
 
 -- ─── 3. the admin panel's read ───────────────────────────────────────────
 

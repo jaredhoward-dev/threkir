@@ -3,7 +3,8 @@
 --
 -- Runner R owns EX (excluded) and UR (under review) on one park course. R
 -- appeals both, EX with no note. Another runner and R are refused the admin
--- decision. The admin restores EX: it is ok, the appeal is closed as
+-- decision. The queue's generic resolve closes no appeal, and a direct
+-- state change is refused while one is pending. The admin restores EX: it is ok, the appeal is closed as
 -- reviewed with the reason, and R gets 'effort_back_on_board'. The admin
 -- keeps UR: it is excluded with the admin's reason, the appeal is closed as
 -- dismissed, R gets 'effort_off_board', the card reads 'reviewed', and a new
@@ -12,7 +13,7 @@
 
 begin;
 
-select plan(18);
+select plan(22);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -127,6 +128,34 @@ reset role;
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ad902","role":"authenticated"}';
+
+-- 8a. The queue's generic resolve leaves the appeal to its decision.
+select is(
+  resolve_target_reports('segment_effort', 'ad9cad9c-0000-0000-0000-0000000000e1', 'dismissed', 'Looked fine.'),
+  0,
+  'resolve_target_reports: the generic resolve closes no appeal'
+);
+
+-- 8b.
+select is(
+  (select status from reports where target_id = 'ad9cad9c-0000-0000-0000-0000000000e1' and reason = 'appeal'),
+  'pending',
+  'the appeal is still pending after a generic resolve'
+);
+
+-- 8c. A direct state change cannot bypass the pending appeal either.
+select throws_ok(
+  $$ select admin_set_segment_effort_state('ad9cad9c-0000-0000-0000-0000000000e1', 'ok', 'Restored.') $$,
+  '22023', 'admin_set_segment_effort_state: the runner''s appeal is pending; answer it instead',
+  'admin_set_segment_effort_state: refused while the runner''s appeal is pending'
+);
+
+-- 8d. ... and leaves the time as it was.
+select is(
+  (select state from global_segment_efforts where id = 'ad9cad9c-0000-0000-0000-0000000000e1'),
+  'excluded',
+  'the refused state change left EX excluded'
+);
 
 -- 8.
 select results_eq(
