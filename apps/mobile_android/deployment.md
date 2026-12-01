@@ -333,9 +333,21 @@ Triggered by publishing a GitHub Release for `mobile_android@1.2.3`. Its body mu
 | User feedback | Play Console → User feedback | included |
 | Vitals (excessive battery / wakeups / etc.) | Play Console → App quality → Android vitals | included |
 
-**Sentry setup:** create a "mobile" project in Sentry. The DSN is a build-time `--dart-define`. `sentry_flutter` initialises in `lib/main.dart`'s `runZonedGuarded` boundary; releases are tagged with the `versionName` so a regression's release can be pinpointed.
+**Sentry setup:** create a "mobile" project in Sentry. The DSN is a build-time `--dart-define`. `lib/main.dart` calls `SentryFlutter.init` with `configureErrorReporting` (`lib/crash_context.dart`) only inside the `shouldUseSentry` gate (release build, DSN set, Settings → Privacy → Send error reports on). Releases are tagged with the `versionName` so a regression's release can be pinpointed.
 
-**ANR alerts.** Sentry doesn't catch ANRs cleanly on Flutter. Watch the Play Console "Android vitals" panel weekly; an ANR rate >0.5% triggers warnings and eventually delisting from the Play Store's recommended lists.
+**What reaches Sentry when the app dies outside Dart** (`sentry_flutter` 9.22.0, sentry-android 8.43.2, sentry-cocoa 8.58.3; decisions § 2700). Each option is set explicitly in `configureErrorReporting`, and `test/crash_context_test.dart` fails if one is turned off:
+
+| Death | Android | iOS |
+|---|---|---|
+| Java / Kotlin / Swift exception | `enableNativeCrashHandling` | `enableNativeCrashHandling` (SentryCrash) |
+| Native crash (signal) | NDK handler, plus the OS tombstone on Android 12+ (`enableTombstone`, merged into one event) | SentryCrash |
+| Main thread blocked | ANR: 5 s watchdog, and on Android 11+ the OS's ANR record on the next launch (`anrEnabled`) | App hang over 2 s (`enableAppHangTracking`) |
+| OS kill for memory | `ProcessExitBridge.kt` reads `ApplicationExitInfo` on the next launch and reports a foreground or foreground-service `REASON_LOW_MEMORY` (or a SIGKILL on a device that cannot report one) as a fatal `The OS ended the app (low_memory) on <screen>` event, with PSS/RSS. sentry-android 8.43.2 has no integration for this reason. | Watchdog termination on the next launch (`enableWatchdogTerminationTracking`), carrying the `app.launch` breadcrumbs |
+| Which screen | `navigation` breadcrumbs from `ScreenTrail` (routes by their `...Screen` widget, shell pages, hub tabs, the Races & courses view), and the last one in the OS's process state summary | the same breadcrumbs |
+
+Every one of these needs the runner's consent: a launch outside the gate never initialises the native SDK (`sentry_flutter`'s manifest removes `SentryInitProvider`), never writes a screen note, and never reads the exit record. A record whose process left no screen note came from an opted-out process and is dropped.
+
+**Android vitals still matter.** Play Console's "Android vitals" panel counts every ANR and crash, opted-out users included; an ANR rate >0.5% triggers warnings and eventually delisting from the Play Store's recommended lists. Check it weekly next to Sentry.
 
 ---
 
