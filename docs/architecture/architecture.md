@@ -204,7 +204,7 @@ src/routes/
 ├── explore/                     # Redirect to /routes?tab=explore (kept for old links)
 ├── live/                        # Live spectator tracking
 ├── coach/+page.svelte           # Standalone AI coach with plan switcher + runs-limit chip
-├── api/coach/+server.ts         # Coach endpoint — Claude (default) or OpenAI-compatible (COACH_PROVIDER=openai)
+├── api/coach/+server.ts         # Coach endpoint — Claude (default; COACH_PROVIDER=anthropic-aws for Claude Platform on AWS) or OpenAI-compatible (COACH_PROVIDER=openai)
 ├── share/                       # Public run/route share pages (no auth)
 └── settings/
     ├── +layout.svelte           # Tabbed settings layout

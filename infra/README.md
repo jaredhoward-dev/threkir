@@ -416,6 +416,21 @@ If you ever change the *KMS key itself* (destroyed + recreated, or moved in the 
 
 **An env-only apply does not reach the serving path by itself** (issue #590 defect 2). The functions publish on every apply (`publish = true`), but the `live` aliases — which the Function URLs target — are CI-owned (`ignore_changes` in Terraform; `release-web.yml` repoints them on code deploys), so the apply's freshly published version sits unserved while the alias keeps the old version's frozen env snapshot. `bin/deploy-env.sh` (behind `deploy-preview` / `deploy-prod`) closes that gap itself: it snapshots every alias before applying `infra/envs/<env>` and runs `bin/lambda-alias-sync.sh <env> --after-apply` afterwards, which repoints each of the eight web Lambdas' `live` alias to its newest published version. An alias that was already behind before the apply is held with a warning, because a rolled-back alias and a forgotten sync look identical and every new version carries the newest code ([decisions § 1825](../docs/architecture/decisions.md)). After a bare `terraform apply` in `infra/envs/<env>`, run `bin/lambda-alias-sync.sh <env>` by hand (or cut a release). In-flight requests finish on the old config; new requests pick up the new value within ~10 s of the repoint.
 
+## Claude Platform on AWS (the coach's keyless path)
+
+`claude_platform_workspace_arn` (prod and preview, default `null`) lets the
+coach Lambda's execution role call one Claude Platform on AWS workspace:
+`aws-external-anthropic:CreateInference` on that ARN, plus
+`sts:TagGetWebIdentityToken` and `sts:GetWebIdentityToken` (held to the
+gateway and Anthropic's audiences), which the gateway calls as the role.
+Null means no statement at all. It pairs with `ANTHROPIC_AWS_WORKSPACE_ID`, a
+non-credential key in the env's sops file (`coach_config_keys`), and takes
+effect only under `COACH_PROVIDER=anthropic-aws`. The account also needs
+`aws iam enable-outbound-web-identity-federation --profile threkir` once. The
+full cutover, in order, is in
+[docs/ops/deployment.md § Claude Platform on AWS](../docs/ops/deployment.md#claude-platform-on-aws--the-owners-cutover);
+the reasoning is [decisions § 2687](../docs/architecture/decisions.md).
+
 ## State
 
 Remote state in `s3://threkir-tfstate/`. Locking is S3-native via `use_lockfile = true` — Terraform writes a `.tflock` file alongside each state file, using S3's conditional-write `If-None-Match` semantics. No DynamoDB table to manage. The `bootstrap` stack itself uses local state (chicken-and-egg).

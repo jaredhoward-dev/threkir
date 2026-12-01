@@ -6,3 +6,7 @@ public_supabase_url      = "https://<ref>.supabase.co"  # raw project URL (api.t
 public_supabase_anon_key = "ey..."
 
 extra_lambda_env = {}
+
+# Claude Platform on AWS workspace the coach Lambda may call under
+# COACH_PROVIDER=anthropic-aws (decisions § 2687). Null grants nothing.
+# claude_platform_workspace_arn = "arn:aws:aws-external-anthropic:us-east-1:<account>:workspace/<id>"

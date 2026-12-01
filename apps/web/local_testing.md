@@ -117,7 +117,7 @@ Same pattern as Google. Apple requires a paid developer account and a more invol
 
 ### AI coach (Anthropic and Ollama)
 
-The coach endpoint at `/api/coach/+server.ts` supports two providers, picked by `COACH_PROVIDER` in `.env.local`.
+The coach endpoint at `/api/coach/+server.ts` supports three providers, picked by `COACH_PROVIDER` in `.env.local`; the assistant endpoints beside it (`/api/coach/*`) follow the same switch for their Claude client. Local dev uses the API key or Ollama. `COACH_PROVIDER=anthropic-aws` (Claude Platform on AWS, what production moves to, decisions § 2687) also works locally if `ANTHROPIC_AWS_WORKSPACE_ID` and `AWS_REGION` are set and your shell has AWS credentials allowed to call that workspace, but it is not the dev path.
 
 **Prod path — Anthropic (default)**
 1. `COACH_PROVIDER=anthropic` (or unset), `ANTHROPIC_API_KEY=sk-ant-...`.
@@ -150,7 +150,7 @@ The coach endpoint at `/api/coach/+server.ts` supports two providers, picked by 
 **Season planner.** `/plans/season` (linked from `/plans/new`) works without any AI: add races by hand, confirm, preview, create. The **Describe your season** box shows under the same two flags as the plan box (`PUBLIC_COACH_ENABLED` + `PUBLIC_AI_PLAN_ENABLED`) and posts to `/api/coach/season-request`; when that answers with an error, or the request client is still a stub, the page says the assistant is unavailable and leaves a race to fill in. A season creates several active plans for the seed user, so delete them from `/plans` afterwards or use a throwaway account.
 
 **Common failures**
-- *503 with "Coach is not configured"* → `ANTHROPIC_API_KEY` missing while `COACH_PROVIDER=anthropic`.
+- *503 with "Coach is not configured"* → `ANTHROPIC_API_KEY` missing while `COACH_PROVIDER=anthropic`, or `ANTHROPIC_AWS_WORKSPACE_ID` / `AWS_REGION` missing while `COACH_PROVIDER=anthropic-aws`. The server log names which.
 - *502 "coach upstream 4xx"* on Ollama path → model name mismatch (try `ollama list`) or Ollama not running.
 - *429 with daily-limit message* → tier daily cap hit (free: 2/day, pro: 10/day). Either set `BYPASS_PAYWALL=true` in `.env.local`, flip the seed user's `subscription_tier` to `pro` in Studio for a higher cap, or `delete from user_coach_usage where user_id = '<seed>';` to reset today's counter.
 

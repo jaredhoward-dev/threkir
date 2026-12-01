@@ -25,7 +25,7 @@ For the orthogonal "how a tag triggers a build" mechanics, see [releasing.md](re
 | Apple Watch | `apps/watch_ios/` | Bundled inside the iOS app — no separate listing | Plan |
 | RevenueCat | (third party) | RevenueCat dashboard — webhook to `apps/backend/supabase/functions/revenuecat-webhook` | Plan |
 | MapTiler | (third party) | MapTiler Cloud — `PUBLIC_MAPTILER_KEY` shared by web + Wear OS | Plan |
-| Anthropic API | (third party) | api.anthropic.com — `ANTHROPIC_API_KEY` reaches the coach Lambda as part of a KMS ciphertext the handler decrypts at cold start, never as a plaintext env var (Terraform reads it from the sops file in the private estate repo and encrypts it under the env's own CMK — [decisions § 1671](../architecture/decisions.md)) | Plan |
+| Anthropic API | (third party) | Moving to Claude Platform on AWS (`COACH_PROVIDER=anthropic-aws`, `aws-external-anthropic.<region>.api.aws`, SigV4 from the Lambda's role, no key — [decisions § 2687](../architecture/decisions.md)) at the owner's cutover below. Until then api.anthropic.com — `ANTHROPIC_API_KEY` reaches the coach Lambda as part of a KMS ciphertext the handler decrypts at cold start, never as a plaintext env var (Terraform reads it from the sops file in the private estate repo and encrypts it under the env's own CMK — [decisions § 1671](../architecture/decisions.md)) | Plan |
 
 Per-service deep dives:
 
@@ -1030,6 +1030,19 @@ state. Do this under the operator's own SSO profile, preview first:
 5. Repeat for `prod`. Rotating a secret afterwards is `bin/secret-set.sh` **plus
    a re-apply** — the blob is a resource, so a function holding the old one
    decrypts the old value.
+
+### Claude Platform on AWS — the owner's cutover
+
+Every AI endpoint can reach Claude through Claude Platform on AWS (`COACH_PROVIDER=anthropic-aws`), signed by the coach Lambda's execution role with no stored key ([decisions § 2687](../architecture/decisions.md)). It is built and off: production stays on `anthropic` and `ANTHROPIC_API_KEY` until these steps, in order, are done by the owner.
+
+1. Subscribe to Claude Platform on AWS in the threkir AWS account (AWS Marketplace).
+2. Create the workspace in the coach Lambda's region (`us-east-1`), with a spend limit: it replaces the API key's console cap as the ceiling on a runaway bill.
+3. Enable outbound web identity federation once for the account: `aws iam enable-outbound-web-identity-federation --profile threkir`, and confirm with `aws iam get-outbound-web-identity-federation-info --profile threkir`.
+4. Set `claude_platform_workspace_arn` in the prod tfvars and `ANTHROPIC_AWS_WORKSPACE_ID` in the prod sops file, then `bin/deploy-prod.sh` (the apply plus the `live` alias repoint an env-only change needs, [infra/README.md § Rotation](../../infra/README.md#rotation)); the role gains `CreateInference` on that workspace and the two STS actions.
+5. Update the AWS row of [sub-processors.md](../compliance/sub-processors.md) (and its changelog) to name the Claude Platform on AWS gateway, with the CISO / Security Analyst's confirmation of the classification: the AWS guide calls Anthropic and AWS independent processors.
+6. Set `COACH_PROVIDER=anthropic-aws` in the prod sops file and run `bin/deploy-prod.sh`.
+7. Verify one Coach turn and one assistant call (a route description) in production; CloudWatch names any missing setting.
+8. Remove `ANTHROPIC_API_KEY` from the prod sops file, and drop the `anthropic` provider's production path in a follow-up PR.
 
 ### Legal pages — before public launch
 
