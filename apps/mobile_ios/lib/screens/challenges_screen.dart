@@ -183,7 +183,6 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
   Widget _section(BuildContext context, String title, List<ChallengeView> rows, String emptyMsg,
       {bool showProgress = false}) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -191,12 +190,8 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
         const SizedBox(height: AppSpace.sm),
         if (rows.isEmpty)
           // One section of two is empty while the other has rows, so this
-          // is a line under its heading, not a whole-surface empty state.
-          Text(
-            emptyMsg,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          )
+          // is a row under its heading, not a whole-surface empty state.
+          EmptyState.inline(icon: Icons.emoji_events_outlined, title: emptyMsg)
         else
           ...rows.map((c) => ListCard.row(
                 title: c.title,
