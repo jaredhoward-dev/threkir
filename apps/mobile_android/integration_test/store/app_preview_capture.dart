@@ -160,9 +160,11 @@ void main() {
     unawaited(app.syncService.triggerSync('manual'));
     await pumpUntil(tester, () => runs.every((r) => app.runStore.isSynced(r.id)),
         describe: 'the ${runs.length} seeded runs to reach the server');
-    // The one-time Android battery hint would stop START short of the
-    // countdown; a runner who has recorded before has met it already.
+    // The one-time Android battery hint and "allow all the time" location
+    // nudge would stop START short of the countdown (the script grants fine
+    // location only); a runner who has recorded before has met both.
     await app.preferences.setBatteryOptHintShown();
+    await app.preferences.setBackgroundLocationNudgeDismissed(true);
     themeModeNotifier.value = ThemeMode.dark;
 
     final navigator = tester.state<NavigatorState>(find

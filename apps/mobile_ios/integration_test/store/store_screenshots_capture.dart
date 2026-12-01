@@ -15,6 +15,7 @@ import '../../lib/screens/park_courses_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
 import '../../lib/screens/run_detail_screen.dart';
+import '../../lib/screens/today_screen.dart';
 import '../../lib/widgets/disclosure_section.dart';
 import '../app_harness.dart';
 import 'demo_data.dart';
@@ -94,10 +95,15 @@ void main() {
 
     final l10n = l10nOf(tester, StoreSelectors.shell);
     themeModeNotifier.value = ThemeMode.dark;
-    for (final ready in StoreSelectors.todayReady) {
-      await pumpUntilFound(tester, ready,
-          describe: 'Today to draw ${ready.toString(describeSelf: true)}');
-    }
+    await pumpUntilFound(tester, StoreSelectors.todayHeroPlanDay,
+        describe: 'Today to draw the plan day in its hero');
+    // The progress card closes the page, below the demo club's upcoming
+    // event, so the list only builds it once scrolled to; then back to the
+    // top, where the missed-session prompt below is drawn.
+    final todayList = verticalListOf(TodayScreen);
+    await scrollUntilBuilt(tester, todayList, StoreSelectors.todayProgressSummary);
+    tester.state<ScrollableState>(todayList).position.jumpTo(0);
+    await tester.pump();
     // The plan panel's week grid ticks a session only once the server has
     // linked its run, which Today shows by dropping its "missed" prompt.
     await pumpUntil(tester, () => StoreSelectors.todayMissedPrompt.evaluate().isEmpty,
@@ -399,9 +405,10 @@ void main() {
     // the run store or the server. One a failed run left is dropped first.
     await app.runStore.clearInProgress();
     orphanedRecording.value = null;
-    // Past the one-time pre-run hint a runner has already met, so START goes
+    // Past the one-time pre-run hints a runner has already met, so START goes
     // straight into the countdown.
     await app.preferences.setBatteryOptHintShown();
+    await app.preferences.setBackgroundLocationNudgeDismissed(true);
     final location = ScriptedLocation();
     final platform = ScriptedLocation.install(location);
     final Map<String, Object?> live;

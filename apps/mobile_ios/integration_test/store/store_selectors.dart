@@ -44,15 +44,15 @@ abstract final class StoreSelectors {
   static Finder get shell => find.byType(HomeScreen);
 
   /// Today has drawn the plan's session for today: the hero in its plan-day
-  /// state (before the plan loads it reads "nothing planned"), and the
-  /// progress card that closes the page.
-  static List<Finder> get todayReady => [
-    find.byWidgetPredicate((w) =>
-        w is TodayHero &&
-        w.key == const Key('dashboardTodayHero') &&
-        w.state == TodayHeroState.planToday),
-    find.byKey(const Key('todayProgressSummary')),
-  ];
+  /// state (before the plan loads it reads "nothing planned").
+  static Finder get todayHeroPlanDay => find.byWidgetPredicate((w) =>
+      w is TodayHero &&
+      w.key == const Key('dashboardTodayHero') &&
+      w.state == TodayHeroState.planToday);
+
+  /// The progress card that closes Today, built once the list scrolls to it.
+  static Finder get todayProgressSummary =>
+      find.byKey(const Key('todayProgressSummary'));
 
   /// A "missed session" prompt on Today. The plan loads before the device's
   /// runs reach the server and the server links each to its session, so one
