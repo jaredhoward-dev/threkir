@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show GeolocatorPlatform;
 import 'package:integration_test/integration_test.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
@@ -404,6 +405,7 @@ void main() {
     // straight into the countdown.
     await app.preferences.setBatteryOptHintShown();
     await app.preferences.setBackgroundLocationNudgeDismissed(true);
+    await grantRunPermissions(tester);
     final location = ScriptedLocation();
     final platform = ScriptedLocation.install(location);
     final Map<String, Object?> live;
@@ -491,6 +493,38 @@ Future<void> pumpUntilSeedPushed(
       retry.start(app.syncService.triggerSync('manual'), DateTime.now);
     }
     await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Ask capture.sh for the Run screen's runtime permissions and, on Android,
+/// wait until every one is granted, so START goes straight to its countdown
+/// instead of behind a system dialog. iOS needs nothing: the app compiles
+/// permission_handler's iOS requests out (no PERMISSION_ macros in its
+/// Podfile), so they answer without a dialog, and location comes through
+/// geolocator, which capture.sh grants with `simctl privacy`.
+Future<void> grantRunPermissions(WidgetTester tester,
+    {Duration timeout = const Duration(seconds: 60)}) async {
+  // ignore: avoid_print
+  print(kGrantRunPermissionsLine);
+  if (!Platform.isAndroid) return;
+  final byName = <String, Permission>{
+    'ACCESS_FINE_LOCATION': Permission.location,
+    'POST_NOTIFICATIONS': Permission.notification,
+    'ACTIVITY_RECOGNITION': Permission.activityRecognition,
+  };
+  final deadline = DateTime.now().add(timeout);
+  while (true) {
+    final granted = {
+      for (final e in byName.entries) e.key: await e.value.isGranted,
+    };
+    final missing = missingPermissions(granted);
+    if (missing.isEmpty) return;
+    if (!DateTime.now().isBefore(deadline)) {
+      fail('timed out after ${timeout.inSeconds} s waiting for capture.sh to '
+          'grant ${missing.join(', ')} on $kGrantRunPermissionsLine; START '
+          'would raise a system dialog the test cannot answer');
+    }
+    await tester.pump(const Duration(milliseconds: 250));
   }
 }
 

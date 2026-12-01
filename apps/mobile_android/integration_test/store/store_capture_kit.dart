@@ -350,3 +350,24 @@ class SeedPushRetry {
       '${_lastError == null ? '' : ', the last threw $_lastError'}';
 }
 
+/// The line the suite prints when it needs the Run screen's runtime
+/// permissions; assets/store/capture.sh grants them when it reads it.
+const kGrantRunPermissionsLine = 'THREKIR_GRANT_RUN_PERMISSIONS';
+
+/// The Android runtime permissions START asks for (RunScreen's
+/// `_maybeRequestPermission`), by their manifest names, which capture.sh
+/// grants with `pm grant`. Ungranted, each request raises a system dialog the
+/// test cannot see or answer, and START never reaches its countdown: the
+/// capture on b4fc9ae8b waited 90 s on a Run screen that logged nothing.
+const kRunPermissions = [
+  'ACCESS_FINE_LOCATION',
+  'ACCESS_COARSE_LOCATION',
+  'POST_NOTIFICATIONS',
+  'ACTIVITY_RECOGNITION',
+];
+
+/// The names in [granted] that are not granted, in order, for the failure
+/// message when capture.sh's grants did not land.
+List<String> missingPermissions(Map<String, bool> granted) =>
+    [for (final e in granted.entries) if (!e.value) e.key];
+

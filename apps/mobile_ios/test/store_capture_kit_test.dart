@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -187,6 +188,30 @@ void main() {
     await scrollUntilBuilt(tester, list, find.byKey(const Key('target')));
 
     expect(find.byKey(const Key('target')), findsOneWidget);
+  });
+
+  group('run permissions', () {
+    test('capture.sh grants every permission START asks for, on the suite line',
+        () {
+      final script = File('../../assets/store/capture.sh').readAsStringSync();
+      final loop = RegExp(r'for p in ([A-Z_ ]+); do\s+adb[^\n]*pm grant')
+          .firstMatch(script);
+      expect(loop, isNotNull, reason: 'capture.sh has no pm grant loop');
+      expect(loop!.group(1)!.trim().split(RegExp(r'\s+')), kRunPermissions);
+      expect(script, contains('*$kGrantRunPermissionsLine*'));
+      expect(script, contains('xcrun simctl privacy "\$DEVICE" grant location'));
+    });
+
+    test('missingPermissions names the ungranted ones in order', () {
+      expect(
+          missingPermissions({
+            'ACCESS_FINE_LOCATION': true,
+            'POST_NOTIFICATIONS': false,
+            'ACTIVITY_RECOGNITION': false,
+          }),
+          ['POST_NOTIFICATIONS', 'ACTIVITY_RECOGNITION']);
+      expect(missingPermissions({'ACCESS_FINE_LOCATION': true}), isEmpty);
+    });
   });
 
   group('SeedPushRetry', () {

@@ -36,12 +36,43 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 
+BUNDLE=com.threkir.app
+
+# The live-run capture taps START, which asks for the Run screen's runtime
+# permissions; ungranted, each is a system dialog the test cannot answer. The
+# suite prints THREKIR_GRANT_RUN_PERMISSIONS before it opens the Run screen,
+# by then the app is installed, and this grants them (the list is
+# kRunPermissions in store_capture_kit.dart; a unit test holds the two
+# together). The suite then checks they landed, so a failed grant fails there.
+grant_run_permissions() {
+  case "$STORE_APP" in
+    mobile_android)
+      for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS ACTIVITY_RECOGNITION; do
+        adb -s "$DEVICE" shell pm grant "$BUNDLE" "android.permission.$p" \
+          || echo "warning: pm grant android.permission.$p failed" >&2
+      done
+      ;;
+    mobile_ios)
+      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" || echo "warning: simctl could not grant location" >&2
+      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" || echo "warning: simctl could not grant motion" >&2
+      ;;
+  esac
+}
+
 cd "$REPO_ROOT/apps/$STORE_APP"
 # WEB_BASE_URL points at a loopback port where nothing listens, so the coach's
 # capability read fails closed instead of reaching production. The account is
 # the local demo one from store_demo_seed.sql, signed in by the app's own
-# loopback-only dev auto-login.
-STORE_SCREENSHOTS_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
+# loopback-only dev auto-login. flutter drive's output is read line by line
+# for the grant line; every line is echoed for the job log.
+drive_exit=""
+while IFS= read -r line; do
+  printf '%s\n' "$line"
+  [[ "$line" == THREKIR_DRIVE_EXIT=* ]] && drive_exit="${line#*=}"
+  if [[ "$line" == *THREKIR_GRANT_RUN_PERMISSIONS* ]]; then
+    grant_run_permissions
+  fi
+done < <(STORE_SCREENSHOTS_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --driver integration_test/store/store_screenshots_driver.dart \
   --target integration_test/store/store_screenshots_capture.dart \
   --dart-define=SUPABASE_URL="$SUPABASE_URL" \
@@ -49,7 +80,8 @@ STORE_SCREENSHOTS_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
   --dart-define=WEB_BASE_URL="http://$HOST:7777" \
   --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo
+  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; echo "THREKIR_DRIVE_EXIT=$?")
+[ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the capture failed (its log is above)" >&2; exit 1; }
 
 for name in run-zones.png run-splits.png run-pacing.png progress.png plan.png coach.png session-plan.png gym-routine.png club.png park-course.png live-run.png bounds.json numbers.json; do
   [ -s "$OUT/$name" ] || { echo "error: the capture wrote no $name" >&2; exit 1; }

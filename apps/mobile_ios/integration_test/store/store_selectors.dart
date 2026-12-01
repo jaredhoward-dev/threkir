@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart' show MarkdownBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard;
+import 'package:run_recorder/run_recorder.dart' show RunRecorder;
 
 import '../../lib/dashboard_layout.dart';
 import '../../lib/local_routine_store.dart';
@@ -129,7 +130,11 @@ abstract final class StoreSelectors {
       .first;
 
   /// The live-run capture: the Run page as the shell builds it, recording on
-  /// the suite's scripted location (scripted_location.dart).
+  /// the suite's scripted location (scripted_location.dart). The recorder is
+  /// the platform-stream one, as the App Preview's: the shell's default on
+  /// Android also opens the receiver's own GNSS stream and prefers it, and
+  /// the emulator's receiver sits still at its default fix, so the scripted
+  /// fixes would never move the distance the capture checks.
   static Widget runScreen(RunApp app) => RunScreen(
         apiClient: app.apiClient,
         runStore: app.runStore,
@@ -142,6 +147,7 @@ abstract final class StoreSelectors {
         training: app.training,
         heartRate: app.heartRate,
         treadmill: app.treadmill,
+        recorderFactory: RunRecorder.new,
       );
   static Finder get runIdleStart => find.byKey(const ValueKey('run-idle-start'));
   static Finder get liveStats => find.byType(LiveStatsOverlay);
