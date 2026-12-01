@@ -88,27 +88,34 @@ internal class RunAttestor(
     private val submit: suspend (body: String) -> Unit,
     private val onFailure: (what: String, e: Throwable) -> Unit,
     private val gateTtlMs: Long = 60 * 60 * 1000L,
+    private val gateFailureTtlMs: Long = 5 * 60 * 1000L,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
     private var gate: Boolean? = null
     private var gateReadAtMs = 0L
+    private var gateHeldForMs = 0L
 
-    /// The gate is read at most once per [gateTtlMs]; a failed read counts as
-    /// closed for that long, as on the phone.
+    /// A gate the server answered is held for [gateTtlMs]. A failed read
+    /// counts as closed for only [gateFailureTtlMs]: a watch that synced its
+    /// first run on a flaky link would otherwise leave every run of the next
+    /// hour unattested.
     private suspend fun gateIsOpen(): Boolean {
         val cached = gate
-        if (cached != null && nowMs() - gateReadAtMs < gateTtlMs) return cached
+        if (cached != null && nowMs() - gateReadAtMs < gateHeldForMs) return cached
+        var heldFor = gateTtlMs
         val open = try {
             gateOpen()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             onFailure("run attestation gate not read; treated as off", e)
+            heldFor = gateFailureTtlMs
             false
         }
         gate = open
         gateReadAtMs = nowMs()
+        gateHeldForMs = heldFor
         return open
     }
 

@@ -124,6 +124,7 @@ class RunAttestationTest {
             submit = { b -> if (submitFails) throw IOException("HTTP 503") else submitted += b },
             onFailure = { what, _ -> failures += what },
             gateTtlMs = 1_000L,
+            gateFailureTtlMs = 100L,
             nowMs = { now },
         )
     }
@@ -159,6 +160,26 @@ class RunAttestationTest {
         assertEquals(AttestOutcome.GateClosed, h.attestor.attest(runId, emptyTrackSha))
         assertTrue(h.requested.isEmpty())
         assertEquals(1, h.failures.size)
+    }
+
+    @Test fun `a failed gate read is retried after the short window, a successful one after the TTL`() = runBlocking {
+        val h = Harness(gate = { throw IOException("offline") })
+        h.attestor.attest(runId, emptyTrackSha)
+        h.now = 99L
+        assertEquals(AttestOutcome.GateClosed, h.attestor.attest(runId, emptyTrackSha))
+        assertEquals(1, h.gateReads)
+        // The link is back: the next run after the short window reads the gate again.
+        h.gate = { true }
+        h.now = 100L
+        assertEquals(AttestOutcome.Submitted, h.attestor.attest(runId, emptyTrackSha))
+        assertEquals(2, h.gateReads)
+        // That answer is held for the full TTL, well past the failure window.
+        h.now = 1_099L
+        h.attestor.attest(runId, emptyTrackSha)
+        assertEquals(2, h.gateReads)
+        h.now = 1_100L
+        h.attestor.attest(runId, emptyTrackSha)
+        assertEquals(3, h.gateReads)
     }
 
     @Test fun `no token, nothing posted`() = runBlocking {
