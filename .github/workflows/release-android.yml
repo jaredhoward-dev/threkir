@@ -278,9 +278,8 @@ jobs:
           STRAVA_CLIENT_ID: ${{ secrets.MOBILE_STRAVA_CLIENT_ID }}
           REVENUECAT_API_KEY_ANDROID: ${{ secrets.MOBILE_REVENUECAT_API_KEY_ANDROID }}
           APP_RELEASE: ${{ steps.version.outputs.name }}
-          # A repository variable, not a secret: the Cloud project number is
-          # compiled into the app. Anything but digits is dropped, so a typo
-          # leaves attestation off rather than shipping a broken number.
+          # Anything but digits is dropped, so a typo leaves attestation off
+          # rather than shipping a broken number.
           PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER: ${{ vars.PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER }}
         run: |
           if [[ ! "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" =~ ^[0-9]+$ ]]; then

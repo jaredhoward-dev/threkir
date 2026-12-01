@@ -172,8 +172,7 @@ jobs:
           APP_RELEASE: ${{ github.event.release.tag_name }}
           PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER: ${{ vars.PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER }}
         run: |
-          # The Cloud project number turns on Play Integrity on the wrist;
-          # anything but digits is dropped, so a typo leaves it off.
+          # Anything but digits is dropped, so a typo leaves attestation off.
           if [[ ! "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" =~ ^[0-9]+$ ]]; then
             if [[ -n "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" ]]; then
               echo "::warning::PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER is not all digits; building without app attestation."
