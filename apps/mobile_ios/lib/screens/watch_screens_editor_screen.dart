@@ -23,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart'
         ChoiceChipOption,
         ChoiceChipRow,
         EmptyState,
+        ErrorState,
         FieldColumn,
         ListCard,
         ListSkeleton,
@@ -425,7 +426,14 @@ class _WatchScreensEditorScreenState extends State<WatchScreensEditorScreen> {
             rowHeight: 96,
             hasLeading: false,
           ),
-        _Phase.unreadable => _UnreadableState(onStartOver: _startOver),
+        // A saved layout this build cannot read: the shared error state, whose
+        // one way out is to start over rather than re-read the same bytes.
+        _Phase.unreadable => ErrorState(
+            message: l10n.watchScreensLoadFailed,
+            retryLabel: l10n.watchScreensStartOver,
+            onRetry: _startOver,
+            icon: Icons.error_outline,
+          ),
         _Phase.ready => _buildEditor(context, l10n),
       },
     );
@@ -482,41 +490,6 @@ class _WatchScreensEditorScreenState extends State<WatchScreensEditorScreen> {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _UnreadableState extends StatelessWidget {
-  final VoidCallback onStartOver;
-
-  const _UnreadableState({required this.onStartOver});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline, size: 48, color: theme.colorScheme.outline),
-            const SizedBox(height: 12),
-            Text(
-              l10n.watchScreensLoadFailed,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            FilledButton.tonalIcon(
-              onPressed: onStartOver,
-              icon: const Icon(Icons.restart_alt),
-              label: Text(l10n.watchScreensStartOver),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

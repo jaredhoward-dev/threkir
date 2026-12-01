@@ -11,6 +11,8 @@ import 'package:ui_kit/ui_kit.dart'
         AppSemanticColors,
         AppSpace,
         ChartCardHeader,
+        EmptyState,
+        EmptyStateAction,
         ListCard,
         ProgressBar,
         RootPage,
@@ -1923,98 +1925,79 @@ class _WelcomeEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.directions_run,
-                size: 64, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(l10n.dashboardWelcomeTitle,
-                style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            // Onboarding can create a plan before the first run exists, and
-            // its workout card then renders directly above this block.
-            Text(
-              planAbove
-                  ? l10n.dashboardFirstRunBodyWithPlan
-                  : l10n.dashboardWelcomeBody,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    // The Column hands the state unbounded height, so it draws just its
+    // content, centred in the sliver's remaining space, and never nests a
+    // scroll view inside the dashboard's own (decisions § 2686).
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        EmptyState(
+          icon: Icons.directions_run,
+          title: l10n.dashboardWelcomeTitle,
+          // Onboarding can create a plan before the first run exists, and
+          // its workout card then renders directly above this block.
+          body: planAbove
+              ? l10n.dashboardFirstRunBodyWithPlan
+              : l10n.dashboardWelcomeBody,
+          // Primary CTA: start recording. The welcome copy promises "record
+          // a run" as the first path, so the empty state leads with it.
+          // Hidden when the host can't reach the recorder (onStartRun null)
+          // rather than shown as a dead button.
+          ctaKey: const Key('dashboardWelcomeStart'),
+          ctaLabel: onStartRun == null
+              ? null
+              : startActivityAction(l10n, startActivity),
+          onCta: onStartRun,
+          ctaIcon: startActivity.icon,
+          // The other ways in: a plan, a goal, and the discoverability handle
+          // to bulk-import a Strava / Garmin / Health Connect history (the
+          // empty state used to leave import buried under Settings).
+          secondaryActions: [
+            if (onTrainForSomething case final train?)
+              EmptyStateAction(
+                key: const Key('dashboardWelcomeTrainForSomething'),
+                label: l10n.dashboardTrainForSomething,
+                icon: Icons.event_note,
+                onPressed: train,
               ),
+            EmptyStateAction(
+              key: const Key('dashboardWelcomeSetGoal'),
+              label: l10n.dashboardSetGoal,
+              icon: Icons.flag_outlined,
+              onPressed: onAddGoal,
             ),
-            const SizedBox(height: 24),
-            // Primary CTA: start recording. The welcome copy promises
-            // "record a run" as the first path, so the empty state leads
-            // with it (the goal / import handles used to be the only
-            // actions, leaving the promised recording path with no
-            // affordance). Hidden when the host can't reach the recorder
-            // (onStartRun null) rather than shown as a dead button.
-            if (onStartRun != null) ...[
-              FilledButton.icon(
-                key: const Key('dashboardWelcomeStart'),
-                onPressed: onStartRun,
-                icon: Icon(startActivity.icon),
-                label: Text(startActivityAction(l10n, startActivity)),
-              ),
-              const SizedBox(height: 12),
-            ],
-            // Two side-by-side secondary actions — "Set a goal" + the
-            // discoverability handle to bulk-import a Strava / Garmin /
-            // Health Connect history (the empty-state used to leave
-            // import buried under Settings).
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                if (onTrainForSomething != null)
-                  FilledButton.tonalIcon(
-                    key: const Key('dashboardWelcomeTrainForSomething'),
-                    onPressed: onTrainForSomething,
-                    icon: const Icon(Icons.event_note),
-                    label: Text(l10n.dashboardTrainForSomething),
-                  ),
-                FilledButton.tonalIcon(
-                  onPressed: onAddGoal,
-                  icon: const Icon(Icons.flag_outlined),
-                  label: Text(l10n.dashboardSetGoal),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onImport,
-                  icon: const Icon(Icons.upload_file),
-                  label: Text(l10n.dashboardImportRuns),
-                ),
-              ],
+            EmptyStateAction(
+              key: const Key('dashboardWelcomeImport'),
+              label: l10n.dashboardImportRuns,
+              icon: Icons.upload_file,
+              onPressed: onImport,
             ),
-            // A new account that lifts rather than runs was only ever offered
-            // a run; web's first-run card carries the same way out (#905).
-            if (onLogLift != null) ...[
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    l10n.dashboardFirstRunGymHint,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: onLogLift,
-                    icon: const Icon(Icons.fitness_center),
-                    label: Text(l10n.dashboardFirstRunGymAction),
-                  ),
-                ],
-              ),
-            ],
           ],
+          // A new account that lifts rather than runs was only ever offered
+          // a run; web's first-run card carries the same way out (#905). It
+          // is a hint sentence with its link, so it stays footer content
+          // rather than a bare secondary action.
+          footer: onLogLift == null
+              ? null
+              : Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10n.dashboardFirstRunGymHint,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: onLogLift,
+                      icon: const Icon(Icons.fitness_center),
+                      label: Text(l10n.dashboardFirstRunGymAction),
+                    ),
+                  ],
+                ),
         ),
-      ),
+      ],
     );
   }
 }

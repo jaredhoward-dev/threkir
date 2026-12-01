@@ -162,17 +162,9 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
                   onRetry: _load,
                 )
               : _row == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          l10n.publicRunUnavailable,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                  ? EmptyState(
+                      icon: Icons.lock_outline,
+                      title: l10n.publicRunUnavailable,
                     )
                   : LayoutBuilder(
                       builder: (context, viewport) =>

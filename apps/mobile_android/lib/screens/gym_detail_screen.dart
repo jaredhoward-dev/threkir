@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart'
         DetailHero,
         DetailMeta,
         DetailPage,
+        EmptyState,
         ListCard,
         SectionHeader,
         TextLane;
@@ -622,12 +623,9 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
           ),
           Expanded(
             child: w == null
-                ? Center(
-                    child: Text(
-                      l10n.gymNotFound,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
+                ? EmptyState(
+                    icon: Icons.fitness_center,
+                    title: l10n.gymNotFound,
                   )
                 : _body(w, theme, l10n),
           ),

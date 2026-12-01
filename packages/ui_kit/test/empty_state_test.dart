@@ -196,4 +196,41 @@ void main() {
     expect(tester.getTopLeft(find.text('Paramètres')).dy,
         greaterThan(tester.getTopLeft(find.textContaining('Aucun')).dy));
   });
+
+  testWidgets('ctaKey and an action key land on the drawn buttons',
+      (tester) async {
+    await _pump(
+      tester,
+      EmptyState(
+        icon: Icons.directions_run,
+        title: 'Welcome',
+        ctaLabel: 'Record a run',
+        onCta: () {},
+        ctaKey: const Key('cta'),
+        secondaryActions: [
+          EmptyStateAction(
+              key: const Key('import'),
+              label: 'Import',
+              icon: Icons.upload,
+              onPressed: () {}),
+        ],
+      ),
+    );
+    expect(tester.widget(find.byKey(const Key('cta'))), isA<FilledButton>());
+    expect(tester.widget(find.byKey(const Key('import'))), isA<TextButton>());
+  });
+
+  testWidgets('inline ctaKey lands on its text button', (tester) async {
+    await _pump(
+      tester,
+      EmptyState.inline(
+        icon: Icons.search_off,
+        title: 'No matches',
+        ctaLabel: 'Clear',
+        onCta: () {},
+        ctaKey: const Key('clear'),
+      ),
+    );
+    expect(tester.widget(find.byKey(const Key('clear'))), isA<TextButton>());
+  });
 }

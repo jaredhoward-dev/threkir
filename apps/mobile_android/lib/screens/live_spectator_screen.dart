@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppSemanticColors,
+        EmptyState,
         ListSkeleton,
         MapFirstPage,
         PageBarTitle,
@@ -683,17 +684,9 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
         overlays: [status],
         map: PageBody(
           child: _newestPoint == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      l10n.liveSpectatorWaitingGps,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
+              ? EmptyState(
+                  icon: Icons.location_searching,
+                  title: l10n.liveSpectatorWaitingGps,
                 )
               : LiveRunMap(
                   track: _line,
