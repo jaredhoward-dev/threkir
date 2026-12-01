@@ -1171,7 +1171,7 @@ Who listed a race and where its course came from. `race_source.ts` takes the cat
 
 The signed-in runner's `show_mascot` outside the settings page. The reading rules live in the rune-free `mascot_pref_read.ts` with the user id and the settings cache passed in; `mascot_pref.ts` wires `auth.user?.id`, `peekCachedSettings` and `loadSettings` (pinned by a source-read case). Covers signed out and a cold cache as unknown, a stored true / false and the device override, the server answer winning, a failed read falling back to the cache, peek and load agreeing on one stored value, and storage that throws (a private window) reading as unknown rather than crashing the empty state or rejecting the load.
 
-### `apps/web/src/lib/parks/park_course_standing.test.ts` — 14 tests
+### `apps/web/src/lib/parks/park_course_standing.test.ts` — 17 tests
 
 Run detail's off-board notes (issue #1455, decisions § 2629 + § 2635): the provenance-or-activity block, the excluded and under-review sentences with and without a reason, an unknown state left out, the run note after the per-time notes; each excluded or under-review note offers an appeal naming the course and time, the activity note offers the activity change and a provenance note nothing, a run already on foot reads "being checked again" with no action, `ON_FOOT_ACTIVITY_TYPES` / `isOnFootActivity`, and `parkCourseTimesFor` never explains run B with run A's read.
 
