@@ -53,6 +53,7 @@ import '../widgets/session_plan_picker.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/race_preflight_dialog.dart';
+import '../widgets/section_scroll_view.dart';
 import '../training_service.dart' show TrainingService;
 import 'club_detail_screen.dart' show ClubDetailScreen;
 
@@ -1447,7 +1448,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ],
       body: contentColumn(
         context,
-        ListView(
+        SectionScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
             DetailHero(

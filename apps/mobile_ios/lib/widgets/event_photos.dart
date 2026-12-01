@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
@@ -16,6 +17,7 @@ import '../preferences.dart' show formatDistanceForPref;
 import '../social_service.dart' show RecentRunRow;
 import '../undo_queue.dart';
 import 'photo_lightbox.dart';
+import 'section_scroll_view.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
 
@@ -29,7 +31,11 @@ import 'undo_bar.dart';
 /// organiser, or the event's host) also posts with no run, and hides any
 /// photo; a hidden photo leaves the gallery for everyone else. Read-only for
 /// anon viewers.
-class EventPhotos extends StatefulWidget {
+///
+/// Builds a sliver, so it goes in a [SectionScrollView] or a
+/// CustomScrollView: the gallery (up to 100 photos) builds only the rows
+/// near the viewport.
+class EventPhotos extends StatefulWidget implements SliverSection {
   final ApiClient api;
   final String eventId;
   final DateTime instanceStart;
@@ -429,14 +435,14 @@ class _EventPhotosState extends State<EventPhotos> {
     final cs = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
 
-    if (_loading) return const SizedBox.shrink();
+    if (_loading) return const SliverToBoxAdapter();
     if (_photos.isEmpty && !_loadFailed && !widget.canAdd) {
-      return const SizedBox.shrink();
+      return const SliverToBoxAdapter();
     }
     final visibleCount = _photos.where((p) => p.hiddenAt == null).length;
     final stewardCanPost = _stewardCanPost;
 
-    return Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 24),
@@ -506,35 +512,70 @@ class _EventPhotosState extends State<EventPhotos> {
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: cs.onSurfaceVariant),
           )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final p in _photos)
-                _PhotoTile(
-                  url: _galleryUrl(p),
-                  caption: p.caption,
-                  uploader: p.uploaderName ?? l10n.eventPhotoRunnerFallback,
-                  hidden: p.hiddenAt != null,
-                  busy: _busyId == p.id,
-                  onTap: () => _openLightbox(p),
-                  onHide: _steward && p.hiddenAt == null ? () => _hide(p) : null,
-                  onRestore:
-                      _steward && p.hiddenAt != null ? () => _restore(p) : null,
-                  onDelete: widget.currentUserId != null &&
-                          p.ownerId == widget.currentUserId
-                      ? () => _delete(p)
-                      : null,
-                ),
-            ],
-          ),
+      ],
+    );
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: header),
+        if (!_loadFailed && _photos.isNotEmpty) _gallery(l10n),
       ],
     );
   }
+
+  /// The photos in rows of as many [_PhotoTile]s as fit, as the Wrap it
+  /// replaces laid them out, built one row at a time as they near the
+  /// viewport.
+  Widget _gallery(AppLocalizations l10n) {
+    const gap = 8.0;
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final perRow = math.max(
+          1,
+          ((constraints.crossAxisExtent + gap) / (_PhotoTile.width + gap))
+              .floor(),
+        );
+        return SliverList.builder(
+          itemCount: (_photos.length / perRow).ceil(),
+          itemBuilder: (context, row) {
+            final start = row * perRow;
+            final end = math.min(start + perRow, _photos.length);
+            return Padding(
+              padding: EdgeInsets.only(top: row == 0 ? 0 : gap),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = start; i < end; i++) ...[
+                    if (i > start) const SizedBox(width: gap),
+                    _tile(_photos[i], l10n),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _tile(EventPhotoView p, AppLocalizations l10n) => _PhotoTile(
+        url: _galleryUrl(p),
+        caption: p.caption,
+        uploader: p.uploaderName ?? l10n.eventPhotoRunnerFallback,
+        hidden: p.hiddenAt != null,
+        busy: _busyId == p.id,
+        onTap: () => _openLightbox(p),
+        onHide: _steward && p.hiddenAt == null ? () => _hide(p) : null,
+        onRestore: _steward && p.hiddenAt != null ? () => _restore(p) : null,
+        onDelete: widget.currentUserId != null &&
+                p.ownerId == widget.currentUserId
+            ? () => _delete(p)
+            : null,
+      );
 }
 
 class _PhotoTile extends StatelessWidget {
+  static const double width = 150;
+
   final String url;
   final String? caption;
   final String uploader;
@@ -562,7 +603,7 @@ class _PhotoTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     return SizedBox(
-      width: 150,
+      width: width,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
