@@ -273,7 +273,12 @@ Deno.test('app_attest: an assertion by an unregistered key is 409 unknown_key, n
 
 Deno.test('app_attest: no App ID configured is 503 before the track is read', async () => {
   let read = false;
-  const h = harness({ trackBytes: async () => (read = true, TRACK) });
+  const h = harness({
+    trackBytes: async () => {
+      read = true;
+      return TRACK;
+    },
+  });
   const res = await makeRunAttestHandler(h.deps)(post(attestBody('attestation', fx.production.attestation)));
   assertEquals(res.status, 503);
   assertEquals(await res.json(), { error: 'not_configured' });
