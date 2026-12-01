@@ -109,7 +109,7 @@ void installRunAttestor() {
   const channel = MethodChannel('run_app/play_integrity');
   final attestor = RunAttestor(
     gateOpen: () async =>
-        await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled') == true,
+        await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled', params: const {}, get: true) == true,
     requestToken: (hash) => channel.invokeMethod<String>('requestToken', {
       'requestHash': hash,
       'cloudProjectNumber': kPlayIntegrityCloudProjectNumber,
