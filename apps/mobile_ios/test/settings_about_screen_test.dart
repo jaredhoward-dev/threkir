@@ -50,8 +50,9 @@ void main() {
     expect(find.text('0.1.0 (dev)'), findsNothing);
   });
 
-  testWidgets('version tile shows the runtime version and build number',
-      (tester) async {
+  testWidgets('version tile shows the runtime version and build number', (
+    tester,
+  ) async {
     PackageInfo.setMockInitialValues(
       appName: 'Run',
       packageName: 'com.example.run',
@@ -64,8 +65,9 @@ void main() {
     expect(find.text('1.2.3 (45)'), findsOneWidget);
   });
 
-  testWidgets('rows read version → update → open-source licenses',
-      (tester) async {
+  testWidgets('rows read version → update → open-source licenses', (
+    tester,
+  ) async {
     // The update path is why this screen is called About & updates rather
     // than Licenses — the version and the update affordance come first, the
     // licenses page last.
@@ -81,10 +83,13 @@ void main() {
     // Opening the screen used to fire a Play round-trip from initState —
     // an unasked-for network call on every visit to the licenses page.
     var checkCalls = 0;
-    await _pumpUpdate(tester, checkUpdate: () async {
-      checkCalls++;
-      return AppUpdateStatus.upToDate;
-    });
+    await _pumpUpdate(
+      tester,
+      checkUpdate: () async {
+        checkCalls++;
+        return AppUpdateStatus.upToDate;
+      },
+    );
     await tester.pump();
     expect(checkCalls, 0);
     expect(find.byKey(const Key('update-check')), findsOneWidget);
@@ -92,20 +97,26 @@ void main() {
 
   testWidgets('tapping Check for updates runs the check', (tester) async {
     var checkCalls = 0;
-    await _pumpUpdate(tester, checkUpdate: () async {
-      checkCalls++;
-      return AppUpdateStatus.upToDate;
-    });
+    await _pumpUpdate(
+      tester,
+      checkUpdate: () async {
+        checkCalls++;
+        return AppUpdateStatus.upToDate;
+      },
+    );
     await tester.tap(find.byKey(const Key('update-check')));
     await tester.pumpAndSettle();
     expect(checkCalls, 1);
     expect(find.byKey(const Key('update-uptodate')), findsOneWidget);
   });
 
-  testWidgets('update available renders the row + Update button',
-      (tester) async {
-    await _pumpUpdate(tester,
-        checkUpdate: () async => AppUpdateStatus.available);
+  testWidgets('update available renders the row + Update button', (
+    tester,
+  ) async {
+    await _pumpUpdate(
+      tester,
+      checkUpdate: () async => AppUpdateStatus.available,
+    );
     await tester.tap(find.byKey(const Key('update-check')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('update-available')), findsOneWidget);
@@ -126,10 +137,13 @@ void main() {
     expect(performCalls, 1);
   });
 
-  testWidgets('up to date renders the reassurance row, no Update button',
-      (tester) async {
-    await _pumpUpdate(tester,
-        checkUpdate: () async => AppUpdateStatus.upToDate);
+  testWidgets('up to date renders the reassurance row, no Update button', (
+    tester,
+  ) async {
+    await _pumpUpdate(
+      tester,
+      checkUpdate: () async => AppUpdateStatus.upToDate,
+    );
     await tester.tap(find.byKey(const Key('update-check')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('update-uptodate')), findsOneWidget);
@@ -138,16 +152,19 @@ void main() {
 
   testWidgets('unavailable (dev / sideload / iOS) says so instead of going '
       'silent', (tester) async {
-    await _pumpUpdate(tester,
-        checkUpdate: () async => AppUpdateStatus.unavailable);
+    await _pumpUpdate(
+      tester,
+      checkUpdate: () async => AppUpdateStatus.unavailable,
+    );
     await tester.tap(find.byKey(const Key('update-check')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('update-unavailable')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Update'), findsNothing);
   });
 
-  testWidgets('links every legal document web links from its settings footer',
-      (tester) async {
+  testWidgets('links every legal document web links from its settings footer', (
+    tester,
+  ) async {
     // Before this screen existed the only links to any of these lived on
     // the pre-account sign-up form — a signed-in user could not reach the
     // Privacy Policy or the Terms from anywhere in the app.
@@ -159,18 +176,27 @@ void main() {
   });
 
   test('legal document URLs resolve against the web host', () {
-    expect(legalDocUrl(LegalDoc.privacy, webBase: 'https://threkir.com'),
-        'https://threkir.com/privacy');
-    expect(legalDocUrl(LegalDoc.terms, webBase: 'https://threkir.com/'),
-        'https://threkir.com/terms');
-    expect(legalDocUrl(LegalDoc.cookieNotice, webBase: 'https://preview.test'),
-        'https://preview.test/cookie-notice');
-    expect(legalDocUrl(LegalDoc.healthDataNotice, webBase: ''),
-        'https://threkir.com/health-data-notice');
+    expect(
+      legalDocUrl(LegalDoc.privacy, webBase: 'https://threkir.com'),
+      'https://threkir.com/privacy',
+    );
+    expect(
+      legalDocUrl(LegalDoc.terms, webBase: 'https://threkir.com/'),
+      'https://threkir.com/terms',
+    );
+    expect(
+      legalDocUrl(LegalDoc.cookieNotice, webBase: 'https://preview.test'),
+      'https://preview.test/cookie-notice',
+    );
+    expect(
+      legalDocUrl(LegalDoc.healthDataNotice, webBase: ''),
+      'https://threkir.com/health-data-notice',
+    );
   });
 
-  testWidgets('checking state shows while the update check is in flight',
-      (tester) async {
+  testWidgets('checking state shows while the update check is in flight', (
+    tester,
+  ) async {
     final gate = Completer<AppUpdateStatus>();
     await _pumpUpdate(tester, checkUpdate: () => gate.future);
     await tester.tap(find.byKey(const Key('update-check')));
@@ -182,9 +208,47 @@ void main() {
     expect(find.byKey(const Key('update-uptodate')), findsOneWidget);
   });
 
+  Future<void> pumpRate(WidgetTester tester, Future<void> Function() open) =>
+      tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsAboutScreen(openStoreListing: open),
+        ),
+      );
+
+  testWidgets('Rate Threkir opens the store listing, with no question first', (
+    tester,
+  ) async {
+    var opened = 0;
+    await pumpRate(tester, () async => opened++);
+    await tester.pump();
+    expect(find.text('Rate Threkir'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rate-app')));
+    await tester.pump();
+    expect(opened, 1);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('Rate Threkir says so when the store page will not open', (
+    tester,
+  ) async {
+    await pumpRate(tester, () async => throw Exception('no store'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('rate-app')));
+    await tester.pump();
+    expect(
+      find.text("Couldn't open the store page. Try again later."),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 7));
+  });
+
   worstCaseTestWidgets('the about page', (tester, locale) async {
     await tester.pumpWidget(
-        worstCaseApp(locale: locale, home: const SettingsAboutScreen()));
+      worstCaseApp(locale: locale, home: const SettingsAboutScreen()),
+    );
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'About');
   });

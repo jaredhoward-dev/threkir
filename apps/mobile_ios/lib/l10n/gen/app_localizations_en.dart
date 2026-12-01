@@ -9842,6 +9842,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t start the update. Try again from the Play Store.';
 
   @override
+  String get aboutRateApp => 'Rate Threkir';
+
+  @override
+  String get aboutRateAppSubtitle =>
+      'Leave a rating or review on the store page';
+
+  @override
+  String get aboutRateFailed =>
+      'Couldn\'t open the store page. Try again later.';
+
+  @override
   String get legalPrivacy => 'Privacy Policy';
 
   @override

@@ -5,6 +5,7 @@ import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.util.zip.GZIPOutputStream
 
@@ -146,3 +147,30 @@ internal fun gzipTrackToTempFile(src: File): File {
     }
     return out
 }
+
+// ───────────────────────── run attestation ─────────────────────────
+
+/// `run_attestation_enabled()`: the server's `park_course_attestation` gate,
+/// readable by any signed-in user (decisions § 2670).
+internal fun buildRunAttestationEnabledRequest(baseUrl: String, anonKey: String, token: String): Request =
+    Request.Builder()
+        .url("$baseUrl/rest/v1/rpc/run_attestation_enabled")
+        .header("apikey", anonKey)
+        .header("Authorization", "Bearer $token")
+        .header("Content-Type", "application/json")
+        .post("{}".toRequestBody("application/json".toMediaType()))
+        .build()
+
+/// The `run-attest` Edge Function call, with a [buildRunAttestBody] body.
+internal fun buildRunAttestRequest(baseUrl: String, anonKey: String, token: String, body: String): Request =
+    Request.Builder()
+        .url("$baseUrl/functions/v1/run-attest")
+        .header("apikey", anonKey)
+        .header("Authorization", "Bearer $token")
+        .header("Content-Type", "application/json")
+        .post(body.toRequestBody("application/json".toMediaType()))
+        .build()
+
+/// PostgREST answers a scalar function with its JSON value; only `true` opens
+/// the gate.
+internal fun parseRunAttestationEnabled(body: String): Boolean = body.trim() == "true"

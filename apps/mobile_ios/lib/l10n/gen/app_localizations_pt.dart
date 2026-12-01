@@ -9957,6 +9957,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível iniciar a atualização. Tente novamente na Play Store.';
 
   @override
+  String get aboutRateApp => 'Avaliar o Threkir';
+
+  @override
+  String get aboutRateAppSubtitle =>
+      'Deixe uma avaliação ou comentário na loja';
+
+  @override
+  String get aboutRateFailed =>
+      'Não foi possível abrir a página da loja. Tente novamente mais tarde.';
+
+  @override
   String get legalPrivacy => 'Política de Privacidade';
 
   @override
@@ -34854,6 +34865,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get aboutUpdateFailed =>
       'Não foi possível iniciar a atualização. Tente novamente na Play Store.';
+
+  @override
+  String get aboutRateApp => 'Avaliar o Threkir';
+
+  @override
+  String get aboutRateAppSubtitle =>
+      'Deixe uma avaliação ou comentário na loja';
+
+  @override
+  String get aboutRateFailed =>
+      'Não foi possível abrir a página da loja. Tente novamente mais tarde.';
 
   @override
   String get legalPrivacy => 'Política de Privacidade';

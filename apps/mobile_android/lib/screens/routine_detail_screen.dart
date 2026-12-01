@@ -1,7 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppBarAction, DetailHero, DetailMeta, DetailPage;
+    show AppBarAction, DetailHero, DetailMeta, DetailPage, EmptyState;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, ListCard, StatusPill, StatusPillSize;
@@ -317,12 +317,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           ),
           Expanded(
             child: r == null
-                ? Center(
-                    child: Text(
-                      l10n.gymRoutineNotFound,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
+                ? EmptyState(
+                    icon: Icons.list_alt,
+                    title: l10n.gymRoutineNotFound,
                   )
                 : _body(r, theme, l10n),
           ),

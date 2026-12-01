@@ -1880,37 +1880,27 @@ class _RunsScreenState extends State<RunsScreen>
   }
 
   Widget _noMatchState(ThemeData theme, AppLocalizations l10n) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Icon(Icons.event_busy,
-              size: 48, color: theme.colorScheme.outline),
-          const SizedBox(height: 12),
-          Text(
-            l10n.historyNoMatch,
-            style: theme.textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () {
-              _searchCtl.clear();
-              setState(() {
-                _query = '';
-                _activityFilter = null;
-                _sourceFilter = null;
-                _range = _RunsRange.all;
-                _customFrom = null;
-                _customTo = null;
-                _resetPaging();
-                _recompute();
-              });
-              _persistFilters();
-            },
-            child: Text(l10n.historyClearFilters),
-          ),
-        ],
-      ),
+    // A row of the history list, so the state gets unbounded height and
+    // draws only its content.
+    return EmptyState(
+      icon: Icons.event_busy,
+      title: l10n.historyNoMatch,
+      ctaLabel: l10n.historyClearFilters,
+      ctaIcon: Icons.filter_alt_off,
+      onCta: () {
+        _searchCtl.clear();
+        setState(() {
+          _query = '';
+          _activityFilter = null;
+          _sourceFilter = null;
+          _range = _RunsRange.all;
+          _customFrom = null;
+          _customTo = null;
+          _resetPaging();
+          _recompute();
+        });
+        _persistFilters();
+      },
     );
   }
 

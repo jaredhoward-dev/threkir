@@ -8,7 +8,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import { fixture } from './testdata/app_attest_fixture.ts';
 import { type AppAttestDeps, makeRunAttestHandler, type RunAttestDeps, type RunAttestSource } from './handler.ts';
 import { pemToDer } from './app_attest.ts';
-import { attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
+import { attestedBy, attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
 
 const RUN = '5b000000-0000-4000-8000-000000000001';
 const OWNER = '5a000000-0000-4000-8000-0000000000a1';
@@ -136,6 +136,19 @@ Deno.test('a Play Integrity token on a watch run with no relay claim is the watc
   const h = harness({ src: WATCH_SRC });
   assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 200);
   assert(h.recorded[0].summary.passed);
+});
+
+// Decisions § 2682: a Wear OS watch uploads its own run and attests it with
+// Play Integrity on the watch, so the body carries no `via` and the derived
+// attester is the recorder.
+Deno.test('a Wear OS run the watch attested itself reaches the database with no relay claim', async () => {
+  const seen: unknown[] = [];
+  const h = harness({ src: WATCH_SRC, record: async (r) => (seen.push(r), 'recorded') });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 200);
+  assertEquals(seen.length, 1);
+  assertEquals((seen[0] as { platform: string; via: unknown }).platform, 'play_integrity');
+  assertEquals((seen[0] as { platform: string; via: unknown }).via, null);
+  assertEquals(attestedBy('watch', 'play_integrity', null), 'recorder');
 });
 
 Deno.test('a phone\'s own run cannot claim a relay: 422 before Google', async () => {

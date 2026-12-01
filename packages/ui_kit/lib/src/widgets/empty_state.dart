@@ -22,6 +22,9 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onCta;
   final IconData ctaIcon;
 
+  /// Key for the primary CTA button, so a test or a tour can find it.
+  final Key? ctaKey;
+
   /// Further ways out below the CTA, for a surface with more than one honest
   /// next step (the plans list offers its built-in starter plans here). Laid
   /// out by the caller; this widget only spaces it.
@@ -48,6 +51,7 @@ class EmptyState extends StatelessWidget {
     this.ctaLabel,
     this.onCta,
     this.ctaIcon = Icons.add,
+    this.ctaKey,
     this.footer,
     this.illustration,
     this.secondaryActions = const [],
@@ -66,6 +70,7 @@ class EmptyState extends StatelessWidget {
     this.ctaLabel,
     this.onCta,
     this.ctaIcon = Icons.add,
+    this.ctaKey,
   })  : footer = null,
         illustration = null,
         secondaryActions = const [],
@@ -108,6 +113,7 @@ class EmptyState extends StatelessWidget {
                 ),
                 if (ctaLabel != null)
                   TextButton.icon(
+                    key: ctaKey,
                     onPressed: onCta,
                     icon: Icon(ctaIcon, size: 18),
                     label: Text(ctaLabel!),
@@ -150,6 +156,7 @@ class EmptyState extends StatelessWidget {
             if (ctaLabel != null) ...[
               const SizedBox(height: 16),
               FilledButton.icon(
+                key: ctaKey,
                 onPressed: onCta,
                 icon: Icon(ctaIcon),
                 label: Text(ctaLabel!),
@@ -163,6 +170,7 @@ class EmptyState extends StatelessWidget {
                 children: [
                   for (final a in secondaryActions)
                     TextButton.icon(
+                      key: a.key,
                       onPressed: a.onPressed,
                       icon: Icon(a.icon),
                       label: Text(a.label),
@@ -200,9 +208,13 @@ class EmptyStateAction {
   final IconData icon;
   final VoidCallback onPressed;
 
+  /// Key for the drawn button, so a test or a tour can find it.
+  final Key? key;
+
   const EmptyStateAction({
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.key,
   });
 }

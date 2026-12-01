@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppSpace,
         EmptyState,
         ListCard,
+        LoadingState,
         PageHeader,
         PushedPage,
         SheetScaffold;
@@ -17,6 +18,7 @@ import '../explore_viewport.dart' show ExplorePin, ExploreSort;
 import '../fab_clearance.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../routes_views.dart';
+import 'error_state.dart';
 
 /// The pieces Explore routes, Explore segments and Mine share (decisions
 /// § 2611): one menu for the three views, the bar that floats on a map's top
@@ -673,7 +675,6 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     return SheetScaffold.expanding(
       pinned: AppSearchField(
@@ -685,8 +686,21 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
         onChanged: _onChanged,
         onSubmitted: _run,
       ),
+      // The one-row state forms, though the hits are the sheet's main list:
+      // the field autofocuses, so the keyboard covers most of the sheet and a
+      // full-size state would sit under it (decisions § 2686).
       slivers: [
-        if (_busy)
+        // A first search draws skeleton rows where the hits will stand; a
+        // refined one keeps the last hits and shows a spinner over them.
+        if (_busy && _hits.isEmpty)
+          SliverToBoxAdapter(
+            child: LoadingState.section(
+              label: l10n.commonLoading,
+              hasLeading: false,
+              padding: const EdgeInsets.all(AppSpace.md),
+            ),
+          )
+        else if (_busy)
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(AppSpace.md),
@@ -696,15 +710,23 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
         if (!_busy && _failed)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: Text(widget.failedText, style: theme.textTheme.bodyMedium),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: AppErrorState.inline(
+                key: const ValueKey('explore-search-failed'),
+                message: widget.failedText,
+                onRetry: () => _run(_query),
+              ),
             ),
           )
         else if (!_busy && _query.isNotEmpty && _hits.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: Text(widget.emptyText, style: theme.textTheme.bodyMedium),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: EmptyState.inline(
+                key: const ValueKey('explore-search-empty'),
+                icon: Icons.search_off,
+                title: widget.emptyText,
+              ),
             ),
           ),
         SliverList.builder(

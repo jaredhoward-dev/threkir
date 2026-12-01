@@ -6,7 +6,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSpace, ChartCardHeader, PageBarTitle, PageHeader;
+    show AppSpace, ChartCardHeader, EmptyState, PageBarTitle, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/age_grade.dart';
 import '../lib/goals.dart';
@@ -508,6 +508,27 @@ void main() {
           runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
       expect(find.text('Set a goal'), findsOneWidget);
       expect(find.text('Import runs'), findsOneWidget);
+    });
+
+    testWidgets(
+        'the welcome is the shared EmptyState, its other ways in typed '
+        'secondary actions (decisions § 2686)', (tester) async {
+      final s = await _makeStores();
+      await _pump(tester,
+          runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
+      final state = find.byType(EmptyState);
+      expect(state, findsOneWidget);
+      expect(find.descendant(of: state, matching: find.text('Welcome!')),
+          findsOneWidget);
+      final labels = [
+        for (final a in tester.widget<EmptyState>(state).secondaryActions)
+          a.label,
+      ];
+      expect(labels, containsAllInOrder(['Set a goal', 'Import runs']));
+      expect(tester.widget(find.byKey(const Key('dashboardWelcomeSetGoal'))),
+          isA<TextButton>());
+      expect(tester.widget(find.byKey(const Key('dashboardWelcomeImport'))),
+          isA<TextButton>());
     });
 
     testWidgets(
