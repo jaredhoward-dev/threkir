@@ -22968,6 +22968,17 @@ class AppLocalizationsJa extends AppLocalizations {
       '依頼を送信できませんでした。もう一度お試しください。';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      '確認済み：担当者がこのタイムを確認し、ランキングから外したままにしました。';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => '任意';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'このタイムはすでに担当者が確認しました。状況が変わったら、もう一度依頼できます。';
+
+  @override
   String get runDetailParkCourseActivityAction => 'アクティビティの種類を変更';
 
   @override

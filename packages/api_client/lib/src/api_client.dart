@@ -307,9 +307,11 @@ class ApiClient {
 
   /// Ask for a review of the caller's own excluded or under-review park
   /// course time (issue #1455, decisions § 2635). `appeal_segment_effort`
-  /// holds every rule and changes nothing by itself; an admin decides. Throws
-  /// the [PostgrestException] it refused with: 23505 already asked, P0002 or
-  /// 22023 no longer off the board. Mirrors web `appealSegmentEffort`.
+  /// holds every rule and changes nothing by itself; an admin decides. The
+  /// note may be empty, and a second call while one waits returns that
+  /// appeal (decisions § 2669). Throws the [PostgrestException] it refused
+  /// with: 22023 with hint `appeal_reviewed` already decided, P0002 or 22023
+  /// no longer off the board. Mirrors web `appealSegmentEffort`.
   Future<String> appealSegmentEffort({
     required String effortId,
     required String notes,

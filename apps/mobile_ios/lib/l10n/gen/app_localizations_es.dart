@@ -24645,6 +24645,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo enviar la solicitud. Inténtalo de nuevo.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Revisado: una persona comprobó este tiempo y lo dejó fuera de la clasificación.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Opcional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Una persona ya revisó este tiempo. Puedes volver a pedirlo si algo cambia.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Cambiar tipo de actividad';
 
   @override

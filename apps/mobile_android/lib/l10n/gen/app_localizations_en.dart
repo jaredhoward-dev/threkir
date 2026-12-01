@@ -24386,6 +24386,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t send the request. Try again.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Reviewed: a person checked this time and kept it off the board.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Optional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'A person already reviewed this time. You can ask again if anything about it changes.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Change activity type';
 
   @override

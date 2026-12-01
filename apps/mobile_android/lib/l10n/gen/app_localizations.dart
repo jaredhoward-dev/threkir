@@ -38185,6 +38185,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t send the request. Try again.'**
   String get runDetailParkCourseAppealErrorFailed;
 
+  /// Status line on an off-board park course time whose appeal a person decided and kept off the board (decisions § 2669).
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed: a person checked this time and kept it off the board.'**
+  String get runDetailParkCourseAppealReviewed;
+
+  /// Helper under the appeal note field: the note may be left empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get runDetailParkCourseAppealNoteOptional;
+
+  /// Error when the runner asks again for a review of a time a person already reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'A person already reviewed this time. You can ask again if anything about it changes.'**
+  String get runDetailParkCourseAppealErrorReviewed;
+
   /// Run detail: button changing the run's activity type when that keeps its course times off the boards
   ///
   /// In en, this message translates to:

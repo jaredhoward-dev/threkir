@@ -31693,6 +31693,18 @@
   "@runDetailParkCourseAppealErrorFailed": {
     "description": "Error: the review request could not be sent"
   },
+  "runDetailParkCourseAppealReviewed": "Reviewed: a person checked this time and kept it off the board.",
+  "@runDetailParkCourseAppealReviewed": {
+    "description": "Status line on an off-board park course time whose appeal a person decided and kept off the board (decisions § 2669)."
+  },
+  "runDetailParkCourseAppealNoteOptional": "Optional",
+  "@runDetailParkCourseAppealNoteOptional": {
+    "description": "Helper under the appeal note field: the note may be left empty."
+  },
+  "runDetailParkCourseAppealErrorReviewed": "A person already reviewed this time. You can ask again if anything about it changes.",
+  "@runDetailParkCourseAppealErrorReviewed": {
+    "description": "Error when the runner asks again for a review of a time a person already reviewed."
+  },
   "runDetailParkCourseActivityAction": "Change activity type",
   "@runDetailParkCourseActivityAction": {
     "description": "Run detail: button changing the run's activity type when that keeps its course times off the boards"

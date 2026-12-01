@@ -24644,6 +24644,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Geprüft: Eine Person hat diese Zeit angesehen und sie nicht in die Bestenliste aufgenommen.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Optional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Eine Person hat diese Zeit bereits geprüft. Du kannst erneut fragen, wenn sich daran etwas ändert.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Aktivitätsart ändern';
 
   @override

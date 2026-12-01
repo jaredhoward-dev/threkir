@@ -24670,6 +24670,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível enviar o pedido. Tente de novo.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Revisto: uma pessoa verificou este tempo e manteve-o fora da classificação.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Opcional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Uma pessoa já reviu este tempo. Pode pedir de novo se algo mudar.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Alterar tipo de atividade';
 
   @override
@@ -49549,6 +49560,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailParkCourseAppealErrorFailed =>
       'Não foi possível enviar o pedido. Tente de novo.';
+
+  @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Revisado: uma pessoa verificou este tempo e o manteve fora do ranking.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Opcional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Uma pessoa já revisou este tempo. Você pode pedir de novo se algo mudar.';
 
   @override
   String get runDetailParkCourseActivityAction => 'Mudar tipo de atividade';
