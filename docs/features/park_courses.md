@@ -2243,7 +2243,10 @@ These gate going live, not the code:
   Playwright `tests-e2e/parks/park-courses.spec.ts` covers the three pages, both
   boards and seasons, the signed-out view, a run that skips a checkpoint, the
   non-affiliation note and the long-course notice either side of 15 km; the
-  share spec pins both notices on `/share/course`.
+  share spec pins both notices on `/share/course`;
+  `tests-e2e/parks/park-course-in-place.spec.ts` pins a same-route link from
+  one course or park to another, a board answer that lands after a later
+  filter's, and the canonical's lower-cased region.
 - Mobile: `test/park_courses_screen_test.dart` (incl. both notices).
 - Official label: Playwright `tests-e2e/routes/official-content.spec.ts` (a
   park course route reads "Official Threkir course" in the heatmap results and
