@@ -18,6 +18,7 @@ import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/race_service.dart';
 import '../lib/screens/coach_screen.dart';
 import '../lib/screens/races_screen.dart';
+import '../lib/settings_destination.dart';
 import '../lib/training_service.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
@@ -244,6 +245,25 @@ void main() {
         ),
         findsOneWidget,
       );
+      await drainRealtimeTimers(tester);
+    });
+
+    testWidgets('See Pro on the exhausted allowance asks the shell for Pro',
+        (tester) async {
+      // The shell turns the request into SettingsProScreen
+      // (home_screen_test.dart's settings-destination arms).
+      pendingSettingsDestination.value = null;
+      addTearDown(() => pendingSettingsDestination.value = null);
+      await _pump(tester, [_richmond], usage: 2);
+      final link = find.descendant(
+        of: find.byKey(const Key('coach-limit-banner')),
+        matching: find.text(_en.proUpsellAction),
+      );
+      // Reachable without scrolling: in the header, its height cap clipped
+      // the banner on this 360 x 800 phone and the tap landed on the list.
+      expect(link.hitTestable(), findsOneWidget);
+      await tester.tap(link);
+      expect(pendingSettingsDestination.value, SettingsDestination.pro);
       await drainRealtimeTimers(tester);
     });
   });
