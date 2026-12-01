@@ -287,7 +287,7 @@ void installRunAttestor() {
   }
   final attestor = RunAttestor(
     gateOpen: () async =>
-        await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled') == true,
+        await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled', params: const {}, get: true) == true,
     requestToken: source.requestToken,
     submit: source.submit,
   );
