@@ -14,6 +14,7 @@ import '../widgets/live_run_map.dart';
 import 'live_spectator_screen.dart';
 import '../widgets/run_gear_chips.dart';
 import '../widgets/run_photos.dart';
+import '../widgets/section_scroll_view.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/run_segment_efforts.dart';
 import '../widgets/run_social_section.dart';
@@ -189,7 +190,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
     final pace = (row.distanceM > 0 && row.durationS > 0)
         ? row.durationS / (row.distanceM / 1000)
         : 0.0;
-    return ListView(
+    return SectionScrollView(
       children: [
         SizedBox(
           height: detailMapHeight(viewportHeight),
@@ -276,13 +277,11 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
             runId: row.id,
             runOwnerId: row.userId,
           ),
-        Padding(
+        RunPhotos(
+          api: widget.api,
+          runId: row.id,
+          runOwnerId: row.userId,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: RunPhotos(
-            api: widget.api,
-            runId: row.id,
-            runOwnerId: row.userId,
-          ),
         ),
         const SizedBox(height: 32),
       ],

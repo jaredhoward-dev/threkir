@@ -145,13 +145,16 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-              child: RunPhotos(
-            api: api,
-            runId: 'r1',
-            runOwnerId: 'owner-1',
-            pickImageOverride: () async => XFile(file.path),
-          )),
+          body: CustomScrollView(
+            slivers: [
+              RunPhotos(
+                api: api,
+                runId: 'r1',
+                runOwnerId: 'owner-1',
+                pickImageOverride: () async => XFile(file.path),
+              ),
+            ],
+          ),
         ),
       ),
     );

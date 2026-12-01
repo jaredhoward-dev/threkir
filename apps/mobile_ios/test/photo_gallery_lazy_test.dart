@@ -1,0 +1,86 @@
+// A photo gallery holds up to fifty network photos (a hundred for an event),
+// and a gallery laid out as one box inside its page's scroll view built and
+// decoded every one of them as soon as the section came near the screen
+// (decisions § 2697). These count the photo tiles a gallery builds in a
+// phone-sized viewport: a lazy gallery builds the rows near the viewport and
+// reaches the last photo only when scrolled to it.
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/run_photos.dart';
+import '../lib/widgets/section_scroll_view.dart';
+
+const _count = 50;
+
+RunPhotoRow _runPhoto(int i) => RunPhotoRow.fromJson({
+      'id': 'p$i',
+      'run_id': 'r1',
+      'owner_id': 'owner-1',
+      'storage_path': 'owner-1/r1/p$i.jpg',
+      'thumb_512_path': 'owner-1/r1/p$i.512.jpg',
+      'position_idx': i,
+      'created_at': '2026-10-01T09:00:00Z',
+    });
+
+class _GalleryApi extends ApiClient {
+  @override
+  String? get userId => 'viewer-1';
+
+  @override
+  Future<List<RunPhotoRow>> fetchRunPhotos(String runId,
+          {int limit = 50}) async =>
+      [for (var i = 0; i < _count; i++) _runPhoto(i)];
+}
+
+/// Pumps [gallery] below a page-sized section, the way the detail screens
+/// host it, in a 400 x 800 phone viewport.
+Future<void> _pumpInPage(WidgetTester tester, Widget gallery) async {
+  tester.view.physicalSize = const Size(400, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: SectionScrollView(
+        children: [
+          const SizedBox(height: 200),
+          gallery,
+          const SizedBox(height: 32),
+        ],
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+int _builtPhotos() => find.byType(Image).evaluate().length;
+
+Future<void> _scrollToEnd(WidgetTester tester) async {
+  final position = tester.state<ScrollableState>(find.byType(Scrollable)).position;
+  position.jumpTo(position.maxScrollExtent);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('run photos build only the rows near the viewport',
+      (tester) async {
+    await _pumpInPage(
+      tester,
+      RunPhotos(api: _GalleryApi(), runId: 'r1', runOwnerId: 'owner-1'),
+    );
+
+    expect(find.text('Photos ($_count)'), findsOneWidget);
+    final built = _builtPhotos();
+    expect(built, greaterThan(0));
+    expect(built, lessThan(_count ~/ 2),
+        reason: 'the gallery built $built of $_count photos at once');
+
+    await _scrollToEnd(tester);
+    expect(_builtPhotos(), lessThan(_count ~/ 2));
+  });
+}

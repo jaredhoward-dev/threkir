@@ -67,8 +67,10 @@ Future<void> _pump(WidgetTester tester, _RaceApi api) async {
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
-      body: SingleChildScrollView(
-        child: RunPhotos(api: api, runId: 'r1', runOwnerId: 'owner-1'),
+      body: CustomScrollView(
+        slivers: [
+          RunPhotos(api: api, runId: 'r1', runOwnerId: 'owner-1'),
+        ],
       ),
     ),
   ));
