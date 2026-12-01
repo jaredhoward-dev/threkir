@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/route_photos.dart';
 import '../lib/widgets/run_photos.dart';
 import '../lib/widgets/section_scroll_view.dart';
 
@@ -26,6 +27,16 @@ RunPhotoRow _runPhoto(int i) => RunPhotoRow.fromJson({
       'created_at': '2026-10-01T09:00:00Z',
     });
 
+RoutePhotoRow _routePhoto(int i) => RoutePhotoRow.fromJson({
+      'id': 'p$i',
+      'route_id': 'rt1',
+      'owner_id': 'owner-1',
+      'storage_path': 'owner-1/rt1/p$i.jpg',
+      'thumb_512_path': 'owner-1/rt1/p$i.512.jpg',
+      'position_idx': i,
+      'created_at': '2026-10-01T09:00:00Z',
+    });
+
 class _GalleryApi extends ApiClient {
   @override
   String? get userId => 'viewer-1';
@@ -34,6 +45,11 @@ class _GalleryApi extends ApiClient {
   Future<List<RunPhotoRow>> fetchRunPhotos(String runId,
           {int limit = 50}) async =>
       [for (var i = 0; i < _count; i++) _runPhoto(i)];
+
+  @override
+  Future<List<RoutePhotoRow>> fetchRoutePhotos(String routeId,
+          {int limit = 50}) async =>
+      [for (var i = 0; i < _count; i++) _routePhoto(i)];
 }
 
 /// Pumps [gallery] below a page-sized section, the way the detail screens
@@ -66,6 +82,20 @@ Future<void> _scrollToEnd(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// The gallery has loaded all [_count] photos, built only some of them, and
+/// still builds a viewport's worth once scrolled to its end.
+Future<void> _expectLazy(WidgetTester tester) async {
+  final built = _builtPhotos();
+  expect(built, greaterThan(0));
+  expect(built, lessThan(_count ~/ 2),
+      reason: 'the gallery built $built of $_count photos at once');
+
+  await _scrollToEnd(tester);
+  final atEnd = _builtPhotos();
+  expect(atEnd, greaterThan(0));
+  expect(atEnd, lessThan(_count ~/ 2));
+}
+
 void main() {
   testWidgets('run photos build only the rows near the viewport',
       (tester) async {
@@ -75,12 +105,17 @@ void main() {
     );
 
     expect(find.text('Photos ($_count)'), findsOneWidget);
-    final built = _builtPhotos();
-    expect(built, greaterThan(0));
-    expect(built, lessThan(_count ~/ 2),
-        reason: 'the gallery built $built of $_count photos at once');
+    await _expectLazy(tester);
+  });
 
-    await _scrollToEnd(tester);
-    expect(_builtPhotos(), lessThan(_count ~/ 2));
+  testWidgets('route photos build only the rows near the viewport',
+      (tester) async {
+    await _pumpInPage(
+      tester,
+      RoutePhotos(api: _GalleryApi(), routeId: 'rt1', routeOwnerId: 'owner-1'),
+    );
+
+    expect(find.textContaining('($_count)'), findsOneWidget);
+    await _expectLazy(tester);
   });
 }

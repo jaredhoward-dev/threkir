@@ -14,6 +14,7 @@ import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/social_service.dart' show ClubView;
+import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
 
@@ -250,7 +251,7 @@ void main() {
       locale: locale,
     );
     final list = find
-        .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+        .descendant(of: find.byType(SectionScrollView), matching: find.byType(Scrollable))
         .first;
     await walkScrollable(tester, list, 'Route detail');
   });
@@ -266,7 +267,7 @@ void main() {
       await _pump(tester, _route(name: name), isOwner: true);
 
       final inBody = find.descendant(
-          of: find.byType(ListView), matching: find.text(name));
+          of: find.byType(SectionScrollView), matching: find.text(name));
       final inBar =
           find.descendant(of: find.byType(AppBar), matching: find.text(name));
       expect(inBody, findsOneWidget);
@@ -283,7 +284,7 @@ void main() {
       // Scrolled directly: a drag over the map would pan the map instead.
       tester
           .state<ScrollableState>(find.descendant(
-              of: find.byType(ListView), matching: find.byType(Scrollable)).first)
+              of: find.byType(SectionScrollView), matching: find.byType(Scrollable)).first)
           .position
           .jumpTo(700);
       // One frame lays the list out at the new offset and measures the
@@ -716,7 +717,7 @@ void main() {
 
     testWidgets('renders the Reviews header', (tester) async {
       await _pump(tester, _route());
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -400));
       await tester.pump();
       expect(find.text('Reviews'), findsOneWidget);
     });
@@ -732,7 +733,7 @@ void main() {
         tester,
         _route(description: 'Out-and-back along the canal, flat.'),
       );
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -400));
       await tester.pump();
       expect(
           find.text('Out-and-back along the canal, flat.'), findsOneWidget);
@@ -747,7 +748,7 @@ void main() {
         _route(description: 'Run it clockwise.', official: true),
         apiClient: api,
       );
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -400));
       await pumpUntil(
         tester,
         () => find.byKey(const Key('route-course-credit')).evaluate().isNotEmpty,
@@ -763,7 +764,7 @@ void main() {
       final api = _CourseCreditApi();
       await _pump(tester, _route(description: 'Run it clockwise.'),
           apiClient: api);
-      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -400));
       await tester.pump();
       expect(api.creditReads, 0);
       expect(find.byKey(const Key('route-course-credit')), findsNothing);
@@ -818,7 +819,7 @@ void main() {
         // The route header still renders normally.
         expect(
             find.descendant(
-                of: find.byType(ListView),
+                of: find.byType(SectionScrollView),
                 matching: find.text('Just-built loop')),
             findsOneWidget);
       },
@@ -1033,7 +1034,7 @@ void main() {
 
       // The tags row sits below the map/stats; scroll it into view (the
       // ListView lazily builds only visible children).
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -300));
       await tester.pump();
 
       expect(find.text('hillsprint'), findsOneWidget);
