@@ -28,8 +28,9 @@
 //       first production release goes out `completed`, because Play offers
 //       staged rollouts for updates only. The track already carrying N is a
 //       no-op. A different release still rolling out, or other changes in
-//       review, fail closed; with `--when-busy leave` they end the command
-//       with a notice instead, and `promote-pending` sends the build later.
+//       review, fail closed; with `--when-busy leave` (both release jobs pass
+//       it) they end the command with a notice instead, and `promote-pending`
+//       sends the build later.
 //
 //   upload --form-factor <prefix> --version-code N --bundle <file.aab> [--notes <file>] [--release-name <tag>]
 //       From release-watch-wear.yml. Uploads a form factor's bundle (Wear OS:
@@ -42,12 +43,13 @@
 //       version codes, so the caller gives it a range the phone's can never
 //       reach.
 //
-//   promote-pending --form-factor <prefix>
-//       Daily, from play-rollout.yml. When the form factor's internal track
-//       holds a newer build than its production track carries (the release
-//       job found Play busy and left it there), promotes it with the notes
-//       stored on the internal release, as `promote --when-busy leave`. Only
-//       a release the release job named with its tag is promoted.
+//   promote-pending [--form-factor <prefix>]
+//       Daily, from play-rollout.yml. When the internal track (the form
+//       factor's, with --form-factor) holds a newer build than the matching
+//       production track carries (the release job found Play busy and left it
+//       there), promotes it with the notes stored on the internal release, as
+//       `promote --when-busy leave`. Only a release the release job named with
+//       its tag is promoted.
 //
 //   advance [--form-factor <prefix>]
 //       Daily, from play-rollout.yml. Moves an in-progress production rollout
@@ -78,6 +80,9 @@ export const PACKAGE_NAME = 'com.threkir.app';
 export const TRACK = 'production';
 export const NOTES_LANGUAGE = 'en-US';
 
+/** The phone's internal testing track, which release-android.yml uploads to. */
+export const PHONE_INTERNAL_TRACK = 'internal';
+
 /**
  * A form factor's internal testing track is `<prefix>:<name>`. Google's track
  * reference names the internal track `qa` ("wear:qa"), while the phone's has
@@ -106,8 +111,8 @@ const VERSION_CODE_PATTERN = /^[1-9][0-9]*$/;
 const PACKAGE_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 const FORM_FACTOR_PATTERN = /^[a-z][a-z_]*$/;
 /**
- * A GitHub Release tag (`watch_wear@1.2.3`), which the release job writes as
- * the name of the internal release it uploads. promote-pending promotes only
+ * A GitHub Release tag (`mobile_android@1.2.3`, `watch_wear@1.2.3`), which
+ * each release job writes as the name of the internal release it uploads. promote-pending promotes only
  * a release named so: one that came through that job's production approval,
  * never a build put on the internal track by hand.
  */
@@ -455,9 +460,9 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 	const track = productionTrack(formFactor);
 	const text = extractPlayNotes(`## What's New\n${notes}`);
 	/**
-	 * Play is busy with something this command must not cancel. A phone release
-	 * fails so the operator sees it; a form factor's is left on its internal
-	 * track for promote-pending.
+	 * Play is busy with something this command must not cancel. `fail` is for
+	 * an operator re-running or dispatching by hand; the release jobs pass
+	 * `leave`, which keeps the build on its internal track for promote-pending.
 	 *
 	 * @param {string} why @param {string} retry
 	 * @returns {Outcome}
@@ -524,23 +529,25 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 }
 
 /**
- * The newest build on a form factor's internal track, when its production
- * track does not carry it or anything newer yet, promoted with the notes the
- * upload stored on the internal release.
+ * The newest build on the internal track (the phone's, or a form factor's),
+ * when the matching production track does not carry it or anything newer yet,
+ * promoted with the notes the upload stored on the internal release.
  *
- * @param {{ api: Api, packageName?: string, formFactor: string, log?: (line: string) => void }} input
+ * @param {{ api: Api, packageName?: string, formFactor?: string, log?: (line: string) => void }} input
  * @returns {Promise<Outcome>}
  */
 export async function promotePending({ api, packageName = PACKAGE_NAME, formFactor, log = () => {} }) {
 	const track = productionTrack(formFactor);
+	const where = formFactor === undefined ? 'the internal track' : `the ${formFactor} internal track`;
 	const edit = await openEdit(api, packageName);
 	/** @type {{ versionCode: string, notes: string, tag: string } | null} */
 	let pending = null;
 	try {
 		const names = await edit.trackNames();
-		requireTrack(track, packageName, names);
-		const internal = INTERNAL_TRACK_NAMES.map((name) => `${formFactor}:${name}`).find((name) => names.includes(name));
-		if (!internal) return { level: 'info', message: `${packageName} has no ${formFactor} internal testing track; nothing to promote.` };
+		if (formFactor !== undefined) requireTrack(track, packageName, names);
+		const candidates = formFactor === undefined ? [PHONE_INTERNAL_TRACK] : INTERNAL_TRACK_NAMES.map((name) => `${formFactor}:${name}`);
+		const internal = candidates.find((name) => names.includes(name));
+		if (!internal) return { level: 'info', message: `${packageName} has no ${formFactor === undefined ? '' : `${formFactor} `}internal testing track; nothing to promote.` };
 		const newest = (await edit.releases(internal))
 			.filter((r) => r.status === 'completed')
 			.flatMap((r) => (r.versionCodes ?? []).map((code) => ({ code: String(code), release: r })))
@@ -567,7 +574,7 @@ export async function promotePending({ api, packageName = PACKAGE_NAME, formFact
 	} finally {
 		await edit.discard();
 	}
-	log(`Version code ${pending.versionCode} (${pending.tag}) is on the ${formFactor} internal track and not yet on ${track}.`);
+	log(`Version code ${pending.versionCode} (${pending.tag}) is on ${where} and not yet on ${track}.`);
 	return promote({ api, packageName, versionCode: pending.versionCode, notes: pending.notes, formFactor, whenBusy: 'leave', log });
 }
 
@@ -748,7 +755,7 @@ function versionCodeOf(flags) {
 }
 
 const USAGE =
-	'Usage: node scripts/play_release.mjs notes <body> <out> | uploaded --version-code N | promote --version-code N --notes <file> [--form-factor <prefix>] [--when-busy fail|leave] | upload --form-factor <prefix> --version-code N --bundle <file> [--notes <file>] [--release-name <tag>] | promote-pending --form-factor <prefix> | advance [--form-factor <prefix>]  [--package <name>]';
+	'Usage: node scripts/play_release.mjs notes <body> <out> | uploaded --version-code N | promote --version-code N --notes <file> [--form-factor <prefix>] [--when-busy fail|leave] | upload --form-factor <prefix> --version-code N --bundle <file> [--notes <file>] [--release-name <tag>] | promote-pending [--form-factor <prefix>] | advance [--form-factor <prefix>]  [--package <name>]';
 
 /** @param {string[]} argv @param {Record<string, string | undefined>} env */
 export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type {string} */ line) => console.log(line) } = {}) {
@@ -780,9 +787,9 @@ export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type 
 		return;
 	}
 	if (command === 'promote-pending') {
-		if (!flags['form-factor']) throw new Error(USAGE);
-		productionTrack(flags['form-factor']);
-		report(await promotePending({ api: apiFor(env), packageName: packageOf(flags), formFactor: flags['form-factor'], log: print }));
+		const formFactor = flags['form-factor'];
+		if (formFactor !== undefined) productionTrack(formFactor);
+		report(await promotePending({ api: apiFor(env), packageName: packageOf(flags), formFactor, log: print }));
 		return;
 	}
 	if (command === 'upload') {

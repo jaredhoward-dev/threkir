@@ -113,6 +113,8 @@ jobs:
       # through the API rather than the event payload, which is frozen at
       # publish time: editing the Release and re-running the job picks the
       # edit up. Never falls back to the generated notes (decisions § 2040).
+      # The copy under whatsnew/ is the Internal upload's en-US notes, which
+      # promote-pending reads back when Play was busy at promote time.
       - name: The GitHub Release carries a What's New for Google Play
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,6 +122,8 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.body // ""' > "$RUNNER_TEMP/release-body.md"
           node scripts/play_release.mjs notes "$RUNNER_TEMP/release-body.md" "$RUNNER_TEMP/play-notes.txt"
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          cp "$RUNNER_TEMP/play-notes.txt" "$RUNNER_TEMP/whatsnew/whatsnew-en-US"
 
       - name: Parse version from tag
         id: version
@@ -330,6 +334,10 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: node scripts/play_release.mjs uploaded --version-code "$VERSION_CODE"
 
+      # The internal release is named with the tag and carries the What's New,
+      # which is what lets play-rollout.yml's promote-pending send it on: it
+      # promotes only a release named with a release tag, so a build added to
+      # Internal by hand never reaches production from the daily job.
       - name: Upload to Play Internal
         if: steps.uploaded.outputs.uploaded != 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
@@ -337,20 +345,25 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.threkir.app
           releaseFiles: apps/mobile_android/build/app/outputs/bundle/release/app-release.aab
+          releaseName: ${{ github.event.release.tag_name }}
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
           track: internal
           status: completed
 
       # Puts the bundle on production with the What's New as its en-US notes
       # and sends it for review: a staged rollout at 1%, or, for the app's
       # first production release, a full one (Play stages updates only).
-      # Production already carrying it is a no-op, so re-running is safe; a
-      # different build still rolling out, or other changes in review, fail
-      # the job rather than being cancelled (scripts/play_release.mjs).
+      # Production already carrying it is a no-op, so re-running is safe. Play
+      # busy (other changes in review, such as a Wear OS release approved from
+      # the same batch, or the previous phone rollout still running) ends the
+      # step green with a notice and leaves the build on Internal, where
+      # play-rollout.yml's promote-pending sends it once Play is free; nothing
+      # in review is cancelled (decisions § 2659, § 2687).
       - name: Send the build to production as a staged rollout
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
-        run: node scripts/play_release.mjs promote --version-code "$VERSION_CODE" --notes "$RUNNER_TEMP/play-notes.txt"
+        run: node scripts/play_release.mjs promote --version-code "$VERSION_CODE" --notes "$RUNNER_TEMP/play-notes.txt" --when-busy leave
 
   # workflow_dispatch: send a build Play already holds to production without
   # rebuilding it. The scripts come from the ref the workflow runs on, not the
