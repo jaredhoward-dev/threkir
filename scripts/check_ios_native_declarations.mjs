@@ -296,6 +296,19 @@ export const ENTITLEMENTS = [
 			'`apps/web/static/.well-known/apple-app-site-association` ' +
 			'(decisions § 1924).',
 	},
+	{
+		key: 'com.apple.developer.devicecheck.appattest-environment',
+		source: 'swift',
+		pattern: /DCAppAttestService/,
+		needed_by: 'the App Attest bridge attests and asserts runs for the verified tier',
+		accepts: (v) => v === 'production' || v === 'development',
+		shape: '<string>production</string>',
+		why:
+			'Without it an Xcode-signed build attests in the development ' +
+			'environment, whose keys `run-attest` refuses unless ' +
+			'APP_ATTEST_ALLOW_DEVELOPMENT is set, so every debug run would record a ' +
+			'failed verdict. Pinned to production (decisions § 2671).',
+	},
 ];
 
 /// Purpose strings the OS demands before it will grant the permission. A

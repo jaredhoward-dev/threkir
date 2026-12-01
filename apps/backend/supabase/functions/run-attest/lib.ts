@@ -3,8 +3,9 @@
 /// and the Google calls behind injected `fetch`, so `lib.test.ts` drives every
 /// branch with no network.
 ///
-/// Contract, shared with every client that attests (Android now, iOS App
-/// Attest and the watches later, each by its own `platform`):
+/// Contract, shared with every client that attests (Android by Play
+/// Integrity, iOS by App Attest — `app_attest.ts`, § 2671 — and the watches
+/// later, each by its own `platform`):
 ///
 ///   requestHash = hex(SHA-256(UTF-8("threkir-run-attest-v1:" + run_id + ":" + trackSha256)))
 ///
@@ -17,6 +18,8 @@
 /// Play Integrity references (primary):
 ///   https://developer.android.com/google/play/integrity/standard
 ///   https://developer.android.com/google/play/integrity/verdicts
+
+import type { AppAttestFailReason } from './app_attest.ts';
 
 export const PACKAGE_NAME = 'com.threkir.app';
 export const ATTEST_HASH_PREFIX = 'threkir-run-attest-v1';
@@ -38,13 +41,16 @@ export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 /// to. Unset, the function answers 503 not_configured.
 export const SERVICE_ACCOUNT_ENV = 'PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON';
 
-export type AttestPlatform = 'play_integrity';
+export type AttestPlatform = 'play_integrity' | 'app_attest';
 
-export interface AttestRequest {
-  runId: string;
-  platform: AttestPlatform;
-  token: string;
-}
+export type AttestRequest =
+  | { runId: string; platform: 'play_integrity'; token: string }
+  /// iOS App Attest (decisions § 2671): `token` is the base64 CBOR attestation
+  /// object (`kind: 'attestation'`, the key's first run) or assertion.
+  | { runId: string; platform: 'app_attest'; token: string; keyId: string; kind: 'attestation' | 'assertion' };
+
+/// A key id is the base64 SHA-256 of the key's public point.
+const KEY_ID = /^[A-Za-z0-9+/]{43}=$/;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,11 +60,15 @@ export function parseAttestBody(
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'invalid_body' };
   const b = body as Record<string, unknown>;
   if (typeof b.run_id !== 'string' || !UUID.test(b.run_id)) return { ok: false, error: 'invalid_run_id' };
-  if (b.platform !== 'play_integrity') return { ok: false, error: 'invalid_platform' };
+  if (b.platform !== 'play_integrity' && b.platform !== 'app_attest') return { ok: false, error: 'invalid_platform' };
   if (typeof b.token !== 'string' || b.token.length === 0 || b.token.length > MAX_TOKEN_CHARS) {
     return { ok: false, error: 'invalid_token' };
   }
-  return { ok: true, request: { runId: b.run_id.toLowerCase(), platform: 'play_integrity', token: b.token } };
+  const runId = b.run_id.toLowerCase();
+  if (b.platform === 'play_integrity') return { ok: true, request: { runId, platform: 'play_integrity', token: b.token } };
+  if (typeof b.key_id !== 'string' || !KEY_ID.test(b.key_id)) return { ok: false, error: 'invalid_key_id' };
+  if (b.kind !== 'attestation' && b.kind !== 'assertion') return { ok: false, error: 'invalid_kind' };
+  return { ok: true, request: { runId, platform: 'app_attest', token: b.token, keyId: b.key_id, kind: b.kind } };
 }
 
 export async function sha256HexOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -72,6 +82,7 @@ export function attestRequestHash(runId: string, trackSha256: string): Promise<s
 
 /// Why a verdict did not pass. Stored on the row; never returned to the caller.
 export type FailReason =
+  | AppAttestFailReason
   | 'malformed'
   | 'package_mismatch'
   | 'request_hash_mismatch'

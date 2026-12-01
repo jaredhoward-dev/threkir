@@ -51,6 +51,13 @@
 	     filters. The App Store profile must carry the capability or the
 	     signed release fails; development profiles pick it up from the App ID
 	     under automatic signing. decisions.md § 1865, § 1924. -->
+	<!-- App Attest (decisions § 2671): `production` in every configuration,
+	     so a debug build's keys come from the same environment the server
+	     accepts by default (APP_ATTEST_ALLOW_DEVELOPMENT unset). Without the
+	     key, Xcode-signed builds would attest in the development environment.
+	     The App ID must have App Attest enabled in the developer portal. -->
+	<key>com.apple.developer.devicecheck.appattest-environment</key>
+	<string>production</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:threkir.com</string>
