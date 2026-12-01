@@ -34,7 +34,7 @@ select results_eq(
 
 -- ── 4-5. one public key cannot register under a second key id ──
 select is(
-  public.register_app_attest_key('BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=', '00000000-0000-0000-0000-0000000ae002', 'pk-a', 'production'),
+  public.register_app_attest_key('BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA=', '00000000-0000-0000-0000-0000000ae002', 'pk-a', 'production'),
   'taken',
   'the same public key under another key id gets taken'
 );
