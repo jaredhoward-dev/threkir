@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { TrackPoint } from '#lib/types.ts';
-	import { projectTrack, type Projected } from '#lib/routes/track_projection.ts';
+	import type { Projected } from '#lib/routes/track_projection.ts';
+	import { previewPaths } from '#lib/routes/preview_paths.ts';
 
 	// Compact SVG polyline thumbnail, normalised into the viewBox with
 	// a small margin. Used in list cards (runs + routes) where loading a
@@ -24,7 +25,7 @@
 	let vbW = $derived(aspect >= 1 ? 100 * aspect : 100);
 	let vbH = $derived(aspect < 1 ? 100 / aspect : 100);
 
-	let projected = $derived.by<Projected[]>(() => projectTrack(points, vbW, vbH, PAD));
+	let projected = $derived.by<Projected[]>(() => previewPaths([points], vbW, vbH, PAD)[0] ?? []);
 
 	let pathD = $derived.by(() => {
 		if (projected.length < 2) return '';

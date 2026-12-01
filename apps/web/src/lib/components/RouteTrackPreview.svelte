@@ -4,6 +4,8 @@
 	// Module-level cache keyed by route id + clip variant. Same shape as
 	// RunTrackPreview's cache; the `raw:` vs `clip:` prefix keeps owner
 	// and non-owner reads of the same route from polluting each other.
+	// Each entry is the thumbnail's simplified line (`previewPolyline`),
+	// never the full polyline the RPC returned.
 	const CACHE_MAX = 200;
 	const CACHE = new Map<string, Waypoint[] | null>();
 	function cacheSet(key: string, value: Waypoint[] | null) {
@@ -25,7 +27,7 @@
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 	import { trackThumbnailUrlFromEnv } from '#lib/routes/map-style.svelte.ts';
-	import { thumbnailSize } from '#lib/routes/static_map.ts';
+	import { previewPolyline, thumbnailSize } from '#lib/routes/static_map.ts';
 
 	// Same OS read RunMap makes, so `streets` resolves to the same light or
 	// dark rung here as on the live map.
@@ -76,7 +78,7 @@
 		// so the card still gets a polyline — `clip_route_for_viewer`
 		// returns the unclipped polyline for the owner anyway.
 		if (!shouldClip && waypoints && waypoints.length >= 2) {
-			points = waypoints;
+			points = previewPolyline(waypoints);
 			attempted = true;
 			return;
 		}
@@ -106,7 +108,7 @@
 		if (attempted) return;
 		attempted = true;
 		try {
-			const clipped = await fetchClippedRouteForViewer(routeId);
+			const clipped = previewPolyline(await fetchClippedRouteForViewer(routeId));
 			cacheSet(cacheKey, clipped);
 			points = clipped;
 		} catch (_) {

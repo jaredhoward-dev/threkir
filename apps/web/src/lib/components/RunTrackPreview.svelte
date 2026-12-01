@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	import type { TrackPoint } from '#lib/types.ts';
 
+	type Waypoint = { lat: number; lng: number };
+
 	// Module-level cache keyed by track URL + clip variant. Populated the
 	// first time a card scrolls into view and re-read on subsequent
 	// renders without re-downloading. Falls back to a sentinel `null` on
@@ -9,12 +11,13 @@
 	// owner reads of the same track from polluting each other.
 	//
 	// Cap at CACHE_MAX entries — `Map` preserves insertion order so
-	// dropping `keys().next()` evicts the oldest. A power user with
-	// 1000+ runs in a long session would otherwise hold every
-	// deserialised track in memory until reload.
+	// dropping `keys().next()` evicts the oldest. Each entry is the
+	// thumbnail's simplified line (`previewPolyline`, at most ~60
+	// points), never the downloaded track: a full track is one fix per
+	// second, so 200 of them held every point of 200 runs in memory.
 	const CACHE_MAX = 200;
-	const CACHE = new Map<string, TrackPoint[] | null>();
-	function cacheSet(key: string, value: TrackPoint[] | null) {
+	const CACHE = new Map<string, Waypoint[] | null>();
+	function cacheSet(key: string, value: Waypoint[] | null) {
 		if (CACHE.size >= CACHE_MAX && !CACHE.has(key)) {
 			const oldest = CACHE.keys().next().value;
 			if (oldest !== undefined) CACHE.delete(oldest);
@@ -33,7 +36,7 @@
 	import { isTrackOwner } from '#lib/runs/track_ownership.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { trackThumbnailUrlFromEnv } from '#lib/routes/map-style.svelte.ts';
-	import { thumbnailSize } from '#lib/routes/static_map.ts';
+	import { previewPolyline, thumbnailSize } from '#lib/routes/static_map.ts';
 	import { isTrackRenderable } from '#lib/routes/track_projection.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -89,7 +92,7 @@
 	// The box the image is drawn into, so the request matches it (thumbnailSize).
 	let boxW = $state(0);
 	let boxH = $state(0);
-	let points = $state<TrackPoint[] | null>(null);
+	let points = $state<Waypoint[] | null>(null);
 	let attempted = $state(false);
 
 	onMount(() => {
@@ -161,7 +164,7 @@
 			// every fix the OS produces, so a runner who hits Start +
 			// Stop indoors (or a watch emulator with a static location)
 			// uploads a non-empty array of identical points.
-			const renderable = isTrackRenderable(track) ? track : [];
+			const renderable = isTrackRenderable(track) ? previewPolyline(track) : [];
 			cacheSet(cacheKey, renderable);
 			points = renderable;
 		} catch (_) {
