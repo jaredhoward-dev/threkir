@@ -175,6 +175,12 @@ Each define is passed from a GitHub Secret; `main.dart`'s `String.fromEnvironmen
 | `MOBILE_STRAVA_CLIENT_ID` | `STRAVA_CLIENT_ID` | Strava OAuth client id; empty → connect falls back to the web flow |
 | `MOBILE_REVENUECAT_API_KEY_ANDROID` | `REVENUECAT_API_KEY_ANDROID` | RevenueCat Android key; empty → Subscribe falls back to the web upgrade page |
 
+**Repository variable (not a secret) — create it when attestation is approved:**
+
+| Variable | Define | Value / effect |
+|---|---|---|
+| `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` | `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` | The Google Cloud project number linked to Play Integrity (digits only; anything else is dropped with a warning). Unset → the app never asks for a Play Integrity token. `release-watch-wear.yml` reads the same variable (decisions § 2670, § 2702). |
+
 **Sign-off-gated + optional defines — the bridge carries them, the workflow does not pass them (yet):**
 
 | Define | Value / effect |

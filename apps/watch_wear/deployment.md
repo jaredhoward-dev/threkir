@@ -84,7 +84,7 @@ Plus build-time secrets injected via Gradle properties:
 | `SUPABASE_URL` | the raw `https://<ref>.supabase.co` — same value as `PUBLIC_SUPABASE_URL` (`api.threkir.com` only if the Pro-only custom domain is ever provisioned) |
 | `SUPABASE_ANON_KEY` | publishable key |
 | `PUBLIC_MAPTILER_KEY` | shared MapTiler key |
-| `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` | not a secret: the Google Cloud project number Play Integrity's Standard API is prepared with, the same number the phone builds in with `--dart-define` (decisions § 2682). Unset (every build today), the app never attests a run; `release-watch-wear.yml` does not pass it yet (a deploy-gate step in `docs/product/followups.md`) |
+| `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` | not a secret: the Google Cloud project number Play Integrity's Standard API is prepared with, the same number the phone builds in with `--dart-define` (decisions § 2682). A repository variable read by `release-watch-wear.yml` and `release-android.yml` (digits only, decisions § 2702). Unset (every build today), the app never attests a run; setting it is a deploy-gate step in `docs/product/followups.md` |
 
 These are passed to Gradle via `-PSUPABASE_URL=...` and end up in `BuildConfig` constants the Kotlin code reads.
 
