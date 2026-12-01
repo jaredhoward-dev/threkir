@@ -7783,6 +7783,7 @@ export type Database = {
         Returns: {
           detector_version: number
           flag: string
+          flagged: number
           measured: number
           metric: string
           p10: number
@@ -7790,7 +7791,6 @@ export type Database = {
           p90: number
           p99: number
           runs: number
-          flagged: number
         }[]
       }
       admin_unhide_target: {

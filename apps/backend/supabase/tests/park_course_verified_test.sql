@@ -163,7 +163,7 @@ select results_eq(
 
 -- 6. The month board carries the same flag.
 select results_eq(
-  $$ select count(*)::int filter (where verified)
+  $$ select (count(*) filter (where verified))::int
      from global_segment_leaderboard('f1f1f1f1-0000-0000-0000-0000000000e1'::uuid,
                                      p_season => 2026, p_month => 10) $$,
   $$ values (2) $$,
