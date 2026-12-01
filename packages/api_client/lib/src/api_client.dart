@@ -168,18 +168,6 @@ class ApiClient {
     }
   }
 
-  /// Default constructor — uses the global `Supabase.instance.client`.
-  /// Every production callsite uses this form.
-  ///
-  /// The constructor deliberately does **not** guard on
-  /// [isInitialized] because `HomeScreen` falls back to a default
-  /// `ApiClient()` via `widget.apiClient ?? ApiClient()` when
-  /// Supabase init failed silently, and the [userId] / [userEmail]
-  /// getters already wrap `_client` access in try/catch so callers
-  /// can degrade to "signed out" semantics. The real defence is the
-  /// [_client] getter further down, which throws a typed [StateError]
-  /// instead of letting `Supabase.instance.client` surface its private
-  /// `LateInitializationError`.
   /// Called with the runs whose tracks a [saveRun] / [saveRunsBatch] call
   /// uploaded, after their rows landed, each as it was sent (consent already
   /// applied, so its track is the stored blob). The mobile run attestor
@@ -198,6 +186,18 @@ class ApiClient {
     }
   }
 
+  /// Default constructor — uses the global `Supabase.instance.client`.
+  /// Every production callsite uses this form.
+  ///
+  /// The constructor deliberately does **not** guard on
+  /// [isInitialized] because `HomeScreen` falls back to a default
+  /// `ApiClient()` via `widget.apiClient ?? ApiClient()` when
+  /// Supabase init failed silently, and the [userId] / [userEmail]
+  /// getters already wrap `_client` access in try/catch so callers
+  /// can degrade to "signed out" semantics. The real defence is the
+  /// [_client] getter further down, which throws a typed [StateError]
+  /// instead of letting `Supabase.instance.client` surface its private
+  /// `LateInitializationError`.
   ApiClient() : _overrideClient = null;
 
   /// Test-only constructor. Inject a fake `SupabaseClient` so wire-

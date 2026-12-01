@@ -544,7 +544,7 @@ jobs:
           path: build/store-captures/appstore-6.9
       # Into the same directory: the renderer merges its watch.json with the
       # iPhone suite's bounds.json.
-      - if: ${{ needs.capture-ios.result == 'success' && needs.capture-watchos.result == 'success' }}
+      - if: ${{ needs.capture-ios.outputs.screens == 'success' && needs.capture-watchos.result == 'success' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: store-screenshots-raw-watchos

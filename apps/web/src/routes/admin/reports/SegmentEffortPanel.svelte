@@ -141,7 +141,7 @@
 			></textarea>
 		</label>
 		<p class="muted">{t('admin.reports.effort.reasonHint')}</p>
-		{#if appeal && effort.state !== 'ok'}
+		{#if appeal}
 			<div class="actions">
 				<button
 					type="button"
@@ -150,13 +150,15 @@
 					data-testid="admin-effort-appeal-restore"
 					onclick={() => (confirmingAppeal = 'restore')}
 				>{t('admin.reports.effort.appealRestore')}</button>
-				<button
-					type="button"
-					class="btn btn-danger"
-					disabled={busy || !effortReasonValid(reason)}
-					data-testid="admin-effort-appeal-keep"
-					onclick={() => (confirmingAppeal = 'keep')}
-				>{t('admin.reports.effort.appealKeep')}</button>
+				{#if effort.state !== 'ok'}
+					<button
+						type="button"
+						class="btn btn-danger"
+						disabled={busy || !effortReasonValid(reason)}
+						data-testid="admin-effort-appeal-keep"
+						onclick={() => (confirmingAppeal = 'keep')}
+					>{t('admin.reports.effort.appealKeep')}</button>
+				{/if}
 			</div>
 		{:else}
 			<div class="actions">

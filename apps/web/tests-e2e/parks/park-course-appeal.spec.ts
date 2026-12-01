@@ -26,7 +26,7 @@ interface Planted {
 	effortId: string;
 }
 
-async function plant(): Promise<Planted> {
+async function plant(state: 'excluded' | 'ok' = 'excluded'): Promise<Planted> {
 	const admin = getAdminClient();
 	const tag = uniq();
 	const { data: seg, error: segErr } = await admin
@@ -73,8 +73,8 @@ async function plant(): Promise<Planted> {
 			user_id: USER_A.id,
 			time_seconds: 312,
 			started_at: new Date().toISOString(),
-			state: 'excluded',
-			state_reason: 'It looks like it was recorded on a bike.',
+			state,
+			state_reason: state === 'ok' ? null : 'It looks like it was recorded on a bike.',
 		})
 		.select('id')
 		.single();
@@ -177,6 +177,45 @@ test.describe('park course time appeals', () => {
 			);
 			await expect(note).toContainText('Faster than the course allows on foot.');
 			await expect(note.getByTestId('run-park-course-appeal')).toHaveCount(0);
+		} finally {
+			await cleanUp(planted);
+		}
+	});
+
+	test('an appeal on a time already back on the board is closed from the panel', async ({ page }) => {
+		let planted: Planted | null = null;
+		try {
+			// Filed while the time was off, then put back by a system path
+			// before anyone answered (decisions § 2669).
+			planted = await plant();
+			const runner = await getUserClient({ email: USER_A.email, password: USER_A.password });
+			const filed = await runner.rpc('appeal_segment_effort', { p_effort_id: planted.effortId, p_notes: '' });
+			expect(filed.error).toBeNull();
+			const { error: backErr } = await getAdminClient()
+				.from('global_segment_efforts')
+				.update({ state: 'ok', state_reason: null })
+				.eq('id', planted.effortId);
+			if (backErr) throw backErr;
+
+			await page.goto(`/admin/reports?effort=${planted.effortId}`);
+			const panel = page.getByTestId('admin-effort-panel');
+			await expect(panel.getByTestId('admin-effort-appeal')).toBeVisible({ timeout: 20_000 });
+			await expect(panel.getByTestId('admin-effort-appeal-keep')).toHaveCount(0);
+			await panel.getByTestId('admin-effort-reason').fill('Already back on the board after a recheck.');
+			await panel.getByTestId('admin-effort-appeal-restore').click();
+			await page.getByTestId('admin-effort-appeal-confirm').getByRole('button', { name: 'Restore to the board' }).click();
+			await expect(panel.getByTestId('admin-effort-appeal')).toHaveCount(0);
+
+			const closed = await readRows(
+				'the appeal closed on a time already on the board',
+				getAdminClient()
+					.from('reports')
+					.select('status')
+					.eq('target_kind', 'segment_effort')
+					.eq('target_id', planted.effortId)
+					.eq('reason', 'appeal'),
+			);
+			expect(closed).toEqual([{ status: 'reviewed' }]);
 		} finally {
 			await cleanUp(planted);
 		}

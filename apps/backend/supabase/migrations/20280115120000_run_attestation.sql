@@ -81,6 +81,7 @@ create table private.run_attestations (
   checked_at        timestamptz not null default now()
 );
 
+alter table private.run_attestations enable row level security;
 revoke all on private.run_attestations from public, anon, authenticated;
 grant select on private.run_attestations to service_role;
 
