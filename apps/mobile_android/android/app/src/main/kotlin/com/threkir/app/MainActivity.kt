@@ -29,6 +29,7 @@ class MainActivity : FlutterFragmentActivity() {
         CalendarBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         ScreenBrightnessBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         RunHapticsBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        PlayIntegrityBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         gnssLocation = GnssLocationBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         barometer = BarometerBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         healthRoutePermission.attach(flutterEngine.dartExecutor.binaryMessenger)

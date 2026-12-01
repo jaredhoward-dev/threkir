@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart';
 
 import '../../lib/grade_adjusted_pace.dart' show gradeFactor;
+import '../../lib/local_routine_store.dart'
+    show StoredRoutineExercise, StoredRoutineSet;
 import '../../lib/run_stats.dart' show haversineMetres;
 import 'hero_route.dart';
 
@@ -22,6 +24,75 @@ const kDemoCoachPhrase = 'still on track for 1:45';
 /// drives (6.1 miles), the most recent run that is not a long run.
 const kHeroRunId = '5d000000-0000-4000-8000-0000000000b0';
 const kHeroRunTitle = 'Central Park full loop';
+
+/// The yoga session plan the session-plan capture opens, seeded by
+/// store_demo_seed.sql under the demo account. The title is mirrored there.
+const kDemoSessionPlanId = '5d000000-0000-4000-8000-0000000000c1';
+const kDemoSessionPlanTitle = 'Runner\'s yoga: hips and hamstrings';
+
+/// The gym routine the gym-routine capture opens. A routine lives in the
+/// device's routine store first, so the suite writes it there with
+/// [demoRoutineExercises] for the capture and drops it again afterwards; it
+/// never reaches the server.
+const kDemoRoutineTitle = 'Runner strength A';
+
+/// A runner's lower-body strength day: three lifts and a plank, every
+/// exercise with three planned sets. Sized so every card sits wholly on a
+/// 6.4" phone's screen above the Start button, which the panel's claim
+/// checks. The weights suit the demo profile and are targets the runner
+/// set, not lifts the app claims were done.
+List<StoredRoutineExercise> demoRoutineExercises() {
+  List<StoredRoutineSet> sets(int n, int min, int max, double? kg) => [
+        for (var i = 0; i < n; i++)
+          StoredRoutineSet(
+              targetRepsMin: min, targetRepsMax: max, targetWeightKg: kg, restS: 90),
+      ];
+  return [
+    StoredRoutineExercise(
+        exerciseName: 'Goblet squat',
+        exerciseKey: normaliseExerciseName('Goblet squat'),
+        sets: sets(3, 8, 10, 20)),
+    StoredRoutineExercise(
+        exerciseName: 'Romanian deadlift',
+        exerciseKey: normaliseExerciseName('Romanian deadlift'),
+        sets: sets(3, 8, 8, 40)),
+    StoredRoutineExercise(
+        exerciseName: 'Bulgarian split squat',
+        exerciseKey: normaliseExerciseName('Bulgarian split squat'),
+        sets: sets(3, 8, 8, 12)),
+    StoredRoutineExercise(
+        exerciseName: 'Plank',
+        exerciseKey: normaliseExerciseName('Plank'),
+        modality: 'time',
+        sets: [
+          for (var i = 0; i < 3; i++)
+            StoredRoutineSet(targetDurationS: 45, restS: 45),
+        ]),
+  ];
+}
+
+/// The club the club capture opens, seeded by store_demo_seed.sql: the demo
+/// runner and four others, Saturday's long run two days out with
+/// [kDemoClubGoing] going, and [kDemoClubPosts] posts from the others.
+const kDemoClubSlug = 'wrenfield-harriers';
+const kDemoClubEventTitle = 'Saturday long run';
+const kDemoClubGoing = 5;
+const kDemoClubPosts = 3;
+
+/// The seeded posts' bodies, newest first, mirrored from the seed.
+const kDemoClubPostBodies = [
+  'Saturday we split at the gate: 5:30 and 6:15 groups. Water at the reservoir.',
+  'Tempo tonight felt great. Thanks for pacing the last rep, Leo!',
+  'Anyone up for an easy 8 km on Thursday morning? Meeting at 6:45.',
+];
+
+/// The park course the park-course capture opens, seeded by
+/// store_demo_seed.sql: a fictional park laid on the hero run's loop, with this season's
+/// board of [kDemoParkBoardSize] other runners, fastest first.
+const kDemoParkSlug = 'wrenfield-common';
+const kDemoParkName = 'Wrenfield Common';
+const kDemoParkCourseSlug = 'full-loop';
+const kDemoParkBoardSize = 5;
 
 /// The raced 10K tune-up the Race-time predictor anchors on ([tuneUp10k]).
 const kTuneUpMetres = 10020.0;

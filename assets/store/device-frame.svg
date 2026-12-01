@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The generic phone frame the store panels put a full-screen capture in
+  (render_panels.py, panel kind "device"). Edit it in Inkscape, then run
+  gen-device-frame.sh to refresh device-frame.png beside it.
+
+  render_panels.py reads the rect with id="screen" for where the capture
+  goes and its corner radius, so keep that id, keep it a plain <rect>, and
+  keep it on the hole the "frame" path cuts. Its 928:2062 is 9:20, the
+  Pixel 6 captures' 1080x2400; a taller iOS capture is cut at the bottom.
+  Colours are the app's own (packages/ui_kit app_theme.dart): the light
+  theme's ink for the body, the dark theme's outline for the edge.
+-->
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     width="1000" height="2134" viewBox="0 0 1000 2134">
+  <sodipodi:namedview id="namedview" pagecolor="#ffffff" inkscape:document-units="px"/>
+  <g id="layer-body" inkscape:groupmode="layer" inkscape:label="body">
+    <path id="frame" fill="#1A1722" fill-rule="evenodd"
+          d="M 132,0 H 868 A 132,132 0 0 1 1000,132 V 2002 A 132,132 0 0 1 868,2134 H 132 A 132,132 0 0 1 0,2002 V 132 A 132,132 0 0 1 132,0 Z
+             M 132,36 H 868 A 96,96 0 0 1 964,132 V 2002 A 96,96 0 0 1 868,2098 H 132 A 96,96 0 0 1 36,2002 V 132 A 96,96 0 0 1 132,36 Z"/>
+  </g>
+  <g id="layer-edges" inkscape:groupmode="layer" inkscape:label="edges">
+    <rect id="edge" x="2" y="2" width="996" height="2130" rx="130" fill="none"
+          stroke="#736D85" stroke-opacity="0.6" stroke-width="4"/>
+    <rect id="bezel" x="33" y="33" width="934" height="2068" rx="99" fill="none"
+          stroke="#0B0A0E" stroke-width="6"/>
+  </g>
+  <g id="layer-guides" inkscape:groupmode="layer" inkscape:label="screen (guide)">
+    <rect id="screen" x="36" y="36" width="928" height="2062" rx="96" fill="none" stroke="none"/>
+  </g>
+</svg>

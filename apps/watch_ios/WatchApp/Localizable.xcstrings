@@ -2038,6 +2038,47 @@
         }
       }
     },
+    "Checkpoint %lld of %lld": {
+      "comment": "Park course checkpoint on the run screen and the complication, shown with a buzz as the runner passes it in order (#1438). The first %lld is the checkpoint, the second how many the course has. Matches the phone's runCourseCheckpoint.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollpunkt %lld von %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punto de control %lld de %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point de contrôle %lld sur %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チェックポイント %lld/%lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponto de controle %lld de %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponto de controlo %lld de %lld"
+          }
+        }
+      }
+    },
     "Choose route": {
       "comment": "Pre-run button that opens the starred-route picker when no route is armed.",
       "localizations": {
@@ -3509,6 +3550,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Marca um parcial no tempo e na distância atuais"
+          }
+        }
+      }
+    },
+    "Missed checkpoint %lld. Go back to it, or this run won't count.": {
+      "comment": "Park course warning on the run screen and the complication, shown once with a buzz when the runner gets past a checkpoint they have not passed, or enters the finish box without it (#1438). %lld is the checkpoint. Matches the phone's runCourseMissedCheckpoint.",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollpunkt %lld verpasst. Lauf zurück, sonst zählt dieser Lauf nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te has saltado el punto de control %lld. Vuelve a él o esta carrera no contará."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point de contrôle %lld manqué. Revenez-y, sinon cette course ne comptera pas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チェックポイント%lldを通過していません。戻らないとこのランは記録されません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você pulou o ponto de controle %lld. Volte até ele, ou esta corrida não vai contar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falhou o ponto de controlo %lld. Volte atrás, ou esta corrida não conta."
           }
         }
       }

@@ -639,7 +639,10 @@ restored the default — measured 2026-08-28, when the whole pgtap suite passed
 under it including `donations_status_lock_test` and `coach_roster_summary_test`,
 which fail under 2.109.1 for exactly this reason), or trust CI. Those two pgtap
 failures are recorded in [test_inventory.md](test_inventory.md) as the same
-split.
+split. Likewise `segment_effort_outlier_test` test 43 fails by design on any
+stack where `cron.use_background_workers` is on, which includes the CLI's
+native (non-Docker) stack: it pins the libpq mode the hosted project and the
+Docker image run (decisions § 2658).
 
 **`tests-e2e/settings/account.spec.ts` § "change email — request path" — fixed,
 and kept here for the second half.** The case used to fail as `element(s) not

@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage, SectionHeader;
+import 'package:ui_kit/ui_kit.dart'
+    show ListRow, PageHeader, PushedPage, SectionHeader;
 
 import '../l10n/gen/app_localizations.dart';
 import '../legal_links.dart';
+import '../review_prompt.dart' as review;
 import '../widgets/top_banner.dart';
 
 /// The result of an update check, decoupled from the `in_app_update` plugin
@@ -47,10 +49,15 @@ class SettingsAboutScreen extends StatefulWidget {
   final Future<AppUpdateStatus> Function()? checkUpdate;
   final Future<void> Function()? performUpdate;
 
+  /// Test seam for the "Rate Threkir" row; production opens the store
+  /// listing through `in_app_review`.
+  final Future<void> Function()? openStoreListing;
+
   const SettingsAboutScreen({
     super.key,
     this.checkUpdate,
     this.performUpdate,
+    this.openStoreListing,
   });
 
   @override
@@ -101,6 +108,18 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
     }
   }
 
+  Future<void> _rate() async {
+    final open = widget.openStoreListing ?? review.openStoreListing;
+    try {
+      await open();
+    } catch (e) {
+      debugPrint('opening the store listing failed: $e');
+      if (mounted) {
+        showTopBanner(context, AppLocalizations.of(context).aboutRateFailed);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -120,6 +139,17 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
               ),
             ),
             _updateRow(theme, l10n),
+            // Opens the store page itself, never a "do you like Threkir?"
+            // question first: App Review allows only the system prompt to
+            // ask, and this row is the runner's own choice (decisions § 2685).
+            ListRow.nav(
+              key: const Key('rate-app'),
+              icon: Icons.star_outline,
+              title: l10n.aboutRateApp,
+              subtitle: l10n.aboutRateAppSubtitle,
+              external: true,
+              onTap: _rate,
+            ),
             ListTile(
               leading: const Icon(Icons.description),
               title: Text(l10n.licensesOpenSource),
@@ -185,16 +215,15 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : FilledButton(
-                  onPressed: _update,
-                  child: Text(l10n.aboutUpdate),
-                ),
+              : FilledButton(onPressed: _update, child: Text(l10n.aboutUpdate)),
         );
       case AppUpdateStatus.upToDate:
         return ListTile(
           key: const Key('update-uptodate'),
-          leading: Icon(Icons.check_circle_outline,
-              color: theme.colorScheme.primary),
+          leading: Icon(
+            Icons.check_circle_outline,
+            color: theme.colorScheme.primary,
+          ),
           title: Text(l10n.aboutUpToDate),
           trailing: const Icon(Icons.refresh),
           onTap: _checkForUpdate,

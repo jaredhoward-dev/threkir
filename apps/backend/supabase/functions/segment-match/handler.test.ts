@@ -318,6 +318,7 @@ Deno.test('every pass replaces the run\'s park course attempts after its efforts
       global_segments_in_bbox: NEAR_SEGMENTS,
       record_segment_match: { data: 'recorded', error: null },
       record_park_course_attempts: { data: null, error: { code: '23514' } },
+      record_run_signal_quality: { data: 'recorded', error: null },
     },
     objects: { [TRACK_URL]: await gzip(track()) },
   });
@@ -454,4 +455,80 @@ Deno.test('the checkpoint read is chunked at the in-filter bound', async () => {
   });
   await scoreRun(fake.client, RUN);
   assertEquals(fake.inLists.map((l) => (l as string[]).length), [100, 100, 50]);
+});
+
+Deno.test('a pass near a segment records its signal-quality findings for the bytes read, log-only', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: {
+        data: [{ user_id: OWNER, track_url: TRACK_URL, track_version: 'v1', metadata: { activity_type: 'run', steps: 100 } }],
+        error: null,
+      },
+      global_segments_in_bbox: NEAR_SEGMENTS,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+      record_run_signal_quality: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  const realInfo = console.info;
+  console.info = () => {};
+  try {
+    assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 2 });
+  } finally {
+    console.info = realInfo;
+  }
+  const sq = fake.calls.find((c) => c.name === 'record_run_signal_quality')!.args;
+  assertEquals(sq.p_run_id, RUN);
+  assertEquals(sq.p_track_version, 'v1');
+  assertEquals(sq.p_detector_version, 1);
+  const findings = sq.p_findings as { cadence: { spm: number; source: string; checked: boolean } };
+  // 100 steps over the fixture's 300 s.
+  assertEquals(findings.cadence, { ...findings.cadence, spm: 20, source: 'steps', checked: true });
+  // The fixture's 2.2 m/s is below the cadence check's speed, so no flag for
+  // it; its invented 5 s fixes on a ruler-straight line trip the two shape
+  // flags, which change nothing about the efforts written above.
+  assertEquals(sq.p_flags, ['fabricated_shape']);
+});
+
+Deno.test('a failed signal-quality write is logged and never fails the pass', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: NEAR_SEGMENTS,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+      record_run_signal_quality: { data: null, error: { code: '42501' } },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  const logged: unknown[][] = [];
+  const realError = console.error;
+  const realInfo = console.info;
+  console.error = (...args: unknown[]) => logged.push(args);
+  console.info = () => {};
+  try {
+    const result = await scoreRun(fake.client, RUN);
+    assertEquals(result.outcome, 'recorded');
+    assert(result.matched > 0);
+  } finally {
+    console.error = realError;
+    console.info = realInfo;
+  }
+  assertEquals(logged.length, 1);
+  assert(String(logged[0][1]).includes('42501'), `logged ${JSON.stringify(logged)}`);
+});
+
+Deno.test('a pass with no candidate segment records no signal-quality row', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: { data: [], error: null },
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 0 });
+  assert(!fake.calls.some((c) => c.name === 'record_run_signal_quality'));
 });

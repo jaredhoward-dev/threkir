@@ -119,14 +119,38 @@ Rect unionRect(WidgetTester tester, String section, List<Finder> finders) {
 }
 
 /// The first vertical scrollable inside [screen]: its page list, never a
-/// horizontal chip row or carousel that happens to come first.
+/// horizontal chip row or carousel that happens to come first, and never the
+/// outer scroll of a [NestedScrollView]. A root page (ui_kit RootPage, which
+/// Today is) wraps its list in one, and that outer scroll only collapses the
+/// title: its extent is the header's shrink, 0 dp when the title row is
+/// already the compact bar's height, so run 46579494143 "scrolled to the end
+/// of the list (0 dp)" on Today without moving the list at all.
 Finder verticalListOf(Type screen) => find
     .descendant(
         of: find.byType(screen),
-        matching: find.byWidgetPredicate((w) =>
-            w is Scrollable &&
-            axisDirectionToAxis(w.axisDirection) == Axis.vertical))
+        matching: find.byElementPredicate((e) {
+          final w = e.widget;
+          return w is Scrollable &&
+              axisDirectionToAxis(w.axisDirection) == Axis.vertical &&
+              !_isNestedScrollOuter(e);
+        }))
     .first;
+
+/// Whether [scrollable] is a [NestedScrollView]'s own outer scroll: the
+/// nested view is the first scroll-related ancestor above it. The body's list
+/// meets that outer [Scrollable] first.
+bool _isNestedScrollOuter(Element scrollable) {
+  var outer = false;
+  scrollable.visitAncestorElements((ancestor) {
+    final w = ancestor.widget;
+    if (w is NestedScrollView) {
+      outer = true;
+      return false;
+    }
+    return w is! Scrollable;
+  });
+  return outer;
+}
 
 /// Scroll [scrollable] down until [target] is built, by moving its position
 /// rather than dragging: a drag starts at the list's centre, where a screen's
@@ -280,3 +304,70 @@ List<String> textsUnder(WidgetTester tester, Finder of) => [
           find.descendant(of: of, matching: find.byType(Text))))
         t.data ?? t.textSpan?.toPlainText() ?? '',
     ];
+
+/// When the capture asks the app for another push of the seeded runs.
+///
+/// The app pushes them on sign-in, and a failed push backs off 60 s before
+/// its own retry. Run 46579494143's iOS stack (Postgres in a two-CPU Colima
+/// VM) timed the first 50-run batch out (57014, statement timeout) 35 s into
+/// a 90 s wait, so the backoff outlasted the wait and the capture failed
+/// without a second attempt. The capture now asks again ('manual', which
+/// bypasses the backoff) [gap] after each attempt ends, never while one runs.
+class SeedPushRetry {
+  SeedPushRetry({this.gap = const Duration(seconds: 5)});
+
+  final Duration gap;
+  bool _running = false;
+  DateTime? _endedAt;
+  int _attempts = 0;
+  Object? _lastError;
+
+  /// How many pushes the capture has asked for.
+  int get attempts => _attempts;
+
+  /// What the last asked-for push threw, if it threw.
+  Object? get lastError => _lastError;
+
+  /// Whether to ask for another push at [now].
+  bool due(DateTime now) =>
+      !_running && (_endedAt == null || !now.isBefore(_endedAt!.add(gap)));
+
+  /// Record [attempt], started at the capture's request; [clock] stamps its
+  /// end, so [gap] runs from when it finished rather than when it began.
+  void start(Future<void> attempt, DateTime Function() clock) {
+    _running = true;
+    _attempts++;
+    attempt.then<void>((_) {}, onError: (Object e) {
+      _lastError = e;
+    }).whenComplete(() {
+      _running = false;
+      _endedAt = clock();
+    });
+  }
+
+  /// The failure's tail: how many pushes were asked for and the last error.
+  String describe() => '$_attempts push${_attempts == 1 ? '' : 'es'} asked for'
+      '${_lastError == null ? '' : ', the last threw $_lastError'}';
+}
+
+/// The line the suite prints when it needs the Run screen's runtime
+/// permissions; assets/store/capture.sh grants them when it reads it.
+const kGrantRunPermissionsLine = 'THREKIR_GRANT_RUN_PERMISSIONS';
+
+/// The Android runtime permissions START asks for (RunScreen's
+/// `_maybeRequestPermission`), by their manifest names, which capture.sh
+/// grants with `pm grant`. Ungranted, each request raises a system dialog the
+/// test cannot see or answer, and START never reaches its countdown: the
+/// capture on b4fc9ae8b waited 90 s on a Run screen that logged nothing.
+const kRunPermissions = [
+  'ACCESS_FINE_LOCATION',
+  'ACCESS_COARSE_LOCATION',
+  'POST_NOTIFICATIONS',
+  'ACTIVITY_RECOGNITION',
+];
+
+/// The names in [granted] that are not granted, in order, for the failure
+/// message when capture.sh's grants did not land.
+List<String> missingPermissions(Map<String, bool> granted) =>
+    [for (final e in granted.entries) if (!e.value) e.key];
+

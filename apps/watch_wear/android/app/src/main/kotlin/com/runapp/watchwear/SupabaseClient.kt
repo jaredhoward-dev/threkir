@@ -161,6 +161,12 @@ data class UniversalSettings(
     /// rule, so a new cue type defaults audible) and only an explicit JSON
     /// `false` turns it off, as with [voiceFeedbackEnabled].
     val workoutStepCuesEnabled: Boolean = true,
+    /// The `park_course` id of the same map: whether a park course timed
+    /// live speaks "Timing started", each checkpoint, the "Missed checkpoint"
+    /// warning and the finish time (decisions § 2646). Same rule as
+    /// [workoutStepCuesEnabled]: absent is ON, only an explicit JSON `false`
+    /// mutes it. The buzzes are not gated by it.
+    val parkCourseCuesEnabled: Boolean = true,
 )
 
 /// Allowed values for `default_activity_type`. Mirrors the CHECK
@@ -232,6 +238,8 @@ internal fun parseUniversalSettings(body: String?): UniversalSettings? {
             ),
             workoutStepCuesEnabled = (prefs["voice_cue_types"] as? JsonObject)
                 ?.let { strictBoolean(it, "workout_steps") } != false,
+            parkCourseCuesEnabled = (prefs["voice_cue_types"] as? JsonObject)
+                ?.let { strictBoolean(it, "park_course") } != false,
         )
     } catch (_: Throwable) {
         null
@@ -652,6 +660,19 @@ class SupabaseClient(
         } finally {
             gzFile?.delete()
         }
+    }
+
+    /// Whether the server wants run attestations (decisions § 2670). Throws
+    /// on a failed read; [RunAttestor] treats that as off.
+    suspend fun runAttestationEnabled(): Boolean {
+        val token = accessToken ?: throw IllegalStateException("not authenticated")
+        return parseRunAttestationEnabled(execute(buildRunAttestationEnabledRequest(baseUrl, anonKey, token)))
+    }
+
+    /// Posts a [buildRunAttestBody] body to `run-attest`; throws on a non-2xx.
+    suspend fun postRunAttest(body: String) {
+        val token = accessToken ?: throw IllegalStateException("not authenticated")
+        execute(buildRunAttestRequest(baseUrl, anonKey, token, body))
     }
 
     private suspend fun uploadTrack(path: String, gzFile: File, token: String) {

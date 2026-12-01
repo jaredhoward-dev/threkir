@@ -561,6 +561,46 @@ bool _intoFinishLane(
     cur.s >= 0 &&
     cur.u.abs() <= halfWidthM;
 
+/// Where the attempt diagnosis reads a fix as entering the finish box: a
+/// forward crossing of the finish edge (interpolated, so [GateCrossing.coveredM]
+/// is the distance at the edge itself), or, since the detector refuses a
+/// crossing across a gap longer than [kGateRejectGapS], a fix that reached
+/// the finish lane across such a gap, read the way the timer's own
+/// `_enteredAcrossGap` reads it. Null when this fix entered nothing.
+/// [prevEntry] and [inFinish] are the previous and this fix's projections on
+/// the finish edge; [prevCoveredM] and [coveredM] their distances along the
+/// run. Public so the live tracker's missed-checkpoint warning reads the
+/// finish exactly as the attempt card does (#1438).
+({double tMs, double coveredM, bool gapped})? attemptFinishEntry({
+  required GateCrossing? endCrossing,
+  required bool hasPrev,
+  required double gapS,
+  required GateProjection prevEntry,
+  required GateProjection inFinish,
+  required double halfWidthM,
+  required double prevCoveredM,
+  required double coveredM,
+  required double tMs,
+}) {
+  if (endCrossing != null && endCrossing.direction == GateDirection.forward) {
+    return (
+      tMs: endCrossing.tMs,
+      coveredM: endCrossing.coveredM,
+      gapped: false,
+    );
+  }
+  if (hasPrev &&
+      gapS > kGateRejectGapS &&
+      _intoFinishLane(prevEntry, inFinish, halfWidthM)) {
+    return (
+      tMs: tMs,
+      coveredM: math.max(prevCoveredM, coveredM - inFinish.s),
+      gapped: true,
+    );
+  }
+  return null;
+}
+
 /// Whether a gap of more than [kGateRejectGapS] before fix [toIdx] may still
 /// finish: at most [kGlobalSegmentFinishMaxGapS], and crossed at about the
 /// runner's own pace, its straight-line speed within
@@ -806,22 +846,17 @@ CourseAttempt? _diagnoseByGates(
       tailIdx = -1;
     }
 
-    // The detector refuses a crossing across a gap longer than
-    // kGateRejectGapS, so a finish reached during a dropout is read the way
-    // the timer's own _enteredAcrossGap reads it.
-    ({double tMs, double coveredM, bool gapped})? entered;
-    if (endCrossing != null && endCrossing.direction == GateDirection.forward) {
-      entered =
-          (tMs: endCrossing.tMs, coveredM: endCrossing.coveredM, gapped: false);
-    } else if (prevIdx >= 0 &&
-        gapS > kGateRejectGapS &&
-        _intoFinishLane(prevEntry, inFinish, entry.halfWidthM)) {
-      entered = (
-        tMs: tMs,
-        coveredM: math.max(index.cum[prevIdx], index.cum[i] - inFinish.s),
-        gapped: true,
-      );
-    }
+    final entered = attemptFinishEntry(
+      endCrossing: endCrossing,
+      hasPrev: prevIdx >= 0,
+      gapS: gapS,
+      prevEntry: prevEntry,
+      inFinish: inFinish,
+      halfWidthM: entry.halfWidthM,
+      prevCoveredM: prevIdx >= 0 ? index.cum[prevIdx] : 0,
+      coveredM: index.cum[i],
+      tMs: tMs,
+    );
     prevEntry = inFinish;
 
     var closedAtMs = double.negativeInfinity;
@@ -912,6 +947,85 @@ bool _insideTimedEffort(
     if (overlap >= kCourseAttemptTimedOverlap * spanMs) return true;
   }
   return false;
+}
+
+/// The attempt diagnosis's progress rule, resumable so a live reader can
+/// follow a growing line (the run screen's missed-checkpoint warning, #1438).
+/// Each fix within the tolerance of the course line is placed at the nearest
+/// point of the line to where the runner should be by now, searched from
+/// just behind the last placed point to 1.5 times the distance covered since
+/// then ahead, so a loop's two ends, a lapped course's laps and an
+/// out-and-back's legs are told apart. [_judgeWindow] reads its progress and
+/// its `skipped_checkpoint` rule through this one class, so the phone and
+/// the run's attempt card cannot disagree on how far along the runner is.
+class CourseLinePlacer {
+  /// A placer for [segment] whose attempt opens at [fromCoveredM], the
+  /// distance the run had covered at the fix before the start crossing.
+  CourseLinePlacer(GlobalSegmentGeometry segment,
+      {required double fromCoveredM, double toleranceM = 35})
+      : this._(_courseLine(segment), fromCoveredM, toleranceM);
+
+  CourseLinePlacer._(this._course, this._lastCoveredM, this.toleranceM);
+
+  final _CourseLine _course;
+  final double toleranceM;
+  double _pos = 0;
+  double _lastCoveredM;
+  double _furthest = 0;
+
+  /// The furthest point placed so far, metres along the course line.
+  double get furthestM => _furthest;
+
+  /// Metres along the course line of checkpoint [k] (0-based), each placed
+  /// at or after the previous one.
+  double checkpointAlongM(int k) => _course.checkpointAlong[k];
+
+  /// The course line's own length, which the along figures are measured in
+  /// (not the stored length the length guard uses).
+  double get lineM => _course.along.last;
+
+  /// Places the fix at ([lat], [lng]), [coveredM] along the run; returns
+  /// where along the course line, or null when it is not placed.
+  double? place(double lat, double lng, double coveredM) {
+    if (!lat.isFinite || !lng.isFinite) return null;
+    final xs = _course.xs;
+    final ys = _course.ys;
+    final along = _course.along;
+    final f = planeXY(_course.origin, GatePoint(lat, lng));
+    final sinceM = coveredM - _lastCoveredM;
+    final lo = _pos - 2 * toleranceM;
+    final hi = _pos + 1.5 * sinceM + 2 * toleranceM;
+    final expect = _pos + sinceM;
+    var placed = double.nan;
+    var placedOff = double.infinity;
+    for (var k = 0; k + 1 < xs.length; k++) {
+      if (along[k + 1] < lo) continue;
+      if (along[k] > hi) break;
+      final len = along[k + 1] - along[k];
+      if (!(len > 0)) continue;
+      final dx = xs[k + 1] - xs[k];
+      final dy = ys[k + 1] - ys[k];
+      final t = math.min(
+          1.0,
+          math.max(
+              0.0, ((f.x - xs[k]) * dx + (f.y - ys[k]) * dy) / (len * len)));
+      if (_hypot(xs[k] + t * dx - f.x, ys[k] + t * dy - f.y) > toleranceM) {
+        continue;
+      }
+      final a = along[k] + t * len;
+      if (a < lo || a > hi) continue;
+      final off = (a - expect).abs();
+      if (off < placedOff) {
+        placedOff = off;
+        placed = a;
+      }
+    }
+    if (placed.isNaN) return null;
+    _pos = placed;
+    _lastCoveredM = coveredM;
+    if (placed > _furthest) _furthest = placed;
+    return placed;
+  }
 }
 
 /// The course polyline on the tangent plane at its first point, with the
@@ -1024,56 +1138,18 @@ CourseAttempt? _judgeWindow(
   }
   if (count > 0 && passed == 0) return null;
 
-  final xs = course.xs;
-  final ys = course.ys;
-  final along = course.along;
-  final lineM = along.last;
+  final lineM = course.along.last;
   final cap =
       passed < count ? course.checkpointAlong[passed] + toleranceM : lineM;
-  var pos = 0.0;
-  var lastIdx = w.fromIdx;
+  final placer = CourseLinePlacer._(course, index.cum[w.fromIdx], toleranceM);
   var reached = 0.0;
-  var furthest = 0.0;
   for (var i = w.fromIdx; i <= w.toIdx; i++) {
     final p = line[i];
-    final lat = p.lineLat;
-    final lng = p.lineLng;
-    if (!lat.isFinite || !lng.isFinite) continue;
-    final f = planeXY(course.origin, GatePoint(lat, lng));
-    final sinceM = index.cum[i] - index.cum[lastIdx];
-    final lo = pos - 2 * toleranceM;
-    final hi = pos + 1.5 * sinceM + 2 * toleranceM;
-    final expect = pos + sinceM;
-    var placed = double.nan;
-    var placedOff = double.infinity;
-    for (var k = 0; k + 1 < xs.length; k++) {
-      if (along[k + 1] < lo) continue;
-      if (along[k] > hi) break;
-      final len = along[k + 1] - along[k];
-      if (!(len > 0)) continue;
-      final dx = xs[k + 1] - xs[k];
-      final dy = ys[k + 1] - ys[k];
-      final t = math.min(
-          1.0,
-          math.max(
-              0.0, ((f.x - xs[k]) * dx + (f.y - ys[k]) * dy) / (len * len)));
-      if (_hypot(xs[k] + t * dx - f.x, ys[k] + t * dy - f.y) > toleranceM) {
-        continue;
-      }
-      final a = along[k] + t * len;
-      if (a < lo || a > hi) continue;
-      final off = (a - expect).abs();
-      if (off < placedOff) {
-        placedOff = off;
-        placed = a;
-      }
-    }
-    if (placed.isNaN) continue;
-    pos = placed;
-    lastIdx = i;
-    if (placed > furthest) furthest = placed;
+    final placed = placer.place(p.lineLat, p.lineLng, index.cum[i]);
+    if (placed == null) continue;
     if (placed <= cap && placed > reached) reached = placed;
   }
+  final furthest = placer.furthestM;
 
   final progressM = math.min(
       courseM,

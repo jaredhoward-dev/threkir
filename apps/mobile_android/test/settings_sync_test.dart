@@ -84,6 +84,83 @@ class _FakeSettingsService implements SettingsService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // Decisions § 2656: the phone tells the Wear watch its voice switches only
+  // once it knows them; an absent key means "on" only in a bag the server
+  // returned, not in a cache-only load after a reinstall.
+  group('voice values known to the phone', () {
+    test('a server-hydrated sign-in makes them known', () async {
+      final prefs = await freshPrefs();
+      expect(prefs.audioCuesKnown, isFalse);
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.audioCuesKnown, isTrue);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isTrue);
+    });
+
+    test('a load the server did not return leaves them unknown', () async {
+      final prefs = await freshPrefs();
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async =>
+            _FakeSettingsService(serverHydrated: false),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(svc.synced, isTrue);
+      expect(prefs.audioCuesKnown, isFalse);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isFalse);
+    });
+
+    test('a value a bag names is known even unhydrated', () async {
+      final prefs = await freshPrefs();
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(
+            universalBag: {SettingsKeys.voiceFeedbackEnabled: false},
+            serverHydrated: false),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.audioCues, isFalse);
+      expect(prefs.audioCuesKnown, isTrue);
+    });
+
+    // The applyVoiceCueTypes path: what decides whether `park_course_voice`
+    // reaches the Wear watch before a server-hydrated sync.
+    test('a per-cue value a bag names is known even unhydrated', () async {
+      final prefs = await freshPrefs();
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(universalBag: {
+          SettingsKeys.voiceCueTypes: {VoiceCue.parkCourse: false},
+        }, serverHydrated: false),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.voiceCueEnabled(VoiceCue.parkCourse), isFalse);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isTrue);
+      expect(prefs.audioCuesKnown, isFalse, reason: 'the bag named no master');
+    });
+
+    test('a bag that does not name park_course leaves it unknown', () async {
+      final prefs = await freshPrefs();
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => _FakeSettingsService(universalBag: {
+          SettingsKeys.voiceCueTypes: {VoiceCue.splits: false},
+        }, serverHydrated: false),
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.voiceCueKnown(VoiceCue.splits), isTrue);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isFalse);
+    });
+  });
+
   group('time_zone sync on sign-in (issue #1182)', () {
     Future<_FakeSettingsService> signIn(
         Map<String, dynamic> bag, Future<String?> Function() reader) async {

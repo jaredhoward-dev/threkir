@@ -60,7 +60,11 @@ List<ParkListing> parksMatching(
   ];
 }
 
-void _pushPark(BuildContext context, ApiClient? api, ParkListing listing) =>
+Future<void> _pushPark(
+  BuildContext context,
+  ApiClient? api,
+  ParkListing listing,
+) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ParkScreen(api: api, listing: listing),
@@ -241,7 +245,10 @@ class _ParksScreenState extends State<ParksScreen> {
 
   void _openPark(String id) {
     for (final listing in _parks) {
-      if (listing.park.id == id) return _pushPark(context, widget.api, listing);
+      if (listing.park.id == id) {
+        _pushPark(context, widget.api, listing);
+        return;
+      }
     }
   }
 
@@ -330,9 +337,17 @@ class _ParksScreenState extends State<ParksScreen> {
           onPressed: _locating ? null : _nearMe,
         ),
       ],
+      // The screen's one strong action: a dark pill in the text colour with
+      // surface ink, 48 dp tall (decisions § 2663).
       footer: Center(
         child: FilledButton.icon(
           key: const Key('parks-list-button'),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.onSurface,
+            foregroundColor: Theme.of(context).colorScheme.surface,
+            minimumSize: const Size(0, 48),
+            shape: const StadiumBorder(),
+          ),
           onPressed: _openList,
           icon: const Icon(Icons.list),
           label: Text(l10n.parksListButton(inView)),

@@ -43,6 +43,7 @@ apps/backend/
         ├── delete-account/index.ts
         ├── export-data/index.ts
         ├── park-course-report/{index,handler,lib}.ts   # signed-in or signed-out park course reports (§ 2449)
+        ├── run-attest/{index,handler,lib,app_attest}.ts # Play Integrity + App Attest verdicts for the verified tier, gated (§ 2670, § 2671)
         ├── plan-calendar/{index,handler,lib}.ts   # subscribable plan .ics behind a revocable URL token
         ├── refresh-tokens/index.ts
         ├── revenuecat-webhook/index.ts
@@ -646,6 +647,7 @@ Variables currently used:
 - `SEND_EMAIL_HOOK_SECRET` — the Standard Webhooks signing secret GoTrue's send-email hook is configured with (`v1,whsec_<base64>`; `|`-separated for rotation). `auth-email` verifies every hook POST against it. Required: the function fails closed (503) without it. Locally it's the committed dev value in `config.toml [auth.hook.send_email].secrets`, mirrored in the committed `supabase/functions/.env`.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` — the SMTP transport for `auth-email`, same variable names the Go worker's mailer uses. Local dev: `host.docker.internal:24325` (Mailpit as seen from inside the edge runtime container), no AUTH. Production: the real relay (465 = implicit TLS, 587 = STARTTLS) with username/password. `auth-email` 503s (fail-closed) when `SMTP_HOST` or `SMTP_FROM` is unset.
 - `API_EXTERNAL_URL` — host-reachable API origin `auth-email` builds its verify links from, mirroring GoTrue's `api_external_url`. REQUIRED locally (`http://127.0.0.1:24321`, committed in `supabase/functions/.env`): the local runtime's injected `SUPABASE_URL` is the Docker-internal `http://kong:8000`, and a link built from it is unreachable from any browser (broke the reset-password e2es in CI run 28707481878). Unset in prod, where the injected `SUPABASE_URL` is already the public project URL. The name can't be `SUPABASE_`-prefixed — the CLI reserves that prefix and silently drops such vars from env files (`supabase secrets set` rejects them too).
+- `APP_ATTEST_APP_ID` — `<Team ID>.com.threkir.app`, the App ID whose SHA-256 an App Attest key's RP ID hash must equal (`run-attest`, decisions § 2671). Not a secret. Unset: App Attest requests answer 503 `not_configured`; Play Integrity is unaffected. `APP_ATTEST_ALLOW_DEVELOPMENT=true` also accepts keys from Apple's development environment (Xcode-signed builds without the pinned entitlement); leave it unset in production.
 - `SENTRY_DSN`, `APP_RELEASE` — Sentry error reporting (every EF via `_shared/sentry.ts`). Optional in local dev.
 
 ## CLI gotchas I've hit

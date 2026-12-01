@@ -1,0 +1,9 @@
+{
+  "scenes": [
+    {"scene": "idle", "skip": 0.5, "take": 2.5, "min": 1.5},
+    {"scene": "countdown", "skip": 0.0, "take": 3.0, "min": 1.5},
+    {"scene": "recording", "skip": 0.5, "take": 9.0, "min": 6.0},
+    {"scene": "summary", "skip": 0.3, "take": 4.0, "min": 2.0},
+    {"scene": "review", "skip": 0.0, "take": 7.5, "min": 4.0}
+  ]
+}

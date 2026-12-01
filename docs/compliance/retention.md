@@ -27,6 +27,7 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | **Workout-reminder day claims** (`private.workout_reminder_claims`) | Postgres | Until the claimed local date is two days past the server date (cron) + ON DELETE CASCADE on the account | `cleanup-stale-workout-reminder-claims` cron (daily, `20270913000001_workout_reminder.sql`) + FK | One row per (runner, local date) a `workout_reminder` was raised for, so the hourly scheduler raises at most one a day; a delivery throttle, not exported |
 | **Park course month-close claims** (`private.park_course_month_notices`) | Postgres | 70 days past the claimed month's 1st (swept by the job itself on each hourly run) + ON DELETE CASCADE on the account and on the course | `enqueue-park-course-month-notices` cron (hourly, `20271226041343_park_course_month_notices.sql`) + FKs | One row per (park course, park-local month, runner) a `park_course_month_closed` notice was raised for, so the hourly job tells each runner once. A delivery throttle holding ids and a month, not something the runner provided; not in the Art 20 export (the notice itself is). Nothing is written while the `park_course_month_notices` flag is off, so the sweep runs only while it is on. |
 | **Park course attempts** (`park_course_attempts`) | Postgres | As long as the run: ON DELETE CASCADE on the run, the account and the course; replaced whenever the run is re-scored | FKs (`20280106001446_park_course_attempts.sql`) + `record_park_course_attempts` replacing a run's rows each pass | Why a run that set out on a park course got no time (outcome, how far along, the missed checkpoint), for the run's owner only (decisions § 2596). Exported (Art 20) as `park_course_attempts.json` on both paths |
+| **Run signal-quality findings** (`private.run_signal_quality`) | Postgres | As long as the run: ON DELETE CASCADE on the run (and so the account); replaced whenever the run is re-scored | FK (`20280111110000_run_signal_quality.sql`) + `record_run_signal_quality` replacing the run's row each pass | Log-only anti-cheating telemetry derived from the stored track (accuracy, GNSS summary, cadence vs speed, timestamp and line shape) to tune untuned thresholds (decisions § 2640). Service-role only, read by no client and not in the Art 20 export: derived by the controller from the track, not data the runner provided; the track itself is exported. Counsel to confirm with the rest of #1455's retention sign-off |
 | **Park course effort decision tombstones** (`private.segment_effort_decision_tombstones`) | Postgres | Until the same effort is uploaded again (the decision moves back onto the new effort and the tombstone is deleted), the catalogue segment is deleted, or the account is deleted | BEFORE DELETE trigger on `global_segment_efforts` writes it; ON DELETE CASCADE on `auth.users` and `global_segments`, and nothing is written during either deletion (`20280110100000`, decisions § 2636) | One row per excluded or held park course time whose run was deleted: the segment, the time's start and duration, its state and the reason the runner was shown, and when it was decided. No location, no run id, no decider. Service-role only. Kept so deleting and re-uploading a run cannot clear an admin's decision. Not in the self-service export, like the state log it stands in for: it is an enforcement record holding nothing the runner was not already shown on their own effort |
 | **Notifications** (`notifications`) | Postgres | 90 days from `created_at` | `purge-stale-notifications` cron (`20260922_001_data_retention_purge_jobs.sql`) | Inbox UI doesn't paginate past ~90d anyway |
 | **Run reactions + comment likes** (`run_reactions`, `run_comment_likes`) | Postgres | Until the runner removes it, OR the run / comment is deleted, OR either account is deleted | ON DELETE CASCADE on the run, the comment and both users | Social signals beside kudos ([decisions § 1971](../architecture/decisions.md)); both legs ship in the Art 20 export. |
@@ -103,7 +104,7 @@ reports purge. The reports purge and the route-photo orphan sweep each read a
 `private.feature_flags` gate; the reports one is on (`20271022000001`), and the
 route-photo sweep does nothing until its gate is. The park course month-close
 job also raises notices, and both its sweep and its notices wait on its
-`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other nineteen live schedules are not retention
+`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-one live schedules are not retention
 jobs and are excluded: `enqueue-token-refresh`, `build-direct-messages-body-trgm`
 (which builds the message-search index online and is a no-op once it exists), `enqueue-event-reminders`,
 `enqueue-workout-reminders`, `race-sessions-tick` (which creates, fires and
@@ -122,10 +123,15 @@ calendar — it inserts and updates listings, and deletes nothing),
 drops a badge whose proof has gone — it updates a request and a club, and
 deletes nothing), `park-closures-sweep` (which flags park courses for
 review from NPS alerts and stamps an alert NPS no longer lists — it inserts
-and updates flags, and deletes nothing) and `close-park-courses-failing-runs`
+and updates flags, and deletes nothing), `close-park-courses-failing-runs`
 (which closes a park course whose recent runs fail the same way and files a
 report for an admin — it updates the course and inserts a log row, a report
-and notices, and deletes nothing). (`refresh-mv-weekly-mileage` is gone
+and notices, and deletes nothing), `sync-park-course-seasons` (which sets a
+park course seasonal or open at the boundaries of its dated seasonal
+closures — it updates the course and inserts a log row, and deletes nothing) and `segment-effort-outlier-sweep` (which
+runs the automatic outlier check on queued park course times and files a
+report for an admin — it deletes only the queue rows it has processed, never
+a time or a report). (`refresh-mv-weekly-mileage` is gone
 entirely — `20270530_001` dropped the materialized view and unscheduled it.) Window tightening is a
 single-file edit to the function body. The `gdpr_dsar_closeouts_test.sql`
 pgtap suite pins the existence of `purge-stale-jobs`; the matching pins for

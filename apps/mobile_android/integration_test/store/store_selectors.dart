@@ -1,16 +1,24 @@
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart' show MarkdownBody;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero;
+import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard;
+import 'package:run_recorder/run_recorder.dart' show RunRecorder;
 
 import '../../lib/dashboard_layout.dart';
+import '../../lib/local_routine_store.dart';
 import '../../lib/main.dart';
+import '../../lib/screens/club_detail_screen.dart';
 import '../../lib/screens/coach_screen.dart';
 import '../../lib/screens/home_screen.dart';
+import '../../lib/screens/park_courses_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
+import '../../lib/screens/routine_detail_screen.dart';
 import '../../lib/screens/run_detail_screen.dart';
+import '../../lib/screens/run_screen.dart';
+import '../../lib/screens/session_detail_screen.dart';
 import '../../lib/screens/today_screen.dart';
 import '../../lib/widgets/current_week_strip.dart';
 import '../../lib/widgets/live_run_map.dart';
@@ -37,15 +45,15 @@ abstract final class StoreSelectors {
   static Finder get shell => find.byType(HomeScreen);
 
   /// Today has drawn the plan's session for today: the hero in its plan-day
-  /// state (before the plan loads it reads "nothing planned"), and the
-  /// progress card that closes the page.
-  static List<Finder> get todayReady => [
-    find.byWidgetPredicate((w) =>
-        w is TodayHero &&
-        w.key == const Key('dashboardTodayHero') &&
-        w.state == TodayHeroState.planToday),
-    find.byKey(const Key('todayProgressSummary')),
-  ];
+  /// state (before the plan loads it reads "nothing planned").
+  static Finder get todayHeroPlanDay => find.byWidgetPredicate((w) =>
+      w is TodayHero &&
+      w.key == const Key('dashboardTodayHero') &&
+      w.state == TodayHeroState.planToday);
+
+  /// The progress card that closes Today, built once the list scrolls to it.
+  static Finder get todayProgressSummary =>
+      find.byKey(const Key('todayProgressSummary'));
 
   /// A "missed session" prompt on Today. The plan loads before the device's
   /// runs reach the server and the server links each to its session, so one
@@ -84,6 +92,95 @@ abstract final class StoreSelectors {
   /// the start of the conversation.
   static Finder get coachReady =>
       find.textContaining(kDemoCoachPhrase, findRichText: true);
+
+  /// The session-plan capture: the seeded yoga plan, as the Sessions
+  /// library pushes it.
+  static Widget sessionPlan(RunApp app) => SessionDetailScreen(
+        api: app.apiClient!,
+        gymStore: app.gymStore,
+        planId: kDemoSessionPlanId,
+      );
+  /// The plan's title block, drawn only once the plan and its steps have
+  /// loaded (the skeleton and the not-found state have none).
+  static Finder get sessionHero => find.descendant(
+      of: find.byType(SessionDetailScreen), matching: find.byType(DetailHero));
+  /// One row per expanded step (a per-side hold is two rows).
+  static Finder get sessionStepRows => find.descendant(
+      of: find.byType(SessionDetailScreen), matching: find.byType(ListTile));
+
+  /// The gym-routine capture: the demo routine's page, as the Gym tab's
+  /// routine library pushes it.
+  static Widget gymRoutine(RunApp app, LocalRoutineStore store, String id) =>
+      RoutineDetailScreen(
+        api: app.apiClient,
+        store: store,
+        gymStore: app.gymStore,
+        routineId: id,
+        social: app.social,
+      );
+  static Finder get routineHero => find.descendant(
+      of: find.byType(RoutineDetailScreen), matching: find.byType(DetailHero));
+  /// The card an exercise of the routine is drawn on, found by its name.
+  static Finder routineExerciseCard(String name) => find
+      .ancestor(
+        of: find.descendant(
+            of: find.byType(RoutineDetailScreen), matching: find.text(name)),
+        matching: find.byType(ListCard),
+      )
+      .first;
+
+  /// The live-run capture: the Run page as the shell builds it, recording on
+  /// the suite's scripted location (scripted_location.dart). The recorder is
+  /// the platform-stream one, as the App Preview's: the shell's default on
+  /// Android also opens the receiver's own GNSS stream and prefers it, and
+  /// the emulator's receiver sits still at its default fix, so the scripted
+  /// fixes would never move the distance the capture checks.
+  static Widget runScreen(RunApp app) => RunScreen(
+        apiClient: app.apiClient,
+        runStore: app.runStore,
+        routeStore: app.routeStore,
+        preferences: app.preferences,
+        audioCues: app.audioCues,
+        settingsSync: app.settingsSync,
+        social: app.social,
+        raceController: app.raceController,
+        training: app.training,
+        heartRate: app.heartRate,
+        treadmill: app.treadmill,
+        recorderFactory: RunRecorder.new,
+      );
+  static Finder get runIdleStart => find.byKey(const ValueKey('run-idle-start'));
+  static Finder get liveStats => find.byType(LiveStatsOverlay);
+  static Finder get liveMap => find.descendant(
+      of: find.byType(RunScreen), matching: find.byType(LiveRunMap));
+
+  /// The club capture: the seeded club's page, on its feed, as Social's
+  /// club list pushes it.
+  static Widget club(RunApp app) => ClubDetailScreen(
+        social: app.social,
+        training: app.training,
+        apiClient: app.apiClient,
+        routeStore: app.routeStore,
+        slug: kDemoClubSlug,
+      );
+  /// The next-event card, drawn only once the club's events have loaded.
+  static Finder get clubNextEvent => find.descendant(
+      of: find.byType(ClubDetailScreen),
+      matching: find.text(kDemoClubEventTitle));
+  /// One card per post on the club's feed.
+  static Finder get clubPostCards => find.descendant(
+      of: find.byType(ClubDetailScreen), matching: find.byType(ListCard));
+
+  /// The park-course capture: the seeded course's page, as the park's
+  /// course list pushes it.
+  static Widget parkCourse(ApiClient api,
+          ({ParkListing park, ParkCourseListing course}) found) =>
+      ParkCourseScreen(api: api, listing: found.park, course: found.course);
+  static Finder get parkBoardControls =>
+      find.byKey(const Key('park-board-controls'));
+  /// One row per runner on the board (a private widget, so by type name).
+  static Finder get parkBoardRows => find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_ParkBoardRow');
 
   // ---- Sections the panels crop (assets/store/README.md, bounds.json).
   // Each is a keyed widget in the app; a renamed key fails the capture with

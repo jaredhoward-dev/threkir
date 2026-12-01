@@ -2,12 +2,14 @@
 	// "Ask for a review" of the runner's own off-board park course time (issue
 	// #1455, decisions § 2635). appeal_segment_effort holds every rule; the
 	// appeal changes nothing by itself, a person decides in the report queue.
+	// The note is optional (decisions § 2669).
 	import Modal from '../Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { appealSegmentEffort } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { FLAG_NOTE_MAX, flagNoteValid } from '#lib/parks/flag_time.ts';
+	import { FLAG_NOTE_MAX } from '#lib/parks/flag_time.ts';
+	import { appealNoteValid } from '#lib/parks/park_course_standing.ts';
 
 	interface Props {
 		open: boolean;
@@ -24,7 +26,7 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	const canSubmit = $derived(!busy && flagNoteValid(note));
+	const canSubmit = $derived(!busy && appealNoteValid(note));
 
 	function handleClose() {
 		note = '';
@@ -55,7 +57,7 @@
 	<p class="intro">{m('runDetail.parkCourseAppealBody')}</p>
 
 	<label class="field">
-		<span class="section-label">{m('runDetail.parkCourseAppealNoteLabel')}</span>
+		<span class="section-label">{m('runDetail.parkCourseAppealNoteLabel')} <span class="optional">{m('runDetail.parkCourseAppealNoteOptional')}</span></span>
 		<textarea bind:value={note} rows="3" maxlength={FLAG_NOTE_MAX} data-testid="park-course-appeal-note"></textarea>
 	</label>
 
@@ -74,6 +76,10 @@
 </Modal>
 
 <style>
+	.optional {
+		font-weight: 400;
+		color: var(--color-text-secondary);
+	}
 	:global(.park-course-fix-body) {
 		display: flex;
 		flex-direction: column;

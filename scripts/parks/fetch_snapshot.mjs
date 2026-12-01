@@ -16,7 +16,15 @@
 //   - Overpass API (ODbL, © OpenStreetMap contributors): the motor roads
 //     through the course's nodes, written as `road_crossings` so the route
 //     guide can name each road a course crosses at grade
-//     (`lib/road_crossings.mjs`). One request per park.
+//     (`lib/road_crossings.mjs`). One request per park, to the first public
+//     instance that answers (`lib/overpass.mjs`; `PARKS_OVERPASS_URL`
+//     overrides the list), recorded with the field as `overpass_endpoint`
+//     and `osm_base` (the instance's OSM data date).
+//
+//   - Overpass API, for a park whose `trail_review.fords` lists ways: the
+//     streams and rivers within 25 m of those ways, written as `waterways` so
+//     the route guide can place a ford step where a listed way crosses one
+//     (`lib/waterways.mjs`, decisions § 2664). One request per park.
 //
 // Run: node scripts/parks/fetch_snapshot.mjs scripts/parks/catalogue/us-va/pocahontas
 //
@@ -31,6 +39,10 @@
 // then build again; a course end that moves more than a few metres needs a
 // fresh fetch, or the gate stages the park:
 //   node scripts/parks/fetch_snapshot.mjs --course-ends-only scripts/parks/catalogue/us-va/pocahontas
+//
+// `--waterways-only` fetches `waterways` alone, leaving the ways, nodes and
+// elevations as they are:
+//   node scripts/parks/fetch_snapshot.mjs --waterways-only scripts/parks/catalogue/us-va/shenandoah-elkwallow
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,19 +53,20 @@ import { ROAD_HIGHWAY_PATTERN, parseRoadCrossings } from './lib/road_crossings.m
 import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
+import { fetchOverpass } from './lib/overpass.mjs';
+import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 const OSM_API = 'https://api.openstreetmap.org/api/0.6';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const ELEVATION_CONCURRENCY = 2;
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * A JSON request with the project's User-Agent, retried on transient failures
- * (`lib/fetch_retry.mjs`). An Overpass POST gets a longer deadline: its query
- * runs server-side for up to the 180 s it asks for.
+ * (`lib/fetch_retry.mjs`). A POST (a 3DEP getSamples batch) gets a longer
+ * deadline.
  *
  * @param {string} url @param {RequestInit} [init]
  */
@@ -67,6 +80,24 @@ function getJson(url, init = {}) {
 				console.warn(`${init.method ?? 'GET'} ${url}: ${cause}; retry ${attempt} in ${Math.round(waitMs / 1000)} s`),
 		},
 	);
+}
+
+/**
+ * One Overpass query, failing over between public instances
+ * (`lib/overpass.mjs`). Returns the body and the provenance a snapshot
+ * field records: which instance answered and its OSM data date.
+ *
+ * @param {string} query
+ */
+async function overpass(query) {
+	const { body, endpoint, osmBase } = await fetchOverpass(query, {
+		userAgent: USER_AGENT,
+		onFailover: ({ endpoint: failed, cause, next, waitMs }) =>
+			console.warn(
+				`Overpass ${failed}: ${cause}; trying ${next}${waitMs === null ? ' (the failed one is not asked again)' : ` (the failed one rests ${Math.round(waitMs / 1000)} s)`}`,
+			),
+	});
+	return { body, provenance: { overpass_endpoint: endpoint, osm_base: osmBase } };
 }
 
 /**
@@ -96,16 +127,53 @@ async function fetchRoadCrossings(nodeIds) {
 		'node(w.roads);',
 		'out body;',
 	].join('\n');
-	const body = await getJson(OVERPASS, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({ data: query }).toString(),
-	});
+	const { body, provenance } = await overpass(query);
 	return {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
 		nodes: parseRoadCrossings(body, nodeIds),
 	};
+}
+
+/**
+ * The snapshot's `waterways`: the streams and rivers around the park's listed
+ * ford ways, from one Overpass query; null when it lists none.
+ *
+ * @param {{ trail_review?: { fords?: number[] } }} spec
+ */
+async function fetchWaterways(spec) {
+	const fords = spec.trail_review?.fords ?? [];
+	if (fords.length === 0) return null;
+	const { body, provenance } = await overpass(waterwaysQuery(fords));
+	return {
+		fetched_at: new Date().toISOString().slice(0, 10),
+		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
+		ford_ways: [...fords].sort((a, b) => a - b),
+		ways: parseWaterways(body),
+	};
+}
+
+/** @param {string} dir */
+async function waterwaysOnly(dir) {
+	const snapshotPath = path.join(dir, 'snapshot.json');
+	const text = readIfExists(snapshotPath);
+	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --waterways-only first`);
+	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
+	const rest = JSON.parse(text);
+	const courseEnds = rest.course_ends;
+	delete rest.course_ends;
+	delete rest.waterways;
+	const waterways = await fetchWaterways(spec);
+	// The same field order a full fetch writes: waterways after road_crossings, before course_ends.
+	const snapshot = {
+		...rest,
+		...(waterways ? { waterways } : {}),
+		...(courseEnds ? { course_ends: courseEnds } : {}),
+	};
+	writeSnapshot(snapshotPath, snapshot);
+	console.log(`${snapshotPath}: ${waterways ? waterways.ways.length : 0} waterways around the listed fords`);
 }
 
 /** @param {string} snapshotPath */
@@ -136,15 +204,12 @@ async function courseEndsOnly(dir) {
 		return line.map((/** @type {number[]} */ c) => ({ lat: c[1], lng: c[0] }));
 	});
 	const ends = courseEndPoints(lines);
-	const body = await getJson(OVERPASS, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({ data: courseEndsQuery(ends, ROAD_HIGHWAY_PATTERN) }).toString(),
-	});
+	const { body, provenance } = await overpass(courseEndsQuery(ends, ROAD_HIGHWAY_PATTERN));
 	const snapshot = JSON.parse(text);
 	snapshot.course_ends = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
 		ends: parseCourseEnds(body, ends),
 	};
 	writeSnapshot(snapshotPath, snapshot);
@@ -153,10 +218,10 @@ async function courseEndsOnly(dir) {
 
 async function main() {
 	const args = process.argv.slice(2);
-	const flags = ['--road-crossings-only', '--course-ends-only'];
+	const flags = ['--road-crossings-only', '--course-ends-only', '--waterways-only'];
 	const dir = args.find((a) => !flags.includes(a));
 	if (!dir) {
-		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only] <catalogue/park dir>');
+		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only | --waterways-only] <catalogue/park dir>');
 		process.exit(2);
 	}
 	if (args.includes('--road-crossings-only')) {
@@ -165,6 +230,10 @@ async function main() {
 	}
 	if (args.includes('--course-ends-only')) {
 		await courseEndsOnly(dir);
+		return;
+	}
+	if (args.includes('--waterways-only')) {
+		await waterwaysOnly(dir);
 		return;
 	}
 	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
@@ -221,6 +290,7 @@ async function main() {
 	const sortedNodes = Object.fromEntries(
 		Object.entries(nodes).sort(([a], [b]) => Number(a) - Number(b)),
 	);
+	const waterways = await fetchWaterways(spec);
 	const snapshot = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		sources: {
@@ -232,6 +302,7 @@ async function main() {
 		ways,
 		nodes: sortedNodes,
 		road_crossings: await fetchRoadCrossings(Object.keys(sortedNodes).map(Number)),
+		...(waterways ? { waterways } : {}),
 		// Kept, not re-fetched: the ends come from the built manifest, and the
 		// gate stages any end that no longer sits where they were fetched.
 		...(previousSnapshot.course_ends ? { course_ends: previousSnapshot.course_ends } : {}),

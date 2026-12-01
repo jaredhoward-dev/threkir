@@ -3596,6 +3596,7 @@ class GlobalSegmentEffortRow {
   static const String colMatchedBy = 'matched_by';
   static const String colState = 'state';
   static const String colStateReason = 'state_reason';
+  static const String colServerMatchedAt = 'server_matched_at';
 
   final String id;
   final String globalSegmentId;
@@ -3607,6 +3608,7 @@ class GlobalSegmentEffortRow {
   final String matchedBy;
   final String state;
   final String? stateReason;
+  final DateTime? serverMatchedAt;
 
   const GlobalSegmentEffortRow({
     required this.id,
@@ -3619,6 +3621,7 @@ class GlobalSegmentEffortRow {
     required this.matchedBy,
     required this.state,
     this.stateReason,
+    this.serverMatchedAt,
   });
 
   factory GlobalSegmentEffortRow.fromJson(Map<String, dynamic> json) => GlobalSegmentEffortRow(
@@ -3632,6 +3635,7 @@ class GlobalSegmentEffortRow {
     matchedBy: json['matched_by'] as String,
     state: json['state'] as String,
     stateReason: json['state_reason'] as String?,
+    serverMatchedAt: parseIsoStrictValue(json['server_matched_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3645,6 +3649,7 @@ class GlobalSegmentEffortRow {
     colMatchedBy: matchedBy,
     colState: state,
     colStateReason: stateReason,
+    colServerMatchedAt: serverMatchedAt?.toIso8601String(),
   };
 
   GlobalSegmentEffortRow copyWith({
@@ -3658,6 +3663,7 @@ class GlobalSegmentEffortRow {
     String? matchedBy,
     String? state,
     String? stateReason,
+    DateTime? serverMatchedAt,
   }) => GlobalSegmentEffortRow(
     id: id ?? this.id,
     globalSegmentId: globalSegmentId ?? this.globalSegmentId,
@@ -3669,6 +3675,7 @@ class GlobalSegmentEffortRow {
     matchedBy: matchedBy ?? this.matchedBy,
     state: state ?? this.state,
     stateReason: stateReason ?? this.stateReason,
+    serverMatchedAt: serverMatchedAt ?? this.serverMatchedAt,
   );
 }
 
@@ -5236,6 +5243,8 @@ class ParkCourseRow {
   static const String colRouteGuide = 'route_guide';
   static const String colRouteGuideCheckedAt = 'route_guide_checked_at';
   static const String colSharedUse = 'shared_use';
+  static const String colSeasonalClosures = 'seasonal_closures';
+  static const String colSeasonReopensOn = 'season_reopens_on';
 
   final String id;
   final String parkId;
@@ -5257,6 +5266,8 @@ class ParkCourseRow {
   final dynamic routeGuide;
   final DateTime? routeGuideCheckedAt;
   final String? sharedUse;
+  final List<dynamic> seasonalClosures;
+  final DateTime? seasonReopensOn;
 
   const ParkCourseRow({
     required this.id,
@@ -5279,6 +5290,8 @@ class ParkCourseRow {
     this.routeGuide,
     this.routeGuideCheckedAt,
     this.sharedUse,
+    required this.seasonalClosures,
+    this.seasonReopensOn,
   });
 
   factory ParkCourseRow.fromJson(Map<String, dynamic> json) => ParkCourseRow(
@@ -5302,6 +5315,8 @@ class ParkCourseRow {
     routeGuide: json['route_guide'],
     routeGuideCheckedAt: parseIsoStrictValue(json['route_guide_checked_at']),
     sharedUse: json['shared_use'] as String?,
+    seasonalClosures: (json['seasonal_closures'] as List<dynamic>).cast<dynamic>(),
+    seasonReopensOn: parseIsoStrictValue(json['season_reopens_on']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5325,6 +5340,8 @@ class ParkCourseRow {
     colRouteGuide: routeGuide,
     colRouteGuideCheckedAt: routeGuideCheckedAt?.toIso8601String(),
     colSharedUse: sharedUse,
+    colSeasonalClosures: seasonalClosures,
+    colSeasonReopensOn: seasonReopensOn?.toIso8601String(),
   };
 
   ParkCourseRow copyWith({
@@ -5348,6 +5365,8 @@ class ParkCourseRow {
     dynamic routeGuide,
     DateTime? routeGuideCheckedAt,
     String? sharedUse,
+    List<dynamic>? seasonalClosures,
+    DateTime? seasonReopensOn,
   }) => ParkCourseRow(
     id: id ?? this.id,
     parkId: parkId ?? this.parkId,
@@ -5369,6 +5388,8 @@ class ParkCourseRow {
     routeGuide: routeGuide ?? this.routeGuide,
     routeGuideCheckedAt: routeGuideCheckedAt ?? this.routeGuideCheckedAt,
     sharedUse: sharedUse ?? this.sharedUse,
+    seasonalClosures: seasonalClosures ?? this.seasonalClosures,
+    seasonReopensOn: seasonReopensOn ?? this.seasonReopensOn,
   );
 }
 

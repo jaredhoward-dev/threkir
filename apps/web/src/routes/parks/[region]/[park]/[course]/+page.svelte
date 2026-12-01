@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
+	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -8,6 +9,7 @@
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { activeFormatLocale, formatDuration } from '#lib/format/time.ts';
+	import { seasonReopensLabel } from '#lib/parks/season_reopens.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import {
 		fetchGlobalSegmentCompletions,
@@ -414,6 +416,7 @@
 		}
 		return hi > lo ? out : null;
 	});
+	const seasonReopens = $derived(seasonReopensLabel(course, activeFormatLocale()));
 	const statusCheckedLabel = $derived(
 		course?.status_checked_at
 			? new Date(course.status_checked_at).toLocaleDateString(activeFormatLocale(), { dateStyle: 'medium' })
@@ -669,6 +672,7 @@
 											</a>
 											<span class="value-cell">
 												<span class="value">{formatDuration(Math.round(entry.effort.time_seconds))}</span>
+												{#if entry.verified}<VerifiedTimeBadge />{/if}
 												<AdminEffortLink effortId={entry.effort.id} />
 												{#if canFlagEntry(entry.effort.user_id, auth.user?.id)}
 													<button
@@ -750,12 +754,26 @@
 						{/if}
 					</div>
 					{#if course.status !== 'open' && statusKey}
-						<p class="status-line">
-							{m(statusKey)}{#if course.status_note}: {course.status_note}{/if}
-							{#if statusCheckedLabel}
-								<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+						{#if seasonReopens}
+							<!-- The reopening sentence ends in its own full stop, so the note
+							     goes on its own line, as on the phone. -->
+							<p class="status-line">
+								<span data-testid="park-course-season-reopens">{m('parks.seasonReopens', { date: seasonReopens })}</span>
+								{#if statusCheckedLabel}
+									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+								{/if}
+							</p>
+							{#if course.status_note}
+								<p class="status-line" data-testid="park-course-status-note">{course.status_note}</p>
 							{/if}
-						</p>
+						{:else}
+							<p class="status-line">
+								{m(statusKey)}{#if course.status_note}: {course.status_note}{/if}
+								{#if statusCheckedLabel}
+									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
+								{/if}
+							</p>
+						{/if}
 					{/if}
 					{#if course.segment.description}
 						<p class="description" data-testid="park-course-description">{course.segment.description}</p>

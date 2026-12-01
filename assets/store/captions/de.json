@@ -1,0 +1,105 @@
+{
+  "opener": {
+    "headline": [
+      "Laufen. Trainieren.",
+      "Gemeinsam."
+    ]
+  },
+  "live-run": {
+    "headline": [
+      "Jeder Schritt",
+      "auf der Karte."
+    ]
+  },
+  "slowest-km": {
+    "kicker": "Dein langsamster km",
+    "headline": [
+      "{slowest.raw} bergauf.",
+      "{slowest.gap} in der Ebene."
+    ],
+    "accent": [
+      "{slowest.raw}"
+    ]
+  },
+  "slowest-km-alt": {
+    "headline": [
+      "Langsamster km?",
+      "Gar nicht langsam."
+    ]
+  },
+  "splits-zones": {
+    "headline": [
+      "Splits und Zonen.",
+      "Nichts gesperrt."
+    ]
+  },
+  "watch": {
+    "headline": [
+      "Am Handgelenk",
+      "aufzeichnen, am",
+      "Handy auswerten."
+    ]
+  },
+  "plan": {
+    "headline": [
+      "{plan.weeks} Wochen zum",
+      "Halbmarathon",
+      "in {plan.goal_hm}."
+    ],
+    "accent": [
+      "{plan.goal_hm}"
+    ]
+  },
+  "pacing": {
+    "headline": [
+      "Eingebrochen?",
+      "Oder war es",
+      "der Hügel?"
+    ]
+  },
+  "predictor": {
+    "headline": [
+      "Deine Läufe",
+      "sagen voraus:",
+      "{predictor.half_hm} im Halben."
+    ],
+    "accent": [
+      "{predictor.half_hm}"
+    ]
+  },
+  "coach": {
+    "headline": [
+      "Ein Coach, der",
+      "deinen Plan und",
+      "deine Läufe liest."
+    ]
+  },
+  "club": {
+    "headline": [
+      "Der nächste Lauf",
+      "deines Clubs",
+      "und jeder Post."
+    ]
+  },
+  "park-course": {
+    "headline": [
+      "Parkrunden mit",
+      "der Bestenliste",
+      "der Saison."
+    ]
+  },
+  "session-plan": {
+    "headline": [
+      "Yoga für Läufer,",
+      "Schritt für",
+      "Schritt."
+    ]
+  },
+  "gym-routine": {
+    "headline": [
+      "Krafttraining,",
+      "Satz für Satz",
+      "geplant."
+    ]
+  }
+}

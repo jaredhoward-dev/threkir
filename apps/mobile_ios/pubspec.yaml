@@ -151,6 +151,9 @@ dependencies:
   # conflict and keeps both twin pubspecs' dep sets identical).
   intl: any
   in_app_update: ^4.2.5
+  # The store's own rating prompt (StoreKit requestReview / Play In-App
+  # Review) behind lib/review_prompt.dart; decisions § 2685.
+  in_app_review: ^2.0.12
   flutter_timezone: ^5.1.0
   timezone: ^0.11.0
 

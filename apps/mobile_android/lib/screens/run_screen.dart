@@ -75,6 +75,7 @@ import '../race_controller.dart';
 import '../race_finish.dart';
 import '../widgets/race_banner.dart';
 import '../reactive_ble_watch_transport.dart';
+import '../review_prompt.dart';
 import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
@@ -294,6 +295,11 @@ class RunScreen extends StatefulWidget {
   @visibleForTesting
   final RunRecorder Function()? recorderFactory;
 
+  /// Asks for a store rating from the summary's Done. Defaults to
+  /// [appReviewPrompter]; tests hand in one with no store behind it.
+  @visibleForTesting
+  final ReviewPrompter? reviewPrompter;
+
   const RunScreen({
     super.key,
     this.apiClient,
@@ -318,6 +324,7 @@ class RunScreen extends StatefulWidget {
     this.liveCourseLookup,
     this.liveCourseNearbyLookup,
     this.recorderFactory,
+    this.reviewPrompter,
   });
 
   @override
@@ -1556,6 +1563,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _onCourseCheckpoint(event);
       return;
     }
+    if (event.kind == LiveCourseEventKind.missedCheckpoint) {
+      _onMissedCheckpoint(event);
+      return;
+    }
     final finished = event.kind == LiveCourseEventKind.finished;
     final name = _liveCourseName;
     final message = finished
@@ -1632,6 +1643,44 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// The runner got past a checkpoint without passing it, or entered the
+  /// finish box without it (#1438): the board will not time the run unless
+  /// they go back. Warned with a buzz, the course card for 8 s, a
+  /// screen-reader announcement and, under the park course voice toggle,
+  /// spoken. Each effect is its own L4 step.
+  void _onMissedCheckpoint(LiveCourseEvent event) {
+    final number = event.checkpoint;
+    if (number == null) return;
+    final message = _l10n.runCourseMissedCheckpoint(number);
+    try {
+      _runHaptic(RunHapticPattern.paceSpeedUp);
+    } catch (e) {
+      debugPrint('missed checkpoint haptic failed: $e');
+    }
+    try {
+      if (_courseVoiceOn) {
+        _ttsCue('courseMissedCheckpointCue',
+            () => widget.audioCues.announceGuidedCue(message));
+      }
+    } catch (e) {
+      debugPrint('missed checkpoint cue failed: $e');
+    }
+    try {
+      _courseCue.value = message;
+      _courseCueTimer?.cancel();
+      _courseCueTimer = Timer(const Duration(seconds: 8), () {
+        if (mounted) _courseCue.value = null;
+      });
+    } catch (e) {
+      debugPrint('missed checkpoint card failed: $e');
+    }
+    try {
+      _announceA11yState(message);
+    } catch (e) {
+      debugPrint('missed checkpoint announce failed: $e');
+    }
+  }
+
   /// On a course the route's figure is wrong: it runs to the end of the
   /// route line, the walk-in from the car park included.
   String? _topChipLabel(double? routeRemaining) {
@@ -1699,6 +1748,39 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _courseCue.value = null;
     _courseStoppedShort = false;
     _courseSettledSeconds = null;
+  }
+
+  /// The summary's Done. A clean, synced finish that earned a moment may ask
+  /// for a store rating, after the screen has gone back to idle; a Log-run
+  /// action over the summary (the runner is starting another) never does
+  /// (decisions § 2685).
+  void _doneFromSummary() {
+    final run = _finishedRun;
+    final clean = run != null &&
+        _synced &&
+        _syncError == null &&
+        run.metadata?[cm.MetadataKeys.isDnf] != true;
+    ReviewMoment? moment;
+    var completedRuns = 0;
+    if (clean) {
+      final runs = widget.runStore.runs;
+      completedRuns = runs.length;
+      moment = ReviewPromptPolicy.momentFor(
+        courseFinished: _courseSettledSeconds != null && !_courseStoppedShort,
+        milestone: localMilestone(run, runs),
+        completedRuns: completedRuns,
+      );
+    }
+    _discard();
+    final prompter = widget.reviewPrompter ?? appReviewPrompter;
+    unawaited(prompter.maybeAsk(
+      moment: moment,
+      // A disposed screen reads as recording: nothing is asked over a page
+      // the runner has left.
+      isRecording: () => !mounted || _state != _ScreenState.idle,
+      hadError: !clean,
+      completedRuns: completedRuns,
+    ));
   }
 
   /// A Log-run action over the finished summary: the same exit as its Done.
@@ -6474,7 +6556,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 : UnitFormat.paceLabel(_unit),
             synced: _synced,
             syncError: _syncError,
-            onDone: _discard,
+            onDone: _doneFromSummary,
             milestone: milestone,
             courseNote: _courseStoppedShort
                 ? l10n.runCourseStoppedShort

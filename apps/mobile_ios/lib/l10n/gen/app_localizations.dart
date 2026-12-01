@@ -6507,6 +6507,12 @@ abstract class AppLocalizations {
   /// **'Tap Build to draw a route on the map, or Import a GPX, KML, KMZ, GeoJSON, or TCX file.'**
   String get routesEmptyBody;
 
+  /// Empty-state body when the route library is empty and Import is the only way in (no account connection, so no Build): names Import and every format the picker takes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.'**
+  String get routesEmptyBodyImportOnly;
+
   /// Label on the build-route FAB and the empty-state legend reminder
   ///
   /// In en, this message translates to:
@@ -15235,6 +15241,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t start the update. Try again from the Play Store.'**
   String get aboutUpdateFailed;
+
+  /// Settings row (About) that opens the app's store listing to rate it
+  ///
+  /// In en, this message translates to:
+  /// **'Rate Threkir'**
+  String get aboutRateApp;
+
+  /// Subtitle of the Rate Threkir row
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a rating or review on the store page'**
+  String get aboutRateAppSubtitle;
+
+  /// Banner shown when the store listing fails to open from the Rate Threkir row
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the store page. Try again later.'**
+  String get aboutRateFailed;
 
   /// Label for the Privacy Policy link (settings About screen + sign-up consent)
   ///
@@ -35451,6 +35475,12 @@ abstract class AppLocalizations {
   /// **'This course is closed. Its times and boards stay, but please don\'t run it until it reopens.'**
   String get parksClosedBanner;
 
+  /// Park courses (decisions § 2660): a seasonal course's line with its park-local reopening day. Web key parks.seasonReopens.
+  ///
+  /// In en, this message translates to:
+  /// **'Seasonal closure. Reopens {date}.'**
+  String parksSeasonReopens(String date);
+
   /// Park courses (#1313): web key parks.statusChecked.
   ///
   /// In en, this message translates to:
@@ -35973,11 +36003,11 @@ abstract class AppLocalizations {
   /// **'Map of park courses'**
   String get parksMapLabel;
 
-  /// Parks map (decisions § 2612): the pill standing for several parks whose own pills would overlap at this zoom; tapping it zooms in on them. n is how many parks. Web key parks.mapGroup.
+  /// Parks map (issue #1508, decisions § 2663): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park} other {{n} parks}}'**
-  String parksMapGroup(int n);
+  /// **'{n, plural, one {park} other {parks}}'**
+  String parksMapGroupNoun(int n);
 
   /// Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.
   ///
@@ -36998,6 +37028,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{at}: checkpoint {n} of {total}.'**
   String parkGuideCheckpoint(String at, int n, int total);
+
+  /// Park course route guide (decisions § 2655, web parks.guide.turnaround): where an out-and-back stretch doubles back.
+  ///
+  /// In en, this message translates to:
+  /// **'{at}: turn around and come back the way you came.'**
+  String parkGuideTurnaround(String at);
+
+  /// Park course route guide (decisions § 2655, web parks.guide.turnaroundAt): the turnaround at a junction with a named trail.
+  ///
+  /// In en, this message translates to:
+  /// **'{at}: turn around at the {landmark} junction and come back the way you came.'**
+  String parkGuideTurnaroundAt(String at, String landmark);
 
   /// Park course route guide (#1344, web parks.guide.lap).
   ///
@@ -38161,6 +38203,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t send the request. Try again.'**
   String get runDetailParkCourseAppealErrorFailed;
 
+  /// Status line on an off-board park course time whose appeal a person decided and kept off the board (decisions § 2669).
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed: a person checked this time and kept it off the board.'**
+  String get runDetailParkCourseAppealReviewed;
+
+  /// Helper under the appeal note field: the note may be left empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get runDetailParkCourseAppealNoteOptional;
+
+  /// Error when the runner asks again for a review of a time a person already reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'A person already reviewed this time. You can ask again if anything about it changes.'**
+  String get runDetailParkCourseAppealErrorReviewed;
+
   /// Run detail: button changing the run's activity type when that keeps its course times off the boards
   ///
   /// In en, this message translates to:
@@ -38440,7 +38500,7 @@ abstract class AppLocalizations {
   /// Info sheet text for the park course voice cue toggle. The green start box and red finish box are the boxes drawn on the course map.
   ///
   /// In en, this message translates to:
-  /// **'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”'**
+  /// **'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.” If you get past a checkpoint without passing it, it warns you that the run won\'t count unless you go back.'**
   String get prefsCueParkCourseInfo;
 
   /// Spoken on the recording screen when the runner timing a park course passes a checkpoint, in order. Counted from 1.
@@ -38449,11 +38509,29 @@ abstract class AppLocalizations {
   /// **'Checkpoint {number} of {count}'**
   String runCourseCheckpoint(int number, int count);
 
+  /// Spoken and shown on the recording screen when the runner timing a park course gets past a checkpoint without passing it (or reaches the finish box without it): the leaderboard will not time the run unless they go back to it. Counted from 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Missed checkpoint {number}. Go back to it, or this run won\'t count.'**
+  String runCourseMissedCheckpoint(int number);
+
   /// Tooltip of the flag button on a park course board row
   ///
   /// In en, this message translates to:
   /// **'Flag this time'**
   String get boardFlagAction;
+
+  /// Name of the badge beside a park course board time recorded live on the phone or a watch (server-derived, decisions § 2639); read as the badge icon's tooltip and screen-reader label
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get parkCourseVerifiedBadge;
+
+  /// What the verified badge on a park course board time means, after its name in the tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded live on the app or a watch'**
+  String get parkCourseVerifiedHint;
 
   /// Title of the flag-this-time dialog
   ///

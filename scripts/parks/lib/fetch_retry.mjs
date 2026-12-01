@@ -52,8 +52,13 @@ export function retryAfterMs(header, now) {
 	return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
-/** @param {number} status */
-function retryableStatus(status) {
+/**
+ * Whether an HTTP status is a transient failure worth retrying (or, for
+ * `overpass.mjs`, worth trying on another instance).
+ *
+ * @param {number} status
+ */
+export function retryableStatus(status) {
 	return status >= 500 || status === 429 || status === 408;
 }
 

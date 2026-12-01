@@ -523,14 +523,15 @@ $neutralised$;`,
    p_season integer default null::integer, p_month integer default null::integer)
  returns table(effort_id uuid, user_id uuid, run_id uuid, time_seconds integer,
                started_at timestamptz, display_name text, avatar_url text,
-               gender text, age integer)
+               gender text, age integer, verified boolean)
  language sql stable security definer set search_path to 'public', 'private'
 as $neutralised$
   select distinct on (se.user_id)
     se.id, se.user_id, se.run_id, se.time_seconds::integer, se.started_at,
     up.display_name, up.avatar_url, up.gender,
     case when up.date_of_birth is not null
-      then extract(year from age(up.date_of_birth))::integer end
+      then extract(year from age(up.date_of_birth))::integer end,
+    private.effort_is_verified(se.id)
   from public.global_segment_efforts se
   join public.user_profiles up on up.id = se.user_id
   where se.global_segment_id = p_segment_id
@@ -2206,6 +2207,32 @@ $neutralised$;`,
  select set_config('request.jwt.claims',
    json_build_object('sub', (select id from auth.users order by id offset 1 limit 1))::text, true);`,
         probe: `select count(*) from park_course_month_runners('00000000-0000-0000-0000-00000000c0a1');`,
+      },
+    },
+  ],
+  [
+    'app_attest_key',
+    {
+      why: 'drops `k.user_id = p_user_id`, which binds an App Attest key to the account that attested it; keeps `k.key_id = p_key_id`, the key the caller is asking about',
+      sql: `create or replace function public.app_attest_key(p_key_id text, p_user_id uuid)
+ returns table(public_key text, sign_count bigint, environment text)
+ language sql stable security definer set search_path to 'public', 'private', 'pg_temp'
+as $neutralised$
+  select k.public_key, k.sign_count, k.environment
+    from private.app_attest_keys k
+   where k.key_id = p_key_id
+     and ${mine('k')};
+$neutralised$;`,
+      subject: 'private.app_attest_keys k',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000a771', 'authenticated', 'authenticated',
+           'pgtap-guard-app-attest@witness.local', '', now(), now());
+ insert into private.app_attest_keys (key_id, user_id, public_key, environment)
+   values ('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA=',
+           '00000000-0000-0000-0000-00000000a771', 'pgtap-guard-witness-pk', 'production');`,
+        probe: `select count(*) from public.app_attest_key('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA=',
+                  '00000000-0000-0000-0000-00000000a772');`,
       },
     },
   ],

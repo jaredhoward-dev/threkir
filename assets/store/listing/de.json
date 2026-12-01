@@ -1,0 +1,33 @@
+{
+  "store_locales": {
+    "app_store": "de-DE",
+    "play": "de-DE"
+  },
+  "app_store": {
+    "name": "Threkir: Laufpläne & Coach",
+    "subtitle": "Splits, Zonen, Tempo am Berg",
+    "keywords": "laufen,läufer,trainingsplan,marathon,halbmarathon,tempo,pace,splits,gps,puls,herzfrequenz,10k",
+    "promotional_text": "Trainiere mit einem Plan für dein Ziel auf deinen nächsten Wettkampf hin und sieh, wo dein Tempo blieb: Splits, steigungsbereinigtes Tempo und Pulszonen.",
+    "description": [
+      "Threkir ist eine Lauf-App, mit der du auf einen Wettkampf hin trainierst und jeden aufgezeichneten Lauf verstehst.",
+      "Zeichne deine Läufe per GPS auf und verfolge die Strecke auf der Karte. Jeder Lauf bekommt einen Split pro Kilometer, ein steigungsbereinigtes Tempo, das zeigt, was dich die Hügel gekostet haben, und die Zeit in jeder Herzfrequenzzone.",
+      "Wähle einen Zielwettkampf und eine Zielzeit, und Threkir erstellt einen Plan dafür, mit dem Tempo jeder Einheit passend zu deiner Form. Die Wettkampfprognose liest deine letzten Läufe und schätzt deine Zeit über 5 km, 10 km, Halbmarathon und Marathon.",
+      "Frag den Coach nach deinem Plan und deinen Läufen: Er liest beides, bevor er antwortet.",
+      "Tritt Clubs bei, finde ihre Events und schreib in Gruppennachrichten. Erfasse Krafttraining und Yoga- oder Pilates-Einheiten neben deinen Läufen.",
+      "Jeder Bildschirm steht allen Läuferinnen und Läufern offen. Ein optionales Pro-Abo erhöht das tägliche Nachrichtenlimit des Coachs."
+    ]
+  },
+  "play": {
+    "title": "Threkir: Laufpläne & Coach",
+    "short_description": "Trainingspläne, Splits, steigungsbereinigtes Tempo, Pulszonen und ein Coach.",
+    "full_description": [
+      "Threkir ist eine Lauf-App, mit der du auf einen Wettkampf hin trainierst und jeden aufgezeichneten Lauf verstehst.",
+      "Zeichne deine Läufe per GPS auf und verfolge die Strecke auf der Karte. Jeder Lauf bekommt einen Split pro Kilometer, ein steigungsbereinigtes Tempo, das zeigt, was dich die Hügel gekostet haben, und die Zeit in jeder Herzfrequenzzone.",
+      "Wähle einen Zielwettkampf und eine Zielzeit, und Threkir erstellt einen Plan dafür, mit dem Tempo jeder Einheit passend zu deiner Form. Die Wettkampfprognose liest deine letzten Läufe und schätzt deine Zeit über 5 km, 10 km, Halbmarathon und Marathon.",
+      "Frag den Coach nach deinem Plan und deinen Läufen: Er liest beides, bevor er antwortet.",
+      "Tritt Clubs bei, finde ihre Events und schreib in Gruppennachrichten. Erfasse Krafttraining und Yoga- oder Pilates-Einheiten neben deinen Läufen.",
+      "Hol dir Läufe, die du anderswo aufgezeichnet hast, über Health Connect.",
+      "Jeder Bildschirm steht allen Läuferinnen und Läufern offen. Ein optionales Pro-Abo erhöht das tägliche Nachrichtenlimit des Coachs."
+    ]
+  }
+}

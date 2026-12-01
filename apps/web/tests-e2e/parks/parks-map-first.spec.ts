@@ -13,7 +13,11 @@ import { USER_A } from '../fixtures/users';
  * Planted (service role) in one park under a unique slug at (36.4, -79.6),
  * which no seed row or other spec uses, and removed afterwards. Two more
  * parks, a few hundred metres apart under a tag of their own at (36.2, -79.9),
- * stand for a crowd whose pills would overlap.
+ * stand for a crowd whose pills would overlap, and one more, alone at
+ * (36.0, -80.3), carries a name far too long for its 168 px chip.
+ *
+ * The markers are design B (decisions § 2663, issue #1508): a chip over a
+ * stem and a dot, the park chip naming its course count in words.
  */
 
 const M_PER_DEG_LAT = 111_320;
@@ -27,6 +31,8 @@ const LONG_NAME = `The Very Long Lakeside And Ridge Connector Loop Through The O
 
 const PAIR = `pair${Math.random().toString(36).slice(2, 8)}`;
 const PAIR_NAMES = [`E2E Crowded North Park ${PAIR}`, `E2E Crowded South Park ${PAIR}`];
+const WIDE = `wide${Math.random().toString(36).slice(2, 8)}`;
+const WIDE_NAME = `E2E The Long Lakeside And Ridge State Recreation Area ${WIDE}`;
 
 let parkId: string | null = null;
 const pairIds: string[] = [];
@@ -106,6 +112,22 @@ test.beforeAll(async () => {
 		if (pair.error) throw pair.error;
 		pairIds.push(pair.data.id);
 	}
+	const wide = await admin
+		.from('parks')
+		.insert({
+			slug: `e2e-wide-${WIDE}`,
+			name: WIDE_NAME,
+			agency: 'state',
+			region_code: 'US-VA',
+			country_code: 'US',
+			timezone: 'America/New_York',
+			centroid_lat: 36.0,
+			centroid_lng: -80.3,
+		})
+		.select('id')
+		.single();
+	if (wide.error) throw wide.error;
+	pairIds.push(wide.data.id);
 });
 
 test.afterAll(async () => {
@@ -152,6 +174,8 @@ test.describe('park courses on a phone', () => {
 		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
 		await expect(pin).toHaveCount(1, { timeout: 15_000 });
 		await expect(pin).toHaveAccessibleName(`${PARK_NAME}, 2 courses`);
+		// The count says what it counts (issue #1508), in a tag on the chip.
+		await expect(pin.locator('.park-pin-count')).toHaveText('2 courses');
 		await expect(page.getByTestId('parks-list-button')).toHaveText(/List · 1 park$/);
 		// The basemap credit MapTiler and OpenStreetMap require stays on screen,
 		// above the List button rather than under it (issue #1484).
@@ -170,11 +194,12 @@ test.describe('park courses on a phone', () => {
 		await page.goto(`/parks?q=${PAIR}`);
 		const group = page.getByTestId('parks-map-group');
 		await expect(group).toHaveCount(1, { timeout: 15_000 });
-		await expect(group).toHaveText('2 parks');
+		await expect(group.locator('.park-group-count')).toHaveText('2');
+		await expect(group.locator('.park-group-noun')).toHaveText('parks');
 		await expect(group).toHaveAccessibleName('2 parks here. Zoom in to see them');
 		// Filled opaque, so the map's labels do not read through it (issue #1485).
-		const fill = await group.evaluate((el) => getComputedStyle(el).backgroundColor);
-		expect(fill, 'the group pill is see-through').toMatch(/^rgb\(/);
+		const fill = await group.locator('.park-marker-chip').evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(fill, 'the group chip is see-through').toMatch(/^rgb\(/);
 		await expect(page.getByTestId('parks-map-pin')).toHaveCount(0);
 		await expect(page.getByTestId('parks-list-button')).toHaveText(/List · 2 parks$/);
 		await group.click();
@@ -182,6 +207,73 @@ test.describe('park courses on a phone', () => {
 			await expect(page.getByTestId('parks-map-pin').filter({ hasText: name })).toHaveCount(1, { timeout: 15_000 });
 		}
 		await expect(page.getByTestId('parks-map-group')).toHaveCount(0);
+	});
+
+	test('a long park name is cut on one line and its chip stays on screen at the edge', async ({ page }) => {
+		await page.goto(`/parks?q=${WIDE}`);
+		const pin = page.getByTestId('parks-map-pin').filter({ hasText: WIDE_NAME });
+		await expect(pin).toHaveCount(1, { timeout: 15_000 });
+		await expect(pin).toHaveAccessibleName(`${WIDE_NAME}, 0 courses`);
+		const chip = pin.locator('.park-marker-chip');
+		const name = pin.locator('.park-pin-name');
+		const cut = await name.evaluate((el) => el.scrollWidth > el.clientWidth && el.scrollHeight <= el.clientHeight + 1);
+		expect(cut, 'the long name is ellipsized on one line').toBe(true);
+		const fresh = await chip.boundingBox();
+		expect(fresh!.width, 'the chip keeps to its 168 px').toBeLessThanOrEqual(168.5);
+		expect(fresh!.height).toBeGreaterThanOrEqual(44);
+
+		// Drag the park's point to near the right edge: the chip slides in, the dot stays on the point.
+		const dot = pin.locator('.park-marker-dot');
+		const before = await dot.boundingBox();
+		const startX = before!.x;
+		const startY = before!.y + 120;
+		await page.mouse.move(startX, startY);
+		await page.mouse.down();
+		// 28 px in from the edge: past the 8 px margin plus the chip's 16 px stem inset (§ 2663).
+		await page.mouse.move(startX + (362 - startX) / 2, startY, { steps: 5 });
+		await page.mouse.move(362, startY, { steps: 5 });
+		// Held still past MapLibre's 160 ms inertia window before letting go,
+		// so the drag ends where it was put: released while moving, the map
+		// glides on and carried the point to 387, where the chip's stem-capped
+		// slide can no longer keep it inside (403 px on a 390 px screen).
+		await page.waitForTimeout(300);
+		await page.mouse.up();
+		await expect
+			.poll(async () => (await dot.boundingBox())!.x, { message: 'the point moved to the right edge' })
+			.toBeGreaterThan(340);
+		// Wait until the marker is still, then read the three boxes in one frame:
+		// separate reads straddled a moving frame and put the dot 2.6 px and
+		// 4.9 px off its own marker in CI.
+		let last = Number.NaN;
+		await expect
+			.poll(
+				async () => {
+					const x = (await dot.boundingBox())!.x;
+					const still = x === last;
+					last = x;
+					return still;
+				},
+				{ message: 'the map came to rest', intervals: [250] },
+			)
+			.toBe(true);
+		const { box, anchor, dotBox } = await pin.evaluate((el) => {
+			const rect = (e: Element) => {
+				const r = e.getBoundingClientRect();
+				return { x: r.x, width: r.width };
+			};
+			return {
+				box: rect(el.querySelector('.park-marker-chip')!),
+				anchor: rect(el),
+				dotBox: rect(el.querySelector('.park-marker-dot')!),
+			};
+		});
+		expect(box.x, 'the chip stays inside the left edge').toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width, 'the chip stays inside the right edge').toBeLessThanOrEqual(390);
+		// The dot stays on the point: MapLibre anchors the marker's own box
+		// bottom-centre on it, and only the chip inside slides.
+		const anchorX = anchor.x + anchor.width / 2;
+		expect(Math.abs(dotBox.x + dotBox.width / 2 - anchorX), 'the dot is on the point').toBeLessThan(1);
+		expect(box.x + box.width / 2, 'the chip slid in from the edge').toBeLessThan(anchorX - 1);
 	});
 
 	test('a search finds the park in the list view and its card opens it', async ({ page }) => {

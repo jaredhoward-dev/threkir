@@ -142,7 +142,9 @@ test('the committed stage loads every park the go-live gate passed as the commit
 	const staged = committedParks().filter((p) => p.status === 'staged');
 	assert.ok(staged.length > 0);
 	for (const park of staged) {
-		assert.ok(stage.note.includes(`${park.slug} (${park.slugs.length} courses): `), `${park.slug} is listed as staged with its course count`);
+		// A staged park with one course is listed by that course's slug, any other by its course count.
+		const label = park.slugs.length === 1 ? park.slugs[0] : `${park.slugs.length} courses`;
+		assert.ok(stage.note.includes(`${park.slug} (${label}): `), `${park.slug} is listed as staged with its course count or its one course`);
 		assert.ok(!stage.sql.includes(`"slug":"${park.slug}"`), `${park.slug} never reaches the load`);
 		for (const slug of park.slugs) {
 			assert.ok(stage.sql.includes(`('${park.slug}', '${slug}')`), slug);

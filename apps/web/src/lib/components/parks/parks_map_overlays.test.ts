@@ -59,16 +59,54 @@ test('the parks map keeps MapLibre\'s credit (it is never switched off there)', 
 	assert.doesNotMatch(map, /attributionControl:\s*false/);
 });
 
-test('the "N parks" pill is filled opaque: the primary tint laid over the surface colour', () => {
+test('every marker chip is filled opaque with the surface colour', () => {
+	// Design B (decisions § 2663): one chip family, the park chip and the
+	// "N parks" chip alike, so the map's labels never read through either
+	// (issue #1485).
 	const map = read('lib/components/parks/ParksMap.svelte');
-	const body = ruleBody(map, ':global(.park-group) {');
-	assert.match(
-		body,
-		/background:\s*linear-gradient\(var\(--color-primary-light\), var\(--color-primary-light\)\),\s*var\(--color-surface\);/,
-	);
-	// --color-surface is a solid colour in both themes, so the layered fill is opaque.
+	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /background:\s*var\(--color-surface\);/);
+	assert.match(map, /span\('park-marker-chip park-pin-chip'\)/, 'the park chip is a marker chip');
+	assert.match(map, /span\('park-marker-chip park-group-chip'\)/, 'and so is the group chip');
+	// --color-surface is a solid colour in both themes, so the fill is opaque.
 	const css = read('app.css');
 	const surfaces = [...css.matchAll(/--color-surface:\s*([^;]+);/g)].map((x) => x[1].trim());
 	assert.ok(surfaces.length >= 2, 'light and dark surface tokens found');
 	for (const v of surfaces) assert.match(v, /^#[0-9A-Fa-f]{6}$/, `--color-surface ${v} is opaque`);
+});
+
+test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis', () => {
+	// Issue #1508: "First Landing State Park" wrapped to two lines and ran off the screen.
+	const map = read('lib/components/parks/ParksMap.svelte');
+	assert.match(ruleBody(map, ':global(.park-pin-chip) {'), /max-width:\s*10\.5rem;/);
+	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /white-space:\s*nowrap;/);
+	// A floor, not a fixed height, so the chip grows with the reader's text
+	// size instead of spilling its tag and disc (the grouping box grows with
+	// it: markerBox in map_marker_clamp.test.ts).
+	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /min-height:\s*var\(--tap-target-min\);/);
+	assert.doesNotMatch(ruleBody(map, ':global(.park-marker-chip) {'), /(^|[^-])height:/);
+	assert.match(map, /markerBox\(parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the grouping box is read from the root font size');
+	assert.match(map, /groupOverlapping\(\s*clampedCentres\(/, 'grouping reads the slid-in chips');
+	// The stem inset follows the chip's height, measured or (for grouping)
+	// the box's, never a fixed 16 px (decisions § 2663).
+	assert.match(map, /stemInset\(chipHeights\[i\] \?\? 0\)/, 'the clamp reads each chip\'s measured height');
+	assert.match(map, /stemInset\(box\.chipHeight\)/, 'grouping reads the box\'s chip height');
+	assert.doesNotMatch(map, /STEM_INSET/);
+	const name = ruleBody(map, ':global(.park-pin-name) {');
+	assert.match(name, /overflow:\s*hidden;/);
+	assert.match(name, /text-overflow:\s*ellipsis;/);
+	assert.match(name, /min-width:\s*0;/);
+});
+
+test('the List button is the inverse of the surface: body ink fill, surface ink, the tap-target height', () => {
+	// Design B (decisions § 2663): the map's one strong action, dark on the
+	// light map and light on the dark one, so both are token pairs that flip
+	// with the theme, never a fixed colour.
+	const page = read('routes/parks/+page.svelte');
+	const button = ruleBody(page, '.list-button {');
+	assert.match(button, /background:\s*var\(--color-text\);/);
+	assert.match(button, /color:\s*var\(--color-surface\);/);
+	assert.match(button, /min-height:\s*var\(--tap-target-min\);/);
+	assert.match(button, /border-radius:\s*var\(--radius-pill\);/);
+	assert.doesNotMatch(button, /#[0-9A-Fa-f]{3,8}\b/, 'no fixed hex');
+	assert.match(ruleBody(page, '.list-button:hover {'), /var\(--color-text\)/);
 });

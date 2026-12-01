@@ -390,10 +390,17 @@ class GlobalSegmentLeaderboardEntry {
   final PublicProfile athlete;
   final int rank;
 
+  /// Server-derived: recorded live on the phone or a watch, no import
+  /// provenance, scored with the mock check and never rewritten by its owner
+  /// after scoring (decisions § 2639). The client never writes it; a row
+  /// without the key reads as not verified.
+  final bool verified;
+
   const GlobalSegmentLeaderboardEntry({
     required this.effort,
     required this.athlete,
     required this.rank,
+    this.verified = false,
   });
 }
 

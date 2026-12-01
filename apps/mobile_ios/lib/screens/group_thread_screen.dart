@@ -869,15 +869,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
 
   Widget _body(AppLocalizations l10n) {
     if (_notAvailable) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            l10n.groupsNotAvailable,
-            key: const ValueKey('group-unavailable'),
-            textAlign: TextAlign.center,
-          ),
-        ),
+      return EmptyState(
+        key: const ValueKey('group-unavailable'),
+        icon: Icons.groups_outlined,
+        title: l10n.groupsNotAvailable,
       );
     }
     if (_loading || _enabled == null) {

@@ -54,6 +54,11 @@ import WatchConnectivity
     /// `park_courses.checkpoints` holds at most 50.
     static let maxParkCourseCheckpoints = 50
 
+    /// Course line points one park course push may carry (`line_lat` /
+    /// `line_lng`). Must match `ParkCourse.maxLinePoints` on the watch and
+    /// `kMaxAppleWatchParkCourseLinePoints` in `apple_watch_route_bridge.dart`.
+    static let maxParkCourseLinePoints = 200
+
     /// Finisher times held here while no Flutter engine can take them. Matches
     /// `PendingRaceResultStore.maxEntries` on the watch and
     /// `kPendingRaceResultsMax` in `race_controller.dart`: one row per race, so
@@ -587,16 +592,23 @@ import WatchConnectivity
               let checkpointLat = course["checkpoint_lat"] as? [Double],
               let checkpointLng = course["checkpoint_lng"] as? [Double],
               checkpointLat.count == checkpointLng.count,
-              checkpointLat.count <= maxParkCourseCheckpoints
+              checkpointLat.count <= maxParkCourseCheckpoints,
+              let lineLat = course["line_lat"] as? [Double],
+              let lineLng = course["line_lng"] as? [Double],
+              lineLat.count == lineLng.count,
+              lineLat.count >= 2, lineLat.count <= maxParkCourseLinePoints
         else { return nil }
         let numbers = [distance, startLat, startLng, startBearing, startHalfWidth,
                        endLat, endLng, endBearing, endHalfWidth] + checkpointLat + checkpointLng
+            + lineLat + lineLng
         guard numbers.allSatisfy(\.isFinite),
               distance > 0, startHalfWidth > 0, endHalfWidth > 0,
               abs(startLat) < 90, abs(endLat) < 90,
               abs(startLng) <= 180, abs(endLng) <= 180,
               checkpointLat.allSatisfy({ abs($0) <= 90 }),
-              checkpointLng.allSatisfy({ abs($0) <= 180 })
+              checkpointLng.allSatisfy({ abs($0) <= 180 }),
+              lineLat.allSatisfy({ abs($0) <= 90 }),
+              lineLng.allSatisfy({ abs($0) <= 180 })
         else { return nil }
         return [
             "park_course": [
@@ -613,6 +625,8 @@ import WatchConnectivity
                 "end_gate_half_width_m": endHalfWidth,
                 "checkpoint_lat": checkpointLat,
                 "checkpoint_lng": checkpointLng,
+                "line_lat": lineLat,
+                "line_lng": lineLng,
             ] as [String: Any],
         ]
     }

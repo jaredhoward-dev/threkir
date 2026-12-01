@@ -7,8 +7,11 @@ import Foundation
 /// `park_course`, apart from the armed route's five keys: the route is the
 /// line the runner follows (`ArmedRoute`), this is what the server times them
 /// by — the course's two lines, its length and its checkpoints, read off the
-/// `global_segments` and `park_courses` rows. A course needs no polyline here,
-/// because the box rule reads none.
+/// `global_segments` and `park_courses` rows — and the course line the
+/// missed-checkpoint warning follows the runner along (#1438). The box rule
+/// itself reads no polyline; the line is optional, because a phone built
+/// before it (decisions § 2652) sends none, and then the armed route stands
+/// in for it (`line(from:)`).
 ///
 /// Wire shape, every number a plist number:
 ///
@@ -18,6 +21,7 @@ import Foundation
 ///   start_gate_lat, start_gate_lng, start_gate_bearing_deg, start_gate_half_width_m,
 ///   end_gate_lat, end_gate_lng, end_gate_bearing_deg, end_gate_half_width_m,
 ///   checkpoint_lat: [Double], checkpoint_lng: [Double]   // parallel, at most 50
+///   line_lat: [Double], line_lng: [Double]   // optional, parallel, 2...200
 /// }
 /// ```
 ///
@@ -30,20 +34,48 @@ struct ParkCourse: Codable, Equatable {
     let endGate: Gate
     let checkpointLatitudes: [Double]
     let checkpointLongitudes: [Double]
+    /// The course line from the push, thinned by the phone; nil from a phone
+    /// that sends none (and from a course stored before it existed).
+    var lineLatitudes: [Double]? = nil
+    var lineLongitudes: [Double]? = nil
 
     static let payloadKey = "park_course"
 
     /// `park_courses.checkpoints` holds at most 50.
     static let maxCheckpoints = 50
 
+    /// Course line points a push may carry: the phone thins the segment
+    /// polyline to this, as it does the Wear OS `/park_courses` line. Must
+    /// match `WatchIngestBridge.maxParkCourseLinePoints` and
+    /// `kMaxAppleWatchParkCourseLinePoints`.
+    static let maxLinePoints = 200
+
     var checkpoints: [CourseBox.Point] {
         zip(checkpointLatitudes, checkpointLongitudes).map { CourseBox.Point(lat: $0, lng: $1) }
     }
 
     /// A fresh timer for one run, or nil when the course cannot be box-timed.
-    func makeTimer() -> CourseBoxTimer? {
+    /// `line` is the course line the missed-checkpoint warning follows the
+    /// runner along (#1438); empty, only the finish-box entry can warn.
+    func makeTimer(line: [CourseBox.Point] = []) -> CourseBoxTimer? {
         CourseBoxTimer(startGate: startGate, endGate: endGate, distanceM: distanceMetres,
-                       checkpoints: checkpoints)
+                       checkpoints: checkpoints, line: line)
+    }
+
+    /// The course line: the push's own when it carried one (decisions
+    /// § 2652), so a route picked on the wrist since can never hide it.
+    /// From an older phone, which sends none, the armed route stands in: the
+    /// phone arms the course line itself as the route just before the course
+    /// (`armParkCourse`), under the segment's name and length. A route armed
+    /// since (a wrist pick does not clear the course) is some other line, so
+    /// only a route with this course's name and length is taken; anything
+    /// else gives none.
+    func line(from route: ArmedRoute?) -> [CourseBox.Point] {
+        if let lat = lineLatitudes, let lng = lineLongitudes {
+            return zip(lat, lng).map { CourseBox.Point(lat: $0, lng: $1) }
+        }
+        guard let route, route.name == name, abs(route.distanceMetres - distanceMetres) < 0.5 else { return [] }
+        return zip(route.latitudes, route.longitudes).map { CourseBox.Point(lat: $0, lng: $1) }
     }
 
     enum Push: Equatable {
@@ -81,8 +113,25 @@ struct ParkCourse: Codable, Equatable {
         for (lat, lng) in zip(cpLat, cpLng) {
             guard lat.isFinite, lng.isFinite, abs(lat) <= 90, abs(lng) <= 180 else { return nil }
         }
+        // The line is optional (an older phone sends none), but one that is
+        // there is read as strictly as the rest: half a line, one point or an
+        // off-globe point refuses the course rather than following a guess.
+        var lineLat: [Double]? = nil
+        var lineLng: [Double]? = nil
+        if dict["line_lat"] != nil || dict["line_lng"] != nil {
+            guard let lat = numbers(dict["line_lat"]),
+                  let lng = numbers(dict["line_lng"]),
+                  lat.count == lng.count, lat.count >= 2, lat.count <= maxLinePoints
+            else { return nil }
+            for (a, b) in zip(lat, lng) {
+                guard a.isFinite, b.isFinite, abs(a) <= 90, abs(b) <= 180 else { return nil }
+            }
+            lineLat = lat
+            lineLng = lng
+        }
         return ParkCourse(id: id, name: name, distanceMetres: distance, startGate: start, endGate: end,
-                          checkpointLatitudes: cpLat, checkpointLongitudes: cpLng)
+                          checkpointLatitudes: cpLat, checkpointLongitudes: cpLng,
+                          lineLatitudes: lineLat, lineLongitudes: lineLng)
     }
 
     private static func gate(_ dict: [String: Any], _ prefix: String) -> Gate? {
@@ -144,6 +193,18 @@ enum ParkCourseStore {
 enum CourseTimingDisplay: Equatable {
     case timing
     case finished(seconds: Double, laps: Int)
+    /// Timing, with the last checkpoint passed: "Checkpoint 2 of 6" (#1438).
+    case checkpoint(number: Int, count: Int)
+    /// Timing, with a checkpoint got past unpassed, until it is passed or the
+    /// lap starts over: "Missed checkpoint 3. Go back to it, or this run
+    /// won't count."
+    case missed(number: Int)
+
+    /// Whether a lap has counted: then nothing replaces the finish.
+    var isFinished: Bool {
+        if case .finished = self { return true }
+        return false
+    }
 
     /// The display after `events`, from `current`.
     static func next(_ current: CourseTimingDisplay?, after events: [CourseTimingEvent]) -> CourseTimingDisplay? {
@@ -153,6 +214,12 @@ enum CourseTimingDisplay: Equatable {
             case .started:
                 if case .finished? = display { continue }
                 display = .timing
+            case let .checkpoint(number, count):
+                if display?.isFinished == true { continue }
+                display = .checkpoint(number: number, count: count)
+            case let .missedCheckpoint(number, _):
+                if display?.isFinished == true { continue }
+                display = .missed(number: number)
             case let .finished(startMs, endMs):
                 let lap = (endMs - startMs) / 1000
                 if case let .finished(best, laps)? = display {
@@ -165,16 +232,48 @@ enum CourseTimingDisplay: Equatable {
         return display
     }
 
+    /// `display` with the timer's current missed checkpoint: a warning still
+    /// on screen after the lap started over (back into the start box and
+    /// out again) gives way to "Timing started".
+    static func reconcile(_ display: CourseTimingDisplay?, missed: Int?) -> CourseTimingDisplay? {
+        if case .missed? = display, missed == nil { return .timing }
+        return display
+    }
+
     /// The buzz for `events`: one per feed, the finish outranking a start,
     /// and no start buzz once a lap has finished (a loop's next lap opens on
     /// the finish itself).
     static func haptic(for events: [CourseTimingEvent], before current: CourseTimingDisplay?) -> CourseTimingHaptic? {
         if events.contains(where: { $0.finishSeconds != nil }) { return .finished }
         if case .finished? = current { return nil }
+        if events.contains(where: { if case .missedCheckpoint = $0 { return true } else { return false } }) {
+            return .missedCheckpoint
+        }
+        if events.contains(where: { if case .checkpoint = $0 { return true } else { return false } }) {
+            return .checkpoint
+        }
         if events.contains(where: { if case .started = $0 { return true } else { return false } }) {
-            return current == .timing ? nil : .started
+            return current == nil ? .started : nil
         }
         return nil
+    }
+
+    /// The words the running screen says, for the complication (#1438):
+    /// the same localization keys as `CourseTimingView`, so the face reads
+    /// what the screen and the phone say. A run stopped mid-course is not
+    /// live, so the complication never needs "Course not finished".
+    var glanceLine: String {
+        switch self {
+        case .timing:
+            return String(localized: "Timing started")
+        case let .finished(seconds, laps):
+            let clock = CourseTimingDisplay.clock(seconds: seconds)
+            return laps > 1 ? String(localized: "Finished! Best \(clock)") : String(localized: "Finished! \(clock)")
+        case let .checkpoint(number, count):
+            return String(localized: "Checkpoint \(number) of \(count)")
+        case let .missed(number):
+            return String(localized: "Missed checkpoint \(number). Go back to it, or this run won't count.")
+        }
     }
 
     /// A course time as the board reads it: whole seconds, rounded to the
@@ -191,4 +290,6 @@ enum CourseTimingDisplay: Equatable {
 enum CourseTimingHaptic: Equatable {
     case started
     case finished
+    case checkpoint
+    case missedCheckpoint
 }

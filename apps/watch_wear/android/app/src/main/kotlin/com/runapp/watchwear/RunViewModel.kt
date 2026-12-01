@@ -250,9 +250,11 @@ data class UiState(
     /// PostRun summary renders no calorie line at all.
     val showCalories: Boolean = true,
     /// Universal `voice_feedback_enabled` (default on) — whether the watch
-    /// speaks split / pace cues at all. Flows through `ACTION_START` to the
-    /// recording service, which owns the TTS engine; nothing on the watch
-    /// itself can set it, because the watch has no settings screen.
+    /// speaks split / pace cues at all, unless the phone's own master switch
+    /// ([phoneVoiceFeedbackEnabled]) says otherwise. Flows through
+    /// `ACTION_START` to the recording service, which owns the TTS engine;
+    /// nothing on the watch itself can set it, because the watch has no
+    /// settings screen.
     val voiceFeedbackEnabled: Boolean = true,
     /// Universal `voice_feedback_verbosity`, handed to the recording service
     /// with [voiceFeedbackEnabled] so a spoken workout cue is gated the way
@@ -261,6 +263,18 @@ data class UiState(
         com.runapp.watchwear.workout.VoiceVerbosity.FULL,
     /// `voice_cue_types.workout_steps` from the universal bag (absent = on).
     val workoutStepCuesEnabled: Boolean = true,
+    /// `voice_cue_types.park_course` from the universal bag (absent = on):
+    /// whether a live park course's start, checkpoint and finish lines speak,
+    /// unless the phone's own switch ([phoneParkCourseVoice]) says otherwise.
+    val parkCourseCuesEnabled: Boolean = true,
+    /// The phone's effective park course voice switch, from the last
+    /// `/park_courses` push; null from a phone that does not send it. Wins
+    /// over [parkCourseCuesEnabled] at the start (decisions § 2652).
+    val phoneParkCourseVoice: Boolean? = null,
+    /// The phone's effective master voice switch, from the last
+    /// `/park_courses` push; null from a phone that does not send it. Wins
+    /// over [voiceFeedbackEnabled] at the start (decisions § 2656).
+    val phoneVoiceFeedbackEnabled: Boolean? = null,
     /// Distance-display unit resolved from `user_settings.prefs
     /// .preferred_unit`. Drives the distance / pace read-outs on the
     /// running + post-run screens and the route "to go" badge. Defaults
@@ -470,6 +484,21 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         onFailure = { what, e -> Log.w(TAG, what, e) },
     )
     private val lastRunStore = com.runapp.watchwear.complications.LastRunStore(application)
+
+    /// Play Integrity attestation of each uploaded run (decisions § 2682).
+    /// Null in a build without a Cloud project number, which is every build
+    /// until the release workflow passes one: then no track is hashed and
+    /// nothing reaches Google or `run-attest`.
+    private val runAttestor: RunAttestor? =
+        parseCloudProjectNumber(BuildConfig.PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER)?.let { project ->
+            val integrity = PlayIntegrityTokenSource(application, project)
+            RunAttestor(
+                gateOpen = { supabase.runAttestationEnabled() },
+                requestToken = { hash -> integrity.requestToken(hash) },
+                submit = { body -> supabase.postRunAttest(body) },
+                onFailure = { what, e -> Log.w(TAG, what, e) },
+            )
+        }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -766,6 +795,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = _state.value.copy(
             courses = push.courses,
             selectedRoute = if (stillOffered) selected else null,
+            phoneParkCourseVoice = push.parkCourseVoice,
+            phoneVoiceFeedbackEnabled = push.voiceFeedbackEnabled,
         )
     }
 
@@ -790,7 +821,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun advanceCourseTimer(fix: CourseFix) {
         val timer = courseTimer ?: return
         if (fix.runId != _state.value.thisRunId) return
-        publishCourseEvents(timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble()))
+        val events = timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble())
+        val missed = timer.missedCheckpoint
+        if (events.isEmpty()) {
+            val cue = _state.value.courseCue
+            if (cue.withMissed(missed) == cue) return
+        }
+        publishCourseEvents(events, missed)
     }
 
     /// The runner pressed Stop: a recording that ends in the finish box, or
@@ -805,9 +842,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun publishCourseEvents(events: List<CourseEvent>) {
-        if (events.isEmpty()) return
-        _state.value = _state.value.copy(courseCue = courseCueAfter(_state.value.courseCue, events))
+    private fun publishCourseEvents(events: List<CourseEvent>, missed: Int? = null) {
+        val cue = courseCueAfter(_state.value.courseCue, events).withMissed(missed)
+        if (events.isEmpty() && cue == _state.value.courseCue) return
+        _state.value = _state.value.copy(courseCue = cue)
+        publishCourseGlance(_state.value.thisRunId, cue)
         for (e in events) {
             try {
                 when (e) {
@@ -815,10 +854,26 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                         RunRecordingService.courseCue(getApplication(), RunRecordingService.RACE_CUE_START, null)
                     is CourseEvent.Finished ->
                         RunRecordingService.courseCue(getApplication(), RunRecordingService.RACE_CUE_FINISH, e.elapsedS)
+                    is CourseEvent.Checkpoint ->
+                        RunRecordingService.courseCheckpointCue(getApplication(), missed = false, e.number, e.count)
+                    is CourseEvent.MissedCheckpoint ->
+                        RunRecordingService.courseCheckpointCue(getApplication(), missed = true, e.number, e.count)
                 }
             } catch (ex: Throwable) {
                 Log.w(TAG, "course cue not sent; timing carries on", ex)
             }
+        }
+    }
+
+    /// The same words on the active-run tile (#1438): written into this
+    /// run's metrics (never another run's) and the tile nudged. L4: a failure
+    /// costs the tile its line, nothing else.
+    private fun publishCourseGlance(runId: String?, cue: CourseCueView?) {
+        try {
+            RecordingRepository.update { if (runId != null && it.runId == runId) it.copy(courseCue = cue) else it }
+            com.runapp.watchwear.tiles.ActiveRunTileService.requestUpdate(getApplication())
+        } catch (e: Throwable) {
+            Log.w(TAG, "course line not put on the tile; timing carries on", e)
         }
     }
 
@@ -1962,6 +2017,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 voiceFeedbackEnabled = settings.voiceFeedbackEnabled,
                 voiceFeedbackVerbosity = settings.voiceFeedbackVerbosity,
                 workoutStepCuesEnabled = settings.workoutStepCuesEnabled,
+                parkCourseCuesEnabled = settings.parkCourseCuesEnabled,
                 preferredUnit = com.runapp.watchwear.recording.DistanceUnit
                     .fromPref(settings.preferredUnit),
             )
@@ -2041,9 +2097,16 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             targetPaceSecPerKm = _state.value.targetPaceSecPerKm,
             preferredUnit = _state.value.preferredUnit,
             privacyDefault = universalPrivacyDefault,
-            voiceFeedbackEnabled = _state.value.voiceFeedbackEnabled,
+            voiceFeedbackEnabled = masterVoiceEnabled(
+                phoneVoice = _state.value.phoneVoiceFeedbackEnabled,
+                universal = _state.value.voiceFeedbackEnabled,
+            ),
             voiceFeedbackVerbosity = _state.value.voiceFeedbackVerbosity,
             workoutStepCuesEnabled = _state.value.workoutStepCuesEnabled,
+            parkCourseCuesEnabled = parkCourseCuesEnabled(
+                phoneVoice = _state.value.phoneParkCourseVoice,
+                universal = _state.value.parkCourseCuesEnabled,
+            ),
             workoutJson = workoutJson,
         )
     }
@@ -2802,6 +2865,23 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             metadata = metadata,
             isPublic = run.isPublic,
         )
+        if (trackFile != null) attestUploadedRun(run.id, trackFile)
+    }
+
+    /// Hands a run whose track this push uploaded to [runAttestor]. The hash
+    /// is taken now, while the file the upload read is still on disk (the
+    /// drain deletes it once the queue entry is gone); the token request and
+    /// the POST run off the drain, so a slow Play Integrity call never holds
+    /// the queue.
+    private suspend fun attestUploadedRun(runId: String, trackFile: File) {
+        val attestor = runAttestor ?: return
+        val trackSha = try {
+            withContext(Dispatchers.IO) { sha256HexOfFile(trackFile) }
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "run $runId not attested: track not hashed", e)
+            return
+        }
+        launchGuarded { attestor.attest(runId, trackSha) }
     }
 
     /// Bring the track directory and the upload queue back into agreement.

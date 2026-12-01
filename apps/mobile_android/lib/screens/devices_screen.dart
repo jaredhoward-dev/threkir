@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        EmptyState,
         ListCard,
         ListSkeleton,
         PageHeader,
@@ -222,15 +223,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
           : _loadError != null
               ? AppErrorState(message: l10n.devicesLoadError, onRetry: _load)
               : _devices.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          l10n.devicesEmpty,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
+                  ? EmptyState(icon: Icons.watch_outlined, title: l10n.devicesEmpty)
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(

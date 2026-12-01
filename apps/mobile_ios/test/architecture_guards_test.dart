@@ -5523,6 +5523,45 @@ void main() {
           reason: 'ui_kit EmptyState owns the icon/title/body proportions and '
               'the bounded-vs-unbounded host contract (decisions.md § 485)');
     });
+
+    test('no screen copies the state widgets\' 48 dp outline icon', () {
+      // The class-name check above misses a state laid out inline or under
+      // another name (`_WelcomeEmpty`, `_UnreadableState`, a filter's
+      // "no match" column): each copied EmptyState / ErrorState's icon by
+      // hand and then drifted in padding, title style and button kind
+      // (issue #1374 finding 5, decisions.md § 2686). That icon is the
+      // copy's fingerprint, so a new one fails here.
+      final copied =
+          RegExp(r'size:\s*48,\s*color:\s*theme\.colorScheme\.outline\b');
+      const allowed = {
+        // The app's sign-in-required state: ui_kit has no sign-in action and
+        // this widget is itself the shared one every gated screen uses.
+        'sign_in_required_state.dart',
+        // The heatmap's map-overlay message, sized for a card over the map
+        // rather than a surface; not yet moved (follow-up on #1374).
+        'run_heatmap_screen.dart',
+      };
+      final offenders = <String>[
+        for (final f in sources)
+          if (!allowed.contains(f.uri.pathSegments.last) &&
+              copied.hasMatch(f.readAsStringSync()))
+            f.path,
+      ];
+      expect(offenders, isEmpty,
+          reason: 'use EmptyState (or EmptyState.inline for a section) for '
+              '"nothing here", and ErrorState / AppErrorState for a failed '
+              'read, instead of laying out the icon, copy and button by hand');
+      final stale = [
+        for (final name in allowed)
+          if (!sources.any((f) =>
+              f.uri.pathSegments.last == name &&
+              copied.hasMatch(f.readAsStringSync())))
+            name,
+      ];
+      expect(stale, isEmpty,
+          reason: 'an allowed file no longer copies the icon: drop it from '
+              'the list');
+    });
   });
 
   group('destructive confirms carry error emphasis', () {

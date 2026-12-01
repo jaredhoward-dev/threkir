@@ -241,7 +241,7 @@
 				{/if}
 				<button
 					type="button"
-					class="btn btn-primary list-button"
+					class="btn list-button"
 					onclick={() => void openList()}
 					bind:offsetHeight={listButtonHeight}
 					data-testid="parks-list-button"
@@ -350,10 +350,20 @@
 		z-index: 5;
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-xs);
+		gap: var(--space-sm);
 		min-height: var(--tap-target-min);
+		padding-inline: var(--space-md) 1.125rem;
 		border-radius: var(--radius-pill);
-		box-shadow: var(--shadow-md);
+		/* The map's one strong action, and of the marker family (decisions
+		   § 2663): the body ink as the fill, the surface as the ink, so it
+		   reads in both themes and leaves the accent to the markers. */
+		background: var(--color-text);
+		color: var(--color-surface);
+		font-weight: 700;
+		box-shadow: var(--shadow-lg);
+	}
+	.list-button:hover {
+		background: color-mix(in srgb, var(--color-text) 88%, var(--color-surface));
 	}
 	/* MapLibre's bottom corners hold the zoom buttons and the basemap credit
 	   ("MapLibre | (c) MapTiler (c) OpenStreetMap contributors"), which a

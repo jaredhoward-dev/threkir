@@ -21,6 +21,7 @@ scripts/parks/
   lib/catalogue_release.mjs      pure: a manifest's release (live, or staged with a reason)
   lib/third_party_marks.mjs      pure: refuses parkrun / parkwalk in any spec or manifest string
   lib/fetch_retry.mjs            the network steps' retried JSON request (backoff, jitter, Retry-After)
+  lib/overpass.mjs               the network steps' Overpass query, failing over between public instances
   lib/elevation_cache.mjs        fetch_snapshot's resumable elevation progress (snapshot.elevations.partial.jsonl)
   lib/elevation_3dep.mjs         fetch_snapshot's batched USGS 3DEP getSamples elevations, EPQS for any point it lacks
   sync.mjs                       the release sync's park stage (and its manual fallback)
@@ -34,6 +35,18 @@ scripts/parks/
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
 ```
+
+## Overpass instances
+
+`scout.mjs` and every Overpass query in `fetch_snapshot.mjs` go through `lib/overpass.mjs`, which tries public Overpass instances in order and moves to the next on a 429, a 5xx, a connection error, a timeout, an HTML error page or a partial answer (a `remark` reporting a runtime error), with `lib/fetch_retry.mjs`'s backoff between passes. An instance that sent `Retry-After`, or a 429 (at least the 30 s the Overpass usage policy asks for), is not asked again before that wait is over. Any other 4xx (401, 403, 404: the instance refused this client, or moved) also moves to the next, and that instance is not asked again this run; when every instance refuses, the run stops at once with each one's answer. Only a 400 is thrown straight away, since a bad query fails everywhere. Each failover is logged with the instance tried next; the last failure is reported by the final error instead. The default list is VK Maps then Private.coffee, the two public instances whose terms allow use in any project; overpass-api.de is left out because its policy asks commercial users for a self-hosted or paid server. The policies and their sources are in the file's header comment (decisions § 2661).
+
+To use another instance for one run (a keyed or self-hosted one, or overpass-api.de by hand), set `PARKS_OVERPASS_URL` to its interpreter URL, or several comma-separated, which replace the list:
+
+```
+PARKS_OVERPASS_URL=https://overpass.example/api/interpreter node scripts/parks/fetch_snapshot.mjs --road-crossings-only scripts/parks/catalogue/<region>/<park>
+```
+
+Each instance holds its own copy of the same OSM planet, so the one thing that depends on which answered is the data date. `road_crossings` and `course_ends` record both: `overpass_endpoint` (the instance) and `osm_base` (its `osm3s.timestamp_osm_base`, null when it sends none). `scout.mjs` prints them.
 
 ## Scouting a park
 
@@ -96,7 +109,7 @@ Every `park.json` `park` names its `kind`: `park`, or `trail` for a long trail t
 
 A National Park Service unit (`"agency": "nps"` in `park.json`'s `park`) also needs its `nps_park_code`, the NPS Data API `parkCode` (`shen` for Shenandoah, the code in the unit's nps.gov URL). The payload check refuses an `nps` park without one and any other park with one. The daily closures sweep reads the unit's NPS alerts by that code and flags its courses for review (decisions § 2454).
 
-A national forest (George Washington & Jefferson National Forests) is `"agency": "usfs"` and a national wildlife refuge `"agency": "usfws"` (decisions § 2593). Neither takes an `nps_park_code`, and the closures sweep does not read them: no feed of theirs is wired in, so their courses' closure, permit and seasonal-access notes come from the forest or refuge's own pages, recorded in `trail_review` with the URL and checked date. A refuge often limits hours or closes trails for hunts or nesting seasons; say so in the park's `trail_review`. Any park records such notes as `trail_review.seasonal_closures`: a list of `{ "trails", "closure", "source_urls" }`, one per closure, saying which courses it touches (Caledon State Park's eagle-nesting and resource-management closures are the first). The build and the payload check read no `trail_review` key but `designated`, `refused`, `fords`, `joins`, `foot_confirmed` and `road_connectors`, so the list is for the reviewer and the next re-check, not enforced. Other access notes (permits, hours, event rules, an unbridged crossing's season) go in `trail_review.access_notes`, a list of plain sentences each naming its source and checked date (Elizabeth Furnace has one); like `seasonal_closures`, the build and the payload do not read it.
+A national forest (George Washington & Jefferson National Forests) is `"agency": "usfs"` and a national wildlife refuge `"agency": "usfws"` (decisions § 2593). Neither takes an `nps_park_code`, and the closures sweep does not read them: no feed of theirs is wired in, so their courses' closure, permit and seasonal-access notes come from the forest or refuge's own pages, recorded in `trail_review` with the URL and checked date. A refuge often limits hours or closes trails for hunts or nesting seasons; say so in the park's `trail_review`. Any park records such notes as `trail_review.seasonal_closures`: a list of `{ "trails", "closure", "source_urls" }`, one per closure, saying which courses it touches (Caledon State Park's eagle-nesting and resource-management closures are the first). A closure with dates a source gives also carries `courses` (`"all"` or the slugs it closes, `[]` for none), `closed_from` and `reopens_on` (park-local, `MM-DD` for a yearly season, `YYYY-MM-DD` for a one-off; `closed_from` may be left out of a one-off already in force), and then the build refuses it malformed, copies it onto each course's manifest entry, and the load stores it so the database shows the course `seasonal` while inside it (decisions § 2660; the Virginia Creeper Trail's Helene closure is dated, closing no course). Without those fields the entry is prose for the reviewer and closes nothing. Other access notes (permits, hours, event rules, an unbridged crossing's season) go in `trail_review.access_notes`, a list of plain sentences each naming its source and checked date (Elizabeth Furnace has one); the build and the payload do not read it.
 
 A trail course (`courses`) is a loop. A point-to-point or out-and-back course on a rail trail is a race course (see *Linear race courses*).
 
@@ -104,7 +117,8 @@ A trail course (`courses`) is a loop. A point-to-point or out-and-back course on
 
 Every course's manifest entry carries a `route_guide` the build generates
 (`lib/route_guide.mjs`, decisions § 2448): ordered steps (start, direction,
-lap, junction, road, crossing, surface, climb, checkpoint, finish) from the ways the
+lap, junction, road, crossing, surface, climb, checkpoint, turnaround, finish)
+from the ways the
 course walks, their OSM names and tags, the snapshot's elevations and the
 checkpoints. Clients render the steps in each locale, so nothing in it is
 prose except the course's `getting_there` note. `--check` covers it like the
@@ -122,9 +136,27 @@ Per course in `park.json`:
 - `getting_there` is free text in English (the guide's `lang`), at most 500
   characters: where to park and how to reach the start line. Write only what
   the park's own map or the spec's `start_note` supports.
+- A course's `start_note` in `park.json` is the reviewer's summary of the
+  course, read by no build, payload or client: nothing in it reaches a
+  runner. Anything a runner must know before setting out goes in
+  `getting_there` or comes from the data as a step (a ford, a road crossing),
+  never only in `start_note` (decisions § 2664).
 - `ground_checked_at` stays `null` until a person has walked the guide at the
   park. While it is null, every surface says the guide is drafted from map
   data and not yet checked on the ground.
+
+A `turnaround` step marks where an out-and-back stretch doubles back: the
+walked node sequence reverses (… A, B, A …) and retraces at least 60 m of
+the published course either side, and is not within 15 m of the start of
+lap 2 or a later lap, where the lap step already says to go back out
+(decisions § 2655). Lap 1's start is not such a boundary: a course whose
+lead-in turns where lap 1 begins (Poor Farm's half at 173 m, Caledon's half
+at 372 m) keeps that turnaround. It carries a
+`landmark` only when another named way the runner is not on meets the course
+at that node. When
+you check a guide on the ground, check the turn is where the course really
+turns; an out-and-back that turns at no node (a turn in the open) is placed
+at the nearest node the trace used.
 
 ### Road crossings
 
@@ -193,6 +225,23 @@ Checking a guide (an owner step, done at the park):
    Where OSM draws a bridge the land manager's map shows as a wet crossing,
    list the way in `trail_review.fords`: the guide follows that list over
    OSM's `bridge` tag, as the review does, and calls the crossing a ford.
+   Where a listed ford way carries no `bridge` or `ford` tag (a long trail
+   that crosses a stream through a shared node, or simply over it), the guide
+   places a ford step wherever the walked line crosses one of the snapshot's
+   `waterways`: the streams and rivers within 25 m of the listed ways
+   (`lib/waterways.mjs`), which `fetch_snapshot.mjs` fetches whenever
+   `trail_review.fords` lists a way, and `--waterways-only` adds to an
+   existing snapshot without moving a course. A stream under a way the list
+   does not name gives no step (OSM may simply not draw its culvert or
+   bridge), and a listed way no waterway crosses gives none. Only a real
+   crossing counts: a stream that starts or ends on the trail, or touches it
+   and bends back, gives nothing, and a culvert (`tunnel=*`) passes under the
+   trail. An intermittent stream is still a ford. A side channel that leaves
+   and rejoins a stream of the same name, crossed within 60 m of the main
+   channel, is one ford with it. The build refuses a park whose snapshot's
+   `waterways.ford_ways` misses a way `trail_review.fords` lists, naming the
+   `--waterways-only` run that fixes it. Shenandoah's Elkwallow half is the
+   first (decisions § 2664).
 4. When every step matches, set `ground_checked_at` to the date you walked it
    (`YYYY-MM-DD`), rebuild, and commit `park.json` with `manifest.json`. The
    next backend release writes it as `park_courses.route_guide_checked_at`.

@@ -786,17 +786,30 @@ class RoutesScreenState extends State<RoutesScreen> {
       );
 
   /// My routes · Explore routes · Explore segments, as one menu naming the
-  /// view on screen (decisions § 2611), on Mine's own row above its search.
-  FilterBar _viewBar(AppLocalizations l10n) => FilterBar(
+  /// view on screen (decisions § 2611), on Mine's own row above its search,
+  /// with Mine's [actions] at the row's end, centred on its line. They used
+  /// to be the trailing of a second bar under it, which with no routes (so
+  /// no search) was a row holding only the two icons (issue #1509,
+  /// decisions § 2662). [last] is whether no bar follows it.
+  FilterBar _viewBar(AppLocalizations l10n, List<Widget> actions,
+          {required bool last}) =>
+      FilterBar(
         key: const ValueKey('routes-view-bar'),
-        padding: const EdgeInsets.fromLTRB(
-            AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
-        views: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: RoutesViewMenu(
-            show: _show.value,
-            onSelected: (v) => _show.value = v,
-          ),
+        padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
+            AppInsets.gutter, last ? AppSpace.xs : 0),
+        views: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: RoutesViewMenu(
+                  show: _show.value,
+                  onSelected: (v) => _show.value = v,
+                ),
+              ),
+            ),
+            ...actions,
+          ],
         ),
       );
 
@@ -832,21 +845,21 @@ class RoutesScreenState extends State<RoutesScreen> {
             onRetry: _fetchRemoteRoutes,
           )
         : mergedRoutes.isEmpty
-          // Names both ways in: the body copy says Build and Import, and the
-          // button is whichever the hub's FAB is. Public routes opens
-          // Explore, where a runner with no routes of their own goes next.
+          // Names the ways in that are on screen, so the state has no
+          // button of its own; a second Build here showed the one action
+          // twice (issue #1509, decisions § 2662). With an api client the
+          // body says Build and Import: the hub's FAB and the view row's
+          // Import. Without one the FAB is Import and there is no Build
+          // ([_primaryAction]), so the body names Import alone. Public routes
+          // opens Explore, where a runner with no routes of their own goes
+          // next.
           ? EmptyState(
               icon: Icons.route,
               illustration: grisnirWaitingOrNull(),
               title: l10n.routesEmptyTitle,
-              body: l10n.routesEmptyBody,
-              ctaLabel: widget.apiClient == null
-                  ? l10n.routesImport
-                  : l10n.routesBuild,
-              ctaIcon: widget.apiClient == null
-                  ? Icons.upload_file
-                  : Icons.add_location_alt,
-              onCta: widget.apiClient == null ? _importFile : _openBuilder,
+              body: widget.apiClient == null
+                  ? l10n.routesEmptyBodyImportOnly
+                  : l10n.routesEmptyBody,
               footer: TextButton.icon(
                 key: const ValueKey('routes-empty-explore'),
                 icon: const Icon(Icons.explore),
@@ -880,24 +893,12 @@ class RoutesScreenState extends State<RoutesScreen> {
                   );
                 }
                 if (emptyAfterFilter && index == 1) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Column(
-                      children: [
-                        Icon(Icons.filter_alt_off,
-                            size: 48, color: theme.colorScheme.outline),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.routesNoMatch,
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _clearFilters,
-                          child: Text(l10n.routesClearFilters),
-                        ),
-                      ],
-                    ),
+                  return EmptyState(
+                    icon: Icons.filter_alt_off,
+                    title: l10n.routesNoMatch,
+                    ctaLabel: l10n.routesClearFilters,
+                    ctaIcon: Icons.filter_alt_off,
+                    onCta: _clearFilters,
                   );
                 }
                 final routeIndex = index - 1;
@@ -1056,7 +1057,9 @@ class RoutesScreenState extends State<RoutesScreen> {
             );
 
     // The view row stays over the empty and error states too: it is the way
-    // to Explore. Build is the primary action only while Mine is showing.
+    // to Explore, and it carries Import and Sync at its end. Search and
+    // filters follow only once there is a library to search. Build is the
+    // primary action only while Mine is showing.
     final actions = _routeActions(l10n);
     return HubTabBody(
       title: l10n.fitnessRunsRoutes,
@@ -1065,10 +1068,8 @@ class RoutesScreenState extends State<RoutesScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _viewBar(l10n),
-          mergedRoutes.isEmpty
-              ? FilterBar(trailing: actions)
-              : _filterBar(theme, l10n).withTrailing(actions),
+          _viewBar(l10n, actions, last: mergedRoutes.isEmpty),
+          if (mergedRoutes.isNotEmpty) _filterBar(theme, l10n),
         ],
       ),
       selection: _selecting
@@ -1289,7 +1290,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   }
 
   /// Import (when Build is the primary action) and the cloud sync, at the
-  /// end of the control row.
+  /// end of the view row ([_viewBar]).
   List<Widget> _routeActions(AppLocalizations l10n) => [
         if (widget.apiClient != null)
           IconButton(

@@ -4014,6 +4014,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tippe auf Erstellen, um eine Route auf der Karte zu zeichnen, oder importiere eine GPX-, KML-, KMZ-, GeoJSON- oder TCX-Datei.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Tippe auf Importieren, um eine GPX-, KML-, KMZ-, GeoJSON- oder TCX-Datei hinzuzufügen.';
+
+  @override
   String get routesBuild => 'Erstellen';
 
   @override
@@ -9948,6 +9952,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get aboutUpdateFailed =>
       'Update konnte nicht gestartet werden. Versuche es erneut über den Play Store.';
+
+  @override
+  String get aboutRateApp => 'Threkir bewerten';
+
+  @override
+  String get aboutRateAppSubtitle => 'Hinterlasse eine Bewertung im Store';
+
+  @override
+  String get aboutRateFailed =>
+      'Die Store-Seite konnte nicht geöffnet werden. Versuche es später erneut.';
 
   @override
   String get legalPrivacy => 'Datenschutzerklärung';
@@ -22752,6 +22766,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Strecke ist gesperrt. Zeiten und Bestenlisten bleiben erhalten, aber bitte lauf sie erst wieder, wenn sie geöffnet ist.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Saisonal geschlossen. Wieder geöffnet ab $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Status geprüft am $date';
   }
@@ -23116,12 +23135,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksMapLabel => 'Karte der Parkstrecken';
 
   @override
-  String parksMapGroup(int n) {
+  String parksMapGroupNoun(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n Parks',
-      one: '$n Park',
+      other: 'Parks',
+      one: 'Park',
     );
     return '$_temp0';
   }
@@ -23818,6 +23837,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String parkGuideCheckpoint(String at, int n, int total) {
     return '$at: Kontrollpunkt $n von $total.';
+  }
+
+  @override
+  String parkGuideTurnaround(String at) {
+    return '$at: kehr um und lauf denselben Weg zurück.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: kehr an der Kreuzung mit $landmark um und lauf denselben Weg zurück.';
   }
 
   @override
@@ -24625,6 +24654,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Geprüft: Eine Person hat diese Zeit angesehen und sie nicht in die Bestenliste aufgenommen.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Optional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Eine Person hat diese Zeit bereits geprüft. Du kannst erneut fragen, wenn sich daran etwas ändert.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Aktivitätsart ändern';
 
   @override
@@ -24811,7 +24851,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“';
+      'Spricht, während du eine Parkstrecke läufst: wenn deine Zeit beim Verlassen der grünen Startbox beginnt, an jedem Kontrollpunkt, und deine Streckenzeit beim Erreichen der roten Zielbox. Beispiel: „Kontrollpunkt 2 von 6.“ Wenn du an einem Kontrollpunkt vorbeiläufst, ohne ihn zu passieren, warnt es dich, dass der Lauf nicht zählt, außer du läufst zurück.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
@@ -24819,7 +24859,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Kontrollpunkt $number verpasst. Lauf zurück, sonst zählt dieser Lauf nicht.';
+  }
+
+  @override
   String get boardFlagAction => 'Diese Zeit melden';
+
+  @override
+  String get parkCourseVerifiedBadge => 'Verifiziert';
+
+  @override
+  String get parkCourseVerifiedHint =>
+      'Live mit der App oder einer Uhr aufgezeichnet';
 
   @override
   String get boardFlagTitle => 'Diese Zeit melden?';

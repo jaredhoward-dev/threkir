@@ -3958,6 +3958,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap Build to draw a route on the map, or Import a GPX, KML, KMZ, GeoJSON, or TCX file.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.';
+
+  @override
   String get routesBuild => 'Build';
 
   @override
@@ -9836,6 +9840,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutUpdateFailed =>
       'Couldn\'t start the update. Try again from the Play Store.';
+
+  @override
+  String get aboutRateApp => 'Rate Threkir';
+
+  @override
+  String get aboutRateAppSubtitle =>
+      'Leave a rating or review on the store page';
+
+  @override
+  String get aboutRateFailed =>
+      'Couldn\'t open the store page. Try again later.';
 
   @override
   String get legalPrivacy => 'Privacy Policy';
@@ -22518,6 +22533,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'This course is closed. Its times and boards stay, but please don\'t run it until it reopens.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Seasonal closure. Reopens $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Status checked $date';
   }
@@ -22876,12 +22896,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksMapLabel => 'Map of park courses';
 
   @override
-  String parksMapGroup(int n) {
+  String parksMapGroupNoun(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n parks',
-      one: '$n park',
+      other: 'parks',
+      one: 'park',
     );
     return '$_temp0';
   }
@@ -23570,6 +23590,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String parkGuideCheckpoint(String at, int n, int total) {
     return '$at: checkpoint $n of $total.';
+  }
+
+  @override
+  String parkGuideTurnaround(String at) {
+    return '$at: turn around and come back the way you came.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: turn around at the $landmark junction and come back the way you came.';
   }
 
   @override
@@ -24367,6 +24397,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t send the request. Try again.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Reviewed: a person checked this time and kept it off the board.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Optional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'A person already reviewed this time. You can ask again if anything about it changes.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Change activity type';
 
   @override
@@ -24552,7 +24593,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.”';
+      'Speaks while you run a park course: when your time starts as you leave the green start box, at each checkpoint, and your course time as you enter the red finish box. Example: “Checkpoint 2 of 6.” If you get past a checkpoint without passing it, it warns you that the run won\'t count unless you go back.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
@@ -24560,7 +24601,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Missed checkpoint $number. Go back to it, or this run won\'t count.';
+  }
+
+  @override
   String get boardFlagAction => 'Flag this time';
+
+  @override
+  String get parkCourseVerifiedBadge => 'Verified';
+
+  @override
+  String get parkCourseVerifiedHint => 'Recorded live on the app or a watch';
 
   @override
   String get boardFlagTitle => 'Flag this time?';

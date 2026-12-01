@@ -18,6 +18,7 @@ import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/race_service.dart';
 import '../lib/screens/coach_screen.dart';
 import '../lib/screens/races_screen.dart';
+import '../lib/settings_destination.dart';
 import '../lib/training_service.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
@@ -31,7 +32,9 @@ class _FakeApi extends ApiClient {
   /// Overrides the context read's run count; a future that never completes
   /// holds the context strip's own chips back.
   final Future<int> Function()? runCount;
-  _FakeApi({this.usage = 0, this.runCount});
+  /// Archived threads the history drawer lists.
+  final List<DateTime> archives;
+  _FakeApi({this.usage = 0, this.runCount, this.archives = const []});
 
   @override
   String? get userId => 'u1';
@@ -47,7 +50,14 @@ class _FakeApi extends ApiClient {
       const [];
 
   @override
-  Future<List<DateTime>> listCoachArchives({String? planId}) async => const [];
+  Future<List<DateTime>> listCoachArchives({String? planId}) async => archives;
+
+  @override
+  Future<List<CoachMessageRow>> fetchCoachArchive({
+    required DateTime archivedAt,
+    String? planId,
+  }) async =>
+      const [];
 
   @override
   Future<int> countRunsForUser(String userId, {int limit = 100}) =>
@@ -141,6 +151,7 @@ Future<void> _pump(
   List<TrainingPlanRow> plans, {
   int usage = 0,
   double textScale = 1.0,
+  List<DateTime> archives = const [],
 }) async {
   tester.view.physicalSize = const Size(360 * 3, 800 * 3);
   tester.view.devicePixelRatio = 3;
@@ -152,7 +163,7 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: CoachScreen(
-        api: _FakeApi(usage: usage),
+        api: _FakeApi(usage: usage, archives: archives),
         training: _Training(plans),
         loadAiPlanAvailable: () async => false,
         raceService: _Races(),
@@ -244,6 +255,53 @@ void main() {
         ),
         findsOneWidget,
       );
+      await drainRealtimeTimers(tester);
+    });
+
+    testWidgets('See Pro on the exhausted allowance asks the shell for Pro',
+        (tester) async {
+      // The shell turns the request into SettingsProScreen
+      // (home_screen_test.dart's settings-destination arms).
+      pendingSettingsDestination.value = null;
+      addTearDown(() => pendingSettingsDestination.value = null);
+      await _pump(tester, [_richmond], usage: 2);
+      final link = find.descendant(
+        of: find.byKey(const Key('coach-limit-banner')),
+        matching: find.text(_en.proUpsellAction),
+      );
+      // Reachable without scrolling: in the header, its height cap clipped
+      // the banner on this 360 x 800 phone and the tap landed on the list.
+      expect(link.hitTestable(), findsOneWidget);
+      await tester.tap(link);
+      expect(pendingSettingsDestination.value, SettingsDestination.pro);
+      await drainRealtimeTimers(tester);
+    });
+
+    testWidgets('an archived thread has no composer and no allowance banner',
+        (tester) async {
+      // The banner sits on the composer it explains (decisions § 2679); an
+      // archive is read-only, so neither shows, as on web.
+      final archivedAt = DateTime.utc(2026, 3, 1, 10);
+      await _pump(tester, [_richmond], usage: 2, archives: [archivedAt]);
+      final banner = find.byKey(const Key('coach-limit-banner'));
+      expect(banner, findsOneWidget,
+          reason: 'negative control: the active thread shows the banner');
+      await tester.tap(find.byTooltip(_en.coachHistoryTooltip));
+      final row = find.byKey(ValueKey(archivedAt.toIso8601String()));
+      await pumpUntil(
+        tester,
+        () => row.evaluate().isNotEmpty,
+        describe: 'the archived thread in the history drawer',
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(row);
+      await pumpUntil(
+        tester,
+        () => find.text(_en.coachBackToActive).evaluate().isNotEmpty,
+        describe: 'the archived thread opening',
+      );
+      expect(banner, findsNothing);
+      expect(find.byType(TextField), findsNothing);
       await drainRealtimeTimers(tester);
     });
   });

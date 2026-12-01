@@ -1,0 +1,114 @@
+{
+ "park": {
+  "slug": "lake-anna",
+  "name": "Lake Anna State Park",
+  "kind": "park",
+  "agency": "state",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.dcr.virginia.gov/state-parks/lake-anna",
+  "osm_boundary": "relation/16320724"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-01",
+  "source_urls": [
+   "https://www.dcr.virginia.gov/state-parks/lake-anna",
+   "https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-lakeanna.pdf",
+   "https://www.openstreetmap.org/relation/16320724"
+  ],
+  "designated": [
+   696004652,
+   696194708,
+   696194710,
+   696224359,
+   696227494,
+   1206169357,
+   1206169361,
+   1206739281,
+   1206739282,
+   1206739283,
+   1206739284
+  ],
+  "refused": {},
+  "road_connectors": {
+   "696004653": "The parking aisle of the trailhead car park at the south end of Cabin Road, where DCR's trail guide map (checked 2026-12-01) starts the Turkey Run Trail and the short trail to the Sawtooth Trail. OSM ends both trails on the aisle 13 m apart, so the course crosses the car park between them, as the map does."
+  },
+  "fords": [],
+  "access_notes": [
+   "DCR's trail guide (checked 2026-12-01) lists the Sawtooth (2.7 mi), Turkey Run (1.1 mi), Cedar Run (0.8 mi), Big Woods (1.2 mi) and Glenora (1.2 mi) Trails as open to hiking, biking and horses; the half shares every metre with bikes and horses.",
+   "Way 696224359 is unnamed in OSM; DCR's trail guide map draws it as the short trail from the Cabin Road trailhead car park to the Sawtooth Trail, in the Sawtooth Trail's line style, and it is designated as that link.",
+   "The 2026-12-01 scout also rated a 5K (13 %), a 10K (15 %) and a marathon (8 %) as Build, but each relies on the 11.9 m near-miss between the Mill Pond Trail's end and the trailhead car park, read as a join over the gate's 10 m; the Mill Pond Trail also ends on the parking aisle, so a later round could try them over the aisle as this half does. Only the half is built, as issue #1433's plan asks."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "lake-anna-half",
+   "name": "Lake Anna State Park, half marathon",
+   "race_distance": "half",
+   "course_shape": "loop",
+   "laps": 3,
+   "surface": "trail",
+   "osm_ways": [
+    696004652,
+    696004653,
+    696194708,
+    696194710,
+    696224359,
+    696227494,
+    1206169357,
+    1206169361,
+    1206739281,
+    1206739282,
+    1206739283,
+    1206739284
+   ],
+   "lead_in_via": [
+    11176960684,
+    11176960683,
+    11176960668,
+    11176960654,
+    11176953104,
+    6537967596
+   ],
+   "loop_via": [
+    6537967596,
+    6537544935,
+    11176953084,
+    6537544961,
+    6537544967,
+    6537544979,
+    11176960962,
+    6537544983,
+    6537544988,
+    6537544995,
+    11176960774,
+    11176960807,
+    11176960840,
+    11176960875,
+    11176960906,
+    6537545024,
+    11175227764,
+    11175227753,
+    11175227752,
+    11175227725,
+    11175227698,
+    6535628908,
+    6535628909,
+    6535628921,
+    6535628935,
+    6535628940,
+    6535628938,
+    11175128118,
+    6537967596
+   ],
+   "start_note": "Start and finish on the Sawtooth Trail, about 210 m west of where it crosses Cabin Road. A 390 m lead-in along the Sawtooth Trail, across Cabin Road, then three 6.8 km laps of the Sawtooth, Glenora, Big Woods, Cedar Run and Turkey Run Trails, back across the Cabin Road trailhead car park (13 m on its parking aisle) and the short trail from it to the Sawtooth Trail. No lap re-runs its own trail. Shared with bikes and horses: give way to horses.",
+   "route_guide": {
+    "getting_there": "The nearest mapped car park is about 190 m west of the start line. The start line is on the Sawtooth Trail, about 210 m west of where the trail crosses Cabin Road. From the trailhead car park at the south end of Cabin Road, where the Turkey Run and Mill Pond Trails begin, take the short trail west to the Sawtooth Trail and follow it north across Cabin Road to the start line, about 550 m.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

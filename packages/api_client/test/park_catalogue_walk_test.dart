@@ -83,6 +83,7 @@ Map<String, dynamic> _course(int i) => {
       'course_shape': 'loop',
       'status': 'open',
       'geometry_source': 'osm',
+      'seasonal_closures': const <dynamic>[],
       'checkpoints': const <dynamic>[],
       'created_at': '2026-01-01T00:00:00Z',
       'global_segments': {

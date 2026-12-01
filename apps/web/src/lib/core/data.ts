@@ -103,6 +103,7 @@ import {
 } from '../social/dm_image';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
 import { trimFlagNote } from '../parks/flag_time';
+import { boardEntriesFromRows, type GlobalSegmentBoardRow } from '../parks/board_rows';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import {
 	cancelledOccurrenceRefunds,
@@ -226,6 +227,7 @@ import {
 	courseAttribution,
 	parkCourseAttemptFromRow,
 	parseCourseCheckpoints,
+	parseParkCourseAppealStatus,
 	regionSlug,
 	type CourseCheckpoint,
 	type RecapParkRow,
@@ -847,6 +849,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 		state: r.state ?? 'ok',
 		state_reason: r.state_reason ?? null,
 		counts_on_boards: r.counts_on_boards ?? true,
+		appeal_status: parseParkCourseAppealStatus(r.appeal_status),
 	}));
 }
 
@@ -11586,6 +11589,9 @@ export interface GlobalSegmentLeaderboardEntry {
 	effort: GlobalSegmentEffort;
 	athlete: PublicProfile;
 	rank: number;
+	/** Recorded live by the app or a watch with clean signals, as the server
+	 *  derived it (decisions § 2639). Never computed on the client. */
+	verified: boolean;
 }
 
 export interface GlobalSegmentEffortWithSegment {
@@ -11695,30 +11701,7 @@ export async function fetchGlobalSegmentLeaderboard(
 	// Thrown, not answered as an empty board: both pages hold a failed state
 	// with a retry, and an empty board reads as "nobody has run it".
 	if (error) throw dbError(error);
-	const rows = (data ?? []) as Array<{
-		effort_id: string;
-		user_id: string;
-		run_id: string;
-		time_seconds: number;
-		started_at: string;
-		display_name: string | null;
-		avatar_url: string | null;
-		gender: string | null;
-		age: number | null;
-	}>;
-	return assignCompetitionRanks(rows).map(({ row, rank }) => ({
-		effort: {
-			id: row.effort_id,
-			global_segment_id: segmentId,
-			run_id: row.run_id,
-			user_id: row.user_id,
-			time_seconds: row.time_seconds,
-			started_at: row.started_at,
-			created_at: row.started_at,
-		} as GlobalSegmentEffort,
-		athlete: { id: row.user_id, display_name: row.display_name, avatar_url: row.avatar_url },
-		rank,
-	}));
+	return boardEntriesFromRows((data ?? []) as GlobalSegmentBoardRow[], segmentId);
 }
 
 /// Whether any effort the viewer can see on a catalogue segment was matched by
@@ -12536,7 +12519,8 @@ export type ReportReason =
 	| 'land_manager_request'
 	| 'rights_holder_request'
 	| 'questionable_data'
-	| 'appeal';
+	| 'appeal'
+	| 'outlier';
 
 // The reasons the general report dialogs offer: the organiser dispute has its
 // own dialog (decisions § 2441), and the five course reasons are a park
@@ -12551,6 +12535,7 @@ export type GeneralReportReason = Exclude<
 	| 'rights_holder_request'
 	| 'questionable_data'
 	| 'appeal'
+	| 'outlier'
 >;
 
 // The two RESOLVED statuses of `reports.status`. `pending` is the column's
@@ -12622,7 +12607,8 @@ export async function flagSegmentEffort(effortId: string, notes: string): Promis
 //
 // appeal_segment_effort files an appeal report on the caller's own excluded or
 // under-review park course time. It changes nothing by itself: an admin
-// decides in /admin/reports.
+// decides in /admin/reports. The note is optional, and a second call while one
+// waits returns that appeal (decisions § 2669).
 
 export async function appealSegmentEffort(effortId: string, notes: string): Promise<string> {
 	const { data, error } = await supabase.rpc('appeal_segment_effort', {
@@ -12632,6 +12618,9 @@ export async function appealSegmentEffort(effortId: string, notes: string): Prom
 	if (error) {
 		if (isDuplicateKeyError(error)) {
 			throw new AppError('runDetail.parkCourseAppealErrorAlready');
+		}
+		if (error.code === '22023' && error.hint === 'appeal_reviewed') {
+			throw new AppError('runDetail.parkCourseAppealErrorReviewed');
 		}
 		if (error.code === 'P0002' || error.code === '22023') {
 			throw new AppError('runDetail.parkCourseAppealErrorGone');
@@ -16793,6 +16782,39 @@ export async function adminSetSegmentEffortState(
 	return data === 'unchanged' ? 'unchanged' : parseSegmentEffortState(data);
 }
 
+/** The runner's pending appeal on an effort (decisions § 2669), or null. */
+export interface AdminSegmentEffortAppeal {
+	report_id: string;
+	notes: string | null;
+	created_at: string;
+}
+
+export async function fetchAdminSegmentEffortAppeal(effortId: string): Promise<AdminSegmentEffortAppeal | null> {
+	const { data, error } = await supabase.rpc('admin_segment_effort_appeal', { p_effort_id: effortId }, { get: true });
+	if (error) throw dbError(error);
+	const row = (data ?? [])[0];
+	return row ? { report_id: row.report_id, notes: row.notes ?? null, created_at: row.created_at } : null;
+}
+
+/**
+ * The admin's answer to a runner's appeal: restore the time, or keep it off
+ * the board with the reason the runner reads. Closes the appeal and tells the
+ * runner (`admin_decide_segment_effort_appeal`, decisions § 2669).
+ */
+export async function adminDecideSegmentEffortAppeal(
+	effortId: string,
+	restore: boolean,
+	reason: string,
+): Promise<SegmentEffortState> {
+	const { data, error } = await supabase.rpc('admin_decide_segment_effort_appeal', {
+		p_effort_id: effortId,
+		p_restore: restore,
+		p_reason: reason.trim(),
+	});
+	if (error) throw dbError(error);
+	return parseSegmentEffortState(data);
+}
+
 /** `park_course_nps_alerts.match`, a rail in check_constraint_unions.mjs. */
 export type ParkNpsAlertMatch = 'named' | 'park_wide';
 /** `park_course_nps_alerts.review_status`, a rail in check_constraint_unions.mjs. */
@@ -16976,7 +16998,7 @@ export interface PlanCompletionWeek {
 	completed_pct: number | null;
 }
 
-function nullablePct(v: number | string | null | undefined): number | null {
+function nullableNumber(v: number | string | null | undefined): number | null {
 	return v === null || v === undefined ? null : Number(v);
 }
 
@@ -16989,7 +17011,7 @@ export async function fetchCoachEngagementWeeks(): Promise<CoachEngagementWeek[]
 		week_start: r.week_start,
 		active_runners: Number(r.active_runners ?? 0),
 		coached_runners: Number(r.coached_runners ?? 0),
-		coached_pct: nullablePct(r.coached_pct),
+		coached_pct: nullableNumber(r.coached_pct),
 	}));
 }
 
@@ -17002,7 +17024,98 @@ export async function fetchPlanCompletionWeeks(): Promise<PlanCompletionWeek[]> 
 		week_start: r.week_start,
 		scheduled_days: Number(r.scheduled_days ?? 0),
 		completed_days: Number(r.completed_days ?? 0),
-		completed_pct: nullablePct(r.completed_pct),
+		completed_pct: nullableNumber(r.completed_pct),
+	}));
+}
+
+// ─── Signal quality (operator back-office; /admin/signal-quality) ───────
+// The log-only findings segment-match writes (decisions § 2640), read to tune
+// their thresholds (§ 2650). Both RPCs raise 42501 for anyone not in
+// app_admins; neither returns a user id.
+
+/** One measured value's spread over one detector version. */
+export interface SignalQualityMetricRow {
+	detector_version: number;
+	metric: string;
+	flag: string;
+	runs: number;
+	measured: number;
+	flagged: number;
+	p10: number | null;
+	p50: number | null;
+	p90: number | null;
+	p99: number | null;
+}
+
+/** A run one of the detectors flagged. */
+export interface SignalQualityFlaggedRun {
+	run_id: string;
+	detector_version: number;
+	flags: string[];
+	findings: Json;
+	computed_at: string;
+	started_at: string;
+	activity_type: string | null;
+	distance_m: number | null;
+	duration_s: number | null;
+	effort_ids: string[];
+}
+
+/** Per measured value: runs, measured, flagged and percentiles. Throws for a
+ *  non-admin; empty before segment-match has logged anything. */
+export async function fetchSignalQualitySummary(detectorVersion: number | null = null): Promise<SignalQualityMetricRow[]> {
+	const { data, error } = await supabase.rpc(
+		'admin_signal_quality_summary',
+		// A GET stringifies null to "null", which no integer parses: omit it.
+		{ p_detector_version: detectorVersion ?? undefined },
+		{ get: true },
+	);
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		detector_version: Number(r.detector_version),
+		metric: r.metric,
+		flag: r.flag,
+		runs: Number(r.runs ?? 0),
+		measured: Number(r.measured ?? 0),
+		flagged: Number(r.flagged ?? 0),
+		p10: nullableNumber(r.p10),
+		p50: nullableNumber(r.p50),
+		p90: nullableNumber(r.p90),
+		p99: nullableNumber(r.p99),
+	}));
+}
+
+/** A page of flagged runs, newest first; pass the last row back as `before`
+ *  for the next page. Throws for a non-admin. */
+export async function fetchSignalQualityFlagged(opts: {
+	flag?: string | null;
+	detectorVersion?: number | null;
+	limit?: number;
+	before?: { computed_at: string; run_id: string } | null;
+}): Promise<SignalQualityFlaggedRun[]> {
+	const { data, error } = await supabase.rpc(
+		'admin_signal_quality_flagged',
+		{
+			p_flag: opts.flag ?? undefined,
+			p_detector_version: opts.detectorVersion ?? undefined,
+			p_limit: opts.limit ?? 50,
+			p_before_computed: opts.before?.computed_at ?? undefined,
+			p_before_run_id: opts.before?.run_id ?? undefined,
+		},
+		{ get: true },
+	);
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		run_id: r.run_id,
+		detector_version: Number(r.detector_version),
+		flags: r.flags ?? [],
+		findings: r.findings,
+		computed_at: r.computed_at,
+		started_at: r.started_at,
+		activity_type: r.activity_type ?? null,
+		distance_m: nullableNumber(r.distance_m),
+		duration_s: nullableNumber(r.duration_s),
+		effort_ids: r.effort_ids ?? [],
 	}));
 }
 

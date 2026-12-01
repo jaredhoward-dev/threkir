@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +175,98 @@ void main() {
     }
     expect(failure?.message, contains('scrolled to the end of the list'));
   });
+
+  testWidgets('verticalListOf takes a NestedScrollView body list, not its outer scroll',
+      (tester) async {
+    // Today's shape (ui_kit RootPage): a header whose shrink is all the outer
+    // scroll can move, over the page's lazy list. Run 46579494143 scrolled
+    // the outer one and failed at 0 dp.
+    await tester.pumpWidget(const MaterialApp(home: _NestedPage()));
+    final list = verticalListOf(_NestedPage);
+    expect(find.ancestor(of: list, matching: find.byType(ListView)), findsOneWidget);
+
+    await scrollUntilBuilt(tester, list, find.byKey(const Key('target')));
+
+    expect(find.byKey(const Key('target')), findsOneWidget);
+  });
+
+  group('run permissions', () {
+    test('capture.sh grants every permission START asks for, on the suite line',
+        () {
+      final script = File('../../assets/store/capture.sh').readAsStringSync();
+      final loop = RegExp(r'for p in ([A-Z_ ]+); do\s+adb[^\n]*pm grant')
+          .firstMatch(script);
+      expect(loop, isNotNull, reason: 'capture.sh has no pm grant loop');
+      expect(loop!.group(1)!.trim().split(RegExp(r'\s+')), kRunPermissions);
+      expect(script, contains('*$kGrantRunPermissionsLine*'));
+      expect(script, contains('xcrun simctl privacy "\$DEVICE" grant location'));
+    });
+
+    test('missingPermissions names the ungranted ones in order', () {
+      expect(
+          missingPermissions({
+            'ACCESS_FINE_LOCATION': true,
+            'POST_NOTIFICATIONS': false,
+            'ACTIVITY_RECOGNITION': false,
+          }),
+          ['POST_NOTIFICATIONS', 'ACTIVITY_RECOGNITION']);
+      expect(missingPermissions({'ACCESS_FINE_LOCATION': true}), isEmpty);
+    });
+  });
+
+  group('SeedPushRetry', () {
+    final t0 = DateTime.utc(2026, 12, 1, 6, 19);
+
+    test('asks at once, never while a push runs, then after the gap', () async {
+      final retry = SeedPushRetry(gap: const Duration(seconds: 5));
+      expect(retry.due(t0), isTrue);
+
+      final first = Completer<void>();
+      var now = t0;
+      retry.start(first.future, () => now);
+      expect(retry.attempts, 1);
+      expect(retry.due(t0.add(const Duration(minutes: 5))), isFalse,
+          reason: 'a push still in flight is never doubled');
+
+      now = t0.add(const Duration(seconds: 35));
+      first.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(retry.due(now.add(const Duration(seconds: 4))), isFalse);
+      expect(retry.due(now.add(const Duration(seconds: 5))), isTrue);
+    });
+
+    test('keeps the last error for the failure message', () async {
+      final retry = SeedPushRetry();
+      final attempt = Completer<void>();
+      retry.start(attempt.future, () => t0);
+      attempt.completeError(StateError('statement timeout'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(retry.lastError, isA<StateError>());
+      expect(retry.describe(), contains('1 push asked for'));
+      expect(retry.describe(), contains('statement timeout'));
+      expect(retry.due(t0.add(const Duration(seconds: 5))), isTrue);
+    });
+  });
+}
+
+class _NestedPage extends StatelessWidget {
+  const _NestedPage();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: NestedScrollView(
+          headerSliverBuilder: (context, _) =>
+              [const SliverToBoxAdapter(child: SizedBox(height: 56))],
+          body: ListView(
+            children: [
+              for (var i = 0; i < 60; i++)
+                SizedBox(height: 100, child: Text('row $i')),
+              const SizedBox(key: Key('target'), height: 50),
+            ],
+          ),
+        ),
+      );
 }
 
 class _PannedList extends StatelessWidget {

@@ -1,0 +1,33 @@
+{
+  "store_locales": {
+    "app_store": "en-US",
+    "play": "en-US"
+  },
+  "app_store": {
+    "name": "Threkir: Run Plans & Coach",
+    "subtitle": "Splits, zones and hill pacing",
+    "keywords": "running,runner,training plan,marathon,half marathon,pace,splits,gps,heart rate,race,10k,tempo",
+    "promotional_text": "Train toward your next race with a plan built for your goal, then see where each run's pace went: splits, grade-adjusted pace and heart-rate zones.",
+    "description": [
+      "Threkir is a running app for training toward a race and understanding each run you record.",
+      "Record your runs with GPS and follow the route on the map. Every run gets a split for each kilometre, grade-adjusted pace that shows what the hills cost you, and the time you spent in each heart-rate zone.",
+      "Pick a goal race and a target time, and Threkir builds a plan to it, with the pace for each session worked out from your fitness. The race-time predictor reads your recent runs and estimates your time over 5 km, 10 km, the half marathon and the marathon.",
+      "Ask the coach about your plan and your runs: it reads both before it answers.",
+      "Join clubs, find their events and talk in group messages. Log gym routines and yoga or pilates sessions beside your runs.",
+      "Every screen is open to every runner. An optional Pro subscription raises the coach's daily message limit."
+    ]
+  },
+  "play": {
+    "title": "Threkir: Run Plans & Coach",
+    "short_description": "Race training plans, splits, grade-adjusted pace, heart-rate zones and a coach.",
+    "full_description": [
+      "Threkir is a running app for training toward a race and understanding each run you record.",
+      "Record your runs with GPS and follow the route on the map. Every run gets a split for each kilometre, grade-adjusted pace that shows what the hills cost you, and the time you spent in each heart-rate zone.",
+      "Pick a goal race and a target time, and Threkir builds a plan to it, with the pace for each session worked out from your fitness. The race-time predictor reads your recent runs and estimates your time over 5 km, 10 km, the half marathon and the marathon.",
+      "Ask the coach about your plan and your runs: it reads both before it answers.",
+      "Join clubs, find their events and talk in group messages. Log gym routines and yoga or pilates sessions beside your runs.",
+      "Bring in runs you recorded elsewhere through Health Connect.",
+      "Every screen is open to every runner. An optional Pro subscription raises the coach's daily message limit."
+    ]
+  }
+}

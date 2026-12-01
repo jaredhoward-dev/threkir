@@ -87,13 +87,13 @@ class SocialScreen extends StatefulWidget {
   /// `ClubsScreen` takes it to surface club-owned routes.
   final LocalRouteStore routeStore;
 
-  /// The tab to open on when no [selectedTab] is given. Defaults to Feed:
-  /// fresh follower activity is the likeliest reason to open Social.
-  final SocialTab initialTab;
-
   /// Which tab is showing, held by the host so a link can select a tab
   /// before this lazy page has been built, and written back on every tap
-  /// and swipe. Null in standalone mounts and tests, where the hub owns one.
+  /// and swipe. It is the only way to open on a tab other than Feed: a link
+  /// selects the shell's tab through `openSocialSurface` rather than mounting
+  /// a second hub on a chosen tab (decisions § 2673). Null in standalone
+  /// mounts, where the hub owns one and opens on Feed, since fresh follower
+  /// activity is the likeliest reason to open Social.
   final ValueNotifier<SocialTab>? selectedTab;
 
   /// The count the Messages button shows. Defaults to the app's one source,
@@ -106,7 +106,6 @@ class SocialScreen extends StatefulWidget {
     required this.social,
     required this.training,
     required this.routeStore,
-    this.initialTab = SocialTab.feed,
     this.selectedTab,
     this.unreadMessages,
   });
@@ -125,7 +124,7 @@ class _SocialScreenState extends State<SocialScreen>
   bool handleShellBack() => _actions.consumeBack(_tab.value);
 
   late final ValueNotifier<SocialTab> _tab =
-      widget.selectedTab ?? ValueNotifier(widget.initialTab);
+      widget.selectedTab ?? ValueNotifier(SocialTab.feed);
   late final bool _ownsTab = widget.selectedTab == null;
 
   late final UnreadMessages _unread =

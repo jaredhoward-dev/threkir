@@ -4013,6 +4013,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Toque em Criar para desenhar uma rota no mapa ou importe um ficheiro GPX, KML, KMZ, GeoJSON ou TCX.';
 
   @override
+  String get routesEmptyBodyImportOnly =>
+      'Toque em Importar para adicionar um ficheiro GPX, KML, KMZ, GeoJSON ou TCX.';
+
+  @override
   String get routesBuild => 'Criar';
 
   @override
@@ -9951,6 +9955,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get aboutUpdateFailed =>
       'Não foi possível iniciar a atualização. Tente novamente na Play Store.';
+
+  @override
+  String get aboutRateApp => 'Avaliar o Threkir';
+
+  @override
+  String get aboutRateAppSubtitle =>
+      'Deixe uma avaliação ou comentário na loja';
+
+  @override
+  String get aboutRateFailed =>
+      'Não foi possível abrir a página da loja. Tente novamente mais tarde.';
 
   @override
   String get legalPrivacy => 'Política de Privacidade';
@@ -22770,6 +22785,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este percurso está fechado. Os tempos e as classificações mantêm-se, mas não o corra até reabrir.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Encerramento sazonal. Reabre a $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Estado verificado em $date';
   }
@@ -23138,12 +23158,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksMapLabel => 'Mapa de percursos de parques';
 
   @override
-  String parksMapGroup(int n) {
+  String parksMapGroupNoun(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n parques',
-      one: '$n parque',
+      other: 'parques',
+      one: 'parque',
+      zero: 'parques',
     );
     return '$_temp0';
   }
@@ -23842,6 +23863,16 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String parkGuideCheckpoint(String at, int n, int total) {
     return '$at: ponto de controlo $n de $total.';
+  }
+
+  @override
+  String parkGuideTurnaround(String at) {
+    return '$at: dê meia-volta e regresse pelo mesmo caminho.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: dê meia-volta no cruzamento com $landmark e regresse pelo mesmo caminho.';
   }
 
   @override
@@ -24650,6 +24681,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível enviar o pedido. Tente de novo.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Revisto: uma pessoa verificou este tempo e manteve-o fora da classificação.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Opcional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Uma pessoa já reviu este tempo. Pode pedir de novo se algo mudar.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Alterar tipo de atividade';
 
   @override
@@ -24835,7 +24877,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.»';
+      'Fala enquanto corre um percurso do parque: quando o seu tempo começa ao sair da caixa verde de partida, em cada ponto de controlo, e o seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: «Ponto de controlo 2 de 6.» Se passar um ponto de controlo sem o atravessar, avisa que a corrida não conta a menos que volte atrás.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
@@ -24843,7 +24885,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Falhou o ponto de controlo $number. Volte atrás, ou esta corrida não conta.';
+  }
+
+  @override
   String get boardFlagAction => 'Assinalar este tempo';
+
+  @override
+  String get parkCourseVerifiedBadge => 'Verificado';
+
+  @override
+  String get parkCourseVerifiedHint =>
+      'Gravado em direto com a app ou um relógio';
 
   @override
   String get boardFlagTitle => 'Assinalar este tempo?';
@@ -28880,6 +28934,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routesEmptyBody =>
       'Toque em Criar para desenhar uma rota no mapa ou importe um arquivo GPX, KML, KMZ, GeoJSON ou TCX.';
+
+  @override
+  String get routesEmptyBodyImportOnly =>
+      'Toque em Importar para adicionar um arquivo GPX, KML, KMZ, GeoJSON ou TCX.';
 
   @override
   String get routesBuild => 'Criar';
@@ -34807,6 +34865,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get aboutUpdateFailed =>
       'Não foi possível iniciar a atualização. Tente novamente na Play Store.';
+
+  @override
+  String get aboutRateApp => 'Avaliar o Threkir';
+
+  @override
+  String get aboutRateAppSubtitle =>
+      'Deixe uma avaliação ou comentário na loja';
+
+  @override
+  String get aboutRateFailed =>
+      'Não foi possível abrir a página da loja. Tente novamente mais tarde.';
 
   @override
   String get legalPrivacy => 'Política de Privacidade';
@@ -47622,6 +47691,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Este percurso está fechado. Os tempos e as classificações continuam, mas não corra nele até reabrir.';
 
   @override
+  String parksSeasonReopens(String date) {
+    return 'Fechamento sazonal. Reabre em $date.';
+  }
+
+  @override
   String parksStatusChecked(String date) {
     return 'Status verificado em $date';
   }
@@ -47990,12 +48064,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksMapLabel => 'Mapa de percursos de parques';
 
   @override
-  String parksMapGroup(int n) {
+  String parksMapGroupNoun(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n parques',
-      one: '$n parque',
+      other: 'parques',
+      one: 'parque',
+      zero: 'parques',
     );
     return '$_temp0';
   }
@@ -48692,6 +48767,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String parkGuideCheckpoint(String at, int n, int total) {
     return '$at: ponto de controle $n de $total.';
+  }
+
+  @override
+  String parkGuideTurnaround(String at) {
+    return '$at: dê meia-volta e volte pelo mesmo caminho.';
+  }
+
+  @override
+  String parkGuideTurnaroundAt(String at, String landmark) {
+    return '$at: dê meia-volta no cruzamento com $landmark e volte pelo mesmo caminho.';
   }
 
   @override
@@ -49499,6 +49584,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível enviar o pedido. Tente de novo.';
 
   @override
+  String get runDetailParkCourseAppealReviewed =>
+      'Revisado: uma pessoa verificou este tempo e o manteve fora do ranking.';
+
+  @override
+  String get runDetailParkCourseAppealNoteOptional => 'Opcional';
+
+  @override
+  String get runDetailParkCourseAppealErrorReviewed =>
+      'Uma pessoa já revisou este tempo. Você pode pedir de novo se algo mudar.';
+
+  @override
   String get runDetailParkCourseActivityAction => 'Mudar tipo de atividade';
 
   @override
@@ -49685,7 +49781,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsCueParkCourseInfo =>
-      'Fala enquanto você corre um percurso do parque: quando seu tempo começa ao sair da caixa verde de largada, em cada ponto de controle, e seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: “Ponto de controle 2 de 6.”';
+      'Fala enquanto você corre um percurso do parque: quando seu tempo começa ao sair da caixa verde de largada, em cada ponto de controle, e seu tempo do percurso ao entrar na caixa vermelha de chegada. Exemplo: “Ponto de controle 2 de 6.” Se você passar de um ponto de controle sem cruzá-lo, avisa que a corrida não vai contar a menos que você volte.';
 
   @override
   String runCourseCheckpoint(int number, int count) {
@@ -49693,7 +49789,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String runCourseMissedCheckpoint(int number) {
+    return 'Você pulou o ponto de controle $number. Volte até ele, ou esta corrida não vai contar.';
+  }
+
+  @override
   String get boardFlagAction => 'Sinalizar este tempo';
+
+  @override
+  String get parkCourseVerifiedBadge => 'Verificado';
+
+  @override
+  String get parkCourseVerifiedHint =>
+      'Gravado ao vivo com o app ou um relógio';
 
   @override
   String get boardFlagTitle => 'Sinalizar este tempo?';

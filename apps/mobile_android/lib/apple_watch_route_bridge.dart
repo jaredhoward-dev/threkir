@@ -61,6 +61,16 @@ const int kMaxAppleWatchSavedRoutePoints = 128;
 /// refuse a longer list whole; `park_courses.checkpoints` holds at most 50.
 const int kMaxAppleWatchParkCourseCheckpoints = 50;
 
+/// Course line points one park course push may carry (`line_lat` /
+/// `line_lng`). The same budget as the Wear OS `/park_courses` line
+/// (`kMaxWearParkCourseWaypoints`): the line is what the missed-checkpoint
+/// warning follows the runner along, never the timing, so it is thinned by
+/// the priority Douglas-Peucker pass, both ends kept. Must match
+/// `ParkCourse.maxLinePoints` on the watch and
+/// `WatchIngestBridge.maxParkCourseLinePoints` on the phone, which refuse a
+/// longer line whole.
+const int kMaxAppleWatchParkCourseLinePoints = 200;
+
 /// Why a saved route cannot be sent to the Apple Watch.
 enum AppleWatchRouteRefusal {
   /// Fewer than two positions — there is no line to follow, and both the
@@ -199,8 +209,11 @@ class AppleWatchRouteBridge {
 
   /// The `park_course` dictionary the watch times [listing] by
   /// (`ParkCourse.decode` in `apps/watch_ios/WatchApp/ParkCourse.swift`):
-  /// the catalogue segment's two lines and stored length, and the course's
-  /// checkpoints as parallel arrays. Null when the wrist could not box-time
+  /// the catalogue segment's two lines and stored length, the course's
+  /// checkpoints as parallel arrays, and the course line the
+  /// missed-checkpoint warning follows (`line_lat` / `line_lng`, thinned to
+  /// [kMaxAppleWatchParkCourseLinePoints]), so the wrist no longer has to
+  /// find it in the armed route by name and length (decisions § 2652). Null when the wrist could not box-time
   /// it, by the phone's own live rule ([liveCourseGeometry]: both lines
   /// usable, a positive length, checkpoints the parser reads) or past the
   /// checkpoint cap, so nothing is armed that the watch would refuse.
@@ -218,6 +231,10 @@ class AppleWatchRouteBridge {
     final checkpoints = geometry.checkpoints;
     if (checkpoints.length > kMaxAppleWatchParkCourseCheckpoints) return null;
     if (listing.course.id.isEmpty) return null;
+    final line = simplifyToBudget(
+      geometry.points,
+      maxPoints: kMaxAppleWatchParkCourseLinePoints,
+    );
     return {
       'course_id': listing.course.id,
       'course_name': listing.segment.name,
@@ -234,6 +251,8 @@ class AppleWatchRouteBridge {
       'end_gate_half_width_m': end.halfWidthM,
       'checkpoint_lat': [for (final c in checkpoints) c.lat],
       'checkpoint_lng': [for (final c in checkpoints) c.lng],
+      'line_lat': [for (final p in line) p.lat],
+      'line_lng': [for (final p in line) p.lng],
     };
   }
 

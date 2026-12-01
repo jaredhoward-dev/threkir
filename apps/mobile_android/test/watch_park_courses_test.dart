@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/apple_watch_route_bridge.dart';
+import '../lib/preferences.dart';
 import '../lib/watch_park_courses.dart';
 
 final Map<String, dynamic> _fixture = jsonDecode(
@@ -42,6 +43,7 @@ ParkCourseListing _listingFrom(Map<String, dynamic> c, {String? id}) {
       'course_shape': 'loop',
       'status': 'open',
       'geometry_source': 'osm',
+      'seasonal_closures': const <dynamic>[],
       'checkpoints': c['checkpoints'],
       'created_at': '2026-11-20T00:00:00Z',
       'laps': c['laps'],
@@ -307,6 +309,163 @@ void main() {
         'distance_m': 0,
       }));
       expect(wearCalls, isEmpty);
+    });
+
+    // Decisions § 2652: the phone's "Park courses" voice switch writes the
+    // phone's device bag, which the watch never reads, so the push carries
+    // the phone's effective value under the fixture's key.
+    test('the push carries the phone\'s park course voice switch', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final voice = _fixture['voice'] as Map<String, dynamic>;
+      expect(voice['key'], 'park_course_voice');
+      final prefs = Preferences();
+      await prefs.init();
+      await prefs.setVoiceCueEnabled(VoiceCue.parkCourse, false);
+      await WatchParkCourses().attach(preferences: prefs);
+      final args = wearCalls.single.arguments as Map;
+      expect(args.keys.toSet(),
+          {'courses_json', 'updated_at_ms', voice['key']},
+          reason: 'the master switch is not known yet, so it is left out');
+      expect(args[voice['key']], isFalse);
+    });
+
+    test('turning the switch re-sends the list; another cue does not',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final prefs = Preferences();
+      await prefs.init();
+      await prefs.markVoiceSettingsSynced();
+      await WatchParkCourses().attach(preferences: prefs);
+      await WatchParkCourses()
+          .courseNavigated(_listingFrom(_beaverLake(), id: 'a'));
+      expect((wearCalls.last.arguments as Map)['park_course_voice'], isTrue);
+      wearCalls.clear();
+
+      await prefs.setVoiceCueEnabled(VoiceCue.splits, false);
+      await pumpEventQueue();
+      expect(wearCalls, isEmpty, reason: 'not the park course switch');
+
+      await prefs.setVoiceCueEnabled(VoiceCue.parkCourse, false);
+      await pumpEventQueue();
+      expect(wearCalls, hasLength(1));
+      final args = wearCalls.single.arguments as Map;
+      expect(args['park_course_voice'], isFalse);
+      expect(pushedIds(wearCalls.single), ['a'], reason: 'the same list');
+
+      await prefs.setVoiceCueEnabled(VoiceCue.parkCourse, false);
+      await pumpEventQueue();
+      expect(wearCalls, hasLength(1), reason: 'unchanged, not re-sent');
+    });
+
+    // Decisions § 2656: the master voice switch has the same device-bag gap
+    // and rides the same item under the fixture's `master_voice.key`.
+    test('the push carries the phone\'s master voice switch', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final master = _fixture['master_voice'] as Map<String, dynamic>;
+      expect(master['key'], 'voice_feedback_enabled');
+      final prefs = Preferences();
+      await prefs.init();
+      await prefs.setAudioCues(false);
+      await WatchParkCourses().attach(preferences: prefs);
+      final args = wearCalls.single.arguments as Map;
+      expect(args[master['key']], isFalse);
+      expect(args.containsKey('park_course_voice'), isFalse,
+          reason: 'the cue switch is its own value, not known yet');
+    });
+
+    test('turning the master switch re-sends the list', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final prefs = Preferences();
+      await prefs.init();
+      await prefs.markVoiceSettingsSynced();
+      await WatchParkCourses().attach(preferences: prefs);
+      await WatchParkCourses()
+          .courseNavigated(_listingFrom(_beaverLake(), id: 'a'));
+      expect(
+          (wearCalls.last.arguments as Map)['voice_feedback_enabled'], isTrue);
+      wearCalls.clear();
+
+      await prefs.setAudioCues(false);
+      await pumpEventQueue();
+      expect(wearCalls, hasLength(1));
+      final args = wearCalls.single.arguments as Map;
+      expect(args['voice_feedback_enabled'], isFalse);
+      expect(pushedIds(wearCalls.single), ['a'], reason: 'the same list');
+
+      await prefs.setAudioCues(false);
+      await pumpEventQueue();
+      expect(wearCalls, hasLength(1), reason: 'unchanged, not re-sent');
+    });
+
+    // Decisions § 2656: a fresh install holds the launch defaults (on)
+    // until its first sync; sending those would override a mute the runner
+    // set elsewhere, so each key waits until the phone knows its value.
+    test('each voice key is sent only once the phone knows it', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final keys = [
+        (_fixture['voice'] as Map<String, dynamic>)['key'] as String,
+        (_fixture['master_voice'] as Map<String, dynamic>)['key'] as String,
+      ];
+      final cases =
+          (_fixture['phone_known'] as List).cast<Map<String, dynamic>>();
+      expect(cases, isNotEmpty);
+      for (final c in cases) {
+        SharedPreferences.setMockInitialValues({});
+        WatchParkCourses().resetForTest();
+        wearCalls.clear();
+        final prefs = Preferences();
+        await prefs.init();
+        if (c['server_synced'] == true) await prefs.markVoiceSettingsSynced();
+        if (c['set_on_phone'] == true) {
+          await prefs.setAudioCues(false);
+          await prefs.setVoiceCueEnabled(VoiceCue.parkCourse, false);
+        }
+        await WatchParkCourses().attach(preferences: prefs);
+        final args = wearCalls.single.arguments as Map;
+        for (final k in keys) {
+          expect(args.containsKey(k), c['sent'], reason: '${c['name']}: $k');
+        }
+      }
+    });
+
+    test('a sync landing after launch sends the values it made known',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final prefs = Preferences();
+      await prefs.init();
+      await WatchParkCourses().attach(preferences: prefs);
+      expect(wearCalls.single.arguments as Map,
+          isNot(contains('voice_feedback_enabled')));
+      wearCalls.clear();
+
+      await prefs.markVoiceSettingsSynced();
+      await pumpEventQueue();
+      final args = wearCalls.single.arguments as Map;
+      expect(args['voice_feedback_enabled'], isTrue);
+      expect(args['park_course_voice'], isTrue);
+    });
+
+    test('sign-out forgets what the phone knew', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final prefs = Preferences();
+      await prefs.init();
+      await prefs.markVoiceSettingsSynced();
+      await prefs.setAudioCues(false);
+      expect(prefs.audioCuesKnown, isTrue);
+      await prefs.resetAccountScopedPrefs();
+      expect(prefs.audioCuesKnown, isFalse);
+      expect(prefs.voiceCueKnown(VoiceCue.parkCourse), isFalse);
+      final reloaded = Preferences();
+      await reloaded.init();
+      expect(reloaded.audioCuesKnown, isFalse, reason: 'persisted too');
+    });
+
+    test('with no preferences attached the push names no voice value',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await WatchParkCourses().attach();
+      final args = wearCalls.single.arguments as Map;
+      expect(args.keys.toSet(), {'courses_json', 'updated_at_ms'});
     });
 
     test('on an iPhone, Navigate arms the course on the Apple Watch',

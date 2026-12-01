@@ -2578,6 +2578,7 @@ export type Database = {
           id: string
           matched_by: string
           run_id: string
+          server_matched_at: string | null
           started_at: string
           state: string
           state_reason: string | null
@@ -2590,6 +2591,7 @@ export type Database = {
           id?: string
           matched_by?: string
           run_id: string
+          server_matched_at?: string | null
           started_at: string
           state?: string
           state_reason?: string | null
@@ -2602,6 +2604,7 @@ export type Database = {
           id?: string
           matched_by?: string
           run_id?: string
+          server_matched_at?: string | null
           started_at?: string
           state?: string
           state_reason?: string | null
@@ -3883,6 +3886,8 @@ export type Database = {
           route_guide: Json | null
           route_guide_checked_at: string | null
           route_id: string | null
+          season_reopens_on: string | null
+          seasonal_closures: Json
           shared_use: string | null
           slug: string
           source_checked_at: string | null
@@ -3905,6 +3910,8 @@ export type Database = {
           route_guide?: Json | null
           route_guide_checked_at?: string | null
           route_id?: string | null
+          season_reopens_on?: string | null
+          seasonal_closures?: Json
           shared_use?: string | null
           slug: string
           source_checked_at?: string | null
@@ -3927,6 +3934,8 @@ export type Database = {
           route_guide?: Json | null
           route_guide_checked_at?: string | null
           route_id?: string | null
+          season_reopens_on?: string | null
+          seasonal_closures?: Json
           shared_use?: string | null
           slug?: string
           source_checked_at?: string | null
@@ -7613,6 +7622,10 @@ export type Database = {
           value_num: number
         }[]
       }
+      admin_decide_segment_effort_appeal: {
+        Args: { p_effort_id: string; p_reason: string; p_restore: boolean }
+        Returns: string
+      }
       admin_dm_report_image_path: {
         Args: { p_report_id: string }
         Returns: string
@@ -7716,6 +7729,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_segment_effort_appeal: {
+        Args: { p_effort_id: string }
+        Returns: {
+          created_at: string
+          notes: string
+          report_id: string
+        }[]
+      }
       admin_segment_effort_history: {
         Args: { p_effort_id: string }
         Returns: {
@@ -7736,8 +7757,48 @@ export type Database = {
         Args: { p_effort_id: string; p_reason: string; p_state: string }
         Returns: string
       }
+      admin_signal_quality_flagged: {
+        Args: {
+          p_before_computed?: string
+          p_before_run_id?: string
+          p_detector_version?: number
+          p_flag?: string
+          p_limit?: number
+        }
+        Returns: {
+          activity_type: string
+          computed_at: string
+          detector_version: number
+          distance_m: number
+          duration_s: number
+          effort_ids: string[]
+          findings: Json
+          flags: string[]
+          run_id: string
+          started_at: string
+        }[]
+      }
+      admin_signal_quality_summary: {
+        Args: { p_detector_version?: number }
+        Returns: {
+          detector_version: number
+          flag: string
+          flagged: number
+          measured: number
+          metric: string
+          p10: number
+          p50: number
+          p90: number
+          p99: number
+          runs: number
+        }[]
+      }
       admin_unhide_target: {
         Args: { p_target_id: string; p_target_kind: string }
+        Returns: boolean
+      }
+      advance_app_attest_counter: {
+        Args: { p_key_id: string; p_sign_count: number; p_user_id: string }
         Returns: boolean
       }
       ai_disclosure_current_version: { Args: never; Returns: number }
@@ -7745,6 +7806,14 @@ export type Database = {
       answer_missed_workouts: {
         Args: { p_changes?: Json; p_plan_id: string; p_workout_ids: string[] }
         Returns: undefined
+      }
+      app_attest_key: {
+        Args: { p_key_id: string; p_user_id: string }
+        Returns: {
+          environment: string
+          public_key: string
+          sign_count: number
+        }[]
       }
       appeal_segment_effort: {
         Args: { p_effort_id: string; p_notes: string }
@@ -8667,6 +8736,7 @@ export type Database = {
           started_at: string
           time_seconds: number
           user_id: string
+          verified: boolean
         }[]
       }
       global_segments_in_bbox: {
@@ -9456,6 +9526,31 @@ export type Database = {
           seen: number
         }[]
       }
+      record_run_attestation: {
+        Args: {
+          p_app_verdict?: string
+          p_device_verdicts: string[]
+          p_licensing_verdict?: string
+          p_passed: boolean
+          p_platform: string
+          p_reasons: string[]
+          p_run_id: string
+          p_token_issued_at?: string
+          p_track_version: string
+          p_verifier_version: number
+        }
+        Returns: string
+      }
+      record_run_signal_quality: {
+        Args: {
+          p_detector_version: number
+          p_findings: Json
+          p_flags: string[]
+          p_run_id: string
+          p_track_version: string
+        }
+        Returns: string
+      }
       record_segment_match: {
         Args: {
           p_candidates: string[]
@@ -9497,6 +9592,15 @@ export type Database = {
       refund_rate_limit_slot: {
         Args: { p_bucket: string; p_spend_id: string; p_user_id: string }
         Returns: boolean
+      }
+      register_app_attest_key: {
+        Args: {
+          p_environment: string
+          p_key_id: string
+          p_public_key: string
+          p_user_id: string
+        }
+        Returns: string
       }
       reject_club_verification: {
         Args: { p_reason: string; p_request_id: string }
@@ -9709,6 +9813,16 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      run_attestation_enabled: { Args: never; Returns: boolean }
+      run_attestation_source: {
+        Args: { p_run_id: string }
+        Returns: {
+          source: string
+          track_url: string
+          track_version: string
+          user_id: string
+        }[]
+      }
       run_comment_like_summary: {
         Args: { p_run_id: string }
         Returns: {
@@ -9728,6 +9842,7 @@ export type Database = {
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
+          appeal_status: string
           counts_on_boards: boolean
           course_name: string
           course_slug: string

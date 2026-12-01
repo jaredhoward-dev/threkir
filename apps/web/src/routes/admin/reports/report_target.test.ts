@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 
 import { en } from '#lib/i18n/locales/en.ts';
 import type { ReportTargetKind } from '#lib/types.ts';
-import { REPORT_TARGETS, reportTargetHref, reportTargetLabelKey } from './report_target.ts';
+import { REPORT_TARGETS, reportTargetHref, reportTargetLabelKey, resolvableByQueue } from './report_target.ts';
 
 const PAGE = 'p-1';
 
@@ -61,4 +61,11 @@ test('a kind this build does not know gets no label key and no link', () => {
 	const unknown = 'future_kind' as ReportTargetKind;
 	assert.equal(reportTargetLabelKey(unknown), null);
 	assert.equal(reportTargetHref(unknown, PAGE), null);
+});
+
+test('resolvableByQueue: a dispute and an appeal are closed by their own actions, not the generic resolve', () => {
+	assert.equal(resolvableByQueue('questionable_data'), true);
+	assert.equal(resolvableByQueue('spam'), true);
+	assert.equal(resolvableByQueue('organiser_dispute'), false);
+	assert.equal(resolvableByQueue('appeal'), false);
 });

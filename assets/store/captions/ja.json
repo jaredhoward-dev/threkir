@@ -1,0 +1,101 @@
+{
+  "opener": {
+    "headline": [
+      "走る。鍛える。",
+      "みんなで。"
+    ]
+  },
+  "live-run": {
+    "headline": [
+      "走ったルートが、",
+      "マップに。"
+    ]
+  },
+  "slowest-km": {
+    "kicker": "いちばん遅かったキロ",
+    "headline": [
+      "上り坂で{slowest.raw}。",
+      "平地なら{slowest.gap}。"
+    ],
+    "accent": [
+      "{slowest.raw}"
+    ]
+  },
+  "slowest-km-alt": {
+    "headline": [
+      "最も遅いキロは、",
+      "遅くなかった。"
+    ]
+  },
+  "splits-zones": {
+    "headline": [
+      "スプリットと",
+      "ゾーン。",
+      "ロックなし。"
+    ]
+  },
+  "watch": {
+    "headline": [
+      "ウォッチで走って、",
+      "スマホで読む。"
+    ]
+  },
+  "plan": {
+    "headline": [
+      "{plan.weeks}週間で",
+      "ハーフ{plan.goal_hm}へ。"
+    ],
+    "accent": [
+      "{plan.goal_hm}"
+    ]
+  },
+  "pacing": {
+    "headline": [
+      "失速したのか、",
+      "坂のせいか。"
+    ]
+  },
+  "predictor": {
+    "headline": [
+      "あなたのランなら",
+      "ハーフ{predictor.half_hm}。"
+    ],
+    "accent": [
+      "{predictor.half_hm}"
+    ]
+  },
+  "coach": {
+    "headline": [
+      "プランもランも",
+      "読んでくれる",
+      "コーチ。"
+    ]
+  },
+  "club": {
+    "headline": [
+      "クラブの",
+      "ランと",
+      "メッセージ。"
+    ]
+  },
+  "park-course": {
+    "headline": [
+      "パークのコースと",
+      "シーズンの",
+      "ランキング。"
+    ]
+  },
+  "session-plan": {
+    "headline": [
+      "ランナーの",
+      "ヨガを、",
+      "ステップごとに。"
+    ]
+  },
+  "gym-routine": {
+    "headline": [
+      "ジムのメニューも",
+      "セットごとに。"
+    ]
+  }
+}

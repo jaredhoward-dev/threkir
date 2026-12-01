@@ -1003,11 +1003,24 @@ struct CourseTimingView: View {
                 .foregroundColor(AppTheme.coral)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-        case .timing:
+        case .timing, .checkpoint, .missed:
             if runEnded {
                 Text("Course not finished")
                     .font(.caption)
                     .foregroundColor(.secondary)
+            } else if case let .missed(number) = display {
+                // The one course line that needs two lines: it says what to do.
+                Text("Missed checkpoint \(number). Go back to it, or this run won't count.")
+                    .font(.footnote)
+                    .foregroundColor(AppTheme.coral)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+            } else if case let .checkpoint(number, count) = display {
+                Text("Checkpoint \(number) of \(count)")
+                    .font(.headline)
+                    .foregroundColor(AppTheme.lilac)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             } else {
                 Text("Timing started")
                     .font(.headline)
@@ -1355,3 +1368,23 @@ extension WatchWorkoutView {
         return name
     }
 }
+
+#if DEBUG
+/// The running screen on `StoreDemo`'s seeded run, for the store capture.
+/// Skips `ContentView`'s `.task`, which would raise the HealthKit prompt.
+struct StoreDemoRunView: View {
+    @StateObject private var workoutManager = StoreDemoRunView.seeded()
+
+    private static func seeded() -> WorkoutManager {
+        let manager = WorkoutManager()
+        manager.seedStoreDemoRun()
+        return manager
+    }
+
+    var body: some View {
+        NavigationStack {
+            RunningView(workoutManager: workoutManager, healthKit: workoutManager.healthKit)
+        }
+    }
+}
+#endif

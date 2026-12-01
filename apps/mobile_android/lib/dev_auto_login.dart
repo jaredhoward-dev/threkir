@@ -8,6 +8,9 @@
 // host, matching the dev/prod isolation rule in
 // `docs/testing/dev_prod_isolation.md`.
 
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 /// The loopback hosts accepted as "local dev" — same set the web
 /// `scripts/env_isolation.mjs` guard enforces (127.0.0.1, localhost, the
 /// Android-emulator alias 10.0.2.2, and the Docker-desktop alias).
@@ -43,3 +46,29 @@ bool shouldAutoLogin({
       password != null &&
       password.isNotEmpty;
 }
+
+/// Run the seed sign-in, trying again when the auth server answers with a
+/// retryable failure. A cold local stack (the store capture's macOS runner,
+/// run 46558286790) can take over GoTrue's request deadline on its first
+/// password grant and answer 504 `request_timeout`, which supabase raises as
+/// [AuthRetryableFetchException]; any other error is final and rethrown.
+Future<void> signInWithRetry(
+  Future<void> Function() signIn, {
+  int attempts = 3,
+  Duration backoff = const Duration(seconds: 2),
+  bool Function(Object error) isRetryable = _isRetryableAuthError,
+}) async {
+  for (var attempt = 1;; attempt++) {
+    try {
+      await signIn();
+      return;
+    } catch (e) {
+      if (attempt >= attempts || !isRetryable(e)) rethrow;
+      debugPrint('Auto sign-in attempt $attempt failed, retrying: $e');
+      await Future<void>.delayed(backoff * attempt);
+    }
+  }
+}
+
+bool _isRetryableAuthError(Object error) =>
+    error is AuthRetryableFetchException;

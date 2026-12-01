@@ -168,6 +168,24 @@ class ApiClient {
     }
   }
 
+  /// Called with the runs whose tracks a [saveRun] / [saveRunsBatch] call
+  /// uploaded, after their rows landed, each as it was sent (consent already
+  /// applied, so its track is the stored blob). The mobile run attestor
+  /// (decisions § 2670) is the only listener. It runs after the save
+  /// completes and its failures are swallowed here, so it can never fail or
+  /// delay a save.
+  static void Function(List<Run> runs)? onTracksSaved;
+
+  static void _notifyTracksSaved(List<Run> runs) {
+    final listener = onTracksSaved;
+    if (listener == null || runs.isEmpty) return;
+    try {
+      listener(runs);
+    } catch (e) {
+      debugPrint('ApiClient.onTracksSaved listener failed: $e');
+    }
+  }
+
   /// Default constructor — uses the global `Supabase.instance.client`.
   /// Every production callsite uses this form.
   ///
@@ -307,9 +325,11 @@ class ApiClient {
 
   /// Ask for a review of the caller's own excluded or under-review park
   /// course time (issue #1455, decisions § 2635). `appeal_segment_effort`
-  /// holds every rule and changes nothing by itself; an admin decides. Throws
-  /// the [PostgrestException] it refused with: 23505 already asked, P0002 or
-  /// 22023 no longer off the board. Mirrors web `appealSegmentEffort`.
+  /// holds every rule and changes nothing by itself; an admin decides. The
+  /// note may be empty, and a second call while one waits returns that
+  /// appeal (decisions § 2669). Throws the [PostgrestException] it refused
+  /// with: 22023 with hint `appeal_reviewed` already decided, P0002 or 22023
+  /// no longer off the board. Mirrors web `appealSegmentEffort`.
   Future<String> appealSegmentEffort({
     required String effortId,
     required String notes,
@@ -1153,6 +1173,7 @@ class ApiClient {
           ? '${RunRow.colUserId},${RunRow.colExternalId}'
           : null,
     );
+    if (run.track.isNotEmpty) _notifyTracksSaved([run]);
   }
 
   /// Push a local edit to a synced run as a compare-and-swap: an UPDATE of
@@ -1345,6 +1366,10 @@ class ApiClient {
       saved += chunk.length;
       onProgress?.call(saved);
     }
+    _notifyTracksSaved([
+      for (final r in eligibleRuns)
+        if (trackUrls.containsKey(r.id)) r,
+    ]);
     return _outcome(trackFailures, blocked);
   }
 
@@ -6027,6 +6052,8 @@ class ApiClient {
             avatarUrl: maps[i]['avatar_url'] as String?,
           ),
           rank: ranks[i],
+          // Server-derived (decisions § 2639); absent or null is false.
+          verified: maps[i]['verified'] == true,
         ),
     ];
   }

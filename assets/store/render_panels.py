@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """Compose the captioned store panels from the raw captures.
 
-Reads panels.json (the listing order, each panel's ground, capture theme,
-crops, callout and claims, the target sizes and the Play experiment's
-variants), every captions/<locale>.json, and per target a capture directory
+Reads panels.json (the listing order, each panel's kind, ground, capture
+theme, crops, callout and claims, the target sizes and the Play experiment's
+variants), every captions/<locale>.json (but panels.json's deferred_locales),
+and per target a capture directory
 holding the PNGs, bounds.json (where each section sits in each capture) and
 numbers.json (the numbers the screens show). Builds one SVG per panel, target
 and locale, renders it with Inkscape, and writes
 <out>/<locale>/<target>/<NN>-<panel>.png, numbered in listing order, plus
 <out>/<locale>/<target>-<variant>/ for each experiment variant.
+
+A panel's kind is "cards" (the default: a rounded card of cropped screen
+sections), "device" (one capture, whole-width, in the phone frame drawn in
+device-frame.svg and exported by gen-device-frame.sh), "watch" (a framed
+phone capture with a watch screen beside it: Play's from the committed Wear
+OS renders in a round frame, the App Store's from the watchOS simulator
+capture in a rectangular one; frames under watch/) or "opener" (the brand
+ground, the app icon's mark and the wordmark, and the headline; no capture).
 
 It fails, writing nothing for that locale, when a caption types a number,
 names a number its panel's screen does not show, makes a claim the numbers do
@@ -16,7 +25,8 @@ not support (store_numbers.py), breaks a store listing rule, needs a headline
 smaller than 0.094 of the panel width to fit, or puts text on a ground at
 under 4.5:1. Every PNG is checked for the exact target size and 8-bit RGB
 with no alpha before the script exits 0. Run it through
-gen-store-screenshots.sh, which points fontconfig at the repo's Manrope.
+gen-store-screenshots.sh, which points fontconfig at the repo's Manrope and
+the Japanese fallback face in fonts/ (panels.json's locale_fonts).
 
 Standard library only:
   python3 assets/store/render_panels.py --captures play-phone=DIR \\
@@ -33,12 +43,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from font_metrics import text_width  # noqa: E402
+from font_metrics import missing_glyphs, text_width  # noqa: E402
 from store_numbers import DataError, Numbers, resolve_caption  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -79,6 +90,32 @@ THEMES = {
                   danger="#A93B2E", on_danger="#FAF9FB", success="#2E6B3C", on_success="#FAF9FB",
                   warning="#8A5712", on_warning="#FAF9FB", container="#E6E1E9", outline="#8A8496"),
 }
+# The device panel: a full-screen capture inside the committed phone frame
+# (device-frame.svg, exported by gen-device-frame.sh), at most this share of
+# the panel width.
+FRAME_SVG = HERE / "device-frame.svg"
+FRAME_PNG = HERE / "device-frame.png"
+DEVICE_MAX_W = 0.82
+
+# The watch panel: the phone (as the device panel draws it) on the left, and
+# a watch beside it overlapping its lower right, in one of the frames under
+# watch/ (drawn in watch-frame-<shape>.svg, exported by gen-watch-frames.sh).
+WATCH_DIR = HERE / "watch"
+WATCH_SHAPES = ("round", "rect")
+WATCH_PHONE_MAX_W = 0.62  # the phone's width cap, share of W
+WATCH_W = 0.46            # the watch frame's width, share of W
+WATCH_DROP = 0.06         # watch bottom above the phone's, share of phone height
+
+# The opener: the app icon's mark (assets/icon.svg) and the wordmark beside
+# it, as the feature graphic sets them, above the headline.
+ICON_SVG = HERE.parent / "icon.svg"
+MARK_BOX = (30.0, 10.0, 49.0, 80.0)  # the mark path's bounds: x, y, w, h
+MARK_H = 0.2              # mark height, fraction of W
+WORDMARK = "Threkir"
+WORDMARK_H = 0.47         # wordmark size, fraction of the mark height
+OPENER_GAP = 0.09         # mark bottom to headline cap top, fraction of W
+OPENER_LIFT = 0.04        # the block sits this share of H above centre
+
 CONFIDENCE_ROLE = {"high": "success", "moderate": "warning", "low": "danger"}
 SLOWEST_BAR_FRACTION = 0.4  # run_detail_screen.dart: slowest = 40% of the lane
 DIM_OPACITY = 0.55          # spec open issue 1: dim the context, not the hero
@@ -104,9 +141,13 @@ def f1(v: float) -> str:
     return f"{v:.1f}"
 
 
-def text(x, y, s, size, weight, fill, anchor="start", tracking=0.0):
+def font_family(fallback: str | None) -> str:
+    return f"Manrope, '{fallback}'" if fallback else "Manrope"
+
+
+def text(x, y, s, size, weight, fill, anchor="start", tracking=0.0, fallback=None):
     ls = f' letter-spacing="{tracking:.2f}"' if tracking else ""
-    return (f'<text x="{f1(x)}" y="{f1(y)}" font-family="Manrope" font-size="{f1(size)}" '
+    return (f'<text x="{f1(x)}" y="{f1(y)}" font-family="{font_family(fallback)}" font-size="{f1(size)}" '
             f'font-weight="{weight}" fill="{fill}" text-anchor="{anchor}"{ls}>{escape(s)}</text>')
 
 
@@ -243,8 +284,20 @@ def load_capture_dir(directory: Path) -> tuple[dict[str, Capture], Numbers]:
     bounds = json.loads(bounds_path.read_text())
     if bounds.get("schema") != 1:
         raise RenderError(f"{bounds_path}: schema should be 1")
+    entries = dict(bounds.get("captures", {}))
+    # The watchOS capture (watch/capture-watchos.sh) runs in its own job and
+    # writes its own index, which lands in the same directory.
+    watch_path = directory / "watch.json"
+    if watch_path.is_file():
+        watch = json.loads(watch_path.read_text())
+        if watch.get("schema") != 1:
+            raise RenderError(f"{watch_path}: schema should be 1")
+        clash = set(watch.get("captures", {})) & set(entries)
+        if clash:
+            raise RenderError(f"{watch_path} and {bounds_path} both name {sorted(clash)}")
+        entries.update(watch.get("captures", {}))
     captures = {}
-    for name, entry in bounds.get("captures", {}).items():
+    for name, entry in entries.items():
         path = directory / entry.get("file", f"{name}.png")
         if not path.is_file():
             raise RenderError(f"{bounds_path} names {path.name}, which is not in {directory}")
@@ -529,16 +582,21 @@ def predictor_callout(piece: CalloutPiece, top: float, x: float, w: float, mag: 
 
 # --------------------------------------------------------------- headline
 
-def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
+def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict, first: float | None = None):
     """The left-aligned headline (Manrope 800) with its accent spans, the
-    optional kicker above it and subline below. Returns (svg, text bottom)."""
+    optional kicker above it and subline below, its first baseline at
+    FIRST_BASELINE unless `first` moves it. Characters Manrope cannot draw
+    come from the locale's fallback face (prepare() puts it on the caption as
+    `font_fallback`). Returns (svg, text bottom)."""
+    fb = caption.get("font_fallback")
+    family = font_family(fb)
     k = W / 1080
     size = round(W * HEAD_W)
     track = -0.02 * size
     x = MARGIN * k
     max_w = W - 2 * x
     lines = caption["headline"]
-    widest = max(text_width(line, size, 800, track) for line in lines)
+    widest = max(text_width(line, size, 800, track, fb) for line in lines)
     if widest > max_w:
         size = math.floor(size * max_w / widest)
         track = -0.02 * size
@@ -546,17 +604,17 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
             raise RenderError(f"{report['id']}: the headline only fits at {size} px "
                               f"({size / W:.3f} W, floor {HEAD_MIN_W} W); rewrite the line rather than shrink it")
     report["headline_px"] = size
-    report["widest_line_px"] = round(max(text_width(line, size, 800, track) for line in lines))
+    report["widest_line_px"] = round(max(text_width(line, size, 800, track, fb) for line in lines))
     colours = GROUND_TEXT[ground]
     if caption["accent"] and not colours["accent"]:
         raise RenderError(f"{report['id']}: a {ground} ground has no accent colour; drop the caption's accent")
-    first = FIRST_BASELINE * k
+    first = FIRST_BASELINE * k if first is None else first
     out, boxes = [], []
     if caption.get("kicker"):
         ks = round(W * KICKER_W)
         kb = first - size * KICKER_RISE
-        out.append(text(x, kb, caption["kicker"], ks, 700, colours["kicker"]))
-        boxes.append(("kicker", colours["kicker"], (x, kb - ks * 0.76, text_width(caption["kicker"], ks, 700), ks)))
+        out.append(text(x, kb, caption["kicker"], ks, 700, colours["kicker"], fallback=fb))
+        boxes.append(("kicker", colours["kicker"], (x, kb - ks * 0.76, text_width(caption["kicker"], ks, 700, fallback=fb), ks)))
     step = size * LEAD
     for i, line in enumerate(lines):
         y = first + i * step
@@ -573,20 +631,20 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
             spans.append((line[cursor:], colours["headline"]))
         tspans, prefix = [], ""
         for chunk, colour in spans:
-            cw = text_width(chunk, size, 800, track)
-            px = x + text_width(prefix, size, 800, track) + (track if prefix else 0)
+            cw = text_width(chunk, size, 800, track, fb)
+            px = x + text_width(prefix, size, 800, track, fb) + (track if prefix else 0)
             boxes.append(("accent" if colour != colours["headline"] else "headline", colour,
                           (px, y - size * 0.74, cw, size * 0.98)))
             prefix += chunk
             tspans.append(f'<tspan fill="{colour}">{escape(chunk)}</tspan>')
-        out.append(f'<text x="{f1(x)}" y="{f1(y)}" font-family="Manrope" font-size="{size}" font-weight="800" '
+        out.append(f'<text x="{f1(x)}" y="{f1(y)}" font-family="{family}" font-size="{size}" font-weight="800" '
                    f'letter-spacing="{track:.2f}" xml:space="preserve">{"".join(tspans)}</text>')
     bottom = first + (len(lines) - 1) * step + size * 0.24
     if caption.get("subline"):
         ss = round(W * SUBLINE_W)
         sb = bottom + 0.035 * W + ss
-        out.append(text(x, sb, caption["subline"], ss, 500, colours["headline"]))
-        boxes.append(("subline", colours["headline"], (x, sb - ss * 0.76, text_width(caption["subline"], ss, 500), ss)))
+        out.append(text(x, sb, caption["subline"], ss, 500, colours["headline"], fallback=fb))
+        boxes.append(("subline", colours["headline"], (x, sb - ss * 0.76, text_width(caption["subline"], ss, 500, fallback=fb), ss)))
         bottom = sb + ss * 0.3
     report["contrast"] = {}
     for name, colour, box in boxes:
@@ -601,6 +659,15 @@ def headline_svg(W: int, H: int, ground: str, caption: dict, report: dict):
 
 def compose(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture],
             numbers: Numbers, values: dict) -> tuple[str, dict]:
+    kind = panel.get("kind", "cards")
+    if kind == "opener":
+        return compose_opener(panel, target, size, caption)
+    if kind == "device":
+        return compose_device(panel, target, size, caption, captures)
+    if kind == "watch":
+        return compose_watch(panel, target, size, caption, captures)
+    if kind != "cards":
+        raise RenderError(f"{panel['id']}: unknown panel kind {kind!r} (cards, device, watch or opener)")
     W, H = size["width"], size["height"]
     k = W / 1080
     ground, T = panel["ground"], THEMES[panel["theme"]]
@@ -679,12 +746,261 @@ def compose(panel: dict, target: str, size: dict, caption: dict, captures: dict[
     if edge:
         card.append(rect(card_x, card_y, card_w, card_h, "none", rad, stroke))
 
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-           f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">\n'
-           f'<defs>{ground_defs(ground, W, H)}{"".join(clip_defs)}</defs>\n'
-           f'{rect(0, 0, W, H, "url(#g1)")}{rect(0, 0, W, H, "url(#g2)")}\n'
-           + "\n".join(card) + "\n" + "\n".join(overlay) + "\n" + head + "\n</svg>\n")
-    return svg, report
+    body = "\n".join(card) + "\n" + "\n".join(overlay) + "\n" + head
+    return _svg_doc(W, H, ground, "".join(clip_defs), body), report
+
+
+def _svg_doc(W: int, H: int, ground: str, defs: str, body: str) -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">\n'
+            f'<defs>{ground_defs(ground, W, H)}{defs}</defs>\n'
+            f'{rect(0, 0, W, H, "url(#g1)")}{rect(0, 0, W, H, "url(#g2)")}\n{body}\n</svg>\n')
+
+
+def load_frame() -> dict:
+    """The phone frame's size and its screen rect, read from the source SVG,
+    with the exported PNG checked against it."""
+    if not FRAME_PNG.is_file():
+        raise RenderError(f"{FRAME_PNG.name} is missing; run gen-device-frame.sh")
+    root = ET.parse(FRAME_SVG).getroot()
+    fw, fh = float(root.get("width")), float(root.get("height"))
+    screen = next((e for e in root.iter() if e.get("id") == "screen"), None)
+    if screen is None or not screen.tag.endswith("rect"):
+        raise RenderError(f"{FRAME_SVG.name} has no <rect id=\"screen\">")
+    sx, sy, sw, sh = (float(screen.get(a)) for a in ("x", "y", "width", "height"))
+    pw, ph, _, colour = png_header(FRAME_PNG)
+    if colour != 6 or abs(pw / ph - fw / fh) > 0.001:
+        raise RenderError(f"{FRAME_PNG.name} ({pw}x{ph}, colour type {colour}) does not match "
+                          f"{FRAME_SVG.name} ({fw:g}x{fh:g}, RGBA); run gen-device-frame.sh")
+    # The body's corners are concentric with the screen's.
+    rx = float(screen.get("rx", 0))
+    return {"width": fw, "height": fh, "screen": (sx, sy, sw, sh), "screen_rx": rx, "body_rx": rx + sx}
+
+
+def _phone(panel: dict, target: str, captures: dict[str, Capture], top: float, room: float,
+           max_w: float, x: float | None, W: int, T: dict, report: dict):
+    """The phone frame with one capture whole-width in its screen, scrolled
+    to `from` when given, as tall as `room` allows and no wider than `max_w`,
+    centred unless `x` is given. Returns (defs, body, (x, top, w, h))."""
+    screen_cfg = panel["screen"]
+    if "capture" not in screen_cfg:
+        screen_cfg = screen_cfg.get(target, screen_cfg.get("default"))
+    cap = captures.get(screen_cfg["capture"])
+    if cap is None:
+        raise RenderError(f"{panel['id']}: no capture {screen_cfg['capture']!r} in bounds.json")
+    if cap.theme != panel["theme"]:
+        raise RenderError(f"{panel['id']}: capture {cap.name!r} is {cap.theme}, the panel needs {panel['theme']}")
+    frame = load_frame()
+    f = min(room / frame["height"], max_w / frame["width"])
+    dw, dh = frame["width"] * f, frame["height"] * f
+    dx = (W - dw) / 2 if x is None else x
+    sx, sy, sw, sh = (v * f for v in frame["screen"])
+    sx, sy = dx + sx, top + sy
+    scale = sw / cap.width
+    window = sh / scale  # capture px the screen shows
+    y0 = 0.0
+    if screen_cfg.get("from"):
+        sec = cap.section(screen_cfg["from"])
+        if sec is None:
+            raise RenderError(f"{panel['id']}: capture {cap.name!r} has no section {screen_cfg['from']!r}")
+        y0 = sec[1] - screen_cfg.get("pad_top_dp", 0) * cap.dpr
+    y0 = min(max(0.0, y0), max(0.0, cap.height - window))
+    for fname, box in cap.forbidden.items():
+        if box[1] < y0 + window - 0.5 and box[1] + box[3] > y0 + 0.5:
+            raise RenderError(f"{panel['id']}: the screen of {cap.name!r} shows {fname}; scroll past it "
+                              f"(`from`), never hide it in the app (spec, demo data item 2)")
+    report["screen_from_px"] = round(y0)
+    href = escape(cap.path.as_uri(), {'"': "&quot;"})
+    frame_href = escape(FRAME_PNG.as_uri(), {'"': "&quot;"})
+    defs = f'<clipPath id="screen">{rect(sx, sy, sw, sh, "#000", frame["screen_rx"] * f)}</clipPath>'
+    body = "\n".join([
+        # The lift is cast by a solid body, so no shadow falls inside the screen.
+        f'<g filter="url(#lift)">{rect(dx, top, dw, dh, "#1A1722", frame["body_rx"] * f)}</g>',
+        rect(sx, sy, sw, sh, T["bg"], frame["screen_rx"] * f),
+        f'<g clip-path="url(#screen)"><image x="{f1(sx)}" y="{f1(sy - y0 * scale)}" '
+        f'width="{f1(sw)}" height="{f1(cap.height * scale)}" preserveAspectRatio="none" xlink:href="{href}"/></g>',
+        f'<image x="{f1(dx)}" y="{f1(top)}" width="{f1(dw)}" height="{f1(dh)}" preserveAspectRatio="none" '
+        f'xlink:href="{frame_href}"/>'])
+    return defs, body, (dx, top, dw, dh)
+
+
+def _frame_top(caption: dict, text_bottom: float, extra_lines: float, k: float) -> float:
+    top = CARD_Y * k + max(0.0, extra_lines)
+    if caption.get("subline"):
+        top = max(top, text_bottom + 40 * k)
+    return top
+
+
+def compose_device(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
+    """The headline over one capture shown whole-width in the phone frame,
+    scrolled to `from` when given, the frame as tall as the room under the
+    headline allows and no wider than DEVICE_MAX_W."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground, T = panel["ground"], THEMES[panel["theme"]]
+    report = {"id": panel["id"], "target": target}
+    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+    top = _frame_top(caption, text_bottom, extra_lines, k)
+    room = H - top - CARD_BOTTOM * k
+    defs, phone, box = _phone(panel, target, captures, top, room, DEVICE_MAX_W * W, None, W, T, report)
+    report["device"] = [round(v) for v in box]
+    return _svg_doc(W, H, ground, defs, phone + "\n" + head), report
+
+
+def load_watch_frame(shape: str) -> dict:
+    """A watch frame's size, its screen and its case (circle or rect), read
+    from watch/watch-frame-<shape>.svg, with the PNG export checked against it."""
+    if shape not in WATCH_SHAPES:
+        raise RenderError(f"unknown watch frame {shape!r} ({', '.join(WATCH_SHAPES)})")
+    svg, png = WATCH_DIR / f"watch-frame-{shape}.svg", WATCH_DIR / f"watch-frame-{shape}.png"
+    if not png.is_file():
+        raise RenderError(f"{png.name} is missing; run watch/gen-watch-frames.sh")
+    root = ET.parse(svg).getroot()
+    fw, fh = float(root.get("width")), float(root.get("height"))
+    out = {"width": fw, "height": fh, "shape": shape, "png": png}
+    for key in ("screen", "case"):
+        el = next((e for e in root.iter() if e.get("id") == key), None)
+        if el is None:
+            raise RenderError(f"{svg.name} has no element with id=\"{key}\"")
+        if shape == "round":
+            if not el.tag.endswith("circle"):
+                raise RenderError(f"{svg.name}: #{key} should be a <circle>")
+            cx, cy, r = (float(el.get(a)) for a in ("cx", "cy", "r"))
+            out[key], out[f"{key}_rx"] = (cx - r, cy - r, 2 * r, 2 * r), r
+        else:
+            if not el.tag.endswith("rect"):
+                raise RenderError(f"{svg.name}: #{key} should be a <rect>")
+            out[key] = tuple(float(el.get(a)) for a in ("x", "y", "width", "height"))
+            out[f"{key}_rx"] = float(el.get("rx", 0))
+    pw, ph, _, colour = png_header(png)
+    if colour != 6 or abs(pw / ph - fw / fh) > 0.001:
+        raise RenderError(f"{png.name} ({pw}x{ph}, colour type {colour}) does not match "
+                          f"{svg.name} ({fw:g}x{fh:g}, RGBA); run watch/gen-watch-frames.sh")
+    return out
+
+
+def watch_screen(panel: dict, target: str, captures: dict[str, Capture]) -> tuple[str, Path, int, int]:
+    """The watch frame shape and the screen image for a target: Play's a
+    committed Wear OS render (`file`, under assets/store), the App Store's
+    the watchOS simulator capture (`capture`, from the target's captures)."""
+    spec = panel.get("watch", {}).get(target)
+    if spec is None:
+        raise RenderError(f"{panel['id']}: no watch screen for {target} (panels.json `watch`)")
+    shape = spec.get("frame")
+    if "file" in spec:
+        path = (HERE / spec["file"]).resolve()
+        if not path.is_file():
+            raise RenderError(f"{panel['id']}: {spec['file']} is missing; run wear/gen-wear-screenshots.sh")
+        w, h, _, _ = png_header(path)
+    elif "capture" in spec:
+        cap = captures.get(spec["capture"])
+        if cap is None:
+            raise RenderError(f"{panel['id']}: no capture {spec['capture']!r} for {target}; the watchOS "
+                              f"capture (watch/capture-watchos.sh) writes it with watch.json")
+        path, w, h = cap.path, cap.width, cap.height
+    else:
+        raise RenderError(f"{panel['id']}: the {target} watch screen needs `file` or `capture`")
+    if shape == "round" and w != h:
+        raise RenderError(f"{panel['id']}: {path.name} is {w}x{h}; a round watch screen needs a square")
+    return shape, path, w, h
+
+
+def compose_watch(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
+    """The headline over the phone (left, on the headline margin, as the
+    device panel frames it) and a watch overlapping its lower right, the
+    watch's screen scaled to cover its frame's screen and centred."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground, T = panel["ground"], THEMES[panel["theme"]]
+    report = {"id": panel["id"], "target": target}
+    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+    top = _frame_top(caption, text_bottom, extra_lines, k)
+    room = H - top - CARD_BOTTOM * k
+    defs, phone, (px, py, pw, ph) = _phone(panel, target, captures, top, room, WATCH_PHONE_MAX_W * W,
+                                           MARGIN * k, W, T, report)
+    shape, image, iw, ih = watch_screen(panel, target, captures)
+    frame = load_watch_frame(shape)
+    f = WATCH_W * W / frame["width"]
+    ww, wh = frame["width"] * f, frame["height"] * f
+    wx = W - MARGIN * k - ww
+    wy = py + ph - WATCH_DROP * ph - wh
+    sx, sy, sw, sh = frame["screen"]
+    sx, sy, sw, sh = wx + sx * f, wy + sy * f, sw * f, sh * f
+    cx, cy, cw, ch = frame["case"]
+    cx, cy, cw, ch = wx + cx * f, wy + cy * f, cw * f, ch * f
+    scale = max(sw / iw, sh / ih)
+    ix, iy = sx + (sw - iw * scale) / 2, sy + (sh - ih * scale) / 2
+    if shape == "round":
+        body_shape = f'<circle cx="{f1(cx + cw / 2)}" cy="{f1(cy + ch / 2)}" r="{f1(cw / 2)}" fill="#1A1722"/>'
+        clip = f'<circle cx="{f1(sx + sw / 2)}" cy="{f1(sy + sh / 2)}" r="{f1(sw / 2)}"/>'
+    else:
+        body_shape = rect(cx, cy, cw, ch, "#1A1722", frame["case_rx"] * f)
+        clip = rect(sx, sy, sw, sh, "#000", frame["screen_rx"] * f)
+    if wx > px + pw or wy + wh < py:
+        raise RenderError(f"{panel['id']}: the watch does not overlap the phone at {target}")
+    report["device"] = [round(px), round(py), round(pw), round(ph)]
+    report["watch"] = [round(wx), round(wy), round(ww), round(wh)]
+    report["watch_frame"] = shape
+    href = escape(image.as_uri(), {'"': "&quot;"})
+    frame_href = escape(frame["png"].as_uri(), {'"': "&quot;"})
+    defs += f'<clipPath id="watch-screen">{clip}</clipPath>'
+    watch = "\n".join([
+        f'<g filter="url(#lift)">{body_shape}</g>',
+        f'<g clip-path="url(#watch-screen)">{rect(sx, sy, sw, sh, "#000000")}'
+        f'<image x="{f1(ix)}" y="{f1(iy)}" width="{f1(iw * scale)}" height="{f1(ih * scale)}" '
+        f'preserveAspectRatio="none" xlink:href="{href}"/></g>',
+        f'<image x="{f1(wx)}" y="{f1(wy)}" width="{f1(ww)}" height="{f1(wh)}" preserveAspectRatio="none" '
+        f'xlink:href="{frame_href}"/>'])
+    return _svg_doc(W, H, ground, defs, "\n".join([phone, watch, head])), report
+
+
+def mark_path() -> str:
+    """The mark's path data, read from the app icon so the two never drift."""
+    root = ET.parse(ICON_SVG).getroot()
+    paths = [e for e in root.iter() if e.tag.endswith("path")]
+    if len(paths) != 1:
+        raise RenderError(f"{ICON_SVG} should hold exactly one path, the mark")
+    return paths[0].get("d")
+
+
+def compose_opener(panel: dict, target: str, size: dict, caption: dict):
+    """Panel one: the brand ground, the mark and wordmark, and the headline
+    below them, left-aligned at the headline margin as one block a little
+    above centre. No capture."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground = panel["ground"]
+    colour = GROUND_TEXT[ground]["headline"]
+    report = {"id": panel["id"], "target": target}
+    x = MARGIN * k
+    mark_h = MARK_H * W
+    s = mark_h / MARK_BOX[3]
+    size_px = round(W * HEAD_W)
+    lines = len(caption["headline"])
+    block = mark_h + OPENER_GAP * W + size_px * (0.74 + (lines - 1) * LEAD + 0.24)
+    mark_top = (H - block) / 2 - OPENER_LIFT * H
+    head, _, _ = headline_svg(W, H, ground, caption, report,
+                              first=mark_top + mark_h + OPENER_GAP * W + 0.74 * size_px)
+    ws = round(WORDMARK_H * mark_h)
+    track = -0.02 * ws
+    wx = x + MARK_BOX[2] * s + 0.15 * mark_h
+    ww = text_width(WORDMARK, ws, 800, track)
+    if wx + ww > W - x:
+        raise RenderError(f"{panel['id']}: the wordmark runs past the margin")
+    wb = mid_baseline(mark_top, mark_h, ws)
+    for name, box in (("mark", (x, mark_top, MARK_BOX[2] * s, mark_h)), ("wordmark", (wx, wb - ws * 0.76, ww, ws))):
+        c = worst_contrast(ground, W, H, box, colour)
+        report["contrast"][name] = c
+        if c < MIN_CONTRAST:
+            raise RenderError(f"{panel['id']}: the {name} is {c}:1 against its ground; it needs {MIN_CONTRAST}:1")
+    report["mark"] = [round(x), round(mark_top), round(MARK_BOX[2] * s), round(mark_h)]
+    body = "\n".join([
+        f'<g fill="{colour}" fill-rule="evenodd" transform="translate({f1(x)} {f1(mark_top)}) scale({s:.4f}) '
+        f'translate({-MARK_BOX[0]:g} {-MARK_BOX[1]:g})"><path d="{escape(mark_path())}"/></g>',
+        f'<text x="{f1(wx)}" y="{f1(wb)}" font-family="Manrope" font-size="{ws}" font-weight="800" '
+        f'letter-spacing="{track:.2f}" fill="{colour}">{WORDMARK}</text>',
+        head])
+    return _svg_doc(W, H, ground, "", body), report
 
 
 # --------------------------------------------------------------- the run
@@ -697,16 +1013,31 @@ def panel_sets(config: dict, targets: list[str]):
     """(target, output dir name, [panel, ...]) for the listing and each variant."""
     by_id = {p["id"]: p for p in config["panels"] + config.get("alternates", [])}
     for target in targets:
-        yield target, target, config["panels"]
+        listing = [p for p in config["panels"] if target in p.get("targets", [target])]
+        limit = config["targets"][target].get("max_panels")
+        if limit is not None and len(listing) > limit:
+            raise RenderError(f"{target} takes at most {limit} screenshots and panels.json lists "
+                              f"{len(listing)} for it; limit a panel with \"targets\"")
+        yield target, target, listing
         for variant in config.get("variants", []):
             if target in variant["targets"]:
-                swapped = [by_id[variant["replace"].get(p["id"], p["id"])] for p in config["panels"]]
+                missing = sorted(set(variant["replace"]) - {p["id"] for p in listing})
+                if missing:
+                    raise RenderError(f"variant {variant['name']} replaces {', '.join(missing)}, which "
+                                      f"{target}'s listing doesn't hold, so the variant would render "
+                                      f"the listing unchanged")
+                swapped = [by_id[variant["replace"].get(p["id"], p["id"])] for p in listing]
                 yield target, f"{target}-{variant['name']}", swapped
 
 
-def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels: list[dict]):
-    """Resolve and check every caption of a panel set before anything renders."""
+def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels: list[dict],
+            locale: str | None = None):
+    """Resolve and check every caption of a panel set before anything renders.
+    A locale panels.json's locale_fonts names draws what Manrope cannot in
+    that fallback face; every other locale is Manrope only."""
     problems = []
+    fallback = config.get("locale_fonts", {}).get(locale)
+    face = f"Manrope or {fallback}" if fallback else "Manrope"
     values = numbers.placeholders()
     resolved = {}
     for panel in panels:
@@ -722,7 +1053,27 @@ def prepare(config: dict, captions: dict, numbers: Numbers, target: str, panels:
             resolved[panel["id"]] = resolve_caption(panel["id"], caption, panel.get("numbers", []), values)
         except DataError as e:
             problems.append(str(e))
+            continue
+        out = resolved[panel["id"]]
+        if fallback:
+            out["font_fallback"] = fallback
+        for t, weight in [(line, 800) for line in out["headline"]] + [(out.get("kicker"), 700),
+                                                                     (out.get("subline"), 500)]:
+            missing = missing_glyphs(t or "", weight, fallback)
+            if missing:
+                problems.append(f"{panel['id']}: {face} has no glyph for {''.join(missing)!r} in {t!r}")
     return resolved, values, problems
+
+
+def default_locales(config: dict) -> list[str]:
+    """Every captions/<locale>.json except the deferred ones, which are kept
+    and linted (test_render_panels.py) but not rendered until the font can
+    draw them. A deferred locale passed with --locale still runs, and fails on
+    the glyph check."""
+    deferred = config.get("deferred_locales", {})
+    for locale, reason in sorted(deferred.items()):
+        print(f"note: not rendering {locale}: {reason}", file=sys.stderr)
+    return sorted(p.stem for p in (HERE / "captions").glob("*.json") if p.stem not in deferred)
 
 
 def inkscape(svg: Path, png: Path, size: dict):
@@ -771,7 +1122,8 @@ def main(argv=None) -> int:
     ap.add_argument("--captures", action="append", default=[], metavar="TARGET=DIR",
                     help="a target's capture directory (PNGs, bounds.json, numbers.json)")
     ap.add_argument("--out", required=True, type=Path, help="directory to write panels into")
-    ap.add_argument("--locale", action="append", help="only these locales (default: every captions/*.json)")
+    ap.add_argument("--locale", action="append",
+                    help="only these locales (default: every captions/*.json but panels.json's deferred_locales)")
     ap.add_argument("--target", action="append", help="only these targets (default: all)")
     ap.add_argument("--appstore-from-android", action="store_true",
                     help="transition only: render appstore-6.9 from the play-phone captures, with a warning")
@@ -780,7 +1132,7 @@ def main(argv=None) -> int:
 
     config = load_config()
     targets = args.target or list(config["targets"])
-    locales = args.locale or sorted(p.stem for p in (HERE / "captions").glob("*.json"))
+    locales = args.locale or default_locales(config)
     try:
         unknown = [t for t in targets if t not in config["targets"]]
         if unknown:
@@ -803,7 +1155,7 @@ def main(argv=None) -> int:
         captions = json.loads(source.read_text())
         for target, out_name, panels in panel_sets(config, targets):
             captures, numbers = loaded[target]
-            resolved, values, found = prepare(config, captions, numbers, target, panels)
+            resolved, values, found = prepare(config, captions, numbers, target, panels, locale)
             problems += [f"{locale}: {p}" for p in found]
             for index, panel in enumerate(panels, start=1):
                 if panel["id"] in resolved:

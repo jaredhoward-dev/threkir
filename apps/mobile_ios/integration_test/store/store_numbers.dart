@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../lib/fitness.dart' show qualifyingRuns;
@@ -6,14 +10,22 @@ import '../../lib/hr_zones.dart' show bpmStatsOf;
 import '../../lib/l10n/gen/app_localizations.dart';
 import '../../lib/l10n/locale_support.dart' show activeLocaleTag;
 import '../../lib/l10n/number_format.dart' show formatFixed;
+import '../../lib/local_routine_store.dart' show StoredRoutine;
 import '../../lib/pace_analysis.dart';
 import '../../lib/preferences.dart' show UnitFormat, formatDistanceForPref;
 import '../../lib/race_predictor.dart';
+import '../../lib/screens/club_detail_screen.dart' show ClubDetailScreen;
+import '../../lib/screens/run_screen.dart' show LiveStatsOverlay;
+import '../../lib/widgets/live_run_map.dart' show LiveRunMap;
 import '../../lib/run_altitude.dart';
 import '../../lib/run_stats.dart';
+import '../../lib/screens/session_detail_screen.dart' show sessionKindFromString;
+import '../../lib/session_step_label.dart';
+import '../../lib/session_steps.dart';
 import '../../lib/training.dart' show PredictionConfidence, fmtHms;
 import '../../lib/training_service.dart';
 import '../../lib/widgets/race_predictor_card.dart' show raceLadderSlug;
+import 'demo_data.dart';
 import 'store_capture_kit.dart';
 import 'store_selectors.dart';
 
@@ -218,6 +230,243 @@ Future<Map<String, Object?>> planNumbers(
     'vdot': vdotText,
     'race_name': p.name,
   };
+}
+
+/// The part of the captured screen a viewer of the panel sees clear: the
+/// view, down to the top of the page's floating action button.
+Rect _clearView(WidgetTester tester) {
+  final view =
+      Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
+  final fab = find.byType(FloatingActionButton);
+  final bottom = fab.evaluate().isEmpty
+      ? view.bottom
+      : math.min(view.bottom, tester.getRect(fab.first).top);
+  return Rect.fromLTRB(view.left, view.top, view.right, bottom);
+}
+
+bool _fullyIn(Rect clear, Rect r) =>
+    r.top >= clear.top - 0.5 && r.bottom <= clear.bottom + 0.5;
+
+/// Read while the session-plan capture is on screen. The steps are the plan
+/// as the screen expands it (`expandSessionSteps`, a per-side item becoming a
+/// left and a right step); every step row the screen built must read that
+/// step's label, in order, or the capture fails. `steps_in_view` counts only
+/// the rows wholly inside the captured screen above the Start button, which
+/// is what the panel shows: a row in the list's cache area below the fold is
+/// built but not seen.
+Future<Map<String, Object?>> sessionPlanNumbers(
+    WidgetTester tester, ApiClient api, String planId, AppLocalizations l10n) async {
+  final data = await api.fetchSessionPlan(planId);
+  if (data == null) fail('the demo session plan $planId did not load');
+  final steps = expandSessionSteps(SessionPlanInput(
+    blocks: [
+      for (final b in data.blocks)
+        SessionPlanBlockInput(id: b.id, position: b.position, name: b.name),
+    ],
+    items: [
+      for (final it in data.items)
+        SessionPlanItemInput(
+          id: it.id,
+          blockId: it.blockId,
+          position: it.position,
+          movementName: it.movementName,
+          kind: sessionKindFromString(it.kind),
+          durationS: it.durationS,
+          reps: it.reps,
+          perSide: it.perSide,
+          tempo: it.tempo,
+          cue: it.cue,
+        ),
+    ],
+  )).steps;
+  if (steps.isEmpty) fail('the demo session plan expands to no steps');
+  final hero = textsUnder(tester, StoreSelectors.sessionHero);
+  if (!hero.contains(data.plan.title)) {
+    fail('the session hero reads "${hero.join(' | ')}", not "${data.plan.title}"');
+  }
+  final clear = _clearView(tester);
+  final rows = StoreSelectors.sessionStepRows;
+  final built = rows.evaluate().length;
+  if (built > steps.length) {
+    fail('the screen drew $built step rows for a plan of ${steps.length} steps');
+  }
+  final inView = <int>[];
+  for (var i = 0; i < built; i++) {
+    final label = sessionStepLabel(l10n, steps[i]);
+    final texts = textsUnder(tester, rows.at(i));
+    if (!texts.contains(label)) {
+      fail('step row ${i + 1} reads "${texts.join(' | ')}", the plan says "$label"');
+    }
+    if (_fullyIn(clear, tester.getRect(rows.at(i)))) inView.add(i);
+  }
+  final sidedPairInView = inView.any((i) =>
+      inView.contains(i + 1) &&
+      steps[i].side == SessionSide.left &&
+      steps[i + 1].side == SessionSide.right);
+  return {
+    'title': data.plan.title,
+    'discipline': data.plan.discipline,
+    'steps': steps.length,
+    'steps_in_view': inView.length,
+    'sided_pair_in_view': sidedPairInView,
+    'kinds': ({for (final s in steps) s.kind.name}.toList()..sort()),
+  };
+}
+
+/// Read while the gym-routine capture is on screen. For each exercise of the
+/// routine the suite wrote, its card as drawn: whether it sits wholly inside
+/// the captured screen above the Start button, and how many set rows it
+/// draws. A card the screen did not draw, or one drawing a different number
+/// of sets than were planned, fails the capture; one below the fold is
+/// recorded, and the panel's claim refuses it.
+Map<String, Object?> routineNumbers(
+    WidgetTester tester, StoredRoutine routine, AppLocalizations l10n) {
+  final count = l10n.gymRoutineExerciseCount(routine.exerciseCount);
+  final hero = textsUnder(tester, StoreSelectors.routineHero);
+  if (!hero.contains(count) || !hero.contains(routine.title)) {
+    fail('the routine hero reads "${hero.join(' | ')}"; the routine is '
+        '"${routine.title}", $count');
+  }
+  final clear = _clearView(tester);
+  final exercises = <Map<String, Object?>>[];
+  for (final e in routine.exercises) {
+    final card = StoreSelectors.routineExerciseCard(e.exerciseName);
+    if (card.evaluate().isEmpty) {
+      fail('the routine screen drew no card for ${e.exerciseName}');
+    }
+    final drawn = find
+        .descendant(
+            of: card,
+            matching: find.text(l10n.gymRoutineSetTypeWorking))
+        .evaluate()
+        .length;
+    if (drawn != e.sets.length) {
+      fail('${e.exerciseName} draws $drawn set rows; ${e.sets.length} are planned');
+    }
+    exercises.add({
+      'name': e.exerciseName,
+      'modality': e.modality,
+      'sets': e.sets.length,
+      'sets_drawn': drawn,
+      'in_view': _fullyIn(clear, tester.getRect(card)),
+    });
+  }
+  return {
+    'title': routine.title,
+    'exercise_count': routine.exerciseCount,
+    'exercises': exercises,
+  };
+}
+
+/// Read while the live-run capture is on screen: what the stats panel
+/// prints and how much of the run the map draws. The clock must have passed
+/// a minute and the distance the panel prints must be what the scripted
+/// location covered, give or take the recorder's filtering, or the capture
+/// fails; `trace_points` is the track the map draws, and `map_share` the
+/// share of the captured screen the map covers.
+Map<String, Object?> liveRunNumbers(
+    WidgetTester tester, double scriptedMetres) {
+  final stats = tester.widget<LiveStatsOverlay>(StoreSelectors.liveStats);
+  final map = tester.widget<LiveRunMap>(StoreSelectors.liveMap);
+  final parts = stats.time.split(':').map(int.tryParse).toList();
+  if (parts.contains(null)) fail('the live clock reads "${stats.time}"');
+  final seconds = parts.fold<int>(0, (a, b) => a * 60 + b!);
+  final km = double.tryParse(stats.distanceValue.replaceAll(',', '.'));
+  if (km == null) fail('the live distance reads "${stats.distanceValue}"');
+  final metres = stats.distanceUnit.toLowerCase().startsWith('km') ? km * 1000 : km;
+  if ((metres - scriptedMetres).abs() > scriptedMetres * 0.25 + 50) {
+    fail('the live panel reads ${stats.distanceValue} ${stats.distanceUnit} '
+        'after ${scriptedMetres.round()} m of scripted fixes');
+  }
+  final view = _clearView(tester);
+  final mapRect = tester.getRect(StoreSelectors.liveMap).intersect(view);
+  return {
+    'clock': stats.time,
+    'elapsed_s': seconds,
+    'distance': stats.distanceValue,
+    'distance_unit': stats.distanceUnit,
+    'distance_m': metres.round(),
+    'pace': stats.primaryValue,
+    'trace_points': map.track.length,
+    'map_share': ((mapRect.width * mapRect.height) /
+                (view.width * view.height) *
+                100)
+            .round() /
+        100,
+    'paused': stats.paused,
+  };
+}
+
+/// Read while the club capture is on screen: the next-event card (its
+/// title and the going count it prints) and the post cards wholly in view,
+/// each checked against the seeded post it should be. The composer is a
+/// card too, so a card holding a text field is not a post.
+Map<String, Object?> clubNumbers(WidgetTester tester, AppLocalizations l10n) {
+  final clear = _clearView(tester);
+  final event = StoreSelectors.clubNextEvent;
+  if (event.evaluate().isEmpty) fail('the club draws no next-event card');
+  final goingText = l10n.clubDetailGoingCount(kDemoClubGoing);
+  final going = find.descendant(
+      of: find.byType(ClubDetailScreen), matching: find.text(goingText));
+  final cards = StoreSelectors.clubPostCards;
+  final posts = <String>[];
+  var postsInView = 0;
+  for (var i = 0; i < cards.evaluate().length; i++) {
+    final card = cards.at(i);
+    if (find.descendant(of: card, matching: find.byType(TextField))
+        .evaluate()
+        .isNotEmpty) {
+      continue;
+    }
+    final texts = textsUnder(tester, card);
+    final body = kDemoClubPostBodies.where(texts.contains).firstOrNull;
+    if (body == null) {
+      fail('a club post card reads "${texts.join(' | ')}", none of the seeded posts');
+    }
+    posts.add(body);
+    if (_fullyIn(clear, tester.getRect(card))) postsInView++;
+  }
+  return {
+    'event': kDemoClubEventTitle,
+    'event_in_view': _fullyIn(clear, tester.getRect(event.first)),
+    'going': going.evaluate().isEmpty ? null : kDemoClubGoing,
+    'going_in_view':
+        going.evaluate().isNotEmpty && _fullyIn(clear, tester.getRect(going.first)),
+    'posts': posts.length,
+    'posts_in_view': postsInView,
+  };
+}
+
+/// Read while the park-course capture is on screen: each board row as
+/// drawn, top to bottom, with its time parsed back, and how many sit wholly
+/// in the captured screen. A board out of order fails the capture.
+Map<String, Object?> parkBoardNumbers(WidgetTester tester) {
+  final clear = _clearView(tester);
+  final rows = StoreSelectors.parkBoardRows;
+  final times = <int>[];
+  var inView = 0;
+  for (var i = 0; i < rows.evaluate().length; i++) {
+    final texts = textsUnder(tester, rows.at(i));
+    final time = texts.map(_clockSeconds).whereType<int>().firstOrNull;
+    if (time == null) fail('board row ${i + 1} reads "${texts.join(' | ')}", no time');
+    if (times.isNotEmpty && time < times.last) {
+      fail('board row ${i + 1} ($time s) is faster than the row above it');
+    }
+    times.add(time);
+    if (_fullyIn(clear, tester.getRect(rows.at(i)))) inView++;
+  }
+  return {
+    'rows': times.length,
+    'rows_in_view': inView,
+    'times_s': times,
+  };
+}
+
+int? _clockSeconds(String s) {
+  final m = RegExp(r'^(\d+):(\d{2})(?::(\d{2}))?$').firstMatch(s.trim());
+  if (m == null) return null;
+  final a = int.parse(m[1]!), b = int.parse(m[2]!);
+  return m[3] == null ? a * 60 + b : (a * 60 + b) * 60 + int.parse(m[3]!);
 }
 
 /// MM:SS or H:MM:SS, as the predictor card prints a time.

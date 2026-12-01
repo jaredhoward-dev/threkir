@@ -293,14 +293,24 @@ class _StandingNotes extends StatelessWidget {
       case StandingActionKind.appeal:
         final appeal = onAppeal;
         if (appeal == null) return null;
-        if (appealed.contains(action.effortId)) {
-          return Text(
-            l10n.runDetailParkCourseAppealRequested,
-            key: Key('run-park-course-appeal-requested-${n.id}'),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          );
+        final muted = theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        );
+        switch (appealView(n, appealed)) {
+          case AppealView.reviewed:
+            return Text(
+              l10n.runDetailParkCourseAppealReviewed,
+              key: Key('run-park-course-appeal-reviewed-${n.id}'),
+              style: muted,
+            );
+          case AppealView.requested:
+            return Text(
+              l10n.runDetailParkCourseAppealRequested,
+              key: Key('run-park-course-appeal-requested-${n.id}'),
+              style: muted,
+            );
+          case AppealView.ask:
+            break;
         }
         return OutlinedButton(
           key: Key('run-park-course-appeal-${n.id}'),
@@ -487,7 +497,25 @@ class StandingNote {
   final String id;
   final String text;
   final StandingAction? action;
-  const StandingNote(this.id, this.text, {this.action});
+
+  /// Where the runner's appeal on this time stands (decisions § 2669):
+  /// `pending`, `reviewed`, or null.
+  final String? appealStatus;
+  const StandingNote(this.id, this.text, {this.action, this.appealStatus});
+}
+
+/// What an appeal note shows: the button, "Review requested" (waiting on the
+/// server, or sent on this screen), or "Reviewed" (a person kept it off, and
+/// the note's text carries their reason). Mirrors `appealView` in
+/// `apps/web/src/lib/parks/park_course_standing.ts`.
+enum AppealView { ask, requested, reviewed }
+
+AppealView appealView(StandingNote note, Set<String> sentHere) {
+  if (note.appealStatus == 'reviewed') return AppealView.reviewed;
+  if (note.appealStatus == 'pending' || sentHere.contains(note.id)) {
+    return AppealView.requested;
+  }
+  return AppealView.ask;
 }
 
 /// One note per excluded or under-review time, with the reason the decider
@@ -529,6 +557,7 @@ List<StandingNote> parkCourseStandingNotes(
           t.effortId,
           text,
           action: StandingAction.appeal(t.effortId, '${t.courseName} · $time'),
+          appealStatus: t.appealStatus,
         ),
       );
     }
