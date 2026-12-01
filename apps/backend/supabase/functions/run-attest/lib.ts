@@ -19,7 +19,7 @@
 ///   https://developer.android.com/google/play/integrity/standard
 ///   https://developer.android.com/google/play/integrity/verdicts
 
-import type { AppAttestFailReason } from './app_attest.ts';
+import { type AppAttestFailReason, isCanonicalKeyId } from './app_attest.ts';
 
 export const PACKAGE_NAME = 'com.threkir.app';
 export const ATTEST_HASH_PREFIX = 'threkir-run-attest-v1';
@@ -66,7 +66,9 @@ export function parseAttestBody(
   }
   const runId = b.run_id.toLowerCase();
   if (b.platform === 'play_integrity') return { ok: true, request: { runId, platform: 'play_integrity', token: b.token } };
-  if (typeof b.key_id !== 'string' || !KEY_ID.test(b.key_id)) return { ok: false, error: 'invalid_key_id' };
+  if (typeof b.key_id !== 'string' || !KEY_ID.test(b.key_id) || !isCanonicalKeyId(b.key_id)) {
+    return { ok: false, error: 'invalid_key_id' };
+  }
   if (b.kind !== 'attestation' && b.kind !== 'assertion') return { ok: false, error: 'invalid_kind' };
   return { ok: true, request: { runId, platform: 'app_attest', token: b.token, keyId: b.key_id, kind: b.kind } };
 }
