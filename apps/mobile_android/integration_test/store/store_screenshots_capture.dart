@@ -429,7 +429,7 @@ void main() {
           }));
       await close();
     } finally {
-      await location.dispose();
+      location.dispose();
       GeolocatorPlatform.instance = platform;
       await app.runStore.clearInProgress();
       orphanedRecording.value = null;
