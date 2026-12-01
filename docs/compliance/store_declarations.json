@@ -524,11 +524,12 @@
 			{
 				"key": "app_info_other_performance",
 				"in": [
-					"phone"
+					"phone",
+					"wear_os"
 				],
 				"form": "Play Console → Policy and programs → App content → Data safety",
 				"status": "pending",
-				"evidence": "Decisions § 2670: the phone can send a Play Integrity token per uploaded run, and the server keeps a verdict summary (app, device and licensing verdicts) on the run. Built behind the park_course_attestation gate, which stays off until the owner and counsel decide how the console classifies it and declare it; then set declared with the date."
+				"evidence": "Decisions § 2670, § 2682: the phone and the Wear OS app can each send a Play Integrity token per run they upload, and the server keeps a verdict summary (app, device and licensing verdicts) on the run. Built behind the park_course_attestation gate, which stays off until the owner and counsel decide how the console classifies it and declare it; then set declared with the date."
 			}
 		],
 		"console_only": [
