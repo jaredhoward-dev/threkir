@@ -138,10 +138,26 @@ void main() {
     final stopButton = find
         .byWidgetPredicate((w) => w.runtimeType.toString() == 'HoldToStopButton')
         .hitTestable();
+    // The ring fills on the button's frame ticker, so on a slow emulator a
+    // hold timed by the wall clock can end short of it and the run never
+    // stops. Hold until the recording has ended instead, then let go.
     final hold = await tester.startGesture(tester.getCenter(stopButton));
-    await settle(tester, HoldToStopButton.holdDuration + const Duration(milliseconds: 400));
+    final dialog = find.byType(AlertDialog);
+    await settle(tester, HoldToStopButton.holdDuration);
+    await pumpUntil(
+        tester, () => !runRecordingActive.value || dialog.evaluate().isNotEmpty,
+        describe: 'the held Stop to end the recording',
+        timeout: const Duration(seconds: 20));
     await hold.up();
     location.stop();
+    if (dialog.evaluate().isNotEmpty) {
+      final words = find
+          .descendant(of: dialog, matching: find.byType(Text))
+          .evaluate()
+          .map((e) => (e.widget as Text).data)
+          .join(' / ');
+      fail('stopping the run opened a dialog instead of its summary: $words');
+    }
     await pumpUntil(tester, () => !runRecordingActive.value && runSummaryShowing.value,
         describe: 'the finished run to show its summary');
 
