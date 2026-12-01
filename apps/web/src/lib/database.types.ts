@@ -7810,6 +7810,7 @@ export type Database = {
       app_attest_key: {
         Args: { p_key_id: string; p_user_id: string }
         Returns: {
+          environment: string
           public_key: string
           sign_count: number
         }[]

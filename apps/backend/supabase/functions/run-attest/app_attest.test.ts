@@ -68,6 +68,30 @@ Deno.test('certificates outside their validity fail the chain', async () => {
   assertEquals(r.reasons, ['certificate_chain']);
 });
 
+Deno.test('a leaf signed by a stray key under the real intermediate fails at leaf -> intermediate', async () => {
+  const r = await verifyAttestation(fx.strayLeaf.attestation, fx.strayLeaf.keyId, CDH, cfg, NOW);
+  assertEquals(r.reasons, ['certificate_chain']);
+  assertEquals(r.publicKeySpki, null);
+  // The intermediate itself is genuine: it chains to the root.
+  const x5c = ((decodeCbor(b64ToBytes(fx.strayLeaf.attestation)) as Map<string, unknown>).get('attStmt') as Map<
+    string,
+    Uint8Array[]
+  >).get('x5c')!;
+  const inter = parseCertificate(x5c[1]);
+  const prod = ((decodeCbor(b64ToBytes(fx.production.attestation)) as Map<string, unknown>).get('attStmt') as Map<
+    string,
+    Uint8Array[]
+  >).get('x5c')!;
+  assertEquals(bytesToB64(inter.tbs), bytesToB64(parseCertificate(prod[1]).tbs));
+});
+
+Deno.test('an attestation whose authData counter is not 0 fails', async () => {
+  const r = await verifyAttestation(fx.nonzeroCounter.attestation, fx.nonzeroCounter.keyId, CDH, cfg, NOW);
+  assertEquals(r.reasons, ['counter']);
+  assertEquals(r.counter, 1);
+  assertEquals(r.publicKeySpki, null);
+});
+
 Deno.test('a different request hash fails the nonce', async () => {
   const other = hexToBytes('b'.repeat(64));
   const r = await verifyAttestation(fx.production.attestation, fx.production.keyId, other, cfg, NOW);
