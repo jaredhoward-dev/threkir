@@ -554,10 +554,26 @@ the page yet, rather than comparing against another version's cuts.
   "Verified" badge beside the verified ones (web course page and segment
   page, both phone twins). Records, awards and notices still follow the
   board rule, not the verified tier, until the re-score has stamped stored
-  efforts (§ 2639). App attestation does not exist yet, so `source`
-  is still the client's own word at insert; Play Integrity / App Attest is
-  the follow-up that makes the tier tamper-evident. pgTAP:
-  `park_course_verified_test.sql`.
+  efforts (§ 2639). pgTAP: `park_course_verified_test.sql`.
+- **App attestation** (issue #1455, decisions § 2670, migration
+  `20280115120000`, gated on `park_course_attestation`, seeded off and off
+  in `apps/backend/ops/prod_config.json`). With the gate on, an effort is
+  verified only when its run also has a passing attestation in
+  `private.run_attestations` for the exact Storage version the segment-match
+  pass scored. The Android app, after a save lands, asks Play Integrity's
+  Standard API for a token bound to
+  `sha256("threkir-run-attest-v1:<run id>:<sha256 of the inflated track>")`
+  and posts it to the `run-attest` Edge Function, which recomputes that hash
+  from the stored bytes, decodes the token with Google and stores only the
+  verdict summary (pass, reasons, the app / device / licensing verdicts, the
+  token's time), never the token. A pass needs this package, the bound hash,
+  a token under ten minutes old, `PLAY_RECOGNIZED`, `MEETS_DEVICE_INTEGRITY`
+  (or strong) and `LICENSED`. Off, the phone requests nothing and the rule is
+  § 2639's. iOS App Attest and the watches are not built: while the gate is
+  on, their runs are unverified, so the gate waits for them (followups).
+  Pre-deploy: the privacy and store sign-off, and the
+  `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON` secret and the Cloud project number
+  build define. pgTAP: `run_attestation_test.sql`.
 - **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
   `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
   carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and

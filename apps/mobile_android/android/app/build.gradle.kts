@@ -136,6 +136,10 @@ dependencies {
     // classpath is a Gradle conflict resolution away from a surprise.
     implementation("androidx.health.connect:connect-client:1.2.0-alpha02")
 
+    // Play Integrity Standard API, for PlayIntegrityBridge's run attestation
+    // (decisions § 2670). Only called while the server gate is on.
+    implementation("com.google.android.play:integrity:1.6.0")
+
     // JUnit for pure-JVM unit tests on the native Kotlin bridges
     // (WearRoutesBridge / WearAuthBridge / RunNotificationBridge).
     // The bridges' platform-channel + Wearable Data Layer surfaces

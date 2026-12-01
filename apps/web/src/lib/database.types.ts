@@ -9502,6 +9502,21 @@ export type Database = {
           seen: number
         }[]
       }
+      record_run_attestation: {
+        Args: {
+          p_app_verdict?: string
+          p_device_verdicts: string[]
+          p_licensing_verdict?: string
+          p_passed: boolean
+          p_platform: string
+          p_reasons: string[]
+          p_run_id: string
+          p_token_issued_at?: string
+          p_track_version: string
+          p_verifier_version: number
+        }
+        Returns: string
+      }
       record_run_signal_quality: {
         Args: {
           p_detector_version: number
@@ -9764,6 +9779,16 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      run_attestation_enabled: { Args: never; Returns: boolean }
+      run_attestation_source: {
+        Args: { p_run_id: string }
+        Returns: {
+          source: string
+          track_url: string
+          track_version: string
+          user_id: string
+        }[]
       }
       run_comment_like_summary: {
         Args: { p_run_id: string }
