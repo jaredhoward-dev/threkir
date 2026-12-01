@@ -23,7 +23,8 @@
 //
 // Single non-streaming tool-use request. Always returns JSON.
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -78,7 +79,7 @@ export interface PlanRequestConfig {
 	/// caller holding v3 consent could spend the operator's key and the Coach
 	/// counter while the feature is meant to be off.
 	enabled: boolean;
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/// Dev-only escape hatch — see the +server.ts / Lambda gates. Skips the
@@ -87,7 +88,7 @@ export interface PlanRequestConfig {
 	/// Both wrappers leave these unset; unit tests inject fakes so the
 	/// post-auth branches are exercisable without a live Supabase or a key.
 	createClient?: SupabaseClientFactory;
-	createAnthropic?: (apiKey: string) => PlanRequestModelClient;
+	createAnthropic?: (access: ClaudeAccess) => PlanRequestModelClient;
 	now?: () => number;
 }
 
@@ -297,8 +298,9 @@ export async function handlePlanRequest(
 	}
 
 	// Before the counter, so an operator misconfiguration never spends a slot.
-	if (!config.anthropicApiKey) {
-		console.error('[plan-request] missing ANTHROPIC_API_KEY');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[plan-request] missing ${missingClaude}`);
 		return json(503, { error: 'plan assistant unavailable' });
 	}
 
@@ -318,8 +320,8 @@ export async function handlePlanRequest(
 
 	try {
 		const anthropic: PlanRequestModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 
 		const message = await anthropic.messages.create(
 			{

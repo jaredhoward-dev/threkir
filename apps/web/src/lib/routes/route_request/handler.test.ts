@@ -30,7 +30,7 @@ import { validateConstraints } from './constraints';
 
 function baseConfig(): RouteRequestConfig {
 	return {
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -339,7 +339,7 @@ test('a missing key spends no slot', async () => {
 	const r = await quietly(() =>
 		handleRouteRequest('Bearer x', VALID_REQUEST, {
 			...baseConfig(),
-			anthropicApiKey: undefined,
+			claude: { provider: 'anthropic', apiKey: undefined },
 			createClient: sb.factory,
 			createAnthropic: model.create,
 		}),

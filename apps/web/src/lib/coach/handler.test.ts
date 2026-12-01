@@ -56,7 +56,7 @@ async function captureConsoleError(fn: () => Promise<unknown>): Promise<string[]
 function baseConfig(): CoachConfig {
 	return {
 		provider: 'anthropic',
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -80,18 +80,53 @@ function parseJsonResult(result: Awaited<ReturnType<typeof handleCoach>>): {
 
 // ──────────────────────── 503 ────────────────────────
 
-test('returns 503 when provider=anthropic but anthropicApiKey is unset', async () => {
+test('returns 503 when provider=anthropic but the API key is unset', async () => {
 	// Reason: the handler refuses to construct an Anthropic client
 	// without an API key — without this gate the provider stream
 	// would throw mid-pipeline + leak the failure as a 500. The 503
 	// is the operator signal "the deployment is misconfigured".
 	const result = await handleCoach('Bearer fake-token', { messages: [] }, {
 		...baseConfig(),
-		anthropicApiKey: undefined,
+		claude: { provider: 'anthropic', apiKey: undefined },
 	});
 	const { status, body } = parseJsonResult(result);
 	assert.equal(status, 503);
 	assert.match(body.error as string, /not configured/i);
+});
+
+test('provider=anthropic-aws refuses before auth when the workspace or region is unset', async () => {
+	// The AWS transport needs no key, but without a workspace id (or the
+	// region Lambda sets) the SDK cannot build a request. The refusal sits
+	// ahead of auth, so no quota slot is spent on a turn that cannot be served.
+	for (const claude of [
+		{ provider: 'anthropic-aws' as const, region: 'us-east-1', workspaceId: undefined },
+		{ provider: 'anthropic-aws' as const, region: undefined, workspaceId: 'wrkspc_test' },
+	]) {
+		let supabaseBuilt = false;
+		const result = await handleCoach('Bearer fake-token', { messages: [] }, {
+			...baseConfig(),
+			provider: 'anthropic-aws',
+			claude,
+			createClient: (() => {
+				supabaseBuilt = true;
+				throw new Error('must not reach Supabase');
+			}) as unknown as CoachConfig['createClient'],
+		});
+		const { status, body } = parseJsonResult(result);
+		assert.equal(status, 503);
+		assert.match(body.error as string, /not configured/i);
+		assert.equal(supabaseBuilt, false);
+	}
+});
+
+test('provider=anthropic-aws with a workspace and region needs no API key', async () => {
+	const result = await handleCoach(null, { messages: [] }, {
+		...baseConfig(),
+		provider: 'anthropic-aws',
+		claude: { provider: 'anthropic-aws', region: 'us-east-1', workspaceId: 'wrkspc_test' },
+	});
+	const { status } = parseJsonResult(result);
+	assert.equal(status, 401, 'the missing-key 503 must not fire for the AWS transport');
 });
 
 test('503 message does NOT leak the COACH_PROVIDER value to the wire', async () => {
@@ -102,7 +137,7 @@ test('503 message does NOT leak the COACH_PROVIDER value to the wire', async () 
 	// the wire shape so a future copy-edit can't slip the leak back.
 	const result = await handleCoach('Bearer fake-token', { messages: [] }, {
 		...baseConfig(),
-		anthropicApiKey: undefined,
+		claude: { provider: 'anthropic', apiKey: undefined },
 	});
 	const { body } = parseJsonResult(result);
 	const errStr = String(body.error ?? '');
@@ -111,15 +146,15 @@ test('503 message does NOT leak the COACH_PROVIDER value to the wire', async () 
 	assert.doesNotMatch(errStr, /\bprovider\b/i);
 });
 
-test('does NOT 503 when provider=openai + no anthropicApiKey (separate gate)', async () => {
+test('does NOT 503 when provider=openai + no API key (separate gate)', async () => {
 	// Reason: the 503 gate is anthropic-specific. An openai-provider
-	// deployment without an anthropicApiKey is valid (local Ollama
+	// deployment without an Anthropic API key is valid (local Ollama
 	// setup, for instance). It MUST fall through to the next gate
 	// (401 for the missing auth header), not 503.
 	const result = await handleCoach(null, { messages: [] }, {
 		...baseConfig(),
 		provider: 'openai',
-		anthropicApiKey: undefined,
+		claude: { provider: 'anthropic', apiKey: undefined },
 		openaiBaseUrl: 'http://127.0.0.1:11434/v1',
 		openaiApiKey: 'ollama',
 		openaiModel: 'llama3',

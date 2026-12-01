@@ -7,6 +7,8 @@
 // See decisions.md § 53.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ClaudeAccess, CoachProvider } from '../core/claude_client';
+import type { CoachStreamClient } from './providers';
 
 export type CoachMode = 'send' | 'regenerate' | 'edit';
 
@@ -56,12 +58,13 @@ export interface CoachRequestBody {
 }
 
 export interface CoachConfig {
-	// 'anthropic' (default, prod) or 'openai' (Ollama/OpenAI-compatible
-	// for local dev). Read from COACH_PROVIDER env var.
-	provider: 'anthropic' | 'openai';
+	// Read from COACH_PROVIDER: 'anthropic' (default, prod today, an API
+	// key), 'anthropic-aws' (Claude Platform on AWS, SigV4 from the
+	// Lambda's role) or 'openai' (Ollama/OpenAI-compatible for local dev).
+	provider: CoachProvider;
 
-	// Anthropic-only.
-	anthropicApiKey?: string;
+	// How the two Claude providers reach the model. Ignored for 'openai'.
+	claude: ClaudeAccess;
 
 	// OpenAI-compatible-only. baseUrl points at e.g. http://localhost:11434/v1
 	// for Ollama. apiKey + model carry through to the request body.
@@ -118,6 +121,10 @@ export interface CoachConfig {
 	// closed path) can be unit-tested without a live Supabase. Prod callers
 	// leave this unset — the handler falls back to the real `createClient`.
 	createClient?: SupabaseClientFactory;
+
+	// Same hook for the model: unset in both wrappers, a fake in unit tests.
+	createAnthropic?: (access: ClaudeAccess) => CoachStreamClient;
+
 	// Test seam only: the server clock `today` is checked against.
 	now?: () => number;
 }

@@ -293,7 +293,8 @@ test('the Anthropic handlers on a route bucket give the slot back when the model
 			assert.ok(source.includes(`await refundSlot('${reason}')`), `${file} must refund on ${reason}.`);
 		}
 		assert.ok(
-			source.indexOf('ANTHROPIC_API_KEY') < source.indexOf('spendRouteRateLimitSlot('),
+			source.indexOf('claudeAccessMissing(') > 0 &&
+				source.indexOf('claudeAccessMissing(') < source.indexOf('spendRouteRateLimitSlot('),
 			`${file}: check the key before the throttle, so a misconfiguration never spends a slot.`,
 		);
 	}

@@ -20,7 +20,7 @@ import { SUPPORTED_LOCALES } from '../../i18n/locale';
 
 function baseConfig(): RouteDescribeConfig {
 	return {
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -349,7 +349,7 @@ test('a missing key serves the template without spending a slot', async () => {
 		await quietly(() =>
 			handleRouteDescribe('Bearer x', VALID_BODY, {
 				...baseConfig(),
-				anthropicApiKey: undefined,
+				claude: { provider: 'anthropic', apiKey: undefined },
 				createClient: sb.factory,
 			}),
 		),
@@ -527,7 +527,7 @@ test('a caller who never reaches the model costs no settings read', async () => 
 	await quietly(() =>
 		handleRouteDescribe('Bearer x', VALID_BODY, {
 			...baseConfig(),
-			anthropicApiKey: undefined,
+			claude: { provider: 'anthropic', apiKey: undefined },
 			createClient: sb.factory,
 		}),
 	);
@@ -635,7 +635,7 @@ test('a caller who never reaches the model costs no route read', async () => {
 	await quietly(() =>
 		handleRouteDescribe('Bearer x', { ...VALID_BODY, route_id: ROUTE_ID }, {
 			...baseConfig(),
-			anthropicApiKey: undefined,
+			claude: { provider: 'anthropic', apiKey: undefined },
 			createClient: sb.factory,
 		}),
 	);

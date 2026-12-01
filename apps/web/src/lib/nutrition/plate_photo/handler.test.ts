@@ -35,7 +35,7 @@ const VALID = { image: jpegBase64(), media_type: 'image/jpeg' };
 function baseConfig(): PlatePhotoConfig {
 	return {
 		enabled: true,
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -215,7 +215,7 @@ test('a missing key is a 503 without a model call or a spent slot', async () => 
 	const sb = stubSupabase();
 	const r = await handlePlatePhoto('Bearer x', VALID, {
 		...baseConfig(),
-		anthropicApiKey: undefined,
+		claude: { provider: 'anthropic', apiKey: undefined },
 		createClient: sb.factory,
 		createAnthropic: model.create,
 	});

@@ -27,7 +27,7 @@ const VALID = { plan_id: PLAN_ID, request: 'move my long run to Saturday', today
 function baseConfig(): PlanEditConfig {
 	return {
 		enabled: true,
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -241,7 +241,7 @@ test('a plan with nothing left to change is a 409 that spends nothing', async ()
 });
 
 test('a missing key is a 503 and spends no slot', async () => {
-	const r = await run({}, undefined, { anthropicApiKey: undefined });
+	const r = await run({}, undefined, { claude: { provider: 'anthropic', apiKey: undefined } });
 	assert.equal(r.status, 503);
 	assert.ok(!r.sb.calls.includes('spend_coach_usage_slot'));
 });

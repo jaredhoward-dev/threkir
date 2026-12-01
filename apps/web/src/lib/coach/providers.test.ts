@@ -7,6 +7,8 @@ import {
 	anthropicTextTokens,
 	COACH_ANTHROPIC_MODEL,
 	humaniseUpstreamError,
+	streamAnthropic,
+	type CoachStreamClient,
 } from './providers';
 import { TIER_LIMITS } from './types';
 
@@ -223,4 +225,46 @@ test('anthropicTextTokens — a refusal stop throws instead of ending as a norma
 	assert.deepEqual(out, []);
 	assert.ok(err, 'refusal must throw');
 	assert.match(err!.message, /refusal/);
+});
+
+// ─────────────── streamAnthropic over an injected client ───────────────
+
+test('streamAnthropic sends the request anthropicCoachRequest builds, whichever transport built the client', async () => {
+	// Both Claude providers hand `streamAnthropic` a client from
+	// `createClaudeClient`; the request it sends is the same either way, with
+	// the bare model id Claude Platform on AWS shares with the first-party API.
+	const sent: Anthropic.MessageStreamParams[] = [];
+	const fake: CoachStreamClient = {
+		messages: {
+			stream(body) {
+				sent.push(body);
+				return Object.assign(
+					events([{ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Go.' } }]),
+					{
+						finalMessage: async () =>
+							({
+								usage: {
+									input_tokens: 10,
+									output_tokens: 2,
+									cache_creation_input_tokens: null,
+									cache_read_input_tokens: 4,
+								},
+							}) as unknown as Anthropic.Message,
+					},
+				);
+			},
+		},
+	};
+	const stream = streamAnthropic(fake, 'SYSTEM', 'CONTEXT', CALLER, TIER_LIMITS.pro);
+	const { out, err } = await collect(stream.tokens);
+	assert.equal(err, null);
+	assert.deepEqual(out, ['Go.']);
+	assert.deepEqual(sent, [anthropicCoachRequest('SYSTEM', 'CONTEXT', CALLER, TIER_LIMITS.pro)]);
+	assert.equal(sent[0].model, 'claude-sonnet-5-5');
+	assert.deepEqual(await stream.finalUsage(), {
+		cache_creation_input_tokens: 0,
+		cache_read_input_tokens: 4,
+		input_tokens: 10,
+		output_tokens: 2,
+	});
 });

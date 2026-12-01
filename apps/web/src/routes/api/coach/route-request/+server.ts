@@ -8,7 +8,15 @@
 
 import type { RequestHandler } from './$types';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
-import { ANTHROPIC_API_KEY, BYPASS_PAYWALL, NODE_ENV } from '$app/env/private';
+import {
+	ANTHROPIC_API_KEY,
+	ANTHROPIC_AWS_WORKSPACE_ID,
+	AWS_REGION,
+	BYPASS_PAYWALL,
+	COACH_PROVIDER,
+	NODE_ENV,
+} from '$app/env/private';
+import { claudeAccessFromEnv } from '#lib/core/claude_client.ts';
 import { handleRouteRequest } from '#lib/routes/route_request/handler.ts';
 import { checkBodyByteLimit, ROUTE_REQUEST_BODY_LIMIT_BYTES } from '#lib/coach/body.ts';
 
@@ -51,7 +59,12 @@ export const POST: RequestHandler = async ({ request }) => {
 		request.headers.get('x-supabase-authorization'),
 		rawBody,
 		{
-			anthropicApiKey: ANTHROPIC_API_KEY,
+			claude: claudeAccessFromEnv({
+				COACH_PROVIDER,
+				ANTHROPIC_API_KEY,
+				ANTHROPIC_AWS_WORKSPACE_ID,
+				AWS_REGION,
+			}),
 			publicSupabaseUrl: PUBLIC_SUPABASE_URL,
 			publicSupabaseAnonKey: PUBLIC_SUPABASE_ANON_KEY,
 			bypassPaywallEnabled,

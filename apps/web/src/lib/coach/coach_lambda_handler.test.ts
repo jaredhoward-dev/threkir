@@ -66,6 +66,8 @@ process.env.PUBLIC_SUPABASE_ANON_KEY = 'anon';
 delete process.env.COACH_PROVIDER;
 delete process.env.OPENAI_BASE_URL;
 delete process.env.OPENAI_API_KEY;
+delete process.env.ANTHROPIC_AWS_WORKSPACE_ID;
+delete process.env.AWS_REGION;
 
 // The credentials no longer come from the environment at all — the wrapper
 // decrypts a KMS ciphertext bag once per container (decisions § 1671), so a
@@ -226,6 +228,34 @@ test('COACH_PROVIDER=openai with no base URL refuses before the quota is spent',
 	} finally {
 		delete process.env.COACH_PROVIDER;
 		delete process.env.OPENAI_BASE_URL;
+	}
+});
+
+test('COACH_PROVIDER=anthropic-aws with no workspace id refuses before the quota is spent', async () => {
+	// The AWS transport carries no key, so the KMS bag holding one says nothing
+	// about whether it can be served: the workspace id and the region the
+	// runtime sets are what it needs. Without them the turn must stop before
+	// auth, the paywall check and the daily-quota increment.
+	process.env.COACH_PROVIDER = 'anthropic-aws';
+	process.env.AWS_REGION = 'us-east-1';
+	try {
+		const out = await invoke({
+			rawPath: '/api/coach',
+			body: CHAT_BODY,
+			headers: { 'x-supabase-authorization': 'Bearer tok' },
+		});
+		assert.equal(out.status, 503);
+		assert.deepEqual(JSON.parse(out.body), { error: 'Coach is not configured.' });
+
+		// With the workspace set it hands over to the core's auth gate, which
+		// shows the refusal is about the workspace, not the provider.
+		process.env.ANTHROPIC_AWS_WORKSPACE_ID = 'wrkspc_test';
+		const configured = await invoke({ rawPath: '/api/coach', body: CHAT_BODY });
+		assert.equal(configured.status, 401);
+	} finally {
+		delete process.env.COACH_PROVIDER;
+		delete process.env.AWS_REGION;
+		delete process.env.ANTHROPIC_AWS_WORKSPACE_ID;
 	}
 });
 

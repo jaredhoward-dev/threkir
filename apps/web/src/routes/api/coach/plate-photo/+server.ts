@@ -9,7 +9,15 @@
 import type { RequestHandler } from './$types';
 import { PUBLIC_PLATE_PHOTO_ENABLED, PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import { isTruthyFlagValue } from '#lib/core/env_flag.ts';
-import { ANTHROPIC_API_KEY, BYPASS_PAYWALL, NODE_ENV } from '$app/env/private';
+import {
+	ANTHROPIC_API_KEY,
+	ANTHROPIC_AWS_WORKSPACE_ID,
+	AWS_REGION,
+	BYPASS_PAYWALL,
+	COACH_PROVIDER,
+	NODE_ENV,
+} from '$app/env/private';
+import { claudeAccessFromEnv } from '#lib/core/claude_client.ts';
 import { handlePlatePhoto } from '#lib/nutrition/plate_photo/handler.ts';
 import { checkBodyByteLimit, PLATE_PHOTO_BODY_LIMIT_BYTES } from '#lib/coach/body.ts';
 
@@ -52,7 +60,12 @@ export const POST: RequestHandler = async ({ request }) => {
 		rawBody,
 		{
 			enabled: isTruthyFlagValue(PUBLIC_PLATE_PHOTO_ENABLED),
-			anthropicApiKey: ANTHROPIC_API_KEY,
+			claude: claudeAccessFromEnv({
+				COACH_PROVIDER,
+				ANTHROPIC_API_KEY,
+				ANTHROPIC_AWS_WORKSPACE_ID,
+				AWS_REGION,
+			}),
 			publicSupabaseUrl: PUBLIC_SUPABASE_URL,
 			publicSupabaseAnonKey: PUBLIC_SUPABASE_ANON_KEY,
 			bypassPaywallEnabled,

@@ -38,6 +38,7 @@ import {
 	validateCoachMessages,
 	validateRunsLimit,
 } from './limits';
+import { claudeAccessMissing, createClaudeClient } from '../core/claude_client';
 import { streamAnthropic, streamOpenAI } from './providers';
 import { COACH_SYSTEM_PROMPT, fuelHandoffAddendum, planEditHandoffAddendum, planHandoffAddendum } from './system_prompt';
 import {
@@ -58,10 +59,11 @@ export async function handleCoach(
 	rawBody: unknown,
 	config: CoachConfig,
 ): Promise<CoachResult> {
-	if (config.provider === 'anthropic' && !config.anthropicApiKey) {
+	const missingClaude = config.provider === 'openai' ? null : claudeAccessMissing(config.claude);
+	if (missingClaude) {
 		console.error(
-			'[coach] missing ANTHROPIC_API_KEY — set it in the web app env, ' +
-				'or set COACH_PROVIDER=openai for a local Ollama-compatible backend.',
+			`[coach] COACH_PROVIDER=${config.provider} with no ${missingClaude} — set it in the ` +
+				'web app env, or set COACH_PROVIDER=openai for a local Ollama-compatible backend.',
 		);
 		return jsonError(503, 'Coach is not configured.');
 	}
@@ -386,7 +388,7 @@ export async function handleCoach(
 						limits,
 					)
 				: streamAnthropic(
-						config.anthropicApiKey!,
+						(config.createAnthropic ?? createClaudeClient)(config.claude),
 						systemText,
 						contextPayload,
 						body.messages,

@@ -29,7 +29,7 @@ const VALID = { request: 'a sub-2 half on 14 March, 4 days a week' };
 function baseConfig(): PlanRequestConfig {
 	return {
 		enabled: true,
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -235,7 +235,7 @@ test('a missing key is a 503 and spends no slot', async () => {
 	const r = parse(
 		await handlePlanRequest('Bearer x', VALID, {
 			...baseConfig(),
-			anthropicApiKey: undefined,
+			claude: { provider: 'anthropic', apiKey: undefined },
 			createClient: factory,
 		}),
 	);

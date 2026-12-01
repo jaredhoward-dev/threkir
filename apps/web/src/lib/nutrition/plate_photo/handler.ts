@@ -22,7 +22,8 @@
 //   - apps/web/src/routes/api/coach/plate-photo/+server.ts (dev)
 //   - apps/web/lambda/coach/src/index.ts routes /plate-photo (prod)
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../../coach/limits';
@@ -76,14 +77,14 @@ export interface PlatePhotoConfig {
 	/// control is not enough: without this a caller holding v5 consent and Pro
 	/// could spend the operator's key while the feature is meant to be off.
 	enabled: boolean;
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/// Dev-only escape hatch — see the +server.ts gate. Skips the Pro check and
 	/// the throttle, never the consent gate.
 	bypassPaywallEnabled: boolean;
 	createClient?: SupabaseClientFactory;
-	createAnthropic?: (apiKey: string) => PlatePhotoModelClient;
+	createAnthropic?: (access: ClaudeAccess) => PlatePhotoModelClient;
 }
 
 export interface PlatePhotoResult {
@@ -250,8 +251,9 @@ export async function handlePlatePhoto(
 	}
 
 	// Before the throttle, so an operator misconfiguration never spends a slot.
-	if (!config.anthropicApiKey) {
-		console.error('[plate-photo] missing ANTHROPIC_API_KEY');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[plate-photo] missing ${missingClaude}`);
 		return json(503, { error: 'plate photo unavailable' });
 	}
 
@@ -284,8 +286,8 @@ export async function handlePlatePhoto(
 
 	try {
 		const anthropic: PlatePhotoModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 
 		const message = await anthropic.messages.create(
 			{

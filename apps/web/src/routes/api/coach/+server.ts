@@ -16,7 +16,19 @@ import {
 	PUBLIC_SUPABASE_ANON_KEY,
 	PUBLIC_SUPABASE_URL,
 } from '$app/env/public';
-import { ANTHROPIC_API_KEY, BYPASS_PAYWALL, COACH_PROVIDER, NODE_ENV, OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL, SUPABASE_SECRET_KEY } from '$app/env/private';
+import {
+	ANTHROPIC_API_KEY,
+	ANTHROPIC_AWS_WORKSPACE_ID,
+	AWS_REGION,
+	BYPASS_PAYWALL,
+	COACH_PROVIDER,
+	NODE_ENV,
+	OPENAI_API_KEY,
+	OPENAI_BASE_URL,
+	OPENAI_MODEL,
+	SUPABASE_SECRET_KEY,
+} from '$app/env/private';
+import { claudeAccessFromEnv, parseCoachProvider } from '#lib/core/claude_client.ts';
 import { handleCoach } from '#lib/coach/handler.ts';
 import { isTruthyFlagValue } from '#lib/core/env_flag.ts';
 
@@ -35,9 +47,9 @@ export const prerender = false;
 import { COACH_BODY_LIMIT_BYTES, checkBodyByteLimit } from '#lib/coach/body.ts';
 
 export const POST: RequestHandler = async ({ request }) => {
-	const provider = (COACH_PROVIDER ?? 'anthropic').toLowerCase();
-	if (provider !== 'anthropic' && provider !== 'openai') {
-		console.error(`[coach] invalid COACH_PROVIDER value: '${provider}'`);
+	const provider = parseCoachProvider(COACH_PROVIDER);
+	if (!provider) {
+		console.error(`[coach] invalid COACH_PROVIDER value: '${COACH_PROVIDER}'`);
 		return new Response(
 			JSON.stringify({ error: 'Coach is not configured.' }),
 			{ status: 503, headers: { 'content-type': 'application/json' } },
@@ -98,7 +110,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	// signs sigv4 in that slot.)
 	const result = await handleCoach(request.headers.get('x-supabase-authorization'), rawBody, {
 		provider,
-		anthropicApiKey: ANTHROPIC_API_KEY,
+		claude: claudeAccessFromEnv({ COACH_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_AWS_WORKSPACE_ID, AWS_REGION }),
 		openaiBaseUrl: OPENAI_BASE_URL ?? 'http://localhost:11434/v1',
 		openaiApiKey: OPENAI_API_KEY ?? 'ollama',
 		openaiModel: OPENAI_MODEL ?? 'llama3.2',

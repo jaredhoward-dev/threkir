@@ -20,7 +20,8 @@
 // apps/web/src/routes/api/coach/assist/+server.ts (dev) and the coach Lambda's
 // /assist route (prod). Single non-streaming request; always JSON.
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../limits';
@@ -65,13 +66,13 @@ export interface CoachAssistModelClient {
 export interface CoachAssistConfig {
 	/// The server half of the PUBLIC_COACH_ASSIST_ENABLED deploy gate.
 	enabled: boolean;
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/// Dev-only: skips the Pro check and the rate limit, never a consent.
 	bypassPaywallEnabled: boolean;
 	createClient?: SupabaseClientFactory;
-	createAnthropic?: (apiKey: string) => CoachAssistModelClient;
+	createAnthropic?: (access: ClaudeAccess) => CoachAssistModelClient;
 	now?: () => number;
 }
 
@@ -236,8 +237,9 @@ export async function handleCoachAssist(
 		if (proRes.data !== true) return json(403, { error: 'pro required', upgrade: true });
 	}
 
-	if (!config.anthropicApiKey) {
-		console.error('[coach-assist] missing ANTHROPIC_API_KEY');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[coach-assist] missing ${missingClaude}`);
 		return json(503, { error: 'coach assistant unavailable' });
 	}
 
@@ -277,8 +279,8 @@ export async function handleCoachAssist(
 
 	try {
 		const anthropic: CoachAssistModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 		const message = await anthropic.messages.create(
 			{
 				model: COACH_ASSIST_MODEL,

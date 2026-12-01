@@ -25,7 +25,8 @@
 //   - apps/web/src/routes/api/coach/plan-edit/+server.ts (dev)
 //   - apps/web/lambda/coach/src/index.ts routes /plan-edit (prod)
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -82,13 +83,13 @@ export interface PlanEditConfig {
 	/// (decisions § 1979). Without it, any caller holding v4 consent could
 	/// spend the operator's key and the Coach counter while the feature is off.
 	enabled: boolean;
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/// Dev-only escape hatch — skips the daily counter only, never consent.
 	bypassPaywallEnabled: boolean;
 	createClient?: SupabaseClientFactory;
-	createAnthropic?: (apiKey: string) => PlanEditModelClient;
+	createAnthropic?: (access: ClaudeAccess) => PlanEditModelClient;
 	now?: () => number;
 }
 
@@ -337,8 +338,9 @@ export async function handlePlanEdit(
 			: json(500, { error: 'consent check failed' });
 	}
 
-	if (!config.anthropicApiKey) {
-		console.error('[plan-edit] missing ANTHROPIC_API_KEY');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[plan-edit] missing ${missingClaude}`);
 		return json(503, { error: 'plan edits unavailable' });
 	}
 
@@ -377,8 +379,8 @@ export async function handlePlanEdit(
 
 	try {
 		const anthropic: PlanEditModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 
 		const message = await anthropic.messages.create(
 			{

@@ -69,6 +69,11 @@ import {
 } from '../../../src/lib/coach/body';
 import { reportException } from '../../../src/lib/core/lambda_sentry';
 import { loadSecrets } from '../../../src/lib/core/lambda_secrets';
+import {
+	claudeAccessFromEnv,
+	parseCoachProvider,
+	type ClaudeAccess,
+} from '../../../src/lib/core/claude_client';
 
 // The production path table, anchored — `^…$`, never `rawPath.includes(…)`.
 // A substring test matches anywhere in the path, so `/api/coach/route-describe-v2`
@@ -145,9 +150,9 @@ export const handler = awslambda.streamifyResponse<LambdaFunctionURLEvent>(
 			return;
 		}
 
-		const provider = (process.env.COACH_PROVIDER ?? 'anthropic').toLowerCase();
-		if (provider !== 'anthropic' && provider !== 'openai') {
-			console.error(`[coach lambda] invalid COACH_PROVIDER value: '${provider}'`);
+		const provider = parseCoachProvider(process.env.COACH_PROVIDER);
+		if (!provider) {
+			console.error(`[coach lambda] invalid COACH_PROVIDER value: '${process.env.COACH_PROVIDER}'`);
 			writeJson(responseStream, 503, { error: 'Coach is not configured.' });
 			return;
 		}
@@ -216,7 +221,7 @@ export const handler = awslambda.streamifyResponse<LambdaFunctionURLEvent>(
 		// the Lambda env.
 		const config: CoachConfig = {
 			provider,
-			anthropicApiKey: secrets.ANTHROPIC_API_KEY,
+			claude: claudeAccessFrom(secrets.ANTHROPIC_API_KEY),
 			openaiBaseUrl: process.env.OPENAI_BASE_URL,
 			openaiApiKey: secrets.OPENAI_API_KEY,
 			openaiModel: process.env.OPENAI_MODEL,
@@ -324,7 +329,7 @@ async function dispatchRouteDescribe(
 		event.headers?.['X-Supabase-Authorization'] ??
 		null;
 	const result = await handleRouteDescribe(authHeader, rawBody, {
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -362,7 +367,7 @@ async function dispatchRouteRequest(
 		event.headers?.['X-Supabase-Authorization'] ??
 		null;
 	const result = await handleRouteRequest(authHeader, rawBody, {
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -399,7 +404,7 @@ async function dispatchPlanRequest(
 		null;
 	const result = await handlePlanRequest(authHeader, rawBody, {
 		enabled: isTruthyFlagValue(process.env.AI_PLAN_ENABLED),
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -437,7 +442,7 @@ async function dispatchSeasonRequest(
 		null;
 	const result = await handleSeasonRequest(authHeader, rawBody, {
 		enabled: isTruthyFlagValue(process.env.AI_PLAN_ENABLED),
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -474,7 +479,7 @@ async function dispatchPlatePhoto(
 		null;
 	const result = await handlePlatePhoto(authHeader, rawBody, {
 		enabled: isTruthyFlagValue(process.env.PLATE_PHOTO_ENABLED),
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -511,7 +516,7 @@ async function dispatchPlanEdit(
 		null;
 	const result = await handlePlanEdit(authHeader, rawBody, {
 		enabled: isTruthyFlagValue(process.env.AI_PLAN_EDIT_ENABLED),
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -549,7 +554,7 @@ async function dispatchCoachAssist(
 		null;
 	const result = await handleCoachAssist(authHeader, rawBody, {
 		enabled: isTruthyFlagValue(process.env.COACH_ASSIST_ENABLED),
-		anthropicApiKey: (await loadSecrets()).ANTHROPIC_API_KEY,
+		claude: claudeAccessFrom((await loadSecrets()).ANTHROPIC_API_KEY),
 		publicSupabaseUrl: requireEnv('PUBLIC_SUPABASE_URL'),
 		publicSupabaseAnonKey: requireEnv('PUBLIC_SUPABASE_ANON_KEY'),
 		bypassPaywallEnabled: false,
@@ -602,6 +607,20 @@ function writeResult(
 	});
 	stream.write(result.body);
 	stream.end();
+}
+
+// Every endpoint here follows COACH_PROVIDER to its Claude transport. Under
+// `anthropic-aws` the key goes unused: the workspace id is a plain env var
+// (it names the workspace, it does not authorise anything) and AWS_REGION is
+// the one the Lambda runtime sets, so the request is signed by this
+// function's own role (decisions § 2687).
+function claudeAccessFrom(anthropicApiKey: string | undefined): ClaudeAccess {
+	return claudeAccessFromEnv({
+		COACH_PROVIDER: process.env.COACH_PROVIDER,
+		ANTHROPIC_API_KEY: anthropicApiKey,
+		ANTHROPIC_AWS_WORKSPACE_ID: process.env.ANTHROPIC_AWS_WORKSPACE_ID,
+		AWS_REGION: process.env.AWS_REGION,
+	});
 }
 
 function requireEnv(name: string): string {

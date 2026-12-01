@@ -22,7 +22,8 @@
 //
 // Single non-streaming tool-use request. Always returns JSON.
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -60,13 +61,13 @@ export interface SeasonRequestConfig {
 	/// The server half of `PUBLIC_AI_PLAN_ENABLED`, shared with the plan
 	/// assistant: off means 503 before auth, consent or the counter.
 	enabled: boolean;
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/// Dev-only escape hatch — skips the daily counter only, never consent.
 	bypassPaywallEnabled: boolean;
 	createClient?: SupabaseClientFactory;
-	createAnthropic?: (apiKey: string) => SeasonRequestModelClient;
+	createAnthropic?: (access: ClaudeAccess) => SeasonRequestModelClient;
 	now?: () => number;
 }
 
@@ -232,8 +233,9 @@ export async function handleSeasonRequest(
 			: json(500, { error: 'consent check failed' });
 	}
 
-	if (!config.anthropicApiKey) {
-		console.error('[season-request] missing ANTHROPIC_API_KEY');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[season-request] missing ${missingClaude}`);
 		return json(503, { error: 'season assistant unavailable' });
 	}
 
@@ -253,8 +255,8 @@ export async function handleSeasonRequest(
 
 	try {
 		const anthropic: SeasonRequestModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 
 		const message = await anthropic.messages.create(
 			{

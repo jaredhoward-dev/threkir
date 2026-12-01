@@ -26,7 +26,8 @@
 // Single non-streaming tool-use request — one small constraint object,
 // well under the streaming-timeout threshold. Always returns JSON.
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../../coach/limits';
@@ -78,7 +79,7 @@ export interface RouteRequestModelClient {
 }
 
 export interface RouteRequestConfig {
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/// Dev-only escape hatch — see the +server.ts / Lambda gates.
@@ -89,7 +90,7 @@ export interface RouteRequestConfig {
 	/// `CoachConfig` carries.
 	createClient?: SupabaseClientFactory;
 	/// Same hook for the model: unset in both wrappers, a fake in unit tests.
-	createAnthropic?: (apiKey: string) => RouteRequestModelClient;
+	createAnthropic?: (access: ClaudeAccess) => RouteRequestModelClient;
 }
 
 export interface RouteRequestResult {
@@ -284,8 +285,9 @@ export async function handleRouteRequest(
 	// throttle so a misconfiguration never spends a slot. The client keeps the
 	// manual form; there is no deterministic constraint extraction to fall
 	// back to.
-	if (!config.anthropicApiKey) {
-		console.error('[route-request] missing ANTHROPIC_API_KEY');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[route-request] missing ${missingClaude}`);
 		return json(503, { error: 'route assistant unavailable' });
 	}
 
@@ -316,8 +318,8 @@ export async function handleRouteRequest(
 
 	try {
 		const anthropic: RouteRequestModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 		const message = await anthropic.messages.create(
 			{
 				model: ROUTE_REQUEST_MODEL,

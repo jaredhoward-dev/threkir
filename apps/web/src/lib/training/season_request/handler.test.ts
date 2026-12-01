@@ -31,7 +31,7 @@ const REFUND = { p_user_id: 'user-1', p_spend_id: TICKET };
 function baseConfig(): SeasonRequestConfig {
 	return {
 		enabled: true,
-		anthropicApiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE-KEY-NEVER-USED' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'sb_publishable_fake_local_anon_key',
 		bypassPaywallEnabled: false,
@@ -204,7 +204,7 @@ test('the dev paywall bypass does not bypass the consent gate', async () => {
 
 test('a missing key is a 503 and spends no slot', async () => {
 	const { factory, calls } = stubSupabase();
-	const r = await run(VALID, { anthropicApiKey: undefined, createClient: factory });
+	const r = await run(VALID, { claude: { provider: 'anthropic', apiKey: undefined }, createClient: factory });
 	assert.equal(r.status, 503);
 	assert.ok(!calls.includes('spend_coach_usage_slot'));
 });

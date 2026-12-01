@@ -1,7 +1,7 @@
 // Provider-specific streaming. Both providers conform to the
 // `ProviderStream` shape so handler.ts is provider-agnostic.
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { CoachMessageRole, ProviderStream, ProviderUsage, Tier } from './types';
 import { TIER_LIMITS, emptyUsage } from './types';
 
@@ -76,15 +76,24 @@ export async function* anthropicTextTokens(
 	}
 }
 
+// What the Coach turn needs of a Claude client. Both `createClaudeClient`
+// transports satisfy it; a test passes a fake that records the request.
+export interface CoachStreamClient {
+	messages: {
+		stream(body: Anthropic.MessageStreamParams): AsyncIterable<Anthropic.MessageStreamEvent> & {
+			finalMessage(): Promise<Anthropic.Message>;
+		};
+	};
+}
+
 export function streamAnthropic(
-	apiKey: string,
+	client: CoachStreamClient,
 	systemText: string,
 	contextPayload: string,
 	messages: { role: CoachMessageRole; content: string }[],
 	limits: typeof TIER_LIMITS[Tier],
 ): ProviderStream {
-	const anthropic = new Anthropic({ apiKey });
-	const stream = anthropic.messages.stream(
+	const stream = client.messages.stream(
 		anthropicCoachRequest(systemText, contextPayload, messages, limits),
 	);
 

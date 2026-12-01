@@ -183,7 +183,7 @@ function model(text: string, stop = 'end_turn') {
 function config(s: ReturnType<typeof stub>, m = model('Easy week, rest the calf.')): CoachAssistConfig {
 	return {
 		enabled: true,
-		anthropicApiKey: 'sk-ant-test-FAKE',
+		claude: { provider: 'anthropic', apiKey: 'sk-ant-test-FAKE' },
 		publicSupabaseUrl: 'http://127.0.0.1:24321',
 		publicSupabaseAnonKey: 'anon',
 		bypassPaywallEnabled: false,
@@ -270,6 +270,36 @@ test('a free coach is offered the upgrade and nothing is sent', async () => {
 test('a spent rate limit answers 429', async () => {
 	const s = stub({ limited: true });
 	assert.equal((await handleCoachAssist(AUTH, VALID, config(s))).status, 429);
+});
+
+test('the model client is built from the access COACH_PROVIDER chose', async () => {
+	const s = stub();
+	const m = model('Easy week.');
+	const built: unknown[] = [];
+	const aws = { provider: 'anthropic-aws', region: 'us-east-1', workspaceId: 'wrkspc_test' } as const;
+	const res = await handleCoachAssist(AUTH, VALID, {
+		...config(s, m),
+		claude: aws,
+		createAnthropic: (access) => {
+			built.push(access);
+			return m.client;
+		},
+	});
+	assert.equal(res.status, 200);
+	assert.deepEqual(built, [aws]);
+	assert.match((m.sent[0] as { model: string }).model, /^claude-/, 'the bare model id, never a Bedrock-style prefix');
+});
+
+test('the AWS transport with no workspace id refuses before the rate-limit slot', async () => {
+	const s = stub();
+	const m = model('x');
+	const res = await handleCoachAssist(AUTH, VALID, {
+		...config(s, m),
+		claude: { provider: 'anthropic-aws', region: 'us-east-1', workspaceId: undefined },
+	});
+	assert.equal(res.status, 503);
+	assert.ok(!s.rpcs.includes('spend_rate_limit_slot'));
+	assert.equal(m.sent.length, 0);
 });
 
 test('a failed read refunds the slot and sends nothing', async () => {

@@ -509,7 +509,7 @@ test('the AI route endpoints gate on the widened disclosure, above the Coach ver
 		);
 		// Ordering: the gate must precede the Anthropic client construction.
 		const gateIdx = source.indexOf('gateAiDisclosure(');
-		const anthropicIdx = source.indexOf('new Anthropic(');
+		const anthropicIdx = source.indexOf('createClaudeClient(');
 		assert.ok(
 			gateIdx > 0 && gateIdx < anthropicIdx,
 			`${file} must run the consent gate before constructing the Anthropic client.`,
@@ -599,7 +599,7 @@ test('the AI plan assistant and the season request gate on the plan disclosure, 
 			`${file} must gate on the plan AI disclosure before calling Anthropic.`,
 		);
 		const gateIdx = source.indexOf('gateAiDisclosure(');
-		const anthropicIdx = source.indexOf('new Anthropic(');
+		const anthropicIdx = source.indexOf('createClaudeClient(');
 		const counterIdx = source.indexOf('spendCoachMessage(');
 		assert.ok(
 			gateIdx > 0 && gateIdx < anthropicIdx && gateIdx < counterIdx,
@@ -626,13 +626,13 @@ test('AI plan edits gate on the v4 plan-edit disclosure, before the plan read, t
 	const gateIdx = source.indexOf('gateAiDisclosure(');
 	const loadIdx = source.indexOf('await loadPlan(');
 	const counterIdx = source.indexOf('spendCoachMessage(');
-	const anthropicIdx = source.indexOf('new Anthropic(');
+	const anthropicIdx = source.indexOf('createClaudeClient(');
 	assert.ok(
 		gateIdx > 0 && gateIdx < loadIdx && gateIdx < counterIdx && gateIdx < anthropicIdx,
 		`${file} must run the consent gate before it reads the plan, spends a slot or builds a client.`,
 	);
 	const bypassInGate = source
-		.slice(gateIdx, source.indexOf('ANTHROPIC_API_KEY', gateIdx))
+		.slice(gateIdx, source.indexOf('claudeAccessMissing(', gateIdx))
 		.includes('bypassPaywallEnabled');
 	assert.ok(!bypassInGate, `${file} must not let bypassPaywallEnabled skip the consent gate.`);
 });
@@ -652,7 +652,7 @@ test('the plate-photo logger gates on the v5 disclosure before Pro, the throttle
 		`${file} must gate on the plate-photo disclosure before calling Anthropic.`,
 	);
 	const gateIdx = source.indexOf('gateAiDisclosure(');
-	for (const later of ["rpc('is_pro'", 'spendRouteRateLimitSlot(', 'new Anthropic(']) {
+	for (const later of ["rpc('is_pro'", 'spendRouteRateLimitSlot(', 'createClaudeClient(']) {
 		const idx = source.indexOf(later);
 		assert.ok(gateIdx > 0 && idx > gateIdx, `${file}: the consent gate must precede ${later}.`);
 	}

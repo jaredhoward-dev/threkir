@@ -45,7 +45,9 @@ export const variables = defineEnvVars({
 	PUBLIC_WEIGHT_FLUID_ENABLED: { public: true, schema: optional },
 
 	ANTHROPIC_API_KEY: { schema: optional },
+	ANTHROPIC_AWS_WORKSPACE_ID: { schema: optional },
 	APP_RELEASE: { schema: optional },
+	AWS_REGION: { schema: optional },
 	BYPASS_PAYWALL: { schema: optional },
 	COACH_PROVIDER: { schema: optional },
 	GRAPHHOPPER_API_KEY: { schema: optional },

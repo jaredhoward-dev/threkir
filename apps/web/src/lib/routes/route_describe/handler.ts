@@ -17,7 +17,8 @@
 // paragraph, well under the streaming-timeout threshold, so there's no
 // SSE protocol here. Always returns JSON.
 
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claudeAccessMissing, createClaudeClient, type ClaudeAccess } from '../../core/claude_client';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -90,7 +91,7 @@ export interface RouteDescribeModelClient {
 }
 
 export interface RouteDescribeConfig {
-	anthropicApiKey: string | undefined;
+	claude: ClaudeAccess;
 	publicSupabaseUrl: string;
 	publicSupabaseAnonKey: string;
 	/** Dev-only escape hatch — see the +server.ts / Lambda gates. */
@@ -103,7 +104,7 @@ export interface RouteDescribeConfig {
 	 */
 	createClient?: SupabaseClientFactory;
 	/// Same hook for the model: unset in both wrappers, a fake in unit tests.
-	createAnthropic?: (apiKey: string) => RouteDescribeModelClient;
+	createAnthropic?: (access: ClaudeAccess) => RouteDescribeModelClient;
 }
 
 export interface RouteDescribeResult {
@@ -443,8 +444,9 @@ export async function handleRouteDescribe(
 	// Pro path. Missing key → degrade to templated rather than 503 — the
 	// runner still gets a description. Checked before the throttle so a
 	// misconfiguration never spends a slot.
-	if (!config.anthropicApiKey) {
-		console.error('[route-describe] missing ANTHROPIC_API_KEY — serving templated description');
+	const missingClaude = claudeAccessMissing(config.claude);
+	if (missingClaude) {
+		console.error(`[route-describe] missing ${missingClaude} — serving templated description`);
 		return json(200, { description: templated, source: 'template' });
 	}
 
@@ -483,8 +485,8 @@ export async function handleRouteDescribe(
 
 	try {
 		const anthropic: RouteDescribeModelClient = config.createAnthropic
-			? config.createAnthropic(config.anthropicApiKey)
-			: new Anthropic({ apiKey: config.anthropicApiKey });
+			? config.createAnthropic(config.claude)
+			: createClaudeClient(config.claude);
 		const message = await anthropic.messages.create(
 			{
 				model: ROUTE_DESCRIBE_MODEL,
