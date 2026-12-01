@@ -893,24 +893,12 @@ class RoutesScreenState extends State<RoutesScreen> {
                   );
                 }
                 if (emptyAfterFilter && index == 1) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Column(
-                      children: [
-                        Icon(Icons.filter_alt_off,
-                            size: 48, color: theme.colorScheme.outline),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.routesNoMatch,
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _clearFilters,
-                          child: Text(l10n.routesClearFilters),
-                        ),
-                      ],
-                    ),
+                  return EmptyState(
+                    icon: Icons.filter_alt_off,
+                    title: l10n.routesNoMatch,
+                    ctaLabel: l10n.routesClearFilters,
+                    ctaIcon: Icons.filter_alt_off,
+                    onCta: _clearFilters,
                   );
                 }
                 final routeIndex = index - 1;

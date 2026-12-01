@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -1279,27 +1280,38 @@ class _TodayScreenState extends State<TodayScreen>
           ),
           // Fills the rest of the viewport so the welcome block stays
           // centred when nothing sits above it, and scrolls once a plan or
-          // a goal does.
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: _WelcomeEmpty(
-              theme: theme,
-              planAbove: heroWorkoutCard != null || raceCard != null,
-              onStartRun: widget.onStartRun,
-              startActivity:
-                  ActivityType.fromName(widget.preferences.defaultActivityType),
-              // Hidden only from the account that said it does not lift (the
-              // setup wizard's track step, or Settings); that is the one answer
-              // the link would contradict. An account that said it lifts and
-              // has logged nothing is who the hint is for, and an unanswered
-              // one may lift too. Same rule as web's DashboardFirstRun
-              // (decisions § 2041).
-              onLogLift: widget.preferences.showGym == false
-                  ? null
-                  : widget.onLogLift,
-              onAddGoal: _newGoal,
-              onImport: _openImport,
-              onTrainForSomething: _offersPlanEntry ? _openPlanNew : null,
+          // a goal does. Measured from the sliver constraints rather than
+          // with SliverFillRemaining, whose intrinsic-height pass the shared
+          // EmptyState's LayoutBuilder cannot answer (decisions § 2686).
+          SliverLayoutBuilder(
+            builder: (context, constraints) => SliverToBoxAdapter(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(
+                      0,
+                      constraints.viewportMainAxisExtent -
+                          constraints.precedingScrollExtent),
+                ),
+                child: _WelcomeEmpty(
+                  theme: theme,
+                  planAbove: heroWorkoutCard != null || raceCard != null,
+                  onStartRun: widget.onStartRun,
+                  startActivity:
+                      ActivityType.fromName(widget.preferences.defaultActivityType),
+                  // Hidden only from the account that said it does not lift (the
+                  // setup wizard's track step, or Settings); that is the one answer
+                  // the link would contradict. An account that said it lifts and
+                  // has logged nothing is who the hint is for, and an unanswered
+                  // one may lift too. Same rule as web's DashboardFirstRun
+                  // (decisions § 2041).
+                  onLogLift: widget.preferences.showGym == false
+                      ? null
+                      : widget.onLogLift,
+                  onAddGoal: _newGoal,
+                  onImport: _openImport,
+                  onTrainForSomething: _offersPlanEntry ? _openPlanNew : null,
+                ),
+              ),
             ),
           ),
         ],

@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart' show ActivityRow;
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show ListCard, SectionAccents;
+    show EmptyState, ListCard, SectionAccents;
 
 import '../activity_timeline.dart';
 import '../l10n/date_format.dart';
@@ -50,17 +50,9 @@ class ActivityTimelineList extends StatelessWidget {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 24),
-              child: Column(
-                children: [
-                  Icon(Icons.inbox_outlined,
-                      size: 48, color: theme.colorScheme.outline),
-                  const SizedBox(height: 12),
-                  Text(l10n.historyTimelineEmpty,
-                      style: theme.textTheme.bodyLarge, textAlign: TextAlign.center),
-                ],
-              ),
+            EmptyState(
+              icon: Icons.inbox_outlined,
+              title: l10n.historyTimelineEmpty,
             ),
           ],
         ),
