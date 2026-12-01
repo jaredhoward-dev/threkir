@@ -94,6 +94,8 @@ module "web" {
   secrets_file     = fileexists(local.secrets_path) ? local.secrets_path : null
   extra_lambda_env = var.extra_lambda_env
 
+  claude_platform_workspace_arn = var.claude_platform_workspace_arn
+
   # Left at the module's "" default — see envs/prod/main.tf for why the GitHub
   # deploy role is not a decrypt principal on the secrets CMK. decisions § 1021.
 

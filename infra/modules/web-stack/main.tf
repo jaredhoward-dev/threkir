@@ -102,6 +102,12 @@ locals {
     # unless this is truthy (issue #1215 Phase 4). Unset means off; set it only
     # after the CISO + counsel sign-off and the DPIA update.
     "COACH_ASSIST_ENABLED",
+    # The Claude Platform on AWS workspace COACH_PROVIDER=anthropic-aws sends
+    # every request to (the `anthropic-workspace-id` header). It names the
+    # workspace and authorises nothing: the request is SigV4-signed by the
+    # execution role, and var.claude_platform_workspace_arn is what lets that
+    # role invoke it (decisions § 2687). Unset with that provider means 503.
+    "ANTHROPIC_AWS_WORKSPACE_ID",
   ]
 
   # The two X-Engine-Key credentials the generate-route handler sends. Same
@@ -622,6 +628,55 @@ resource "aws_iam_role_policy_attachment" "lambda_basic" {
 resource "aws_iam_role_policy_attachment" "lambda_xray" {
   role       = aws_iam_role.lambda.name
   policy_arn = "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess"
+}
+
+# Claude Platform on AWS (COACH_PROVIDER=anthropic-aws). Absent until the
+# owner has subscribed and created the workspace: with the variable null there
+# is no statement, and the provider refuses before any call. CreateInference is
+# scoped to the one workspace. The gateway mints a web-identity token AS this
+# role to forward to Anthropic, so the role also needs the two STS actions;
+# GetWebIdentityToken is held to that gateway and Anthropic's two audiences,
+# the condition AWS's own Anthropic managed policies use. AWS models no
+# resource for either STS action. The role is shared by the eight functions;
+# only the coach bundle builds a Claude client (decisions § 2687).
+resource "aws_iam_role_policy" "claude_platform" {
+  count = var.claude_platform_workspace_arn == null ? 0 : 1
+  name  = "${local.resource_prefix}-claude-platform"
+  role  = aws_iam_role.lambda.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "InvokeWorkspace"
+        Effect   = "Allow"
+        Action   = ["aws-external-anthropic:CreateInference"]
+        Resource = var.claude_platform_workspace_arn
+      },
+      {
+        Sid      = "TagWebIdentityToken"
+        Effect   = "Allow"
+        Action   = ["sts:TagGetWebIdentityToken"]
+        Resource = "*"
+      },
+      {
+        Sid      = "GetWebIdentityToken"
+        Effect   = "Allow"
+        Action   = ["sts:GetWebIdentityToken"]
+        Resource = "*"
+        Condition = {
+          "ForAnyValue:StringEquals" = {
+            "sts:IdentityTokenAudience" = [
+              "https://api.anthropic.com",
+              "https://platform.claude.com",
+            ]
+          }
+          StringEquals = {
+            "aws:CalledViaLast" = "aws-external-anthropic.amazonaws.com"
+          }
+        }
+      },
+    ]
+  })
 }
 
 resource "aws_cloudwatch_log_group" "lambda" {

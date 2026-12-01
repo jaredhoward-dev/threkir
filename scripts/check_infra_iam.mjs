@@ -997,8 +997,12 @@ export const NON_CREDENTIAL_SOPS_KEYS = {
     'reads nothing back; every Sentry SDK that runs in a browser ships it in ' +
     'the client bundle by design',
   COACH_PROVIDER:
-    "selects between 'anthropic' and 'openai'. The coach handler reads it " +
-    'before it has a bag to read, and it authorises nothing',
+    "selects between 'anthropic', 'anthropic-aws' and 'openai'. The coach " +
+    'handler reads it before it has a bag to read, and it authorises nothing',
+  ANTHROPIC_AWS_WORKSPACE_ID:
+    'names the Claude Platform on AWS workspace a request is sent to. The ' +
+    'request is SigV4-signed by the execution role, whose IAM grant on the ' +
+    'workspace ARN is what authorises it; the id alone authorises nothing',
   OPENAI_BASE_URL: 'an endpoint, not a credential — the OpenAI-compatible base URL',
   OPENAI_MODEL: 'a model name, not a credential',
   AI_PLAN_ENABLED:

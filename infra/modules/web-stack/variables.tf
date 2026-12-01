@@ -59,6 +59,16 @@ variable "extra_lambda_env" {
   default     = {}
 }
 
+variable "claude_platform_workspace_arn" {
+  description = "ARN of the Claude Platform on AWS workspace the coach Lambda calls when COACH_PROVIDER=anthropic-aws (arn:aws:aws-external-anthropic:<region>:<account>:workspace/<id>). Non-secret. Null (the default) grants nothing, and the provider refuses before any call. Set it with ANTHROPIC_AWS_WORKSPACE_ID in the sops file; the workspace must be in the Lambda's region. decisions § 2687."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.claude_platform_workspace_arn == null || can(regex("^arn:aws:aws-external-anthropic:[a-z0-9-]+:[0-9]{12}:workspace/[A-Za-z0-9_]+$", var.claude_platform_workspace_arn))
+    error_message = "claude_platform_workspace_arn must be one workspace ARN (arn:aws:aws-external-anthropic:<region>:<account>:workspace/<id>), never a wildcard."
+  }
+}
+
 # ─────────────────── Lambda code ───────────────────
 
 variable "lambda_zip_path" {

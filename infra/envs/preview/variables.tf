@@ -80,3 +80,9 @@ variable "alert_emails" {
     error_message = "alert_emails contains an @example.com / you@ placeholder — replace with a real address."
   }
 }
+
+variable "claude_platform_workspace_arn" {
+  description = "Claude Platform on AWS workspace ARN the coach Lambda's role may invoke (COACH_PROVIDER=anthropic-aws). Non-secret. Null grants nothing. See infra/modules/web-stack/variables.tf and decisions § 2687."
+  type        = string
+  default     = null
+}
