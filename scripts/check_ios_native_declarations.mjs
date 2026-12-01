@@ -219,6 +219,13 @@ export const FIREBASE_VALIDATION_DIAGNOSTIC = /error: GoogleService-Info\.plist:
 /** @type {string[]} */
 export const UNCLAIMED_BACKGROUND_MODES = [];
 
+/// Not yet here: `com.apple.developer.devicecheck.appattest-environment`.
+/// `AppAttestBridge` uses App Attest, but the App Store profiles do not carry
+/// the capability until the owner enables it on the App ID, and an entitlement
+/// the profile lacks fails release signing. Without it App Attest reports
+/// unsupported and runs stay unattested. Add the entitlement and its rule
+/// (source swift, pattern `DCAppAttestService`, value `production`) together,
+/// after the profiles are regenerated (decisions § 2671, followups).
 /**
  * `Runner.entitlements` keys, each derived from the code that needs it.
  * @type {{ key: string, source: SourceKind, pattern: RegExp, needed_by: string, accepts: (value: PlistValue) => boolean, shape: string, why: string }[]}
@@ -295,19 +302,6 @@ export const ENTITLEMENTS = [
 			'Safari and the parser never sees it. The file is ' +
 			'`apps/web/static/.well-known/apple-app-site-association` ' +
 			'(decisions § 1924).',
-	},
-	{
-		key: 'com.apple.developer.devicecheck.appattest-environment',
-		source: 'swift',
-		pattern: /DCAppAttestService/,
-		needed_by: 'the App Attest bridge attests and asserts runs for the verified tier',
-		accepts: (v) => v === 'production' || v === 'development',
-		shape: '<string>production</string>',
-		why:
-			'Without it an Xcode-signed build attests in the development ' +
-			'environment, whose keys `run-attest` refuses unless ' +
-			'APP_ATTEST_ALLOW_DEVELOPMENT is set, so every debug run would record a ' +
-			'failed verdict. Pinned to production (decisions § 2671).',
 	},
 ];
 
