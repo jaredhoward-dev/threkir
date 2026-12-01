@@ -27,6 +27,13 @@
       "Nada bloqueado."
     ]
   },
+  "watch": {
+    "headline": [
+      "Grave no pulso,",
+      "reveja",
+      "no telemóvel."
+    ]
+  },
   "plan": {
     "headline": [
       "{plan.weeks} semanas",

@@ -27,6 +27,13 @@
       "Nada bloqueado."
     ]
   },
+  "watch": {
+    "headline": [
+      "Corre con el reloj.",
+      "Repásalo",
+      "en el móvil."
+    ]
+  },
   "plan": {
     "headline": [
       "{plan.weeks} semanas",

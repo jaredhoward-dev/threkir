@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -46,13 +47,19 @@ def numbers_raw() -> dict:
 class CaptureDir:
     """A temporary capture directory: fixture bounds + numbers + PNGs."""
 
-    def __init__(self, numbers=None, bounds=None):
+    def __init__(self, numbers=None, bounds=None, watch=None):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name)
         bounds = bounds or json.loads((FIXTURES / "bounds.json").read_text())
         for entry in bounds["captures"].values():
             write_png(self.path / entry["file"], *entry["size"])
         (self.path / "bounds.json").write_text(json.dumps(bounds))
+        if watch is not False:
+            # The watchOS job's own index, as the compose job merges it in.
+            watch = watch or json.loads((FIXTURES / "watch.json").read_text())
+            for entry in watch["captures"].values():
+                write_png(self.path / entry["file"], *entry["size"], rgb=(0, 0, 0))
+            (self.path / "watch.json").write_text(json.dumps(watch))
         (self.path / "numbers.json").write_text(json.dumps(numbers or numbers_raw()))
 
     def __enter__(self):
@@ -302,6 +309,8 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual(len([k for k in out if k[0] == target]), count)
         play = self.compose_all()
         self.assertIn(("play-phone-variant-b", "slowest-km-alt"), play)
+        self.assertIn(("play-phone-watch", "watch"), play)
+        self.assertNotIn(("play-phone", "watch"), play)
         self.assertNotIn(("play-phone", "pacing"), play)
         self.assertIn(("play-phone", "gym-routine"), play)
 
@@ -494,6 +503,123 @@ class DeviceTest(unittest.TestCase):
             self.assertEqual(diff.stderr.split()[0], "0", "device-frame.png is stale: run gen-device-frame.sh")
 
 
+def watch_panel() -> dict:
+    return copy.deepcopy(next(p for p in rp.load_config()["alternates"] if p["id"] == "watch"))
+
+
+class WatchTest(unittest.TestCase):
+    caption = {"headline": ["Record on", "your wrist, read it", "on your phone."], "accent": []}
+
+    def compose(self, panel=None, target="play-phone", watch=None):
+        config = rp.load_config()
+        with CaptureDir(watch=watch) as d:
+            captures, n = rp.load_capture_dir(d)
+            return rp.compose(panel or watch_panel(), target, config["targets"][target], self.caption,
+                              captures, n, {})
+
+    def test_frames_source_and_export_agree(self):
+        round_, rect_ = rp.load_watch_frame("round"), rp.load_watch_frame("rect")
+        # The round screen is the Wear renders' 454 px; the rect one the
+        # 46 mm simulator's 416:496. Both screens are centred in the frame,
+        # which gen-watch-frames.sh checks by the export's alpha.
+        self.assertEqual(round_["screen"][2:], (454.0, 454.0))
+        self.assertAlmostEqual(rect_["screen"][2] / rect_["screen"][3], 416 / 496, places=3)
+        for frame in (round_, rect_):
+            x, y, w, h = frame["screen"]
+            self.assertAlmostEqual(x + w / 2, frame["width"] / 2)
+            self.assertAlmostEqual(y + h / 2, frame["height"] / 2)
+            cx, cy, cw, ch = frame["case"]
+            self.assertTrue(cx < x and cy < y and cx + cw > x + w and cy + ch > y + h, "the case holds the screen")
+            pw, ph, depth, colour = rp.png_header(frame["png"])
+            self.assertEqual((pw, ph, depth, colour), (2 * frame["width"], 2 * frame["height"], 8, 6))
+
+    def test_play_composes_the_wear_render_in_the_round_frame(self):
+        svg, report = self.compose()
+        self.assertEqual(report["watch_frame"], "round")
+        px, py, pw, ph = report["device"]
+        wx, wy, ww, wh = report["watch"]
+        self.assertEqual(px, rp.MARGIN)                         # phone on the headline margin
+        # Where a card would start under a three-line headline.
+        self.assertAlmostEqual(py, rp.CARD_Y + round(1080 * rp.HEAD_W) * rp.LEAD, delta=1)
+        self.assertAlmostEqual(py + ph, 1920 - 80, delta=1)     # as tall as the room allows
+        self.assertEqual(ww, round(rp.WATCH_W * 1080))
+        self.assertEqual(wx + ww, 1080 - rp.MARGIN)             # watch on the right margin
+        self.assertEqual(wy + wh, round(py + ph - rp.WATCH_DROP * ph))
+        self.assertLess(wx, px + pw)                            # overlapping the phone
+        self.assertIn("wear/en-US/02-running.png", svg)
+        self.assertIn("watch-frame-round.png", svg)
+        self.assertIn("<circle", svg)
+        # Drawn phone, then watch over it, then the frame over its screen.
+        self.assertLess(svg.index("device-frame.png"), svg.index("02-running.png"))
+        self.assertLess(svg.index("02-running.png"), svg.index("watch-frame-round.png"))
+        self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_app_store_composes_the_watchos_capture_in_the_rect_frame(self):
+        svg, report = self.compose(target="appstore-6.9")
+        self.assertEqual(report["watch_frame"], "rect")
+        self.assertIn("watch-running.png", svg)
+        self.assertIn("watch-frame-rect.png", svg)
+        self.assertNotIn("02-running.png", svg)
+        self.assertLessEqual(report["device"][2], rp.WATCH_PHONE_MAX_W * 1320 + 1)
+
+    def test_is_deterministic(self):
+        (a, ra), (b, rb) = self.compose(), self.compose()
+        self.assertEqual(ra, rb)
+        # Only the temporary capture directory's name differs between runs.
+        strip = lambda svg: re.sub(r"file://[^\"]*/(tmp[^/\"]+)/", "file://CAPTURES/", svg)
+        self.assertEqual(strip(a), strip(b))
+
+    def test_fails_on_a_missing_input(self):
+        with self.assertRaisesRegex(rp.RenderError, "no capture 'watch-running'.*capture-watchos.sh"):
+            self.compose(target="appstore-6.9", watch=False)
+        panel = watch_panel()
+        panel["watch"]["play-phone"]["file"] = "wear/en-US/99-missing.png"
+        with self.assertRaisesRegex(rp.RenderError, "99-missing.png is missing"):
+            self.compose(panel)
+        panel = watch_panel()
+        del panel["watch"]["play-phone"]
+        with self.assertRaisesRegex(rp.RenderError, "no watch screen for play-phone"):
+            self.compose(panel)
+        panel = watch_panel()
+        panel["watch"]["play-phone"]["frame"] = "oval"
+        with self.assertRaisesRegex(rp.RenderError, "unknown watch frame 'oval'"):
+            self.compose(panel)
+        panel = watch_panel()
+        panel["screen"] = {"capture": "nope"}
+        with self.assertRaisesRegex(rp.RenderError, "no capture 'nope'"):
+            self.compose(panel)
+
+    def test_round_frame_refuses_a_non_square_screen(self):
+        panel = watch_panel()
+        panel["watch"]["appstore-6.9"]["frame"] = "round"
+        with self.assertRaisesRegex(rp.RenderError, "416x496; a round watch screen needs a square"):
+            self.compose(panel, target="appstore-6.9")
+
+    def test_watch_index_may_not_shadow_a_phone_capture(self):
+        watch = json.loads((FIXTURES / "watch.json").read_text())
+        watch["captures"]["plan"] = {**watch["captures"].pop("watch-running"), "file": "plan-watch.png"}
+        with self.assertRaisesRegex(rp.RenderError, r"both name \['plan'\]"):
+            self.compose(target="appstore-6.9", watch=watch)
+
+    def test_wear_renders_are_play_sized_squares(self):
+        for png in sorted((HERE / "wear" / "en-US").glob("*.png")):
+            w, h, _, _ = rp.png_header(png)
+            self.assertEqual((w, h), (454, 454), png.name)
+
+    @unittest.skipUnless(shutil.which("magick"), "needs ImageMagick 7")
+    def test_exports_are_current_with_their_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["bash", str(HERE / "watch" / "gen-watch-frames.sh"), tmp], check=True,
+                           capture_output=True)
+            for shape in rp.WATCH_SHAPES:
+                diff = subprocess.run(["magick", "compare", "-metric", "AE", "-fuzz", "2%",
+                                       str(Path(tmp) / f"watch-frame-{shape}.png"),
+                                       str(rp.WATCH_DIR / f"watch-frame-{shape}.png"), "null:"],
+                                      capture_output=True, text=True)
+                self.assertEqual(diff.stderr.split()[0], "0",
+                                 f"watch-frame-{shape}.png is stale: run watch/gen-watch-frames.sh")
+
+
 class OpenerTest(unittest.TestCase):
     def compose(self, target="play-phone"):
         config = rp.load_config()
@@ -551,7 +677,11 @@ class RenderTest(unittest.TestCase):
                  "--appstore-from-android", "--out", out], capture_output=True, text=True, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             files = sorted(p.relative_to(out).as_posix() for p in Path(out).rglob("*.png"))
-            self.assertEqual(len(files), 28)
+            # 8 + 9 + 9 listing panels, Play's variant B, and the watch
+            # variant of all three.
+            self.assertEqual(len(files), 54)
+            self.assertIn("en/play-phone-watch/03-watch.png", files)
+            self.assertIn("en/appstore-6.9-watch/03-watch.png", files)
             self.assertIn("en/appstore-6.3/01-opener.png", files)
             self.assertIn("en/appstore-6.3/02-slowest-km.png", files)
             self.assertIn("en/play-phone-variant-b/02-slowest-km-alt.png", files)

@@ -1,0 +1,12 @@
+{
+ "schema": 1,
+ "captures": {
+  "watch-running": {
+   "file": "watch-running.png",
+   "theme": "dark",
+   "dpr": 2.0,
+   "size": [416, 496],
+   "sections": {}
+  }
+ }
+}
