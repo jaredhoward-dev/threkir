@@ -169,7 +169,7 @@ Future<({
   BleTreadmill treadmill,
   AudioCues audioCues,
   RaceController raceController,
-})> _makeStores({TrainingService? training}) async {
+})> _makeStores({TrainingService? training, SocialService? social}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   await prefs.init();
@@ -190,12 +190,12 @@ Future<({
   await foodStore.init(
       overrideDirectory:
           Directory.systemTemp.createTempSync('food_store_test_'));
-  final social = SocialService();
+  final socialService = social ?? SocialService();
   final trainingService = training ?? TrainingService();
   final heartRate = BleHeartRate();
   final treadmill = BleTreadmill();
   final audioCues = AudioCues();
-  final raceController = RaceController(social);
+  final raceController = RaceController(socialService);
 
   return (
     runStore: runStore,
@@ -204,7 +204,7 @@ Future<({
     gymStore: gymStore,
     foodStore: foodStore,
     prefs: prefs,
-    social: social,
+    social: socialService,
     training: trainingService,
     heartRate: heartRate,
     treadmill: treadmill,
@@ -250,6 +250,13 @@ Future<void> _seedLoggedLift(WidgetTester tester, dynamic s) async {
   await tester.runAsync(() async {
     await s.gymStore.createLocal(title: 'Push day', startedAt: DateTime.now());
   });
+}
+
+/// A social service whose club lookup finds no club, as for one deleted
+/// after its notification was sent.
+class _NoClubSocial extends SocialService {
+  @override
+  Future<String?> fetchClubSlugById(String clubId) async => null;
 }
 
 /// An unread count the test sets by hand, standing in for the shell's read.
@@ -414,27 +421,6 @@ void main() {
           : controller.initialPage.toDouble();
     }
 
-    testWidgets("today's lift card selects the hub's Gym tab", (tester) async {
-      final s = await _makeStores();
-      await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
-      await pumpUntil(
-          tester, () => find.byType(GymSummaryCard).evaluate().isNotEmpty,
-          describe: "Today's lift card");
-
-      await tester.ensureVisible(find.byType(GymSummaryCard));
-      await tester.tap(find.byType(GymSummaryCard));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(shellPage(tester), 1, reason: 'the shell shows the Fitness hub');
-      expect(find.byType(GymScreen), findsOneWidget,
-          reason: "the hub's own Gym tab");
-      expect(find.byType(BackButton), findsNothing,
-          reason: 'no second Gym screen pushed over the shell');
-      tester.takeException();
-    });
-
     /// The label of the tab a hub's strip has selected, read off its own
     /// TabBar (the strip's make-up depends on what is switched on).
     String? hubTab<T extends Widget>(WidgetTester tester) {
@@ -451,6 +437,28 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
     }
+
+    testWidgets("today's lift card selects the hub's Gym tab", (tester) async {
+      final s = await _makeStores();
+      await _seedLoggedLift(tester, s);
+      await _pump(tester, s);
+      await pumpUntil(
+          tester, () => find.byType(GymSummaryCard).evaluate().isNotEmpty,
+          describe: "Today's lift card");
+
+      await tester.ensureVisible(find.byType(GymSummaryCard));
+      await tester.tap(find.byType(GymSummaryCard));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(shellPage(tester), 1, reason: 'the shell shows the Fitness hub');
+      expect(find.byType(GymScreen), findsOneWidget,
+          reason: "the hub's own Gym tab");
+      expect(hubTab<FitnessHubScreen>(tester), 'Gym');
+      expect(shellOnly(tester), isTrue,
+          reason: 'no second Gym screen pushed over the shell');
+      tester.takeException();
+    });
 
     testWidgets("today's nutrition rings select the hub's Nutrition tab",
         (tester) async {
@@ -503,6 +511,25 @@ void main() {
         tester.takeException();
       });
     }
+
+    // A club push whose club is gone (the slug lookup answers null) falls
+    // back to Social → Clubs, the same tab, not a pushed Clubs copy.
+    testWidgets('a club push for a club that is gone selects Social → clubs',
+        (tester) async {
+      final s = await _makeStores(social: _NoClubSocial());
+      await _pump(tester, s, api: _OnboardedApi()..uid = 'u1');
+      pendingPushTarget.value =
+          const PushTarget(PushTargetKind.club, 'club-gone');
+      await settle(tester);
+
+      expect(shellPage(tester), 3, reason: 'the shell shows Social');
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(hubTab<SocialScreen>(tester), SocialTab.clubs.label(l10n));
+      expect(find.byType(ClubDetailScreen), findsNothing);
+      expect(shellOnly(tester), isTrue,
+          reason: 'no second Clubs screen pushed over the shell');
+      tester.takeException();
+    });
 
     testWidgets("Today's toolbar is its title and the overflow only",
         (tester) async {

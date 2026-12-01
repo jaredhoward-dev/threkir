@@ -28,7 +28,6 @@ import 'social_hub_fakes.dart';
 late Directory _tmpDir;
 
 Future<SocialScreen> _socialScreen({
-  SocialTab initialTab = SocialTab.feed,
   ValueNotifier<SocialTab>? selectedTab,
   int unread = 0,
 }) async {
@@ -40,8 +39,9 @@ Future<SocialScreen> _socialScreen({
     social: SocialHubFakeService(),
     training: TrainingService(),
     routeStore: store,
-    // The hub has no "open on" argument; a host selects through the notifier.
-    selectedTab: selectedTab ?? ValueNotifier(initialTab),
+    // Null mounts the hub standalone, owning its own tab; a host opens it on
+    // a tab through this notifier (the hub has no "open on" argument).
+    selectedTab: selectedTab,
     unreadMessages: FixedUnreadMessages(unread),
   );
 }
@@ -99,7 +99,8 @@ void main() {
       // previous one reuses the element, so the TabController built in
       // initState survives and the next value reads as the last one's tab.
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(_wrap(await _socialScreen(initialTab: tab)));
+      await tester.pumpWidget(
+          _wrap(await _socialScreen(selectedTab: ValueNotifier(tab))));
       await tester.pump();
       expect(_index(tester), tab.index, reason: '$tab did not open its own tab');
       expect(tester.widget<TabBar>(find.byType(TabBar)).tabs.length,
@@ -107,6 +108,22 @@ void main() {
       if (_tmpDir.existsSync()) _tmpDir.deleteSync(recursive: true);
     }
     expect(SocialTab.values.length, greaterThan(1));
+  });
+
+  // A standalone mount (no host notifier) owns its tab: it opens on Feed,
+  // follows a tap, and disposes the notifier it made without throwing.
+  testWidgets('a standalone hub opens on Feed and owns its own tab',
+      (tester) async {
+    await tester.pumpWidget(_wrap(await _socialScreen()));
+    await _settle(tester);
+    expect(_index(tester), SocialTab.feed.index);
+
+    await tester.tap(_tab('Clubs'));
+    await _settle(tester);
+    expect(_index(tester), SocialTab.clubs.index);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the one app bar carries the title, Messages and the bell',
@@ -209,7 +226,7 @@ void main() {
   testWidgets('a tab keeps its state across a swipe away and back (NS-4)',
       (tester) async {
     await tester.pumpWidget(_wrap(await _socialScreen(
-        initialTab: SocialTab.events)));
+        selectedTab: ValueNotifier(SocialTab.events))));
     await _settle(tester);
     await tester.enterText(find.byType(TextField).first, 'pilates');
     await _settle(tester);
