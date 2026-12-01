@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/club_photos.dart';
 import '../lib/widgets/route_photos.dart';
 import '../lib/widgets/run_photos.dart';
 import '../lib/widgets/section_scroll_view.dart';
@@ -37,6 +38,16 @@ RoutePhotoRow _routePhoto(int i) => RoutePhotoRow.fromJson({
       'created_at': '2026-10-01T09:00:00Z',
     });
 
+ClubPhotoRow _clubPhoto(int i) => ClubPhotoRow.fromJson({
+      'id': 'p$i',
+      'club_id': 'c1',
+      'owner_id': 'owner-1',
+      'storage_path': 'c1/owner-1/p$i.jpg',
+      'thumb_512_path': 'c1/owner-1/p$i.512.jpg',
+      'position_idx': i,
+      'created_at': '2026-10-01T09:00:00Z',
+    });
+
 class _GalleryApi extends ApiClient {
   @override
   String? get userId => 'viewer-1';
@@ -50,6 +61,11 @@ class _GalleryApi extends ApiClient {
   Future<List<RoutePhotoRow>> fetchRoutePhotos(String routeId,
           {int limit = 50}) async =>
       [for (var i = 0; i < _count; i++) _routePhoto(i)];
+
+  @override
+  Future<List<ClubPhotoRow>> fetchClubPhotos(String clubId,
+          {int limit = 50}) async =>
+      [for (var i = 0; i < _count; i++) _clubPhoto(i)];
 }
 
 /// Pumps [gallery] below a page-sized section, the way the detail screens
@@ -114,6 +130,14 @@ void main() {
       tester,
       RoutePhotos(api: _GalleryApi(), routeId: 'rt1', routeOwnerId: 'owner-1'),
     );
+
+    expect(find.textContaining('($_count)'), findsOneWidget);
+    await _expectLazy(tester);
+  });
+
+  testWidgets('club photos build only the rows near the viewport',
+      (tester) async {
+    await _pumpInPage(tester, ClubPhotos(api: _GalleryApi(), clubId: 'c1'));
 
     expect(find.textContaining('($_count)'), findsOneWidget);
     await _expectLazy(tester);
