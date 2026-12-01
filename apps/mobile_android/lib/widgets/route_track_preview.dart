@@ -101,7 +101,7 @@ class _RouteTrackPreviewState extends State<RouteTrackPreview> {
 
     // Owner: use the row's waypoints directly. No RPC.
     if (!_shouldClip) {
-      _points = widget.waypoints;
+      _points = previewPolyline(widget.waypoints);
       return;
     }
 
@@ -114,8 +114,10 @@ class _RouteTrackPreviewState extends State<RouteTrackPreview> {
     () async {
       try {
         final clipped = await widget.api.clipRouteForViewer(widget.routeId);
-        _cacheSet(key, clipped);
-        if (mounted) setState(() => _points = clipped);
+        // The cache holds the line the thumbnail draws, not the route.
+        final line = previewPolyline(clipped);
+        _cacheSet(key, line);
+        if (mounted) setState(() => _points = line);
       } catch (_) {
         _cacheSet(key, null);
         if (mounted) setState(() => _points = null);

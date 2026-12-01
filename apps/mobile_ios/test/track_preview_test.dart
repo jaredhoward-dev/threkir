@@ -295,13 +295,13 @@ void main() {
           'lib/widgets/track_preview.dart',
         ).readAsStringSync();
         expect(
-          src.contains('_maxPolylinePoints = 60'),
+          src.contains('kMaxPreviewPoints = 60'),
           isTrue,
           reason: 'Cap pinned so a refactor can\'t silently raise it '
               'past the URL-length cap.',
         );
         expect(
-          src.contains('simplifyTrack(points,'),
+          src.contains('simplifyTrack(line,'),
           isTrue,
           reason: 'Must use the shared Ramer-Douglas-Peucker '
               'helper (not an inline ad-hoc simplifier).',
