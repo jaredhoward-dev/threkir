@@ -725,14 +725,21 @@ class RenderTest(unittest.TestCase):
                  "--appstore-from-android", "--out", out], capture_output=True, text=True, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             files = sorted(p.relative_to(out).as_posix() for p in Path(out).rglob("*.png"))
-            # 8 + 9 + 9 listing panels, Play's variant B, and the watch
-            # variant of all three.
-            self.assertEqual(len(files), 54)
-            self.assertIn("en/play-phone-watch/03-watch.png", files)
-            self.assertIn("en/appstore-6.9-watch/03-watch.png", files)
+            # Every rendered locale gets every panel set: each target's
+            # listing, Play's variant B and the watch variant of all three.
+            config = rp.load_config()
+            sets = list(rp.panel_sets(config, list(config["targets"])))
+            expected = sorted(f"{locale}/{folder}/{i:02d}-{panel['id']}.png"
+                              for locale in rp.default_locales(config)
+                              for _, folder, panels in sets
+                              for i, panel in enumerate(panels, 1))
+            self.assertEqual(files, expected)
+            self.assertIn("en/play-phone-watch/04-watch.png", files)
+            self.assertIn("en/appstore-6.9-watch/05-watch.png", files)
             self.assertIn("en/appstore-6.3/01-opener.png", files)
-            self.assertIn("en/appstore-6.3/02-slowest-km.png", files)
-            self.assertIn("en/play-phone-variant-b/02-slowest-km-alt.png", files)
+            self.assertIn("en/appstore-6.3/03-slowest-km.png", files)
+            self.assertIn("en/play-phone-variant-b/03-slowest-km-alt.png", files)
+            self.assertIn("ja/play-phone/01-opener.png", files)
             self.assertIn("::warning::appstore-6.9", result.stderr)
 
 
