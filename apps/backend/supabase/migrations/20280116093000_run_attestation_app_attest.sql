@@ -27,7 +27,7 @@ alter table private.run_attestations
 -- ─── 2. the key store ─────────────────────────────────────────────────────
 
 create table private.app_attest_keys (
-  key_id      text primary key check (key_id ~ '^[A-Za-z0-9+/]{43}=$'),
+  key_id      text primary key check (key_id ~ '^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$'),
   user_id     uuid not null references auth.users(id) on delete cascade,
   public_key  text not null unique,
   environment text not null check (environment in ('production', 'development')),
