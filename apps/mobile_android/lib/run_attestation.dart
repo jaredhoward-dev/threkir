@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
-import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -192,45 +191,72 @@ class IosAppAttestSource {
   /// Posts a `run-attest` body; throws on a non-2xx answer.
   final Future<void> Function(Map<String, dynamic> body) post;
 
+  /// Set for the rest of the session when this build cannot use App Attest
+  /// (no appattest-environment entitlement, an unsupported device) or the
+  /// server has no App Attest configured: nothing more is asked of the device,
+  /// and the key, if any, is kept.
+  bool _paused = false;
+
   Future<AttestToken?> requestToken(String requestHash) async {
-    if (await invoke('isSupported') != true) return null;
-    var state = await loadState();
-    if (state == null) {
-      final keyId = await invoke('generateKey');
-      if (keyId is! String || keyId.isEmpty) return null;
-      state = AppAttestKeyState(keyId);
-      await saveState(state);
+    if (_paused) return null;
+    if (await invoke('isSupported') != true) {
+      _paused = true;
+      return null;
     }
-    final kind = state.attested ? 'assertion' : 'attestation';
-    final Object? bytes;
+    var state = await loadState();
     try {
-      bytes = await invoke(state.attested ? 'generateAssertion' : 'attestKey', {
+      if (state == null) {
+        final keyId = await invoke('generateKey');
+        if (keyId is! String || keyId.isEmpty) return null;
+        state = AppAttestKeyState(keyId);
+        await saveState(state);
+      }
+      final bytes = await invoke(state.attested ? 'generateAssertion' : 'attestKey', {
         'keyId': state.keyId,
         'clientDataHash': Uint8List.fromList(_hexBytes(requestHash)),
       });
+      if (bytes is! Uint8List || bytes.isEmpty) return null;
+      return AttestToken.appAttest(
+        token: base64Encode(bytes),
+        keyId: state.keyId,
+        kind: state.attested ? 'assertion' : 'attestation',
+      );
     } on PlatformException catch (e) {
+      if (e.code == 'unsupported') {
+        _paused = true;
+        return null;
+      }
       if (e.code == 'invalid_key') await saveState(null);
       rethrow;
     }
-    if (bytes is! Uint8List || bytes.isEmpty) return null;
-    return AttestToken.appAttest(token: base64Encode(bytes), keyId: state.keyId, kind: kind);
   }
 
+  /// Drops the key only when it is unusable: the server does not know it, or
+  /// an attestation never reached the server (a key attests only once). Any
+  /// other answer (stale, gate off, not configured) keeps it.
   Future<void> submit(String runId, AttestToken token) async {
     try {
       await post(token.body(runId));
-    } catch (e) {
-      if (token.kind == 'attestation' || isUnknownKey(e)) await saveState(null);
+    } on FunctionException catch (e) {
+      if (isUnknownKey(e)) {
+        await saveState(null);
+      } else if (errorOf(e) == 'not_configured') {
+        _paused = true;
+      }
+      rethrow;
+    } catch (_) {
+      if (token.kind == 'attestation') await saveState(null);
       rethrow;
     }
     if (token.kind == 'attestation') await saveState(AppAttestKeyState(token.keyId!, attested: true));
   }
 
-  static bool isUnknownKey(Object e) =>
-      e is FunctionException &&
-      e.status == 409 &&
-      e.details is Map &&
-      (e.details as Map)['error'] == 'unknown_key';
+  static String? errorOf(FunctionException e) {
+    final details = e.details;
+    return details is Map ? details['error'] as String? : null;
+  }
+
+  static bool isUnknownKey(FunctionException e) => e.status == 409 && errorOf(e) == 'unknown_key';
 
   static List<int> _hexBytes(String hex) => [
         for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16),
@@ -290,7 +316,7 @@ void installRunAttestor() {
   }
   final attestor = RunAttestor(
     gateOpen: () async =>
-        await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled') == true,
+        await Supabase.instance.client.rpc<dynamic>('run_attestation_enabled', params: const {}, get: true) == true,
     requestToken: source.requestToken,
     submit: source.submit,
     attestsWatchRuns: attestsWatchRuns,

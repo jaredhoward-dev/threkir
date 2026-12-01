@@ -53,7 +53,13 @@ const appAttest: AppAttestDeps | null = appAttestAppId
       const { data, error } = await adminClient().rpc('app_attest_key', { p_key_id: keyId, p_user_id: userId });
       if (error) throw new Error(error.code ?? 'unknown');
       const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
-      return row ? { publicKey: row.public_key, counter: Number(row.sign_count) } : null;
+      return row
+        ? {
+          publicKey: row.public_key,
+          counter: Number(row.sign_count),
+          environment: row.environment === 'development' ? 'development' : 'production',
+        }
+        : null;
     },
     registerKey: async (keyId, userId, publicKey, environment) => {
       const { data, error } = await adminClient().rpc('register_app_attest_key', {
@@ -132,10 +138,9 @@ const handler = makeRunAttestHandler({
       p_app_verdict: s.appVerdict ?? undefined,
       p_licensing_verdict: s.licensingVerdict ?? undefined,
       p_token_issued_at: s.tokenIssuedAt ?? undefined,
-      p_attested_by: request.attestedBy,
     });
     if (error) throw new Error(error.code ?? 'unknown');
-    return data === 'stale' || data === 'missing' || data === 'not_relayed' ? data : 'recorded';
+    return data === 'stale' || data === 'missing' ? data : 'recorded';
   },
   appAttest,
   now: () => Date.now(),

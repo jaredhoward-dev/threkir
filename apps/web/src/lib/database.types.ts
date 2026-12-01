@@ -7783,6 +7783,7 @@ export type Database = {
         Returns: {
           detector_version: number
           flag: string
+          flagged: number
           measured: number
           metric: string
           p10: number
@@ -7790,7 +7791,6 @@ export type Database = {
           p90: number
           p99: number
           runs: number
-          flagged: number
         }[]
       }
       admin_unhide_target: {
@@ -7810,6 +7810,7 @@ export type Database = {
       app_attest_key: {
         Args: { p_key_id: string; p_user_id: string }
         Returns: {
+          environment: string
           public_key: string
           sign_count: number
         }[]
@@ -9528,7 +9529,6 @@ export type Database = {
       record_run_attestation: {
         Args: {
           p_app_verdict?: string
-          p_attested_by?: string
           p_device_verdicts: string[]
           p_licensing_verdict?: string
           p_passed: boolean

@@ -16790,7 +16790,7 @@ export interface AdminSegmentEffortAppeal {
 }
 
 export async function fetchAdminSegmentEffortAppeal(effortId: string): Promise<AdminSegmentEffortAppeal | null> {
-	const { data, error } = await supabase.rpc('admin_segment_effort_appeal', { p_effort_id: effortId });
+	const { data, error } = await supabase.rpc('admin_segment_effort_appeal', { p_effort_id: effortId }, { get: true });
 	if (error) throw dbError(error);
 	const row = (data ?? [])[0];
 	return row ? { report_id: row.report_id, notes: row.notes ?? null, created_at: row.created_at } : null;
@@ -17066,7 +17066,8 @@ export interface SignalQualityFlaggedRun {
 export async function fetchSignalQualitySummary(detectorVersion: number | null = null): Promise<SignalQualityMetricRow[]> {
 	const { data, error } = await supabase.rpc(
 		'admin_signal_quality_summary',
-		{ p_detector_version: detectorVersion },
+		// A GET stringifies null to "null", which no integer parses: omit it.
+		{ p_detector_version: detectorVersion ?? undefined },
 		{ get: true },
 	);
 	if (error) throw dbError(error);
@@ -17095,11 +17096,11 @@ export async function fetchSignalQualityFlagged(opts: {
 	const { data, error } = await supabase.rpc(
 		'admin_signal_quality_flagged',
 		{
-			p_flag: opts.flag ?? null,
-			p_detector_version: opts.detectorVersion ?? null,
+			p_flag: opts.flag ?? undefined,
+			p_detector_version: opts.detectorVersion ?? undefined,
 			p_limit: opts.limit ?? 50,
-			p_before_computed: opts.before?.computed_at ?? null,
-			p_before_run_id: opts.before?.run_id ?? null,
+			p_before_computed: opts.before?.computed_at ?? undefined,
+			p_before_run_id: opts.before?.run_id ?? undefined,
 		},
 		{ get: true },
 	);

@@ -8,7 +8,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import { fixture } from './testdata/app_attest_fixture.ts';
 import { type AppAttestDeps, makeRunAttestHandler, type RunAttestDeps, type RunAttestSource } from './handler.ts';
 import { pemToDer } from './app_attest.ts';
-import { attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
+import { attestedBy, attestRequestHash, PACKAGE_NAME, sha256HexOf, type VerdictSummary } from './lib.ts';
 
 const RUN = '5b000000-0000-4000-8000-000000000001';
 const OWNER = '5a000000-0000-4000-8000-0000000000a1';
@@ -30,7 +30,7 @@ function verdict(requestHash: string): unknown {
 
 interface Harness {
   deps: RunAttestDeps;
-  recorded: Array<{ trackVersion: string; summary: VerdictSummary; attestedBy: string }>;
+  recorded: Array<{ trackVersion: string; summary: VerdictSummary }>;
   decoded: string[];
 }
 
@@ -50,8 +50,8 @@ function harness(over: Partial<RunAttestDeps> & { payload?: unknown; src?: RunAt
       decoded.push(token);
       return over.payload ?? verdict(await boundHash());
     },
-    record: async (r, trackVersion, summary) => {
-      recorded.push({ trackVersion, summary, attestedBy: r.attestedBy });
+    record: async (_r, trackVersion, summary) => {
+      recorded.push({ trackVersion, summary });
       return 'recorded';
     },
     appAttest: null,
@@ -123,30 +123,32 @@ Deno.test('only runs the phone or a watch recorded live are attestable', async (
 // paired iPhone, which attests the bytes it uploaded.
 const WATCH_SRC: RunAttestSource = { user_id: OWNER, source: 'watch', track_url: `${OWNER}/${RUN}.json.gz`, track_version: 'v1' };
 
-Deno.test('a watch run relayed by the paired phone is verified and recorded as attested by it', async () => {
+Deno.test('a Play Integrity relay claim on a watch run is refused: no Android phone relays one', async () => {
   const h = harness({ src: WATCH_SRC });
   const res = await makeRunAttestHandler(h.deps)(post({ ...BODY, via: 'paired_phone' }));
-  assertEquals(res.status, 200);
-  assertEquals(h.recorded.length, 1);
+  assertEquals(res.status, 422);
+  assertEquals(await res.json(), { error: 'not_attestable' });
+  assertEquals(h.decoded, []);
+  assertEquals(h.recorded, []);
+});
+
+Deno.test('a Play Integrity token on a watch run with no relay claim is the watch\'s own and is recorded', async () => {
+  const h = harness({ src: WATCH_SRC });
+  assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 200);
   assert(h.recorded[0].summary.passed);
-  assertEquals(h.recorded[0].attestedBy, 'paired_phone');
 });
 
 // Decisions § 2682: a Wear OS watch uploads its own run and attests it with
-// Play Integrity on the watch, so the body carries no `via`.
-Deno.test('a Wear OS run the watch attested itself is recorded as attested by its recorder', async () => {
-  const h = harness({ src: WATCH_SRC });
-  const res = await makeRunAttestHandler(h.deps)(post(BODY));
-  assertEquals(res.status, 200);
-  assertEquals(h.recorded.length, 1);
-  assert(h.recorded[0].summary.passed);
-  assertEquals(h.recorded[0].attestedBy, 'recorder');
-});
-
-Deno.test('a phone-recorded run is recorded as attested by its recorder', async () => {
-  const h = harness();
+// Play Integrity on the watch, so the body carries no `via` and the derived
+// attester is the recorder.
+Deno.test('a Wear OS run the watch attested itself reaches the database with no relay claim', async () => {
+  const seen: unknown[] = [];
+  const h = harness({ src: WATCH_SRC, record: async (r) => (seen.push(r), 'recorded') });
   assertEquals((await makeRunAttestHandler(h.deps)(post(BODY))).status, 200);
-  assertEquals(h.recorded[0].attestedBy, 'recorder');
+  assertEquals(seen.length, 1);
+  assertEquals((seen[0] as { platform: string; via: unknown }).platform, 'play_integrity');
+  assertEquals((seen[0] as { platform: string; via: unknown }).via, null);
+  assertEquals(attestedBy('watch', 'play_integrity', null), 'recorder');
 });
 
 Deno.test('a phone\'s own run cannot claim a relay: 422 before Google', async () => {
@@ -158,11 +160,12 @@ Deno.test('a phone\'s own run cannot claim a relay: 422 before Google', async ()
   assertEquals(h.recorded, []);
 });
 
-Deno.test('a relay the database refuses (source moved off watch) answers 422', async () => {
-  const h = harness({ src: WATCH_SRC, record: async () => 'not_relayed' });
-  const res = await makeRunAttestHandler(h.deps)(post({ ...BODY, via: 'paired_phone' }));
-  assertEquals(res.status, 422);
-  assertEquals(await res.json(), { error: 'not_attestable' });
+Deno.test('an unknown via value is 400 invalid_via before anything runs', async () => {
+  const h = harness({ src: WATCH_SRC });
+  const res = await makeRunAttestHandler(h.deps)(post({ ...BODY, via: 'watch' }));
+  assertEquals(res.status, 400);
+  assertEquals(await res.json(), { error: 'invalid_via' });
+  assertEquals(h.recorded, []);
 });
 
 Deno.test('a run whose track is not uploaded yet answers 409', async () => {
@@ -232,17 +235,22 @@ Deno.test('unreadable stored bytes: 422, nothing decoded', async () => {
 
 const fx = fixture;
 
-function keyStore(taken = false) {
-  const keys = new Map<string, { userId: string; publicKey: string; counter: number }>();
+function keyStore(taken = false, allowDevelopment = false) {
+  const keys = new Map<
+    string,
+    { userId: string; publicKey: string; counter: number; environment: 'production' | 'development' }
+  >();
   const deps: AppAttestDeps = {
-    config: { appId: fx.appId, allowDevelopment: false, rootDer: pemToDer(fx.rootPem) },
+    config: { appId: fx.appId, allowDevelopment, rootDer: pemToDer(fx.rootPem) },
     key: async (keyId, userId) => {
       const k = keys.get(keyId);
-      return k && k.userId === userId ? { publicKey: k.publicKey, counter: k.counter } : null;
+      return k && k.userId === userId
+        ? { publicKey: k.publicKey, counter: k.counter, environment: k.environment }
+        : null;
     },
-    registerKey: async (keyId, userId, publicKey) => {
+    registerKey: async (keyId, userId, publicKey, environment) => {
       if (taken) return 'taken';
-      if (!keys.has(keyId)) keys.set(keyId, { userId, publicKey, counter: 0 });
+      if (!keys.has(keyId)) keys.set(keyId, { userId, publicKey, counter: 0, environment });
       return 'registered';
     },
     advanceCounter: async (keyId, userId, counter) => {
@@ -284,6 +292,7 @@ Deno.test('app_attest: attestation registers the key, then assertions pass once 
   assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
   assert(h.recorded[1].summary.passed);
   assertEquals(h.recorded[1].summary.deviceVerdicts, ['assertion']);
+  assertEquals(h.recorded[1].summary.appVerdict, 'production');
   // The same assertion again is a replay: recorded, failed on the counter.
   assertEquals((await handler(post(attestBody('assertion', fx.assertions.counter1)))).status, 200);
   assertEquals(h.recorded[2].summary.reasons, ['counter']);
@@ -298,8 +307,15 @@ Deno.test('app_attest: the iPhone attests a relayed Apple Watch run with its own
   );
   assertEquals(res.status, 200);
   assert(h.recorded[0].summary.passed);
-  assertEquals(h.recorded[0].attestedBy, 'paired_phone');
   assertEquals(store.keys.get(fx.production.keyId)?.userId, OWNER);
+});
+
+Deno.test('app_attest: a watch run without a via claim is still accepted (the attester is derived)', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps, src: WATCH_SRC });
+  const res = await makeRunAttestHandler(h.deps)(post(attestBody('attestation', fx.production.attestation)));
+  assertEquals(res.status, 200);
+  assert(h.recorded[0].summary.passed);
 });
 
 Deno.test('app_attest: bytes other than the attested ones fail the nonce', async () => {
@@ -344,4 +360,27 @@ Deno.test('app_attest: a key-store failure is 503 and records nothing', async ()
   const res = await makeRunAttestHandler(h.deps)(post(attestBody('assertion', fx.assertions.counter1)));
   assertEquals(res.status, 503);
   assertEquals(h.recorded, []);
+});
+
+Deno.test('app_attest: a development key asserts only while development keys are allowed', async () => {
+  const store = keyStore();
+  const h = harness({ appAttest: store.deps });
+  const handler = makeRunAttestHandler(h.deps);
+  await handler(post(attestBody('attestation', fx.production.attestation)));
+  // As if registered under APP_ATTEST_ALLOW_DEVELOPMENT=true, since turned off.
+  store.keys.get(fx.production.keyId)!.environment = 'development';
+  await handler(post(attestBody('assertion', fx.assertions.counter1)));
+  assertEquals(h.recorded[1].summary.passed, false);
+  assertEquals(h.recorded[1].summary.reasons, ['environment']);
+  assertEquals(h.recorded[1].summary.appVerdict, 'development');
+  assertEquals(store.keys.get(fx.production.keyId)!.counter, 0);
+
+  const allowed = keyStore(false, true);
+  const h2 = harness({ appAttest: allowed.deps });
+  const handler2 = makeRunAttestHandler(h2.deps);
+  await handler2(post(attestBody('attestation', fx.production.attestation)));
+  allowed.keys.get(fx.production.keyId)!.environment = 'development';
+  await handler2(post(attestBody('assertion', fx.assertions.counter1)));
+  assert(h2.recorded[1].summary.passed);
+  assertEquals(h2.recorded[1].summary.appVerdict, 'development');
 });

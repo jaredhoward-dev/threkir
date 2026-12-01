@@ -136,12 +136,15 @@ select is(
   'resolve_target_reports: the generic resolve closes no appeal'
 );
 
--- 8b.
+-- 8b. Read as the owner: an admin is not the reporter, so RLS hides the
+--     report row from them and this would read NULL whatever its status.
+reset role;
 select is(
   (select status from reports where target_id = 'ad9cad9c-0000-0000-0000-0000000000e1' and reason = 'appeal'),
   'pending',
   'the appeal is still pending after a generic resolve'
 );
+set local role authenticated;
 
 -- 8c. A direct state change cannot bypass the pending appeal either.
 select throws_ok(
@@ -150,12 +153,15 @@ select throws_ok(
   'admin_set_segment_effort_state: refused while the runner''s appeal is pending'
 );
 
--- 8d. ... and leaves the time as it was.
+-- 8d. ... and leaves the time as it was (read as the owner: an excluded time
+--     is hidden from every reader but its runner).
+reset role;
 select is(
   (select state from global_segment_efforts where id = 'ad9cad9c-0000-0000-0000-0000000000e1'),
   'excluded',
   'the refused state change left EX excluded'
 );
+set local role authenticated;
 
 -- 8.
 select results_eq(

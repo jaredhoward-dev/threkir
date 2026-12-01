@@ -9,20 +9,26 @@
 --
 -- 1. private.run_attestations.recorder: 'phone' or 'watch', from the run's
 --    `source` at the moment the verdict is stored (record_run_attestation
---    reads it under the row lock; the caller does not choose it).
+--    reads it under the row lock; the caller does not choose it). `source` is
+--    what the uploading client declared on the row, so this names the
+--    declared recorder, not a proven device.
 -- 2. private.run_attestations.attested_by: 'recorder' (the device that
 --    recorded the run attested it) or 'paired_phone' (a watch run attested by
 --    the phone that relayed it, which vouches for the bytes it received and
---    uploaded, not for the watch). A CHECK keeps 'paired_phone' to watch runs.
--- 3. public.record_run_attestation takes p_attested_by (default 'recorder');
---    the old signature is dropped so no positional call is ambiguous.
+--    uploaded, not for the watch). Derived here, never passed: an App Attest
+--    verdict on a watch run is the relaying iPhone's (App Attest keys are
+--    bound to the iPhone app's App ID), anything else is the recorder's. A
+--    CHECK keeps 'paired_phone' to watch runs.
+-- 3. public.record_run_attestation keeps its signature and derives both.
 --
 -- private.effort_is_verified is unchanged: it already admits `source` 'app'
 -- and 'watch' and, with the gate on, any passing attestation of the scored
 -- bytes, so a relayed watch run now has a path to "verified".
 --
--- Locks: ADD COLUMN with a constant default is metadata-only; the CHECK is
--- validated against a table that is empty while the gate (seeded off) is off.
+-- Locks: ADD COLUMN with a constant default is metadata-only; the CHECKs
+-- validate against rows written only while the park_course_attestation gate
+-- (seeded off) was on, so the table is empty or small, and every existing row
+-- takes the defaults, which satisfy them.
 
 -- ─── 1-2. the recorder and the attester ──────────────────────────────────
 
@@ -37,15 +43,13 @@ alter table private.run_attestations
     check (attested_by = 'recorder' or recorder = 'watch');
 
 comment on column private.run_attestations.recorder is
-  'phone or watch: the recorder the run''s source named when the verdict was stored. Decisions § 2677.';
+  'phone or watch: the recorder the run''s declared (client-written) source named when the verdict was stored. Decisions § 2677.';
 comment on column private.run_attestations.attested_by is
-  'recorder (the recording device attested) or paired_phone (a watch run attested by the phone that relayed and uploaded it). Decisions § 2677.';
+  'recorder (the recording device attested) or paired_phone (a watch run attested by the iPhone that relayed and uploaded it, i.e. an app_attest verdict on a watch run). Derived by record_run_attestation. Decisions § 2677.';
 
--- ─── 3. the write takes the attester ─────────────────────────────────────
+-- ─── 3. the write derives both ───────────────────────────────────────────
 
-drop function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz);
-
-create function public.record_run_attestation(
+create or replace function public.record_run_attestation(
   p_run_id            uuid,
   p_track_version     text,
   p_platform          text,
@@ -55,8 +59,7 @@ create function public.record_run_attestation(
   p_verifier_version  integer,
   p_app_verdict       text default null,
   p_licensing_verdict text default null,
-  p_token_issued_at   timestamptz default null,
-  p_attested_by       text default 'recorder'
+  p_token_issued_at   timestamptz default null
 )
 returns text
 language plpgsql
@@ -64,9 +67,10 @@ security definer
 set search_path = public, private, pg_temp
 as $$
 declare
-  v_track_url text;
-  v_source    text;
-  v_recorder  text;
+  v_track_url   text;
+  v_source      text;
+  v_recorder    text;
+  v_attested_by text;
 begin
   select r.track_url, r.source into v_track_url, v_source
     from public.runs r where r.id = p_run_id for update;
@@ -79,11 +83,8 @@ begin
     return 'stale';
   end if;
   v_recorder := case when v_source = 'watch' then 'watch' else 'phone' end;
-  -- A phone cannot relay its own run; run-attest refuses this first, and the
-  -- table's CHECK would too.
-  if coalesce(p_attested_by, 'recorder') = 'paired_phone' and v_recorder <> 'watch' then
-    return 'not_relayed';
-  end if;
+  v_attested_by := case when v_recorder = 'watch' and p_platform = 'app_attest'
+                        then 'paired_phone' else 'recorder' end;
 
   insert into private.run_attestations as a (
     run_id, platform, track_version, passed, reasons, app_verdict,
@@ -93,7 +94,7 @@ begin
     p_run_id, p_platform, p_track_version, p_passed, coalesce(p_reasons, '{}'),
     p_app_verdict, coalesce(p_device_verdicts, '{}'), p_licensing_verdict,
     p_token_issued_at, p_verifier_version, now(),
-    v_recorder, coalesce(p_attested_by, 'recorder')
+    v_recorder, v_attested_by
   )
   on conflict (run_id) do update
      set platform          = excluded.platform,
@@ -112,10 +113,10 @@ begin
 end;
 $$;
 
-revoke execute on function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text)
+revoke execute on function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz)
   from public, anon, authenticated;
-grant execute on function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text)
+grant execute on function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz)
   to service_role;
 
-comment on function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz, text) is
-  'Stores the summary of one attestation verdict for a run''s track bytes at p_track_version, with the recorder read from the run''s source and who attested (recorder, or paired_phone for a watch run the phone relayed); returns stale when the bytes changed since the caller hashed them, missing for an unknown run, not_relayed for paired_phone on a run no watch recorded. Service role only (the run-attest Edge Function). Decisions § 2670, § 2677.';
+comment on function public.record_run_attestation(uuid, text, text, boolean, text[], text[], integer, text, text, timestamptz) is
+  'Stores the summary of one attestation verdict for a run''s track bytes at p_track_version, with the recorder read from the run''s declared source and the attester derived from it and the platform (paired_phone for an app_attest verdict on a watch run); returns stale when the bytes changed since the caller hashed them, missing for an unknown run. Service role only (the run-attest Edge Function). Decisions § 2670, § 2677.';
