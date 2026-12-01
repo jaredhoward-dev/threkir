@@ -407,7 +407,8 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // route and its load and threshold helpers, and the appeal block in the admin
 // segment-effort panel. Route-level code only, no dependency change in any
 // package.json, and the largest chunk stayed 293 KB. CI measured 2780 KB on
-// the branch (run 46579494410). 2780 + the same 6 KB of cover.
+// the branch (run 46579494410). 2780 + the same 6 KB of cover (decisions
+// § 2470, amended 2026-12-01).
 export const MAX_CODE_KB = 2786;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
