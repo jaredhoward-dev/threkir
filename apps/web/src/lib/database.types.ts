@@ -7797,11 +7797,22 @@ export type Database = {
         Args: { p_target_id: string; p_target_kind: string }
         Returns: boolean
       }
+      advance_app_attest_counter: {
+        Args: { p_key_id: string; p_sign_count: number; p_user_id: string }
+        Returns: boolean
+      }
       ai_disclosure_current_version: { Args: never; Returns: number }
       am_i_admin: { Args: never; Returns: boolean }
       answer_missed_workouts: {
         Args: { p_changes?: Json; p_plan_id: string; p_workout_ids: string[] }
         Returns: undefined
+      }
+      app_attest_key: {
+        Args: { p_key_id: string; p_user_id: string }
+        Returns: {
+          public_key: string
+          sign_count: number
+        }[]
       }
       appeal_segment_effort: {
         Args: { p_effort_id: string; p_notes: string }
@@ -9580,6 +9591,15 @@ export type Database = {
       refund_rate_limit_slot: {
         Args: { p_bucket: string; p_spend_id: string; p_user_id: string }
         Returns: boolean
+      }
+      register_app_attest_key: {
+        Args: {
+          p_environment: string
+          p_key_id: string
+          p_public_key: string
+          p_user_id: string
+        }
+        Returns: string
       }
       reject_club_verification: {
         Args: { p_reason: string; p_request_id: string }

@@ -49,6 +49,16 @@ Deno.test('parseAttestBody: accepts the contract and lower-cases the id', () => 
   if (r.ok) assertEquals(r.request, { runId: RUN, platform: 'play_integrity', token: 'tok' });
 });
 
+const KEY_ID = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+
+Deno.test('parseAttestBody: an App Attest body carries its key id and kind', () => {
+  const r = parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 'obj', key_id: KEY_ID, kind: 'attestation' });
+  assertEquals(r, {
+    ok: true,
+    request: { runId: RUN, platform: 'app_attest', token: 'obj', keyId: KEY_ID, kind: 'attestation' },
+  });
+});
+
 Deno.test('parseAttestBody: refuses each malformed field', () => {
   assertEquals(parseAttestBody(null), { ok: false, error: 'invalid_body' });
   assertEquals(parseAttestBody([]), { ok: false, error: 'invalid_body' });
@@ -56,9 +66,17 @@ Deno.test('parseAttestBody: refuses each malformed field', () => {
     ok: false,
     error: 'invalid_run_id',
   });
-  assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't' }), {
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'safetynet', token: 't' }), {
     ok: false,
     error: 'invalid_platform',
+  });
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', kind: 'assertion' }), {
+    ok: false,
+    error: 'invalid_key_id',
+  });
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', key_id: KEY_ID, kind: 'x' }), {
+    ok: false,
+    error: 'invalid_kind',
   });
   assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: '' }), {
     ok: false,

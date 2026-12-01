@@ -2,10 +2,13 @@
 /// § 2670):
 ///   POST /functions/v1/run-attest
 ///   { run_id, platform: 'play_integrity', token }
+///   { run_id, platform: 'app_attest', token, key_id, kind }   (§ 2671)
 ///
 /// Called by the Android app right after it uploads a run it recorded, with a
 /// Play Integrity Standard API token whose requestHash is bound to the run's
-/// track bytes (lib.ts states the contract). Gated on `park_course_attestation`
+/// track bytes (lib.ts states the contract), and by the iPhone app with an App
+/// Attest attestation (a key's first run) or assertion over the same hash
+/// (app_attest.ts). Gated on `park_course_attestation`
 /// (private.feature_flags, seeded off): off, the function answers 409 and
 /// never calls Google. `verify_jwt` stays on: only a signed-in owner attests.
 /// See handler.ts for the order of checks.
@@ -16,7 +19,8 @@ import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { checkRateLimit } from '../_shared/rate_limit.ts';
 import { gunzipCapped } from '../_shared/gunzip_capped.ts';
 import { withSentry } from '../_shared/sentry.ts';
-import { makeRunAttestHandler } from './handler.ts';
+import { ALLOW_DEVELOPMENT_ENV, APP_ID_ENV, APPLE_APP_ATTEST_ROOT_PEM, pemToDer } from './app_attest.ts';
+import { type AppAttestDeps, makeRunAttestHandler } from './handler.ts';
 import {
   decodePlayIntegrityToken,
   googleAccessToken,
@@ -36,6 +40,42 @@ function adminClient(): DbClient {
 }
 
 const serviceAccount = parseServiceAccount(Deno.env.get(SERVICE_ACCOUNT_ENV));
+const appAttestAppId = Deno.env.get(APP_ID_ENV)?.trim();
+
+const appAttest: AppAttestDeps | null = appAttestAppId
+  ? {
+    config: {
+      appId: appAttestAppId,
+      allowDevelopment: Deno.env.get(ALLOW_DEVELOPMENT_ENV) === 'true',
+      rootDer: pemToDer(APPLE_APP_ATTEST_ROOT_PEM),
+    },
+    key: async (keyId, userId) => {
+      const { data, error } = await adminClient().rpc('app_attest_key', { p_key_id: keyId, p_user_id: userId });
+      if (error) throw new Error(error.code ?? 'unknown');
+      const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      return row ? { publicKey: row.public_key, counter: Number(row.sign_count) } : null;
+    },
+    registerKey: async (keyId, userId, publicKey, environment) => {
+      const { data, error } = await adminClient().rpc('register_app_attest_key', {
+        p_key_id: keyId,
+        p_user_id: userId,
+        p_public_key: publicKey,
+        p_environment: environment,
+      });
+      if (error) throw new Error(error.code ?? 'unknown');
+      return data === 'taken' ? 'taken' : 'registered';
+    },
+    advanceCounter: async (keyId, userId, counter) => {
+      const { data, error } = await adminClient().rpc('advance_app_attest_counter', {
+        p_key_id: keyId,
+        p_user_id: userId,
+        p_sign_count: counter,
+      });
+      if (error) throw new Error(error.code ?? 'unknown');
+      return data === true;
+    },
+  }
+  : null;
 
 const handler = makeRunAttestHandler({
   resolveUser: async (req) => {
@@ -96,6 +136,7 @@ const handler = makeRunAttestHandler({
     if (error) throw new Error(error.code ?? 'unknown');
     return data === 'stale' || data === 'missing' ? data : 'recorded';
   },
+  appAttest,
   now: () => Date.now(),
 });
 
