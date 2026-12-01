@@ -40,8 +40,8 @@ Future<SocialScreen> _socialScreen({
     social: SocialHubFakeService(),
     training: TrainingService(),
     routeStore: store,
-    initialTab: initialTab,
-    selectedTab: selectedTab,
+    // The hub has no "open on" argument; a host selects through the notifier.
+    selectedTab: selectedTab ?? ValueNotifier(initialTab),
     unreadMessages: FixedUnreadMessages(unread),
   );
 }
