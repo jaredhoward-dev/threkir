@@ -34,7 +34,7 @@ def name(cn):
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
 
 
-def cert(subject, issuer, pub, signer, digest, ca, extra=None):
+def cert(subject, issuer, pub, signer, digest, ca, extra=None, not_after=NOT_AFTER, ca_ext=True):
     b = (
         x509.CertificateBuilder()
         .subject_name(name(subject))
@@ -42,9 +42,10 @@ def cert(subject, issuer, pub, signer, digest, ca, extra=None):
         .public_key(pub)
         .serial_number(x509.random_serial_number())
         .not_valid_before(NOT_BEFORE)
-        .not_valid_after(NOT_AFTER)
-        .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+        .not_valid_after(not_after)
     )
+    if ca_ext:
+        b = b.add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
     if extra is not None:
         b = b.add_extension(extra, critical=False)
     return b.sign(signer, digest)
@@ -91,16 +92,17 @@ client_data_hash = bytes.fromhex(REQUEST_HASH)
 rp_id_hash = hashlib.sha256(APP_ID.encode()).digest()
 
 
-def attestation(aaguid, leaf_signer=None, counter=0):
+def attestation(aaguid, leaf_signer=None, counter=0, leaf_not_after=NOT_AFTER, issuer=None):
     key = ec.generate_private_key(ec.SECP256R1())
     point = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     key_id = hashlib.sha256(point).digest()
     auth_data = rp_id_hash + bytes([0x40]) + struct.pack(">I", counter) + aaguid + struct.pack(">H", 32) + key_id
     nonce = hashlib.sha256(auth_data + client_data_hash).digest()
     ext = x509.UnrecognizedExtension(NONCE_OID, bytes([0x30, 0x24, 0xA1, 0x22, 0x04, 0x20]) + nonce)
-    leaf = cert(key_id.hex(), "Test App Attestation CA 1", key.public_key(), leaf_signer or inter_key, hashes.SHA256(), False,
-                ext)
-    obj = {"fmt": "apple-appattest", "attStmt": {"x5c": [der(leaf), der(inter)], "receipt": b"receipt"},
+    issuer_cert, issuer_key = issuer or (inter, inter_key)
+    leaf = cert(key_id.hex(), "Test App Attestation CA 1", key.public_key(), leaf_signer or issuer_key, hashes.SHA256(),
+                False, ext, not_after=leaf_not_after)
+    obj = {"fmt": "apple-appattest", "attStmt": {"x5c": [der(leaf), der(issuer_cert)], "receipt": b"receipt"},
            "authData": auth_data}
     return key, b64(key_id), b64(cbor(obj))
 
@@ -117,6 +119,14 @@ _, dev_key_id, dev_attestation = attestation(b"appattestdevelop")
 # A leaf naming the real intermediate as issuer but signed by a stray key.
 _, stray_key_id, stray_attestation = attestation(b"appattest" + bytes(7), leaf_signer=ec.generate_private_key(
     ec.SECP384R1()))
+# A leaf whose notAfter passed a day before the tests' clock (2026-11-30T12Z).
+_, expired_key_id, expired_attestation = attestation(
+    b"appattest" + bytes(7), leaf_not_after=datetime.datetime(2026, 11, 29, 12, tzinfo=datetime.timezone.utc))
+# An "intermediate" signed by the root under the CA's name, without cA = TRUE.
+not_ca_key = ec.generate_private_key(ec.SECP384R1())
+not_ca = cert("Test App Attestation CA 1", "Test App Attestation Root CA", not_ca_key.public_key(), root_key,
+              hashes.SHA384(), False)
+_, not_ca_key_id, not_ca_attestation = attestation(b"appattest" + bytes(7), issuer=(not_ca, not_ca_key))
 # Otherwise valid, but the authData counter is not 0.
 _, counter_key_id, counter_attestation = attestation(b"appattest" + bytes(7), counter=1)
 
@@ -128,6 +138,8 @@ out = {
     "development": {"keyId": dev_key_id, "attestation": dev_attestation},
     "strayLeaf": {"keyId": stray_key_id, "attestation": stray_attestation},
     "nonzeroCounter": {"keyId": counter_key_id, "attestation": counter_attestation},
+    "expiredLeaf": {"keyId": expired_key_id, "attestation": expired_attestation},
+    "intermediateNotCa": {"keyId": not_ca_key_id, "attestation": not_ca_attestation},
     "assertions": {"counter1": assertion(prod_key, 1), "counter2": assertion(prod_key, 2)},
 }
 # A module rather than JSON, so the tests import it and need no --allow-read.
