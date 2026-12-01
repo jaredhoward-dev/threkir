@@ -11,7 +11,13 @@
     "osm_boundary": "relation/1715009"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "creeper-abingdon-50k",
+        "reason": "Go-live gate failed: major_road_crossing. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
     "version": 1,
@@ -30,7 +36,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-11-30",
+  "snapshot_fetched_at": "2026-12-01",
   "courses": [],
   "race_courses": [
     {
@@ -47,7 +53,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/126517146,way/126517150,way/126517156,way/126517166,way/126517176,way/126517180,way/126517184,way/126517195,way/126517196,way/126517203,way/126517206,way/126517214,way/126517218,way/126517221,way/126517227,way/126517233,way/126517239,way/1250660048,way/1480469218,way/1480469219",
-      "source_checked_at": "2026-11-30",
+      "source_checked_at": "2026-12-01",
       "geojson": "creeper-abingdon-half.geojson",
       "elevation_m": 188,
       "checkpoints": [
@@ -248,7 +254,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/15480881,way/15481592,way/126517146,way/126517150,way/126517153,way/126517156,way/126517166,way/126517173,way/126517176,way/126517180,way/126517184,way/126517187,way/126517191,way/126517195,way/126517196,way/126517203,way/126517206,way/126517210,way/126517214,way/126517218,way/126517221,way/126517224,way/126517227,way/126517233,way/126517239,way/1250660043,way/1250660045,way/1250660048,way/1480469218,way/1480469219",
-      "source_checked_at": "2026-11-30",
+      "source_checked_at": "2026-12-01",
       "geojson": "creeper-abingdon-marathon.geojson",
       "elevation_m": 314,
       "checkpoints": [
@@ -558,6 +564,457 @@
       },
       "route_guide_checked_at": null,
       "gate_failures": []
+    },
+    {
+      "slug": "creeper-abingdon-50k",
+      "name": "Abingdon, 50 km",
+      "race_distance": "50k",
+      "course_shape": "out_and_back",
+      "distance_m": 50000,
+      "start_finish": {
+        "lat": 36.7088,
+        "lng": -81.9711
+      },
+      "turn_at_m": 25000,
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/15480881,way/15481592,way/15482575,way/15494093,way/126517146,way/126517150,way/126517153,way/126517156,way/126517166,way/126517173,way/126517176,way/126517180,way/126517184,way/126517187,way/126517191,way/126517195,way/126517196,way/126517203,way/126517206,way/126517210,way/126517214,way/126517218,way/126517221,way/126517224,way/126517227,way/126517233,way/126517239,way/1250660043,way/1250660045,way/1250660048,way/1456148907,way/1456148910,way/1480469218,way/1480469219",
+      "source_checked_at": "2026-12-01",
+      "geojson": "creeper-abingdon-50k.geojson",
+      "elevation_m": 345,
+      "checkpoints": [
+        {
+          "lat": 36.697304,
+          "lng": -81.948748
+        },
+        {
+          "lat": 36.682,
+          "lng": -81.94413
+        },
+        {
+          "lat": 36.68057,
+          "lng": -81.919981
+        },
+        {
+          "lat": 36.663613,
+          "lng": -81.909973
+        },
+        {
+          "lat": 36.655423,
+          "lng": -81.895122
+        },
+        {
+          "lat": 36.645377,
+          "lng": -81.877132
+        },
+        {
+          "lat": 36.642633,
+          "lng": -81.850105
+        },
+        {
+          "lat": 36.650854,
+          "lng": -81.837979
+        },
+        {
+          "lat": 36.64112,
+          "lng": -81.813531
+        },
+        {
+          "lat": 36.634386,
+          "lng": -81.79034
+        }
+      ],
+      "waypoint_count": 851,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Virginia Creeper Trail lot at the Abingdon trailhead on Green Spring Road, by the steam locomotive. Walk onto the trail and go about 30 m east of its end to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Virginia Creeper Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 0
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Meade Drive",
+            "at_m": 2283
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4609
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4946
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5785
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Watauga Road",
+            "at_m": 6031
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7077
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7569
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 50,
+            "at_m": 7670
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Keller Road",
+            "at_m": 9166
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9245
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9789
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10000,
+            "order": 4,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11654
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 110,
+            "at_m": 11736
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12500,
+            "order": 5,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Riverwalk Trail",
+            "at_m": 13565
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Alvarado Road",
+            "at_m": 13871
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14594
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15000,
+            "order": 6,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15150
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16578
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Delmar Road",
+            "at_m": 16711
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17500,
+            "order": 7,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 19977
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20000,
+            "order": 8,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Blossom Road",
+            "at_m": 21257
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Blossom Road",
+            "at_m": 21887
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 22500,
+            "order": 9,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Vails Mill Road",
+            "at_m": 22571
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Daniel Boone Street",
+            "at_m": 24633
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Laurel Avenue",
+            "at_m": 24792
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 24866
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25000,
+            "order": 10,
+            "of": 10
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 25000
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Laurel Avenue",
+            "at_m": 25208
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Daniel Boone Street",
+            "at_m": 25367
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Vails Mill Road",
+            "at_m": 27429
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Blossom Road",
+            "at_m": 28113
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Blossom Road",
+            "at_m": 28743
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 30023
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Delmar Road",
+            "at_m": 33289
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 33390
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34809
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 35348
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 60,
+            "at_m": 35384
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Alvarado Road",
+            "at_m": 36129
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Riverwalk Trail",
+            "at_m": 36435
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 38150
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 380,
+            "at_m": 38235
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40119
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40616
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Keller Road",
+            "at_m": 40834
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 42330
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 480,
+            "at_m": 42330
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 42808
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Watauga Road",
+            "at_m": 43969
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 44059
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 44975
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 45302
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Meade Drive",
+            "at_m": 47717
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 49934
+          },
+          {
+            "kind": "finish",
+            "at_m": 50000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses West Laurel Avenue (trunk) at grade 2 times"
+        }
+      ],
+      "seasonal_closures": [
+        {
+          "closed_from": null,
+          "reopens_on": "2027-03-31"
+        }
+      ]
     }
   ]
 }
