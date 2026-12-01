@@ -2,8 +2,9 @@
 -- #1455, decisions § 2635, migration 20280110120000).
 --
 -- Runner R owns three efforts on one park course: EX (excluded), UR (under
--- review) and OK (ok). R appeals EX and UR; a second appeal on EX, an appeal
--- on OK, a blank note, another runner O's appeal on EX and an anonymous one
+-- review) and OK (ok). R appeals EX and UR; a second appeal on EX
+-- returns the pending one (decisions § 2669); an appeal on OK, a note
+-- over 500 characters, another runner O's appeal on EX and an anonymous one
 -- are refused. The appeal is a pending segment_effort report with the
 -- 'appeal' reason; it changes no state; an admin sees it in the queue,
 -- linked to the effort. An appeal is not a flag: on a restored time, the
@@ -107,11 +108,11 @@ reset role;
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ae900","role":"authenticated"}';
 
--- 3.
+-- 3. The note is optional (decisions § 2669) but bounded.
 select throws_ok(
-  $$ select appeal_segment_effort('ae9cae9c-0000-0000-0000-0000000000e1', '   ') $$,
-  '22023', 'appeal_segment_effort: a note of 1 to 500 characters is required',
-  'appeal_segment_effort: a blank note is refused'
+  $$ select appeal_segment_effort('ae9cae9c-0000-0000-0000-0000000000e1', repeat('x', 501)) $$,
+  '22023', 'appeal_segment_effort: the note is at most 500 characters',
+  'appeal_segment_effort: a note over 500 characters is refused'
 );
 
 -- 4.
@@ -129,11 +130,11 @@ select results_eq(
   'the appeal is a pending segment_effort report with the appeal reason and the trimmed note'
 );
 
--- 6.
-select throws_ok(
-  $$ select appeal_segment_effort('ae9cae9c-0000-0000-0000-0000000000e1', 'Again, please.') $$,
-  '23505', 'appeal_segment_effort: already appealed',
-  'appeal_segment_effort: a second pending appeal on the same time is refused'
+-- 6. A second call while the appeal waits is the same appeal (§ 2669).
+select is(
+  appeal_segment_effort('ae9cae9c-0000-0000-0000-0000000000e1', 'Again, please.'),
+  (select id from reports where target_id = 'ae9cae9c-0000-0000-0000-0000000000e1' and reason = 'appeal'),
+  'appeal_segment_effort: a second call while pending returns the pending appeal''s id'
 );
 
 -- 7.

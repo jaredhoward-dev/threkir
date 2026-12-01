@@ -7622,6 +7622,10 @@ export type Database = {
           value_num: number
         }[]
       }
+      admin_decide_segment_effort_appeal: {
+        Args: { p_effort_id: string; p_reason: string; p_restore: boolean }
+        Returns: string
+      }
       admin_dm_report_image_path: {
         Args: { p_report_id: string }
         Returns: string
@@ -7723,6 +7727,14 @@ export type Database = {
           state_reason: string
           time_seconds: number
           user_id: string
+        }[]
+      }
+      admin_segment_effort_appeal: {
+        Args: { p_effort_id: string }
+        Returns: {
+          created_at: string
+          notes: string
+          report_id: string
         }[]
       }
       admin_segment_effort_history: {
@@ -9784,6 +9796,7 @@ export type Database = {
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
+          appeal_status: string
           counts_on_boards: boolean
           course_name: string
           course_slug: string
