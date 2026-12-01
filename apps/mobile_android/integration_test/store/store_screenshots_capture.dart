@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -82,11 +81,7 @@ void main() {
     await pumpUntil(tester, () => api.userId != null,
         describe: 'the dev auto-login to sign in as $kDemoEmail');
 
-    // The sign-in sync pushes the seeded runs; asking again is a no-op while
-    // that push is in flight and a retry if it failed.
-    unawaited(app.syncService.triggerSync('manual'));
-    await pumpUntil(tester, () => runs.every((r) => app.runStore.isSynced(r.id)),
-        describe: 'the ${runs.length} seeded runs to reach the server');
+    await pumpUntilSeedPushed(tester, app, [for (final r in runs) r.id]);
     final onDevice = app.runStore.summaryRuns.length;
     if (onDevice != runs.length) {
       fail('the device holds $onDevice runs where ${runs.length} were seeded: '
@@ -464,6 +459,37 @@ Future<void> settle(WidgetTester tester,
     [Duration duration = const Duration(seconds: 3)]) async {
   final end = DateTime.now().add(duration);
   while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Pump real frames until every run in [ids] is synced, asking the app for
+/// another push each time one ends short of that (SeedPushRetry). The sign-in
+/// sync pushes them first; asking while it is in flight is a no-op. The wait
+/// is longer than [pumpUntil]'s: a push that times out on a slow local stack
+/// takes 35 s to fail (run 46579494143), and the next needs room to land.
+Future<void> pumpUntilSeedPushed(
+  WidgetTester tester,
+  RunApp app,
+  List<String> ids, {
+  Duration timeout = const Duration(seconds: 240),
+}) async {
+  final retry = SeedPushRetry();
+  bool synced() => ids.every(app.runStore.isSynced);
+  final deadline = DateTime.now().add(timeout);
+  while (!synced()) {
+    if (!DateTime.now().isBefore(deadline)) {
+      final left = ids.where((id) => !app.runStore.isSynced(id)).length;
+      fail('timed out after ${timeout.inSeconds} s waiting for the '
+          '${ids.length} seeded runs to reach the server: $left still '
+          'unsynced after ${retry.describe()}. The SyncService and '
+          'saveRunsBatch lines above say what the server answered; a '
+          'statement timeout (57014) or DatabaseTimeout (544) is the local '
+          'stack being too slow, not the app');
+    }
+    if (retry.due(DateTime.now())) {
+      retry.start(app.syncService.triggerSync('manual'), DateTime.now);
+    }
     await tester.pump(const Duration(milliseconds: 100));
   }
 }

@@ -15,7 +15,7 @@ import '../app_harness.dart';
 import 'demo_data.dart';
 import 'hero_route.dart';
 import 'store_capture_kit.dart';
-import 'store_screenshots_capture.dart' show pumpUntil, settle;
+import 'store_screenshots_capture.dart' show pumpUntil, pumpUntilSeedPushed, settle;
 import 'store_selectors.dart';
 
 // The App Preview / promo video's script (issue #1461): a run recorded on the
@@ -157,9 +157,7 @@ void main() {
     }
     await pumpUntil(tester, () => api.userId != null,
         describe: 'the dev auto-login to sign in as $kDemoEmail');
-    unawaited(app.syncService.triggerSync('manual'));
-    await pumpUntil(tester, () => runs.every((r) => app.runStore.isSynced(r.id)),
-        describe: 'the ${runs.length} seeded runs to reach the server');
+    await pumpUntilSeedPushed(tester, app, [for (final r in runs) r.id]);
     // The one-time Android battery hint and "allow all the time" location
     // nudge would stop START short of the countdown (the script grants fine
     // location only); a runner who has recorded before has met both.
