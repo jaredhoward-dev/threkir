@@ -411,6 +411,33 @@ jobs:
           path: build/store-captures/appstore-6.9/
           if-no-files-found: error
 
+  capture-watchos:
+    # The App Store watch panel's watch screen (render_panels.py, kind
+    # "watch"): the watchOS app's running screen on StoreDemo's fixed values,
+    # screenshotted on a 46 mm watch simulator. No backend and no Docker, so
+    # it runs on the standard macOS image beside the iPhone job. The Play
+    # set's watch screen is the committed Wear render (assets/store/wear/).
+    name: Capture on the watchOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Capture the watch screen
+        run: |
+          if ! bash assets/store/watch/capture-watchos.sh build/store-captures/watchos; then
+            echo "::error::The watchOS capture failed (assets/store/watch/capture-watchos.sh). The App Store set needs it for the watch panel; test-watch-ios in ci.yml builds the same project, so compare its log before suspecting the store demo."
+            exit 1
+          fi
+      - name: Upload the raw capture
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-screenshots-raw-watchos
+          path: build/store-captures/watchos/
+          if-no-files-found: error
+
   renderer-tests:
     # The renderer's own tests (captions, numbers.json claims, layout, one
     # Inkscape render from fixtures), so a renderer change gets a verdict in
@@ -437,7 +464,7 @@ jobs:
         run: python3 -m unittest discover -s assets/store -p 'test_*.py' -v
 
   compose:
-    needs: [capture, capture-ios, renderer-tests]
+    needs: [capture, capture-ios, capture-watchos, renderer-tests]
     # Renders the Play set whenever its captures exist, even when the iOS job
     # failed, so a macOS-only problem never costs the Play panels. The run
     # still fails at the end in that case, naming the missing App Store set.
@@ -461,6 +488,13 @@ jobs:
         with:
           name: store-screenshots-raw-ios
           path: build/store-captures/appstore-6.9
+      # Into the same directory: the renderer merges its watch.json with the
+      # iPhone suite's bounds.json.
+      - if: ${{ needs.capture-ios.result == 'success' && needs.capture-watchos.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-screenshots-raw-watchos
+          path: build/store-captures/appstore-6.9
       - name: Install Inkscape
         run: |
           sudo apt-get update -q
@@ -468,7 +502,7 @@ jobs:
           inkscape --version
       - name: Render the panels
         env:
-          IOS_CAPTURED: ${{ needs.capture-ios.result == 'success' }}
+          IOS_CAPTURED: ${{ needs.capture-ios.result == 'success' && needs.capture-watchos.result == 'success' }}
         run: |
           if [ "$IOS_CAPTURED" = true ]; then
             bash assets/store/gen-store-screenshots.sh \
@@ -487,9 +521,10 @@ jobs:
           path: build/store-panels/
           if-no-files-found: error
       - name: The App Store set was rendered
-        if: ${{ needs.capture-ios.result != 'success' }}
+        if: ${{ needs.capture-ios.result != 'success' || needs.capture-watchos.result != 'success' }}
         env:
           IOS_RESULT: ${{ needs.capture-ios.result }}
+          WATCHOS_RESULT: ${{ needs.capture-watchos.result }}
         run: |
-          echo "::error::The iOS capture did not succeed ($IOS_RESULT), so store-screenshots-panels holds the Play set only. The App Store set comes from the iOS simulator and nowhere else (guideline 2.3.10); see the 'Capture on the iOS simulator' job."
+          echo "::error::The iOS capture ($IOS_RESULT) or the watchOS capture ($WATCHOS_RESULT) did not succeed, so store-screenshots-panels holds the Play set only. The App Store set comes from the iOS simulator and nowhere else (guideline 2.3.10); see the 'Capture on the iOS simulator' and 'Capture on the watchOS simulator' jobs."
           exit 1
