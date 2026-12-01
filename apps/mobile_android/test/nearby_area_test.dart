@@ -14,6 +14,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show LoadingState;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/nearby_flag.dart';
@@ -188,6 +189,19 @@ void main() {
       await tester.pump();
       await tester.pump();
       await walkScrollable(tester, primaryScrollable(), 'Nearby area');
+    });
+
+    testWidgets('while the label loads it shows a skeleton row, not a spinner',
+        (tester) async {
+      // Issue #1374 finding 5.
+      await tester.pumpWidget(_wrapArea(NearbyAreaScreen(
+        api: _FakeApi(label: 'Richmond, VA'),
+        geocodingFetcher: _fetcher('[]'),
+      )));
+      expect(find.byType(LoadingState), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoadingState), findsNothing);
     });
 
     testWidgets('shows the stored label', (tester) async {

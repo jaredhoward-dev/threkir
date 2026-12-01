@@ -134,6 +134,13 @@ void main() {
 
     // My challenges section shows its empty copy; the public one still lists.
     expect(find.text('No challenges yet.'), findsOneWidget);
+    // The shared one-row empty, not bare text under the heading (#1374).
+    expect(
+        find.ancestor(
+            of: find.text('No challenges yet.'),
+            matching: find.byType(EmptyState)),
+        findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsNothing);
     expect(find.text('Public 50k'), findsOneWidget);
     expect(find.byType(ErrorState), findsNothing);
   });

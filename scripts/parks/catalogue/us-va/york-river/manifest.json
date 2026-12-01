@@ -1,0 +1,431 @@
+{
+  "park": {
+    "slug": "york-river",
+    "name": "York River State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-VA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.dcr.virginia.gov/state-parks/york-river",
+    "osm_boundary": "relation/6988762"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-01",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "york-river-5k",
+      "name": "York River State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4507.9,
+      "lead_in_m": 580.3,
+      "start_line_from_lead_in_start_m": 334.2,
+      "start_finish": {
+        "lat": 37.410262,
+        "lng": -76.717001
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20317852,way/20318302,way/386367341,way/424562780,way/424562783,way/424562814,way/424562822,way/424562825,way/424562832,way/424562835,way/529285239,way/529285240,way/753137045,way/753137046,way/753137047,way/753137048,way/1496219267",
+      "source_checked_at": "2026-12-01",
+      "geojson": "york-river-5k.geojson",
+      "elevation_m": 79,
+      "checkpoints": [
+        {
+          "lat": 37.411964,
+          "lng": -76.709206
+        },
+        {
+          "lat": 37.408559,
+          "lng": -76.713598
+        },
+        {
+          "lat": 37.410775,
+          "lng": -76.714752
+        }
+      ],
+      "waypoint_count": 171,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the visitor center car park off York River Park Road and walk the day-use path to the Taskinas Creek Trail's trailhead. Follow the trail west to the fork where its loop begins and take the left-hand (southern) branch about 250 m to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Taskinas Creek Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 597
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 715
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 792
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1105
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1233
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1351
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mattaponi Trail",
+            "at_m": 1698
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Woodstock Path Trail",
+            "at_m": 2357
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Beaver Trail",
+            "at_m": 2992
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Backbone Trail",
+            "at_m": 3666
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3749
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3915
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4160
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4208
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4285
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Taskinas Creek Trail",
+            "at_m": 4403
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4403
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 280,
+            "at_m": 4701
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "york-river-10k",
+      "name": "York River State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4507.9,
+      "lead_in_m": 875.6,
+      "start_line_from_lead_in_start_m": 383.5,
+      "start_finish": {
+        "lat": 37.409046,
+        "lng": -76.718726
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20317852,way/20318302,way/386367341,way/424562780,way/424562783,way/424562814,way/424562822,way/424562825,way/424562832,way/424562835,way/529285239,way/529285240,way/753137045,way/753137046,way/753137047,way/753137048,way/1496219267",
+      "source_checked_at": "2026-12-01",
+      "geojson": "york-river-10k.geojson",
+      "elevation_m": 146,
+      "checkpoints": [
+        {
+          "lat": 37.412455,
+          "lng": -76.709356
+        },
+        {
+          "lat": 37.409338,
+          "lng": -76.712876
+        },
+        {
+          "lat": 37.412981,
+          "lng": -76.713473
+        },
+        {
+          "lat": 37.413767,
+          "lng": -76.71119
+        },
+        {
+          "lat": 37.407784,
+          "lng": -76.712877
+        },
+        {
+          "lat": 37.411293,
+          "lng": -76.714367
+        }
+      ],
+      "waypoint_count": 337,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the visitor center car park off York River Park Road and walk the day-use path to the Taskinas Creek Trail's trailhead. Follow the trail west to the fork where its loop begins and take the left-hand (southern) branch about 490 m to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Taskinas Creek Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 843
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 961
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1038
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1351
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1479
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1597
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mattaponi Trail",
+            "at_m": 1944
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Woodstock Path Trail",
+            "at_m": 2603
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Beaver Trail",
+            "at_m": 3238
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Backbone Trail",
+            "at_m": 3912
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3995
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4161
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4407
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4454
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4531
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Taskinas Creek Trail",
+            "at_m": 4649
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4649
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 280,
+            "at_m": 9455
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

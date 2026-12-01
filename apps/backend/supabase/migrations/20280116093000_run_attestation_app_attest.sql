@@ -8,7 +8,8 @@
 --    so it is empty or tiny: the re-added CHECK scans nothing worth a split.
 -- 2. private.app_attest_keys: one row per App Attest key an account attested
 --    — its public key (SubjectPublicKeyInfo, base64, read from the credential
---    certificate) and the newest assertion counter, which only moves up, so a
+--    certificate; unique, so one device key cannot sit under two ids) and the
+--    newest assertion counter, which only moves up, so a
 --    replayed assertion fails. Never the attestation object or receipt.
 -- 3. public.app_attest_key / register_app_attest_key /
 --    advance_app_attest_counter: run-attest's key-store reads and writes,
@@ -26,9 +27,9 @@ alter table private.run_attestations
 -- ─── 2. the key store ─────────────────────────────────────────────────────
 
 create table private.app_attest_keys (
-  key_id      text primary key check (key_id ~ '^[A-Za-z0-9+/]{43}=$'),
+  key_id      text primary key check (key_id ~ '^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$'),
   user_id     uuid not null references auth.users(id) on delete cascade,
-  public_key  text not null,
+  public_key  text not null unique,
   environment text not null check (environment in ('production', 'development')),
   sign_count  bigint not null default 0 check (sign_count >= 0),
   attested_at timestamptz not null default now(),
@@ -79,9 +80,12 @@ as $$
 declare
   v_owner uuid;
 begin
+  -- Either conflict refuses: the key id, or the public key under another id
+  -- (one device key must not register twice). A refused id has no row, so
+  -- v_owner is null and the answer is taken.
   insert into private.app_attest_keys (key_id, user_id, public_key, environment)
   values (p_key_id, p_user_id, p_public_key, p_environment)
-  on conflict (key_id) do nothing;
+  on conflict do nothing;
   select k.user_id into v_owner from private.app_attest_keys k where k.key_id = p_key_id;
   return case when v_owner = p_user_id then 'registered' else 'taken' end;
 end;
@@ -91,7 +95,7 @@ revoke execute on function public.register_app_attest_key(text, uuid, text, text
 grant execute on function public.register_app_attest_key(text, uuid, text, text) to service_role;
 
 comment on function public.register_app_attest_key(text, uuid, text, text) is
-  'Registers a verified App Attest key for the user; returns taken when another account holds that key id, and leaves an existing registration (and its counter) as it was. Service role only (run-attest). Decisions § 2671.';
+  'Registers a verified App Attest key for the user; returns taken when another account holds that key id or any row already holds that public key, and leaves an existing registration (and its counter) as it was. Service role only (run-attest). Decisions § 2671.';
 
 create or replace function public.advance_app_attest_counter(p_key_id text, p_user_id uuid, p_sign_count bigint)
 returns boolean

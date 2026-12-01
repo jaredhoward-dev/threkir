@@ -193,6 +193,31 @@ void main() {
     expect(store.saved, isEmpty);
   });
 
+  testWidgets('See Pro on a Pro refusal asks the shell for the Pro screen', (tester) async {
+    // Issue #1374 finding 11: the refusal links to Pro; the shell turns the
+    // request into SettingsProScreen (home_screen_test.dart).
+    pendingSettingsDestination.value = null;
+    addTearDown(() => pendingSettingsDestination.value = null);
+    await _pump(
+      tester,
+      PlatePhotoForm(
+        store: _FakeStore(),
+        picker: _picker,
+        estimator: (_, _) async => throw const PlatePhotoError(PlatePhotoErrorKind.proRequired),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('plate-photo-camera')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('plate-photo-estimate')));
+    await tester.pump();
+    await tester.pump();
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.ensureVisible(find.text(l10n.proUpsellAction));
+    await tester.pump();
+    await tester.tap(find.text(l10n.proUpsellAction));
+    expect(pendingSettingsDestination.value, SettingsDestination.pro);
+  });
+
   testWidgets('a consent refusal opens the Account page, not the Coach', (tester) async {
     // The Coach only asks a runner with no record, so a stale acceptance sent
     // there finds nothing to accept; the Account page accepts from both.

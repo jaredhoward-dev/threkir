@@ -6,7 +6,7 @@
 
 begin;
 
-select plan(16);
+select plan(18);
 
 -- ── Fixture: two accounts, A registers the key ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
@@ -32,7 +32,20 @@ select results_eq(
   'the first registration is unchanged by the refused one'
 );
 
--- ── 4-5. the key reads back only for its own account ──
+-- ── 4-5. one public key cannot register under a second key id ──
+select is(
+  public.register_app_attest_key('BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA=', '00000000-0000-0000-0000-0000000ae002', 'pk-a', 'production'),
+  'taken',
+  'the same public key under another key id gets taken'
+);
+
+select results_eq(
+  $$ select key_id, user_id from private.app_attest_keys where public_key = 'pk-a' $$,
+  $$ values ('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', '00000000-0000-0000-0000-0000000ae001'::uuid) $$,
+  'the public key stays with its first registration only'
+);
+
+-- ── 6-7. the key reads back only for its own account ──
 select results_eq(
   $$ select public_key, sign_count, environment
        from public.app_attest_key('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', '00000000-0000-0000-0000-0000000ae001') $$,
@@ -45,7 +58,7 @@ select is_empty(
   'app_attest_key returns nothing for another account'
 );
 
--- ── 6-10. the counter only moves up ──
+-- ── 8-12. the counter only moves up ──
 select is(
   public.advance_app_attest_counter('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', '00000000-0000-0000-0000-0000000ae001', 3),
   true,
@@ -76,7 +89,7 @@ select is(
   'a refused counter leaves the row as it was'
 );
 
--- ── 11-12. another account cannot advance the key ──
+-- ── 13-14. another account cannot advance the key ──
 select is(
   public.advance_app_attest_counter('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', '00000000-0000-0000-0000-0000000ae002', 9),
   false,
@@ -89,7 +102,7 @@ select is(
   'the key is unchanged after another account tried'
 );
 
--- ── 13-16. grants ──
+-- ── 15-18. grants ──
 select ok(
   not has_function_privilege('authenticated', 'public.register_app_attest_key(text, uuid, text, text)', 'execute')
   and not has_function_privilege('anon', 'public.register_app_attest_key(text, uuid, text, text)', 'execute'),

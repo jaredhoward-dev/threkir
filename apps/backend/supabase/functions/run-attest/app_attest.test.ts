@@ -13,6 +13,9 @@ import {
   decodeCbor,
   derSignatureToRaw,
   hexToBytes,
+  isCa,
+  isCanonicalKeyId,
+  LEAF_EXPIRY_GRACE_MS,
   parseCertificate,
   pemToDer,
   verifyAssertion,
@@ -86,6 +89,41 @@ Deno.test('a leaf signed by a stray key under the real intermediate fails at lea
     Uint8Array[]
   >).get('x5c')!;
   assertEquals(bytesToB64(inter.tbs), bytesToB64(parseCertificate(prod[1]).tbs));
+});
+
+Deno.test('a leaf that expired a day ago is accepted within the grace; long expired is not', async () => {
+  const ok = await verifyAttestation(fx.expiredLeaf.attestation, fx.expiredLeaf.keyId, cdh(), config(), NOW);
+  assertEquals(ok.reasons, []);
+  const late = NOW + LEAF_EXPIRY_GRACE_MS;
+  const far = await verifyAttestation(fx.expiredLeaf.attestation, fx.expiredLeaf.keyId, cdh(), config(), late);
+  assertEquals(far.reasons, ['certificate_chain']);
+  // The same instant is inside every other certificate's validity.
+  const prod = await verifyAttestation(fx.production.attestation, fx.production.keyId, cdh(), config(), late);
+  assertEquals(prod.reasons, []);
+});
+
+Deno.test('an intermediate without cA = TRUE does not issue a credential certificate', async () => {
+  const r = await verifyAttestation(fx.intermediateNotCa.attestation, fx.intermediateNotCa.keyId, cdh(), config(), NOW);
+  assertEquals(r.reasons, ['certificate_chain']);
+  const x5c = ((decodeCbor(b64ToBytes(fx.intermediateNotCa.attestation)) as Map<string, unknown>).get('attStmt') as Map<
+    string,
+    Uint8Array[]
+  >).get('x5c')!;
+  assertEquals(isCa(parseCertificate(x5c[1])), false);
+  assertEquals(isCa(parseCertificate(pemToDer(fx.rootPem))), true);
+  assertEquals(isCa(parseCertificate(pemToDer(APPLE_APP_ATTEST_ROOT_PEM))), true);
+});
+
+Deno.test('a key id must be canonical base64 of 32 bytes', () => {
+  assert(isCanonicalKeyId(fx.production.keyId));
+  // Same bytes, but unused low bits set in the last character.
+  const last = fx.production.keyId[42];
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const twin = fx.production.keyId.slice(0, 42) + alphabet[alphabet.indexOf(last) ^ 1] + '=';
+  assertEquals(b64ToBytes(twin), b64ToBytes(fx.production.keyId));
+  assertEquals(isCanonicalKeyId(twin), false);
+  assertEquals(isCanonicalKeyId('AAAA'), false);
+  assertEquals(isCanonicalKeyId('not base64!'), false);
 });
 
 Deno.test('an attestation whose authData counter is not 0 fails', async () => {

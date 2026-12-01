@@ -4,8 +4,8 @@
 /// branch with no network.
 ///
 /// Contract, shared with every client that attests (Android by Play
-/// Integrity, iOS by App Attest — `app_attest.ts`, § 2671 — and the watches
-/// later, each by its own `platform`):
+/// Integrity, iOS by App Attest — `app_attest.ts`, § 2671 — and a watch's
+/// run by the paired phone that uploads it, § 2677):
 ///
 ///   requestHash = hex(SHA-256(UTF-8("threkir-run-attest-v1:" + run_id + ":" + trackSha256)))
 ///
@@ -19,7 +19,7 @@
 ///   https://developer.android.com/google/play/integrity/standard
 ///   https://developer.android.com/google/play/integrity/verdicts
 
-import type { AppAttestFailReason } from './app_attest.ts';
+import { type AppAttestFailReason, isCanonicalKeyId } from './app_attest.ts';
 
 export const PACKAGE_NAME = 'com.threkir.app';
 export const ATTEST_HASH_PREFIX = 'threkir-run-attest-v1';
@@ -43,11 +43,42 @@ export const SERVICE_ACCOUNT_ENV = 'PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON';
 
 export type AttestPlatform = 'play_integrity' | 'app_attest';
 
+/// Who made the token: the device that recorded the run, or (decisions
+/// § 2677) the paired iPhone that relayed an Apple Watch run and uploaded it.
+/// Derived by `attestedBy` from the run's source and the platform; the body's
+/// optional `via: 'paired_phone'` is a claim that is checked, never trusted.
+export type AttestedBy = 'recorder' | 'paired_phone';
+
+/// The attester for a run's declared `source` and a token's `platform`, or
+/// null when the pair cannot be attested. App Attest keys are bound to the
+/// iPhone app's App ID, so an App Attest token on a watch run is the relaying
+/// iPhone's. A Wear OS watch uploads its own runs, so no Android phone relays
+/// one: a Play Integrity token on a watch run is the watch's own, and a relay
+/// claim with it is refused. A phone's own run can claim no relay.
+/// `record_run_attestation` derives the stored value the same way.
+export function attestedBy(
+  source: string,
+  platform: AttestPlatform,
+  via: 'paired_phone' | null,
+): AttestedBy | null {
+  if (source === 'app') return via === null ? 'recorder' : null;
+  if (source !== 'watch') return null;
+  if (platform === 'app_attest') return 'paired_phone';
+  return via === null ? 'recorder' : null;
+}
+
 export type AttestRequest =
-  | { runId: string; platform: 'play_integrity'; token: string }
+  | { runId: string; platform: 'play_integrity'; token: string; via: 'paired_phone' | null }
   /// iOS App Attest (decisions § 2671): `token` is the base64 CBOR attestation
   /// object (`kind: 'attestation'`, the key's first run) or assertion.
-  | { runId: string; platform: 'app_attest'; token: string; keyId: string; kind: 'attestation' | 'assertion' };
+  | {
+    runId: string;
+    platform: 'app_attest';
+    token: string;
+    keyId: string;
+    kind: 'attestation' | 'assertion';
+    via: 'paired_phone' | null;
+  };
 
 /// A key id is the base64 SHA-256 of the key's public point.
 const KEY_ID = /^[A-Za-z0-9+/]{43}=$/;
@@ -64,11 +95,17 @@ export function parseAttestBody(
   if (typeof b.token !== 'string' || b.token.length === 0 || b.token.length > MAX_TOKEN_CHARS) {
     return { ok: false, error: 'invalid_token' };
   }
+  if (b.via !== undefined && b.via !== 'paired_phone') return { ok: false, error: 'invalid_via' };
+  const via = b.via === 'paired_phone' ? 'paired_phone' : null;
   const runId = b.run_id.toLowerCase();
-  if (b.platform === 'play_integrity') return { ok: true, request: { runId, platform: 'play_integrity', token: b.token } };
-  if (typeof b.key_id !== 'string' || !KEY_ID.test(b.key_id)) return { ok: false, error: 'invalid_key_id' };
+  if (b.platform === 'play_integrity') {
+    return { ok: true, request: { runId, platform: 'play_integrity', token: b.token, via } };
+  }
+  if (typeof b.key_id !== 'string' || !KEY_ID.test(b.key_id) || !isCanonicalKeyId(b.key_id)) {
+    return { ok: false, error: 'invalid_key_id' };
+  }
   if (b.kind !== 'attestation' && b.kind !== 'assertion') return { ok: false, error: 'invalid_kind' };
-  return { ok: true, request: { runId, platform: 'app_attest', token: b.token, keyId: b.key_id, kind: b.kind } };
+  return { ok: true, request: { runId, platform: 'app_attest', token: b.token, keyId: b.key_id, kind: b.kind, via } };
 }
 
 export async function sha256HexOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {

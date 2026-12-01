@@ -68,7 +68,8 @@ void main() {
     expect(requested, 0);
   });
 
-  test('imports, watch runs and trackless runs are skipped without reading the gate', () async {
+  test('imports, trackless runs and (unless the phone relays them) watch runs are skipped without reading the gate',
+      () async {
     var gateReads = 0;
     final attestor = RunAttestor(
       gateOpen: () async {
@@ -85,6 +86,28 @@ void main() {
       _run('c', points: 0),
     ]);
     expect(gateReads, 0);
+  });
+
+  test('a phone that relays watch runs attests them as the paired phone (decisions § 2677)', () async {
+    final submitted = <String, Map<String, dynamic>>{};
+    final watchRun = _run('w', source: RunSource.watch);
+    final requested = <String>[];
+    final attestor = RunAttestor(
+      gateOpen: () async => true,
+      requestToken: (hash) async {
+        requested.add(hash);
+        return const AttestToken.appAttest(token: 'o', keyId: 'k', kind: 'assertion');
+      },
+      submit: (id, token) async => submitted[id] = token.body(id),
+      trackSha: (track) async => ApiClient.localTrackSha256(track),
+      attestsWatchRuns: true,
+    );
+    await attestor.attest([_run('p'), watchRun, _run('s', source: RunSource.strava)]);
+    expect(requested, hasLength(2));
+    expect(requested.last, attestRequestHash('w', ApiClient.localTrackSha256(watchRun.track)));
+    expect(submitted.keys, ['p', 'w']);
+    expect(submitted['p']!.containsKey('via'), isFalse);
+    expect(submitted['w']!['via'], 'paired_phone');
   });
 
   test('a failure on one run never throws and does not stop the next', () async {
@@ -166,6 +189,10 @@ void main() {
         {'run_id': runId, 'platform': 'play_integrity', 'token': 't'});
     expect(const AttestToken.appAttest(token: 'o', keyId: 'k', kind: 'assertion').body(runId),
         {'run_id': runId, 'platform': 'app_attest', 'token': 'o', 'key_id': 'k', 'kind': 'assertion'});
+    expect(const AttestToken.playIntegrity('t').asRelayed().body(runId),
+        {'run_id': runId, 'platform': 'play_integrity', 'token': 't', 'via': 'paired_phone'});
+    expect(const AttestToken.appAttest(token: 'o', keyId: 'k', kind: 'assertion').asRelayed().body(runId),
+        {'run_id': runId, 'platform': 'app_attest', 'token': 'o', 'key_id': 'k', 'kind': 'assertion', 'via': 'paired_phone'});
   });
 
   group('IosAppAttestSource', () {
@@ -228,6 +255,15 @@ void main() {
       expect(h.posted, hasLength(1));
       expect(h.saved.last?.attested, isTrue);
       expect(h.saved.last?.keyId, 'key-1');
+    });
+
+    test('a relayed watch run attests with the same key and posts via paired_phone', () async {
+      final h = harness();
+      final token = (await h.source.requestToken(hash))!.asRelayed();
+      await h.source.submit(runId, token);
+      expect(h.posted.single['via'], 'paired_phone');
+      expect(h.posted.single['kind'], 'attestation');
+      expect(h.saved.last?.attested, isTrue);
     });
 
     test('later runs assert with the attested key', () async {

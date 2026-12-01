@@ -5,7 +5,8 @@
 /// malformed request spends nothing); then the caller's JWT; then the gate —
 /// off, nothing else runs and nothing reaches Google; then the per-user rate
 /// limit (fail closed); then the run, which must be the caller's own, recorded
-/// by the app, with its track uploaded; then the track bytes, whose hash the
+/// live by the phone or a watch (an Apple Watch run attested by the iPhone
+/// that relayed it, § 2677), with its track uploaded; then the track bytes, whose hash the
 /// token must be bound to; then Google (Play Integrity) or the App Attest
 /// check against the caller's registered key (§ 2671); then the summary is
 /// stored. The raw
@@ -22,6 +23,7 @@ import {
   verifyAttestation,
 } from './app_attest.ts';
 import {
+  attestedBy,
   attestRequestHash,
   type AttestRequest,
   evaluatePlayVerdict,
@@ -53,6 +55,7 @@ export interface RunAttestDeps {
   trackBytes: (trackUrl: string) => Promise<Uint8Array<ArrayBuffer> | null>;
   /// Null when the service-account secret is unset or unreadable.
   decodeToken: ((token: string) => Promise<unknown>) | null;
+  /// The database derives `recorder` and `attested_by` itself (§ 2677).
   record: (
     request: AttestRequest,
     trackVersion: string,
@@ -163,7 +166,11 @@ export function makeRunAttestHandler(deps: RunAttestDeps): (req: Request) => Pro
     }
     // Someone else's run answers as a missing one, so ids cannot be probed.
     if (!src || src.user_id !== userId) return json({ error: 'not_found' }, 404);
-    if (src.source !== 'app') return json({ error: 'not_attestable' }, 422);
+    // A run the phone or a watch recorded live, with an attester that fits
+    // its source and the platform (§ 2677).
+    if (attestedBy(src.source, request.platform, request.via) === null) {
+      return json({ error: 'not_attestable' }, 422);
+    }
     if (!src.track_url || !src.track_version) return json({ error: 'track_not_uploaded' }, 409);
 
     if (request.platform === 'play_integrity' ? !deps.decodeToken : !deps.appAttest) {

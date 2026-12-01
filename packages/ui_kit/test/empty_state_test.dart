@@ -109,4 +109,91 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('secondary actions sit under the CTA as text buttons, '
+      'each wired to its own callback', (tester) async {
+    final taps = <String>[];
+    await _pump(
+      tester,
+      EmptyState(
+        icon: Icons.directions_run,
+        title: 'Welcome',
+        ctaLabel: 'Record a run',
+        onCta: () => taps.add('record'),
+        secondaryActions: [
+          EmptyStateAction(
+              label: 'Import', icon: Icons.upload, onPressed: () => taps.add('import')),
+          EmptyStateAction(
+              label: 'Plan', icon: Icons.event, onPressed: () => taps.add('plan')),
+        ],
+      ),
+    );
+    expect(find.widgetWithText(FilledButton, 'Record a run'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Import'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Plan'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Import')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Record a run')).dy));
+    await tester.tap(find.text('Import'));
+    await tester.tap(find.text('Plan'));
+    await tester.tap(find.text('Record a run'));
+    expect(taps, ['import', 'plan', 'record']);
+  });
+
+  testWidgets('inline is one short row with a small icon and no scrollable, '
+      'even under bounded height', (tester) async {
+    var taps = 0;
+    await _pump(
+      tester,
+      Column(
+        children: [
+          EmptyState.inline(
+            icon: Icons.emoji_events_outlined,
+            title: 'No challenges joined',
+            ctaLabel: 'Browse',
+            onCta: () => taps++,
+          ),
+        ],
+      ),
+    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.emoji_events_outlined)).size, 20);
+    expect(
+      find.descendant(
+          of: find.byType(EmptyState),
+          matching: find.byType(SingleChildScrollView)),
+      findsNothing,
+    );
+    expect(tester.getSize(find.byType(EmptyState)).height, lessThan(80));
+    final context = tester.element(find.text('No challenges joined'));
+    expect(tester.widget<Text>(find.text('No challenges joined')).style?.fontSize,
+        Theme.of(context).textTheme.bodyMedium?.fontSize);
+    await tester.tap(find.widgetWithText(TextButton, 'Browse'));
+    expect(taps, 1);
+  });
+
+  testWidgets('inline wraps its action under long copy at 2x text on a '
+      '320 dp row instead of overflowing', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+            size: Size(320, 640), textScaler: TextScaler.linear(2)),
+        child: Scaffold(
+          body: Column(children: [
+            EmptyState.inline(
+              icon: Icons.near_me,
+              title: 'Aucun coureur à proximité pour le moment',
+              body: 'Activez la découverte dans les paramètres.',
+              ctaLabel: 'Paramètres',
+              onCta: () {},
+            ),
+          ]),
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.text('Paramètres')).dy,
+        greaterThan(tester.getTopLeft(find.textContaining('Aucun')).dy));
+  });
 }

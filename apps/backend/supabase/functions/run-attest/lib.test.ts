@@ -13,6 +13,7 @@ import {
   googleAccessToken,
   MAX_TOKEN_AGE_MS,
   PACKAGE_NAME,
+  attestedBy,
   parseAttestBody,
   parseServiceAccount,
   PLAY_INTEGRITY_SCOPE,
@@ -46,7 +47,7 @@ function payload(over: {
 Deno.test('parseAttestBody: accepts the contract and lower-cases the id', () => {
   const r = parseAttestBody({ run_id: RUN.toUpperCase(), platform: 'play_integrity', token: 'tok' });
   assert(r.ok);
-  if (r.ok) assertEquals(r.request, { runId: RUN, platform: 'play_integrity', token: 'tok' });
+  if (r.ok) assertEquals(r.request, { runId: RUN, platform: 'play_integrity', token: 'tok', via: null });
 });
 
 const KEY_ID = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
@@ -55,8 +56,22 @@ Deno.test('parseAttestBody: an App Attest body carries its key id and kind', () 
   const r = parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 'obj', key_id: KEY_ID, kind: 'attestation' });
   assertEquals(r, {
     ok: true,
-    request: { runId: RUN, platform: 'app_attest', token: 'obj', keyId: KEY_ID, kind: 'attestation' },
+    request: { runId: RUN, platform: 'app_attest', token: 'obj', keyId: KEY_ID, kind: 'attestation', via: null },
   });
+});
+
+Deno.test('parseAttestBody: via paired_phone is carried as a claim (decisions § 2677)', () => {
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: 'tok', via: 'paired_phone' }), {
+    ok: true,
+    request: { runId: RUN, platform: 'play_integrity', token: 'tok', via: 'paired_phone' },
+  });
+  assertEquals(
+    parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 'o', key_id: KEY_ID, kind: 'assertion', via: 'paired_phone' }),
+    {
+      ok: true,
+      request: { runId: RUN, platform: 'app_attest', token: 'o', keyId: KEY_ID, kind: 'assertion', via: 'paired_phone' },
+    },
+  );
 });
 
 Deno.test('parseAttestBody: refuses each malformed field', () => {
@@ -74,9 +89,19 @@ Deno.test('parseAttestBody: refuses each malformed field', () => {
     ok: false,
     error: 'invalid_key_id',
   });
+  // KEY_ID ends in 'c=' (low bits clear); 'd=' decodes to the same bytes.
+  const twin = KEY_ID.slice(0, 42) + 'd=';
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', key_id: twin, kind: 'assertion' }), {
+    ok: false,
+    error: 'invalid_key_id',
+  });
   assertEquals(parseAttestBody({ run_id: RUN, platform: 'app_attest', token: 't', key_id: KEY_ID, kind: 'x' }), {
     ok: false,
     error: 'invalid_kind',
+  });
+  assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: 't', via: 'watch' }), {
+    ok: false,
+    error: 'invalid_via',
   });
   assertEquals(parseAttestBody({ run_id: RUN, platform: 'play_integrity', token: '' }), {
     ok: false,
@@ -86,6 +111,21 @@ Deno.test('parseAttestBody: refuses each malformed field', () => {
     ok: false,
     error: 'invalid_token',
   });
+});
+
+Deno.test('attestedBy: derived from the source and platform, the via claim only checked (decisions § 2677)', () => {
+  assertEquals(attestedBy('app', 'play_integrity', null), 'recorder');
+  assertEquals(attestedBy('app', 'app_attest', null), 'recorder');
+  assertEquals(attestedBy('app', 'app_attest', 'paired_phone'), null);
+  assertEquals(attestedBy('app', 'play_integrity', 'paired_phone'), null);
+  // App Attest on a watch run is the relaying iPhone's, claimed or not.
+  assertEquals(attestedBy('watch', 'app_attest', 'paired_phone'), 'paired_phone');
+  assertEquals(attestedBy('watch', 'app_attest', null), 'paired_phone');
+  // No Android phone relays a Wear OS run: Play Integrity on one is the watch's own.
+  assertEquals(attestedBy('watch', 'play_integrity', null), 'recorder');
+  assertEquals(attestedBy('watch', 'play_integrity', 'paired_phone'), null);
+  assertEquals(attestedBy('strava', 'play_integrity', null), null);
+  assertEquals(attestedBy('healthkit', 'app_attest', null), null);
 });
 
 Deno.test('attestRequestHash: the documented derivation, pinned', async () => {
