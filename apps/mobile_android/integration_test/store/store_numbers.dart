@@ -14,6 +14,8 @@ import '../../lib/local_routine_store.dart' show StoredRoutine;
 import '../../lib/pace_analysis.dart';
 import '../../lib/preferences.dart' show UnitFormat, formatDistanceForPref;
 import '../../lib/race_predictor.dart';
+import '../../lib/screens/run_screen.dart' show LiveStatsOverlay;
+import '../../lib/widgets/live_run_map.dart' show LiveRunMap;
 import '../../lib/run_altitude.dart';
 import '../../lib/run_stats.dart';
 import '../../lib/screens/session_detail_screen.dart' show sessionKindFromString;
@@ -22,6 +24,7 @@ import '../../lib/session_steps.dart';
 import '../../lib/training.dart' show PredictionConfidence, fmtHms;
 import '../../lib/training_service.dart';
 import '../../lib/widgets/race_predictor_card.dart' show raceLadderSlug;
+import 'demo_data.dart';
 import 'store_capture_kit.dart';
 import 'store_selectors.dart';
 
@@ -352,6 +355,101 @@ Map<String, Object?> routineNumbers(
     'exercise_count': routine.exerciseCount,
     'exercises': exercises,
   };
+}
+
+/// Read while the live-run capture is on screen: what the stats panel
+/// prints and how much of the run the map draws. The clock must have passed
+/// a minute and the distance the panel prints must be what the scripted
+/// location covered, give or take the recorder's filtering, or the capture
+/// fails; `trace_points` is the track the map draws, and `map_in_view`
+/// whether the map fills the screen above the stats panel.
+Map<String, Object?> liveRunNumbers(
+    WidgetTester tester, double scriptedMetres) {
+  final stats = tester.widget<LiveStatsOverlay>(StoreSelectors.liveStats);
+  final map = tester.widget<LiveRunMap>(StoreSelectors.liveMap);
+  final parts = stats.time.split(':').map(int.tryParse).toList();
+  if (parts.contains(null)) fail('the live clock reads "${stats.time}"');
+  final seconds = parts.fold<int>(0, (a, b) => a * 60 + b!);
+  final km = double.tryParse(stats.distanceValue.replaceAll(',', '.'));
+  if (km == null) fail('the live distance reads "${stats.distanceValue}"');
+  final metres = stats.distanceUnit.toLowerCase().startsWith('km') ? km * 1000 : km;
+  if ((metres - scriptedMetres).abs() > scriptedMetres * 0.25 + 50) {
+    fail('the live panel reads ${stats.distanceValue} ${stats.distanceUnit} '
+        'after ${scriptedMetres.round()} m of scripted fixes');
+  }
+  final mapRect = tester.getRect(StoreSelectors.liveMap);
+  final statsRect = tester.getRect(StoreSelectors.liveStats);
+  return {
+    'clock': stats.time,
+    'elapsed_s': seconds,
+    'distance': stats.distanceValue,
+    'distance_unit': stats.distanceUnit,
+    'distance_m': metres.round(),
+    'pace': stats.primaryValue,
+    'trace_points': map.track.length,
+    'map_in_view': mapRect.top <= 0.5 && mapRect.height >= statsRect.height,
+    'paused': stats.paused,
+  };
+}
+
+/// Read while the club capture is on screen: the club's name in the app
+/// bar, the next-event card and the post cards wholly in view.
+Map<String, Object?> clubNumbers(WidgetTester tester) {
+  final clear = _clearView(tester);
+  final event = StoreSelectors.clubNextEvent;
+  if (event.evaluate().isEmpty) fail('the club draws no next-event card');
+  final eventInView = _fullyIn(clear, tester.getRect(event.first));
+  final cards = StoreSelectors.clubPostCards;
+  var postsInView = 0;
+  for (var i = 0; i < cards.evaluate().length; i++) {
+    if (_fullyIn(clear, tester.getRect(cards.at(i)))) postsInView++;
+  }
+  final going = find
+      .descendant(
+          of: find.byType(Scaffold).last,
+          matching: find.textContaining('$kDemoClubGoing'))
+      .evaluate()
+      .isNotEmpty;
+  return {
+    'event': kDemoClubEventTitle,
+    'event_in_view': eventInView,
+    'going_shown': going,
+    'going': kDemoClubGoing,
+    'posts': cards.evaluate().length,
+    'posts_in_view': postsInView,
+  };
+}
+
+/// Read while the park-course capture is on screen: each board row as
+/// drawn, top to bottom, with its time parsed back, and how many sit wholly
+/// in the captured screen. A board out of order fails the capture.
+Map<String, Object?> parkBoardNumbers(WidgetTester tester) {
+  final clear = _clearView(tester);
+  final rows = StoreSelectors.parkBoardRows;
+  final times = <int>[];
+  var inView = 0;
+  for (var i = 0; i < rows.evaluate().length; i++) {
+    final texts = textsUnder(tester, rows.at(i));
+    final time = texts.map(_clockSeconds).whereType<int>().firstOrNull;
+    if (time == null) fail('board row ${i + 1} reads "${texts.join(' | ')}", no time');
+    if (times.isNotEmpty && time < times.last) {
+      fail('board row ${i + 1} ($time s) is faster than the row above it');
+    }
+    times.add(time);
+    if (_fullyIn(clear, tester.getRect(rows.at(i)))) inView++;
+  }
+  return {
+    'rows': times.length,
+    'rows_in_view': inView,
+    'times_s': times,
+  };
+}
+
+int? _clockSeconds(String s) {
+  final m = RegExp(r'^(\d+):(\d{2})(?::(\d{2}))?$').firstMatch(s.trim());
+  if (m == null) return null;
+  final a = int.parse(m[1]!), b = int.parse(m[2]!);
+  return m[3] == null ? a * 60 + b : (a * 60 + b) * 60 + int.parse(m[3]!);
 }
 
 /// MM:SS or H:MM:SS, as the predictor card prints a time.

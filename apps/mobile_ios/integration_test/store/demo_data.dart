@@ -71,6 +71,21 @@ List<StoredRoutineExercise> demoRoutineExercises() {
   ];
 }
 
+/// The club the club capture opens, seeded by store_demo_seed.sql: the demo
+/// runner and four others, Saturday's long run two days out with
+/// [kDemoClubGoing] going, and [kDemoClubPosts] posts from the others.
+const kDemoClubSlug = 'wrenfield-harriers';
+const kDemoClubEventTitle = 'Saturday long run';
+const kDemoClubGoing = 5;
+const kDemoClubPosts = 3;
+
+/// The park course the park-course capture opens, seeded by
+/// store_demo_seed.sql: Central Park's loop of drives with this season's
+/// board of [kDemoParkBoardSize] other runners, fastest first.
+const kDemoParkSlug = 'store-demo-central-park';
+const kDemoParkCourseSlug = 'full-loop';
+const kDemoParkBoardSize = 5;
+
 /// The raced 10K tune-up the Race-time predictor anchors on ([tuneUp10k]).
 const kTuneUpMetres = 10020.0;
 const kTuneUpSeconds = 2870;
