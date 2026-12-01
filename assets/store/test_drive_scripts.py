@@ -21,6 +21,7 @@ sleep 0.5
 for i in $(seq 1 200); do echo "I/flutter: frame $i"; done
 for f in $THREKIR_STUB_FILES; do printf x > "$out/$f"; done
 printf 'All tests passed.'
+exit "${THREKIR_STUB_EXIT:-0}"
 """
 
 # `adb shell` reads stdin to EOF unless given -n, as the real client does; a
@@ -46,7 +47,7 @@ def stub(directory, name, body):
 
 
 class DriveScriptTest(unittest.TestCase):
-    def run_script(self, script, marker, files):
+    def run_script(self, script, marker, files, exit_code=0):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = os.path.join(tmp, "bin")
             os.mkdir(bin_dir)
@@ -57,7 +58,8 @@ class DriveScriptTest(unittest.TestCase):
                        SUPABASE_ANON_KEY="stub",
                        STORE_APP="mobile_android",
                        THREKIR_STUB_MARKER=marker,
-                       THREKIR_STUB_FILES=" ".join(files))
+                       THREKIR_STUB_FILES=" ".join(files),
+                       THREKIR_STUB_EXIT=str(exit_code))
             return subprocess.run(
                 ["bash", os.path.join(HERE, script), "emulator-5554",
                  os.path.join(tmp, "out")],
@@ -81,6 +83,19 @@ class DriveScriptTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("THREKIR_DRIVE_EXIT=0", r.stdout)
         self.assertIn("I/flutter: frame 200", r.stdout)
+
+    # Both scripts run under set -e, which the drive's process substitution
+    # inherits: a failing drive used to end it before the marker, so every
+    # real test failure read as "exited without a status".
+    def test_a_failing_drive_reports_its_own_status(self):
+        for script, marker, files in (
+                ("record-preview.sh", "THREKIR_PREVIEW_READY", ["marks.json"]),
+                ("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS", [])):
+            with self.subTest(script=script):
+                r = self.run_script(script, marker, files, exit_code=1)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("THREKIR_DRIVE_EXIT=1", r.stdout)
+                self.assertIn("flutter drive exited 1;", r.stderr)
 
 
 if __name__ == "__main__":

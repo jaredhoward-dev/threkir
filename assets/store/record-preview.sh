@@ -90,6 +90,8 @@ ready_at=""
 drive_exit=""
 # flutter drive's output is read line by line so the recorder starts on the
 # suite's READY line; every line is echoed for the job log.
+# The substitution inherits set -e, so its status is taken with || and not
+# read from $? afterwards: a failed drive would end it before the marker.
 while IFS= read -r line; do
   printf '%s\n' "$line"
   [[ "$line" == THREKIR_DRIVE_EXIT=* ]] && drive_exit="${line#*=}"
@@ -108,7 +110,7 @@ done < <(STORE_PREVIEW_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
   --dart-define=WEB_BASE_URL="http://$HOST:7777" \
   --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$?")
+  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1 && rc=0 || rc=$?; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc")
 stop_recording
 
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the preview script failed (its log is above)" >&2; exit 1; }

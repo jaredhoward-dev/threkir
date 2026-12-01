@@ -65,6 +65,8 @@ cd "$REPO_ROOT/apps/$STORE_APP"
 # the local demo one from store_demo_seed.sql, signed in by the app's own
 # loopback-only dev auto-login. flutter drive's output is read line by line
 # for the grant line; every line is echoed for the job log.
+# The substitution inherits set -e, so its status is taken with || and not
+# read from $? afterwards: a failed drive would end it before the marker.
 drive_exit=""
 while IFS= read -r line; do
   printf '%s\n' "$line"
@@ -80,7 +82,7 @@ done < <(STORE_SCREENSHOTS_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
   --dart-define=WEB_BASE_URL="http://$HOST:7777" \
   --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$?")
+  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1 && rc=0 || rc=$?; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc")
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the capture failed (its log is above)" >&2; exit 1; }
 
 for name in run-zones.png run-splits.png run-pacing.png progress.png plan.png coach.png session-plan.png gym-routine.png club.png park-course.png live-run.png bounds.json numbers.json; do
