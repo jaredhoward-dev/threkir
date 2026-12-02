@@ -687,6 +687,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get commonDismiss => 'Dispensar';
 
   @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Remover substituição';
 
   @override
@@ -7660,8 +7675,8 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -14315,10 +14330,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get nutritionNutrientReached => 'Objetivo atingido';
+  String get nutritionNutrientReached => 'Meta atingida';
 
   @override
-  String get nutritionNutrientUntargeted => 'Sem objetivo diário';
+  String get nutritionNutrientUntargeted => 'Sem meta diária';
 
   @override
   String get nutritionWater => 'Água';
@@ -15360,10 +15375,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Essas datas sobrepõem-se ao plano “$plan” de $name ($start – $end). Escolha uma data de início depois de ele terminar.';
+    return 'Essas datas sobrepõem-se ao plano “$plan” de $name ($range). Escolha uma data de início depois de ele terminar.';
   }
 
   @override
@@ -20377,14 +20391,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semanas',
       one: '$weeks semana',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20414,14 +20428,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Criado';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days dias',
       one: '$days dia',
     );
-    return 'Recuperação após $race: $_temp0 sem plano ($from – $to)';
+    return 'Recuperação após $race: $_temp0 sem plano ($range)';
   }
 
   @override
@@ -22707,6 +22721,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
 
   @override
+  String get parksCoursesFailed =>
+      'Não foi possível carregar os percursos, por isso não são contados nem encontrados na pesquisa.';
+
+  @override
   String get parksRetry => 'Tentar novamente';
 
   @override
@@ -22898,6 +22916,18 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get parksNoEfforts =>
       'Ainda não há tempos nesta classificação. Corra o percurso e o seu será o primeiro.';
+
+  @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores nesta classificação.',
+      one: '$n corredor nesta classificação.',
+      zero: 'Ainda não há tempos nesta classificação.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get parksSignInForBoards =>
@@ -24938,6 +24968,21 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get boardFlagErrorFailed =>
       'Não foi possível enviar. Tente novamente.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first e $second';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25620,6 +25665,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get commonDismiss => 'Dispensar';
+
+  @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
+  }
 
   @override
   String get settingsDevicesRemoveOverride => 'Remover substituição';
@@ -32591,8 +32651,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -40282,10 +40342,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Essas datas se sobrepõem ao plano “$plan” de $name ($start – $end). Escolha uma data de início depois que ele terminar.';
+    return 'Essas datas se sobrepõem ao plano “$plan” de $name ($range). Escolha uma data de início depois que ele terminar.';
   }
 
   @override
@@ -45290,14 +45349,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semanas',
       one: '$weeks semana',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -45327,14 +45386,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get seasonPlanPlanCreated => 'Criado';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days dias',
       one: '$days dia',
     );
-    return 'Recuperação após $race: $_temp0 sem plano ($from – $to)';
+    return 'Recuperação após $race: $_temp0 sem plano ($range)';
   }
 
   @override
@@ -47624,6 +47683,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
 
   @override
+  String get parksCoursesFailed =>
+      'Não foi possível carregar os percursos, então eles não são contados nem encontrados na busca.';
+
+  @override
   String get parksRetry => 'Tentar novamente';
 
   @override
@@ -47815,6 +47878,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get parksNoEfforts =>
       'Ainda não há tempos nesta classificação. Corra o percurso e o seu será o primeiro.';
+
+  @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores nesta classificação.',
+      one: '$n corredor nesta classificação.',
+      zero: 'Ainda não há tempos nesta classificação.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get parksSignInForBoards =>
@@ -49852,4 +49927,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get boardFlagErrorFailed => 'Não foi possível enviar. Tente de novo.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first e $second';
+  }
 }

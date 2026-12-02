@@ -8,7 +8,7 @@
 
 begin;
 
-select plan(35);
+select plan(36);
 
 -- ── The closure list ──
 select ok(private.park_course_seasonal_closures_ok(
@@ -234,7 +234,25 @@ select is(pg_temp.state('pss-west-loop'),
 
 update park_courses set status = 'open', season_reopens_on = null where slug = 'pss-west-loop';
 update park_courses set status = 'seasonal' where slug = 'pss-manual-loop';
-select is(private.sync_park_course_seasons(), 1, 'the every-park call changes only the course at a boundary');
+-- The every-park call acts on every course in the database, so its return
+-- counts any other data's boundaries too: read the changes it logged on this
+-- suite's courses, and hold the return to the changes it logged in all.
+create temp table pss_every_park as
+select count(*)::int as logged_all,
+       count(*) filter (where course_slug like 'pss-%')::int as logged_ours,
+       null::integer as returned
+  from park_course_status_actions where actor_id is null;
+update pss_every_park set returned = private.sync_park_course_seasons();
+select is(
+  (select (select count(*)::int from park_course_status_actions
+            where actor_id is null and course_slug like 'pss-%') - logged_ours
+     from pss_every_park),
+  1, 'the every-park call changes only the course at a boundary');
+select is(
+  (select returned from pss_every_park),
+  (select (select count(*)::int from park_course_status_actions where actor_id is null) - logged_all
+     from pss_every_park),
+  'the every-park call returns the status changes it made');
 select is(pg_temp.state('pss-west-loop'),
   'seasonal:' || (now() at time zone 'Pacific/Kiritimati')::date::text || ':1',
   'and makes it seasonal on its park''s day');

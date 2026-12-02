@@ -163,9 +163,12 @@ select is((select status from park_courses where id = pg_temp.c(1)), 'open',
 
 -- ── a dry run ──────────────────────────────────────────────────────────────
 
+-- The sweep weighs every course in the database, so each read of what it
+-- returns is scoped to this suite's courses.
 create temp table pcac_dry as select * from private.close_park_courses_failing_runs(true);
 select set_eq(
-  $$ select park_course_id from pcac_dry $$,
+  $$ select park_course_id from pcac_dry
+      where park_course_id in (select id from park_courses where slug like 'pcac-%') $$,
   array[pg_temp.c(1), pg_temp.c(6), pg_temp.c(9)],
   'a dry run lists the courses whose runs fail the same way, with the flag off');
 select ok((select bool_and(not closed) from pcac_dry), 'a dry run says it closed nothing');
@@ -182,7 +185,8 @@ update private.feature_flags set enabled = true where name = 'park_course_attemp
 
 create temp table pcac_on as select * from private.close_park_courses_failing_runs();
 select set_eq(
-  $$ select park_course_id from pcac_on where closed $$,
+  $$ select park_course_id from pcac_on
+      where closed and park_course_id in (select id from park_courses where slug like 'pcac-%') $$,
   array[pg_temp.c(1), pg_temp.c(6), pg_temp.c(9)],
   'with the flag on the sweep closes those courses');
 
@@ -246,8 +250,9 @@ select is(
 -- ── idempotent ─────────────────────────────────────────────────────────────
 
 create temp table pcac_again as select * from private.close_park_courses_failing_runs();
--- refusal: every qualifying course is already closed, so a second pass has nothing to close
-select is((select count(*)::int from pcac_again), 0, 'a second pass closes nothing new');
+-- every qualifying course is already closed, so a second pass has nothing to close
+select is((select count(*)::int from pcac_again where park_course_id in (select id from park_courses where slug like 'pcac-%')), 0,
+  'a second pass closes nothing new');
 select is(
   (select count(*)::int from park_course_status_actions
     where park_course_id in (select id from park_courses where slug like 'pcac-%')),
@@ -294,7 +299,8 @@ select is(
 -- A closed park's courses are left alone.
 update parks set is_active = false where id = 'a8a80000-0000-0000-0000-0000000000e1';
 select is(
-  (select count(*)::int from private.close_park_courses_failing_runs(true, now() + interval '1 hour')),
+  (select count(*)::int from private.close_park_courses_failing_runs(true, now() + interval '1 hour')
+    where park_course_id in (select id from park_courses where slug like 'pcac-%')),
   0, 'a course in a park that is not active is never considered');
 update parks set is_active = true where id = 'a8a80000-0000-0000-0000-0000000000e1';
 

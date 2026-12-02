@@ -33,6 +33,7 @@ import 'settings_safety_screen.dart';
 import 'sign_in_screen.dart';
 import 'sim_watch_screen.dart';
 import 'your_shares_screen.dart';
+import '../screen_names.dart';
 
 /// The You tab's settings list: a search over every row, then web's groups
 /// in web's order — Profile, Preferences, Apps & data, Account & legal
@@ -137,12 +138,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted && on) setState(() => _sharesEnabled = true);
   }
 
-  Future<void> _open(Widget Function(BuildContext) builder) async {
-    await Navigator.push(context, MaterialPageRoute(builder: builder));
+  Future<void> _open(
+      ScreenName name, Widget Function(BuildContext) builder) async {
+    await Navigator.push(
+        context, MaterialPageRoute(settings: name.settings, builder: builder));
     widget.onSubScreenClosed?.call();
   }
 
-  Future<void> _openAfterSignIn(Widget Function(BuildContext) builder) async {
+  Future<void> _openAfterSignIn(
+      ScreenName name, Widget Function(BuildContext) builder) async {
     final api = widget.apiClient;
     if (api == null) {
       showTopBanner(
@@ -150,20 +154,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     if (api.userId != null) {
-      _open(builder);
+      _open(name, builder);
       return;
     }
     final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => SignInScreen(apiClient: api)),
+      MaterialPageRoute(
+        settings: ScreenName.signIn.settings,
+        builder: (_) => SignInScreen(apiClient: api),
+      ),
     );
     if (ok == true && mounted) {
       setState(() {});
-      _open(builder);
+      _open(name, builder);
     }
   }
 
   void _openPreferences(PreferencesPage page, {PreferencesRow? focus}) =>
-      _open((_) => SettingsPreferencesScreen(
+      _open(
+          ScreenName.settingsPreferences,
+          (_) => SettingsPreferencesScreen(
             page: page,
             focus: focus,
             apiClient: widget.apiClient,
@@ -172,7 +181,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             gymStore: widget.gymStore,
             foodStore: widget.foodStore,
             runStore: widget.runStore,
-          ));
+          ),
+        );
 
   /// The landing's rows, grouped. Each row is also a search entry, so the
   /// list and the search cannot disagree about what is here.
@@ -207,34 +217,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.person_outline,
             title: l10n.settingsAccountTitle,
             subtitle: l10n.settingsTabAccountSubtitle,
-            onTap: () => _open((_) => SettingsAccountScreen(
+            onTap: () => _open(
+                ScreenName.settingsAccount,
+                (_) => SettingsAccountScreen(
                   apiClient: widget.apiClient,
                   preferences: widget.preferences,
                   settingsSync: widget.settingsSync,
                   runStore: widget.runStore,
                   routeStore: widget.routeStore,
-                )),
+                ),
+              ),
           ),
           row(
             id: 'you-bodyMetrics',
             icon: Icons.monitor_weight_outlined,
             title: l10n.bodyMetricsTitle,
             subtitle: l10n.bodyMetricsTileSubtitle,
-            onTap: () => _openAfterSignIn((_) => SettingsBodyMetricsScreen(
+            onTap: () => _openAfterSignIn(
+                ScreenName.bodyMetrics,
+                (_) => SettingsBodyMetricsScreen(
                   api: widget.apiClient,
                   settingsSync: widget.settingsSync,
                   preferences: widget.preferences,
-                )),
+                ),
+              ),
           ),
           row(
             id: 'you-safety',
             icon: Icons.health_and_safety,
             title: l10n.safetyTitle,
             subtitle: l10n.safetyTileSubtitle,
-            onTap: () => _openAfterSignIn((_) => SettingsSafetyScreen(
+            onTap: () => _openAfterSignIn(
+                ScreenName.settingsSafety,
+                (_) => SettingsSafetyScreen(
                   api: widget.apiClient,
                   settingsSync: widget.settingsSync,
-                )),
+                ),
+              ),
           ),
           // Follow requests were reachable only from a switch deep in the
           // privacy rows, and only once the profile was private (#1374).
@@ -245,7 +264,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icon: Icons.person_add_alt,
               title: l10n.followRequestsTitle,
               subtitle: l10n.youFollowRequestsSubtitle,
-              onTap: () => _open((_) => FollowRequestsScreen(api: api!)),
+              onTap: () => _open(
+                  ScreenName.followRequests,
+                  (_) => FollowRequestsScreen(api: api!),
+                ),
             ),
         ],
       ),
@@ -271,13 +293,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.link,
             title: l10n.integrationsTitle,
             subtitle: l10n.settingsTabIntegrationsSubtitle,
-            onTap: () => _open((_) => SettingsIntegrationsScreen(
+            onTap: () => _open(
+                ScreenName.settingsIntegrations,
+                (_) => SettingsIntegrationsScreen(
                   apiClient: widget.apiClient,
                   heartRate: widget.heartRate,
                   treadmill: widget.treadmill,
                   preferences: widget.preferences,
                   settingsSync: widget.settingsSync,
-                )),
+                ),
+              ),
           ),
           row(
             id: 'you-devices',
@@ -286,10 +311,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: signedIn
                 ? l10n.settingsTabDevicesSubtitle
                 : l10n.settingsDevicesSignedOutSubtitle,
-            onTap: () => _openAfterSignIn((_) => DevicesScreen(
+            onTap: () => _openAfterSignIn(
+                ScreenName.devices,
+                (_) => DevicesScreen(
                   api: widget.apiClient!,
                   currentDeviceId: widget.preferences.deviceId,
-                )),
+                ),
+              ),
           ),
           // A null onTap renders the row disabled with its reason, never a
           // tappable row that silently does nothing (#666 I16).
@@ -302,12 +330,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : l10n.settingsTabGearSubtitle,
             onTap: gearStore == null
                 ? null
-                : () => _open((_) => GearScreen(
+                : () => _open(
+                    ScreenName.gear,
+                    (_) => GearScreen(
                       api: widget.apiClient,
                       preferences: widget.preferences,
                       store: gearStore,
                       runStore: widget.runStore,
-                    )),
+                    ),
+                  ),
           ),
           if (_sharesEnabled)
             row(
@@ -315,8 +346,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icon: Icons.share_outlined,
               title: l10n.sharesTitle,
               subtitle: l10n.sharesTileSubtitle,
-              onTap: () =>
-                  _openAfterSignIn((_) => YourSharesScreen(social: _social)),
+              onTap: () => _openAfterSignIn(
+                  ScreenName.yourShares,
+                  (_) => YourSharesScreen(social: _social),
+                ),
             ),
         ],
       ),
@@ -328,22 +361,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.favorite_outline,
             title: l10n.proTitle,
             subtitle: l10n.settingsTabProSubtitle,
-            onTap: () =>
-                _open((_) => SettingsProScreen(apiClient: widget.apiClient)),
+            onTap: () => _open(
+                ScreenName.settingsPro,
+                (_) => SettingsProScreen(apiClient: widget.apiClient),
+              ),
           ),
           row(
             id: 'you-about',
             icon: Icons.info_outline,
             title: l10n.aboutTitle,
             subtitle: l10n.settingsTabAboutSubtitle,
-            onTap: () => _open((_) => const SettingsAboutScreen()),
+            onTap: () => _open(
+                ScreenName.settingsAbout,
+                (_) => const SettingsAboutScreen(),
+              ),
           ),
           row(
             id: 'you-help',
             icon: Icons.help_outline,
             title: l10n.helpTitle,
             subtitle: l10n.helpSettingsSubtitle,
-            onTap: () => _open((_) => const HelpScreen()),
+            onTap: () => _open(ScreenName.help, (_) => const HelpScreen()),
           ),
         ],
       ),
@@ -431,7 +469,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (kDebugMode)
                 SettingsSection(rows: [
                   LineCalibrationEntry(
-                    onOpen: () => _open((_) => const LineCalibrationScreen()),
+                    onOpen: () => _open(
+                        ScreenName.lineCalibration,
+                        (_) => const LineCalibrationScreen(),
+                      ),
                   ),
                 ]),
               if (localBackend)
@@ -442,7 +483,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.watch_outlined,
                       title: l10n.simWatchTitle,
                       subtitle: l10n.settingsTabSimWatchSubtitle,
-                      onTap: () => _open((_) => const SimWatchScreen()),
+                      onTap: () => _open(
+                          ScreenName.simWatch,
+                          (_) => const SimWatchScreen(),
+                        ),
                     ),
                   ],
                 ),

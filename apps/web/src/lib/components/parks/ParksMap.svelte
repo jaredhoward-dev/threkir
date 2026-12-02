@@ -33,7 +33,8 @@
 		id: string;
 		href: string;
 		name: string;
-		count: number;
+		/** Null until the courses are read, or when that read failed. */
+		count: number | null;
 		point: LatLng;
 	}
 
@@ -84,10 +85,15 @@
 		a.className = 'park-marker park-pin';
 		a.href = p.href;
 		a.dataset.testid = 'parks-map-pin';
-		const courses = m('parks.courseCount', { n: p.count });
-		a.setAttribute('aria-label', m('parks.markerLabel', { park: p.name, count: courses }));
 		const chip = span('park-marker-chip park-pin-chip');
-		chip.append(span('park-pin-name', p.name), span('park-pin-count', courses));
+		if (p.count == null) {
+			a.setAttribute('aria-label', p.name);
+			chip.append(span('park-pin-name', p.name));
+		} else {
+			const courses = m('parks.courseCount', { n: p.count });
+			a.setAttribute('aria-label', m('parks.markerLabel', { park: p.name, count: courses }));
+			chip.append(span('park-pin-name', p.name), span('park-pin-count', courses));
+		}
 		a.append(chip, ...foot('park-marker-dot-park'));
 		return a;
 	}
@@ -160,7 +166,7 @@
 		chipWidths = [];
 		chipHeights = [];
 		if (!map) return;
-		const ordered = [...parks].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+		const ordered = [...parks].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
 		// Grouped on where the chips will be once slid in from the edges, with
 		// boxes sized from the reader's text size (decisions § 2663).
 		const box = markerBox(parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);

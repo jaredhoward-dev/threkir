@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../backend_timeout.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../plan_overlap.dart';
 import '../training.dart';
@@ -76,8 +77,7 @@ Future<PlanOverlapAction?> confirmPlanOverlap(
                   child: Text(
                     l10n.planOverlapPlanLine(
                       p.name,
-                      formatDateMed(p.startDate, tag),
-                      formatDateMed(p.endDate, tag),
+                      formatDateRange(p.startDate, p.endDate, tag),
                     ),
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(fontWeight: FontWeight.w600),
@@ -134,10 +134,9 @@ String? planOverlapErrorText(BuildContext context, Object error) {
   if (error is PlanTrimBlockedError) {
     final tag = localeToTag(Localizations.localeOf(context));
     final date = formatDateMed(parseIsoDate(error.trimEndIso), tag);
-    final name = error.planName;
-    return name == null
+    return error.planNames.isEmpty
         ? l10n.planOverlapTrimBlockedUnnamed(date)
-        : l10n.planOverlapTrimBlocked(name, date);
+        : l10n.planOverlapTrimBlocked(formatList(l10n, error.planNames), date);
   }
   return null;
 }

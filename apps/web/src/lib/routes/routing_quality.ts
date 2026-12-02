@@ -233,11 +233,12 @@ export function identifyFailedWaypoints(
 	return out;
 }
 
-/// Collapse a sorted list of 1-based indices into a compact range
-/// string. `[3, 4, 5, 8, 11, 12]` → `"3-5, 8, 11-12"`. Used to
-/// summarise the implicated-waypoints list in the warning banner.
-export function formatWaypointRanges(indices: number[]): string {
-	if (indices.length === 0) return '';
+/// Collapse a sorted list of 1-based indices into compact ranges.
+/// `[3, 4, 5, 8, 11, 12]` → `["3-5", "8", "11-12"]`. Used to summarise
+/// the implicated-waypoints list in the warning banner, which joins them
+/// with the locale's list separator (`formatList(…, 'plain')`).
+export function waypointRanges(indices: number[]): string[] {
+	if (indices.length === 0) return [];
 	const ranges: string[] = [];
 	let start = indices[0];
 	let prev = indices[0];
@@ -251,7 +252,7 @@ export function formatWaypointRanges(indices: number[]): string {
 		prev = indices[i];
 	}
 	ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
-	return ranges.join(', ');
+	return ranges;
 }
 
 /// Compose a human-readable warning when the quality report exceeds

@@ -112,8 +112,8 @@
 						<li data-testid="earnings-total" data-currency={total.currency}>
 							<span class="total-net">{money(total.net_fee_cents, total.currency)}</span>
 							<span class="muted">
-								{t('admin.earnings.colGross')}: {money(total.gross_fee_cents, total.currency)} ·
-								{t('admin.earnings.colReversed')}: {money(total.reversed_fee_cents, total.currency)}
+								{t('common.labelValue', { label: t('admin.earnings.colGross'), value: money(total.gross_fee_cents, total.currency) })} ·
+								{t('common.labelValue', { label: t('admin.earnings.colReversed'), value: money(total.reversed_fee_cents, total.currency) })}
 							</span>
 						</li>
 					{/each}

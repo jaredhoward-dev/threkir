@@ -83,7 +83,7 @@ class LiveCourseTimerTest {
         return out
     }
 
-    private class Run(val timer: LiveCourseTimer, val events: List<CourseEvent>, val settled: CourseEvent.Finished?)
+    private class Run(val timer: LiveCourseTimer, val events: List<CourseEvent>, val settled: CourseEvent?)
 
     private fun run(spec: CourseTimingSpec, fixes: List<Fix>): Run {
         val timer = LiveCourseTimer(spec)
@@ -190,7 +190,7 @@ class LiveCourseTimerTest {
         val inSlack = endingAt(3.0)
         assertTrue("never entered the box", inSlack.events.none { it is CourseEvent.Finished })
         assertNotNull("3 m short finishes at Stop", inSlack.settled)
-        assertEquals(fixes[before].tMs + 500.0, inSlack.settled!!.endMs, 0.0)
+        assertEquals(fixes[before].tMs + 500.0, (inSlack.settled as CourseEvent.Finished).endMs, 0.0)
         assertNull("8 m short: no time", endingAt(8.0).timer.best)
     }
 
@@ -305,7 +305,7 @@ class LiveCourseTimerTest {
         repeat(10) { events += timer.offer(997.0 * degPerM, 0.0, t); t += 1000.0 }
         assertEquals(1, events.count { it is CourseEvent.Started })
         assertTrue(events.none { it is CourseEvent.Finished })
-        val settled = timer.settle()
+        val settled = timer.settle() as? CourseEvent.Finished
         assertNotNull(settled)
         assertTrue("standing adds nothing: ${settled!!.elapsedS}", settled.elapsedS < 251.0)
     }
@@ -360,7 +360,7 @@ class LiveCourseTimerTest {
             said += events.filterIsInstance<CourseEvent.Finished>().map { it.elapsedS }
             cue = courseCueAfter(cue, events)
         }
-        timer.settle()?.let { said += it.elapsedS; cue = courseCueAfter(cue, listOf(it)) }
+        (timer.settle() as? CourseEvent.Finished)?.let { said += it.elapsedS; cue = courseCueAfter(cue, listOf(it)) }
         assertEquals("each lap is announced with its own time", timer.finished.map { it.elapsedS }, said)
         assertEquals(3, cue!!.laps)
         assertEquals(timer.best!!.elapsedS, cue!!.finishedS!!, 0.0)
@@ -378,11 +378,235 @@ class LiveCourseTimerTest {
             timing = spec(beaver),
             waypoints = listOf(SavedRoute.Waypoint(0.0, 0.0), SavedRoute.Waypoint(0.0, 0.001)),
         )
-        assertNotNull(courseTimerFor(course.asRoute(), listOf(course)))
-        assertNull("no route", courseTimerFor(null, listOf(course)))
-        assertNull("a saved route", courseTimerFor(SavedRoute("r", "Mine", 1000.0, course.waypoints), listOf(course)))
-        assertNull("taken off the watch", courseTimerFor(course.asRoute(), emptyList()))
+        assertNotNull(courseTimerFor(course.asRoute(), listOf(course), "run"))
+        assertNull("no route", courseTimerFor(null, listOf(course), "run"))
+        assertNull("a saved route", courseTimerFor(SavedRoute("r", "Mine", 1000.0, course.waypoints), listOf(course), "run"))
+        assertNull("taken off the watch", courseTimerFor(course.asRoute(), emptyList(), "run"))
         val untimeable = course.copy(timing = course.timing.copy(distanceM = 0.0))
-        assertNull("no length", courseTimerFor(untimeable.asRoute(), listOf(untimeable)))
+        assertNull("no length", courseTimerFor(untimeable.asRoute(), listOf(untimeable), "run"))
+    }
+
+    // ─── the physics check (decisions § 2707) ───────────────────────────
+    //
+    // segment-match refuses an effort the matcher timed when it fails
+    // `globalSegmentEffortPhysicsRefusal` (EffortPhysicsTest holds the
+    // check to fixtures/segment_effort_physics_cases.json); the wrist must
+    // not say "Finished!" for it.
+
+    private data class Flagged(val fix: Fix, val mocked: Boolean = false, val offTrack: Boolean = false)
+
+    private fun runFlagged(spec: CourseTimingSpec, fixes: List<Flagged>, activityType: String? = "run"): Run {
+        val timer = LiveCourseTimer(spec, activityType)
+        val events = mutableListOf<CourseEvent>()
+        for (f in fixes) events += timer.offer(f.fix.lat, f.fix.lng, f.fix.tMs, f.mocked, f.offTrack)
+        return Run(timer, events, timer.settle())
+    }
+
+    private fun caseFixes(key: String) = decode(cases.first { it["key"]!!.jsonPrimitive.content == key }["track"]!!.jsonObject)
+    private fun course(slug: String) = spec(courses.first { it["slug"]!!.jsonPrimitive.content == slug })
+
+    /// The clean point to point, finished live, and the fix indices either
+    /// side of its effort: the last at or before the start, the first at or
+    /// after the finish.
+    private class Timed(val spec: CourseTimingSpec, val fixes: List<Fix>, val best: CourseEvent.Finished) {
+        val startBracket = fixes.indexOfLast { it.tMs <= best.startMs }
+        val endBracket = fixes.indexOfFirst { it.tMs >= best.endMs }
+    }
+
+    private fun ptpClean(): Timed {
+        val spec = course("synthetic-point-to-point")
+        val fixes = caseFixes("ptp_clean")
+        val best = run(spec, fixes).timer.best!!
+        return Timed(spec, fixes, best)
+    }
+
+    private fun Timed.mockedAt(i: Int, offTrack: Boolean = false) =
+        fixes.mapIndexed { k, f -> Flagged(f, mocked = k == i, offTrack = offTrack && k == i) }
+
+    @Test
+    fun `a mocked fix inside the effort is refused, not finished, and the board gets nothing`() {
+        val t = ptpClean()
+        val mid = (t.startBracket + t.endBracket) / 2
+        val r = runFlagged(t.spec, t.mockedAt(mid))
+        assertTrue("never Finished!", r.events.none { it is CourseEvent.Finished })
+        val refused = r.events.filterIsInstance<CourseEvent.Refused>().single()
+        assertEquals(EffortPhysicsRefusal.MOCKED_LOCATION, refused.reason)
+        assertEquals(t.best.startMs, refused.startMs, 0.0)
+        assertEquals(t.best.endMs, refused.endMs, 0.0)
+        assertNull(r.timer.best)
+        assertEquals(EffortPhysicsRefusal.MOCKED_LOCATION, r.timer.refusal)
+        assertTrue(r.timer.finished.isEmpty())
+        assertNull("nothing left for settle", r.settled)
+    }
+
+    @Test
+    fun `a mocked fix stored off the line is still the effort's`() {
+        val t = ptpClean()
+        val mid = (t.startBracket + t.endBracket) / 2
+        val r = runFlagged(t.spec, t.mockedAt(mid, offTrack = true))
+        assertTrue(r.events.none { it is CourseEvent.Finished })
+        assertEquals(EffortPhysicsRefusal.MOCKED_LOCATION, r.timer.refusal)
+    }
+
+    @Test
+    fun `the mocked stretch is bracketed as the server brackets it`() {
+        val t = ptpClean()
+        assertTrue(t.startBracket > 2 && t.endBracket in 0 until t.fixes.size - 1)
+        for ((i, refused) in listOf(
+            t.startBracket to true,
+            t.startBracket - 1 to false,
+            t.endBracket to true,
+            t.endBracket + 1 to false,
+        )) {
+            val r = runFlagged(t.spec, t.mockedAt(i))
+            if (refused) {
+                assertEquals("fix $i", EffortPhysicsRefusal.MOCKED_LOCATION, r.timer.refusal)
+                assertTrue("fix $i", r.events.none { it is CourseEvent.Finished })
+            } else {
+                assertNull("fix $i", r.timer.refusal)
+                assertEquals("fix $i", t.best, r.timer.best)
+                assertEquals("fix $i", listOf(t.best), r.events.filterIsInstance<CourseEvent.Finished>())
+            }
+        }
+    }
+
+    @Test
+    fun `a mocked fix long before the start is trimmed away and never refuses`() {
+        val t = ptpClean()
+        // Fifteen minutes standing before the run, a mocked fix at its
+        // beginning: past several history trims.
+        val first = t.fixes.first()
+        val standing = (0 until 900).map { Fix(first.lat, first.lng, first.tMs - (900 - it) * 1000.0) }
+        val fixes = standing.mapIndexed { k, f -> Flagged(f, mocked = k == 0) } + t.fixes.map { Flagged(it) }
+        val r = runFlagged(t.spec, fixes)
+        assertNull(r.timer.refusal)
+        assertEquals(t.best, r.timer.best)
+    }
+
+    @Test
+    fun `an on-foot time over the sprint ceiling is refused, the same effort on a ride is finished`() {
+        val t = ptpClean()
+        // The same run at 15 m/s: every instant pulled towards the first.
+        val scale = (t.spec.distanceM / t.best.elapsedS) / 15.0
+        val t0 = t.fixes.first().tMs
+        val fast = t.fixes.map { Flagged(Fix(it.lat, it.lng, t0 + (it.tMs - t0) * scale)) }
+        val onFoot = runFlagged(t.spec, fast, "run")
+        assertTrue(onFoot.events.none { it is CourseEvent.Finished })
+        assertEquals(EffortPhysicsRefusal.OVER_SPRINT_CEILING, onFoot.timer.refusal)
+        val unknown = runFlagged(t.spec, fast, null)
+        assertEquals("an unknown activity is held on foot", EffortPhysicsRefusal.OVER_SPRINT_CEILING, unknown.timer.refusal)
+        val ride = runFlagged(t.spec, fast, "cycle")
+        assertNull(ride.timer.refusal)
+        assertEquals(1, ride.events.count { it is CourseEvent.Finished })
+    }
+
+    @Test
+    fun `a jump between fixes inside the effort is refused as a teleport`() {
+        val t = ptpClean()
+        val mid = (t.startBracket + t.endBracket) / 2
+        // 150 m east for two fixes and back: a jump in a second, not a lone
+        // spike that comes straight back (which the check drops).
+        val dLng = 150.0 / (111_195.0 * kotlin.math.cos(Math.toRadians(t.fixes[mid].lat)))
+        val jumped = t.fixes.mapIndexed { k, f ->
+            Flagged(if (k == mid || k == mid + 1) Fix(f.lat, f.lng + dLng, f.tMs) else f)
+        }
+        val r = runFlagged(t.spec, jumped)
+        assertTrue(r.events.none { it is CourseEvent.Finished })
+        assertEquals(EffortPhysicsRefusal.TELEPORT, r.timer.refusal)
+    }
+
+    @Test
+    fun `a recording that ends in the finish slack with a mocked fix is refused at Stop`() {
+        val start = Gate(lat = 0.0, lng = 0.0, bearingDeg = 0.0, halfWidthM = 15.0)
+        val end = Gate(lat = 1000.0 / 111_195.0, lng = 0.0, bearingDeg = 0.0, halfWidthM = 15.0)
+        val spec = CourseTimingSpec(distanceM = 1000.0, startGate = start, endGate = end)
+        val degPerM = 1.0 / 111_195.0
+        fun timer(mockAtM: Double?): Pair<LiveCourseTimer, List<CourseEvent>> {
+            val timer = LiveCourseTimer(spec, "run")
+            val events = mutableListOf<CourseEvent>()
+            var t = 0.0
+            var y = -20.0
+            while (y <= 997.0) {
+                events += timer.offer(y * degPerM, 0.0, t, mocked = mockAtM != null && abs(y - mockAtM) < 2.0)
+                y += 4.0
+                t += 1000.0
+            }
+            return timer to events
+        }
+        val (honest, _) = timer(null)
+        assertTrue(honest.settle() is CourseEvent.Finished)
+        val (mocked, events) = timer(500.0)
+        assertTrue(events.none { it is CourseEvent.Finished || it is CourseEvent.Refused })
+        val settled = mocked.settle()
+        assertTrue("$settled", settled is CourseEvent.Refused)
+        assertEquals(EffortPhysicsRefusal.MOCKED_LOCATION, (settled as CourseEvent.Refused).reason)
+        assertNull(mocked.best)
+    }
+
+    @Test
+    fun `on a loop the board keeps the fastest lap, so a refused fastest lap refuses every lap after it`() {
+        val c = caseFixes("beaver_three_laps")
+        val beaver = course("beaver-lake-trail")
+        val clean = run(beaver, c).timer.finished
+        assertEquals(3, clean.size)
+        // Lap two is the fastest. A mocked fix in it: lap one was finished,
+        // lap two and lap three are refused, since the board's effort is
+        // lap two's.
+        val inFastest = c.indexOfFirst { it.tMs > (clean[1].startMs + clean[1].endMs) / 2 }
+        val r = runFlagged(beaver, c.mapIndexed { k, f -> Flagged(f, mocked = k == inFastest) })
+        assertEquals(listOf(clean[0]), r.timer.finished)
+        assertEquals(listOf(clean[1].startMs, clean[2].startMs), r.events.filterIsInstance<CourseEvent.Refused>().map { it.startMs })
+        assertNull(r.timer.best)
+        var cue: CourseCueView? = null
+        cue = courseCueAfter(cue, r.events)
+        assertEquals(CourseCueView(finishedS = null, laps = 3, refused = true), cue)
+        // A mocked fix in lap three, the slowest: the board keeps lap two,
+        // and every lap is finished.
+        val inSlowest = c.indexOfFirst { it.tMs > (clean[2].startMs + clean[2].endMs) / 2 }
+        val s = runFlagged(beaver, c.mapIndexed { k, f -> Flagged(f, mocked = k == inSlowest) })
+        assertEquals(clean, s.timer.finished)
+        assertEquals(clean[1], s.timer.best)
+        assertNull(s.timer.refusal)
+    }
+
+    @Test
+    fun `the screen says it won't count until a faster lap passes, and keeps it over later starts and checkpoints`() {
+        val refused = courseCueAfter(
+            CourseCueView(finishedS = null, checkpoint = 3, checkpointCount = 3),
+            listOf(CourseEvent.Refused(0.0, 600_000.0, EffortPhysicsRefusal.MOCKED_LOCATION)),
+        )
+        assertEquals(CourseCueView(finishedS = null, laps = 1, refused = true), refused)
+        assertEquals(refused, courseCueAfter(refused, listOf(CourseEvent.Started(700_000.0))))
+        assertEquals(refused, courseCueAfter(refused, listOf(CourseEvent.Checkpoint(1, 3))))
+        assertEquals(refused, courseCueAfter(refused, listOf(CourseEvent.MissedCheckpoint(2, 3))))
+        assertEquals(refused, refused.withMissed(2))
+        val passed = courseCueAfter(refused, listOf(CourseEvent.Finished(700_000.0, 1_200_000.0)))
+        assertEquals(CourseCueView(finishedS = 500.0, laps = 2), passed)
+        val words = mapOf(R.string.course_refused to "This won't count as a course time. Your run is still saved.")
+        assertEquals(words.values.single(), courseCueLabel(refused!!) { id, _ -> words.getValue(id) })
+    }
+
+    /// The refusal reads, in every Wear locale, what the phone's summary
+    /// reads for a course time that won't count (`runCourseStoppedShort`).
+    @Test
+    fun `the refusal is the phone's sentence in every locale`() {
+        val arbs = mapOf(
+            "values" to "app_en.arb",
+            "values-de" to "app_de.arb",
+            "values-es" to "app_es.arb",
+            "values-fr" to "app_fr.arb",
+            "values-ja" to "app_ja.arb",
+            "values-b+pt+BR" to "app_pt_BR.arb",
+            "values-b+pt+PT" to "app_pt.arb",
+        )
+        val l10n = WearLocales.findUp("apps/mobile_android/lib/l10n") ?: error("phone l10n not found")
+        for ((dir, arb) in arbs) {
+            val xml = java.io.File("src/main/res/$dir/strings.xml").readText()
+            val wear = Regex("""<string name="course_refused">(.*)</string>""").find(xml)?.groupValues?.get(1)
+                ?.replace("\\'", "'")
+            val phone = Json.parseToJsonElement(java.io.File(l10n, arb).readText())
+                .jsonObject["runCourseStoppedShort"]!!.jsonPrimitive.content
+            assertEquals(dir, phone, wear)
+        }
     }
 }

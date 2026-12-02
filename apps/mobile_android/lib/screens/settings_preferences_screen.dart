@@ -44,6 +44,7 @@ import '../widgets/top_banner.dart';
 import 'follow_requests_screen.dart';
 import 'nearby_area_screen.dart';
 import 'privacy_zones_screen.dart';
+import '../screen_names.dart';
 
 export '../preferences_page.dart';
 
@@ -1291,7 +1292,10 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     if (api == null) return;
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => FollowRequestsScreen(api: api)),
+      MaterialPageRoute<void>(
+        settings: ScreenName.followRequests.settings,
+        builder: (_) => FollowRequestsScreen(api: api),
+      ),
     );
   }
 
@@ -1300,7 +1304,10 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     if (api == null) return;
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => NearbyAreaScreen(api: api)),
+      MaterialPageRoute<void>(
+        settings: ScreenName.nearbyArea.settings,
+        builder: (_) => NearbyAreaScreen(api: api),
+      ),
     );
     await _loadNearbyAreaLabel();
   }
@@ -2320,6 +2327,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
+                  settings: ScreenName.privacyZones.settings,
                   builder: (_) => PrivacyZonesScreen(settingsSync: sync),
                 ),
               ),

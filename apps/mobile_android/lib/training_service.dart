@@ -331,15 +331,17 @@ class ActivePlanExistsError implements Exception {
 /// A create or clone that chose [PlanOverlapAction.trim] was refused because
 /// the plan it would end has completed workouts after the cut
 /// (`trim_training_plan`'s SQLSTATE TR001, decisions § 2061). The whole
-/// create rolled back, so nothing changed. [planName] names the plans a
-/// follow-up lookup found in the way, comma-joined in start order, null
-/// when that lookup failed or found none;
-/// [trimEndIso] is the end date the trim would have given it.
+/// create rolled back, so nothing changed. [planNames] names the plans a
+/// follow-up lookup found in the way, in start order, empty when that
+/// lookup failed or found none; the message joins them in the reader's
+/// language (`formatList`). [trimEndIso] is the end date the trim would
+/// have given it.
 class PlanTrimBlockedError implements Exception {
-  final String? planName;
+  final List<String> planNames;
   final String trimEndIso;
 
-  const PlanTrimBlockedError({required this.planName, required this.trimEndIso});
+  const PlanTrimBlockedError(
+      {required this.planNames, required this.trimEndIso});
 
   @override
   String toString() => 'plan_trim_blocked';
@@ -1468,7 +1470,7 @@ class TrainingService extends ChangeNotifier {
   Future<Object> _planCreateError(Object error, String newStartIso) async {
     if (_isOverlapViolation(error)) return const ActivePlanExistsError();
     if (!_isTrimBlocked(error)) return error;
-    String? planName;
+    var planNames = const <String>[];
     try {
       final inTheWay = [
         for (final p in await fetchActivePlans())
@@ -1476,14 +1478,12 @@ class TrainingService extends ChangeNotifier {
               planRowEndIso(p).compareTo(newStartIso) >= 0)
             p,
       ]..sort((a, b) => a.startDate.compareTo(b.startDate));
-      if (inTheWay.isNotEmpty) {
-        planName = inTheWay.map((p) => p.name).join(', ');
-      }
+      planNames = [for (final p in inTheWay) p.name];
     } catch (lookup) {
       debugPrint('plan trim refusal: active plan lookup failed: $lookup');
     }
     return PlanTrimBlockedError(
-        planName: planName, trimEndIso: dayBeforeIso(newStartIso));
+        planNames: planNames, trimEndIso: dayBeforeIso(newStartIso));
   }
 
   /// Writes the B/C race taper's per-workout patches (`raceTaperPatch`,

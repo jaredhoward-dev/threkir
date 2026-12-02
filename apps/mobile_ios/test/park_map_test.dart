@@ -80,4 +80,33 @@ void main() {
       );
     });
   }
+
+  for (final c in (_fixture['previewCases'] as List).cast<Map<String, dynamic>>()) {
+    test('preview: ${c['name']}', () {
+      final got = parseCoursePreview(c['raw']);
+      final want = c['preview'] as Map<String, dynamic>?;
+      if (want == null) {
+        expect(got, isNull);
+      } else {
+        final b = want['box'] as Map<String, dynamic>?;
+        expect(got, isNotNull);
+        expect(got!.line, [for (final p in want['line'] as List) _point(p)!]);
+        expect(
+          got.box,
+          b == null
+              ? null
+              : (
+                  south: (b['south'] as num).toDouble(),
+                  west: (b['west'] as num).toDouble(),
+                  north: (b['north'] as num).toDouble(),
+                  east: (b['east'] as num).toDouble(),
+                ),
+        );
+      }
+      expect(
+        coursePreviewExtent(got),
+        [for (final p in c['extent'] as List) _point(p)!],
+      );
+    });
+  }
 }

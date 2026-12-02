@@ -9,9 +9,11 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../fab_clearance.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../social_service.dart';
 import '../widgets/error_state.dart';
 import 'event_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Cross-club activity search: the Social hub's Events tab (named Discover
 /// until issue #1374). Mirrors
@@ -108,6 +110,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void _openEvent(PublicEventResult e) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.eventDetail.settings,
         builder: (_) => EventDetailScreen(
           social: widget.social,
           clubSlug: e.clubSlug,
@@ -161,9 +164,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       'monthly' => l10n.discoverMonthly,
       _ => l10n.discoverWeekly,
     };
-    final days = (e.recurrenceByday ?? [])
-        .map((d) => _weekdayLabel(l10n, d))
-        .join(', ');
+    final days = formatList(
+      l10n,
+      [for (final d in e.recurrenceByday ?? <String>[]) _weekdayLabel(l10n, d)],
+      kind: ListKind.plain,
+    );
     return days.isEmpty ? freq : '$freq · $days';
   }
 

@@ -855,7 +855,13 @@
 						class:ring-over={b?.exceeded}
 						class:ring-reached={b?.reached}
 						role="group"
-						aria-label={`${r.label}: ${r.consumed} ${r.unit}${r.target !== null ? ` of ${r.target} ${r.unit} target` : ''}`}
+						aria-label={m('common.labelValue', {
+							label: r.label,
+							value:
+								r.target !== null
+									? m('nutrition.ringAriaOfTarget', { consumed: r.consumed, target: r.target, unit: r.unit })
+									: `${r.consumed} ${r.unit}`,
+						})}
 					>
 						<div class="ring-dial" style={`--ring-color: ${b?.exceeded ? 'var(--color-danger)' : r.color}`}>
 							<svg viewBox="0 0 64 64" aria-hidden="true">
@@ -1229,7 +1235,7 @@
 							<div
 								class="trend-goal-line"
 								style={`bottom: ${Math.round((trendSeries.goal / trendMax) * 100)}%`}
-								title={`${m('nutrition.goalLine')}: ${trendSeries.goal} ${trendSeries.unit}`}
+								title={m('common.labelValue', { label: m('nutrition.goalLine'), value: `${trendSeries.goal} ${trendSeries.unit}` })}
 								aria-hidden="true"
 							></div>
 						{/if}
@@ -1240,7 +1246,7 @@
 								<div
 									class="trend-bar"
 									style={`height: ${Math.round((val / trendMax) * 100)}%`}
-									title={`${d.label}: ${val} ${trendSeries.unit}`}
+									title={m('common.labelValue', { label: d.label, value: `${val} ${trendSeries.unit}` })}
 								></div>
 							</div>
 						{/each}

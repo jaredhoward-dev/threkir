@@ -12,10 +12,13 @@ import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../park_course_distance.dart' show courseLapsChip, courseShapeShown;
 import '../park_courses.dart' show regionName;
+import '../park_map.dart' show parseCoursePreview;
 import '../preferences.dart' show compactDistanceForPref, formatEffortTime;
 import '../quiet_location.dart';
 import '../screens/park_courses_screen.dart';
 import '../screens/parks_screen.dart';
+import '../watch_park_courses.dart' show WatchParkCourses;
+import '../screen_names.dart';
 
 /// How many parks (and searched courses) the section lists in the All view;
 /// the parks map behind the heading's Map holds every one.
@@ -67,8 +70,8 @@ class RunAnyTimeSection extends StatefulWidget {
   State<RunAnyTimeSection> createState() => _RunAnyTimeSectionState();
 }
 
-typedef _Entry = ({ParkListing park, ParkCourseListing course});
-typedef _Park = ({ParkListing park, List<ParkCourseListing> courses});
+typedef _Entry = ({ParkListing park, ParkCourseSummary course});
+typedef _Park = ({ParkListing park, List<ParkCourseSummary> courses});
 
 /// What the section lists: the parks and searched courses after [limit].
 typedef _Listing = ({
@@ -78,10 +81,19 @@ typedef _Listing = ({
 
 class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   List<_Entry> _courses = const [];
+
+  /// Each course's start by course id, the first point of its stored preview
+  /// (decisions § 2706), read once per load rather than per build.
+  Map<String, ({double lat, double lng})> _starts = const {};
   bool _loading = true;
   bool _failed = false;
   Map<String, ParkCourseRecord> _records = const {};
   bool _recordsFailed = false;
+
+  /// Until the records answer, a course says nothing about its record rather
+  /// than "No time yet", which would be untrue of a course that has one.
+  /// Mirrors `recordsLoaded` on web `/races`.
+  bool _recordsLoaded = false;
   ({double lat, double lng})? _origin;
   StreamSubscription<Position>? _fixes;
 
@@ -120,14 +132,28 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
         widget.api.fetchParks(),
         widget.api.fetchAllParkCourses(),
       ).wait.timeout(kBackendLoadTimeout);
+      // The whole catalogue: a course on the wrist that was pulled or closed
+      // since leaves it, and one still listed is read whole and restated.
+      unawaited(WatchParkCourses().catalogueRead(
+        courses,
+        load: (id) async => (await widget.api
+                .fetchParkCourseById(id)
+                .timeout(kBackendLoadTimeout))
+            ?.course,
+      ));
       final byId = {for (final p in parks) p.park.id: p};
       if (!mounted) return;
       setState(() {
         _courses = [
           for (final c in courses)
-            if (byId[c.course.parkId] case final park?)
+            if (byId[c.parkId] case final park?)
               (park: park, course: c),
         ];
+        _starts = {
+          for (final c in courses)
+            if (parseCoursePreview(c.preview)?.line.first case final p?)
+              c.id: (lat: p.lat, lng: p.lng),
+        };
         _loading = false;
       });
     } catch (e) {
@@ -150,49 +176,52 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       final records = await widget.api
           .fetchParkCourseRecords()
           .timeout(kBackendLoadTimeout);
-      if (mounted) setState(() => _records = records);
+      if (mounted) {
+        setState(() {
+          _records = records;
+          _recordsLoaded = true;
+        });
+      }
     } catch (e) {
       debugPrint('run any time: course records read failed: $e');
       if (mounted) setState(() => _recordsFailed = true);
     }
   }
 
-  static AnyTimeCourseKey _key(_Entry e) {
-    final waypoints = e.course.segment.waypoints;
-    final first = waypoints.isEmpty ? null : waypoints.first;
-    final lat = first?['lat'];
-    final lng = first?['lng'];
-    return AnyTimeCourseKey(
-      regionCode: e.park.park.regionCode,
-      parkName: e.park.park.name,
-      courseName: e.course.segment.name,
-      slug: e.course.course.slug,
-      distanceM: e.course.segment.distanceM,
-      status: e.course.course.status,
-      start: lat is num && lng is num
-          ? (lat: lat.toDouble(), lng: lng.toDouble())
-          : null,
-    );
-  }
+  AnyTimeCourseKey _key(_Entry e) => AnyTimeCourseKey(
+        regionCode: e.park.park.regionCode,
+        parkName: e.park.park.name,
+        courseName: e.course.name,
+        slug: e.course.slug,
+        distanceM: e.course.distanceM,
+        status: e.course.status,
+        start: _starts[e.course.id],
+      );
 
+  /// A list row holds the course's preview, not its line, so the course
+  /// screen reads the course whole for itself (decisions § 2706).
   void _open(_Entry e) => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ParkCourseScreen(
+          settings: ScreenName.parkCourse.settings,
+          builder: (_) => ParkCourseScreen.byId(
             api: widget.api,
             listing: e.park,
-            course: e.course,
+            courseId: e.course.id,
+            name: e.course.name,
           ),
         ),
       );
 
   void _openPark(ParkListing park) => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.park.settings,
           builder: (_) => ParkScreen(api: widget.api, listing: park),
         ),
       );
 
   void _openMap() => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parks.settings,
           builder: (_) =>
               ParksScreen(api: widget.api, initialQuery: widget.query.trim()),
         ),
@@ -238,17 +267,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     );
   }
 
-  static ({double lat, double lng})? _start(ParkCourseListing c) {
-    final waypoints = c.segment.waypoints;
-    final first = waypoints.isEmpty ? null : waypoints.first;
-    final lat = first?['lat'];
-    final lng = first?['lng'];
-    return lat is num && lng is num
-        ? (lat: lat.toDouble(), lng: lng.toDouble())
-        : null;
-  }
-
-  static AnyTimeParkKey _parkKey(_Park p) {
+  AnyTimeParkKey _parkKey(_Park p) {
     final park = p.park.park;
     final lat = park.centroidLat;
     final lng = park.centroidLng;
@@ -256,8 +275,8 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       regionCode: park.regionCode,
       parkName: park.name,
       slug: park.slug,
-      allClosed: p.courses.every((c) => c.course.status == 'closed'),
-      starts: [for (final c in p.courses) ?_start(c)],
+      allClosed: p.courses.every((c) => c.status == 'closed'),
+      starts: [for (final c in p.courses) ?_starts[c.id]],
       location: lat != null && lng != null ? (lat: lat, lng: lng) : null,
     );
   }
@@ -269,7 +288,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       _courses,
       (e) => AnyTimeSearchView(
         parkId: e.park.park.id,
-        courseName: e.course.segment.name,
+        courseName: e.course.name,
         parkName: e.park.park.name,
         regionCode: e.park.park.regionCode,
       ),
@@ -381,8 +400,8 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
         _CourseCard(
           entry: row.course,
           awayM: row.awayM,
-          record: _records[row.course.course.course.id],
-          showRecord: signedIn && !_recordsFailed,
+          record: _records[row.course.course.id],
+          showRecord: signedIn && _recordsLoaded,
           onTap: () => _open(row.course),
           onOpenPark: () => _openPark(row.course.park),
         ),
@@ -412,8 +431,7 @@ class _CourseCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final park = entry.park.park;
-    final course = entry.course.course;
-    final segment = entry.course.segment;
+    final course = entry.course;
     final laps = courseLapsChip(course.laps);
     final pills = [
       if (laps != null)
@@ -426,7 +444,7 @@ class _CourseCard extends StatelessWidget {
         courseFactPill(context, courseShapeLabel(l10n, course.courseShape)),
     ];
     final meta = [
-      courseDistanceForPref(segment.distanceM),
+      courseDistanceForPref(course.distanceM),
       if (awayM case final away?)
         l10n.racesAnyTimeAway(compactDistanceForPref(away)),
     ].join(' · ');
@@ -458,7 +476,7 @@ class _CourseCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  segment.name,
+                  course.name,
                   style: theme.textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),

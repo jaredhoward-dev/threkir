@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection' show ListBase;
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -15,6 +16,8 @@ import 'package:flutter_map/flutter_map.dart'
     show FlutterMap, PolygonLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:ui_kit/ui_kit.dart' show EmptyState;
@@ -30,8 +33,18 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
+import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
+
+class _TempPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _TempPathProvider(this._root);
+  final Directory _root;
+
+  @override
+  Future<String?> getTemporaryPath() async => _root.path;
+}
 
 ParkListing _park({
   required String id,
@@ -74,11 +87,11 @@ List<Map<String, dynamic>> _loop({double ele = 100}) => [
     },
 ];
 
-/// A course line that counts how often it is read through.
-class _CountedLine extends ListBase<Map<String, dynamic>> {
+/// A course's preview line that counts how often it is read through.
+class _CountedLine extends ListBase<List<double>> {
   _CountedLine(this._points);
 
-  final List<Map<String, dynamic>> _points;
+  final List<List<double>> _points;
   int reads = 0;
 
   @override
@@ -88,14 +101,14 @@ class _CountedLine extends ListBase<Map<String, dynamic>> {
   set length(int value) => _points.length = value;
 
   @override
-  Map<String, dynamic> operator [](int index) => _points[index];
+  List<double> operator [](int index) => _points[index];
 
   @override
-  void operator []=(int index, Map<String, dynamic> value) =>
+  void operator []=(int index, List<double> value) =>
       _points[index] = value;
 
   @override
-  Iterator<Map<String, dynamic>> get iterator {
+  Iterator<List<double>> get iterator {
     reads++;
     return _points.iterator;
   }
@@ -185,6 +198,42 @@ GlobalSegmentLeaderboardEntry _fast(
   verified: verified,
 );
 
+/// The park lists' row for [c] (`fetchAllParkCourses`), its preview built the
+/// way the server stores it from the course's own line: `{line, box}`. A line
+/// already within the 60-point budget is stored whole.
+ParkCourseSummary _summary(ParkCourseListing c, {List<List<double>>? line}) {
+  final points = line ??
+      [
+        for (final w in c.segment.waypoints)
+          [(w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()],
+      ];
+  // By index, so a counted line counts only the screen's own reads.
+  final lats = [for (var i = 0; i < points.length; i++) points[i][0]];
+  final lngs = [for (var i = 0; i < points.length; i++) points[i][1]];
+  return ParkCourseSummary(
+    id: c.course.id,
+    parkId: c.course.parkId,
+    slug: c.course.slug,
+    status: c.course.status,
+    laps: c.course.laps,
+    courseShape: c.course.courseShape,
+    segmentId: c.segment.id,
+    name: c.segment.name,
+    distanceM: c.segment.distanceM,
+    preview: points.isEmpty
+        ? null
+        : {
+            'line': points,
+            'box': [
+              lats.reduce(math.min),
+              lngs.reduce(math.min),
+              lats.reduce(math.max),
+              lngs.reduce(math.max),
+            ],
+          },
+  );
+}
+
 class _ParksApi extends ApiClient {
   _ParksApi({
     this.parks = const [],
@@ -196,12 +245,18 @@ class _ParksApi extends ApiClient {
     this.records = const {},
     this.emptyBoards = false,
     this.emptyThisSeasonOnly = false,
+    this.emptyWhenFiltered = false,
     this.seasonBoard,
     this.monthRunners = const {},
     this.failMonthRunners = false,
     this.failRoute = false,
     this.clipFailsClosed = false,
+    this.summaries,
   }) : courses = courses ?? [_course()];
+
+  /// What the park lists read, when a test needs it other than [courses]'
+  /// own previews.
+  final List<ParkCourseSummary>? summaries;
 
   /// Run this course's read of the course route fails.
   final bool failRoute;
@@ -213,12 +268,15 @@ class _ParksApi extends ApiClient {
   final List<ParkListing> parks;
   final List<ParkCourseListing> courses;
   final String? viewer;
-  final bool failParks;
-  final bool failAllCourses;
+  bool failParks;
+  bool failAllCourses;
   final bool failRecords;
   final Map<String, ParkCourseRecord> records;
   final bool emptyBoards;
   final bool emptyThisSeasonOnly;
+
+  /// A gender or age filter leaves the fastest board empty.
+  final bool emptyWhenFiltered;
 
   /// This season's fastest board, in place of the default two rows.
   final List<GlobalSegmentLeaderboardEntry>? seasonBoard;
@@ -277,10 +335,30 @@ class _ParksApi extends ApiClient {
   Future<List<ParkCourseListing>> fetchParkCourses(String parkId) async =>
       courses;
 
+  /// Every id [fetchParkCourseById] was asked for, in order.
+  final List<String> courseByIdReads = [];
+
+  /// The next [fetchParkCourseById] fails.
+  bool failCourseById = false;
+
   @override
-  Future<List<ParkCourseListing>> fetchAllParkCourses() async {
+  Future<({ParkListing park, ParkCourseListing course})?> fetchParkCourseById(
+    String courseId,
+  ) async {
+    courseByIdReads.add(courseId);
+    if (failCourseById) throw StateError('course network down');
+    for (final c in courses) {
+      if (c.course.id == courseId) {
+        return (park: _park(id: c.course.parkId, name: 'Deep Run Park'), course: c);
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<ParkCourseSummary>> fetchAllParkCourses() async {
     if (failAllCourses) throw StateError('courses network down');
-    return courses;
+    return summaries ?? [for (final c in courses) _summary(c)];
   }
 
   @override
@@ -326,6 +404,7 @@ class _ParksApi extends ApiClient {
     leaderboardSeasons.add(season);
     leaderboardMonths.add(month);
     if (emptyBoards || (emptyThisSeasonOnly && season != null)) return [];
+    if (emptyWhenFiltered && (gender != null || ageBand != null)) return [];
     final planted = seasonBoard;
     if (planted != null && season != null) return planted;
     return season == null
@@ -474,8 +553,8 @@ void main() {
           ],
           coursesByPark: {
             'p1': [
-              _course(id: 'a', distanceM: 5000),
-              _course(id: 'b', distanceM: 21100),
+              _summary(_course(id: 'a', distanceM: 5000)),
+              _summary(_course(id: 'b', distanceM: 21100)),
             ],
           },
           search: search,
@@ -641,13 +720,18 @@ void main() {
     testWidgets('course lines are read once per load to place the parks, not '
         'on every pan or search (decisions § 2699)', (tester) async {
       phoneView(tester);
-      final lines = [_CountedLine(_loop()), _CountedLine(_loop())];
+      List<double> pair(Map<String, dynamic> w) =>
+          [(w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()];
+      final lines = [
+        _CountedLine([for (final w in _loop()) pair(w)]),
+        _CountedLine([for (final w in _loop()) pair(w)]),
+      ];
       await tester.pumpWidget(_host(ParksScreen(
         api: _ParksApi(
           parks: twoParks,
-          courses: [
-            _course(id: 'a', waypoints: lines[0]),
-            _course(id: 'b', waypoints: lines[1]),
+          summaries: [
+            _summary(_course(id: 'a'), line: lines[0]),
+            _summary(_course(id: 'b'), line: lines[1]),
           ],
         ),
       )));
@@ -684,7 +768,7 @@ void main() {
         parks: parks,
         coursesByPark: {
           for (final p in parks)
-            p.park.id: [_course(id: 'c-${p.park.id}', parkId: p.park.id)],
+            p.park.id: [_summary(_course(id: 'c-${p.park.id}', parkId: p.park.id))],
         },
         search: search,
         onSearch: (_) {},
@@ -989,6 +1073,69 @@ void main() {
       expect(find.text("Couldn't load park courses."), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
+
+    testWidgets('a failed course read counts nothing on the pins, says so, '
+        'and its retry reads them', (tester) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final api = _ParksApi(
+        parks: [
+          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
+        ],
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        failAllCourses: true,
+      );
+      await tester.pumpWidget(_host(ParksScreen(api: api)));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      expect(find.bySemanticsLabel('Pocahontas State Park'), findsOneWidget);
+      expect(find.textContaining('0 courses'), findsNothing);
+      expect(find.byKey(const Key('parks-courses-failed')), findsOneWidget);
+
+      api.failAllCourses = false;
+      await tester.tap(find.byKey(const Key('parks-courses-retry')));
+      await _settle(tester);
+      expect(find.byKey(const Key('parks-courses-failed')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('Retry after a failed load reads the courses again too',
+        (tester) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final api = _ParksApi(
+        parks: [
+          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
+        ],
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        failParks: true,
+        failAllCourses: true,
+      );
+      await tester.pumpWidget(_host(ParksScreen(api: api)));
+      await _settle(tester);
+      api
+        ..failParks = false
+        ..failAllCourses = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(
+        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
   });
 
   group('ParkCard', () {
@@ -1002,7 +1149,7 @@ void main() {
               children: [
                 ParkCard(
                   listing: _park(id: 'p1', name: 'Pocahontas State Park'),
-                  courses: courses,
+                  courses: courses?.map(_summary).toList(),
                   onTap: onTap,
                 ),
               ],
@@ -1523,6 +1670,87 @@ void main() {
 
   group('ParkCourseScreen', () {
     testWidgets(
+        'opened by id from a list row, it reads its own course whole before '
+        'drawing it (decisions § 2706)', (tester) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1', name: 'Lake Loop')]);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+            name: 'Lake Loop',
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('park-course-reading')), findsOneWidget);
+      expect(find.text('Lake Loop'), findsOneWidget);
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1']);
+      expect(find.byKey(const Key('park-course-reading')), findsNothing);
+      // The whole line: its start-and-finish point comes from the course's
+      // own geometry, which a list row no longer carries.
+      expect(
+        tester
+            .widget<SelectableText>(
+                find.byKey(const Key('course-ends-start-finish-coords')))
+            .data,
+        '37.00000, -77.00000',
+      );
+      expect(find.byType(ParkCourseMap), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a failed course read offers a retry that reads it again',
+        (tester) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1')])..failCourseById = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-read-failed')), findsOneWidget);
+      api.failCourseById = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1', 'c1']);
+      expect(find.byKey(const Key('course-ends')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a course that is gone says so rather than loading forever',
+        (tester) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1')]);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'pulled',
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-gone')), findsOneWidget);
+      // Not listed is not a failure: no "Couldn't", and no retry to offer.
+      expect(find.text('Course not found'), findsOneWidget);
+      expect(
+        find.text("This course isn't listed, or isn't listed any more."),
+        findsOneWidget,
+      );
+      expect(find.text("Couldn't open this course."), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets(
         'a loop gives one start-and-finish point to copy, read by its name', (
       tester,
     ) async {
@@ -1784,6 +2012,42 @@ void main() {
         await _settle(tester);
         expect(api.completionSeasons, [null]);
         expect(find.text('3 days'), findsOneWidget);
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'a board the runner changes says how many it shows once it loads; the '
+      'first board says nothing',
+      (tester) async {
+        tallView(tester);
+        final api = _ParksApi();
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: api,
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(),
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(find.text('Bea'), findsOneWidget);
+        expect(tester.takeAnnouncements(), isEmpty);
+
+        await tester.tap(find.text('All time'));
+        await _settle(tester);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          ['2 runners on this board.'],
+        );
+
+        await tester.tap(find.text('Most completions'));
+        await _settle(tester);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          ['1 runner on this board.'],
+        );
         await _unmount(tester);
       },
     );
@@ -2850,6 +3114,63 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('a second tap on Share GPX while the share sheet is up shares '
+        'nothing more', (tester) async {
+      tallView(tester);
+      final tmp = Directory.systemTemp.createTempSync('park_course_gpx_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(tmp);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      final sheetUp = Completer<void>();
+      var shares = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(share, (call) async {
+        shares++;
+        await sheetUp.future;
+        return 'dev.fluttercommunity.plus/share/success';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(share, null));
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final button = find.byKey(const Key('park-course-share-gpx'));
+      await tester.ensureVisible(button);
+      // The file is written for real, so the tap runs where I/O completes.
+      await tester.runAsync(() async => tester.tap(button));
+      await pumpUntil(
+        tester,
+        () => shares == 1,
+        describe: 'the first Share GPX tap to open the share sheet',
+      );
+      expect(
+        tester.widget<ButtonStyleButton>(button).onPressed,
+        isNull,
+      );
+      // A disabled button starts nothing, so one frame is the whole answer.
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pump();
+      expect(shares, 1);
+
+      sheetUp.complete();
+      await pumpUntil(
+        tester,
+        () => tester.widget<ButtonStyleButton>(button).onPressed != null,
+        describe: 'Share GPX to come back once the share sheet closes',
+      );
+      await _unmount(tester);
+    });
+
     testWidgets('an empty board is an invitation, with its filters hidden', (
       tester,
     ) async {
@@ -2877,6 +3198,37 @@ void main() {
       expect(find.text('All genders'), findsNothing);
       // The all-time completions board is what said nobody has run it.
       expect(api.completionSeasons, [null]);
+      await _unmount(tester);
+    });
+
+    testWidgets('filters that leave the board empty say so, and Reset brings '
+        'the times back', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(emptyWhenFiltered: true),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.text('Bea'), findsOneWidget);
+      await tester.tap(find.text('All genders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Women').last);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-board-empty-filtered')), findsOneWidget);
+      expect(
+        find.text('No efforts match this filter — try widening it.'),
+        findsOneWidget,
+      );
+      expect(find.text('No times on this board yet. Run the course and yours '
+          'is the first.'), findsNothing);
+      await tester.tap(find.text('Reset'));
+      await _settle(tester);
+      expect(find.text('Bea'), findsOneWidget);
       await _unmount(tester);
     });
 

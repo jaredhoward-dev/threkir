@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:core_models/core_models.dart' show ParkCourseListing;
+import 'package:core_models/core_models.dart'
+    show ParkCourseListing, ParkCourseSummary;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugPrint, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'apple_watch_route_bridge.dart' show AppleWatchRouteBridge;
 import 'gate_crossing.dart' show Gate;
 import 'live_course_timing.dart' show liveCourseGeometry;
+import 'park_courses.dart' show courseOffersWayfinding;
 import 'preferences.dart' show Preferences, VoiceCue;
 import 'route_simplify.dart' show simplifyToBudget;
 
@@ -169,8 +171,17 @@ List<Map<String, Object?>> pickWearParkCourses(
 /// it gets the one being navigated, with its line as the armed route.
 ///
 /// **When.** On every Run this course, on startup (so a watch paired since, or a
-/// list a failed push left behind, catches up), and on sign-out, which
-/// empties the list on both wrists: which parks someone runs is theirs.
+/// list a failed push left behind, catches up), on every full catalogue read
+/// ([catalogueRead]: a course pulled or closed since leaves the wrist, one
+/// edited since is sent as it now stands), and on sign-out, which empties the
+/// list on both wrists: which parks someone runs is theirs.
+///
+/// **In order.** Every operation runs after the one asked for before it
+/// ([_serial]). Each reads the stored list, awaits, then writes it and
+/// pushes, so two in flight at once lost a course, and a sign-out landing
+/// inside a Navigate was undone by its write: the departing runner's list
+/// stayed on the phone, on the Wear OS wrist, and (on an iPhone) as the
+/// armed course (decisions § 2715).
 ///
 /// **The voice switch.** Every Wear OS push also carries the phone's
 /// effective `voice_cue_types.park_course` (`park_course_voice`), and a
@@ -210,6 +221,20 @@ class WatchParkCourses {
 
   Preferences? _preferences;
 
+  /// The last operation asked for; the next one starts when it settles.
+  Future<void> _tail = Future<void>.value();
+
+  /// Run [op] once every operation asked for before it has finished. Each
+  /// op catches its own failures, and the chain ignores any that escape, so
+  /// one failure never stalls the ops behind it.
+  Future<void> _serial(Future<void> Function() op) {
+    final next = _tail.then((_) => op()).catchError((Object e) {
+      debugPrint('watch park courses op failed: $e');
+    });
+    _tail = next;
+    return next;
+  }
+
   @visibleForTesting
   void resetForTest() {
     _preferences?.removeListener(_onPreferences);
@@ -217,19 +242,22 @@ class WatchParkCourses {
     _lastPushed = null;
     _lastVoice = null;
     _lastMasterVoice = null;
+    _tail = Future<void>.value();
   }
 
   /// State the stored list to the Wear OS watch, and follow [preferences]'s
   /// park course voice switch from now on. Called once at startup.
-  Future<void> attach({Preferences? preferences}) async {
+  Future<void> attach({Preferences? preferences}) {
     if (preferences != null && !identical(preferences, _preferences)) {
       _preferences?.removeListener(_onPreferences);
       _preferences = preferences..addListener(_onPreferences);
     }
-    _lastPushed = null;
-    _lastVoice = null;
-    _lastMasterVoice = null;
-    await _publishWear(await _load());
+    return _serial(() async {
+      _lastPushed = null;
+      _lastVoice = null;
+      _lastMasterVoice = null;
+      await _publishWear(await _load());
+    });
   }
 
   /// The phone's effective park course voice switch: universal then device
@@ -258,48 +286,148 @@ class WatchParkCourses {
         (_voice == _lastVoice && _masterVoice == _lastMasterVoice)) {
       return;
     }
-    unawaited(_load().then(_publishWear));
+    unawaited(_serial(() async => _publishWear(await _load())));
   }
 
   /// The runner pressed "Run this course" on [listing].
-  Future<void> courseNavigated(ParkCourseListing listing) async {
-    try {
-      switch (defaultTargetPlatform) {
-        case TargetPlatform.android:
-          final course = wearParkCourseFor(listing);
-          if (course == null) {
-            debugPrint('park course ${listing.course.id}: not timeable on a '
-                'watch, not sent');
-            return;
+  Future<void> courseNavigated(ParkCourseListing listing) =>
+      _serial(() async {
+        try {
+          switch (defaultTargetPlatform) {
+            case TargetPlatform.android:
+              final course = wearParkCourseFor(listing);
+              if (course == null) {
+                debugPrint('park course ${listing.course.id}: not timeable '
+                    'on a watch, not sent');
+                return;
+              }
+              final list = pickWearParkCourses([
+                course,
+                for (final c in await _load())
+                  if (c['id'] != course['id']) c,
+              ]);
+              await _save(list);
+              await _publishWear(list);
+            case TargetPlatform.iOS:
+              await AppleWatchRouteBridge.armParkCourse(listing);
+            default:
+              return;
           }
-          final list = pickWearParkCourses([
-            course,
-            for (final c in await _load())
-              if (c['id'] != course['id']) c,
-          ]);
-          await _save(list);
-          await _publishWear(list);
-        case TargetPlatform.iOS:
-          await AppleWatchRouteBridge.armParkCourse(listing);
-        default:
-          return;
-      }
-    } catch (e) {
-      debugPrint('watch park course push failed: $e');
+        } catch (e) {
+          debugPrint('watch park course push failed: $e');
+        }
+      });
+
+  /// The phone read the whole catalogue ([all], every listed park course as
+  /// the park lists read it: its facts and a preview, never its line;
+  /// decisions § 2706). Each stored course is restated from its current
+  /// rows: one no longer listed (pulled, or its segment gone) or closed since
+  /// leaves the list, and every other is read whole by id through [load] and
+  /// sent as it now stands (a moved line, new checkpoints, a rename). A
+  /// course whose read fails is kept as stored and logged, never dropped: a
+  /// network blip must not take a course off the wrist. Only a full read can
+  /// say a course is gone, so a single park's read must not call this.
+  /// Nothing is read when no course is stored, and nothing is sent when the
+  /// list comes out the same.
+  ///
+  /// On an iPhone the same rule holds for the Apple Watch's one armed course
+  /// ([AppleWatchRouteBridge.armedParkCourse]): pulled or closed, it is
+  /// cleared off the wrist; still listed, it is read whole and re-armed only
+  /// when what the wrist would be told differs from what it holds; a failed
+  /// read keeps it (decisions § 2716).
+  Future<void> catalogueRead(
+    List<ParkCourseSummary> all, {
+    required Future<ParkCourseListing?> Function(String courseId) load,
+  }) =>
+      _serial(() async {
+        final byId = {for (final s in all) s.id: s};
+        switch (defaultTargetPlatform) {
+          case TargetPlatform.android:
+            await _catalogueReadWear(byId, load);
+          case TargetPlatform.iOS:
+            await _catalogueReadApple(byId, load);
+          default:
+            return;
+        }
+      });
+
+  Future<void> _catalogueReadApple(
+    Map<String, ParkCourseSummary> byId,
+    Future<ParkCourseListing?> Function(String courseId) load,
+  ) async {
+    final armed = await AppleWatchRouteBridge.armedParkCourse();
+    if (armed == null) return;
+    final id = armed['course_id'];
+    final listed = id is String ? byId[id] : null;
+    if (listed == null || !courseOffersWayfinding(listed.status)) {
+      await AppleWatchRouteBridge.clearParkCourse();
+      return;
     }
+    final ParkCourseListing? whole;
+    try {
+      whole = await load(listed.id);
+    } catch (e) {
+      debugPrint('Apple Watch park course: reading $id failed, kept: $e');
+      return;
+    }
+    if (whole == null || !courseOffersWayfinding(whole.course.status)) {
+      await AppleWatchRouteBridge.clearParkCourse();
+      return;
+    }
+    // No longer timeable on the wrist (a line or checkpoint edited out of
+    // reach): clear it rather than leave it timing by the old lines.
+    final course = AppleWatchRouteBridge.encodeParkCourseForWatch(whole);
+    if (course == null) {
+      await AppleWatchRouteBridge.clearParkCourse();
+      return;
+    }
+    if (jsonEncode(course) == jsonEncode(armed)) return;
+    await AppleWatchRouteBridge.armParkCourse(whole);
+  }
+
+  Future<void> _catalogueReadWear(
+    Map<String, ParkCourseSummary> byId,
+    Future<ParkCourseListing?> Function(String courseId) load,
+  ) async {
+    final stored = await _load();
+    if (stored.isEmpty) return;
+    final next = <Map<String, Object?>>[];
+    for (final c in stored) {
+      final id = c['id'];
+      final listed = id is String ? byId[id] : null;
+      if (listed == null || !courseOffersWayfinding(listed.status)) {
+        continue;
+      }
+      final ParkCourseListing? whole;
+      try {
+        whole = await load(listed.id);
+      } catch (e) {
+        debugPrint('watch park courses: reading $id failed, kept: $e');
+        next.add(c);
+        continue;
+      }
+      if (whole == null || !courseOffersWayfinding(whole.course.status)) {
+        continue;
+      }
+      if (wearParkCourseFor(whole) case final course?) next.add(course);
+    }
+    final list = pickWearParkCourses(next);
+    if (jsonEncode(list) == jsonEncode(stored)) return;
+    await _save(list);
+    await _publishWear(list);
   }
 
   /// Sign-out: forget the list and empty it on both wrists.
-  Future<void> clear() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(prefsKey);
-    } catch (e) {
-      debugPrint('watch park courses clear failed: $e');
-    }
-    await _publishWear(const []);
-    await AppleWatchRouteBridge.clearParkCourse();
-  }
+  Future<void> clear() => _serial(() async {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(prefsKey);
+        } catch (e) {
+          debugPrint('watch park courses clear failed: $e');
+        }
+        await _publishWear(const []);
+        await AppleWatchRouteBridge.clearParkCourse();
+      });
 
   Future<List<Map<String, Object?>>> _load() async {
     try {

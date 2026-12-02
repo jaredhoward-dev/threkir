@@ -57,9 +57,11 @@ struct ParkCourse: Codable, Equatable {
     /// A fresh timer for one run, or nil when the course cannot be box-timed.
     /// `line` is the course line the missed-checkpoint warning follows the
     /// runner along (#1438); empty, only the finish-box entry can warn.
-    func makeTimer(line: [CourseBox.Point] = []) -> CourseBoxTimer? {
+    /// `activityType` is the recording's `runs.activity_type` token, which
+    /// the physics check reads (a ride is held to its own ceiling).
+    func makeTimer(line: [CourseBox.Point] = [], activityType: String? = nil) -> CourseBoxTimer? {
         CourseBoxTimer(startGate: startGate, endGate: endGate, distanceM: distanceMetres,
-                       checkpoints: checkpoints, line: line)
+                       checkpoints: checkpoints, line: line, activityType: activityType)
     }
 
     /// The course line: the push's own when it carried one (decisions
@@ -189,7 +191,10 @@ enum ParkCourseStore {
 /// "Finished!" once one counts, with the FASTEST lap's time — the one the
 /// course board keeps — kept on screen from then on, so a loop's next lap
 /// opening at the same instant never hides it ("Finished! Best 21:42" once
-/// there is more than one lap). Each lap still buzzes as it finishes.
+/// there is more than one lap). Each lap still buzzes as it finishes. A lap
+/// the board would refuse (the physics check, decisions § 2616) says "This
+/// won't count as a course time. Your run is still saved." instead, the
+/// phone's words, and stays until a faster lap that stands replaces it.
 enum CourseTimingDisplay: Equatable {
     case timing
     case finished(seconds: Double, laps: Int)
@@ -199,11 +204,23 @@ enum CourseTimingDisplay: Equatable {
     /// lap starts over: "Missed checkpoint 3. Go back to it, or this run
     /// won't count."
     case missed(number: Int)
+    /// A lap entered the finish box, but the fastest one fails the physics
+    /// check, so the run gets no course time.
+    case refused(laps: Int)
 
     /// Whether a lap has counted: then nothing replaces the finish.
     var isFinished: Bool {
         if case .finished = self { return true }
         return false
+    }
+
+    /// Whether a lap has finished, counted or refused: then only another lap
+    /// finishing replaces the line.
+    var isLapDone: Bool {
+        switch self {
+        case .finished, .refused: return true
+        case .timing, .checkpoint, .missed: return false
+        }
     }
 
     /// The display after `events`, from `current`.
@@ -212,20 +229,32 @@ enum CourseTimingDisplay: Equatable {
         for event in events {
             switch event {
             case .started:
-                if case .finished? = display { continue }
+                if display?.isLapDone == true { continue }
                 display = .timing
             case let .checkpoint(number, count):
-                if display?.isFinished == true { continue }
+                if display?.isLapDone == true { continue }
                 display = .checkpoint(number: number, count: count)
             case let .missedCheckpoint(number, _):
-                if display?.isFinished == true { continue }
+                if display?.isLapDone == true { continue }
                 display = .missed(number: number)
             case let .finished(startMs, endMs):
                 let lap = (endMs - startMs) / 1000
-                if case let .finished(best, laps)? = display {
+                switch display {
+                case let .finished(best, laps)?:
                     display = .finished(seconds: min(best, lap), laps: laps + 1)
-                } else {
+                case let .refused(laps)?:
+                    // The timer says a lap finished only while the fastest
+                    // stands, so after a refusal this one is that lap.
+                    display = .finished(seconds: lap, laps: laps + 1)
+                default:
                     display = .finished(seconds: lap, laps: 1)
+                }
+            case .refused:
+                switch display {
+                case let .finished(_, laps)?, let .refused(laps)?:
+                    display = .refused(laps: laps + 1)
+                default:
+                    display = .refused(laps: 1)
                 }
             }
         }
@@ -245,7 +274,10 @@ enum CourseTimingDisplay: Equatable {
     /// the finish itself).
     static func haptic(for events: [CourseTimingEvent], before current: CourseTimingDisplay?) -> CourseTimingHaptic? {
         if events.contains(where: { $0.finishSeconds != nil }) { return .finished }
-        if case .finished? = current { return nil }
+        if events.contains(where: { if case .refused = $0 { return true } else { return false } }) {
+            return .refused
+        }
+        if current?.isLapDone == true { return nil }
         if events.contains(where: { if case .missedCheckpoint = $0 { return true } else { return false } }) {
             return .missedCheckpoint
         }
@@ -273,6 +305,8 @@ enum CourseTimingDisplay: Equatable {
             return String(localized: "Checkpoint \(number) of \(count)")
         case let .missed(number):
             return String(localized: "Missed checkpoint \(number). Go back to it, or this run won't count.")
+        case .refused:
+            return String(localized: "This won't count as a course time. Your run is still saved.")
         }
     }
 
@@ -292,4 +326,6 @@ enum CourseTimingHaptic: Equatable {
     case finished
     case checkpoint
     case missedCheckpoint
+    /// A lap the board would refuse: the warning buzz, never the finish's.
+    case refused
 }

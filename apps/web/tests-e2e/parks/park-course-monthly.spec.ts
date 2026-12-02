@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { insertRun, deleteRun } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
@@ -170,6 +171,22 @@ test.describe('monthly park course boards', () => {
 		await expect(page.getByTestId('park-period-next')).toBeEnabled();
 		await expect(rows.nth(0).locator('.value')).toHaveText('8:20');
 		await expect(rows.nth(1).locator('.value')).toHaveText('9:10');
+		await expect(page.getByTestId('park-board-status')).toHaveText('2 runners on this board.');
+
+		// Stepping forward into the park's month turns Next off while it holds
+		// focus. It is turned off with aria-disabled, never the disabled
+		// attribute: the HTML focus fixup rule sends focus from a button that
+		// becomes disabled to the page body (Firefox does; Chromium, which this
+		// suite runs, keeps it, so the attribute is what is asserted).
+		const next = page.getByTestId('park-period-next');
+		await next.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByTestId('park-period-month')).toHaveText(label(thisMonth));
+		await expect(next).toBeDisabled();
+		await expect(next).not.toHaveAttribute('disabled');
+		await expect(next).toBeFocused();
+		await page.getByTestId('park-period-prev').click();
+		await expect(rows.nth(0).locator('.value')).toHaveText('8:20');
 
 		await page.getByTestId('park-board-completions').click();
 		await expect(rows).toHaveCount(2);
@@ -182,6 +199,19 @@ test.describe('monthly park course boards', () => {
 
 		await page.getByTestId('park-season-this-year').click();
 		await expect(page).toHaveURL(new RegExp(`${base}$`));
+	});
+
+	test('filters that leave the board empty say so, and Clear filters brings the times back', async ({ page }) => {
+		const p = planted!;
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
+		const rows = page.getByTestId('park-board').locator('li');
+		await expect(rows.first()).toBeVisible();
+		await page.getByTestId('park-board-filters').locator('select').nth(1).selectOption('18-19');
+		await expect(page.getByTestId('park-board-empty-filtered')).toContainText('No efforts match this filter');
+		await expect(page.getByTestId('park-board-empty')).toHaveCount(0);
+		await page.getByTestId('park-board-clear-filters').click();
+		await expect(rows.first()).toBeVisible();
+		await expect(page.getByTestId('park-board-empty-filtered')).toHaveCount(0);
 	});
 
 	test('a board read that lands after a newer pick is dropped, not shown under the newer month', async ({ page, mockRoute }) => {
@@ -207,11 +237,8 @@ test.describe('monthly park course boards', () => {
 		await expect(page.getByTestId('park-period-month')).toHaveText(label(thisMonth));
 		await expect(first).toHaveText('10:00');
 
-		const landed = page.waitForResponse((r) => r.url().includes('global_segment_leaderboard') && isLastMonth(r.url()));
 		release();
-		await landed;
-		// Let the page handle the late answer before reading the board again.
-		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+		await readsSettled(page.getByTestId('park-board-section'));
 		await expect(first).toHaveText('10:00');
 		await expect(page.getByTestId('park-board').locator('li').nth(1).locator('.value')).toHaveText('11:40');
 	});
@@ -252,6 +279,27 @@ test.describe('monthly park course boards', () => {
 		await failed.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('park-course-month-runners')).toContainText('2 runners this month');
 		await expect(failed).toHaveCount(0);
+	});
+
+	test('failed fastest times are said with a retry, which reads them again', async ({ page, mockRoute }) => {
+		const p = planted!;
+		let fail = true;
+		let reads = 0;
+		await mockRoute(page, '**/rest/v1/rpc/park_course_records*', (route) => {
+			reads += 1;
+			return fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.fallback();
+		});
+		await page.goto(`/parks/us-va/${p.parkSlug}`);
+		const failed = page.getByTestId('park-records-failed');
+		await expect(failed).toBeVisible();
+		await expect(page.getByTestId('park-course-card')).toHaveCount(1);
+		const before = reads;
+		fail = false;
+		await failed.getByTestId('park-records-retry').click();
+		await expect(failed).toHaveCount(0);
+		expect(reads).toBeGreaterThan(before);
 	});
 
 	test('the month-close notice names the course, the month and the best time, and opens that month', async ({ page }) => {

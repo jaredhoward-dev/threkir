@@ -11,6 +11,12 @@ begin;
 
 select plan(13);
 
+-- The summary counts every failure in the database inside its window, so it
+-- is read before the fixture and the assertion below is on the difference
+-- this file's rows make, whatever else the queue already holds.
+create temp table failed_baseline as
+select (jobs_failed_summary(interval '15 minutes') ->> 'failed_count')::int as n;
+
 -- ── defer_job: below the ceiling re-queues ──────────────────────
 -- max_attempts default is 5. Simulate a worker that claimed once
 -- (attempts=1) then hit a transient error.
@@ -107,10 +113,10 @@ select ok(
 );
 
 -- ── jobs_failed_summary shape ───────────────────────────────────
--- In-window failures so far: the exhausted strava_event + the recent
--- token_refresh = 2.
+-- In-window failures this file added: the exhausted strava_event + the
+-- recent token_refresh = 2.
 select is(
-  (jobs_failed_summary(interval '15 minutes') ->> 'failed_count')::int,
+  (jobs_failed_summary(interval '15 minutes') ->> 'failed_count')::int - (select n from failed_baseline),
   2,
   'jobs_failed_summary counts only in-window failures'
 );

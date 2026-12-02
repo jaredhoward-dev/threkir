@@ -20,6 +20,7 @@ import '../widgets/confirm_discard.dart';
 import '../widgets/route_picker_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'route_builder_screen.dart';
+import '../screen_names.dart';
 
 /// Form for adding a run to history without recording it live.
 ///
@@ -210,6 +211,7 @@ class _AddRunScreenState extends State<AddRunScreen> {
             await (widget.openRouteBuilder?.call(context) ??
                 Navigator.of(context).push<Route>(
                   MaterialPageRoute(
+                    settings: ScreenName.routeBuilder.settings,
                     builder: (_) => RouteBuilderScreen(
                       apiClient: api!,
                       routeStore: widget.routeStore,

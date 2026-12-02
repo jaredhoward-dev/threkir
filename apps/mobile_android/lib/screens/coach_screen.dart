@@ -55,6 +55,7 @@ import 'guided_runs_screen.dart';
 import 'message_thread_screen.dart';
 import 'plan_new_screen.dart';
 import 'races_screen.dart';
+import '../screen_names.dart';
 
 /// The banner for a refused `/api/coach` request other than the daily cap,
 /// always from the catalogue: the response body is English for logs and is
@@ -429,6 +430,7 @@ class _CoachScreenState extends State<CoachScreen> {
     if (coach == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.messageThread.settings,
         builder: (_) => MessageThreadScreen(
           api: widget.api,
           partnerId: coach.userId,
@@ -1175,6 +1177,7 @@ class _CoachScreenState extends State<CoachScreen> {
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.planNew.settings,
           builder: (_) => PlanNewScreen(
             training: widget.training,
             apiClient: widget.api,
@@ -1321,7 +1324,7 @@ class _CoachScreenState extends State<CoachScreen> {
             ),
       // What the Coach reads and what is left today sit on the composer they
       // shape, so nothing but the bar stands above the messages
-      // (decisions § 2717). The allowance in the header fell under its
+      // (decisions § 2726). The allowance in the header fell under its
       // height cap on a 360 x 800 phone, scrolling the exhausted banner and
       // its See Pro link out of sight (issue #1374 finding 11).
       footer: _viewingArchiveAt == null
@@ -1355,7 +1358,10 @@ class _CoachScreenState extends State<CoachScreen> {
         icon: const Icon(Icons.headset_mic_outlined),
         label: l10n.guidedRunsTitle,
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const GuidedRunsScreen()),
+          MaterialPageRoute<void>(
+            settings: ScreenName.guidedRuns.settings,
+            builder: (_) => const GuidedRunsScreen(),
+          ),
         ),
         menuOnly: true,
       ),
@@ -1366,6 +1372,7 @@ class _CoachScreenState extends State<CoachScreen> {
           label: l10n.coachingTitle,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
+              settings: ScreenName.coaching.settings,
               builder: (_) =>
                   CoachingScreen(api: widget.api, preferences: prefs),
             ),
@@ -1394,6 +1401,7 @@ class _CoachScreenState extends State<CoachScreen> {
           label: l10n.guidedRunsTitle,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
+              settings: ScreenName.guidedRuns.settings,
               builder: (_) => const GuidedRunsScreen(),
             ),
           ),
@@ -1403,6 +1411,7 @@ class _CoachScreenState extends State<CoachScreen> {
             label: l10n.coachingTitle,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
+                settings: ScreenName.coaching.settings,
                 builder: (_) =>
                     CoachingScreen(api: widget.api, preferences: prefs),
               ),
@@ -1794,6 +1803,7 @@ class _CoachScreenState extends State<CoachScreen> {
     openFitnessSurface(
       context,
       FitnessTab.races,
+      fallbackName: ScreenName.races,
       fallback: () => RacesScreen(
         service: widget.raceService ?? RaceService(),
         api: widget.api,

@@ -6,7 +6,7 @@
 // Storage bytes live in MinIO behind Supabase Storage — SQL alone
 // can't write them. This helper:
 //   1. Reads the local Supabase anon + service_role keys via
-//      `supabase status -o json` (or env overrides).
+//      `bin/supabase status -o json` (or env overrides).
 //   2. Generates a densified track for each Virginia route by
 //      walking the route waypoints + interpolating 50-100 points
 //      with a little Gaussian jitter (simulates GPS noise).
@@ -19,8 +19,12 @@
 //
 // Run via: npm run dev:db:seed-tracks
 
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+
+const SUPABASE_CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'supabase');
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:24321';
 const SEED_USER_ID = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
@@ -53,7 +57,7 @@ function getServiceRoleKey() {
 	/** @type {unknown} */
 	let status;
 	try {
-		const out = execSync('supabase --workdir apps/backend status -o json', {
+		const out = execFileSync(SUPABASE_CLI, ['status', '-o', 'json'], {
 			stdio: ['ignore', 'pipe', 'ignore'],
 		});
 		status = JSON.parse(out.toString());

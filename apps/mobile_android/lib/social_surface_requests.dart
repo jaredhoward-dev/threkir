@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/social_screen.dart' show SocialTab;
+import 'screen_names.dart';
 
 export 'screens/social_screen.dart' show SocialTab;
 
@@ -42,13 +43,16 @@ class SocialSurfaceRequests extends ChangeNotifier {
 final SocialSurfaceRequests socialSurfaceRequests = SocialSurfaceRequests();
 
 /// Opens [tab] in the shell's Social hub, or pushes [fallback] where there is
-/// no shell to open it in.
+/// no shell to open it in, named [fallbackName].
 Future<void> openSocialSurface(
   BuildContext context,
   SocialTab tab, {
   required Widget Function() fallback,
+  required ScreenName fallbackName,
 }) async {
   if (socialSurfaceRequests.request(tab)) return;
-  await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => fallback()));
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    settings: fallbackName.settings,
+    builder: (_) => fallback(),
+  ));
 }

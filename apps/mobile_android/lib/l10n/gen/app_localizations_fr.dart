@@ -680,6 +680,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get commonDismiss => 'Fermer';
 
   @override
+  String commonLabelValue(String label, String value) {
+    return '$label : $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Supprimer le réglage';
 
   @override
@@ -7675,8 +7690,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name : $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name : $range';
   }
 
   @override
@@ -15375,10 +15390,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Ces dates chevauchent le plan « $plan » de $name ($start – $end). Choisissez une date de début après sa fin.';
+    return 'Ces dates chevauchent le plan « $plan » de $name ($range). Choisissez une date de début après sa fin.';
   }
 
   @override
@@ -20399,14 +20413,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semaines',
       one: '$weeks semaine',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20436,14 +20450,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Créé';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days jours',
       one: '$days jour',
     );
-    return 'Récupération après $race : $_temp0 sans plan ($from – $to)';
+    return 'Récupération après $race : $_temp0 sans plan ($range)';
   }
 
   @override
@@ -22744,6 +22758,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksLoadFailed => 'Impossible de charger les parcours.';
 
   @override
+  String get parksCoursesFailed =>
+      'Impossible de charger les parcours : ils ne sont ni comptés ni trouvés par la recherche.';
+
+  @override
   String get parksRetry => 'Réessayer';
 
   @override
@@ -22936,6 +22954,18 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get parksNoEfforts =>
       'Aucun temps dans ce classement pour l\'instant. Courez le parcours et le vôtre sera le premier.';
+
+  @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n coureurs dans ce classement.',
+      one: '$n coureur dans ce classement.',
+      zero: 'Pas encore de temps dans ce classement.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get parksSignInForBoards =>
@@ -24978,4 +25008,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get boardFlagErrorFailed =>
       'Impossible d\'envoyer le signalement. Réessayez.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first et $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first et $second';
+  }
 }

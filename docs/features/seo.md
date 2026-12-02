@@ -191,6 +191,41 @@ what says that state is provisional. The rule is per-HEAD, and for the run
 injector per-CALL, because `ShareRunMeta.jsonLd` is optional
 ([§ 1190](../architecture/decisions.md)).
 
+### One copy of each tag once the app is running
+
+A share Lambda's head is for readers that never run the app: crawlers that
+read the HTML, and unfurlers. A browser then boots the app from the same
+shell without hydrating it, and the page's own `<svelte:head>` renders the
+same canonical, description, `og:*`, `twitter:*` and JSON-LD again, so a
+reader ended up with two of each. `spliceIntoHead` now marks every injected
+tag the app re-renders with `data-server-head` (`markServerHead`, the same
+signal patterns the strips use), and `hooks.client.ts`'s `init` removes the
+marked tags as the client starts (`share/server_head.ts`). The title is not
+marked: the app sets `document.title`, which rewrites the existing element.
+Nor is a not-found shell's `noindex`, which nothing re-renders
+([decisions § 2710](../architecture/decisions.md)).
+
+A server-rendered page had its own way to the same double. The server renders
+with no session, so it puts an anon-reachable page (`/clubs/[slug]`, the park
+course page) in the root layout's signed-out branch. When the tab's session
+resolved before hydration, the client picked the shell branch instead; Svelte
+renders a mismatched branch from scratch and removes the server's body, but
+leaves the server's `<svelte:head>` nodes in `document.head`, so the page's own
+mount added a second canonical. Production server-renders only `/` and
+`/learn*`, which are shell-less, so this showed under the dev server, but the
+rule is general: the layout's first client render keeps the signed-out branch
+while it hydrates server markup (`holdsServerMarkup`, the same test the i18n
+store uses for `structureLocale`), and the shell takes over once mounted.
+That hand-off destroys the hydrated page and mounts it again in the shell, so
+under the dev server a signed-in page's async `onMount` runs twice and the
+first copy is destroyed mid-load; every such mount checks `componentLifetime()`
+before it opens a channel or starts a poll (decisions § 2722).
+`tests-e2e/built/head-tags-unique.spec.ts` loads a prerendered page, a
+Lambda-answered share page and a shell-booted page from a production build,
+and `tests-e2e/cross-cutting/head-tags-unique.spec.ts` the same shapes on the
+dev server, signed in where the branch can differ; both assert one canonical,
+one `og:url` and no owned tag twice.
+
 ### Deploying a change to the shell filename
 
 The shell's filename is named in three trees, and

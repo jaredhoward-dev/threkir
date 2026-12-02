@@ -971,6 +971,24 @@ abstract class AppLocalizations {
   /// **'Dismiss'**
   String get commonDismiss;
 
+  /// Joins an already-localised label to its value or note (tooltips, screen-reader labels, the roadbook fuel line, plan card facts, the ongoing run notification). Code never glues the two with a literal ': ': the separator is the locale's (ja full-width colon, fr space before the colon). Web twin common.labelValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String commonLabelValue(String label, String value);
+
+  /// Joins two already-localised sentences ({first} has no full stop of its own) for a screen-reader label, a tooltip, a dialog intro or a spoken cue. Code never glues them with a literal '. ': ja takes the ideographic full stop with no space. Web twin common.sentencePair.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}. {second}'**
+  String commonSentencePair(String first, String second);
+
+  /// Joins the two ends of a span of days, each already formatted in the locale (formatDateRange in l10n/date_format.dart). The separator is the locale's: an en dash with spaces in the Latin-script locales, ja the full-width tilde with no space, the form web gets from Intl.DateTimeFormat.formatRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String commonDateRange(String start, String end);
+
   /// Tooltip for the per-row remove-override icon button in the device override editor
   ///
   /// In en, this message translates to:
@@ -11957,8 +11975,8 @@ abstract class AppLocalizations {
   /// One overlapping active plan in the plan-overlap dialog: its name and formatted date range
   ///
   /// In en, this message translates to:
-  /// **'{name}: {start} – {end}'**
-  String planOverlapPlanLine(String name, String start, String end);
+  /// **'{name}: {range}'**
+  String planOverlapPlanLine(String name, String range);
 
   /// Plan-overlap dialog hint when only Replace is offered
   ///
@@ -23857,12 +23875,11 @@ abstract class AppLocalizations {
   /// Banner when the server refused an assignment that overlaps the named plan of the athlete
   ///
   /// In en, this message translates to:
-  /// **'Those dates overlap {name}\'s plan “{plan}” ({start} – {end}). Pick a start date after it ends.'**
+  /// **'Those dates overlap {name}\'s plan “{plan}” ({range}). Pick a start date after it ends.'**
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   );
 
   /// Banner when the server refused an overlapping assignment and the screen cannot name the plan
@@ -31888,8 +31905,8 @@ abstract class AppLocalizations {
   /// Season planner (issue #1181)
   ///
   /// In en, this message translates to:
-  /// **'{start} – {end} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}'**
-  String seasonPlanPlanWindow(String start, String end, int weeks);
+  /// **'{range} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}'**
+  String seasonPlanPlanWindow(String range, int weeks);
 
   /// Season planner (issue #1181)
   ///
@@ -31929,8 +31946,8 @@ abstract class AppLocalizations {
   /// Season planner (issue #1181)
   ///
   /// In en, this message translates to:
-  /// **'Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({from} – {to})'**
-  String seasonPlanRecoveryLine(String race, int days, String from, String to);
+  /// **'Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({range})'**
+  String seasonPlanRecoveryLine(String race, int days, String range);
 
   /// Season planner (issue #1181)
   ///
@@ -35331,6 +35348,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load park courses.'**
   String get parksLoadFailed;
 
+  /// Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the courses, so they aren\'t counted or found by search.'**
+  String get parksCoursesFailed;
+
   /// Park courses (#1313): web key parks.retry.
   ///
   /// In en, this message translates to:
@@ -35636,6 +35659,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No times on this board yet. Run the course and yours is the first.'**
   String get parksNoEfforts;
+
+  /// Park course boards: spoken to a screen reader once a board the runner re-sorted, re-filtered or moved to another period has loaded; how many runners it shows. Web key parks.boardStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{No times on this board yet.} =1{{n} runner on this board.} other{{n} runners on this board.}}'**
+  String parksBoardStatus(int n);
 
   /// Park courses (#1313): web key parks.signInForBoards.
   ///
@@ -38592,6 +38621,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t send the flag. Try again.'**
   String get boardFlagErrorFailed;
+
+  /// CLDR's list pattern for exactly two items joined by 'and' ({first} and {second} are already-localised names). Applied by formatList in lib/l10n/list_format.dart; code never joins a list with a literal ', '. Must equal what Intl.ListFormat(locale, {type: 'conjunction'}) gives on web for two items (list_format.test.ts checks every ARB). Spanish 'y' becomes 'e' before an i sound in code, not here.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String listAndPair(String first, String second);
+
+  /// CLDR's list pattern between an item and the rest of a list of three or more ({first} is one item, {second} the rest, already joined). Also the separator of a plain run of facts in a screen-reader label. ja '、', most others ', '. Must equal web's Intl.ListFormat (list_format.test.ts).
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {second}'**
+  String listAndMiddle(String first, String second);
+
+  /// CLDR's list pattern for the last two items of a list of three or more joined by 'and' ({first} is the second-to-last item, {second} the last). en keeps the serial comma, de/fr/es/pt do not. Must equal web's Intl.ListFormat (list_format.test.ts).
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, and {second}'**
+  String listAndEnd(String first, String second);
 }
 
 class _AppLocalizationsDelegate

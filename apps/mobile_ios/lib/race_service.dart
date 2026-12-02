@@ -561,17 +561,13 @@ class RaceService extends ChangeNotifier {
       }
     }
 
-    try {
-      final raw =
-          await _c.rpc('search_race_listings', params: params, get: true);
-      return ((raw ?? <dynamic>[]) as List)
-          .whereType<Map<String, dynamic>>()
-          .map(RaceListingView.fromJson)
-          .toList();
-    } catch (e, s) {
-      debugPrint('RaceService.searchRaceListings RPC failed: $e\n$s');
-      return const [];
-    }
+    // A failed read throws: the screen offers a retry rather than reading
+    // an outage as "no races match".
+    final raw = await _c.rpc('search_race_listings', params: params, get: true);
+    return ((raw ?? <dynamic>[]) as List)
+        .whereType<Map<String, dynamic>>()
+        .map(RaceListingView.fromJson)
+        .toList();
   }
 
   /// A race course's line and markers for Drive this course

@@ -28,16 +28,19 @@ import 'package:ui_kit/ui_kit.dart'
         TextLane;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../a11y_announce.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../elevation_profile.dart' show elevationSeries;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../main.dart' show pendingArmRunWithRoute;
 import '../park_course_distance.dart';
 import '../park_courses.dart';
+import '../park_map.dart' show ParkMapPoint, parseCoursePreview;
 import '../preferences.dart';
 import '../route_guide.dart';
 import '../route_surface_label.dart';
@@ -60,18 +63,20 @@ import '../widgets/segments_panel.dart' show SegmentTierFilters;
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/old_match_note.dart';
+import '../screen_names.dart';
 
 /// One park as a card that opens it: its course lines, agency, and how many
 /// courses at what distances. Shared by the park index and the Courses view
 /// of Races & courses. Mirrors web `ParkCard.svelte`: the picture is a static
 /// thumbnail, not a map, so a list of cards fetches no tiles and the whole
 /// card, picture included, is one tap target read as one label
-/// (decisions § 2696).
+/// (decisions § 2696). The lines are the courses' stored previews, already
+/// cut to what a thumbnail draws (decisions § 2706).
 class ParkCard extends StatelessWidget {
   final ParkListing listing;
 
   /// Null while the course read is out or after it failed.
-  final List<ParkCourseListing>? courses;
+  final List<ParkCourseSummary>? courses;
   final VoidCallback onTap;
 
   const ParkCard({
@@ -86,13 +91,23 @@ class ParkCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final park = listing.park;
-    final sorted = courses == null ? null : sortedParkCourses(courses!);
+    final sorted = courses == null
+        ? null
+        : sortParkCourses(
+            courses!,
+            (c) => ParkCourseSortKey(
+              distanceM: c.distanceM,
+              name: c.name,
+              slug: c.slug,
+              status: c.status,
+            ),
+          );
     final muted = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final range = sorted == null
         ? null
         : courseDistanceRange(
-            [for (final c in sorted) c.segment.distanceM],
+            [for (final c in sorted) c.distanceM],
             activeDistanceUnit,
           );
     final summary = sorted == null || sorted.isEmpty
@@ -101,14 +116,19 @@ class ParkCard extends StatelessWidget {
     final type = parkTypeLabel(l10n, park.kind, park.agency);
     return ListCard.flush(
       onTap: onTap,
-      semanticLabel: [park.name, type, ?summary].join(', '),
+      semanticLabel:
+          formatList(l10n, [park.name, type, ?summary], kind: ListKind.plain),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ParkCourseLinesThumb(
               lines: [
-                for (final c in sorted ?? const <ParkCourseListing>[])
-                  ApiClient.globalSegmentGeometry(c.segment),
+                for (final c in sorted ?? const <ParkCourseSummary>[])
+                  [
+                    for (final p in parseCoursePreview(c.preview)?.line ??
+                        const <ParkMapPoint>[])
+                      Waypoint(lat: p.lat, lng: p.lng),
+                  ],
               ],
             ),
             Padding(
@@ -516,6 +536,7 @@ class _ParkScreenState extends State<ParkScreen> {
 
   void _openBoard(ParkCourseListing c) => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parkCourse.settings,
           builder: (_) => ParkCourseScreen(
             api: widget.api,
             listing: widget.listing,
@@ -1086,7 +1107,16 @@ enum ParkBoardKind { fastest, completions }
 class ParkCourseScreen extends StatefulWidget {
   final ApiClient? api;
   final ParkListing listing;
-  final ParkCourseListing course;
+
+  /// The course whole, from a read of its own; null when the screen was
+  /// opened by [courseId] and reads it itself.
+  final ParkCourseListing? course;
+
+  /// The course's id, which the screen reads it by when [course] is null.
+  final String courseId;
+
+  /// The course's name, the title while the screen reads the course.
+  final String? name;
 
   /// Opened from its own park's screen, so the park link goes back there
   /// rather than stacking a second copy of it.
@@ -1100,21 +1130,78 @@ class ParkCourseScreen extends StatefulWidget {
   /// maps app.
   final Future<bool> Function(Uri uri)? launch;
 
-  const ParkCourseScreen({
+  ParkCourseScreen({
     super.key,
     required this.api,
     required this.listing,
-    required this.course,
+    required ParkCourseListing this.course,
     this.fromPark = false,
     this.initialPeriod,
     this.launch,
-  });
+  })  : courseId = course.course.id,
+        name = course.segment.name;
+
+  /// A course opened from a park list row, which carries the course's
+  /// preview rather than its line: the screen reads the course whole by
+  /// [courseId] before it shows it, as the web course page does, so the map,
+  /// the gates, the GPX and live timing never run on a list's copy
+  /// (decisions § 2706).
+  const ParkCourseScreen.byId({
+    super.key,
+    required this.api,
+    required this.listing,
+    required this.courseId,
+    this.name,
+    this.fromPark = false,
+    this.initialPeriod,
+    this.launch,
+  }) : course = null;
 
   @override
   State<ParkCourseScreen> createState() => _ParkCourseScreenState();
 }
 
 class _ParkCourseScreenState extends State<ParkCourseScreen> {
+  /// The course whole: the one the screen was given, else the one it read.
+  late ParkCourseListing? _course = widget.course;
+
+  /// With no backend there is nothing to read the course from.
+  late bool _courseFailed = widget.course == null && widget.api == null;
+  bool _courseGone = false;
+
+  /// Only read once [_course] is set; the build shows a placeholder before.
+  ParkCourseListing get _c => _course!;
+
+  void _retryCourse() {
+    setState(() {
+      _courseFailed = false;
+      _courseGone = false;
+    });
+    _loadCourse();
+  }
+
+  Future<void> _loadCourse() async {
+    final api = widget.api;
+    if (api == null) {
+      setState(() => _courseFailed = true);
+      return;
+    }
+    try {
+      final found = await api
+          .fetchParkCourseById(widget.courseId)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() {
+        _course = found?.course;
+        _courseGone = found == null;
+      });
+      if (found != null) _refreshBoard();
+    } catch (e) {
+      debugPrint('park course: course read failed: $e');
+      if (mounted) setState(() => _courseFailed = true);
+    }
+  }
+
   /// The course map, which the key's start and finish entries move.
   final _map = GlobalKey<ParkCourseMapState>();
   ParkBoardKind _kind = ParkBoardKind.fastest;
@@ -1148,12 +1235,30 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   @override
   void initState() {
     super.initState();
+    if (_course == null) {
+      if (!_courseFailed) _loadCourse();
+      return;
+    }
     _refreshBoard();
   }
 
   /// Bumped by every board read; a read that lands after a newer one began
   /// is dropped, so a slow board never shows under a newer pick.
   int _boardRead = 0;
+
+  /// Whether a board has already loaded on this screen. The kind, the period
+  /// and the filters each clear the list to "Loading…" and refill it in
+  /// place, so every board after the first says how many it shows (WCAG
+  /// 4.1.3, web's `park-board-status`); the first is part of the screen.
+  bool _boardShown = false;
+
+  void _settleBoard(int n) {
+    if (_boardShown) {
+      announceForAccessibility(
+          context, AppLocalizations.of(context).parksBoardStatus(n));
+    }
+    _boardShown = true;
+  }
 
   Future<void> _refreshBoard() async {
     final api = widget.api;
@@ -1164,7 +1269,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       _completions = null;
       _boardFailed = false;
     });
-    final segmentId = widget.course.segment.id;
+    final segmentId = _c.segment.id;
     final args = boardPeriodArgs(_period);
     try {
       if (_kind == ParkBoardKind.fastest) {
@@ -1182,6 +1287,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           _fastest = board;
           if (board.isNotEmpty) _neverRun = false;
         });
+        _settleBoard(board.length);
         if (board.isEmpty && _defaultSelection && _neverRun == null) {
           await _checkNeverRun();
         }
@@ -1195,6 +1301,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
             .timeout(kBackendLoadTimeout);
         if (!mounted || read != _boardRead) return;
         setState(() => _completions = board);
+        _settleBoard(board.length);
       }
     } catch (_) {
       if (!mounted || read != _boardRead) return;
@@ -1211,7 +1318,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     try {
       final all = await api
           .fetchGlobalSegmentCompletions(
-            widget.course.segment.id,
+            _c.segment.id,
             season: null,
             limit: 1,
           )
@@ -1226,12 +1333,18 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   /// Shares the course line as GPX with its checkpoints and the geometry
   /// credit, which has to travel with the file (OpenStreetMap's licence asks
   /// for it on the exported work).
+  /// A share in flight: a second tap would write the file again and open a
+  /// second share sheet over the first.
+  bool _sharingGpx = false;
+
   Future<void> _shareGpx(BuildContext anchor) async {
+    if (_sharingGpx) return;
     final l10n = AppLocalizations.of(context);
-    final course = widget.course.course;
-    final segment = widget.course.segment;
+    final course = _c.course;
+    final segment = _c.segment;
     final park = widget.listing.park;
     final guide = parseRouteGuide(course.routeGuide);
+    setState(() => _sharingGpx = true);
     try {
       final gpx = parkCourseGpx(
         name: segment.name,
@@ -1269,6 +1382,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           l10n.routeDetailShareFailed('GPX', friendlyError(l10n, e)),
         );
       }
+    } finally {
+      if (mounted) setState(() => _sharingGpx = false);
     }
   }
 
@@ -1279,7 +1394,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     await loadParkCourseIntoRecorder(
       context,
       api: api,
-      course: widget.course,
+      course: _c,
       routeId: routeId,
       busy: (v) {
         if (mounted) setState(() => _loadingRun = v);
@@ -1294,6 +1409,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.park.settings,
         builder: (_) => ParkScreen(api: widget.api, listing: widget.listing),
       ),
     );
@@ -1303,15 +1419,42 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final course = widget.course.course;
-    final segment = widget.course.segment;
+    if (_course == null) {
+      final title = widget.name ?? widget.listing.park.name;
+      return DetailPage.placeholder(
+        title: title,
+        child: _courseFailed
+            ? AppErrorState(
+                key: const Key('park-course-read-failed'),
+                message: l10n.parksLoadFailed,
+                onRetry: _retryCourse,
+              )
+            : _courseGone
+                ? EmptyState(
+                    key: const Key('park-course-gone'),
+                    icon: Icons.park_outlined,
+                    title: l10n.parksCourseNotFoundTitle,
+                    body: l10n.parksCourseNotFoundBody,
+                  )
+                : ListView(
+                    key: const Key('park-course-reading'),
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      ListSkeleton.section(label: l10n.parksLoading, rows: 3),
+                    ],
+                  ),
+      );
+    }
+    final course = _c.course;
+    final segment = _c.segment;
     final park = widget.listing.park;
     final geometry = ApiClient.globalSegmentGeometry(segment);
     final checkpoints =
         parseCourseCheckpoints(course.checkpoints) ?? const <CourseCheckpoint>[];
     final elevation = segment.elevationM;
     final difficulty = courseDifficultyLabel(l10n, course.difficulty);
-    final pills = courseFactPills(context, widget.course, includeClimb: false);
+    final pills = courseFactPills(context, _c, includeClimb: false);
     final description = segment.description?.trim();
     final guide = parseRouteGuide(course.routeGuide);
     final api = widget.api;
@@ -1479,13 +1622,17 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                           builder: (anchor) => canNavigate || zones != null
                               ? OutlinedButton.icon(
                                   key: const Key('park-course-share-gpx'),
-                                  onPressed: () => _shareGpx(anchor),
+                                  onPressed: _sharingGpx
+                                      ? null
+                                      : () => _shareGpx(anchor),
                                   icon: const Icon(Icons.ios_share),
                                   label: Text(l10n.parksShareGpx),
                                 )
                               : FilledButton.icon(
                                   key: const Key('park-course-share-gpx'),
-                                  onPressed: () => _shareGpx(anchor),
+                                  onPressed: _sharingGpx
+                                      ? null
+                                      : () => _shareGpx(anchor),
                                   icon: const Icon(Icons.ios_share),
                                   label: Text(l10n.parksShareGpx),
                                 ),
@@ -1674,7 +1821,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
               context,
               api: api,
               kind: 'global_segment',
-              targetId: widget.course.segment.id,
+              targetId: _c.segment.id,
             ),
             icon: const Icon(Icons.people_outline, size: 18),
             label: Text(l10n.headToHeadCompare),
@@ -1703,7 +1850,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           ),
         const SizedBox(height: 8),
         if (_kind == ParkBoardKind.fastest && !_boardFailed)
-          OldMatchNote(api: api, segment: widget.course.segment),
+          OldMatchNote(api: api, segment: _c.segment),
         ..._boardBody(theme, l10n, api.userId),
       ],
     );
@@ -1740,6 +1887,17 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       final board = _fastest;
       if (board == null) {
         return [Text(l10n.segmentsPanelLeaderboardLoading, style: muted)];
+      }
+      // The course has times; filters that leave none say so, rather than
+      // "run it and yours is the first". The filters' Reset is just above.
+      if (board.isEmpty && (_gender != null || _ageBand != null)) {
+        return [
+          Text(
+            l10n.segmentsPanelLeaderboardEmptyFiltered,
+            key: const Key('park-board-empty-filtered'),
+            style: muted,
+          ),
+        ];
       }
       if (board.isEmpty) return [Text(l10n.parksNoEfforts, style: muted)];
       return [

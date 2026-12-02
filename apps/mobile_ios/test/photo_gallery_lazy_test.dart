@@ -3,7 +3,9 @@
 // decoded every one of them as soon as the section came near the screen
 // (decisions § 2697). These count the photo tiles a gallery builds in a
 // phone-sized viewport: a lazy gallery builds the rows near the viewport and
-// reaches the last photo only when scrolled to it.
+// reaches the last photo only when scrolled to it. Each tile decodes its
+// photo at the tile's size in device pixels, not the file's: where the 512 px
+// thumbnail is not generated yet the file is the full upload.
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/club_photos.dart';
+import '../lib/widgets/display_sized_image.dart';
 import '../lib/widgets/event_photos.dart';
 import '../lib/widgets/route_photos.dart';
 import '../lib/widgets/run_photos.dart';
@@ -91,10 +94,14 @@ class _GalleryApi extends ApiClient {
 }
 
 /// Pumps [gallery] below a page-sized section, the way the detail screens
-/// host it, in a 400 x 800 phone viewport.
-Future<void> _pumpInPage(WidgetTester tester, Widget gallery) async {
-  tester.view.physicalSize = const Size(400, 800);
-  tester.view.devicePixelRatio = 1;
+/// host it, in a 400 x 800 dp phone viewport at [dpr] pixels per dp.
+Future<void> _pumpInPage(
+  WidgetTester tester,
+  Widget gallery, {
+  double dpr = 1,
+}) async {
+  tester.view.physicalSize = Size(400 * dpr, 800 * dpr);
+  tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -137,6 +144,27 @@ Future<void> _expectLazy(WidgetTester tester, {int total = _count}) async {
   final atEnd = _builtPhotos();
   expect(atEnd, greaterThan(0));
   expect(atEnd, lessThan(total ~/ 2));
+}
+
+/// Every built tile asks for its photo at the tile's laid-out size times
+/// the screen's [dpr], so a 3x screen gets a sharp tile and no tile decodes
+/// the whole file.
+void _expectDisplaySized(WidgetTester tester, {required double dpr}) {
+  final images = find.descendant(
+    of: find.byWidgetPredicate((w) => w is Semantics && w.properties.image == true),
+    matching: find.byType(Image),
+  );
+  expect(images, findsWidgets);
+  for (final e in images.evaluate()) {
+    final image = (e.widget as Image).image;
+    expect(image, isA<CoverResizeImage>(),
+        reason: 'a tile decoded ${image.runtimeType} at the file size');
+    final cover = image as CoverResizeImage;
+    final box = tester.getSize(find.byWidget(e.widget));
+    expect(cover.width, (box.width * dpr).ceil());
+    expect(cover.height, (box.height * dpr).ceil());
+    expect(cover.width, lessThan(2048));
+  }
 }
 
 void main() {
@@ -185,5 +213,58 @@ void main() {
 
     expect(find.text('Photos ($_eventCount)'), findsOneWidget);
     await _expectLazy(tester, total: _eventCount);
+  });
+
+  group('tiles decode at their display size on a 3x screen', () {
+    const dpr = 3.0;
+
+    testWidgets('run photos', (tester) async {
+      await _pumpInPage(
+        tester,
+        RunPhotos(api: _GalleryApi(), runId: 'r1', runOwnerId: 'owner-1'),
+        dpr: dpr,
+      );
+      _expectDisplaySized(tester, dpr: dpr);
+    });
+
+    testWidgets('route photos', (tester) async {
+      await _pumpInPage(
+        tester,
+        RoutePhotos(
+            api: _GalleryApi(), routeId: 'rt1', routeOwnerId: 'owner-1'),
+        dpr: dpr,
+      );
+      _expectDisplaySized(tester, dpr: dpr);
+    });
+
+    testWidgets('club photos', (tester) async {
+      await _pumpInPage(tester, ClubPhotos(api: _GalleryApi(), clubId: 'c1'),
+          dpr: dpr);
+      _expectDisplaySized(tester, dpr: dpr);
+    });
+
+    // The event gallery draws a tile only once its URL is signed, which
+    // needs a live storage client, so this pumps the tile itself.
+    testWidgets('event photos', (tester) async {
+      await _pumpInPage(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: EventPhotoTile(
+            url: 'https://example.test/owner-1/p0.jpg',
+            caption: null,
+            uploader: 'Dana',
+            onTap: () {},
+          ),
+        ),
+        dpr: dpr,
+      );
+      _expectDisplaySized(tester, dpr: dpr);
+      expect(
+        (tester.widget<Image>(find.byType(Image)).image as CoverResizeImage)
+            .width,
+        450,
+      );
+    });
   });
 }

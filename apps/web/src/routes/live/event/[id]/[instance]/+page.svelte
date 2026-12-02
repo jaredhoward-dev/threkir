@@ -4,6 +4,7 @@
 	import type * as GeoJSON from 'geojson';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { onMount, onDestroy } from 'svelte';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { formatDuration as baseDuration } from '#lib/format/time.ts';
 	import { page } from '$app/state';
 	import maplibregl from '#lib/routes/maplibre.ts';
@@ -414,11 +415,15 @@
 			.subscribe();
 	}
 
+	const lifetime = componentLifetime();
 	onMount(async () => {
 		// Honour the global banner choice; the "Load map" button is the
 		// per-page acceptance path when the banner hasn't been answered.
 		if (hasAcceptedConsent()) mapConsented = true;
 		await load();
+		// Left before the load finished: onDestroy has already run, so a
+		// channel opened now would outlive the page.
+		if (lifetime.aborted) return;
 		subscribe();
 	});
 

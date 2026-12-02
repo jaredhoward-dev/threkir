@@ -142,3 +142,8 @@ __pycache__/
 # temporary; both are removed once a park's snapshot.json is written.
 scripts/parks/catalogue/**/snapshot.elevations.partial.jsonl
 scripts/parks/catalogue/**/snapshot.json.tmp
+
+# bin/supabase runs a pre-2.108.0 Supabase CLI against a renamed copy of
+# config.toml in a sibling dir like apps/.supabase-cli-XXXX/, removed on
+# exit (apps/backend/scripts/supabase_cli.mjs).
+.supabase-cli-*/

@@ -74,6 +74,7 @@
 		isCloudExportJobActive,
 	} from '#lib/backup/cloud_export_helpers.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import DateOfBirthInput from '#lib/components/DateOfBirthInput.svelte';
@@ -1680,7 +1681,7 @@
 				{/if}
 				{#if backupShortfall.sections.length > 0}
 					{m('settingsAccount.backupPartialSections', {
-						sections: backupShortfall.sections.join(', '),
+						sections: formatList(backupShortfall.sections, 'plain'),
 					})}
 				{/if}
 			</p>
@@ -1689,7 +1690,7 @@
 			<p class="warn-text" role="status" data-testid="restore-incomplete-archive">
 				{restoreResult.archiveIncompleteSections.length > 0
 					? m('settingsAccount.restoreArchiveIncomplete', {
-							sections: restoreResult.archiveIncompleteSections.join(', '),
+							sections: formatList(restoreResult.archiveIncompleteSections, 'plain'),
 						})
 					: m('settingsAccount.restoreArchiveIncompleteUnnamed')}
 			</p>

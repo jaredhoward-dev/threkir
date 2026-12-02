@@ -409,7 +409,19 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // package.json, and the largest chunk stayed 293 KB. CI measured 2780 KB on
 // the branch (run 46579494410). 2780 + the same 6 KB of cover (decisions
 // § 2470, amended 2026-12-01).
-export const MAX_CODE_KB = 2786;
+// Raised for the park rounds 2026-12-01c and d (PR #1536, twenty lanes):
+// the light course preview on the park lists, the locale list and date-range
+// formatting (formatList, Intl.ListFormat and formatRange), the labelValue
+// and sentencePair templates, the componentLifetime() mount check, and the
+// parks and Races & courses UX and accessibility fixes, merged with main's
+// Coach chat change (#1539). Route-level code only: no apps/web dependency
+// changed (the root package.json moved only the glob and minimatch override
+// pins, which are build tooling), and the largest chunk stayed 293 KB. CI
+// measured 2788 KB across 650 files on the branch merged with main (run
+// 46902054340), against 2783 across 646 on main itself (run 46876262430);
+// the entry plus the root layout node grew 81.42 -> 81.67 KB, so the shell
+// is not what grew. 2788 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2794;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

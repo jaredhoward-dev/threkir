@@ -458,7 +458,7 @@ void main() {
     await tester.pump();
     expect(
         find.text(l10n.coachingAthleteAssignOverlapNamed('Alice Runner',
-            'Surprise 10K', formatDateMed(_day(10), 'en'), formatDateMed(_day(40), 'en'))),
+            'Surprise 10K', formatDateRange(_day(10), _day(40), 'en'))),
         findsOneWidget);
     expect(find.textContaining('assign_plan_to_athlete'), findsNothing);
     expect(find.textContaining('try again'), findsNothing);
@@ -477,7 +477,7 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     expect(
         find.text(l10n.coachingAthleteAssignAfterMany('Alice Runner', 3,
-            'Spring Half, Autumn Full, Winter Ultra', formatDateMed(_day(90), 'en'))),
+            'Spring Half, Autumn Full, and Winter Ultra', formatDateMed(_day(90), 'en'))),
         findsOneWidget);
     expect(find.text(formatDateMed(_day(91), 'en')), findsOneWidget);
   });
@@ -500,7 +500,7 @@ void main() {
     await tester.pump();
     expect(
         find.text(l10n.coachingAthleteAssignOverlapNamed('Alice Runner',
-            'Early Block', formatDateMed(_day(5), 'en'), formatDateMed(_day(30), 'en'))),
+            'Early Block', formatDateRange(_day(5), _day(30), 'en'))),
         findsOneWidget);
   });
 

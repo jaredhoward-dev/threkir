@@ -22,6 +22,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show groupParksByRegion, regionName;
 import '../park_map.dart';
 import '../quiet_location.dart' show browseLocateErrorText, locateForBrowse;
+import '../watch_park_courses.dart' show WatchParkCourses;
 import '../widgets/error_state.dart';
 import '../widgets/info_tip.dart' show InfoTipButton;
 import '../widgets/live_run_map.dart' show currentBasemapIsDark;
@@ -29,6 +30,7 @@ import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart';
 import '../widgets/top_banner.dart';
 import 'park_courses_screen.dart' show ParkCard, ParkScreen;
+import '../screen_names.dart';
 
 /// The parks a search finds: by a park's own name and place, or by any of its
 /// courses' names, so a course name leads to the park that holds it. Every
@@ -36,7 +38,7 @@ import 'park_courses_screen.dart' show ParkCard, ParkScreen;
 /// ([parkSearchMatches]).
 List<ParkListing> parksMatching(
   List<ParkListing> parks,
-  Map<String, List<ParkCourseListing>> coursesByPark,
+  Map<String, List<ParkCourseSummary>> coursesByPark,
   String query,
 ) {
   final terms = parkSearchTerms(query);
@@ -51,7 +53,7 @@ List<ParkListing> parksMatching(
           (coursesByPark[listing.park.id] ?? const []).any(
             (c) => parkSearchMatches(
               terms,
-              courseName: c.segment.name,
+              courseName: c.name,
               parkName: listing.park.name,
               regionCode: listing.park.regionCode,
             ),
@@ -62,15 +64,14 @@ List<ParkListing> parksMatching(
 
 /// Where each park's marker goes, by park id ([parkMarkerPoint]); a park with
 /// nowhere to go is left out. A park with a stored centroid is placed without
-/// reading its courses; one without is placed from its course lines, the
-/// map's only read of course geometry, so the caller works this out once per
-/// read, not per build (decisions § 2699): decoding every line cost 5 ms
-/// a build at 142 courses on a laptop and 39 ms at 1,500.
+/// reading its courses; one without is placed from its courses' stored
+/// previews ([coursePreviewExtent], the box round each whole line; decisions
+/// § 2706), the map's only read of course geometry, so the caller works this
+/// out once per read, not per build (decisions § 2699).
 Map<String, ParkMapPoint> parkPinPoints(
   List<ParkListing> parks,
-  Map<String, List<ParkCourseListing>> coursesByPark,
+  Map<String, List<ParkCourseSummary>> coursesByPark,
 ) {
-  double? degrees(Object? v) => v is num ? v.toDouble() : null;
   return {
     for (final listing in parks)
       listing.park.id: ?(parkMarkerPoint(
@@ -80,8 +81,8 @@ Map<String, ParkMapPoint> parkPinPoints(
           parkMarkerPoint(null, [
             for (final c in coursesByPark[listing.park.id] ?? const [])
               [
-                for (final w in c.segment.waypoints)
-                  (lat: degrees(w['lat']), lng: degrees(w['lng'])),
+                for (final p in coursePreviewExtent(parseCoursePreview(c.preview)))
+                  (lat: p.lat, lng: p.lng),
               ],
           ])),
   };
@@ -94,6 +95,7 @@ Future<void> _pushPark(
 ) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.park.settings,
         builder: (_) => ParkScreen(api: api, listing: listing),
       ),
     );
@@ -133,7 +135,13 @@ class _ParksScreenState extends State<ParksScreen> {
   /// Every listed course, by park id. A second read that places the parks
   /// with no stored centroid and decorates the list, so a failure leaves the
   /// parks listed without their lines.
-  Map<String, List<ParkCourseListing>> _coursesByPark = const {};
+  Map<String, List<ParkCourseSummary>> _coursesByPark = const {};
+
+  /// Where the course read stands: until it answers a pin shows no count
+  /// rather than "0 courses", and a failure says so with its own retry, so a
+  /// course search that finds nothing is not mistaken for a park without
+  /// courses. Mirrors `coursesState` on web `/parks`.
+  _CoursesRead _coursesRead = _CoursesRead.loading;
 
   /// Each park's marker point, worked out once per read ([parkPinPoints])
   /// rather than on every build: the page rebuilds on every settled pan and
@@ -202,23 +210,43 @@ class _ParksScreenState extends State<ParksScreen> {
     }
   }
 
+  /// The error state's retry: the parks, and the courses unless they read.
+  void _retry() {
+    _load();
+    if (_coursesRead != _CoursesRead.ok) _loadCourses();
+  }
+
   Future<void> _loadCourses() async {
     final api = widget.api;
     if (api == null) return;
+    if (_coursesRead != _CoursesRead.loading) {
+      setState(() => _coursesRead = _CoursesRead.loading);
+    }
     try {
       final courses =
           await api.fetchAllParkCourses().timeout(kBackendLoadTimeout);
-      final byPark = <String, List<ParkCourseListing>>{};
+      // The whole catalogue: a course on the wrist that was pulled or closed
+      // since leaves it, and one still listed is read whole and restated.
+      unawaited(WatchParkCourses().catalogueRead(
+        courses,
+        load: (id) async => (await api
+                .fetchParkCourseById(id)
+                .timeout(kBackendLoadTimeout))
+            ?.course,
+      ));
+      final byPark = <String, List<ParkCourseSummary>>{};
       for (final c in courses) {
-        byPark.putIfAbsent(c.course.parkId, () => []).add(c);
+        byPark.putIfAbsent(c.parkId, () => []).add(c);
       }
       if (!mounted) return;
       setState(() {
         _coursesByPark = byPark;
         _points = parkPinPoints(_parks, byPark);
+        _coursesRead = _CoursesRead.ok;
       });
     } catch (e) {
       debugPrint('parks index: course read failed: $e');
+      if (mounted) setState(() => _coursesRead = _CoursesRead.failed);
     }
   }
 
@@ -228,7 +256,9 @@ class _ParksScreenState extends State<ParksScreen> {
             ParkMapPin(
               id: listing.park.id,
               name: listing.park.name,
-              courseCount: (_coursesByPark[listing.park.id] ?? const []).length,
+              courseCount: _coursesRead == _CoursesRead.ok
+                  ? (_coursesByPark[listing.park.id] ?? const []).length
+                  : null,
               point: point,
             ),
       ];
@@ -257,6 +287,7 @@ class _ParksScreenState extends State<ParksScreen> {
 
   Future<void> _openList() => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parksList.settings,
           builder: (_) => ParksListScreen(
             api: widget.api,
             parks: _parks,
@@ -295,7 +326,7 @@ class _ParksScreenState extends State<ParksScreen> {
     if (_error) {
       return PushedPage.placeholder(
         title: l10n.parksTitle,
-        child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _load),
+        child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _retry),
       );
     }
     if (_parks.isEmpty) {
@@ -348,6 +379,26 @@ class _ParksScreenState extends State<ParksScreen> {
               onChanged: _onSearch,
             ),
           ),
+          if (_coursesRead == _CoursesRead.failed)
+            Padding(
+              key: const Key('parks-courses-failed'),
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.parksCoursesFailed,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('parks-courses-retry'),
+                    onPressed: _loadCourses,
+                    child: Text(l10n.parksRetry),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
       map: ParksMap(
@@ -391,7 +442,7 @@ class _ParksScreenState extends State<ParksScreen> {
 class ParksListScreen extends StatefulWidget {
   final ApiClient? api;
   final List<ParkListing> parks;
-  final Map<String, List<ParkCourseListing>> coursesByPark;
+  final Map<String, List<ParkCourseSummary>> coursesByPark;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
 
@@ -513,3 +564,5 @@ class _ParksListScreenState extends State<ParksListScreen> {
     );
   }
 }
+
+enum _CoursesRead { loading, ok, failed }

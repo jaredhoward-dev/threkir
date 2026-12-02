@@ -84,7 +84,9 @@ ParkListing _park(String id, String name) => ParkListing(
       month: 11,
     );
 
-ParkCourseListing _course(
+/// A park list row: the course's facts and its stored preview, which starts
+/// at [lat] (decisions § 2706).
+ParkCourseSummary _course(
   String id,
   String parkId,
   String name, {
@@ -92,32 +94,23 @@ ParkCourseListing _course(
   int? laps,
   required double lat,
 }) =>
-    ParkCourseListing(
-      course: ParkCourseRow(
-        id: id,
-        parkId: parkId,
-        globalSegmentId: 's-$id',
-        slug: id,
-        courseShape: 'loop',
-        status: 'open',
-        geometrySource: 'osm',
-        checkpoints: const [],
-        seasonalClosures: const [],
-        laps: laps,
-        createdAt: _created,
-      ),
-      segment: GlobalSegmentRow(
-        id: 's-$id',
-        name: name,
-        waypoints: [
-          {'lat': lat, 'lng': -77.5},
-          {'lat': lat + 0.01, 'lng': -77.5},
+    ParkCourseSummary(
+      id: id,
+      parkId: parkId,
+      slug: id,
+      status: 'open',
+      laps: laps,
+      courseShape: 'loop',
+      segmentId: 's-$id',
+      name: name,
+      distanceM: distanceM,
+      preview: {
+        'line': [
+          [lat, -77.5],
+          [lat + 0.01, -77.5],
         ],
-        distanceM: distanceM,
-        surface: 'trail',
-        isActive: true,
-        createdAt: _created,
-      ),
+        'box': [lat, -77.5, lat + 0.01, -77.5],
+      },
     );
 
 class _ParksApi extends ApiClient {
@@ -134,6 +127,9 @@ class _ParksApi extends ApiClient {
   final int extraParks;
   int recordCalls = 0;
 
+  /// Holds the records read until completed.
+  Completer<void>? recordsGate;
+
   @override
   String? get userId => viewer;
 
@@ -148,8 +144,21 @@ class _ParksApi extends ApiClient {
     ];
   }
 
+  /// Every id a course screen read its course by.
+  final List<String> courseByIdReads = [];
+
+  /// The course screen's own read; none of these courses is still listed, so
+  /// the screen settles on its "gone" state without reading boards.
   @override
-  Future<List<ParkCourseListing>> fetchAllParkCourses() async {
+  Future<({ParkListing park, ParkCourseListing course})?> fetchParkCourseById(
+    String courseId,
+  ) async {
+    courseByIdReads.add(courseId);
+    return null;
+  }
+
+  @override
+  Future<List<ParkCourseSummary>> fetchAllParkCourses() async {
     if (failCourses) throw StateError('courses down');
     return [
       _course('far', 'p1', 'Far Loop', lat: 38.5),
@@ -164,6 +173,7 @@ class _ParksApi extends ApiClient {
   @override
   Future<Map<String, ParkCourseRecord>> fetchParkCourseRecords() async {
     recordCalls++;
+    await recordsGate?.future;
     if (failRecords) throw StateError('records down');
     return const {
       'far': ParkCourseRecord(season: 2026, timeSeconds: 1500, displayName: 'Bea'),
@@ -395,6 +405,29 @@ void main() {
     expect(anyTime(find.textContaining('Fastest in')), findsNothing);
   });
 
+  testWidgets(
+      'a course found by name says nothing of its record until the records '
+      'answer', (tester) async {
+    tallView(tester);
+    final api = _ParksApi()..recordsGate = Completer<void>();
+    await tester.pumpWidget(_app(RacesScreen(service: _Races(), api: api)));
+    await coursesListed(tester);
+    await type(tester, 'far loop');
+    expect(anyTime(find.text('Far Loop')), findsOneWidget);
+    // "No time yet this season" would be untrue of a course with a record.
+    expect(anyTime(find.textContaining('No time yet')), findsNothing);
+    expect(anyTime(find.textContaining('Fastest in')), findsNothing);
+
+    api.recordsGate!.complete();
+    await pumpUntil(
+      tester,
+      () => anyTime(find.text('Fastest in 2026: 25:00 by Bea'))
+          .evaluate()
+          .isNotEmpty,
+      describe: 'the record to show once read',
+    );
+  });
+
   testWidgets('signed out, the parks list with no record read at all',
       (tester) async {
     tallView(tester);
@@ -519,6 +552,32 @@ void main() {
       describe: 'the park screen to open',
     );
     expect(find.byType(ParkCourseScreen), findsNothing);
+  });
+
+  testWidgets(
+      'a course card opens its course screen by id, never with the list '
+      'row\'s copy (decisions § 2706)', (tester) async {
+    tallView(tester);
+    final api = _ParksApi();
+    await tester.pumpWidget(_app(RacesScreen(service: _Races(), api: api)));
+    await coursesListed(tester);
+    await type(tester, 'near loop');
+    await tester.tap(find.byKey(const ValueKey('races-any-time-course-near')));
+    await pumpUntil(
+      tester,
+      () => find.byType(ParkCourseScreen).evaluate().isNotEmpty,
+      describe: 'the course screen to open',
+    );
+    final screen = tester.widget<ParkCourseScreen>(find.byType(ParkCourseScreen));
+    expect(screen.course, isNull);
+    expect(screen.courseId, 'near');
+    expect(screen.listing.park.id, 'p2');
+    await pumpUntil(
+      tester,
+      () => api.courseByIdReads.isNotEmpty,
+      describe: 'the course screen to read its course',
+    );
+    expect(api.courseByIdReads, ['near']);
   });
 
   testWidgets('a host notifier opens the tab on the view it names',

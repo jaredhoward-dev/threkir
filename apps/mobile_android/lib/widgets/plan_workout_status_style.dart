@@ -110,7 +110,7 @@ String planWorkoutSemanticsLabel(
   final today =
       toIsoDate(wo.scheduledDate) == todayIso ? l10n.planDetailAriaTodaySuffix : '';
   final dist = distance != null ? ', $distance' : '';
-  return '$day: $kind$dist$suffix$today';
+  return l10n.commonLabelValue(day, '$kind$dist$suffix$today');
 }
 
 /// Paints a dashed rounded outline over a cell, for the missed state.

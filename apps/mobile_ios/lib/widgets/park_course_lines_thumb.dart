@@ -1,7 +1,7 @@
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 
-import 'track_preview.dart' show projectTrack;
+import 'track_preview.dart' show previewPaths;
 
 /// Every course line of a park in one static thumbnail, projected into one
 /// shared frame so the courses sit where they do relative to each other.
@@ -54,7 +54,7 @@ class ParkCourseLinesThumb extends StatelessWidget {
 
 /// Paints [lines] the way web's thumbnail SVG does: a viewBox whose short
 /// axis is 100 units, a 6-unit inset, a 4.5-unit casing under a 2.2-unit
-/// line, every line through one [projectTrack] call so they share a frame.
+/// line, every line through one [previewPaths] call so they share a frame.
 @visibleForTesting
 class ParkCourseLinesPainter extends CustomPainter {
   static const double _pad = 6;
@@ -78,24 +78,17 @@ class ParkCourseLinesPainter extends CustomPainter {
     );
   }
 
-  /// Each line's points in canvas pixels, in the order given.
+  /// Each line's points in canvas pixels, in the order given, simplified
+  /// by [previewPaths] so a park of long courses paints a bounded number of
+  /// segments rather than one per stored fix (decisions § 2697).
   List<List<Offset>> project(Size size) {
     if (lines.isEmpty || size.width <= 0 || size.height <= 0) return const [];
     final (vbW, vbH) = _viewBox(size);
     final pxPerVb = size.width / vbW;
-    final projected =
-        projectTrack([for (final l in lines) ...l], vbW, vbH, pad: _pad);
-    if (projected.isEmpty) return const [];
-    final out = <List<Offset>>[];
-    var at = 0;
-    for (final l in lines) {
-      out.add([
-        for (final o in projected.sublist(at, at + l.length))
-          Offset(o.dx * pxPerVb, o.dy * pxPerVb),
-      ]);
-      at += l.length;
-    }
-    return out;
+    return [
+      for (final pts in previewPaths(lines, vbW, vbH, pad: _pad))
+        [for (final o in pts) Offset(o.dx * pxPerVb, o.dy * pxPerVb)],
+    ];
   }
 
   @override

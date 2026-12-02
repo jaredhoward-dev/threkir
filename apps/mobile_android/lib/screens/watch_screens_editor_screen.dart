@@ -32,6 +32,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../reactive_ble_watch_transport.dart';
 import '../sim_watch_sync.dart';
 import '../watch_screens.dart';
@@ -321,7 +322,8 @@ class _WatchScreensEditorScreenState extends State<WatchScreensEditorScreen> {
         body: l10n.watchScreensShrinkBody(
           watchLayoutLabel(l10n, next),
           next.slots,
-          dropped.map((m) => watchMetricLabel(l10n, m)).join(', '),
+          formatList(
+              l10n, [for (final m in dropped) watchMetricLabel(l10n, m)]),
         ),
         confirmLabel: l10n.watchScreensShrinkConfirm,
         cancelLabel: l10n.watchScreensCancel,

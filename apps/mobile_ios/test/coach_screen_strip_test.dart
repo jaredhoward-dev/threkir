@@ -329,7 +329,7 @@ void main() {
         'an archived thread has no composer, no context row and no allowance',
         (tester) async {
       // The allowance sits on the composer it explains (decisions § 2679,
-      // § 2717); an archive is read-only, so none of them shows, as on web.
+      // § 2726); an archive is read-only, so none of them shows, as on web.
       final archivedAt = DateTime.utc(2026, 3, 1, 10);
       await _pump(tester, [_richmond], usage: 2, archives: [archivedAt]);
       final banner = find.byKey(const Key('coach-limit-banner'));

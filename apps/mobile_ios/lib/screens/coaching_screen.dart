@@ -23,6 +23,7 @@ import '../widgets/error_state.dart';
 import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
 import 'coaching_athlete_screen.dart';
+import '../screen_names.dart';
 
 /// Coach-athlete roster hub — mobile mirror of web `/coaching`
 /// (`apps/web/src/routes/coaching/+page.svelte`). A coach mints/copies
@@ -451,6 +452,7 @@ class _CoachingScreenState extends State<CoachingScreen> {
       String athleteId, String? displayName, String? avatarUrl) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.coachingAthlete.settings,
         builder: (_) => CoachingAthleteScreen(
           api: widget.api,
           preferences: widget.preferences,
@@ -568,6 +570,7 @@ class _CoachingScreenState extends State<CoachingScreen> {
   void _openAthlete(CoachAthleteLink a) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.coachingAthlete.settings,
         builder: (_) => CoachingAthleteScreen(
           api: widget.api,
           preferences: widget.preferences,

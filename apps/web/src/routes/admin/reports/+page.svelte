@@ -49,6 +49,7 @@
 	import type { OrganiserDisputeTargetKind } from '#lib/types.ts';
 	import { courseReportMailto, landManagerDueAt, rightsHolderDueAt } from '#lib/parks/course_report.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
+	import { STATUS_LABEL, courseStatusLine, labelKey } from '#lib/parks/park_labels.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
 	type QueueTarget = Pick<
@@ -812,11 +813,7 @@
 								{#if courseHref}<a href={courseHref} class="target-link">{t('admin.reports.course.viewCourse')}</a>{/if}
 							</p>
 							<p data-testid="admin-course-status">
-								{course.status === 'closed'
-									? t('parks.statusClosed')
-									: course.status === 'seasonal'
-										? t('parks.statusSeasonal')
-										: t('parks.statusOpen')}{#if course.status_note}: {course.status_note}{/if}
+								{courseStatusLine(labelKey(STATUS_LABEL, course.status) ?? 'parks.statusOpen', course.status_note, t)}
 							</p>
 							<p class="muted">{t('admin.reports.course.panelHint')}</p>
 							{#if pendingLandManager}

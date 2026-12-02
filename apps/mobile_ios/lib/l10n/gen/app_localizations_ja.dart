@@ -41,7 +41,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String recapShareHeadline(Object year) {
-    return '$year年のランニング:';
+    return '$year年のランニング：';
   }
 
   @override
@@ -51,12 +51,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String recapShareLongestRun(Object distance) {
-    return '最長のラン: $distance';
+    return '最長のラン：$distance';
   }
 
   @override
   String recapShareBestStreak(int days) {
-    return '最高の連続記録: $days日';
+    return '最高の連続記録：$days日';
   }
 
   @override
@@ -66,7 +66,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String recapMonthShareHeadline(Object period) {
-    return '$periodのランニング:';
+    return '$periodのランニング：';
   }
 
   @override
@@ -234,7 +234,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importHealthFailed(Object label, Object error) {
-    return '$labelのインポートに失敗しました: $error';
+    return '$labelのインポートに失敗しました：$error';
   }
 
   @override
@@ -268,7 +268,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importCsvFailed(Object error) {
-    return 'CSVのインポートに失敗しました: $error';
+    return 'CSVのインポートに失敗しました：$error';
   }
 
   @override
@@ -318,7 +318,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importBackupFailed(Object error) {
-    return 'バックアップの復元に失敗しました: $error';
+    return 'バックアップの復元に失敗しました：$error';
   }
 
   @override
@@ -326,7 +326,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importStravaFailed(Object error) {
-    return 'インポートに失敗しました: $error';
+    return 'インポートに失敗しました：$error';
   }
 
   @override
@@ -339,7 +339,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importStravaCardSubtitle => 'StravaのデータエクスポートZIPからすべてのランをインポート';
 
   @override
-  String get importStravaHowToHeader => 'Stravaのエクスポートの取得方法:';
+  String get importStravaHowToHeader => 'Stravaのエクスポートの取得方法：';
 
   @override
   String get importStravaHowToSteps =>
@@ -406,7 +406,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importRestoreWarnProfile(String error) {
-    return 'プロフィールと設定は復元されませんでした: $error';
+    return 'プロフィールと設定は復元されませんでした：$error';
   }
 
   @override
@@ -426,37 +426,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importRestoreWarnTrack(String id, String error) {
-    return 'ラン $id のGPSトラックは復元されませんでした: $error';
+    return 'ラン $id のGPSトラックは復元されませんでした：$error';
   }
 
   @override
   String importRestoreWarnHeartRate(String id, String error) {
-    return 'ラン $id の心拍データは復元されませんでした: $error';
+    return 'ラン $id の心拍データは復元されませんでした：$error';
   }
 
   @override
   String importRestoreWarnRun(String id, String error) {
-    return 'ラン $id は復元されませんでした: $error';
+    return 'ラン $id は復元されませんでした：$error';
   }
 
   @override
   String importRestoreWarnRoute(String id, String error) {
-    return 'ルート $id は復元されませんでした: $error';
+    return 'ルート $id は復元されませんでした：$error';
   }
 
   @override
   String importRestoreWarnGym(String error) {
-    return 'ジムのワークアウトは復元されませんでした: $error';
+    return 'ジムのワークアウトは復元されませんでした：$error';
   }
 
   @override
   String importRestoreWarnFood(String error) {
-    return '食事記録は復元されませんでした: $error';
+    return '食事記録は復元されませんでした：$error';
   }
 
   @override
   String importRestoreWarnColumnsDropped(String names) {
-    return 'このバージョンのアプリで使用しない項目をスキップしました: $names';
+    return 'このバージョンのアプリで使用しない項目をスキップしました：$names';
   }
 
   @override
@@ -595,7 +595,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String peopleFollowFailedBanner(Object error) {
-    return 'フォローを更新できませんでした: $error';
+    return 'フォローを更新できませんでした：$error';
   }
 
   @override
@@ -621,6 +621,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get commonDismiss => '閉じる';
+
+  @override
+  String commonLabelValue(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first。$second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start～$end';
+  }
 
   @override
   String get settingsDevicesRemoveOverride => '上書き設定を削除';
@@ -716,7 +731,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nearbyAreaCurrent(String label) {
-    return '現在のエリア: $label';
+    return '現在のエリア：$label';
   }
 
   @override
@@ -1175,7 +1190,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String homePlanUpNext(String name, String date) {
-    return '次のプラン: $name（$date開始）';
+    return '次のプラン：$name（$date開始）';
   }
 
   @override
@@ -1329,12 +1344,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String bodyMetricsSaveFailed(String error) {
-    return '保存に失敗しました: $error';
+    return '保存に失敗しました：$error';
   }
 
   @override
   String bodyMetricsPrefSaveFailed(String error) {
-    return '保存できませんでした: $error';
+    return '保存できませんでした：$error';
   }
 
   @override
@@ -1364,7 +1379,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '携帯番号を追加すると、この連絡先はSMSでも通知を受け取れます。受け取るかどうかは承認時に本人が選びます。メール通知は常に送信されます。';
 
   @override
-  String get safetyInvalidPhone => '電話番号は国際形式で入力してください（例: +447700900123）。';
+  String get safetyInvalidPhone => '電話番号は国際形式で入力してください（例：+447700900123）。';
 
   @override
   String get safetySmsBadge => 'SMS有効';
@@ -1405,7 +1420,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String safetyContactOfSmsFailed(String error) {
-    return 'SMSの設定を変更できませんでした: $error';
+    return 'SMSの設定を変更できませんでした：$error';
   }
 
   @override
@@ -1420,7 +1435,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String safetyContactOfWithdrawFailed(String error) {
-    return '辞退できませんでした: $error';
+    return '辞退できませんでした：$error';
   }
 
   @override
@@ -1455,12 +1470,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String safetyRemoveFailed(String error) {
-    return '連絡先を削除できませんでした: $error';
+    return '連絡先を削除できませんでした：$error';
   }
 
   @override
   String safetySettingSaveFailed(String error) {
-    return '設定を保存できませんでした: $error';
+    return '設定を保存できませんでした：$error';
   }
 
   @override
@@ -1873,12 +1888,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String setupSaveError(String message) {
-    return '設定を保存できませんでした: $message';
+    return '設定を保存できませんでした：$message';
   }
 
   @override
   String setupPrefsSaveError(String message) {
-    return 'アカウントの設定は完了しましたが、環境設定を保存できませんでした: $message';
+    return 'アカウントの設定は完了しましたが、環境設定を保存できませんでした：$message';
   }
 
   @override
@@ -1898,7 +1913,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setupNameLabel => '表示名';
 
   @override
-  String get setupNamePlaceholder => '例: Alex Runner';
+  String get setupNamePlaceholder => '例：Alex Runner';
 
   @override
   String get setupUnitsTitle => 'キロメートルとマイル、どちら？';
@@ -1975,7 +1990,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setupWeightLabel => '体重 (kg)';
 
   @override
-  String get setupWeightPlaceholder => '例: 70';
+  String get setupWeightPlaceholder => '例：70';
 
   @override
   String get setupHealthConsent =>
@@ -2878,7 +2893,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String historySourceLabel(String source) {
-    return 'ソース: $source';
+    return 'ソース：$source';
   }
 
   @override
@@ -3024,7 +3039,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total を同期しました。エラー: $error';
+    return '$synced/$total を同期しました。エラー：$error';
   }
 
   @override
@@ -3117,7 +3132,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get addRunDurationInvalid => '時間を入力してください';
 
   @override
-  String get addRunTitleHint => '例: ランチタイムのループ';
+  String get addRunTitleHint => '例：ランチタイムのループ';
 
   @override
   String get addRunNotesHint => 'どんな感じでしたか？';
@@ -3127,7 +3142,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String addRunSaveFailed(String error) {
-    return 'ランを保存できませんでした: $error';
+    return 'ランを保存できませんでした：$error';
   }
 
   @override
@@ -3305,7 +3320,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailAttemptOf(int rank, int total, String pb) {
-    return '$total回中$rank回目  —  自己ベスト: $pb';
+    return '$total回中$rank回目  —  自己ベスト：$pb';
   }
 
   @override
@@ -3511,7 +3526,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailRematchFailed(String error) {
-    return '再マッチに失敗しました: $error';
+    return '再マッチに失敗しました：$error';
   }
 
   @override
@@ -3532,7 +3547,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailRecalculateDistanceFailed(String error) {
-    return '距離を再計算できませんでした: $error';
+    return '距離を再計算できませんでした：$error';
   }
 
   @override
@@ -3545,7 +3560,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailOriginallyRecorded(String distance) {
-    return '最初の記録: $distance';
+    return '最初の記録：$distance';
   }
 
   @override
@@ -3560,7 +3575,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailMakePublicFailed(String error) {
-    return 'ランを公開できませんでした: $error';
+    return 'ランを公開できませんでした：$error';
   }
 
   @override
@@ -3597,7 +3612,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailMakePrivateFailed(String error) {
-    return 'ランを非公開にできませんでした: $error';
+    return 'ランを非公開にできませんでした：$error';
   }
 
   @override
@@ -3742,12 +3757,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routesStarUpdateFailed(String error) {
-    return 'スターを更新できませんでした: $error';
+    return 'スターを更新できませんでした：$error';
   }
 
   @override
   String get routesImportFailedLocalOnly =>
-      'インポートに失敗しました: クラウド専用のドキュメント選択ではなく、ローカルストレージからファイルを選んでください。';
+      'インポートに失敗しました：クラウド専用のドキュメント選択ではなく、ローカルストレージからファイルを選んでください。';
 
   @override
   String routesImported(String name) {
@@ -3761,7 +3776,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routesImportFailed(String error) {
-    return 'インポートに失敗しました: $error';
+    return 'インポートに失敗しました：$error';
   }
 
   @override
@@ -3968,7 +3983,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeBuilderRoutingFailed(String error) {
-    return 'ルート計算に失敗しました: $error';
+    return 'ルート計算に失敗しました：$error';
   }
 
   @override
@@ -4006,7 +4021,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeBuilderLocationUnavailable(String error) {
-    return '位置情報を取得できません: $error';
+    return '位置情報を取得できません：$error';
   }
 
   @override
@@ -4015,7 +4030,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeBuilderSaveFailed(String error) {
-    return '保存に失敗しました: $error';
+    return '保存に失敗しました：$error';
   }
 
   @override
@@ -4127,7 +4142,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderNameLabel => '名前';
 
   @override
-  String get routeBuilderNameHint => '例: 川沿いループ';
+  String get routeBuilderNameHint => '例：川沿いループ';
 
   @override
   String get routeBuilderDescriptionLabel => '説明（任意）';
@@ -4192,7 +4207,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailWatchCourseFailed(String error) {
-    return 'コースをウォッチに送信できませんでした: $error';
+    return 'コースをウォッチに送信できませんでした：$error';
   }
 
   @override
@@ -4214,7 +4229,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailAppleWatchRouteFailed(String error) {
-    return 'ルートをApple Watchに送信できませんでした: $error';
+    return 'ルートをApple Watchに送信できませんでした：$error';
   }
 
   @override
@@ -4260,7 +4275,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailShareLinkFailed(String error) {
-    return 'リンクを共有できませんでした: $error';
+    return 'リンクを共有できませんでした：$error';
   }
 
   @override
@@ -4495,17 +4510,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailReviewDeleteFailed(String error) {
-    return 'レビューを削除できませんでした: $error';
+    return 'レビューを削除できませんでした：$error';
   }
 
   @override
   String routeDetailReviewFailed(String error) {
-    return 'レビューの送信に失敗しました: $error';
+    return 'レビューの送信に失敗しました：$error';
   }
 
   @override
   String routeDetailBookmarkFailed(String error) {
-    return 'ブックマークに失敗しました: $error';
+    return 'ブックマークに失敗しました：$error';
   }
 
   @override
@@ -4516,12 +4531,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailVisibilityFailed(String error) {
-    return '公開設定を更新できませんでした: $error';
+    return '公開設定を更新できませんでした：$error';
   }
 
   @override
   String routeDetailStarFailed(String error) {
-    return 'スターを更新できませんでした: $error';
+    return 'スターを更新できませんでした：$error';
   }
 
   @override
@@ -4532,17 +4547,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailTagSaveFailed(String error) {
-    return 'タグを保存できませんでした: $error';
+    return 'タグを保存できませんでした：$error';
   }
 
   @override
   String routeDetailTagRemoveFailed(String error) {
-    return 'タグを削除できませんでした: $error';
+    return 'タグを削除できませんでした：$error';
   }
 
   @override
   String routeDetailShareFailed(String format, String error) {
-    return '$format を共有できませんでした: $error';
+    return '$format を共有できませんでした：$error';
   }
 
   @override
@@ -4563,7 +4578,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailTransferFailed(String error) {
-    return '移管に失敗しました: $error';
+    return '移管に失敗しました：$error';
   }
 
   @override
@@ -4577,7 +4592,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeDetailDeleteFailed(String error) {
-    return '削除に失敗しました: $error';
+    return '削除に失敗しました：$error';
   }
 
   @override
@@ -4766,7 +4781,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String exploreRoutesNearbyLocationUnavailable(String error) {
-    return '位置情報を取得できません: $error';
+    return '位置情報を取得できません：$error';
   }
 
   @override
@@ -4903,7 +4918,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String heatmapLocationUnavailable(String error) {
-    return '位置情報を取得できません: $error';
+    return '位置情報を取得できません：$error';
   }
 
   @override
@@ -5076,7 +5091,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String feedLoadMoreFailed(String error) {
-    return 'これ以上読み込めませんでした: $error';
+    return 'これ以上読み込めませんでした：$error';
   }
 
   @override
@@ -5161,7 +5176,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String feedKudosUpdateFailed(String error) {
-    return 'Kudosを更新できませんでした: $error';
+    return 'Kudosを更新できませんでした：$error';
   }
 
   @override
@@ -5244,7 +5259,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileFollowUpdateFailed(String error) {
-    return 'フォローを更新できませんでした: $error';
+    return 'フォローを更新できませんでした：$error';
   }
 
   @override
@@ -5275,7 +5290,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileBlockFailed(String error) {
-    return 'ブロックできませんでした: $error';
+    return 'ブロックできませんでした：$error';
   }
 
   @override
@@ -5285,7 +5300,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileUnblockFailed(String error) {
-    return 'ブロック解除できませんでした: $error';
+    return 'ブロック解除できませんでした：$error';
   }
 
   @override
@@ -5299,7 +5314,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileMarkAllReadFailed(String error) {
-    return 'すべて既読にできませんでした: $error';
+    return 'すべて既読にできませんでした：$error';
   }
 
   @override
@@ -5313,7 +5328,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String profileDismissFailed(String error) {
-    return '閉じられませんでした: $error';
+    return '閉じられませんでした：$error';
   }
 
   @override
@@ -5858,7 +5873,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailReplyFailed(String error) {
-    return '返信を投稿できませんでした: $error';
+    return '返信を投稿できませんでした：$error';
   }
 
   @override
@@ -5915,12 +5930,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailRoleChangeFailed(String error) {
-    return '役割を変更できませんでした: $error';
+    return '役割を変更できませんでした：$error';
   }
 
   @override
   String clubDetailRemoveMemberFailed(String error) {
-    return 'メンバーを削除できませんでした: $error';
+    return 'メンバーを削除できませんでした：$error';
   }
 
   @override
@@ -5996,12 +6011,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailApproveFailed(String error) {
-    return '承認できませんでした: $error';
+    return '承認できませんでした：$error';
   }
 
   @override
   String clubDetailDenyFailed(String error) {
-    return '拒否できませんでした: $error';
+    return '拒否できませんでした：$error';
   }
 
   @override
@@ -6054,7 +6069,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubDetailAdoptFailed(String error) {
-    return '採用できませんでした: $error';
+    return '採用できませんでした：$error';
   }
 
   @override
@@ -6130,12 +6145,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventSubmitFailed(String error) {
-    return '送信できませんでした: $error';
+    return '送信できませんでした：$error';
   }
 
   @override
   String eventRaceControlFailed(String error) {
-    return 'レース管理に失敗しました: $error';
+    return 'レース管理に失敗しました：$error';
   }
 
   @override
@@ -6178,7 +6193,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventPhotoRunsLoadFailed(String error) {
-    return 'ランを読み込めませんでした: $error';
+    return 'ランを読み込めませんでした：$error';
   }
 
   @override
@@ -6209,7 +6224,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventPhotoModerateFailed(String error) {
-    return '写真を更新できませんでした: $error';
+    return '写真を更新できませんでした：$error';
   }
 
   @override
@@ -6217,7 +6232,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventPhotoDeleteFailed(String error) {
-    return '写真を削除できませんでした: $error';
+    return '写真を削除できませんでした：$error';
   }
 
   @override
@@ -6251,7 +6266,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventRsvpFailed(String error) {
-    return '参加可否を更新できませんでした: $error';
+    return '参加可否を更新できませんでした：$error';
   }
 
   @override
@@ -6326,7 +6341,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventPostUpdateFailed(String error) {
-    return '更新を投稿できませんでした: $error';
+    return '更新を投稿できませんでした：$error';
   }
 
   @override
@@ -6356,7 +6371,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventRemoveResultFailed(String error) {
-    return '結果を削除できませんでした: $error';
+    return '結果を削除できませんでした：$error';
   }
 
   @override
@@ -6561,7 +6576,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String plansActionFailed(String error) {
-    return 'プランを更新できませんでした: $error';
+    return 'プランを更新できませんでした：$error';
   }
 
   @override
@@ -6991,7 +7006,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planLibraryCloneFailed(String error) {
-    return 'クローンに失敗しました: $error';
+    return 'クローンに失敗しました：$error';
   }
 
   @override
@@ -7034,7 +7049,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailPublishLibraryFailed(String error) {
-    return '公開に失敗しました: $error';
+    return '公開に失敗しました：$error';
   }
 
   @override
@@ -7052,7 +7067,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailUnpublishFailed(String error) {
-    return '取り消しに失敗しました: $error';
+    return '取り消しに失敗しました：$error';
   }
 
   @override
@@ -7084,12 +7099,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planOverlapBody(String start, String end) {
-    return '新しいプランの期間は$start〜$endです。1日にアクティブにできるプランは1つだけで、次のプランと重なっています:';
+    return '新しいプランの期間は$start〜$endです。1日にアクティブにできるプランは1つだけで、次のプランと重なっています：';
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start〜$end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name：$range';
   }
 
   @override
@@ -7152,7 +7167,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planImportParseError(String detail) {
-    return 'このプランを読み取れませんでした: $detail';
+    return 'このプランを読み取れませんでした：$detail';
   }
 
   @override
@@ -7263,12 +7278,12 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: 'ワークアウト$workouts件',
     );
-    return '第$week週: $_temp0';
+    return '第$week週：$_temp0';
   }
 
   @override
   String planImportPreviewRace(String name, String date) {
-    return 'レース: $name、$date';
+    return 'レース：$name、$date';
   }
 
   @override
@@ -7415,7 +7430,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailHeroNextRace(String name) {
-    return '次のレース: $name';
+    return '次のレース：$name';
   }
 
   @override
@@ -7604,7 +7619,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDetailBulkFailed(String error) {
-    return 'プランを更新できませんでした: $error';
+    return 'プランを更新できませんでした：$error';
   }
 
   @override
@@ -7872,15 +7887,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get coachConsentBulletProfile =>
-      '健康データの利用に同意している場合のみ: 生年月日と心拍ゾーン（設定済みの場合）。';
+      '健康データの利用に同意している場合のみ：生年月日と心拍ゾーン（設定済みの場合）。';
 
   @override
   String get coachConsentBulletRuns =>
-      '直近のランの一定期間分: 日付、距離、時間、アクティビティの種類、獲得標高、屋内かどうか、予定していたワークアウトに対する達成状況。加えて、健康データの利用に同意している場合のみ平均心拍数。';
+      '直近のランの一定期間分：日付、距離、時間、アクティビティの種類、獲得標高、屋内かどうか、予定していたワークアウトに対する達成状況。加えて、健康データの利用に同意している場合のみ平均心拍数。';
 
   @override
   String get coachConsentBulletPlan =>
-      '選択中のトレーニングプラン（1つまたは複数）: 各プランについて、プラン名、ステータス、目標レースと目標タイム、作成の基になった最近の5Kタイムと走力スコア、期間、トレーニング日、ルール、メモ。各週のフェーズ、目標距離、メモ。各ワークアウトの日付、種類、目標、構成、メモ、レース名と優先度、完了したかスキップしたか。加えて、健康データの利用に同意している場合のみ心拍数の目標。';
+      '選択中のトレーニングプラン（1つまたは複数）：各プランについて、プラン名、ステータス、目標レースと目標タイム、作成の基になった最近の5Kタイムと走力スコア、期間、トレーニング日、ルール、メモ。各週のフェーズ、目標距離、メモ。各ワークアウトの日付、種類、目標、構成、メモ、レース名と優先度、完了したかスキップしたか。加えて、健康データの利用に同意している場合のみ心拍数の目標。';
 
   @override
   String get coachConsentBulletMessages =>
@@ -7888,11 +7903,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get coachConsentBulletRoutes =>
-      'AIルートアシスタント利用時: ルートの名称と数値データ、入力したリクエスト、おおまかな地名。正確な座標は送信しません。';
+      'AIルートアシスタント利用時：ルートの名称と数値データ、入力したリクエスト、おおまかな地名。正確な座標は送信しません。';
 
   @override
   String get coachConsentBulletPlanRequest =>
-      'AIプランアシスタント利用時: 入力したプランの説明（目標レース、目標タイムと最近のタイム、トレーニングできる日数）。プラン設定の入力にのみ使用し、プラン自体はAIではなくThrekir独自のジェネレーターが作成します。';
+      'AIプランアシスタント利用時：入力したプランの説明（目標レース、目標タイムと最近のタイム、トレーニングできる日数）。プラン設定の入力にのみ使用し、プラン自体はAIではなくThrekir独自のジェネレーターが作成します。';
 
   @override
   String get coachConsentBulletPlatePhoto =>
@@ -7904,15 +7919,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get coachConsentBulletLifts =>
-      '直近のジムのセッションの概要: 日付、セッション名、種目数とセット数、挙上した総重量。';
+      '直近のジムのセッションの概要：日付、セッション名、種目数とセット数、挙上した総重量。';
 
   @override
   String get coachConsentBulletNutrition =>
-      '健康データの利用に同意している場合のみ: 食事記録の7日間の概要（記録した日数と、カロリー・たんぱく質・炭水化物・脂質の平均）。個々の食事は送信しません。';
+      '健康データの利用に同意している場合のみ：食事記録の7日間の概要（記録した日数と、カロリー・たんぱく質・炭水化物・脂質の平均）。個々の食事は送信しません。';
 
   @override
   String get coachConsentBulletPlanEdit =>
-      'AIプラン調整利用時: 変更するプランの今後のワークアウト（日付、種類、距離）と入力した変更内容。保存前に確認する変更案の作成にのみ使用し、AIがワークアウトを追加したりペースを設定したりすることはありません。';
+      'AIプラン調整利用時：変更するプランの今後のワークアウト（日付、種類、距離）と入力した変更内容。保存前に確認する変更案の作成にのみ使用し、AIがワークアウトを追加したりペースを設定したりすることはありません。';
 
   @override
   String get coachConsentProcessing =>
@@ -8491,7 +8506,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String settingsAccountAvatarFailed(Object error) {
-    return '写真を更新できませんでした: $error';
+    return '写真を更新できませんでした：$error';
   }
 
   @override
@@ -8610,12 +8625,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String settingsAccountExportRequestFailed(String error) {
-    return 'エクスポートをリクエストできませんでした: $error';
+    return 'エクスポートをリクエストできませんでした：$error';
   }
 
   @override
   String settingsAccountExportDownloadFailed(String error) {
-    return 'エクスポートをダウンロードできませんでした: $error';
+    return 'エクスポートをダウンロードできませんでした：$error';
   }
 
   @override
@@ -8827,7 +8842,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String parkrunBarcodeSaveFailed(String error) {
-    return 'アスリート番号を保存できませんでした: $error';
+    return 'アスリート番号を保存できませんでした：$error';
   }
 
   @override
@@ -8845,7 +8860,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String integrationsImportPartial(int n) {
-    return 'すべての結果を読み取ることはできませんでした。インポート: $n件。';
+    return 'すべての結果を読み取ることはできませんでした。インポート：$n件。';
   }
 
   @override
@@ -8959,7 +8974,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String integrationsTreadmillPaired(String name) {
-    return 'ペアリング済み: $name';
+    return 'ペアリング済み：$name';
   }
 
   @override
@@ -8985,7 +9000,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String integrationsTreadmillPairFailed(Object error) {
-    return 'ペアリングに失敗しました: $error';
+    return 'ペアリングに失敗しました：$error';
   }
 
   @override
@@ -9568,12 +9583,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gearRotationSaveFailed(Object error) {
-    return 'ローテーションを保存できませんでした: $error';
+    return 'ローテーションを保存できませんでした：$error';
   }
 
   @override
   String gearRotationDeleteFailed(String error) {
-    return 'ローテーションを削除できませんでした: $error';
+    return 'ローテーションを削除できませんでした：$error';
   }
 
   @override
@@ -9581,7 +9596,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gearRotationNextUp(String name) {
-    return '次に使うペア: $name';
+    return '次に使うペア：$name';
   }
 
   @override
@@ -9603,7 +9618,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gearRotationMakeCurrentFailed(Object error) {
-    return '現在のペアを変更できませんでした: $error';
+    return '現在のペアを変更できませんでした：$error';
   }
 
   @override
@@ -10178,12 +10193,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String dashboardWeekStripDayAria(String dow, String dist) {
-    return '$dow: $dist';
+    return '$dow：$dist';
   }
 
   @override
   String dashboardWeekStripDayRestAria(String dow) {
-    return '$dow: 休息日';
+    return '$dow：休息日';
   }
 
   @override
@@ -10460,7 +10475,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get trainingLoadLowConfidenceMedication =>
-      '信頼性低: 薬が心拍数に影響していると設定されているため、心拍数による負荷が低く出ます。';
+      '信頼性低：薬が心拍数に影響していると設定されているため、心拍数による負荷が低く出ます。';
 
   @override
   String get intensityTitle => 'トレーニング強度';
@@ -10628,17 +10643,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runSocialKudosError(String error) {
-    return '称賛を更新できませんでした: $error';
+    return '称賛を更新できませんでした：$error';
   }
 
   @override
   String runSocialPostError(String error) {
-    return '投稿に失敗しました: $error';
+    return '投稿に失敗しました：$error';
   }
 
   @override
   String runSocialDeleteError(String error) {
-    return '削除に失敗しました: $error';
+    return '削除に失敗しました：$error';
   }
 
   @override
@@ -10671,7 +10686,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runSocialReactionError(String error) {
-    return 'リアクションを更新できませんでした: $error';
+    return 'リアクションを更新できませんでした：$error';
   }
 
   @override
@@ -10682,7 +10697,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runSocialLikeError(String error) {
-    return '「いいね」を更新できませんでした: $error';
+    return '「いいね」を更新できませんでした：$error';
   }
 
   @override
@@ -10741,17 +10756,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runPhotosUploadError(String error) {
-    return 'アップロードに失敗しました: $error';
+    return 'アップロードに失敗しました：$error';
   }
 
   @override
   String runPhotosDeleteError(String error) {
-    return '削除に失敗しました: $error';
+    return '削除に失敗しました：$error';
   }
 
   @override
   String runPhotosCaptionError(String error) {
-    return 'キャプションを更新できませんでした: $error';
+    return 'キャプションを更新できませんでした：$error';
   }
 
   @override
@@ -10798,22 +10813,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routePhotosPickerError(String error) {
-    return 'ピッカーを開けませんでした: $error';
+    return 'ピッカーを開けませんでした：$error';
   }
 
   @override
   String routePhotosUploadError(String error) {
-    return 'アップロードに失敗しました: $error';
+    return 'アップロードに失敗しました：$error';
   }
 
   @override
   String routePhotosDeleteError(String error) {
-    return '削除に失敗しました: $error';
+    return '削除に失敗しました：$error';
   }
 
   @override
   String routePhotosCaptionError(String error) {
-    return 'キャプションを更新できませんでした: $error';
+    return 'キャプションを更新できませんでした：$error';
   }
 
   @override
@@ -10863,22 +10878,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String clubPhotosPickerError(String error) {
-    return 'ピッカーを開けませんでした: $error';
+    return 'ピッカーを開けませんでした：$error';
   }
 
   @override
   String clubPhotosUploadError(String error) {
-    return 'アップロードに失敗しました: $error';
+    return 'アップロードに失敗しました：$error';
   }
 
   @override
   String clubPhotosDeleteError(String error) {
-    return '削除に失敗しました: $error';
+    return '削除に失敗しました：$error';
   }
 
   @override
   String clubPhotosCaptionError(String error) {
-    return 'キャプションを更新できませんでした: $error';
+    return 'キャプションを更新できませんでした：$error';
   }
 
   @override
@@ -11029,12 +11044,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String segmentsPanelCreateError(String error) {
-    return 'セグメントを作成できませんでした: $error';
+    return 'セグメントを作成できませんでした：$error';
   }
 
   @override
   String segmentsPanelDeleteError(String error) {
-    return '削除に失敗しました: $error';
+    return '削除に失敗しました：$error';
   }
 
   @override
@@ -11136,7 +11151,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String goalEditorSaveFailed(String error) {
-    return '目標を保存できませんでした: $error';
+    return '目標を保存できませんでした：$error';
   }
 
   @override
@@ -11415,7 +11430,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gearBackfillAttachError(String error) {
-    return '紐付けに失敗しました: $error';
+    return '紐付けに失敗しました：$error';
   }
 
   @override
@@ -11458,7 +11473,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get workoutEditHrHint =>
-      '上限だけにするなら下限を空欄にします（例: 125）。心拍数は健康データのため、目標の設定にはランナー本人の健康データへの同意が必要です。';
+      '上限だけにするなら下限を空欄にします（例：125）。心拍数は健康データのため、目標の設定にはランナー本人の健康データへの同意が必要です。';
 
   @override
   String workoutEditErrRangeBounds(int min, int max) {
@@ -11501,7 +11516,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get workoutEditRaceGoalTimeLabel => '目標タイム';
 
   @override
-  String get workoutEditRaceGoalTimeHint => '例: 6:30:00';
+  String get workoutEditRaceGoalTimeHint => '例：6:30:00';
 
   @override
   String get workoutEditErrRaceGoalTime => '目標タイムは 6:30:00 の形式で入力してください';
@@ -11522,7 +11537,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String workoutEditSaveError(String error) {
-    return '保存に失敗しました: $error';
+    return '保存に失敗しました：$error';
   }
 
   @override
@@ -11741,7 +11756,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runGearChipsLoadError(String error) {
-    return 'ギアの読み込みに失敗しました: $error';
+    return 'ギアの読み込みに失敗しました：$error';
   }
 
   @override
@@ -11767,7 +11782,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runGearChipsSaveError(String error) {
-    return '保存に失敗しました: $error';
+    return '保存に失敗しました：$error';
   }
 
   @override
@@ -11819,7 +11834,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gearFormSaveError(String error) {
-    return '保存に失敗しました: $error';
+    return '保存に失敗しました：$error';
   }
 
   @override
@@ -11836,7 +11851,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gearWearLogAddNote => '観察メモ';
 
   @override
-  String get gearWearLogNoteHint => '例: かかとのアウトソールがすり減った';
+  String get gearWearLogNoteHint => '例：かかとのアウトソールがすり減った';
 
   @override
   String get gearWearLogArea => '部位';
@@ -11867,12 +11882,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gearWearLogAddError(String error) {
-    return '観察メモを追加できませんでした: $error';
+    return '観察メモを追加できませんでした：$error';
   }
 
   @override
   String gearWearLogDeleteError(String error) {
-    return '観察メモを削除できませんでした: $error';
+    return '観察メモを削除できませんでした：$error';
   }
 
   @override
@@ -12258,7 +12273,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String guidedRunPreviewError(String error) {
-    return '試聴できませんでした: $error';
+    return '試聴できませんでした：$error';
   }
 
   @override
@@ -12350,13 +12365,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get officialBadgeLabel => '公式';
 
   @override
-  String get officialBadgeTooltip => '公式: 認証済みの主催者が公開';
+  String get officialBadgeTooltip => '公式：認証済みの主催者が公開';
 
   @override
   String get officialBadgeParkCourseLabel => 'Threkir公式コース';
 
   @override
-  String get officialBadgeParkCourseTooltip => 'Threkir公式コース: 公園ではなくThrekirが公開';
+  String get officialBadgeParkCourseTooltip => 'Threkir公式コース：公園ではなくThrekirが公開';
 
   @override
   String get raceDistance5k => '5km';
@@ -12407,7 +12422,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String periodShareAvgPace(Object pace) {
-    return '平均ペース: $pace';
+    return '平均ペース：$pace';
   }
 
   @override
@@ -12469,12 +12484,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String gymVisibilityFailed(Object error) {
-    return '公開設定を更新できませんでした: $error';
+    return '公開設定を更新できませんでした：$error';
   }
 
   @override
   String gymDeleteFailed(Object error) {
-    return 'ワークアウトを削除できませんでした: $error';
+    return 'ワークアウトを削除できませんでした：$error';
   }
 
   @override
@@ -13505,7 +13520,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionDeleteFailed(String error) {
-    return 'エントリーを削除できませんでした: $error';
+    return 'エントリーを削除できませんでした：$error';
   }
 
   @override
@@ -13596,7 +13611,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionTemplateName => 'テンプレート名';
 
   @override
-  String get nutritionTemplateNamePlaceholder => '例: ランニング前の朝食';
+  String get nutritionTemplateNamePlaceholder => '例：ランニング前の朝食';
 
   @override
   String get nutritionSaveTemplate => '食事を保存';
@@ -13606,7 +13621,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'テンプレートを保存できませんでした: $error';
+    return 'テンプレートを保存できませんでした：$error';
   }
 
   @override
@@ -13619,12 +13634,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionTemplateLogFailed(String error) {
-    return 'テンプレートを記録できませんでした: $error';
+    return 'テンプレートを記録できませんでした：$error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'テンプレートを削除できませんでした: $error';
+    return 'テンプレートを削除できませんでした：$error';
   }
 
   @override
@@ -13691,7 +13706,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionRecipeDeleteFailed(String error) {
-    return 'レシピを削除できませんでした: $error';
+    return 'レシピを削除できませんでした：$error';
   }
 
   @override
@@ -14132,27 +14147,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String coachingLoadError(String error) {
-    return 'コーチングを読み込めませんでした: $error';
+    return 'コーチングを読み込めませんでした：$error';
   }
 
   @override
   String coachingCreateInviteError(String error) {
-    return '招待を作成できませんでした: $error';
+    return '招待を作成できませんでした：$error';
   }
 
   @override
   String coachingRevokeInviteError(String error) {
-    return '招待を取り消せませんでした: $error';
+    return '招待を取り消せませんでした：$error';
   }
 
   @override
   String coachingRemoveAthleteError(String error) {
-    return 'アスリートを削除できませんでした: $error';
+    return 'アスリートを削除できませんでした：$error';
   }
 
   @override
   String coachingEndLinkError(String error) {
-    return '連携を終了できませんでした: $error';
+    return '連携を終了できませんでした：$error';
   }
 
   @override
@@ -14233,10 +14248,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'その期間は$nameさんのプラン「$plan」（$start〜$end）と重なっています。終了後の開始日を選んでください。';
+    return 'その期間は$nameさんのプラン「$plan」（$range）と重なっています。終了後の開始日を選んでください。';
   }
 
   @override
@@ -14288,7 +14302,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String coachingAthleteLoadError(String error) {
-    return 'アスリートを読み込めませんでした: $error';
+    return 'アスリートを読み込めませんでした：$error';
   }
 
   @override
@@ -14326,7 +14340,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeMarkerNameLabel => '名前';
 
   @override
-  String get routeMarkerNamePlaceholder => '例: エイド2';
+  String get routeMarkerNamePlaceholder => '例：エイド2';
 
   @override
   String get routeMarkerServicesLabel => 'サービス';
@@ -14380,12 +14394,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeMarkerSaveFailed(String error) {
-    return 'マーカーを保存できませんでした: $error';
+    return 'マーカーを保存できませんでした：$error';
   }
 
   @override
   String routeMarkerDeleteFailed(String error) {
-    return 'マーカーを削除できませんでした: $error';
+    return 'マーカーを削除できませんでした：$error';
   }
 
   @override
@@ -14529,7 +14543,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String roadbookCarryHint(String gels, String fluid) {
-    return '携行: ジェル$gels個 · $fluid ml';
+    return '携行：ジェル$gels個 · $fluid ml';
   }
 
   @override
@@ -14541,7 +14555,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String roadbookWeightUsing(String ml) {
-    return '水分: 体重から1時間あたり $ml ml。';
+    return '水分：体重から1時間あたり $ml ml。';
   }
 
   @override
@@ -15698,7 +15712,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String routeOfflinePackDownloading(int done, int total) {
-    return '地図をキャッシュ中: $done / $total';
+    return '地図をキャッシュ中：$done / $total';
   }
 
   @override
@@ -16024,7 +16038,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lineCalibrationEntryTitle => 'ライン較正';
 
   @override
-  String get lineCalibrationEntrySubtitle => 'デバッグビルド: 計時ラインの誤差値';
+  String get lineCalibrationEntrySubtitle => 'デバッグビルド：計時ラインの誤差値';
 
   @override
   String get lineCalibrationTitle => 'ライン較正（デバッグ）';
@@ -16038,7 +16052,7 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'キャプチャ中: $count件の測位',
+      other: 'キャプチャ中：$count件の測位',
     );
     return '$_temp0';
   }
@@ -16048,7 +16062,7 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '停止中: $count件の測位を保持',
+      other: '停止中：$count件の測位を保持',
     );
     return '$_temp0';
   }
@@ -16151,14 +16165,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lineCalibrationNoFix => '位置を取得できません。';
 
   @override
-  String get lineCalibrationLineMissing => 'ラインを入力してください: 中心、進行方位、半幅。';
+  String get lineCalibrationLineMissing => 'ラインを入力してください：中心、進行方位、半幅。';
 
   @override
   String get lineCalibrationOffsetMissing => '時計のずれを測定するか入力してください。';
 
   @override
   String lineCalibrationInstantsInvalid(String time) {
-    return '1行に1つの時刻: $time または ISO-8601。';
+    return '1行に1つの時刻：$time または ISO-8601。';
   }
 
   @override
@@ -16222,7 +16236,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String simWatchConnectionFailed(String error) {
-    return '接続に失敗しました: $error';
+    return '接続に失敗しました：$error';
   }
 
   @override
@@ -16245,7 +16259,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String simWatchSyncFailed(String error) {
-    return 'ウォッチの同期に失敗しました: $error';
+    return 'ウォッチの同期に失敗しました：$error';
   }
 
   @override
@@ -16256,7 +16270,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String simWatchPushSettingsFailed(String error) {
-    return '設定の送信に失敗しました: $error';
+    return '設定の送信に失敗しました：$error';
   }
 
   @override
@@ -16269,7 +16283,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String simWatchPushWorkoutFailed(String error) {
-    return 'ワークアウトの送信に失敗しました: $error';
+    return 'ワークアウトの送信に失敗しました：$error';
   }
 
   @override
@@ -16282,7 +16296,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String simWatchPushRoadbookFailed(String error) {
-    return 'ロードブックの送信に失敗しました: $error';
+    return 'ロードブックの送信に失敗しました：$error';
   }
 
   @override
@@ -16295,7 +16309,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String simWatchPushCourseFailed(String error) {
-    return 'コースの送信に失敗しました: $error';
+    return 'コースの送信に失敗しました：$error';
   }
 
   @override
@@ -16408,21 +16422,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get ttsCutoffUnreachable => '次の関門: 制限時間を過ぎました。';
+  String get ttsCutoffUnreachable => '次の関門：制限時間を過ぎました。';
 
   @override
   String ttsMarkerAheadOfPlan(String label, String time) {
-    return '$label: 予定より$time早いです';
+    return '$label：予定より$time早いです';
   }
 
   @override
   String ttsMarkerBehindPlan(String label, String time) {
-    return '$label: 予定より$time遅れています';
+    return '$label：予定より$time遅れています';
   }
 
   @override
   String ttsMarkerOnPlan(String label) {
-    return '$label: 予定どおりです';
+    return '$label：予定どおりです';
   }
 
   @override
@@ -16743,7 +16757,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String watchScreensPushFailed(String error) {
-    return '画面の送信に失敗しました: $error';
+    return '画面の送信に失敗しました：$error';
   }
 
   @override
@@ -17394,7 +17408,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailGuidedRun(String title) {
-    return 'ガイド付きラン: $title';
+    return 'ガイド付きラン：$title';
   }
 
   @override
@@ -17595,8 +17609,8 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
-      other: '過去$weeks週間の週平均: $avg',
-      one: '先週: $avg',
+      other: '過去$weeks週間の週平均：$avg',
+      one: '先週：$avg',
     );
     return '$_temp0';
   }
@@ -17871,7 +17885,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventResultEditTitle(String name) {
-    return '結果を編集: $name';
+    return '結果を編集：$name';
   }
 
   @override
@@ -17901,7 +17915,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String eventResultActionFailed(String error) {
-    return '結果を更新できませんでした: $error';
+    return '結果を更新できませんでした：$error';
   }
 
   @override
@@ -18205,7 +18219,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String audienceRevokeFailed(String error) {
-    return '共有を解除できませんでした: $error';
+    return '共有を解除できませんでした：$error';
   }
 
   @override
@@ -18227,7 +18241,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String audienceShareFailed(String error) {
-    return '共有できませんでした: $error';
+    return '共有できませんでした：$error';
   }
 
   @override
@@ -18247,7 +18261,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String audienceUpdateFailed(String error) {
-    return '公開範囲を変更できませんでした: $error';
+    return '公開範囲を変更できませんでした：$error';
   }
 
   @override
@@ -18336,7 +18350,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String messagesYouPrefixed(String body) {
-    return 'あなた: $body';
+    return 'あなた：$body';
   }
 
   @override
@@ -18484,7 +18498,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String messagesConversationActionFailed(String error) {
-    return '会話を更新できませんでした: $error';
+    return '会話を更新できませんでした：$error';
   }
 
   @override
@@ -18529,7 +18543,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String messagesRequestActionFailed(String error) {
-    return 'リクエストを更新できませんでした: $error';
+    return 'リクエストを更新できませんでした：$error';
   }
 
   @override
@@ -18620,7 +18634,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runPhotosRaceGalleryError(String error) {
-    return 'レースページを更新できませんでした: $error';
+    return 'レースページを更新できませんでした：$error';
   }
 
   @override
@@ -18932,13 +18946,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks週間',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -18968,13 +18982,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seasonPlanPlanCreated => '作成済み';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days日',
     );
-    return '$race 後の回復：プランなしで$_temp0（$from – $to）';
+    return '$race 後の回復：プランなしで$_temp0（$range）';
   }
 
   @override
@@ -19063,7 +19077,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String workoutMoveError(String error) {
-    return 'このワークアウトを移動できませんでした: $error';
+    return 'このワークアウトを移動できませんでした：$error';
   }
 
   @override
@@ -19164,7 +19178,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String workoutStructTotal(String value) {
-    return '合計: $value';
+    return '合計：$value';
   }
 
   @override
@@ -19597,7 +19611,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String pushTargetOpenFailed(String error) {
-    return 'その通知を開けませんでした: $error';
+    return 'その通知を開けませんでした：$error';
   }
 
   @override
@@ -20053,7 +20067,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String missedPromptTitle(String kind, String day) {
-    return '未実施: $dayの$kind';
+    return '未実施：$dayの$kind';
   }
 
   @override
@@ -20089,7 +20103,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String missedPromptSaveFailed(String error) {
-    return '回答を保存できませんでした: $error';
+    return '回答を保存できませんでした：$error';
   }
 
   @override
@@ -20902,7 +20916,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get locationErrorNoFix => 'まだ位置を取得できません。少し待ってからもう一度お試しください';
 
   @override
-  String get routesImportNoTrack => 'インポートに失敗しました: このファイルには2点以上のルートがありません。';
+  String get routesImportNoTrack => 'インポートに失敗しました：このファイルには2点以上のルートがありません。';
 
   @override
   String get manualDurationErrorInvalid => '整数のみを入力してください';
@@ -21126,6 +21140,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksLoadFailed => '公園コースを読み込めませんでした。';
 
   @override
+  String get parksCoursesFailed => 'コースを読み込めなかったため、コース数の表示とコース名での検索ができません。';
+
+  @override
   String get parksRetry => '再試行';
 
   @override
@@ -21217,7 +21234,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String parksStatusChecked(String date) {
-    return '状況確認日: $date';
+    return '状況確認日：$date';
   }
 
   @override
@@ -21303,6 +21320,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksNoEfforts => 'このランキングにはまだタイムがありません。コースを走れば最初のタイムを残せます。';
+
+  @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'このランキングのランナーは$n人です。',
+      zero: 'このランキングにはまだタイムがありません。',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get parksSignInForBoards => 'このコースのランキングを見るにはサインインしてください。';
@@ -21817,19 +21845,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get provenanceVerifiedSource => '検証済みの情報源';
 
   @override
-  String get provenanceVerifiedSourceTooltip => '検証済みの情報源: レースデータのパートナーが掲載';
+  String get provenanceVerifiedSourceTooltip => '検証済みの情報源：レースデータのパートナーが掲載';
 
   @override
   String get provenanceTraced => 'トレース';
 
   @override
-  String get provenanceTracedTooltip => 'トレース: 認証済みクラブが大会の公開マップから作成';
+  String get provenanceTracedTooltip => 'トレース：認証済みクラブが大会の公開マップから作成';
 
   @override
   String get provenanceCommunity => 'コミュニティ';
 
   @override
-  String get provenanceCommunityTooltip => 'コミュニティ: ランナーが追加したもので、主催者は確認していません';
+  String get provenanceCommunityTooltip => 'コミュニティ：ランナーが追加したもので、主催者は確認していません';
 
   @override
   String get courseAlertsHeading => 'コースのお知らせ';
@@ -21991,7 +22019,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get coachConsentBulletCoachAssist =>
-      'コーチアシスタント利用時（コーチ向け）: コーチアシスタントへの依頼内容。また、あなたとのコーチングのつながりで許可したアスリートに限り、そのアスリートとあなたの最近のメッセージ、プランと今後のワークアウト、最近のラン。これらは、あなただけに表示されるメッセージの下書きを作成するためにのみ使用されます。メッセージの編集と送信はあなた自身が行い、メッセージにはAIアシストの表示が付きます。';
+      'コーチアシスタント利用時（コーチ向け）：コーチアシスタントへの依頼内容。また、あなたとのコーチングのつながりで許可したアスリートに限り、そのアスリートとあなたの最近のメッセージ、プランと今後のワークアウト、最近のラン。これらは、あなただけに表示されるメッセージの下書きを作成するためにのみ使用されます。メッセージの編集と送信はあなた自身が行い、メッセージにはAIアシストの表示が付きます。';
 
   @override
   String get coachAssistMarker => 'AIアシスト';
@@ -22017,11 +22045,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get coachAssistConsentBulletPlan =>
-      '取り組んでいるプラン: プラン名、目標レースと目標タイム、期間、今後2週間のワークアウト（日付、種類、距離または時間、ペース、完了したかスキップしたか）。';
+      '取り組んでいるプラン：プラン名、目標レースと目標タイム、期間、今後2週間のワークアウト（日付、種類、距離または時間、ペース、完了したかスキップしたか）。';
 
   @override
   String get coachAssistConsentBulletRuns =>
-      '直近10件のアクティビティ: 日付、距離、時間、アクティビティの種類。心拍数、ルート、ランについて書いた内容は一切送信しません。';
+      '直近10件のアクティビティ：日付、距離、時間、アクティビティの種類。心拍数、ルート、ランについて書いた内容は一切送信しません。';
 
   @override
   String coachAssistConsentOutro(String name) {
@@ -22565,7 +22593,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String groupsInviteActionFailed(String error) {
-    return '招待に応答できませんでした: $error';
+    return '招待に応答できませんでした：$error';
   }
 
   @override
@@ -22649,7 +22677,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String groupsActionFailed(String error) {
-    return 'うまくいきませんでした: $error';
+    return 'うまくいきませんでした：$error';
   }
 
   @override
@@ -22826,7 +22854,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String filterBarRemoveFilter(String filter) {
-    return '絞り込みを解除: $filter';
+    return '絞り込みを解除：$filter';
   }
 
   @override
@@ -22906,12 +22934,12 @@ class AppLocalizationsJa extends AppLocalizations {
     String time,
     String reason,
   ) {
-    return '$course: $timeのタイムはランキングに載っていません。$reason';
+    return '$course：$timeのタイムはランキングに載っていません。$reason';
   }
 
   @override
   String runDetailParkCourseExcludedNoReason(String course, String time) {
-    return '$course: $timeのタイムはランキングに載っていません。';
+    return '$course：$timeのタイムはランキングに載っていません。';
   }
 
   @override
@@ -22920,12 +22948,12 @@ class AppLocalizationsJa extends AppLocalizations {
     String time,
     String reason,
   ) {
-    return '$course: $timeのタイムは確認中です。確認が終わるまでランキングには載りません。$reason';
+    return '$course：$timeのタイムは確認中です。確認が終わるまでランキングには載りません。$reason';
   }
 
   @override
   String runDetailParkCourseUnderReviewNoReason(String course, String time) {
-    return '$course: $timeのタイムは確認中です。確認が終わるまでランキングには載りません。';
+    return '$course：$timeのタイムは確認中です。確認が終わるまでランキングには載りません。';
   }
 
   @override
@@ -23024,7 +23052,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String runDetailParkCourseAttemptMockedLocation(String course) {
-    return '$course: タイムなし。位置情報の一部が疑似位置情報アプリから来ていたため、タイムは記録されません。疑似位置情報をオフにして、もう一度コースを記録してください。';
+    return '$course：タイムなし。位置情報の一部が疑似位置情報アプリから来ていたため、タイムは記録されません。疑似位置情報をオフにして、もう一度コースを記録してください。';
   }
 
   @override
@@ -23147,7 +23175,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String exploreMapNearest(String name) {
-    return '最寄り: $name';
+    return '最寄り：$name';
   }
 
   @override
@@ -23221,4 +23249,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get boardFlagErrorFailed => '報告を送信できませんでした。もう一度お試しください。';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first、$second';
+  }
 }

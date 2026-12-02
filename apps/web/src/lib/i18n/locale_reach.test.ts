@@ -986,6 +986,15 @@ const INTERPOLATED_CAPITAL_EXEMPT: Record<string, string> = {
 		"capitalised to read as the thing to type.",
 };
 
+/**
+ * outer key -> the slots it opens a sentence in. `common.sentencePair` joins two
+ * sentences, so whatever fills `{second}` begins one in every locale and keeps
+ * its capital (decisions § 2714).
+ */
+const SENTENCE_OPENING_SLOTS: Record<string, readonly string[]> = {
+	"common.sentencePair": ["second"],
+};
+
 /** `slot: m('inner')`, including the `slot: x ?? m('inner')` fallback shape. */
 const PARAM_SLOT =
 	/(?<![\w$.])([A-Za-z_$][\w$]*)\s*:\s*(?:[^,{}]*?\?\?\s*)?(?:m|t|tr)\(\s*(['"])([\w.]+)\2\s*\)/g;
@@ -1084,6 +1093,7 @@ test("a value another key interpolates mid-sentence does not open a sentence", a
 		const messages = (await CATALOGUE_LOADERS[tag]()) as Record<string, unknown>;
 		for (const { inner, outer, slot } of pairs.values()) {
 			if (INTERPOLATED_CAPITAL_EXEMPT[inner]) continue;
+			if (SENTENCE_OPENING_SLOTS[outer]?.includes(slot)) continue;
 			const host = messages[outer];
 			const filler = messages[inner];
 			if (typeof host !== "string" || typeof filler !== "string") continue;

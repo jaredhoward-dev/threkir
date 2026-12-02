@@ -46,6 +46,7 @@ import 'edit_profile_screen.dart';
 import 'plan_detail_screen.dart';
 import 'public_run_screen.dart';
 import 'race_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Page size for the followers / following tabs. Same value as the
 /// runs + routes screens — the convention is one consistent page size
@@ -726,7 +727,10 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<void> _editProfile() async {
     // The photo saves on pick, before any Save, so re-read on every return.
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => EditProfileScreen(apiClient: widget.api)),
+      MaterialPageRoute(
+        settings: ScreenName.editProfile.settings,
+        builder: (_) => EditProfileScreen(apiClient: widget.api),
+      ),
     );
     if (mounted) await _loadSummary();
   }
@@ -1216,6 +1220,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               Navigator.push(
                 context,
                 MaterialPageRoute(
+                  settings: ScreenName.publicRun.settings,
                   builder: (_) =>
                       PublicRunScreen(api: widget.api, runId: r.id),
                 ),
@@ -1285,6 +1290,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               Navigator.push(
                 context,
                 MaterialPageRoute(
+                  settings: ScreenName.profile.settings,
                   builder: (_) => ProfileScreen(api: widget.api, userId: p.id),
                 ),
               );
@@ -1552,6 +1558,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   }) =>
       Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.messageThread.settings,
           builder: (_) => MessageThreadScreen(
             api: widget.api,
             partnerId: partnerId,
@@ -1569,6 +1576,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       // A group message opens its group, never a 1:1 thread with the sender.
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.groupThread.settings,
           builder: (_) => GroupThreadScreen(
             api: widget.api,
             conversationId: item.row.conversationId!,
@@ -1580,6 +1588,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       // opens only once accepted (decisions § 2463).
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.messages.settings,
           builder: (_) =>
               MessagesScreen(api: widget.api, initialShowRequests: true),
         ),
@@ -1601,6 +1610,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         item.eventClubSlug != null) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.eventDetail.settings,
           builder: (_) => EventDetailScreen(
             social: SocialService(),
             clubSlug: item.eventClubSlug!,
@@ -1618,6 +1628,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         item.clubSlug != null) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.clubDetail.settings,
           builder: (_) => ClubDetailScreen(
             social: SocialService(),
             training: TrainingService(),
@@ -1638,6 +1649,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else if (kind == 'follow' && item.row.actorId != null) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.profile.settings,
           builder: (_) =>
               ProfileScreen(api: widget.api, userId: item.row.actorId!),
         ),
@@ -1651,6 +1663,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         item.row.planId != null) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) => PlanDetailScreen(
             training: TrainingService(),
             planId: item.row.planId!,
@@ -1675,6 +1688,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else if (kind == 'challenge_complete' && item.row.challengeId != null) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.challengeDetail.settings,
           builder: (_) => ChallengeDetailScreen(
             social: SocialService(),
             challengeId: item.row.challengeId!,
@@ -1686,6 +1700,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else if (kind == 'follow_request') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.followRequests.settings,
           builder: (_) => FollowRequestsScreen(api: widget.api),
         ),
       );
@@ -1703,6 +1718,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       // the whole message rather than a pointer to one (decisions § 825).
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.eventDetail.settings,
           builder: (_) => EventDetailScreen(
             social: SocialService(),
             clubSlug: item.eventClubSlug!,
@@ -1748,6 +1764,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       // single-flight: reached only from _onNotifTap, inside _notifFlight.
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.raceDetail.settings,
           builder: (_) =>
               RaceDetailScreen(service: service, listingId: listingId),
         ),
@@ -1778,6 +1795,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     // single-flight: reached only from _onNotifTap, inside _notifFlight.
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.parkCourse.settings,
         builder: (_) => ParkCourseScreen(
           api: api,
           listing: found!.park,

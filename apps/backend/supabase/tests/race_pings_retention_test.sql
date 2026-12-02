@@ -26,10 +26,16 @@ values
   ('e1aaaaaa-0000-0000-0000-0000000f0501', now(),
    'a1b2c3d4-e5f6-7890-abcd-ef1234567890', now() - interval '1 hour', 3.0, 4.0);
 
+-- The purge sweeps every event's pings, so its return counts any other data's
+-- stale pings too: hold it to the rows it removed, and read this event's pings.
+create temp table ping_purge as
+select count(*)::int as before_all, null::integer as returned from race_pings;
+update ping_purge set returned = cleanup_stale_race_pings();
+
 select is(
-  (select cleanup_stale_race_pings()),
-  1,
-  'cleanup_stale_race_pings purges exactly the one stale ping'
+  (select returned from ping_purge),
+  (select before_all - (select count(*)::int from race_pings) from ping_purge),
+  'cleanup_stale_race_pings returns the number of pings it purged'
 );
 select is(
   (select count(*)::int from race_pings

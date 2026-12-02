@@ -12,7 +12,7 @@
 		fetchRaceCourseReviewQueue,
 		searchRaceListings,
 		type ParkCourseRecord,
-		type ParkCourseWithPark,
+		type ParkCourseSummary,
 		type RaceListingResult,
 		type RaceListingFilters,
 		type RaceDistanceBand
@@ -99,6 +99,7 @@
 	let center = $state<{ lng: number; lat: number } | null>(null);
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
+	const nearChipLabel = $derived(m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
 	let geoError = $state('');
 
 	let results = $state<RaceListingResult[]>([]);
@@ -150,7 +151,7 @@
 			out.push({ key: 'distance', label: distanceLabel, onRemove: () => (distance = ''), testid: 'races-chip-distance' });
 		}
 		if (nearLabel) {
-			out.push({ key: 'near', label: `${m('discover.nearLabel')}: ${nearLabel}`, onRemove: clearNear, testid: 'races-near-clear' });
+			out.push({ key: 'near', label: nearChipLabel, onRemove: clearNear, testid: 'races-near-clear' });
 		}
 		return out;
 	});
@@ -159,9 +160,13 @@
 	// typing on while a search is out sends another, and the first can answer
 	// last.
 	let runSeq = 0;
+	// Searches still out, the dropped ones included, so a test can tell when a
+	// late answer has been handled rather than sleeping on it.
+	let runsOut = $state(0);
 
 	async function run() {
 		const seq = ++runSeq;
+		runsOut++;
 		loading = true;
 		error = false;
 		const f: RaceListingFilters = {};
@@ -186,6 +191,7 @@
 			if (seq === runSeq) error = true;
 		} finally {
 			if (seq === runSeq) loading = false;
+			runsOut--;
 		}
 	}
 
@@ -215,17 +221,20 @@
 	// search never hides them and a failed course read never hides the races.
 	// The season's records are a second, auxiliary read: when it fails the
 	// courses still list, without records.
-	let courses = $state<ParkCourseWithPark[]>([]);
+	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesLoading = $state(true);
 	let coursesFailed = $state(false);
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsFailed = $state(false);
+	// Until the records answer, a course says nothing about its record rather
+	// than "No time yet", which would be untrue of a course that has one.
+	let recordsLoaded = $state(false);
 
 	// The section lists parks, each opening its page of courses; a course is
 	// listed on its own only when a search finds it by its own name
 	// (decisions § 2550).
 	const coursesByPark = $derived.by(() => {
-		const byPark = new Map<string, ParkCourseWithPark[]>();
+		const byPark = new Map<string, ParkCourseSummary[]>();
 		for (const c of courses) {
 			const list = byPark.get(c.park_id);
 			if (list) list.push(c);
@@ -242,9 +251,9 @@
 		),
 	);
 
-	function courseStart(c: ParkCourseWithPark): { lat: number; lng: number } | null {
-		const first = c.segment.waypoints[0];
-		return first ? { lat: Number(first.lat), lng: Number(first.lng) } : null;
+	// The preview keeps the line's first point, which is the course start.
+	function courseStart(c: ParkCourseSummary): { lat: number; lng: number } | null {
+		return c.segment.preview?.line[0] ?? null;
 	}
 
 	const allParks = $derived(
@@ -310,6 +319,7 @@
 		recordsFailed = false;
 		try {
 			records = await fetchParkCourseRecords();
+			recordsLoaded = true;
 		} catch (e) {
 			console.error('park course records read failed', e);
 			recordsFailed = true;
@@ -459,14 +469,21 @@
 		}, 350);
 	}
 
+	// A fix can take up to the 15 s timeout; until it answers the button is
+	// busy, so a second tap neither starts another request nor looks ignored.
+	let locating = $state(false);
+
 	function useMyLocation() {
+		if (locating) return;
 		geoError = '';
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
 			geoError = m('discover.geoNeedsHttps');
 			return;
 		}
+		locating = true;
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
+				locating = false;
 				clearTimeout(placeTimer);
 				placeSeq += 1;
 				center = { lng: pos.coords.longitude, lat: pos.coords.latitude };
@@ -476,6 +493,7 @@
 				geoError = '';
 			},
 			() => {
+				locating = false;
 				geoError = m('discover.geoFailed');
 			},
 			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
@@ -516,10 +534,10 @@
 		type="button"
 		class="chip active removable"
 		onclick={clearNear}
-		aria-label={m('filterBar.removeFilter', { filter: `${m('discover.nearLabel')}: ${nearLabel}` })}
+		aria-label={m('filterBar.removeFilter', { filter: nearChipLabel })}
 		data-testid="races-near-clear"
 	>
-		<span>{m('discover.nearLabel')}: {nearLabel}</span>
+		<span>{nearChipLabel}</span>
 		<span class="material-symbols" aria-hidden="true">close</span>
 	</button>
 {/snippet}
@@ -564,7 +582,7 @@
 				testid="races-near"
 				describedby="races-near-hint"
 			/>
-			<button type="button" class="chip near-locate" onclick={useMyLocation} data-testid="races-use-location">
+			<button type="button" class="chip near-locate" onclick={useMyLocation} disabled={locating} aria-busy={locating} data-testid="races-use-location">
 				{m('discover.useMyLocation')}
 			</button>
 		</div>
@@ -665,7 +683,12 @@
 	</div>
 
 	{#if show !== 'courses'}
-		<section class="races-section" aria-labelledby="races-upcoming-heading" data-testid="races-upcoming">
+		<section
+			class="races-section"
+			aria-labelledby="races-upcoming-heading"
+			data-testid="races-upcoming"
+			data-reads-out={runsOut}
+		>
 			<div class="section-head">
 				<h2 id="races-upcoming-heading">{m('races.sectionUpcoming')}</h2>
 				<p class="section-intro">{m('races.subtitle')}</p>
@@ -731,7 +754,7 @@
 				<div class="filters" data-testid="races-any-time-near" bind:this={nearControls}>
 					<div class="active-filters">
 						{#if nearLabel}{@render nearChip()}{/if}
-						<button type="button" class="chip near-locate" onclick={useMyLocation} data-testid="races-use-location">
+						<button type="button" class="chip near-locate" onclick={useMyLocation} disabled={locating} aria-busy={locating} data-testid="races-use-location">
 							{m('discover.useMyLocation')}
 						</button>
 					</div>
@@ -826,7 +849,7 @@
 							<span class="course-meta" data-testid="races-any-time-meta">
 								<span data-testid="races-any-time-distance">{fmtCourseDistance(course.segment.distance_m)}</span>{#if laps}&nbsp;·&nbsp;<span data-testid="races-any-time-laps">{m('parks.lapsChip', { n: laps })}</span>{/if}{#if shapeKey}&nbsp;·&nbsp;{m(shapeKey)}{/if}{#if awayM !== null}&nbsp;·&nbsp;{m('races.anyTimeAway', { distance: fmtCompactDistance(awayM) })}{/if}
 							</span>
-							{#if !recordsFailed}
+							{#if recordsLoaded}
 								<span class="course-record" data-testid="races-any-time-record">
 									{#if record}
 										{record.displayName
@@ -1074,6 +1097,10 @@
 	.near-locate {
 		flex-shrink: 0;
 		white-space: nowrap;
+	}
+	.near-locate:disabled {
+		cursor: progress;
+		opacity: 0.6;
 	}
 	.near-error {
 		color: var(--color-danger-text);

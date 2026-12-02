@@ -102,51 +102,55 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    return AlertDialog(
-      title: Text(l10n.runDetailParkCourseAppealTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.label, style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Text(l10n.runDetailParkCourseAppealBody, style: muted),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('park-course-appeal-note'),
-              controller: _noteCtl,
-              maxLength: kFlagNoteMax,
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: l10n.runDetailParkCourseAppealNoteLabel,
-                helperText: l10n.runDetailParkCourseAppealNoteOptional,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            if (_error != null)
-              Text(
-                _error!,
-                key: const Key('park-course-appeal-error'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+    // An appeal in flight keeps the dialog up, so its answer is seen.
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(l10n.runDetailParkCourseAppealTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.label, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              Text(l10n.runDetailParkCourseAppealBody, style: muted),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('park-course-appeal-note'),
+                controller: _noteCtl,
+                maxLength: kFlagNoteMax,
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: l10n.runDetailParkCourseAppealNoteLabel,
+                  helperText: l10n.runDetailParkCourseAppealNoteOptional,
+                  border: const OutlineInputBorder(),
                 ),
               ),
-          ],
+              if (_error != null)
+                Text(
+                  _error!,
+                  key: const Key('park-course-appeal-error'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: Text(l10n.reportCancel),
+          ),
+          FilledButton(
+            key: const Key('park-course-appeal-submit'),
+            onPressed: !_busy && appealNoteValid(_noteCtl.text) ? _send : null,
+            child: Text(l10n.runDetailParkCourseAppealSubmit),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(l10n.reportCancel),
-        ),
-        FilledButton(
-          key: const Key('park-course-appeal-submit'),
-          onPressed: !_busy && appealNoteValid(_noteCtl.text) ? _send : null,
-          child: Text(l10n.runDetailParkCourseAppealSubmit),
-        ),
-      ],
     );
   }
 }

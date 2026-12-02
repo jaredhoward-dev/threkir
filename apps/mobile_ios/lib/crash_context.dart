@@ -10,8 +10,9 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 /// ended the last process. Everything here runs only once `main` has turned
 /// error reporting on, so an opted-out launch records nothing.
 ///
-/// Screen names are widget type names and tab names; never an id, a name a
-/// runner typed, a place or a reading.
+/// Screen names are the fixed route names in `screen_names.dart`, tab and
+/// view names, and for a route with no name a widget type name; never an id,
+/// a name a runner typed, a place or a reading.
 
 /// The Sentry options this app runs with. Each native capture is set
 /// explicitly, the defaults included, so an SDK bump that changed one would
@@ -203,10 +204,16 @@ class ScreenTrail {
 
 final screenTrail = ScreenTrail();
 
-/// Reports each page route to [trail] by its route name, or, for the
-/// builder-only routes this app pushes, by the type of its `...Screen` widget
-/// once the route has built. Dialogs and sheets leave the page under them as
-/// the screen.
+/// Reports each page route to [trail] by its route name, the `ScreenName`
+/// every route this app pushes carries (decisions § 2723). A route without
+/// one, the app's root among them, is named once it has built: by what
+/// reported itself from inside it (the shell's pages), else by the type of
+/// its first `...Screen` widget, which an obfuscated build would not keep.
+///
+/// A page another page covers keeps the last screen it showed, a hub tab or
+/// a Races & courses view, so Back returns the trail to that and not to the
+/// page's bare name. Dialogs and sheets leave the page under them as the
+/// screen.
 class ScreenTrailObserver extends NavigatorObserver {
   ScreenTrailObserver([ScreenTrail? trail]) : trail = trail ?? screenTrail;
 
@@ -214,8 +221,10 @@ class ScreenTrailObserver extends NavigatorObserver {
   final _names = Expando<String>();
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _show(route);
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _cover(previousRoute);
+    _show(route);
+  }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
@@ -225,6 +234,15 @@ class ScreenTrailObserver extends NavigatorObserver {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (previousRoute != null) _show(previousRoute);
+  }
+
+  /// [route] is going under a new page: what the trail shows now is the last
+  /// screen [route] showed.
+  void _cover(Route<dynamic>? route) {
+    final current = trail.current;
+    if (route is PageRoute && current != null && _names[route] != null) {
+      _names[route] = current;
+    }
   }
 
   void _show(Route<dynamic> route) {
@@ -240,10 +258,14 @@ class ScreenTrailObserver extends NavigatorObserver {
       trail.enter(named);
       return;
     }
+    final before = trail.current;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final name = screenNameOf(route);
+      final reported = trail.current;
+      final selfReported =
+          route.isCurrent && reported != null && reported != before;
+      final name = selfReported ? reported : screenNameOf(route);
       _names[route] = name;
-      if (route.isCurrent) trail.enter(name);
+      if (route.isCurrent && !selfReported) trail.enter(name);
     });
   }
 }

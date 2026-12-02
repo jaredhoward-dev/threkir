@@ -40,6 +40,7 @@ import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import 'profile_screen.dart';
+import '../screen_names.dart';
 
 /// How often an open conversation re-reads its newest page. There is no
 /// Realtime channel on this rail on any platform, so a poll is how a reply
@@ -984,6 +985,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     if (partnerId == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.profile.settings,
         builder: (_) => ProfileScreen(api: widget.api, userId: partnerId),
       ),
     );

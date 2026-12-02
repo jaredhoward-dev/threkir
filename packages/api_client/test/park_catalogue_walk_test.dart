@@ -120,13 +120,63 @@ void main() {
     fake.rowsByPath[_coursesPath] = [for (var i = 1; i <= past; i++) _course(i)];
     final courses = await api.fetchAllParkCourses();
     expect(courses, hasLength(past));
-    expect(courses.last.course.id, 'c$past');
+    expect(courses.last.id, 'c$past');
     final reqs = fake.to(_coursesPath);
     expect(reqs, hasLength(2));
     expect(reqs.first.url.queryParameters['order'], 'id.asc.nullslast');
     expect(reqs.first.url.queryParameters['limit'], '1000');
     expect(reqs.first.url.queryParameters.containsKey('or'), isFalse);
     expect(reqs[1].url.queryParameters['or'], contains('id.gt."c1000"'));
+  });
+
+  test('the course list reads each segment\'s preview, never its line', () async {
+    // At 142 courses the whole segments came to about 5 MB, ~50 MB at 1,500
+    // (issue #1534, decisions § 2706).
+    fake.rowsByPath[_coursesPath] = [
+      {
+        'id': 'c1',
+        'park_id': 'p1',
+        'slug': 'course-1',
+        'status': 'open',
+        'laps': 2,
+        'course_shape': 'loop',
+        'global_segments': {
+          'id': 's1',
+          'name': 'Course 1',
+          'distance_m': '5000.5',
+          'preview': {
+            'line': [
+              [37.0, -77.0],
+              [37.1, -77.1],
+            ],
+            'box': [37.0, -77.1, 37.1, -77.0],
+          },
+        },
+      },
+      // A pulled segment is hidden by RLS, and its course is not listed.
+      {
+        'id': 'c2',
+        'park_id': 'p1',
+        'slug': 'course-2',
+        'status': 'open',
+        'laps': null,
+        'course_shape': 'loop',
+        'global_segments': null,
+      },
+    ];
+    final courses = await api.fetchAllParkCourses();
+    expect(
+      fake.to(_coursesPath).single.url.queryParameters['select'],
+      'id,park_id,slug,status,laps,course_shape,'
+      'global_segments(id,name,distance_m,preview)',
+    );
+    expect(courses, hasLength(1));
+    final c = courses.single;
+    expect([c.id, c.parkId, c.slug, c.status, c.courseShape, c.segmentId, c.name],
+        ['c1', 'p1', 'course-1', 'open', 'loop', 's1', 'Course 1']);
+    expect(c.laps, 2);
+    expect(c.distanceM, 5000.5);
+    expect((c.preview as Map)['box'], [37.0, -77.1, 37.1, -77.0]);
   });
 
   test('a read that lands exactly on the cap is confirmed by one empty read', () async {

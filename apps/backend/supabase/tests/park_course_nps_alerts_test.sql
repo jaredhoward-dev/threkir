@@ -130,7 +130,10 @@ set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
 
 select is(
-  (select jsonb_agg(jsonb_build_object('code', t.nps_park_code, 'courses', t.courses)) from park_nps_sweep_targets() t),
+  (select jsonb_agg(jsonb_build_object('code', t.nps_park_code, 'courses', t.courses))
+     from park_nps_sweep_targets() t
+    where t.park_id in ('d1302222-0000-0000-0000-000000000001', 'd1302222-0000-0000-0000-000000000002',
+                        'd1302222-0000-0000-0000-000000000003')),
   jsonb_build_array(jsonb_build_object('code', 'shen', 'courses', jsonb_build_array(
     jsonb_build_object('id', 'd1303333-0000-0000-0000-000000000001', 'name', 'Big Meadows Loop'),
     jsonb_build_object('id', 'd1303333-0000-0000-0000-000000000002', 'name', 'Rapidan Trail')))),

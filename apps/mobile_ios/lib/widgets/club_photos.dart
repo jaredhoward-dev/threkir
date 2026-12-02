@@ -14,6 +14,7 @@ import '../widgets/photo_lightbox.dart';
 import '../widgets/caption_editor.dart';
 import '../widgets/top_banner.dart';
 import 'confirm_destructive.dart';
+import 'display_sized_image.dart';
 import 'section_scroll_view.dart';
 
 /// Mirrors the web `ClubPhotos.svelte` — grid of photos for a club.
@@ -436,9 +437,8 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
                   onTap: () => _openLightbox(p),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
+                    child: DisplaySizedNetworkImage(
                       _galleryUrl(p),
-                      fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
                         color: cs.surfaceContainerHighest,
                         alignment: Alignment.center,

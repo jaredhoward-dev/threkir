@@ -17,6 +17,7 @@ import 'discover_screen.dart';
 import 'feed_screen.dart';
 import 'messages_screen.dart';
 import 'people_screen.dart';
+import '../screen_names.dart';
 
 /// The Social hub's sub-tabs, in strip order.
 ///
@@ -170,6 +171,7 @@ class _SocialScreenState extends State<SocialScreen>
   /// read of its own on the way back.
   void _openMessages(ApiClient api) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: ScreenName.messages.settings,
         builder: (_) => MessagesScreen(api: api, training: widget.training),
       ));
 

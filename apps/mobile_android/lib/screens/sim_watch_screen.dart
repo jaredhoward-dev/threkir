@@ -23,6 +23,7 @@ import '../watch_settings.dart';
 import '../watch_workout.dart';
 import '../widgets/app_bar_actions.dart';
 import 'watch_screens_editor_screen.dart';
+import '../screen_names.dart';
 
 /// In-place busy indicator for a toolbar action already in flight.
 const Widget _actionSpinner = SizedBox(
@@ -449,6 +450,7 @@ class _SimWatchScreenState extends State<SimWatchScreen> {
           label: l10n.watchScreensAction,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
+              settings: ScreenName.simWatchScreens.settings,
               builder: (_) => WatchScreensEditorScreen(
                 transportFactory: widget.transportFactory,
               ),

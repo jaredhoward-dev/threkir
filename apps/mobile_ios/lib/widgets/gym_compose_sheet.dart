@@ -16,6 +16,7 @@ import '../preferences.dart';
 import '../typed_decimal.dart';
 import 'exercise_catalogue_picker.dart';
 import 'full_screen_form.dart';
+import '../screen_names.dart';
 
 /// One exercise-catalogue entry surfaced to the composer (migration
 /// 20270222_001): the display name plus the catalogue row id that gets bound to
@@ -109,6 +110,7 @@ Future<bool?> showGymComposeSheet({
   final formKey = GlobalKey<_GymComposeSheetState>();
   return showFullScreenForm<bool>(
     context,
+    name: ScreenName.gymWorkoutForm,
     title: existing == null ? l10n.gymEditorNewTitle : l10n.gymEditorEditTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
@@ -567,6 +569,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   Future<void> _openPicker(_EditExercise ex) async {
     final picked = await Navigator.of(context).push<GymCatalogueEntry>(
       MaterialPageRoute<GymCatalogueEntry>(
+        settings: ScreenName.exercisePicker.settings,
         // The builder runs once, so the picker cannot be handed the catalogue
         // by value: a read answering while browse is open would never reach it.
         builder: (_) => ValueListenableBuilder<GymCatalogueState>(

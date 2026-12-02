@@ -10,5 +10,6 @@ packages:
 # install failed with ERR_PNPM_LOCKFILE_CONFIG_MISMATCH.
 overrides:
   devalue: '^5.9.4'
-  glob: '^14.0.3'
+  glob: '^14.0.6'
+  minimatch: '^11.0.8'
   source-map-js: '^1.2.2'

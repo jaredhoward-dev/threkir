@@ -919,7 +919,11 @@ The sidebar is collapsible — there's a `menu` / `menu_open` icon button in `.s
 
 ## Web page reads — keyed on the address, and only the latest answer shown
 
-A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it.
+A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it, and wait on the region's `data-reads-out` count reaching 0 (`readsSettled`, [testing.md](../testing/testing.md)) before asserting the late answer changed nothing.
+
+## Web async mounts — check the component is alive before a channel or a poll
+
+An async `onMount` keeps running after its component is destroyed, and `onDestroy` has already run by then, so a realtime channel or interval it starts after an `await` is never torn down. Take `const lifetime = componentLifetime()` (`#lib/core/component_lifetime.ts`) during init and `if (lifetime.aborted) return;` after the last `await` before the side effect. `src/lib/component_lifetime_guard.test.ts` enforces it ([decisions § 2722](decisions.md)).
 
 ## Web motion — the resting state is the markup's own
 
@@ -998,6 +1002,10 @@ A handler that awaits a read (a run from the network, the gear list for a picker
 ## Mobile shell Back — the shell's one `PopScope` asks the showing page first
 
 The shell's pages share one route, so a tab body never takes Back with a `PopScope` of its own: every scope on the route runs on every Back, and a kept-alive tab's would answer for a page the runner cannot see (issue #1374 NS-2, NS-3). A list in select mode passes its `HubSelection` to `HubTabBody`, which registers Back with its hub (`HubPrimaryActions.consumeBack`) while selecting; the hub answers for its showing tab through `ShellBackHandler` (`lib/shell_back.dart`), and the shell asks the showing page before it navigates. Pushed on its own, `HubTabBody` closes the selection on Back itself. `hub_tab_body_guard_test.dart` fails a tab body with a `PopScope` and a hub that does not answer the shell.
+
+## Mobile pushed routes — every page route carries a `ScreenName`
+
+A page route pushed from `lib/` passes `settings: ScreenName.<role>.settings`, a constant from `lib/screen_names.dart` saying what the screen is for (`run/detail`), so error reporting's screen trail names it the same in an obfuscated build and after a class rename. A helper that pushes a screen it is handed takes a `ScreenName` parameter. A new screen adds its role to the registry; never a `RouteSettings` string with an id or typed text in it. `screen_name_guard_test.dart` fails an unnamed route and a registry name no route uses (decisions § 2723).
 
 ## Mobile distances and paces render through the unit pref, never a hand-rolled divide
 
@@ -1156,6 +1164,78 @@ number — never parse back a string `Intl.NumberFormat` produced — and for a
 duration or pace, which is why `paceMinutesSeconds` takes seconds rather than a
 formatted string.
 
+## Two localised pieces are joined by a template, never a literal separator
+
+The reverse holds too: two catalogue strings are not glued with a literal
+`": "` or `". "`. Japanese takes `：` and `。` with no space, French a space
+before the colon, so `${status}: ${note}` reads as English punctuation inside
+Japanese text. Join a label to its value with `common.labelValue` (mobile
+`commonLabelValue`) and two sentences with `common.sentencePair` (mobile
+`commonSentencePair`); a whole phrase with its own grammar ("85 of 140 g
+target") gets its own key. When one piece needs markup (a `<strong>` name, a
+bold value), render the template with `aroundSlot` (`lib/i18n/slot_parts.ts`)
+and wrap the slot, so the punctuation stays in the catalogue.
+`separator_join_guard.test.ts` fails a lookup glued to the next piece on web
+and in mobile `lib/` ([decisions.md § 2714](decisions.md)). A `·` between
+facts is a visual separator every catalogue uses as is, and stays a literal.
+A Japanese string that writes its own label does the same: 「：」 with no space
+after it, never an ASCII `: ` (times and format hints like 「10:00」「h:mm:ss」
+keep theirs); `ja_fullwidth_parens.test.ts` fails the ASCII form in `ja.ts`,
+`app_ja.arb` and the ja help guides ([decisions.md § 2719](decisions.md)).
+
+## A span of days and a month with its year come from the formatter
+
+Two formatted dates joined with `" – "` or `" → "` impose the English
+separator (ja writes `～` with no space) and repeat what the ends share;
+`"{month} {year}"` glued in code imposes English order (ja writes `2026年11月`).
+On web, a span of days is `formatDateRange(start, end, options)` in
+`lib/format/time.ts`, which is `Intl.DateTimeFormat.formatRange`: it folds the
+shared fields (`Mar 3 – 9, 2026`, `3.–9. März 2026`) and takes the separator
+from CLDR. Pass `DATE_RANGE_MEDIUM` or `DATE_RANGE_SHORT` (the engine adds the
+years itself when the span crosses one). A bare `yyyy-mm-dd` is a calendar day,
+the same in every timezone. On mobile, `formatDateRange` in
+`l10n/date_format.dart` formats each end with an `intl` skeleton, writes a
+shared year once on the side the locale puts it, and joins with the
+catalogue's `commonDateRange`; `intl` has no interval formats, so the month is
+repeated where web folds it. A month with its year is `monthYearLabel` (web,
+`lib/format/calendar.ts`) or `formatMonthYear` (mobile), and a weekday date
+outside this year is `formatDowDateMed`, never `'$base, ${d.year}'`. A
+catalogue template whose range is bare punctuation takes one `{range}`
+(`seasonPlanner.planWindow`); one whose translators wrote the range as words
+("du {start} au {end}") keeps two dates. `date_range_guard.test.ts` fails two
+date-named formatter calls joined by a dash, arrow or tilde, and a month name
+followed by a year, on web and in mobile `lib/`
+([decisions.md § 2718](decisions.md)).
+
+## A list of localised items is formatted by the locale, never joined with ", "
+
+`names.join(', ')` reads as English punctuation in every other language:
+Japanese runs a list with `、`, German and French put their own "and" before
+the last item, Spanish says "e" rather than "y" before an "i" sound. Format a
+list with `formatList` — web `lib/i18n/list_format.ts` (on `Intl.ListFormat`,
+in the active locale), mobile `lib/l10n/list_format.dart` (Dart's `intl` has
+no list formatter, so the three CLDR patterns `listAndPair` /
+`listAndMiddle` / `listAndEnd` live in the ARBs). Two kinds:
+
+- **`and`** (the default) — a list a sentence names: plans in the way, races
+  to check, metrics a layout would drop. "A, B, and C" / "A、B、C" /
+  "A, B und C".
+- **`plain`** — the same separator with no conjunction: facts in a
+  screen-reader label, weekdays, checkpoint numbers, waypoint ranges,
+  identifiers such as backup section names. "1, 3, 5" / "1、3、5".
+
+Pass the items, not a joined string: an error that names several plans
+carries `planNames`, and the message formats them. The pair is a registered
+parity pair (`list_format`); `list_format.test.ts` holds every ARB's three
+patterns to what `Intl.ListFormat` gives, so a phone list reads like the web
+one. `separator_join_guard.test.ts` fails a literal `.join(', ')` (or
+`' and '`, `' or '`, `'、'`) on web and in mobile `lib/`, and a lookup glued
+to the next piece with `", "`; a join whose text never reaches a reader in
+their language (a CSS value, an HTTP header, a file export, the Coach's
+prompt) is named in its `LIST_JOIN_EXEMPT` map with a count and a reason
+([decisions.md § 2717](decisions.md)). A join of machine values with `','`
+(CSV, URL parameters) is not a list and is not checked.
+
 ## Mobile component themes — style in `AppTheme`, not at the call site
 
 On the Flutter apps, presentation that every instance of a widget should share lives in `packages/ui_kit/lib/src/theme/app_theme.dart` (both the `light` and `dark` getters), never repeated per call site. Five contracts are now themed, each guarded by a test in `packages/ui_kit/test/` ([decisions.md § 482](decisions.md) and [§ 487](decisions.md)):
@@ -1270,7 +1350,7 @@ Every page has a title, and it is never cut (issue #1374, TO-12). A toolbar leav
 - **A root's occasional actions sit in one ⋮ at the end of its title row** (decisions § 2584): Today's `RootPage.actions`, and on a hub the active tab's `HubTabBody.menu`, which the hub shows through `HubMenu` and a tab mounted on its own shows in its app bar. Entries are `HubMenuItem`s, icon plus label, worded the same wherever the same action appears ("Add past run", "Import runs"). A tab's FAB is only for an action the shell's centre button does not already cover, so the Runs tab has none.
 - **A pushed page is a `PushedPage` and says its title in its body**, in a `PageHeader` at the top of its scroll (or above every state, as Course drive and Checkpoint check-in do). The small app bar repeats the title only once that heading has scrolled under it (`PageBarTitle`, measured by `PageTitleScope` from the body's scroll notifications, so any scroll view works); until then the bar is empty and silent to a screen reader. A page with no heading shows the title in the bar from the start, which the worst-case harness fails once it is cut. `EditorPage` says its title the same way, at the top of its form, and a `HubTabBody` pushed on its own (outside a hub) says it above its controls. A page whose way out does more than pop passes its own button as `leading`, which replaces the automatic back: the session runner's close confirms abandoning the session, and its system back goes through the same confirm in a `PopScope` (decisions § 2559). A page that cannot be a `PushedPage` (the personal run heatmap, whose map is the body, decisions § 2560) wraps its `Scaffold` in `PageTitleScope`, its body in `PageBody`, and titles its bar with `PageBarTitle`; a gate with no way out but its own steps (the setup wizard) is an `EditorPage` with `dismissible: false` instead (decisions § 2565).
 - **A page for one entity is a `DetailPage`** (run, route, race, park, park course, club, event, challenge, profile, plan, gym session, routine, session, workout, meal, the public run and route, the library previews, a guided run). Its body opens with an optional full-bleed map, then a `DetailHero`: the name (`PageHeading`, which wraps), an optional `leading` avatar, `badges` under the name, a `parent` chip up to what the entity belongs to (`DetailParentChip`: an event's club, a course's park, a link to a screen reader), one row of `DetailMeta` icon-and-text pairs, a `description`, and the page's one primary action as `cta: HeroCta(...)` (full width; `outlined` for Leave, `busy` while it runs) or a `status` pill when there is nothing for the viewer to press (Owner, Pending, Invite only). Sections below use `SectionHeader` / `SectionHeader.title`. Only club and profile have tabs, through `CollapsingTabHost` with the hero as its header. A name a person typed with no length limit (a display name) may set `titleMaxLines`; a localized title never does.
-- **A conversation is a `ConversationPage`, the one pushed page whose name stays in the bar** (the direct-message and group threads and the Coach chat). Its body is the messages, so there is no heading to scroll away: the `title` slot takes a widget, a ui_kit `ThreadTitle` (avatar and name, an optional line under it), whose `Tooltip` holds the whole name when the bar cuts it, and `toolbarHeight: ThreadTitle.toolbarHeight(context, subtitle:)` grows the bar with the text instead of clipping it (TO-8). Top to bottom: an optional `header` strip (a pending plan change, the Coach's archived-thread banner), capped at `headerMaxFraction` (default 0.4) of the body's height and scrolling inside the cap, measured against the space the body has, so the cap shrinks with the keyboard up; the `body` (the messages, or the loading / failed / empty state) taking the rest; and the `footer` (the composer, or the blocked / left / message-request bar in its place; the Coach's context chips and allowance sit on top of its composer, because a banner below the header's other strips falls under the cap, decisions § 2679, § 2717). The footer sits in the body's column, so the scaffold lifts it with the keyboard, and the page clears the system navigation bar under it, so a footer never wraps itself in `SafeArea`; with no footer the body clears it. An optional `drawer` (the Coach's history) opens from an action through `Scaffold.of(context).openDrawer()` under a `Builder`, and a pushed page keeps Back rather than the drawer's implied menu button. `actions` takes widgets (a conversation's overflow is a `PopupMenuButton` of its own, or `AppBarActions` with `menuOnly` rows, as the Coach's history and peers are). A footer bar whose notice sits beside an action lays them out in a `Wrap`, so at 2x text on a narrow phone the action drops under the notice instead of squeezing it to a word per line. Test a migrated conversation at 320 dp, 2x text and a 48 dp navigation bar, and with the keyboard up.
+- **A conversation is a `ConversationPage`, the one pushed page whose name stays in the bar** (the direct-message and group threads and the Coach chat). Its body is the messages, so there is no heading to scroll away: the `title` slot takes a widget, a ui_kit `ThreadTitle` (avatar and name, an optional line under it), whose `Tooltip` holds the whole name when the bar cuts it, and `toolbarHeight: ThreadTitle.toolbarHeight(context, subtitle:)` grows the bar with the text instead of clipping it (TO-8). Top to bottom: an optional `header` strip (a pending plan change, the Coach's archived-thread banner), capped at `headerMaxFraction` (default 0.4) of the body's height and scrolling inside the cap, measured against the space the body has, so the cap shrinks with the keyboard up; the `body` (the messages, or the loading / failed / empty state) taking the rest; and the `footer` (the composer, or the blocked / left / message-request bar in its place; the Coach's context chips and allowance sit on top of its composer, because a banner below the header's other strips falls under the cap, decisions § 2679, § 2726). The footer sits in the body's column, so the scaffold lifts it with the keyboard, and the page clears the system navigation bar under it, so a footer never wraps itself in `SafeArea`; with no footer the body clears it. An optional `drawer` (the Coach's history) opens from an action through `Scaffold.of(context).openDrawer()` under a `Builder`, and a pushed page keeps Back rather than the drawer's implied menu button. `actions` takes widgets (a conversation's overflow is a `PopupMenuButton` of its own, or `AppBarActions` with `menuOnly` rows, as the Coach's history and peers are). A footer bar whose notice sits beside an action lays them out in a `Wrap`, so at 2x text on a narrow phone the action drops under the notice instead of squeezing it to a word per line. Test a migrated conversation at 320 dp, 2x text and a 48 dp navigation bar, and with the keyboard up.
 - **No page builds a raw `Scaffold`.** Every page is one of the ui_kit templates (`RootPage`, `PushedPage`, `DetailPage`, `EditorPage`, `MapFirstPage`, `HubTabBody`, `ConversationPage`), which own the app bar, the primary action and the system-bar and keyboard insets. `test/page_scaffold_guard_test.dart` counts raw `Scaffold(` per file against a shrink-only allowlist that holds four full-bleed surfaces, each with its reason: the app shell, the run recorder, the onboarding carousel and the barcode camera (issue #1374).
 
 - **The toolbar is `actions: [AppBarAction(...)]`, and the scaffold spends the budget**: at most two actions beside the overflow (Share and Edit, usually), every `destructive` action (Delete, Report, Block) and every `menuOnly` one only in the overflow, behind a divider. `pinned` takes a widget that cannot fold into a menu (a share menu of its own). `busyLabel` turns the overflow into a labelled spinner while a delete runs. `DetailPage.placeholder` / `PushedPage.placeholder` is the loading, failed-read and not-found page, with Back. A toolbar that is not a page's (a map editor's) uses `AppBarActions` (`lib/widgets/app_bar_actions.dart`), the same budget with the app's "More".

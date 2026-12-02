@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
 	closestPointDistanceM,
-	formatWaypointRanges,
+	waypointRanges,
 	haversineM,
 	identifyFailedWaypoints,
 	pointToSegmentDistanceM,
@@ -244,15 +244,12 @@ test('identifyFailedWaypoints flags every waypoint when every segment fails', ()
 	assert.deepEqual(identifyFailedWaypoints(segs), [1, 2, 3, 4]);
 });
 
-test('formatWaypointRanges collapses runs', () => {
-	assert.equal(formatWaypointRanges([]), '');
-	assert.equal(formatWaypointRanges([3]), '3');
-	assert.equal(formatWaypointRanges([3, 4, 5]), '3-5');
-	assert.equal(formatWaypointRanges([3, 5, 7]), '3, 5, 7');
-	assert.equal(
-		formatWaypointRanges([3, 4, 5, 8, 11, 12]),
-		'3-5, 8, 11-12',
-	);
+test('waypointRanges collapses runs', () => {
+	assert.deepEqual(waypointRanges([]), []);
+	assert.deepEqual(waypointRanges([3]), ['3']);
+	assert.deepEqual(waypointRanges([3, 4, 5]), ['3-5']);
+	assert.deepEqual(waypointRanges([3, 5, 7]), ['3', '5', '7']);
+	assert.deepEqual(waypointRanges([3, 4, 5, 8, 11, 12]), ['3-5', '8', '11-12']);
 });
 
 test('thresholds are exported and within sensible ranges (regression guard)', () => {

@@ -2,6 +2,8 @@
 // § 2634): who is offered the action, the note bound the button holds, and
 // the copy each refusal of `flag_segment_effort` gets.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -140,4 +142,43 @@ void main() {
       expect(find.text(_l10n.boardFlagTitle), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'a flag in flight keeps the dialog up against the scrim and back, and '
+    'shows the failure that lands after',
+    (tester) async {
+      final gate = Completer<void>();
+      bool? result;
+      await tester.pumpWidget(
+        _host((_) => gate.future, onResult: (r) => result = r),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('board-flag-note')),
+        'Too fast.',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('board-flag-submit')));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.boardFlagTitle), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.boardFlagTitle), findsOneWidget);
+      expect(result, isNull);
+
+      gate.completeError(PostgrestException(message: 'no', code: 'XX000'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.boardFlagErrorFailed), findsOneWidget);
+
+      // Once the answer is in, the scrim closes it as before.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.boardFlagTitle), findsNothing);
+      expect(result, isFalse);
+    },
+  );
 }

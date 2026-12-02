@@ -20,6 +20,7 @@ import '../preferences.dart';
 import '../widgets/metric_label.dart';
 import 'gym_detail_screen.dart';
 import 'gym_screen.dart' show gymSetHistory;
+import '../screen_names.dart';
 
 /// Per-exercise progression over time — mobile mirror of web `/gym/exercise`.
 /// Headline latest est-1RM + delta vs the first session, then a most-recent
@@ -61,6 +62,7 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     if (widget.store.byId(workoutId) == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.gymWorkout.settings,
         builder: (_) => GymDetailScreen(
           api: widget.api,
           store: widget.store,

@@ -17,7 +17,7 @@
 --     and it is scheduled.
 
 begin;
-select plan(28);
+select plan(29);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -143,6 +143,34 @@ select is(
    where kind = 'event_waitlist_slot' and user_id = 'aaaa7726-0000-0000-0000-000000000004'),
   0, 'a claimed offer frees nothing, so the next waitlister is not offered');
 
+-- The mover lapses every unclaimed offer in the database, so what it returns
+-- counts any other data's offers too. Each run below goes through this
+-- wrapper, which logs the return beside the queue rows it removed, in all and
+-- on this suite's events, and answers with the suite's share; the last
+-- assertion holds the return to what each run removed.
+create temp table lapse_runs (returned integer, removed_all integer, removed_ours integer);
+
+create function pg_temp.lapse() returns integer
+language plpgsql as $$
+declare
+  v_all_before integer;
+  v_ours_before integer;
+  v_returned integer;
+  v_all integer;
+  v_ours integer;
+begin
+  select count(*), count(*) filter (where event_id::text like 'cccc7726-%')
+    into v_all_before, v_ours_before
+    from event_attendees;
+  v_returned := private.expire_event_waitlist_offers();
+  select count(*), count(*) filter (where event_id::text like 'cccc7726-%')
+    into v_all, v_ours
+    from event_attendees;
+  insert into lapse_runs values (v_returned, v_all_before - v_all, v_ours_before - v_ours);
+  return v_ours_before - v_ours;
+end;
+$$;
+
 -- ── 4. expiry hands the seat on ──
 delete from event_attendees where user_id = 'aaaa7726-0000-0000-0000-000000000003';
 select isnt(
@@ -152,14 +180,14 @@ select isnt(
 update event_attendees set offer_expires_at = now() - interval '1 minute'
 where user_id = 'aaaa7726-0000-0000-0000-000000000004';
 
-select is(private.expire_event_waitlist_offers(), 1, 'the mover lapses the unclaimed offer');
+select is(pg_temp.lapse(), 1, 'the mover lapses the unclaimed offer');
 select is(
   (select count(*)::int from event_attendees where user_id = 'aaaa7726-0000-0000-0000-000000000004'),
   0, 'a lapsed offer leaves the queue');
 select is(
   (select offer_expires_at from event_attendees where user_id = 'aaaa7726-0000-0000-0000-000000000005'),
   now() + interval '12 hours', 'the lapsed seat is offered to the next waitlister');
-select is(private.expire_event_waitlist_offers(), 0, 'a second run finds nothing to lapse');
+select is(pg_temp.lapse(), 0, 'a second run finds nothing to lapse');
 select is(
   (select count(*)::int from notifications
    where kind = 'event_waitlist_slot' and user_id = 'aaaa7726-0000-0000-0000-000000000005'),
@@ -174,7 +202,7 @@ select 'dddd7726-0000-0000-0000-000000000004', 'cccc7726-0000-0000-0000-00000000
        'aaaa7726-0000-0000-0000-000000000005', 'aaaa7726-0000-0000-0000-000000000001', 2200, 110, 'pending',
        now() + interval '10 minutes'
 from t_occ;
-select is(private.expire_event_waitlist_offers(), 0,
+select is(pg_temp.lapse(), 0,
   'an offer whose holder has a live checkout reservation is not lapsed');
 
 -- ── 5. declining ends the offer ──
@@ -286,6 +314,11 @@ select is(
    where jobname = 'expire-event-waitlist-offers'
      and command = 'select private.expire_event_waitlist_offers()'),
   1, 'the mover is scheduled');
+
+select is(
+  (select count(*)::int from lapse_runs where returned is distinct from removed_all),
+  0,
+  'the mover returns the number of offers it lapsed across the database');
 
 select * from finish();
 rollback;

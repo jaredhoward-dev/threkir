@@ -895,7 +895,7 @@ class RunRecordingService : Service() {
             Triple(bankedDistanceM() + distanceEstimator.distanceM, livePace.secondsPerKm, opensSegment)
         }
         trackWriter?.append(p, distM = newDistance, offTrack = !track, segmentStart = segmentStart)
-        if (track) publishCourseFix(p)
+        publishCourseFix(p, offTrack = !track)
         if (!track) {
             RecordingRepository.update { it.copy(distanceM = newDistance, paceSecPerKm = pace) }
             announceProgress(newDistance, pace)
@@ -938,11 +938,12 @@ class RunRecordingService : Service() {
         announceProgress(newDistance, pace)
     }
 
-    /// The stored line fix to the live course timer, at its stored `ts`
-    /// (`CourseFixFeed`). L4: the timer's feed never costs the recording a fix.
-    private fun publishCourseFix(p: GpsPoint) {
+    /// The stored fix to the live course timer, at its stored `ts` and with
+    /// its flags (`CourseFixFeed`). L4: the timer's feed never costs the
+    /// recording a fix.
+    private fun publishCourseFix(p: GpsPoint, offTrack: Boolean) {
         try {
-            CourseFixFeed.publish(CourseFix.of(runId, p))
+            CourseFixFeed.publish(CourseFix.of(runId, p, offTrack))
         } catch (e: Throwable) {
             android.util.Log.w(TAG, "course fix not published; the run records on", e)
         }

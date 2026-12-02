@@ -3,9 +3,10 @@
 	import { goto } from '$app/navigation';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
-	import { activeFormatLocale } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDateRange } from '#lib/format/time.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -253,18 +254,18 @@
 			} else if (outcome.kind === 'blocked') {
 				createError = m('seasonPlanner.blocked', {
 					plan: drafts[outcome.index].name,
-					existing: outcome.overlapping.map((p) => p.name).join(', '),
+					existing: formatList(outcome.overlapping.map((p) => p.name)),
 				});
 			} else if (outcome.kind === 'failed') {
 				created = outcome.created;
 				failedIndex = outcome.failedIndex;
 				const error = errorCopy(outcome.error, m, 'SeasonPlanner: error');
-				const remaining = drafts.slice(outcome.failedIndex).map((d) => d.name).join(', ');
+				const remaining = formatList(drafts.slice(outcome.failedIndex).map((d) => d.name));
 				createError =
 					outcome.created.length === 0
 						? m('seasonPlanner.failedNone', { error })
 						: m('seasonPlanner.failedPartial', {
-								created: outcome.created.map((c) => drafts[c.index].name).join(', '),
+								created: formatList(outcome.created.map((c) => drafts[c.index].name)),
 								failed: remaining,
 								error,
 							});
@@ -432,7 +433,7 @@
 			<h2 id="season-preview-title">{m('seasonPlanner.previewTitle')}</h2>
 			{#if !preview.ok}
 				<p class="error" role="alert" data-testid="season-refusal">
-					{m(REFUSAL_KEYS[preview.reason], { races: preview.races.join(', ') })}
+					{m(REFUSAL_KEYS[preview.reason], { races: formatList(preview.races) })}
 				</p>
 			{:else}
 				<p class="hint">{m('seasonPlanner.previewHint', { count: preview.plans.length })}</p>
@@ -440,7 +441,7 @@
 					{#each preview.plans as plan, i (plan.endDate)}
 						<li class="plan" data-testid="season-plan">
 							<h3>{plan.name}</h3>
-							<p>{m('seasonPlanner.planWindow', { start: fmtDay(plan.startDate), end: fmtDay(plan.endDate), weeks: plan.weeks })}</p>
+							<p>{m('seasonPlanner.planWindow', { range: formatDateRange(plan.startDate, plan.endDate, { dateStyle: 'medium' }), weeks: plan.weeks })}</p>
 							<p>
 								{m('seasonPlanner.planGoal', { distance: formatDistance(plan.goalDistanceM), date: fmtDay(plan.endDate) })}
 								{#if plan.goalTimeSec}
@@ -471,8 +472,7 @@
 								{m('seasonPlanner.recoveryLine', {
 									race: preview.gaps[i].afterRace,
 									days: preview.gaps[i].days,
-									from: fmtDay(preview.gaps[i].from),
-									to: fmtDay(preview.gaps[i].to),
+									range: formatDateRange(preview.gaps[i].from, preview.gaps[i].to, { dateStyle: 'medium' }),
 								})}
 							</li>
 						{/if}

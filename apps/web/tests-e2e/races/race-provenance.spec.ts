@@ -173,7 +173,7 @@ test.describe('race provenance and course alerts (web)', () => {
 
 		await page.getByTestId('course-alert-remove').click();
 		await expect(page.getByTestId('course-alert')).toHaveCount(0);
-		await expect(page.getByText('Course alert removed.')).toBeVisible();
+		await expect(page.getByText('Course alert removed.', { exact: true })).toBeVisible();
 	});
 
 	test('a notice whose alert is gone reads as not found', async ({ page }) => {

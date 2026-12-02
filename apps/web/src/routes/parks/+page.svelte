@@ -8,9 +8,9 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchAllParkCourses, fetchParks, type Park, type ParkCourseWithPark } from '#lib/core/data.ts';
+	import { fetchAllParkCourses, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
 	import { groupParksByRegion, regionName, regionSlug } from '#lib/parks/park_courses.ts';
-	import { countInView, parkMarkerPoint, type MapBounds } from '#lib/parks/park_map.ts';
+	import { countInView, coursePreviewExtent, parkMarkerPoint, type MapBounds } from '#lib/parks/park_map.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
@@ -26,8 +26,12 @@
 	let loading = $state(true);
 	let loadFailed = $state(false);
 	// The courses are an auxiliary read: when it fails the parks still list,
-	// without their course count, distances and thumbnail.
-	let courses = $state<ParkCourseWithPark[]>([]);
+	// without their course count, distances and thumbnail. Until it answers a
+	// pin shows no count rather than "0 courses", and a failure says so with
+	// its own retry, so a course search that finds nothing is not mistaken
+	// for a park without courses.
+	let courses = $state<ParkCourseSummary[]>([]);
+	let coursesState = $state<'loading' | 'ok' | 'failed'>('loading');
 
 	// The search once typing pauses. Every park and course is already loaded,
 	// so it is matched on the list. A park is found by its own name and place,
@@ -51,7 +55,7 @@
 	}
 
 	const byPark = $derived.by(() => {
-		const out = new Map<string, ParkCourseWithPark[]>();
+		const out = new Map<string, ParkCourseSummary[]>();
 		for (const c of courses) {
 			const list = out.get(c.park_id);
 			if (list) list.push(c);
@@ -84,14 +88,14 @@
 			const own = byPark.get(p.id) ?? [];
 			const point = parkMarkerPoint(
 				{ lat: p.centroid_lat, lng: p.centroid_lng },
-				own.map((c) => c.segment.waypoints.map((w) => ({ lat: Number(w.lat), lng: Number(w.lng) }))),
+				own.map((c) => coursePreviewExtent(c.segment.preview)),
 			);
 			if (!point) continue;
 			out.push({
 				id: p.id,
 				href: `/parks/${regionSlug(p.region_code)}/${p.slug}`,
 				name: p.name,
-				count: own.length,
+				count: coursesState === 'ok' ? own.length : null,
 				point,
 			});
 		}
@@ -139,24 +143,39 @@
 	let mapRef = $state<ReturnType<typeof ParksMap> | null>(null);
 	let geoError = $state('');
 
+	// A fix can take up to the 15 s timeout; until it answers Near me is
+	// busy, so a second tap neither starts another request nor looks ignored.
+	let locating = $state(false);
+
 	function nearMe() {
+		if (locating) return;
 		geoError = '';
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
 			geoError = m('discover.geoNeedsHttps');
 			return;
 		}
+		locating = true;
 		navigator.geolocation.getCurrentPosition(
-			(pos) => mapRef?.showPlace({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-			() => (geoError = m('discover.geoFailed')),
+			(pos) => {
+				locating = false;
+				mapRef?.showPlace({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+			},
+			() => {
+				locating = false;
+				geoError = m('discover.geoFailed');
+			},
 			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
 		);
 	}
 
 	async function loadCourses() {
+		coursesState = 'loading';
 		try {
 			courses = await fetchAllParkCourses();
+			coursesState = 'ok';
 		} catch (e) {
 			console.error('park courses read failed', e);
+			coursesState = 'failed';
 		}
 	}
 
@@ -222,6 +241,14 @@
 			<div class="parks-search">
 				<AppSearchField bind:value={query} label={m('parks.searchPlaceholder')} testid="parks-search" />
 				{#if geoError}<p class="geo-error" role="status" data-testid="parks-geo-error">{geoError}</p>{/if}
+				{#if coursesState === 'failed'}
+					<p class="geo-error courses-failed" role="status" data-testid="parks-courses-failed">
+						<span>{m('parks.coursesFailed')}</span>
+						<button type="button" class="btn btn-outline btn-sm" onclick={() => void loadCourses()} data-testid="parks-courses-retry">
+							{m('parks.retry')}
+						</button>
+					</p>
+				{/if}
 			</div>
 
 			<section class="map-pane" aria-label={m('parks.mapLabel')} style:--list-button-height="{listButtonHeight}px">
@@ -234,7 +261,7 @@
 					testid="parks-map"
 				/>
 				{#if mapShown}
-					<button type="button" class="btn btn-secondary btn-sm near-me" onclick={nearMe} data-testid="parks-near-me">
+					<button type="button" class="btn btn-secondary btn-sm near-me" onclick={nearMe} disabled={locating} aria-busy={locating} data-testid="parks-near-me">
 						<span class="material-symbols" aria-hidden="true">near_me</span>
 						{m('races.nearMe')}
 					</button>
@@ -319,6 +346,12 @@
 		border-radius: var(--radius-sm);
 		background: var(--color-surface);
 		font-size: 0.85rem;
+	}
+	.courses-failed {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs) var(--space-sm);
 	}
 	.map-pane {
 		grid-area: map;

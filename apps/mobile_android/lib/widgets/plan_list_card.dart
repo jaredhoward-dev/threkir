@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../metrics.dart';
@@ -77,7 +78,7 @@ class PlanListCard extends StatelessWidget {
         ? null
         : formatFixed(plan.vdot!.toDouble(), 1, activeLocaleTag);
     final dates =
-        '${formatDateShort(plan.startDate, tag)} → ${formatDateShort(plan.endDate, tag)}';
+        formatDateRange(plan.startDate, plan.endDate, tag, withYear: false);
     final length = planLengthLabel(l10n, weeks, plan.daysPerWeek);
 
     String? weekLine;
@@ -93,17 +94,18 @@ class PlanListCard extends StatelessWidget {
       progress = _calendarProgress(startIso, endIso, todayIso);
     }
 
-    final label = [
+    final label = formatList(l10n, kind: ListKind.plain, [
       plan.name,
       statusLabel,
-      '${l10n.plansHeroGoal}: $goal',
-      '${l10n.plansHeroTarget}: $target',
-      if (vdot != null) '${metricText(l10n, Metric.vdot)}: $vdot',
+      l10n.commonLabelValue(l10n.plansHeroGoal, goal),
+      l10n.commonLabelValue(l10n.plansHeroTarget, target),
+      if (vdot != null)
+        l10n.commonLabelValue(metricText(l10n, Metric.vdot), vdot),
       dates,
       length,
       ?weekLine,
       if (when != null && when.isNotEmpty) when,
-    ].join(', ');
+    ]);
 
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

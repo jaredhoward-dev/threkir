@@ -21,6 +21,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/screens/messages_screen.dart';
 import '../lib/screens/social_screen.dart';
+import '../lib/screen_names.dart';
 import '../lib/social_surface_requests.dart';
 import '../lib/training_service.dart';
 import 'social_hub_fakes.dart';
@@ -252,6 +253,7 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => openSocialSurface(context, SocialTab.challenges,
+                fallbackName: ScreenName.people,
                 fallback: () => const Text('fallback copy')),
             child: const Text('link'),
           ),
@@ -271,6 +273,7 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => openSocialSurface(context, SocialTab.clubs,
+                fallbackName: ScreenName.people,
                 fallback: () => const Text('fallback copy')),
             child: const Text('link'),
           ),

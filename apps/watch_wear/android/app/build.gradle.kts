@@ -298,6 +298,9 @@ tasks.withType<Test>().configureEach {
             root.resolve("fixtures/park_course_runs.json"),
             root.resolve("fixtures/course_gates_cases.json"),
             root.resolve("fixtures/wear_park_courses_payload.json"),
+            // EffortPhysicsTest: the physics check's case table web and the
+            // phone read too.
+            root.resolve("fixtures/segment_effort_physics_cases.json"),
             // RunAttestationTest: the server's request-hash prefix and the
             // phone's Play Integrity pin.
             root.resolve("apps/backend/supabase/functions/run-attest/lib.ts"),
@@ -306,7 +309,8 @@ tasks.withType<Test>().configureEach {
             .withPathSensitivity(PathSensitivity.NAME_ONLY)
             .withPropertyName("guardedCrossTreeFiles")
         // ActivityTypeVocabularyTest: the activity_type CHECK and the two
-        // client label catalogues it is held against.
+        // client label catalogues it is held against. LiveCourseTimerTest
+        // holds the course refusal to the phone's ARB sentence.
         inputs.files(
             fileTree(root.resolve("apps/backend/supabase/migrations")),
             fileTree(root.resolve("apps/web/src/lib/i18n/locales")),

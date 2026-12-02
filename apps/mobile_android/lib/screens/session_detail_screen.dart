@@ -17,6 +17,7 @@ import '../session_steps.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 /// Read-only mobile view of a session plan's expanded sequence
 /// (session_planner.md P1) plus the timed follow-along runner (P2). The editor
@@ -142,6 +143,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final result = await Navigator.of(context).push<_SessionRunOutcome>(
       MaterialPageRoute(
+        settings: ScreenName.sessionRunner.settings,
         builder: (_) => _SessionRunnerPage(steps: _steps, title: _title),
       ),
     );
@@ -529,7 +531,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     try {
       final cue = step.cue;
       _cues.speakGuidedCue(
-          cue == null || cue.isEmpty ? movement : '$movement. $cue');
+          cue == null || cue.isEmpty
+              ? movement
+              : l10n.commonSentencePair(movement, cue));
     } catch (e) {
       debugPrint('session runner movement cue failed: $e');
     }

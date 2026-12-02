@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The Supabase CLI at the version ci.yml pins, against a config.toml that
+# version can read, without editing the repo's copy. Use it wherever you
+# would type `supabase` in this repo:
+#   bin/supabase status            # apps/backend is the default --workdir
+#   bin/supabase db reset
+# Why and how: apps/backend/scripts/supabase_cli.mjs.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+exec node "$here/../apps/backend/scripts/supabase_cli.mjs" "$@"

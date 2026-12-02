@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../auth_change_aware.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/sentence_join.dart';
 import '../undo_queue.dart';
 import 'top_banner.dart';
 
@@ -265,7 +266,8 @@ class _UndoPillState extends State<_UndoPill>
                               // The countdown is deliberately outside the
                               // announced label: a ticking number would
                               // re-announce on every tick.
-                              label: '${p.message}. ${l10n.undoHint}',
+                              label: l10n.commonSentencePair(
+                                  withoutFinalStop(p.message), l10n.undoHint),
                               child: ExcludeSemantics(
                                 child: Text(
                                   p.message,

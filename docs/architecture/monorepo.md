@@ -174,7 +174,7 @@ Root-level `pnpm` shortcuts wrap the per-app commands so the common cases are on
 
 - `dev:core` — quick core stack (Supabase + tiles + Ollama check + adb reverse)
 - `dev:full` — the full backend in one shot (the `dev:core` stack **plus** the Go job worker, backgrounded, and the OSRM / GraphHopper engines when their graphs are built); then run a `dev:run:*` for your platform. `dev:full:status` / `:logs` / `:down` manage it
-- `dev:db:*` — supabase local stack (`up`, `down`, `reset`, `status`, `studio`, `mailpit`, `psql`, `logs`)
+- `dev:db:*` — supabase local stack (`up`, `down`, `reset`, `status`, `studio`, `mailpit`, `psql`, `logs`); `supabase` runs `bin/supabase` with any arguments
 - `dev:run:*` — `web`, `web:preview`, `fns`, `android`, `ios`, `worker`, `osrm`
 - `emu:android:*` / `emu:ios:*` — Android emulator / iOS simulator helpers (`emu:ios:*` are macOS-only)
 - `watch:*` — custom-watch firmware (`doctor`, `build`, `test`, `flash`, `logs`, `sim`, `sim:gui` — thin aliases for `bin/watch-*.sh`; `test` and `sim` need no board)
@@ -260,12 +260,14 @@ pnpm dev:run:web:preview    # built site on http://localhost:8888
 ### Backend (Edge Functions)
 
 ```bash
-# Install Supabase CLI (Fedora: RPM from GitHub releases per ~/CLAUDE.md;
-# macOS: `brew install supabase/tap/supabase`)
+# Run the Supabase CLI as bin/supabase (or `pnpm supabase ...`), never a bare
+# `supabase`: it runs the CLI version ci.yml pins (fetched once into
+# ~/.cache/threkir/supabase-cli/) against a config.toml that version can read.
+# apps/backend/local_testing.md § Running the Supabase CLI says why.
 
-pnpm dev:db:up              # wraps `cd apps/backend && supabase start` —
+pnpm dev:db:up              # wraps `bin/supabase start` —
                             # brings up Postgres + Auth + Storage + Studio
-pnpm dev:run:fns            # wraps `supabase functions serve --env-file .env.local`
+pnpm dev:run:fns            # wraps `bin/supabase functions serve --env-file .env.local`
 
 # Functions available at http://localhost:24321/functions/v1/{function-name}
 # Studio UI: pnpm dev:db:studio   (http://127.0.0.1:24323)
@@ -573,8 +575,8 @@ superseded by the Go worker but are kept deployed as the rollback path — see
 Every schema change has to flow through both client type generators so the TypeScript and Dart row classes stay in sync. The workflow is:
 
 ```bash
-# 1. Create migration file (must be cwd'd into apps/backend — the CLI looks for config.toml there)
-cd apps/backend && supabase migration new add_metadata_to_runs
+# 1. Create migration file (bin/supabase defaults --workdir to apps/backend)
+bin/supabase migration new add_metadata_to_runs
 
 # 2. Edit the generated SQL file in apps/backend/supabase/migrations/
 # 3. Apply locally (from repo root)

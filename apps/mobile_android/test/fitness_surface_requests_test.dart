@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/fitness_surface_requests.dart';
+import '../lib/screen_names.dart';
 
 void main() {
   group('FitnessSurfaceRequests', () {
@@ -108,6 +109,7 @@ void main() {
                 onPressed: () => openFitnessSurface(
                   context,
                   tab,
+                  fallbackName: ScreenName.races,
                   fallback: () => const Scaffold(body: Text('fallback')),
                 ),
                 child: const Text('open'),

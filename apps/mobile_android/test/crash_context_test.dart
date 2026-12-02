@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../lib/crash_context.dart';
+import '../lib/screen_names.dart';
 
 /// Error reporting's view of a death outside Dart (decisions § 2700): the
 /// native captures the Sentry options switch on, the Android exit record
@@ -24,6 +25,28 @@ class ProbeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Scaffold(body: Text('probe'));
+}
+
+/// A root screen that names itself, as the shell does with its first page.
+class _SelfReporting extends StatefulWidget {
+  const _SelfReporting(this.trail, this.name);
+
+  final ScreenTrail trail;
+  final String name;
+
+  @override
+  State<_SelfReporting> createState() => _SelfReportingState();
+}
+
+class _SelfReportingState extends State<_SelfReporting> {
+  @override
+  void initState() {
+    super.initState();
+    widget.trail.enter(widget.name);
+  }
+
+  @override
+  Widget build(BuildContext context) => const ProbeScreen();
 }
 
 const _dsn = 'https://key@sentry.invalid/1';
@@ -200,6 +223,60 @@ void main() {
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
     expect(trail.current, 'ProbeScreen');
+  });
+
+  testWidgets('a ScreenName wins over the class of the Screen it builds',
+      (tester) async {
+    final trail = ScreenTrail();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      navigatorObservers: [ScreenTrailObserver(trail)],
+      home: const Text('home'),
+    ));
+    navigator.currentState!.push(MaterialPageRoute<void>(
+      settings: ScreenName.runDetail.settings,
+      builder: (_) => const ProbeScreen(),
+    ));
+    await tester.pumpAndSettle();
+    expect(trail.current, 'run/detail');
+  });
+
+  testWidgets('Back returns to the view a covered page last reported',
+      (tester) async {
+    final trail = ScreenTrail();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      navigatorObservers: [ScreenTrailObserver(trail)],
+      home: _SelfReporting(trail, 'shell/home'),
+    ));
+    await tester.pumpAndSettle();
+    expect(trail.current, 'shell/home',
+        reason: 'the unnamed root takes what reported itself under it');
+
+    navigator.currentState!.push(MaterialPageRoute<void>(
+      settings: ScreenName.races.settings,
+      builder: (_) => const ProbeScreen(),
+    ));
+    await tester.pumpAndSettle();
+    expect(trail.current, 'races');
+    trail.enter('races/courses');
+
+    navigator.currentState!.push(MaterialPageRoute<void>(
+      settings: ScreenName.parkCourse.settings,
+      builder: (_) => const ProbeScreen(),
+    ));
+    await tester.pumpAndSettle();
+    expect(trail.current, 'park/course');
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(trail.current, 'races/courses');
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(trail.current, 'shell/home');
   });
 
   test('main turns the trail and the exit report on only inside the consent '

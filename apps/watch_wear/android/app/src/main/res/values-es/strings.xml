@@ -119,6 +119,7 @@
     <string name="course_finished_best">¡En meta! Mejor %1$s</string>
     <string name="course_checkpoint">Punto de control %1$d de %2$d</string>
     <string name="course_missed_checkpoint">Te has saltado el punto de control %1$d. Vuelve a él o esta carrera no contará.</string>
+    <string name="course_refused">No contará como tiempo del recorrido. Tu carrera se ha guardado igualmente.</string>
     <string name="route_course_caption">Recorrido · %1$s</string>
     <string name="race_finish_recorded">Llegada registrada</string>
     <string name="race_undo_resume">¿No has terminado? Reanudar</string>

@@ -8,6 +8,7 @@
 	import { submitParkCourseReport } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import {
 		COURSE_REPORT_EMAIL_MAX,
 		COURSE_REPORT_NOTES_MAX,
@@ -26,6 +27,7 @@
 	}
 
 	let { open, courseId, courseName, onclose }: Props = $props();
+	const introParts = $derived(aroundSlot((slot) => m('common.sentencePair', { first: slot, second: m('parks.report.explainer') })));
 
 	let reason = $state<CourseReportReason>('course_hazard');
 	let notes = $state('');
@@ -50,9 +52,16 @@
 		busy = false;
 	}
 
-	function handleClose() {
+	function finish() {
 		reset();
 		onclose();
+	}
+
+	// A send in flight keeps the dialog open: closing it then would let the
+	// form be reopened and sent again, and drop a failure that lands after.
+	function handleClose() {
+		if (busy) return;
+		finish();
 	}
 
 	async function handleSubmit() {
@@ -62,7 +71,7 @@
 		try {
 			await submitParkCourseReport({ courseId, reason, notes, contactEmail: email, website });
 			showToast(m('parks.report.sent'), 'success');
-			handleClose();
+			finish();
 		} catch (e) {
 			error = errorCopy(e, m, 'parks.report.errorFailed', 'parks.report.errorFailed');
 		} finally {
@@ -73,7 +82,7 @@
 
 <Modal {open} title={m('parks.report.title')} narrow onclose={handleClose} bodyClass="course-report-body" data-testid="park-course-report-dialog">
 	<p class="intro">
-		<strong>{courseName}</strong>. {m('parks.report.explainer')}
+		{introParts.before}<strong>{courseName}</strong>{introParts.after}
 	</p>
 
 	<fieldset>

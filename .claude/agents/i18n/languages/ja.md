@@ -48,9 +48,16 @@ names stay in Latin script.
   (`addRunPickerNoMatch`, `runDetailRouteSaved`) moved to 「…」 2026-10-14.
 - Parentheses full-width **（…）** after Japanese text, everywhere: catalogues, ARB and help guides ("受取額（純額）", "理由（任意）"). Only a statute citation keeps ASCII paragraph marks ("GDPR 第9条(2)(a)"). `ja_fullwidth_parens.test.ts` fails a half-width one; settled 2026-11-13 (#1374 round 3.8).
 - Ellipsis **…**.
-- Colon: the catalogues mostly use ASCII `: ` after kana/kanji (136 / 176)
-  with full-width 「：」 in 60 / 32 — inconsistent; follow the neighbouring
-  keys.
+- Colon: a label and its value take the full-width **「：」 with no space after it**:
+  「自己ベスト：{pb}」「保存に失敗しました：{error}」「例：5:30」「{dow}：{dist}」,
+  a list-introducing 「次の列を含むCSVをアップロードしてください：」 and a bold help-guide
+  label 「**返金なし**：…」 alike — the separator `common.labelValue` writes
+  (「{label}：{value}」, decisions § 2714). A colon inside a time, a ratio or a
+  format hint stays ASCII: 「10:00」「9:16」「h:mm:ss」「時 : 分 : 秒」, and so does
+  code (`complete: false`). Settled 2026-12-01 (decisions § 2719): about 500
+  ASCII label colons on web, mobile and the help guides moved, and
+  `ja_fullwidth_parens.test.ts` fails an ASCII `:` straight after Japanese text,
+  a full-width bracket or a `{placeholder}`, and `**: ` after a bold label.
 - Spacing between Latin/digits and Japanese is mixed (unspaced 498 / 536
   vs spaced 280 / 384 strings). Prefer **no space** ("Stravaを開く",
   "{count}件"), except keep the space the English puts before a unit
@@ -143,7 +150,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 5. **VO₂ max**: 「VO₂max」 (`metric.vo2max.label`) vs 「VO2 Max」
    (`watchMetricVo2Max`).
 6. **split** rendered 「ラップ」 once on web.
-7. **typography**: mixed colon width, and Latin–kana spacing outside counts (a count with a counter or a day unit is settled: no space).
+7. **typography**: Latin–kana spacing outside counts (a count with a counter or a day unit is settled: no space; the colon width is settled too, see Typography).
 
 ## Don't translate
 

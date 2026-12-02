@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
 		searchPublicEvents,
@@ -82,7 +83,7 @@
 		if (nearLabel) {
 			out.push({
 				key: 'near',
-				label: `${m('discover.nearLabel')}: ${nearLabel}`,
+				label: m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }),
 				onRemove: clearNear,
 				testid: 'discover-near-clear',
 			});
@@ -237,9 +238,10 @@
 				: r.recurrence_freq === 'biweekly'
 					? m('discover.biweekly')
 					: m('discover.monthly');
-		const days = (r.recurrence_byday ?? [])
-			.map((d) => m(WEEKDAY_KEY[d as EventWeekday] ?? 'discover.dayMon'))
-			.join(', ');
+		const days = formatList(
+			(r.recurrence_byday ?? []).map((d) => m(WEEKDAY_KEY[d as EventWeekday] ?? 'discover.dayMon')),
+			'plain',
+		);
 		return days ? `${freq} · ${days}` : freq;
 	}
 </script>

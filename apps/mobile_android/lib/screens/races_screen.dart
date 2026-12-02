@@ -23,6 +23,7 @@ import '../widgets/run_any_time_section.dart';
 import '../widgets/top_banner.dart';
 import 'plan_new_screen.dart';
 import 'race_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Races & courses (issue #1352): the race calendar under **Upcoming races**,
 /// and the park courses that can be run on any day under **Run any time**.
@@ -235,6 +236,7 @@ class _RacesScreenState extends State<RacesScreen> {
   Future<void> _trainForRace(RaceListingView race) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planNew.settings,
         builder: (_) => PlanNewScreen(
           training: _training,
           raceDateIso: race.raceDate,
@@ -248,6 +250,7 @@ class _RacesScreenState extends State<RacesScreen> {
   Future<void> _openDetail(RaceListingView race) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.raceDetail.settings,
         builder: (_) => RaceDetailScreen(
           service: widget.service,
           listingId: race.id,

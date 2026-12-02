@@ -11,6 +11,7 @@ import '../settings_sync.dart';
 import '../typed_decimal.dart';
 import 'full_screen_form.dart';
 import 'top_banner.dart';
+import '../screen_names.dart';
 
 /// Open the goal editor as a full-screen modal dialog. Pass an
 /// existing goal to edit it in-place; omit for a new goal.
@@ -34,6 +35,7 @@ Future<String?> showGoalEditorSheet(
   final formKey = GlobalKey<_GoalEditorSheetState>();
   return showFullScreenForm<String>(
     context,
+    name: ScreenName.goalForm,
     title: existing == null
         ? l10n.goalEditorTitleNew
         : l10n.goalEditorTitleEdit,

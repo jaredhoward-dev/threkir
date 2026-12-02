@@ -847,6 +847,42 @@
   "@commonDismiss": {
     "description": "Generic tooltip for a dismiss / close icon button"
   },
+  "commonLabelValue": "{label}: {value}",
+  "@commonLabelValue": {
+    "description": "Joins an already-localised label to its value or note (tooltips, screen-reader labels, the roadbook fuel line, plan card facts, the ongoing run notification). Code never glues the two with a literal ': ': the separator is the locale's (ja full-width colon, fr space before the colon). Web twin common.labelValue.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "commonSentencePair": "{first}. {second}",
+  "@commonSentencePair": {
+    "description": "Joins two already-localised sentences ({first} has no full stop of its own) for a screen-reader label, a tooltip, a dialog intro or a spoken cue. Code never glues them with a literal '. ': ja takes the ideographic full stop with no space. Web twin common.sentencePair.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "commonDateRange": "{start} – {end}",
+  "@commonDateRange": {
+    "description": "Joins the two ends of a span of days, each already formatted in the locale (formatDateRange in l10n/date_format.dart). The separator is the locale's: an en dash with spaces in the Latin-script locales, ja the full-width tilde with no space, the form web gets from Intl.DateTimeFormat.formatRange.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "settingsDevicesRemoveOverride": "Remove override",
   "@settingsDevicesRemoveOverride": {
     "description": "Tooltip for the per-row remove-override icon button in the device override editor"
@@ -9973,17 +10009,14 @@
       }
     }
   },
-  "planOverlapPlanLine": "{name}: {start} – {end}",
+  "planOverlapPlanLine": "{name}: {range}",
   "@planOverlapPlanLine": {
     "description": "One overlapping active plan in the plan-overlap dialog: its name and formatted date range",
     "placeholders": {
       "name": {
         "type": "String"
       },
-      "start": {
-        "type": "String"
-      },
-      "end": {
+      "range": {
         "type": "String"
       }
     }
@@ -19531,7 +19564,7 @@
       }
     }
   },
-  "coachingAthleteAssignOverlapNamed": "Those dates overlap {name}'s plan “{plan}” ({start} – {end}). Pick a start date after it ends.",
+  "coachingAthleteAssignOverlapNamed": "Those dates overlap {name}'s plan “{plan}” ({range}). Pick a start date after it ends.",
   "@coachingAthleteAssignOverlapNamed": {
     "description": "Banner when the server refused an assignment that overlaps the named plan of the athlete",
     "placeholders": {
@@ -19541,10 +19574,7 @@
       "plan": {
         "type": "String"
       },
-      "start": {
-        "type": "String"
-      },
-      "end": {
+      "range": {
         "type": "String"
       }
     }
@@ -25826,14 +25856,11 @@
       }
     }
   },
-  "seasonPlanPlanWindow": "{start} – {end} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}",
+  "seasonPlanPlanWindow": "{range} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}",
   "@seasonPlanPlanWindow": {
     "description": "Season planner (issue #1181)",
     "placeholders": {
-      "start": {
-        "type": "String"
-      },
-      "end": {
+      "range": {
         "type": "String"
       },
       "weeks": {
@@ -25888,7 +25915,7 @@
   "@seasonPlanPlanCreated": {
     "description": "Season planner (issue #1181)"
   },
-  "seasonPlanRecoveryLine": "Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({from} – {to})",
+  "seasonPlanRecoveryLine": "Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({range})",
   "@seasonPlanRecoveryLine": {
     "description": "Season planner (issue #1181)",
     "placeholders": {
@@ -25898,10 +25925,7 @@
       "days": {
         "type": "int"
       },
-      "from": {
-        "type": "String"
-      },
-      "to": {
+      "range": {
         "type": "String"
       }
     }
@@ -29004,6 +29028,10 @@
   "@parksLoadFailed": {
     "description": "Park courses (#1313): web key parks.loadFailed."
   },
+  "parksCoursesFailed": "Couldn't load the courses, so they aren't counted or found by search.",
+  "@parksCoursesFailed": {
+    "description": "Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed."
+  },
   "parksRetry": "Retry",
   "@parksRetry": {
     "description": "Park courses (#1313): web key parks.retry."
@@ -29242,6 +29270,15 @@
   "parksNoEfforts": "No times on this board yet. Run the course and yours is the first.",
   "@parksNoEfforts": {
     "description": "Park courses (#1313): web key parks.noEfforts."
+  },
+  "parksBoardStatus": "{n, plural, =0{No times on this board yet.} =1{{n} runner on this board.} other{{n} runners on this board.}}",
+  "@parksBoardStatus": {
+    "description": "Park course boards: spoken to a screen reader once a board the runner re-sorted, re-filtered or moved to another period has loaded; how many runners it shows. Web key parks.boardStatus.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   },
   "parksSignInForBoards": "Sign in to see this course's boards.",
   "@parksSignInForBoards": {
@@ -32047,5 +32084,41 @@
   "boardFlagErrorFailed": "Couldn't send the flag. Try again.",
   "@boardFlagErrorFailed": {
     "description": "Error: the flag could not be sent"
+  },
+  "listAndPair": "{first} and {second}",
+  "@listAndPair": {
+    "description": "CLDR's list pattern for exactly two items joined by 'and' ({first} and {second} are already-localised names). Applied by formatList in lib/l10n/list_format.dart; code never joins a list with a literal ', '. Must equal what Intl.ListFormat(locale, {type: 'conjunction'}) gives on web for two items (list_format.test.ts checks every ARB). Spanish 'y' becomes 'e' before an i sound in code, not here.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "listAndMiddle": "{first}, {second}",
+  "@listAndMiddle": {
+    "description": "CLDR's list pattern between an item and the rest of a list of three or more ({first} is one item, {second} the rest, already joined). Also the separator of a plain run of facts in a screen-reader label. ja '、', most others ', '. Must equal web's Intl.ListFormat (list_format.test.ts).",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "listAndEnd": "{first}, and {second}",
+  "@listAndEnd": {
+    "description": "CLDR's list pattern for the last two items of a list of three or more joined by 'and' ({first} is the second-to-last item, {second} the last). en keeps the serial comma, de/fr/es/pt do not. Must equal web's Intl.ListFormat (list_format.test.ts).",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { USER_A } from '../fixtures/users';
 
@@ -159,8 +160,6 @@ test.describe('park pages navigated in place', () => {
 		// board has shown, so the earlier answer lands last.
 		let releaseFirst!: () => void;
 		const firstHeld = new Promise<void>((resolve) => (releaseFirst = resolve));
-		let firstLanded!: () => void;
-		const landed = new Promise<void>((resolve) => (firstLanded = resolve));
 		let reads = 0;
 		await mockRoute(page, /\/rest\/v1\/rpc\/global_segment_leaderboard\?/, async (route) => {
 			reads += 1;
@@ -168,7 +167,6 @@ test.describe('park pages navigated in place', () => {
 				const response = await route.fetch();
 				await firstHeld;
 				await route.fulfill({ response });
-				firstLanded();
 				return;
 			}
 			await route.continue();
@@ -178,14 +176,13 @@ test.describe('park pages navigated in place', () => {
 		await expect(page.getByRole('heading', { level: 1, name: COURSES[0].name })).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('park-board-filters')).toBeVisible({ timeout: 15_000 });
 		await page.getByTestId('park-board-filters').locator('select').first().selectOption({ label: 'Women' });
-		await expect(page.getByTestId('park-board-empty')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-board-empty-filtered')).toBeVisible({ timeout: 15_000 });
 
 		releaseFirst();
-		await landed;
-		// The held answer (one row, every runner) has landed; the board still
-		// reads as the women's board.
-		await page.waitForTimeout(250);
-		await expect(page.getByTestId('park-board-empty')).toBeVisible();
+		// The held answer (one row, every runner) has been handled; the board
+		// still reads as the women's board, empty under its filter.
+		await readsSettled(page.getByTestId('park-board-section'));
+		await expect(page.getByTestId('park-board-empty-filtered')).toBeVisible();
 		await expect(page.getByTestId('park-board')).toHaveCount(0);
 	});
 

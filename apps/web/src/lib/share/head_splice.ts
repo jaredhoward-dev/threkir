@@ -13,6 +13,8 @@
 /// the run injector is a per-call answer, because `ShareRunMeta.jsonLd` is
 /// optional.
 
+import { SERVER_HEAD_ATTR } from './server_head';
+
 export type HeadSignal = 'title' | 'social' | 'canonical' | 'jsonLd';
 
 /// Applied in this order whatever order a caller names them in, so two
@@ -85,7 +87,28 @@ export function stripStaleHeadSignals(html: string, signals: readonly HeadSignal
 export function spliceIntoHead(html: string, headTags: string): string {
 	const insertedAt = html.search(HEAD_CLOSE);
 	if (insertedAt === -1) return html;
-	return html.slice(0, insertedAt) + headTags + '\n' + html.slice(insertedAt);
+	return html.slice(0, insertedAt) + markServerHead(headTags) + '\n' + html.slice(insertedAt);
+}
+
+/// The signals the page's own `<svelte:head>` renders again once the app boots
+/// from this shell. Not the title: the app sets `document.title`, which
+/// rewrites the existing element rather than adding one.
+const HANDED_OFF: readonly HeadSignal[] = ['social', 'canonical', 'jsonLd'];
+
+/// Marks each injected tag the app re-renders, so the client can remove it as
+/// it starts (server_head.ts, decisions § 2710). The attribute goes at the END
+/// of the open tag, so every pattern above -- which anchors on the attributes
+/// that follow the tag name -- still matches the marked tag.
+export function markServerHead(headTags: string): string {
+	let out = headTags;
+	for (const signal of HANDED_OFF) {
+		out = out.replace(all(signal), (tag) => {
+			const close = tag.indexOf('>');
+			const at = tag[close - 1] === '/' ? close - 1 : close;
+			return `${tag.slice(0, at)} ${SERVER_HEAD_ATTR}${tag.slice(at)}`;
+		});
+	}
+	return out;
 }
 
 /// What a document actually carries, counted with the SAME patterns the strips

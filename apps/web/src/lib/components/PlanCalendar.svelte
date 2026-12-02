@@ -8,7 +8,7 @@
 	import { workoutKindMarkVar } from '#lib/training/workout_kind_color.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
-	import { monthName, weekdayAbbrevs, leadingBlanks, type WeekStart } from '#lib/format/calendar.ts';
+	import { monthYearLabel, weekdayAbbrevs, leadingBlanks, type WeekStart } from '#lib/format/calendar.ts';
 
 	type Props = {
 		startDate: string;
@@ -145,7 +145,7 @@
 		>
 			<span class="material-symbols" aria-hidden="true">chevron_left</span>
 		</button>
-		<h3>{monthName(current.month, currentLocale())} {current.year}</h3>
+		<h3>{monthYearLabel(current.year, current.month + 1, currentLocale())}</h3>
 		<button
 			type="button"
 			class="nav"

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import type { ParkCourseWithPark } from '#lib/core/data.ts';
+	import type { ParkCourseSummary } from '#lib/core/data.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
 	import { parkTypeKey } from '#lib/parks/park_labels.ts';
 	import { fmtCourseDistanceRange } from '#lib/parks/course_distance_format.ts';
@@ -9,14 +9,14 @@
 
 	// One park as a card that opens its page: the course lines, the agency (or "Trail"), and
 	// how many courses at what distances. `courses` is empty while the course
-	// read is out or after it failed, which leaves the name and agency.
-	let { park, courses }: { park: ParkCourseWithPark['park']; courses: readonly ParkCourseWithPark[] } = $props();
+	// read is out or after it failed, which leaves the name and agency. The
+	// lines are the courses' stored previews, already cut to what a thumbnail
+	// draws (decisions § 2706).
+	let { park, courses }: { park: ParkCourseSummary['park']; courses: readonly ParkCourseSummary[] } = $props();
 
 	const agencyKey = $derived(parkTypeKey(park.kind, park.agency));
 	const range = $derived(fmtCourseDistanceRange(courses.map((c) => c.segment.distance_m)));
-	const lines = $derived<TrackPoint[][]>(
-		courses.map((c) => c.segment.waypoints.map((w) => ({ lat: Number(w.lat), lng: Number(w.lng) }))),
-	);
+	const lines = $derived<TrackPoint[][]>(courses.map((c) => c.segment.preview?.line ?? []));
 </script>
 
 <a href="/parks/{regionSlug(park.region_code)}/{park.slug}" class="park-card" data-testid="park-card">
