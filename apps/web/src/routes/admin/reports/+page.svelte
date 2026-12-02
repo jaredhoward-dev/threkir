@@ -139,6 +139,7 @@
 		questionable_data: 'admin.reports.reason.questionableData',
 		appeal: 'admin.reports.reason.appeal',
 		outlier: 'admin.reports.reason.outlier',
+		signal_quality: 'admin.reports.reason.signalQuality',
 	};
 
 	function reasonLabel(reason: string): string {
@@ -741,7 +742,9 @@
 									? t('admin.reports.reportBy', { id: r.reporter_id.slice(0, 8) })
 									: r.reason === 'outlier'
 										? t('admin.reports.reporterSystem')
-										: r.signed_out
+										: r.reason === 'signal_quality'
+											? t('admin.reports.reporterSignalQuality')
+											: r.signed_out
 											? t('admin.reports.course.signedOut')
 											: t('admin.reports.reporterDeleted')}
 							</p>

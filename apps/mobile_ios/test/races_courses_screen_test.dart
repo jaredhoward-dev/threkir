@@ -238,6 +238,26 @@ void main() {
       ]);
   Finder courseCards() => keyed('races-any-time-course-');
 
+  // The section builds only the rows near the viewport, so every park it
+  // lists is read from its list's rows rather than from the built cards.
+  Set<String> listedParks() {
+    final list = find
+        .descendant(
+          of: find.byKey(const Key('races-any-time')),
+          matching: find.byType(SliverList),
+        )
+        .evaluate()
+        .single
+        .widget as SliverList;
+    final rows = list.delegate as SliverChildListDelegate;
+    return {
+      for (final row in rows.children)
+        if (row.key case ValueKey<String>(:final value)
+            when value.startsWith('races-any-time-park-'))
+          value,
+    };
+  }
+
   Future<void> type(WidgetTester tester, String text) async {
     await tester.enterText(find.byKey(const Key('races-search')), text);
     // Past the 250 ms debounce.
@@ -253,16 +273,22 @@ void main() {
         api: _ParksApi(),
       ),
     ));
-    // The parks are below a 320 x 640 viewport, so wait for the race instead;
-    // the walk builds the park cards as it scrolls past them.
+    // The parks are below a 320 x 640 viewport and the list builds lazily, so
+    // wait for the race, then scroll to the park card before reading it; by
+    // the end of the walk the card is past the cache extent and not built.
     await pumpUntil(
       tester,
       () => find.text('Richmond 10K').evaluate().isNotEmpty,
       describe: 'the race to list',
     );
     await tester.pump();
-    await walkScrollable(tester, primaryScrollable(), 'Races & courses');
+    await tester.scrollUntilVisible(
+      find.text('Pocahontas'),
+      200,
+      scrollable: primaryScrollable(),
+    );
     expect(find.text('Pocahontas'), findsOneWidget);
+    await walkScrollable(tester, primaryScrollable(), 'Races & courses');
   });
 
   testWidgets(
@@ -393,16 +419,16 @@ void main() {
     )));
     await coursesListed(tester);
     expect(find.text('Upcoming races'), findsOneWidget);
-    expect(parkCards(), findsNWidgets(kRunAnyTimeLimit));
+    expect(listedParks(), hasLength(kRunAnyTimeLimit));
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Courses'));
     await tester.pump();
     expect(find.text('Upcoming races'), findsNothing);
     expect(find.text('Richmond 10K'), findsNothing);
     expect(find.byKey(const Key('filter-bar-filters')), findsNothing);
-    // The section is kept, not rebuilt, so every park is there at once, and
-    // the whole list still has its way to the map (decisions § 2613).
-    expect(parkCards(), findsNWidgets(10));
+    // The section is kept, not rebuilt, so every park is listed, and the
+    // whole list still has its way to the map (decisions § 2613).
+    expect(listedParks(), hasLength(10));
     expect(find.byKey(const Key('races-any-time-map')), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Races'));
@@ -415,7 +441,29 @@ void main() {
     await tester.pump();
     expect(find.text('Upcoming races'), findsOneWidget);
     await coursesListed(tester);
-    expect(parkCards(), findsNWidgets(kRunAnyTimeLimit));
+    expect(listedParks(), hasLength(kRunAnyTimeLimit));
+  });
+
+  testWidgets(
+      'the Courses view builds only the park cards near the screen, not '
+      'every park at once', (tester) async {
+    // Every card carries a live tile map, and mounting all of them at once
+    // ran a phone out of memory once the catalogue reached 48 parks.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(RacesScreen(
+      service: _Races(),
+      api: _ParksApi(extraParks: 60),
+    )));
+    await coursesListed(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Courses'));
+    await tester.pump();
+    final built = parkCards().evaluate().length;
+    expect(built, greaterThan(0));
+    expect(built, lessThan(10),
+        reason: 'only the rows near the viewport are built, of 62 parks');
+    expect(listedParks(), hasLength(62));
   });
 
   testWidgets('a park card opens its park page, in every view', (tester) async {
@@ -515,8 +563,8 @@ void main() {
   group('RunAnyTimeSection', () {
     Widget section(_ParksApi api, {Stream<Position> Function()? positions}) =>
         _app(Scaffold(
-          body: SingleChildScrollView(
-            child: RunAnyTimeSection(api: api, positions: positions),
+          body: CustomScrollView(
+            slivers: [RunAnyTimeSection(api: api, positions: positions)],
           ),
         ));
 
@@ -771,18 +819,23 @@ void main() {
           initialShow: RacesShow.courses,
         ),
       ));
+      // The heading gets Map once the parks load; at 320 dp the cards
+      // themselves sit below the viewport, where none is built.
       await pumpUntil(
         tester,
-        () => find
-            .byKey(const ValueKey('races-any-time-park-p1'))
-            .evaluate()
-            .isNotEmpty,
-        describe: 'the parks to list',
+        () =>
+            find.byKey(const Key('races-any-time-map')).evaluate().isNotEmpty,
+        describe: 'the parks to load',
       );
       await tester.enterText(
           find.byKey(const Key('races-search')), 'a long search with no match');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('races-any-time-no-match')),
+        200,
+        scrollable: primaryScrollable(),
+      );
       expect(find.byKey(const Key('races-any-time-no-match')), findsOneWidget);
       await walkScrollable(tester, primaryScrollable(), 'Courses, no match');
     });
@@ -792,11 +845,13 @@ void main() {
       await tester.pumpWidget(worstCaseApp(
         locale: locale,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: RunAnyTimeSection(
-              api: _ParksApi(extraParks: 8),
-              positions: () => const Stream.empty(),
-            ),
+          body: CustomScrollView(
+            slivers: [
+              RunAnyTimeSection(
+                api: _ParksApi(extraParks: 8),
+                positions: () => const Stream.empty(),
+              ),
+            ],
           ),
         ),
       ));

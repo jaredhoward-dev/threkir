@@ -33,6 +33,7 @@ import '../widgets/club_form_sheet.dart';
 import '../widgets/club_invite_card.dart';
 import '../widgets/club_verification_status_card.dart';
 import '../widgets/club_photos.dart';
+import '../widgets/section_scroll_view.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/collapsing_tab_host.dart';
 import '../widgets/confirm_destructive.dart';
@@ -1864,7 +1865,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         title: AppLocalizations.of(context).clubPhotosEmpty,
       );
     }
-    return ListView(
+    return SectionScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [

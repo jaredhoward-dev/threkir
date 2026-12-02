@@ -976,101 +976,6 @@ class _BoxSwatchPainter extends CustomPainter {
       old.casing != casing;
 }
 
-/// Every course line in one park over a basemap, each in its own colour
-/// ([parkCourseLineColour], in the order given), with a start marker at each
-/// distinct start. Static, for the park page header and the parks index card.
-class ParkOverviewMap extends StatelessWidget {
-  final List<List<Waypoint>> lines;
-  final double aspectRatio;
-  final bool showStarts;
-
-  const ParkOverviewMap({
-    super.key,
-    required this.lines,
-    this.aspectRatio = 1.6,
-    this.showStarts = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final drawn = [
-      for (final l in lines)
-        if (l.length >= 2) l,
-    ];
-    if (drawn.isEmpty) return const SizedBox.shrink();
-    final l10n = AppLocalizations.of(context);
-    final darkBasemap = currentBasemapIsDark(context);
-    final ends = _endPalette(darkBasemap);
-    final ring = mapOverlayOutline(darkBasemap: darkBasemap);
-    final starts = <Waypoint>[];
-    for (final l in drawn) {
-      final s = l.first;
-      final near = starts.any((o) =>
-          haversineMetres(o.lat, o.lng, s.lat, s.lng) <= kParkStartMergeM);
-      if (!near) starts.add(s);
-    }
-    final all = [
-      for (final l in drawn)
-        for (final w in l) _ll(w),
-    ];
-    // semantics-children: the map's credit line keeps its own node
-    return Semantics(
-      container: true,
-      label: l10n.parksMapParkLabel(drawn.length),
-      child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: AspectRatio(
-            aspectRatio: aspectRatio,
-            child: FlutterMap(
-              options: MapOptions(
-                backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
-                initialCameraFit: CameraFit.coordinates(
-                  coordinates: all,
-                  padding: const EdgeInsets.all(20),
-                  maxZoom: 16,
-                ),
-                interactionOptions:
-                    const InteractionOptions(flags: InteractiveFlag.none),
-              ),
-              children: [
-                basemapTileLayer(urlTemplate: currentTileUrl(context)),
-                PolylineLayer(
-                  key: const ValueKey('park-overview-lines'),
-                  polylines: [
-                    for (var i = drawn.length - 1; i >= 0; i--)
-                      ...solidMapLine(
-                        [for (final w in drawn[i]) _ll(w)],
-                        parkCourseLineColour(i, darkBasemap: darkBasemap),
-                      ),
-                  ],
-                ),
-                if (showStarts)
-                  MarkerLayer(
-                    key: const ValueKey('park-overview-starts'),
-                    markers: [
-                      for (final s in starts)
-                        Marker(
-                          point: _ll(s),
-                          width: 24,
-                          height: 24,
-                          child: _EndMarker(
-                            icon: Icons.play_arrow,
-                            fill: ends.success,
-                            ink: ends.onSuccess,
-                            ring: ring,
-                          ),
-                        ),
-                    ],
-                  ),
-                MapAttribution(darkBasemap: darkBasemap),
-              ],
-            ),
-          ),
-      ),
-    );
-  }
-}
-
 /// One park on the parks map (decisions § 2612): where `parkMarkerPoint`
 /// puts it, its name and how many courses it has.
 @immutable
@@ -1317,11 +1222,29 @@ double parkChipShift(
   return math.min(limit, math.max(-limit, target - left));
 }
 
+/// Whether a park whose point projects to [offset] on a map [size] big takes
+/// part in this frame's grouping: anywhere within one map's width or height
+/// of the screen (decisions § 2699). The pins layer regroups on every camera
+/// frame, and the grouping is quadratic in the parks it is given, so grouping
+/// every park in the catalogue cost 1.5 ms a frame on a laptop at 500 parks
+/// zoomed in, and 26 ms at 2,000, nearly all of it on parks nowhere near the
+/// screen. A park a full map away from the screen cannot put its own chip on
+/// it (a chip is never wider than the map and slides at most half its width
+/// off its point), so leaving it out can only change the count of a crowd that
+/// reaches out past the edge, which the tap-to-zoom recounts.
+@visibleForTesting
+bool parkPinNearView(Offset offset, Size size) =>
+    offset.dx >= -size.width &&
+    offset.dx <= 2 * size.width &&
+    offset.dy >= -size.height &&
+    offset.dy <= 2 * size.height;
+
 /// The parks' markers at the map's current zoom: a chip per park where it has
 /// room, and where chips would overlap, one "N parks" chip for the crowd that
 /// zooms in on it ([groupOverlapping], issue #1482, decisions § 2614). Parks
 /// with more courses are placed first, so they keep their own chip. Rebuilds
-/// with the camera.
+/// with the camera, so only the parks near the view are grouped
+/// ([parkPinNearView]).
 class _ParkPinsLayer extends StatelessWidget {
   final List<ParkMapPin> pins;
   final ValueChanged<String> onOpen;
@@ -1359,7 +1282,14 @@ class _ParkPinsLayer extends StatelessWidget {
       chipMax,
       2 * (chipMax - parkChipStemInset(chipHeight)),
     );
-    final ordered = [...pins]..sort((a, b) {
+    final ordered = [
+      for (final p in pins)
+        if (parkPinNearView(
+          camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng)),
+          camera.size,
+        ))
+          p,
+    ]..sort((a, b) {
         final byCount = b.courseCount.compareTo(a.courseCount);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
       });

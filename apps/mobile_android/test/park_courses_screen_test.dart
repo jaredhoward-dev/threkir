@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection' show ListBase;
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,7 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_map/flutter_map.dart' show PolygonLayer;
+import 'package:flutter_map/flutter_map.dart'
+    show FlutterMap, PolygonLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +28,7 @@ import '../lib/screens/parks_screen.dart';
 import '../lib/watch_park_courses.dart' show WatchParkCourses;
 import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
+import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -69,6 +73,33 @@ List<Map<String, dynamic>> _loop({double ele = 100}) => [
       'ele': ele + i,
     },
 ];
+
+/// A course line that counts how often it is read through.
+class _CountedLine extends ListBase<Map<String, dynamic>> {
+  _CountedLine(this._points);
+
+  final List<Map<String, dynamic>> _points;
+  int reads = 0;
+
+  @override
+  int get length => _points.length;
+
+  @override
+  set length(int value) => _points.length = value;
+
+  @override
+  Map<String, dynamic> operator [](int index) => _points[index];
+
+  @override
+  void operator []=(int index, Map<String, dynamic> value) =>
+      _points[index] = value;
+
+  @override
+  Iterator<Map<String, dynamic>> get iterator {
+    reads++;
+    return _points.iterator;
+  }
+}
 
 ParkCourseListing _course({
   String id = 'c1',
@@ -323,6 +354,34 @@ class _ParksApi extends ApiClient {
   }
 }
 
+/// The all-time fastest board answers only once [allTime] completes.
+class _SlowAllTimeApi extends _ParksApi {
+  final allTime = Completer<void>();
+
+  @override
+  Future<List<GlobalSegmentLeaderboardEntry>> fetchGlobalSegmentLeaderboard(
+    String segmentId, {
+    String? gender,
+    String? ageBand,
+    String? clubId,
+    int? season,
+    int? month,
+    int limit = 50,
+  }) async {
+    final board = super.fetchGlobalSegmentLeaderboard(
+      segmentId,
+      gender: gender,
+      ageBand: ageBand,
+      clubId: clubId,
+      season: season,
+      month: month,
+      limit: limit,
+    );
+    if (season == null) await allTime.future;
+    return board;
+  }
+}
+
 Widget _host(Widget child, {double textScale = 1}) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -424,8 +483,11 @@ void main() {
         ),
       ));
       await _settle(tester);
-      expect(find.byType(Card), findsWidgets);
       await walkScrollable(tester, primaryScrollable(), 'Parks');
+      // The list builds its cards as they near the screen, and at the worst
+      // case the header alone can fill it, so they are looked for once the
+      // walk has scrolled to the end.
+      expect(find.byType(Card), findsWidgets);
       await _unmount(tester);
     }, layoutOnly: true);
 
@@ -573,6 +635,71 @@ void main() {
       await tester.pumpWidget(_host(ParksScreen(api: api)));
       await _settle(tester);
       expect(find.byKey(const ValueKey('parks-map-pin-c1')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('course lines are read once per load to place the parks, not '
+        'on every pan or search (decisions § 2699)', (tester) async {
+      phoneView(tester);
+      final lines = [_CountedLine(_loop()), _CountedLine(_loop())];
+      await tester.pumpWidget(_host(ParksScreen(
+        api: _ParksApi(
+          parks: twoParks,
+          courses: [
+            _course(id: 'a', waypoints: lines[0]),
+            _course(id: 'b', waypoints: lines[1]),
+          ],
+        ),
+      )));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      int reads() => lines.fold(0, (n, l) => n + l.reads);
+      final placed = reads();
+      expect(placed, inInclusiveRange(1, 4));
+      // A pan settles a new view and a search filters the pins: both rebuild
+      // the page, and neither reads a line again.
+      await tester.drag(find.byType(ParksMap), const Offset(-80, 40));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const Key('parks-search')), 'Poca');
+      await tester.pump(const Duration(milliseconds: 300));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      expect(reads(), placed);
+      await _unmount(tester);
+    });
+
+    testWidgets('the list builds only the park cards near the screen, not '
+        'every park at once (decisions § 2699)', (tester) async {
+      // Every card carries a live tile map; mounting all of them at once is
+      // what ran a phone out of memory on Races & courses (PR #1517).
+      phoneView(tester);
+      final search = TextEditingController();
+      addTearDown(search.dispose);
+      final parks = [
+        for (var i = 0; i < 60; i++)
+          _park(id: 'q$i', name: 'Park ${i.toString().padLeft(2, '0')}'),
+      ];
+      await tester.pumpWidget(_host(ParksListScreen(
+        api: _ParksApi(),
+        parks: parks,
+        coursesByPark: {
+          for (final p in parks)
+            p.park.id: [_course(id: 'c-${p.park.id}', parkId: p.park.id)],
+        },
+        search: search,
+        onSearch: (_) {},
+      )));
+      await _settle(tester);
+      final built = find.byType(ParkCard).evaluate().length;
+      expect(built, greaterThan(0));
+      expect(built, lessThan(10), reason: 'of 60 parks');
+      await tester.scrollUntilVisible(
+        find.text('Park 59'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Park 59'), findsOneWidget);
+      expect(find.byType(ParkCard).evaluate().length, lessThan(10));
       await _unmount(tester);
     });
 
@@ -728,14 +855,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('2 courses · 5–21.1 km'), findsOneWidget);
-      expect(find.byType(ParkOverviewMap), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         inList(find.text('North Carolina')),
         200,
         scrollable: inList(find.byType(Scrollable)).first,
       );
       expect(inList(find.text('North Carolina')), findsOneWidget);
-      // Umstead has no courses in the fixture, so no summary and no map.
+      // Umstead has no courses in the fixture, so no summary and no lines.
       expect(
         find.byKey(const ValueKey('parks-park-summary-p2')),
         findsNothing,
@@ -792,16 +922,22 @@ void main() {
       await _settle(tester);
       Finder inList(Finder f) =>
           find.descendant(of: find.byType(ParksListScreen), matching: f);
-      expect(inList(find.text('Trail')), findsOneWidget);
+      // The list builds only the cards near the screen, so each label is
+      // scrolled to before it is read.
+      Future<void> seen(String label) async {
+        await tester.scrollUntilVisible(
+          inList(find.text(label)),
+          200,
+          scrollable: inList(find.byType(Scrollable)).first,
+        );
+        expect(inList(find.text(label)), findsOneWidget);
+      }
+
+      await seen('Wildlife refuge');
+      await seen('National forest');
+      await seen('State park');
+      await seen('Trail');
       expect(inList(find.text('Park')), findsNothing);
-      expect(inList(find.text('State park')), findsOneWidget);
-      await tester.scrollUntilVisible(
-        inList(find.text('Wildlife refuge')),
-        200,
-        scrollable: inList(find.byType(Scrollable)).first,
-      );
-      expect(inList(find.text('National forest')), findsOneWidget);
-      expect(inList(find.text('Wildlife refuge')), findsOneWidget);
       await _unmount(tester);
     });
 
@@ -827,7 +963,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(ParkOverviewMap), findsNothing);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsNothing,
+      );
       expect(
         find.byKey(const ValueKey('parks-park-summary-p1')),
         findsNothing,
@@ -849,6 +988,113 @@ void main() {
       await _settle(tester);
       expect(find.text("Couldn't load park courses."), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('ParkCard', () {
+    Widget card({
+      List<ParkCourseListing>? courses,
+      required VoidCallback onTap,
+    }) =>
+        _host(
+          Scaffold(
+            body: ListView(
+              children: [
+                ParkCard(
+                  listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+                  courses: courses,
+                  onTap: onTap,
+                ),
+              ],
+            ),
+          ),
+        );
+
+    testWidgets('draws the course lines without a map or a tile',
+        (tester) async {
+      phoneView(tester);
+      await tester.pumpWidget(card(
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        onTap: () {},
+      ));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsOneWidget,
+      );
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.byType(TileLayer), findsNothing);
+      // No tiles drawn, so no basemap credit is owed on the card.
+      expect(find.textContaining('OpenStreetMap'), findsNothing);
+      expect(find.textContaining('MapTiler'), findsNothing);
+    });
+
+    testWidgets('a tap on the picture opens the park', (tester) async {
+      phoneView(tester);
+      var opened = 0;
+      await tester.pumpWidget(card(
+        courses: [_course(id: 'a', distanceM: 5000)],
+        onTap: () => opened++,
+      ));
+      await _settle(tester);
+      await tester.tap(find.byType(ParkCourseLinesThumb));
+      await tester.pump();
+      expect(opened, 1);
+      await tester.tap(find.text('Pocahontas State Park'));
+      await tester.pump();
+      expect(opened, 2);
+    });
+
+    testWidgets('is one button read as one label', (tester) async {
+      phoneView(tester);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(card(
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        onTap: () {},
+      ));
+      await _settle(tester);
+      const label =
+          'Pocahontas State Park, State park, 2 courses · 5–21.1 km';
+      expect(
+        find.bySemanticsLabel(label),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        matchesSemantics(
+          label: label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(find.bySemanticsLabel(RegExp('Map of')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('shows the park glyph while there are no lines',
+        (tester) async {
+      phoneView(tester);
+      var opened = 0;
+      await tester.pumpWidget(card(courses: null, onTap: () => opened++));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.park_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.park_outlined));
+      await tester.pump();
+      expect(opened, 1);
     });
   });
 
@@ -1538,6 +1784,41 @@ void main() {
         await _settle(tester);
         expect(api.completionSeasons, [null]);
         expect(find.text('3 days'), findsOneWidget);
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'a board read that lands after a newer pick is dropped, not shown '
+      'under the newer chip',
+      (tester) async {
+        tallView(tester);
+        final api = _SlowAllTimeApi();
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: api,
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(),
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(find.text('7:10'), findsOneWidget);
+
+        // All time is slow; the runner goes back to this year before it lands.
+        await tester.tap(find.text('All time'));
+        await _settle(tester);
+        await tester.tap(find.text('This year (2026)'));
+        await _settle(tester);
+        expect(find.text('7:10'), findsOneWidget);
+
+        api.allTime.complete();
+        await _settle(tester);
+        expect(api.leaderboardSeasons, [2026, null, 2026]);
+        // This year's board stays: Me's 7:10, not the all-time 6:40.
+        expect(find.text('7:10'), findsOneWidget);
+        expect(find.text('6:40'), findsNothing);
         await _unmount(tester);
       },
     );

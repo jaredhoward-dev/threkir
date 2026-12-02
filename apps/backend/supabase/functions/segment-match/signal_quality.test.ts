@@ -1,6 +1,6 @@
 /// The signal-quality detectors (issue #1455, decisions § 2640) on synthetic
 /// tracks: what each finding measures and which flag its untuned threshold
-/// trips. Log-only; nothing here reaches an effort.
+/// trips, and which flags a version's review set sends to review (§ 2694).
 ///
 /// Run with `cd apps/backend && deno test supabase/functions/segment-match/signal_quality.test.ts`.
 
@@ -13,7 +13,9 @@ import {
   gnssFindings,
   lineFindings,
   percentile,
+  reviewFlags,
   signalFlags,
+  SIGNAL_QUALITY_REVIEW_FLAGS,
   SIGNAL_QUALITY_THRESHOLDS,
   type Point,
   SIGNAL_QUALITY_VERSION,
@@ -184,4 +186,20 @@ Deno.test('signalFlags reads the thresholds it is given, so a replay can use any
   assertEquals(signalFlags(findings).includes('poor_accuracy'), true);
   const looser = { ...CURRENT_THRESHOLDS, ACCURACY_P90_SUSPECT_M: 40 };
   assertEquals(signalFlags(findings, looser).includes('poor_accuracy'), false);
+});
+
+Deno.test('every version has a review set, and version 1, untuned, sends nothing to review', () => {
+  // Enforcement follows tuning (decisions § 2694): a flag joins a review set
+  // only in a new, tuned version, so the shipped version 1 stays empty.
+  const versions = Object.keys(SIGNAL_QUALITY_REVIEW_FLAGS).map(Number).sort((a, b) => a - b);
+  assertEquals(versions, Object.keys(SIGNAL_QUALITY_THRESHOLDS).map(Number).sort((a, b) => a - b));
+  assertEquals(SIGNAL_QUALITY_REVIEW_FLAGS[1], []);
+  assertEquals(reviewFlags({ version: 1, flags: ['fabricated_shape', 'weak_gnss'] }), []);
+});
+
+Deno.test('reviewFlags keeps only the flags its version names, and none for an unknown version', () => {
+  const table = { 2: ['fabricated_shape', 'over_smooth_line'] as const };
+  assertEquals(reviewFlags({ version: 2, flags: ['weak_gnss', 'fabricated_shape'] }, table), ['fabricated_shape']);
+  assertEquals(reviewFlags({ version: 2, flags: ['weak_gnss'] }, table), []);
+  assertEquals(reviewFlags({ version: 3, flags: ['fabricated_shape'] }, table), []);
 });

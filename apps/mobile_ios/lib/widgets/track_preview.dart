@@ -74,29 +74,6 @@ class _StaticMapPreview extends StatelessWidget {
     required this.brightness,
   });
 
-  /// MapTiler's Static Maps URL has a practical length cap around
-  /// ~8 KB. For a typical run (1000+ track points × 16 chars per
-  /// point) we'd blow past that on the first kilometre. Simplify
-  /// the polyline first — Ramer-Douglas-Peucker preserves the
-  /// shape but drops noise. 60 points is enough resolution for a
-  /// 72-px wide thumbnail (each polyline edge averaging ~1 px).
-  static const int _maxPolylinePoints = 60;
-
-  List<Waypoint> _simplifiedPath() {
-    if (points.length <= _maxPolylinePoints) return points;
-    // Bump epsilon until the count drops below the cap. Starting
-    // at 10 m (the recorder's default) and doubling keeps the loop
-    // bounded — 6 iterations cover 10 m → 320 m which is enough
-    // for any sensible polyline.
-    var epsilon = 10.0;
-    var simplified = simplifyTrack(points, epsilonMetres: epsilon);
-    for (var i = 0; i < 6 && simplified.length > _maxPolylinePoints; i++) {
-      epsilon *= 2;
-      simplified = simplifyTrack(points, epsilonMetres: epsilon);
-    }
-    return simplified;
-  }
-
   /// The `path=` overlay. `auto` centre + zoom in the URL means the server
   /// fits the path bbox — no client-side projection math.
   ///
@@ -116,7 +93,7 @@ class _StaticMapPreview extends StatelessWidget {
     final pathParam = StringBuffer(
       'fill:%23ffffff00|stroke:%23$stroke|width:3',
     );
-    for (final p in _simplifiedPath()) {
+    for (final p in previewPolyline(points)) {
       // lng,lat per the API (MapTiler reverses the typical Leaflet
       // lat,lng order).
       pathParam.write(
@@ -254,11 +231,12 @@ class _TrackPreviewPainter extends CustomPainter {
     final vbW = aspect >= 1 ? _viewBoxShort * aspect : _viewBoxShort;
     final vbH = aspect < 1 ? _viewBoxShort / aspect : _viewBoxShort;
     final pxPerVb = size.width / vbW;
-    // Projection lives in projectTrack so the cos(midLat) correction can
-    // be unit-tested without instantiating a Flutter canvas.
+    // Projection lives in previewPaths so the simplification and the
+    // cos(midLat) correction can be unit-tested without a Flutter canvas.
+    final paths = previewPaths([points], vbW, vbH, pad: _pad);
+    if (paths.isEmpty) return;
     final projected = [
-      for (final o in projectTrack(points, vbW, vbH, pad: _pad))
-        Offset(o.dx * pxPerVb, o.dy * pxPerVb),
+      for (final o in paths.single) Offset(o.dx * pxPerVb, o.dy * pxPerVb),
     ];
 
     final path = Path()..moveTo(projected.first.dx, projected.first.dy);
@@ -331,6 +309,66 @@ class _TrackPreviewPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TrackPreviewPainter old) =>
       old.points != points || old.color != color;
+}
+
+/// The most points a thumbnail draws. MapTiler's Static Maps URL caps the
+/// `path=` overlay at a few kilobytes, and a card-sized thumbnail shows no
+/// more detail than this (each edge ~1 px at 72 px wide).
+const int kMaxPreviewPoints = 60;
+
+/// The polyline a thumbnail draws: each fix at its smoothed position when
+/// the track carries one ([Waypoint.lineLat] / [Waypoint.lineLng]),
+/// simplified with Ramer-Douglas-Peucker until it fits [kMaxPreviewPoints].
+/// Epsilon starts at 10 m and doubles, at most six times (10 m to 640 m).
+/// Mirrors `previewPolyline` in `apps/web/src/lib/routes/static_map.ts`.
+List<Waypoint> previewPolyline(List<Waypoint> points) {
+  final line = [
+    for (final p in points) Waypoint(lat: p.lineLat, lng: p.lineLng),
+  ];
+  if (line.length <= kMaxPreviewPoints) return line;
+  var epsilon = 10.0;
+  var simplified = simplifyTrack(line, epsilonMetres: epsilon);
+  for (var i = 0; i < 6 && simplified.length > kMaxPreviewPoints; i++) {
+    epsilon *= 2;
+    simplified = simplifyTrack(line, epsilonMetres: epsilon);
+  }
+  return simplified;
+}
+
+/// Every line a drawn thumbnail paints, simplified by [previewPolyline]
+/// before it is projected, and all of them fitted into one shared frame so
+/// lines keep their places relative to each other. Lines under two points
+/// are dropped.
+///
+/// A thumbnail is a card-sized box in a list that grows with the runner's
+/// runs or a catalogue. Projecting the stored track as-is drew one segment
+/// per GPS fix, 3,600 for an hour of running and twice over for the casing
+/// (decisions § 2697). Mirrors `previewPaths` in
+/// `apps/web/src/lib/routes/preview_paths.ts`.
+List<List<Offset>> previewPaths(
+  List<List<Waypoint>> lines,
+  double vbW,
+  double vbH, {
+  double pad = 4,
+}) {
+  final simplified = [
+    for (final l in lines)
+      if (l.length >= 2) previewPolyline(l),
+  ];
+  final projected = projectTrack(
+    [for (final l in simplified) ...l],
+    vbW,
+    vbH,
+    pad: pad,
+  );
+  if (projected.isEmpty) return const [];
+  final out = <List<Offset>>[];
+  var at = 0;
+  for (final line in simplified) {
+    out.add(projected.sublist(at, at + line.length));
+    at += line.length;
+  }
+  return out;
 }
 
 /// Project `points` into a `[0, vbW] × [0, vbH]` viewBox with the

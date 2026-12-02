@@ -2,7 +2,6 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
@@ -37,6 +36,7 @@
 		parseSharedUse,
 		regionCodeFromSlug,
 		regionName,
+		regionSlug,
 		stepBoardMonth,
 		type BoardPeriod,
 		type ParkNow,
@@ -94,11 +94,13 @@
 	const back = smartBack((from) => from === `/parks/${data.region}/${data.park}`);
 
 	// The indexable home of a course is its share page, keyed by the same
-	// three slugs as this URL, so the canonical needs no data load.
+	// three slugs as this URL, so the canonical needs no data load. The
+	// region is lower-cased: this page reads `US-VA` as `us-va`, the share
+	// page does not.
 	let canonicalUrl = $derived(
 		buildCourseShareCanonical(
 			siteOrigin(PUBLIC_SITE_URL),
-			`${data.region}/${data.park}/${data.course}`,
+			`${regionSlug(data.region)}/${data.park}/${data.course}`,
 		),
 	);
 
@@ -247,50 +249,70 @@
 			: null,
 	);
 
+	// Each read counts itself, and only the latest one's answer is shown: an
+	// earlier read (the course before an in-place navigation, the filter
+	// before the last change) can answer after a later one.
+	let loadSeq = 0;
+	let boardSeq = 0;
+
 	async function load() {
+		const seq = ++loadSeq;
+		const { region, park: parkSlug, course: courseSlug } = data;
 		loading = true;
 		loadFailed = false;
 		try {
-			const regionCode = regionCodeFromSlug(data.region);
-			park = regionCode ? await fetchPark(regionCode, data.park) : null;
-			const courses = park ? await fetchParkCourses(park.id) : [];
-			course = courses.find((c) => c.slug === data.course) ?? null;
+			const regionCode = regionCodeFromSlug(region);
+			const nextPark = regionCode ? await fetchPark(regionCode, parkSlug) : null;
+			const courses = nextPark ? await fetchParkCourses(nextPark.id) : [];
+			if (seq !== loadSeq) return;
+			park = nextPark;
+			course = courses.find((c) => c.slug === courseSlug) ?? null;
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			console.error('park course load failed', e);
 			loadFailed = true;
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
 	async function refreshBoard(segmentId: string) {
+		const seq = ++boardSeq;
 		boardFailed = false;
 		fastest = null;
 		completions = null;
 		const args = periodArgs ?? { season: null, month: null };
 		try {
 			if (boardKind === 'fastest') {
-				fastest = await fetchGlobalSegmentLeaderboard(segmentId, {
+				const rows = await fetchGlobalSegmentLeaderboard(segmentId, {
 					gender: genderFilter,
 					ageBand: ageFilter,
 					season: args.season,
 					month: args.month,
 				});
+				if (seq === boardSeq) fastest = rows;
 			} else {
-				completions = await fetchGlobalSegmentCompletions(segmentId, args.season, 50, args.month);
+				const rows = await fetchGlobalSegmentCompletions(segmentId, args.season, 50, args.month);
+				if (seq === boardSeq) completions = rows;
 			}
 		} catch (e) {
+			if (seq !== boardSeq) return;
 			console.error('park course board failed', e);
 			boardFailed = true;
 		}
 	}
 
+	// The probe starts a course's board afresh, so it also retires any board
+	// read still out for the course before.
 	async function probeBoard(segmentId: string) {
+		const seq = ++boardSeq;
 		probeFailed = false;
 		anyTimes = null;
 		try {
-			anyTimes = (await fetchGlobalSegmentCompletions(segmentId, null, 1)).length > 0;
+			const found = (await fetchGlobalSegmentCompletions(segmentId, null, 1)).length > 0;
+			if (seq === boardSeq) anyTimes = found;
 		} catch (e) {
+			if (seq !== boardSeq) return;
 			console.error('park course board probe failed', e);
 			probeFailed = true;
 		}
@@ -306,9 +328,11 @@
 		if (course && auth.loggedIn && anyTimes && period) void refreshBoard(course.segment.id);
 	});
 
-	onMount(async () => {
-		await auth.ready();
-		await load();
+	// Keyed on the address, not run once on mount: a link from one course to
+	// another (the notification bell's, in the layout) reuses this component.
+	$effect(() => {
+		void [data.region, data.park, data.course];
+		void auth.ready().then(load);
 	});
 
 	function downloadGpx() {

@@ -8,6 +8,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/public_route_screen.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -145,7 +146,7 @@ void main() {
       await tester.pump();
 
       final inBody = find.descendant(
-          of: find.byType(ListView), matching: find.text(name));
+          of: find.byType(SectionScrollView), matching: find.text(name));
       final inBar =
           find.descendant(of: find.byType(AppBar), matching: find.text(name));
       expect(inBody, findsOneWidget);
@@ -163,7 +164,7 @@ void main() {
       tester
           .state<ScrollableState>(find
               .descendant(
-                  of: find.byType(ListView), matching: find.byType(Scrollable))
+                  of: find.byType(SectionScrollView), matching: find.byType(Scrollable))
               .first)
           .position
           .jumpTo(700);

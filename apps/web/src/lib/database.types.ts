@@ -8725,6 +8725,7 @@ export type Database = {
           p_month?: number
           p_season?: number
           p_segment_id: string
+          p_verified_only?: boolean
         }
         Returns: {
           age: number
@@ -9249,6 +9250,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      park_course_records_verified: { Args: never; Returns: boolean }
       park_course_status_history: {
         Args: { p_course_id: string }
         Returns: {
@@ -9685,6 +9687,15 @@ export type Database = {
           p_suggestion_id: string
         }
         Returns: undefined
+      }
+      review_run_signal_quality: {
+        Args: {
+          p_detector_version: number
+          p_review_flags: string[]
+          p_run_id: string
+          p_track_version: string
+        }
+        Returns: string
       }
       revoke_club_verification: {
         Args: { p_club_id: string; p_reason: string }

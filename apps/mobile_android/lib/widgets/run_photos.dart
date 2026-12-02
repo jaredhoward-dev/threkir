@@ -16,13 +16,20 @@ import '../widgets/photo_lightbox.dart';
 import '../widgets/caption_editor.dart';
 import '../widgets/top_banner.dart';
 import 'confirm_destructive.dart';
+import 'section_scroll_view.dart';
 
 /// Mirrors the web `RunPhotos.svelte` — grid of photos for a run, with
 /// owner-gated upload (image_picker), caption edit, and delete.
-class RunPhotos extends StatefulWidget {
+///
+/// Builds a sliver, so it goes in a [SectionScrollView] or a
+/// CustomScrollView: the grid builds only the rows near the viewport.
+class RunPhotos extends StatefulWidget implements SliverSection {
   final ApiClient api;
   final String runId;
   final String runOwnerId;
+
+  /// Around the whole section, header and grid.
+  final EdgeInsetsGeometry padding;
 
   /// Test seam — inject the gallery-pick source so the picker's error
   /// paths (permission denial, generic failure) are drivable without a
@@ -34,6 +41,7 @@ class RunPhotos extends StatefulWidget {
     required this.api,
     required this.runId,
     required this.runOwnerId,
+    this.padding = EdgeInsets.zero,
     this.pickImageOverride,
   });
 
@@ -344,16 +352,21 @@ class _RunPhotosState extends State<RunPhotos> with WidgetsBindingObserver {
     final l10n = AppLocalizations.of(context);
 
     if (_loading) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(l10n.runPhotosLoading),
+      return SliverPadding(
+        padding: widget.padding,
+        sliver: SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(l10n.runPhotosLoading),
+          ),
+        ),
       );
     }
     if (_photos.isEmpty && !_canManage) {
-      return const SizedBox.shrink();
+      return const SliverToBoxAdapter();
     }
 
-    return Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -454,20 +467,26 @@ class _RunPhotosState extends State<RunPhotos> with WidgetsBindingObserver {
               ],
             ),
           ),
-        if (_photos.isNotEmpty)
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 180,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.85,
-            ),
-            itemCount: _photos.length,
-            itemBuilder: (context, i) => _buildTile(_photos[i], theme),
-          ),
       ],
+    );
+    return SliverPadding(
+      padding: widget.padding,
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: header),
+          if (_photos.isNotEmpty)
+            SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 180,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.85,
+              ),
+              itemCount: _photos.length,
+              itemBuilder: (context, i) => _buildTile(_photos[i], theme),
+            ),
+        ],
+      ),
     );
   }
 

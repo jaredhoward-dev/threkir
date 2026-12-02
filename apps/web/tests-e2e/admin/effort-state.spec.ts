@@ -148,6 +148,121 @@ test.describe('admin effort decisions', () => {
 			await cleanUp(segmentId, effortId);
 		}
 	});
+
+	test('an automatic signal-quality report names the check, not a reporter', async ({ page }) => {
+		let segmentId: string | null = null;
+		let effortId: string | null = null;
+		try {
+			const planted = await plantEffort();
+			segmentId = planted.segmentId;
+			effortId = planted.effortId;
+			// As public.review_run_signal_quality files it beside the hold: no
+			// reporter, the version and reviewed flags as its note
+			// (reports_signal_quality_check, decisions § 2694).
+			const { error } = await getAdminClient().from('reports').insert({
+				reporter_id: null,
+				target_kind: 'segment_effort',
+				target_id: planted.effortId,
+				reason: 'signal_quality',
+				notes:
+					'Automatic signal-quality check, detector version 2: fabricated_shape. The findings are on /admin/signal-quality.',
+				status: 'pending',
+			});
+			if (error) throw error;
+
+			await page.goto('/admin/reports');
+			const row = page.getByTestId('admin-queue-row').filter({ hasText: planted.effortId.slice(0, 8) });
+			await expect(row).toBeVisible();
+			await expect(row).toContainText('Automatic signal-quality check · 1');
+			await row.getByTestId('admin-queue-review').click();
+
+			const modal = page.getByTestId('admin-detail-modal');
+			await expect(modal).toBeVisible();
+			const report = modal.locator('li.report');
+			await expect(report).toHaveCount(1);
+			await expect(report.locator('.reason')).toHaveText('Automatic signal-quality check');
+			await expect(report.locator('.report-by')).toHaveText('Filed by the automatic signal-quality check');
+			await expect(report.locator('.notes')).toContainText('fabricated_shape');
+			await expect(modal.getByTestId('admin-flagged-effort-panel')).toBeVisible();
+		} finally {
+			await cleanUp(segmentId, effortId);
+		}
+	});
+});
+
+test.describe('admin effort panel — opening another time', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	async function segmentName(segmentId: string): Promise<string> {
+		const { data, error } = await getAdminClient().from('global_segments').select('name').eq('id', segmentId).single();
+		if (error) throw error;
+		return data.name;
+	}
+
+	async function openByLookup(page: import('@playwright/test').Page, effortId: string) {
+		const lookup = page.getByTestId('admin-effort-lookup');
+		await lookup.getByTestId('admin-effort-id').fill(effortId);
+		await lookup.getByRole('button').click();
+	}
+
+	test('drops the reason typed for the time before', async ({ page }) => {
+		const planted: { segmentId: string; effortId: string }[] = [];
+		try {
+			planted.push(await plantEffort(), await plantEffort());
+			const [a, b] = planted;
+
+			await page.goto(`/admin/reports?effort=${a.effortId}`);
+			const panel = page.getByTestId('admin-effort-panel').first();
+			await expect(panel).toContainText(await segmentName(a.segmentId));
+			await panel.getByTestId('admin-effort-reason').fill('Written about the first time, not the second.');
+
+			await openByLookup(page, b.effortId);
+			await expect(panel).toContainText(await segmentName(b.segmentId));
+			await expect(panel.getByTestId('admin-effort-reason')).toHaveValue('');
+			await expect(panel.getByTestId('admin-effort-excluded')).toBeDisabled();
+		} finally {
+			for (const p of planted) await cleanUp(p.segmentId);
+		}
+	});
+
+	test('shows the time asked for last when the one before answers late', async ({ page }) => {
+		const planted: { segmentId: string; effortId: string }[] = [];
+		try {
+			planted.push(await plantEffort(), await plantEffort());
+			const [a, b] = planted;
+			const nameB = await segmentName(b.segmentId);
+
+			// Hold the first time's read until the second has shown.
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => (release = resolve));
+			let landed!: () => void;
+			const firstLanded = new Promise<void>((resolve) => (landed = resolve));
+			await page.route(/\/rest\/v1\/rpc\/admin_segment_effort\?/, async (route) => {
+				if (route.request().url().includes(a.effortId)) {
+					const response = await route.fetch();
+					await held;
+					await route.fulfill({ response });
+					landed();
+					return;
+				}
+				await route.continue();
+			});
+
+			await page.goto(`/admin/reports?effort=${a.effortId}`);
+			const panel = page.getByTestId('admin-effort-panel').first();
+			await expect(panel).toBeVisible();
+			await openByLookup(page, b.effortId);
+			await expect(panel).toContainText(nameB);
+
+			release();
+			await firstLanded;
+			await page.waitForTimeout(250);
+			await expect(panel).toContainText(nameB);
+			await expect(panel).not.toContainText(await segmentName(a.segmentId));
+		} finally {
+			for (const p of planted) await cleanUp(p.segmentId);
+		}
+	});
 });
 
 test.describe('admin effort decisions — a non-admin', () => {

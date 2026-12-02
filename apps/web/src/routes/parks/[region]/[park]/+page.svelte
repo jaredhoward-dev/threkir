@@ -1,7 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -233,6 +233,10 @@
 		}
 	}
 
+	// Each load counts itself, and only the latest one's answer is shown: the
+	// park before an in-place navigation can answer after the park after it.
+	let loadSeq = 0;
+
 	async function loadRecords() {
 		recordsFailed = false;
 		if (!auth.loggedIn) return;
@@ -245,39 +249,52 @@
 		}
 	}
 
-	async function loadMonthRunners(parkId: string) {
+	async function loadMonthRunners(parkId: string, seq = loadSeq) {
 		monthRunnersFailed = false;
 		if (!auth.loggedIn) return;
 		try {
-			monthRunners = await fetchParkCourseMonthRunners(parkId);
+			const runners = await fetchParkCourseMonthRunners(parkId);
+			if (seq === loadSeq) monthRunners = runners;
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			console.error('park course month runners read failed', e);
 			monthRunnersFailed = true;
 		}
 	}
 
 	async function load() {
+		const seq = ++loadSeq;
+		const { region, park: parkSlug } = data;
 		loading = true;
 		loadFailed = false;
+		let nextPark: Park | null = null;
+		let nextCourses: ParkCourse[] = [];
 		try {
-			const regionCode = regionCodeFromSlug(data.region);
-			park = regionCode ? await fetchPark(regionCode, data.park) : null;
-			courses = park ? await fetchParkCourses(park.id) : [];
+			const regionCode = regionCodeFromSlug(region);
+			nextPark = regionCode ? await fetchPark(regionCode, parkSlug) : null;
+			nextCourses = nextPark ? await fetchParkCourses(nextPark.id) : [];
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			console.error('park load failed', e);
 			loadFailed = true;
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
+		if (seq !== loadSeq || loadFailed) return;
+		park = nextPark;
+		courses = nextCourses;
+		monthRunners = new Map();
 		if (park && courses.length > 0) {
 			void loadRecords();
-			void loadMonthRunners(park.id);
+			void loadMonthRunners(park.id, seq);
 		}
 	}
 
-	onMount(async () => {
-		await auth.ready();
-		await load();
+	// Keyed on the address, not run once on mount: a link from one park to
+	// another reuses this component.
+	$effect(() => {
+		void [data.region, data.park];
+		void auth.ready().then(load);
 	});
 </script>
 

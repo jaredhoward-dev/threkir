@@ -8,9 +8,13 @@
 /// server's segment-match function bundles (the `segments` pair), so the
 /// phone says "Finished!" only for a run the board would time: checkpoints in
 /// order, the 25% length guard, the box slack and the gap rule all come from
-/// that one function. The start is the matcher's own start rule (the start
-/// box's exit edge crossed forward, or a first fix within the slack past it),
-/// read with the same [GateCrossingDetector].
+/// that one function, and the effort must then pass the physics check
+/// segment-match applies before it writes one
+/// ([globalSegmentEffortPhysicsRefusal]). The start is the matcher's own
+/// start rule (the start box's exit edge crossed forward, or a first fix
+/// within the slack past it), read with the same [GateCrossingDetector].
+/// "Timing started" is said once, and again only after the runner went
+/// further than [kLiveCourseRestartSaidM] and came back into the start box.
 ///
 /// While timing, the tracker also walks the course's checkpoints by the
 /// matcher's own rule ([advanceCheckpointWalk]) for the live map's ticks,
@@ -51,6 +55,12 @@ const double kLiveCourseOffCourseM = kGlobalSegmentToleranceM;
 /// tolerance, so GPS jitter at the edge does not flick the warning on and off
 /// and re-say it.
 const double kLiveCourseBackOnCourseM = kGlobalSegmentToleranceM - 10;
+
+/// A runner back in the start box who got no further than this from the
+/// start line was jitter across it, or a stride out and back, so leaving the
+/// box again restarts the timing without saying "Timing started" twice. The
+/// matcher's own tolerance, past any GPS wander at a standing start.
+const double kLiveCourseRestartSaidM = kGlobalSegmentToleranceM;
 
 /// The geometry a park course is timed by, read as the server reads it: the
 /// segment's polyline, length and lines, and the course's checkpoints. Null
@@ -188,11 +198,15 @@ class CourseToFinish extends LiveCourseProgress {
 /// per recording: after the finish it says nothing more, so a runner going
 /// round a loop again is not told a slower lap's time over the one that
 /// already counts.
+///
+/// [activityType] is the recording's `runs.activity_type`, which the physics
+/// check reads (a ride is held to its own ceiling).
 class LiveCourseTracker {
-  LiveCourseTracker(GlobalSegmentGeometry segment)
-      : this._(segment, gateTimingEdges(segment.startGate!, segment.endGate!));
+  LiveCourseTracker(GlobalSegmentGeometry segment, {String? activityType})
+      : this._(segment, gateTimingEdges(segment.startGate!, segment.endGate!),
+            activityType);
 
-  LiveCourseTracker._(this.segment, this._edges)
+  LiveCourseTracker._(this.segment, this._edges, this.activityType)
       // An out-and-back finishes back through the start box's exit edge, so
       // re-entering there is the finish, not a restart.
       : _finishesThroughStartExit = _edges.layout == GateBoxLayout.shared &&
@@ -207,17 +221,19 @@ class LiveCourseTracker {
   }
 
   /// A tracker for [segment], or null when it has no usable pair of lines.
-  static LiveCourseTracker? forSegment(GlobalSegmentGeometry segment) {
+  static LiveCourseTracker? forSegment(GlobalSegmentGeometry segment,
+      {String? activityType}) {
     final s = segment.startGate;
     final e = segment.endGate;
     if (s == null || e == null || !gateUsable(s) || !gateUsable(e)) {
       return null;
     }
     if (segment.points.length < 2 || !(segment.distanceM > 0)) return null;
-    return LiveCourseTracker(segment);
+    return LiveCourseTracker(segment, activityType: activityType);
   }
 
   final GlobalSegmentGeometry segment;
+  final String? activityType;
   final GateTimingEdges _edges;
   final bool _finishesThroughStartExit;
   late GateCrossingDetector _startDetector;
@@ -232,6 +248,14 @@ class LiveCourseTracker {
 
   int _seen = 0;
   double _prevMs = double.negativeInfinity;
+
+  /// "Timing started" has been said and no return to the start box since
+  /// has gone further than [kLiveCourseRestartSaidM], so a restart is
+  /// silent.
+  bool _startSaid = false;
+
+  /// The furthest this attempt has got from the start line's centre.
+  double _attemptReachM = 0;
 
   /// The distance covered at the latest fix the timer reads.
   double _coveredM = 0;
@@ -356,7 +380,18 @@ class LiveCourseTracker {
   /// rule).
   bool stopsShort(List<Waypoint> line) {
     if (_phase != LiveCoursePhase.timing) return false;
-    return computeGlobalSegmentEffort(line, segment) == null;
+    return _boardEffort(line) == null;
+  }
+
+  /// The effort the board keeps for [line]: the matcher's, unless the
+  /// physics check refuses it, since segment-match then writes no time
+  /// (decisions § 2616). A refused effort is not "Finished!".
+  GlobalSegmentEffortResult? _boardEffort(List<Waypoint> line) {
+    final effort = computeGlobalSegmentEffort(line, segment);
+    if (effort == null) return null;
+    final refusal = globalSegmentEffortPhysicsRefusal(
+        line, effort, segment.distanceM, activityType);
+    return refusal == null ? effort : null;
   }
 
   /// The recording stopped on [line]: a run still timing that the board
@@ -368,7 +403,7 @@ class LiveCourseTracker {
   /// same way. Null when nothing more is finished.
   LiveCourseEvent? settle(List<Waypoint> line) {
     if (_phase != LiveCoursePhase.timing) return null;
-    final effort = computeGlobalSegmentEffort(line, segment);
+    final effort = _boardEffort(line);
     if (effort == null) return null;
     _phase = LiveCoursePhase.finished;
     _finishedSeconds = effort.timeSeconds;
@@ -383,6 +418,8 @@ class LiveCourseTracker {
     _finishedSeconds = null;
     _seen = 0;
     _prevMs = double.negativeInfinity;
+    _startSaid = false;
+    _attemptReachM = 0;
     _coveredM = 0;
     _coveredAtStartM = 0;
     _prevFix = null;
@@ -489,6 +526,11 @@ class LiveCourseTracker {
     _prevMs = tMs;
     _prevIdx = at;
     final first = prevIdx < 0;
+    if (_phase == LiveCoursePhase.timing) {
+      final start = segment.startGate!;
+      _attemptReachM = math.max(
+          _attemptReachM, haversineMetres(lat, lng, start.lat, start.lng));
+    }
 
     final fix = GateFix(lat: lat, lng: lng, tMs: tMs, coveredM: _coveredM);
     final startCrossing = _startDetector.offer(fix);
@@ -517,7 +559,7 @@ class LiveCourseTracker {
     _prevEntry = inFinish;
 
     if (_phase == LiveCoursePhase.timing && enteredFinish) {
-      final effort = computeGlobalSegmentEffort(line.sublist(0, i + 1), segment);
+      final effort = _boardEffort(line.sublist(0, i + 1));
       if (effort != null) {
         _phase = LiveCoursePhase.finished;
         _finishedSeconds = effort.timeSeconds;
@@ -534,12 +576,14 @@ class LiveCourseTracker {
       if (startCrossing.direction == GateDirection.forward) {
         if (_phase == LiveCoursePhase.waiting) {
           _startTiming(prevIdx, startCrossing.coveredM);
-          return const LiveCourseEvent.started();
+          return _sayStarted();
         }
       } else if (_phase == LiveCoursePhase.timing &&
           !_finishesThroughStartExit) {
         // Back into the start box: the start the board reads is the next
-        // forward exit, so that is when timing is said to start.
+        // forward exit. It is said again only after a real restart, not
+        // after jitter across the line.
+        if (_attemptReachM > kLiveCourseRestartSaidM) _startSaid = false;
         _phase = LiveCoursePhase.waiting;
         _clearAttempt();
       }
@@ -549,10 +593,16 @@ class LiveCourseTracker {
           atStart.s <= kGlobalSegmentBoxSlackM &&
           atStart.u.abs() <= _edges.startExit.halfWidthM) {
         _startTiming(at, _coveredM);
-        return const LiveCourseEvent.started();
+        return _sayStarted();
       }
     }
     return null;
+  }
+
+  LiveCourseEvent? _sayStarted() {
+    if (_startSaid) return null;
+    _startSaid = true;
+    return const LiveCourseEvent.started();
   }
 
   /// Checkpoints count, and the placer places, from [_line] index
@@ -562,6 +612,7 @@ class LiveCourseTracker {
   void _startTiming(int fromIdx, double startCoveredM) {
     _phase = LiveCoursePhase.timing;
     _clearAttempt();
+    _attemptReachM = 0;
     _walkFrom = fromIdx < 0 ? 0 : fromIdx;
     _coveredAtStartM = startCoveredM;
     if (segment.checkpoints.isNotEmpty) {
@@ -650,10 +701,13 @@ class LiveCourseAdoption {
 /// start on the same fix (courses sharing a start), it waits until the line
 /// leaves all but one of them, or one finishes.
 class LiveCourseDetector {
-  LiveCourseDetector(List<LiveCourseCandidate> candidates)
+  LiveCourseDetector(List<LiveCourseCandidate> candidates,
+      {String? activityType})
       : _entries = [
           for (final c in candidates)
-            if (LiveCourseTracker.forSegment(c.segment) case final t?)
+            if (LiveCourseTracker.forSegment(c.segment,
+                    activityType: activityType)
+                case final t?)
               (candidate: c, tracker: t),
         ];
 

@@ -44,11 +44,15 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: RunPhotos(
-          api: _PhotosApi(),
-          runId: 'r1',
-          runOwnerId: 'owner-1',
-          pickImageOverride: pick,
+        body: CustomScrollView(
+          slivers: [
+            RunPhotos(
+              api: _PhotosApi(),
+              runId: 'r1',
+              runOwnerId: 'owner-1',
+              pickImageOverride: pick,
+            ),
+          ],
         ),
       ),
     ),

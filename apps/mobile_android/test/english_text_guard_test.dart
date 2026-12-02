@@ -44,6 +44,10 @@ const _englishByDesign = <String, (int, String)>{
     'the header row of a CSV file other tools parse, and a toString() check'
   ),
   'lib/screens/run_screen.dart': (1, 'an assert message'),
+  'lib/crash_context.dart': (
+    1,
+    'the title of a Sentry event the team reads, never shown to the runner'
+  ),
 };
 
 /// Reader-facing English still owed to the ARBs. May only shrink.

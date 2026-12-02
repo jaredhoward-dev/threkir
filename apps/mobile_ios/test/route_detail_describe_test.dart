@@ -12,6 +12,7 @@ import '../lib/route_describe_client.dart';
 import '../lib/route_description.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/settings_destination.dart';
+import '../lib/widgets/section_scroll_view.dart';
 
 cm.Route _route() => cm.Route(
       id: 'r1',
@@ -55,7 +56,7 @@ Future<void> _pump(
 }
 
 Future<void> _tapDescribe(WidgetTester tester) async {
-  await tester.drag(find.byType(ListView), const Offset(0, -600));
+  await tester.drag(find.byType(SectionScrollView), const Offset(0, -600));
   await tester.pump();
   await tester.tap(find.text('Describe this route'));
   // One frame to flush the templated baseline + the async Pro/AI work.
@@ -72,7 +73,7 @@ void main() {
     testWidgets('shows the describe button for a route with no description',
         (tester) async {
       await _pump(tester);
-      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -600));
       await tester.pump();
       expect(find.text('Describe this route'), findsOneWidget);
     });
@@ -157,7 +158,7 @@ void main() {
           upgrade: false,
         ),
       );
-      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -600));
       await tester.pump();
       await tester.tap(find.text('Décrire cet itinéraire'));
       await tester.pump();
@@ -209,7 +210,7 @@ void main() {
                 description: 'A loop.', source: 'ai', upgrade: false);
           },
         );
-        await tester.drag(find.byType(ListView), const Offset(0, -600));
+        await tester.drag(find.byType(SectionScrollView), const Offset(0, -600));
         await tester.pump();
         await tester
             .tap(find.text(lookupAppLocalizations(shown).routeDetailDescribe));

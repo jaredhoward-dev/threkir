@@ -79,6 +79,7 @@ import '../widgets/run_race_section.dart';
 import '../widgets/run_park_course_attempts.dart';
 import '../widgets/run_park_course_chips.dart';
 import '../widgets/run_photos.dart';
+import '../widgets/section_scroll_view.dart';
 import '../widgets/run_segment_efforts.dart';
 import '../widgets/audience_sheet.dart';
 import '../audience_level.dart';
@@ -1310,17 +1311,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               ],
             ),
           ),
-          Expanded(flex: 9, child: ListView(children: sections)),
+          Expanded(flex: 9, child: SectionScrollView(children: sections)),
         ],
       );
     }
-    return ListView(
+    return SectionScrollView(
       children: [
         // Map: show the recorded track if we have one; otherwise fall back
         // to the linked route's planned path. Manual-entry runs with no
         // route attached skip the map entirely.
         if (hasMap)
-          // Keep the map alive across ListView scroll. A bare list child is
+          // Keep the map alive across the page scroll. A bare list child is
           // disposed once it scrolls past the cache extent, tearing down the
           // FlutterMap + MapController; scrolling back rebuilt it from
           // scratch — a visible tile reload plus a jank spike. Keeping it

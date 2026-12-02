@@ -46,26 +46,42 @@
 	let confirming = $state<EffortAction | null>(null);
 	let confirmingAppeal = $state<'restore' | 'keep' | null>(null);
 
+	// Each read counts itself, and only the latest one's answer is shown: the
+	// time opened before can answer after the one opened now.
+	let loadSeq = 0;
+
 	async function load(id: string) {
+		const seq = ++loadSeq;
 		loading = true;
 		loadError = null;
 		try {
-			effort = await fetchAdminSegmentEffort(id);
-			[history, appeal] = effort
+			const next = await fetchAdminSegmentEffort(id);
+			const [nextHistory, nextAppeal] = next
 				? await Promise.all([fetchSegmentEffortHistory(id), fetchAdminSegmentEffortAppeal(id)])
 				: [[], null];
+			if (seq !== loadSeq) return;
+			effort = next;
+			history = nextHistory;
+			appeal = nextAppeal;
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			effort = null;
 			history = [];
 			appeal = null;
 			loadError = errorCopy(e, t, 'admin.reports.effort.loadFailed');
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
+	// A reason is written about one time: opening another starts it empty,
+	// so a decision on the new time never goes out with the old one's words.
 	$effect(() => {
-		void load(effortId);
+		const id = effortId;
+		reason = '';
+		confirming = null;
+		confirmingAppeal = null;
+		void load(id);
 	});
 
 	async function decideAppeal(restore: boolean) {

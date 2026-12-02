@@ -73,6 +73,7 @@ import '../race_service.dart';
 import '../widgets/course_alerts_section.dart';
 import '../widgets/route_conditions.dart';
 import '../widgets/route_photos.dart';
+import '../widgets/section_scroll_view.dart';
 import '../widgets/route_share_card.dart';
 import '../widgets/segments_panel.dart';
 import '../widgets/send_route_sheet.dart';
@@ -1163,10 +1164,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           ),
       ],
       body: LayoutBuilder(
-        builder: (context, viewport) => ListView(
+        builder: (context, viewport) => SectionScrollView(
           controller: _scrollController,
           children: [
-            // Keep the map alive across ListView scroll. A bare list child is
+            // Keep the map alive across the page scroll. A bare list child is
             // disposed once it scrolls past the cache extent, tearing down the
             // FlutterMap + MapController; scrolling back rebuilt it from
             // scratch — a visible tile reload plus a jank spike. Keeping it

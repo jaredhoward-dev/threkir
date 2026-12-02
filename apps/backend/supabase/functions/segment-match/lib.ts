@@ -28,7 +28,7 @@ import {
   parseCourseCheckpoints,
   trackExtent,
 } from '../_shared/segment_matcher.generated.js';
-import { assessSignalQuality } from './signal_quality.ts';
+import { assessSignalQuality, reviewFlags, SIGNAL_QUALITY_REVIEW_FLAGS, type SignalFlag } from './signal_quality.ts';
 
 /// Runs one backfill batch scores. Each costs a track download and a matcher
 /// pass, so 20 keeps a batch well inside the request clock; the next batch is
@@ -295,7 +295,11 @@ export interface RunResult {
 /// Score one run. Throws on a failed database or Storage read, which the
 /// handler reports as a transient failure (the job is retried); every other
 /// outcome is returned.
-export async function scoreRun(client: DbClient, runId: string): Promise<RunResult> {
+export async function scoreRun(
+  client: DbClient,
+  runId: string,
+  reviewTable: Readonly<Record<number, readonly SignalFlag[]>> = SIGNAL_QUALITY_REVIEW_FLAGS,
+): Promise<RunResult> {
   const none = (outcome: RunOutcome): RunResult => ({ outcome, matched: 0 });
 
   const { data: sources, error: srcErr } = await client.rpc('segment_match_run_source', {
@@ -469,10 +473,12 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
     console.error('segment-match: park course attempts not recorded:', e instanceof Error ? e.message : 'unknown');
   }
 
-  // Signal-quality findings (issue #1455, decisions § 2640), LOG-ONLY: kept
-  // for tuning, read by nothing that decides an effort. Only for a run near a
-  // catalogue segment, and an auxiliary write like the attempts above, so a
-  // failure here never costs the run its times.
+  // Signal-quality findings (issue #1455, decisions § 2640), logged for
+  // tuning. Only for a run near a catalogue segment, and an auxiliary write
+  // like the attempts above, so a failure here never costs the run its times.
+  // A flag its version's review set names then asks the database to hold the
+  // run's undecided times for a person (§ 2694); the database reads the flags
+  // from the row just stored and does nothing while its gate is off.
   if (ids.length > 0) {
     try {
       const meta = src.metadata && typeof src.metadata === 'object' && !Array.isArray(src.metadata)
@@ -480,7 +486,7 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
         : {};
       const metaActivity = typeof meta.activity_type === 'string' ? meta.activity_type : null;
       const quality = assessSignalQuality(points, src.metadata, activityType ?? metaActivity);
-      const { error: sqErr } = await client.rpc('record_run_signal_quality', {
+      const { data: sqStatus, error: sqErr } = await client.rpc('record_run_signal_quality', {
         p_run_id: runId,
         p_track_version: src.track_version,
         p_detector_version: quality.version,
@@ -489,7 +495,22 @@ export async function scoreRun(client: DbClient, runId: string): Promise<RunResu
       });
       if (sqErr) throw new Error(`signal quality write failed (${sqErr.code ?? 'unknown'})`);
       if (quality.flags.length > 0) {
-        console.info(`segment-match: signal-quality flags (log-only): ${quality.flags.join(',')}`);
+        console.info(`segment-match: signal-quality flags: ${quality.flags.join(',')}`);
+      }
+      const review = reviewFlags(quality, reviewTable);
+      if (sqStatus === 'recorded' && review.length > 0) {
+        try {
+          const { data: held, error: holdErr } = await client.rpc('review_run_signal_quality', {
+            p_run_id: runId,
+            p_track_version: src.track_version,
+            p_detector_version: quality.version,
+            p_review_flags: review,
+          });
+          if (holdErr) throw new Error(`signal quality review failed (${holdErr.code ?? 'unknown'})`);
+          if (held === 'held') console.info(`segment-match: times held for review on ${review.join(',')}`);
+        } catch (e) {
+          console.error('segment-match: signal quality review not applied:', e instanceof Error ? e.message : 'unknown');
+        }
       }
     } catch (e) {
       console.error('segment-match: signal quality not recorded:', e instanceof Error ? e.message : 'unknown');
