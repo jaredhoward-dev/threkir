@@ -3705,6 +3705,7 @@ class GlobalSegmentRow {
   static const String colEndGateBearingDeg = 'end_gate_bearing_deg';
   static const String colEndGateHalfWidthM = 'end_gate_half_width_m';
   static const String colEndGateSource = 'end_gate_source';
+  static const String colPreview = 'preview';
 
   final String id;
   final String name;
@@ -3728,6 +3729,7 @@ class GlobalSegmentRow {
   final double? endGateBearingDeg;
   final double? endGateHalfWidthM;
   final String? endGateSource;
+  final dynamic preview;
 
   const GlobalSegmentRow({
     required this.id,
@@ -3752,6 +3754,7 @@ class GlobalSegmentRow {
     this.endGateBearingDeg,
     this.endGateHalfWidthM,
     this.endGateSource,
+    this.preview,
   });
 
   factory GlobalSegmentRow.fromJson(Map<String, dynamic> json) => GlobalSegmentRow(
@@ -3777,6 +3780,7 @@ class GlobalSegmentRow {
     endGateBearingDeg: _toDoubleOrNull(json['end_gate_bearing_deg']),
     endGateHalfWidthM: _toDoubleOrNull(json['end_gate_half_width_m']),
     endGateSource: json['end_gate_source'] as String?,
+    preview: json['preview'],
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3802,6 +3806,7 @@ class GlobalSegmentRow {
     colEndGateBearingDeg: endGateBearingDeg,
     colEndGateHalfWidthM: endGateHalfWidthM,
     colEndGateSource: endGateSource,
+    colPreview: preview,
   };
 
   GlobalSegmentRow copyWith({
@@ -3827,6 +3832,7 @@ class GlobalSegmentRow {
     double? endGateBearingDeg,
     double? endGateHalfWidthM,
     String? endGateSource,
+    dynamic preview,
   }) => GlobalSegmentRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -3850,6 +3856,7 @@ class GlobalSegmentRow {
     endGateBearingDeg: endGateBearingDeg ?? this.endGateBearingDeg,
     endGateHalfWidthM: endGateHalfWidthM ?? this.endGateHalfWidthM,
     endGateSource: endGateSource ?? this.endGateSource,
+    preview: preview ?? this.preview,
   );
 }
 
