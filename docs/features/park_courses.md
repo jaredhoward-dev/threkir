@@ -1105,13 +1105,21 @@ platforms:
 - **At catalogue scale** (decisions § 2699): each park's pin point is worked
   out once per read of the parks or the courses, never per build (web: a
   `$derived` on the data; mobile: `parkPinPoints`), because placing a park
-  with no centroid decodes its course lines; the mobile pins layer groups
+  with no centroid reads its courses' previews; the mobile pins layer groups
   only the parks within one map of the view (`parkPinNearView`), since it
   regroups on every camera frame (web regroups on `zoomend`); and the mobile
   `ParksListScreen` builds its cards as they near the screen, each card
-  carrying a live tile map. The list read still carries every course's full
-  line (`fetchAllParkCourses`); a lighter read waits on a stored preview line,
-  see § 2699.
+  carrying a live tile map. The list read carries no course line
+  (decisions § 2706): `fetchAllParkCourses` selects the course facts a row
+  and a card show and each segment's stored `global_segments.preview`
+  (`{line, box}`, at most 60 points, both ends kept, derived from `waypoints`
+  by a trigger, so the catalogue load moves it with the line), read through
+  `parseCoursePreview` / `coursePreviewExtent` in the `park_map` pair. Its
+  first point is the near-me start, its box places a park with no centroid,
+  and its line is the card thumbnail. A course screen never takes a list row:
+  web's course page reads its park's courses itself, and mobile Races &
+  courses opens `ParkCourseScreen.byId`, which reads the course whole
+  (`fetchParkCourseById`) before it draws the map, gates or live timing.
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map of about two
   fifths of the screen with every course in its own colour (the categorical

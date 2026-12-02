@@ -561,6 +561,37 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `catalogue_effort_rescore_test.sql`; the closed-course rule in
   `park_course_boards_test.sql`.
 
+## `global_segments.preview`
+
+- **What it caches:** a catalogue segment's line as the park lists draw and
+  order it: `{"line": [[lat, lng], ...], "box": [south, west, north, east]}`,
+  the readable line cut to at most 60 points with both ends kept, and the box
+  round the whole line (decisions § 2706, issue #1534). It exists so
+  `fetchAllParkCourses` (web and `api_client`) reads ~1/25 of the bytes the
+  whole lines came to (about 5 MB at 142 courses, ~50 MB at 1,500). A list
+  row is never handed to a course screen: those read the course whole.
+- **Authoritative recompute:** `private.global_segment_preview(waypoints)`.
+  Same-row, so there is no fan-out and nothing to increment.
+- **Maintained by:** `global_segments_set_preview` (BEFORE INSERT OR UPDATE on
+  `global_segments`, SECURITY DEFINER `private.global_segments_set_preview()`):
+  computed on insert and whenever `waypoints` changes, otherwise the stored
+  value is put back, so a write to the column alone (the admin update policy
+  allows one) is discarded (step 1b below). The catalogue load
+  (`private.load_park_catalogue`) writes `waypoints` only when a course line
+  changed, so every load that moves a line moves its preview in the same
+  statement.
+- **Manual rebuild:** the trigger keeps an unchanged line's stored value, so
+  rebuild through the function with the trigger out of the way, in one
+  transaction: `alter table global_segments disable trigger
+  global_segments_set_preview; update global_segments set preview =
+  private.global_segment_preview(waypoints); alter table global_segments
+  enable trigger global_segments_set_preview;` (the catalogue is bounded, so
+  one statement; migration `20280119100000` is the worked form).
+- **Retention:** none; one value per segment.
+- **pgtap:** `global_segment_preview_test.sql`: the load writes it, a re-load
+  moves it with the line, an edit that leaves the line alone leaves it, a
+  write to it alone is discarded, and every row equals the recompute.
+
 ## Adding a new derived cache
 
 When you add a trigger-maintained denormalised column or a derived table:
