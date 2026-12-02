@@ -26,8 +26,12 @@
 	let loading = $state(true);
 	let loadFailed = $state(false);
 	// The courses are an auxiliary read: when it fails the parks still list,
-	// without their course count, distances and thumbnail.
+	// without their course count, distances and thumbnail. Until it answers a
+	// pin shows no count rather than "0 courses", and a failure says so with
+	// its own retry, so a course search that finds nothing is not mistaken
+	// for a park without courses.
 	let courses = $state<ParkCourseSummary[]>([]);
+	let coursesState = $state<'loading' | 'ok' | 'failed'>('loading');
 
 	// The search once typing pauses. Every park and course is already loaded,
 	// so it is matched on the list. A park is found by its own name and place,
@@ -91,7 +95,7 @@
 				id: p.id,
 				href: `/parks/${regionSlug(p.region_code)}/${p.slug}`,
 				name: p.name,
-				count: own.length,
+				count: coursesState === 'ok' ? own.length : null,
 				point,
 			});
 		}
@@ -153,10 +157,13 @@
 	}
 
 	async function loadCourses() {
+		coursesState = 'loading';
 		try {
 			courses = await fetchAllParkCourses();
+			coursesState = 'ok';
 		} catch (e) {
 			console.error('park courses read failed', e);
+			coursesState = 'failed';
 		}
 	}
 
@@ -222,6 +229,14 @@
 			<div class="parks-search">
 				<AppSearchField bind:value={query} label={m('parks.searchPlaceholder')} testid="parks-search" />
 				{#if geoError}<p class="geo-error" role="status" data-testid="parks-geo-error">{geoError}</p>{/if}
+				{#if coursesState === 'failed'}
+					<p class="geo-error courses-failed" role="status" data-testid="parks-courses-failed">
+						<span>{m('parks.coursesFailed')}</span>
+						<button type="button" class="btn btn-outline btn-sm" onclick={() => void loadCourses()} data-testid="parks-courses-retry">
+							{m('parks.retry')}
+						</button>
+					</p>
+				{/if}
 			</div>
 
 			<section class="map-pane" aria-label={m('parks.mapLabel')} style:--list-button-height="{listButtonHeight}px">
@@ -319,6 +334,12 @@
 		border-radius: var(--radius-sm);
 		background: var(--color-surface);
 		font-size: 0.85rem;
+	}
+	.courses-failed {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs) var(--space-sm);
 	}
 	.map-pane {
 		grid-area: map;

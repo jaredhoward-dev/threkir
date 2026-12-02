@@ -8113,6 +8113,7 @@ export const messages = {
 	"parks.intro": "州立公園や国立公園にある常設のタイムトライアルコースです。公園の開園中ならいつ走ってもタイムが今年のランキングに載ります。",
 	"parks.loading": "公園コースを読み込み中…",
 	"parks.loadFailed": "公園コースを読み込めませんでした。",
+	"parks.coursesFailed": "コースを読み込めなかったため、コース数の表示とコース名での検索ができません。",
 	"parks.retry": "再試行",
 	"parks.empty": "公園コースはまだありません。最初のコースを準備中です。",
 	"parks.searchPlaceholder": "公園・公園コースを検索…",

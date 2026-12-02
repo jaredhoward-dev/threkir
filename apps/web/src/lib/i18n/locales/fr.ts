@@ -8118,6 +8118,7 @@ export const messages = {
 	"parks.intro": "Des parcours chronométrés permanents dans les parcs d'État et nationaux. Courez-en un quand le parc est ouvert et votre temps entre dans le classement de l'année.",
 	"parks.loading": "Chargement des parcours…",
 	"parks.loadFailed": "Impossible de charger les parcours.",
+	"parks.coursesFailed": "Impossible de charger les parcours : ils ne sont ni comptés ni trouvés par la recherche.",
 	"parks.retry": "Réessayer",
 	"parks.empty": "Aucun parcours pour l'instant. Les premiers arrivent bientôt.",
 	"parks.searchPlaceholder": "Rechercher des parcs et parcours…",

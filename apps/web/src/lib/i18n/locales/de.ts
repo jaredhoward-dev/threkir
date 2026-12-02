@@ -8118,6 +8118,7 @@ export const messages = {
 	"parks.intro": "Feste Zeitfahrstrecken in State- und Nationalparks. Lauf eine, wann immer der Park geöffnet ist, und deine Zeit landet auf der Bestenliste dieses Jahres.",
 	"parks.loading": "Parkstrecken werden geladen…",
 	"parks.loadFailed": "Parkstrecken konnten nicht geladen werden.",
+	"parks.coursesFailed": "Die Strecken konnten nicht geladen werden. Sie werden daher weder gezählt noch von der Suche gefunden.",
 	"parks.retry": "Erneut versuchen",
 	"parks.empty": "Noch keine Parkstrecken. Die ersten sind unterwegs.",
 	"parks.searchPlaceholder": "Parks und Strecken suchen…",

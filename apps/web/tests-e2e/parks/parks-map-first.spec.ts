@@ -188,6 +188,32 @@ test.describe('park courses on a phone', () => {
 		await page.waitForURL(`**${PARK_PATH}`);
 	});
 
+	test('a failed course read leaves the count off the pins, says so, and its retry reads them', async ({ page }) => {
+		let failCourses = true;
+		await page.route('**/rest/v1/park_courses?*', (route) =>
+			failCourses
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' })
+				: route.continue(),
+		);
+		await page.goto(`/parks?q=${encodeURIComponent(TAG)}`);
+		const failed = page.getByTestId('parks-courses-failed');
+		await expect(failed).toBeVisible({ timeout: 15_000 });
+		// The planted park has no centroid; the far one with a stored centroid
+		// is pinned without its courses, and says nothing about how many.
+		await page.getByTestId('parks-search').fill(WIDE);
+		const wide = page.getByTestId('parks-map-pin').filter({ hasText: WIDE_NAME });
+		await expect(wide).toHaveCount(1, { timeout: 15_000 });
+		await expect(wide).toHaveAccessibleName(WIDE_NAME);
+		await expect(wide.locator('.park-pin-count')).toHaveCount(0);
+
+		failCourses = false;
+		await page.getByTestId('parks-search').fill(TAG);
+		await page.getByTestId('parks-courses-retry').click();
+		await expect(failed).toHaveCount(0);
+		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
+		await expect(pin).toHaveAccessibleName(`${PARK_NAME}, 2 courses`);
+	});
+
 	test('parks whose pills would overlap share one "2 parks" button that zooms in until each has its own', async ({
 		page,
 	}) => {
