@@ -1915,8 +1915,10 @@ A spec the build cannot build at all (a way missing from the snapshot, a traced
 distance over 5 % off the published one, a way `trail_review` has not
 designated, a parkrun or parkwalk string) is still a build refusal: that is a
 spec to fix, not a park to stage. `course_ends` comes from
-`fetch_snapshot.mjs --course-ends-only` (one Overpass query a park: car parks
-within 1.5 km and motor roads within 60 m of each end of the built lines).
+`fetch_snapshot.mjs --course-ends-only` (one Overpass query a park: of the car
+parks within 1.5 km, the three nearest of any access and the three nearest the
+public may use (decisions § 2744), and the motor roads within 60 m of each end
+of the built lines).
 Every Overpass query fails over between public instances (`lib/overpass.mjs`,
 `PARKS_OVERPASS_URL` to override, decisions § 2661), and `road_crossings` and
 `course_ends` record which instance answered (`overpass_endpoint`) and its OSM

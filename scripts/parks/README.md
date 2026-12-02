@@ -9,13 +9,14 @@ scripts/parks/
   lib/course_geometry.mjs        pure geometry: trace, measure, simplify, checkpoints
   lib/route_guide.mjs            pure: the course's route guide steps, and their validator
   lib/road_crossings.mjs         pure: where a course crosses a motor road at grade
-  lib/course_ends.mjs            pure: the car parks and motor roads around each course end
+  lib/course_ends.mjs            pure: the car parks (nearest three of any access, nearest three public) and motor roads around each course end
+  lib/compact_json.mjs           pure: the compact one-point-per-line layout of course GeoJSON and snapshots
   lib/golive_gate.mjs            pure: the go-live gate, whose checks decide a park's release
   lib/scout_network.mjs          pure: a park's OSM foot network as the scout's junction graph
   lib/scout_routes.mjs           pure: the scout's lap search and Build / Maybe / Drop rating
   scout.mjs                      network step: one Overpass query -> the scouting table and way ids
   fetch_snapshot.mjs             network step: OSM ways + USGS elevations + road crossings + course ends -> snapshot.json
-  build.mjs                      offline step: spec + snapshot -> <course>.geojson + manifest.json
+  build.mjs                      offline step: spec + snapshot -> <course>.geojson + manifest.json (and the snapshot's compact layout)
   lib/catalogue_payload.mjs      pure: manifest + GeoJSON -> the load payload and its SQL
   lib/catalogue_sync.mjs         pure: every park + the publisher -> the release sync's SQL
   lib/catalogue_release.mjs      pure: a manifest's release (live, or staged with a reason)
