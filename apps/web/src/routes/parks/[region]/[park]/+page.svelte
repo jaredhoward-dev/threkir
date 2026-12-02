@@ -543,6 +543,9 @@
 					{#if recordsFailed}
 						<p class="records-failed" role="status" data-testid="park-records-failed">
 							{m('races.anyTimeFastestFailed')}
+							<button type="button" class="btn btn-outline btn-sm" onclick={() => void loadRecords()} data-testid="park-records-retry">
+								{m('parks.retry')}
+							</button>
 						</p>
 					{/if}
 					{#if monthRunnersFailed}

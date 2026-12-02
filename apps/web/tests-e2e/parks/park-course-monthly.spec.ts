@@ -252,6 +252,27 @@ test.describe('monthly park course boards', () => {
 		await expect(failed).toHaveCount(0);
 	});
 
+	test('failed fastest times are said with a retry, which reads them again', async ({ page, mockRoute }) => {
+		const p = planted!;
+		let fail = true;
+		let reads = 0;
+		await mockRoute(page, '**/rest/v1/rpc/park_course_records*', (route) => {
+			reads += 1;
+			return fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.fallback();
+		});
+		await page.goto(`/parks/us-va/${p.parkSlug}`);
+		const failed = page.getByTestId('park-records-failed');
+		await expect(failed).toBeVisible();
+		await expect(page.getByTestId('park-course-card')).toHaveCount(1);
+		const before = reads;
+		fail = false;
+		await failed.getByTestId('park-records-retry').click();
+		await expect(failed).toHaveCount(0);
+		expect(reads).toBeGreaterThan(before);
+	});
+
 	test('the month-close notice names the course, the month and the best time, and opens that month', async ({ page }) => {
 		const p = planted!;
 		const admin = getAdminClient();
