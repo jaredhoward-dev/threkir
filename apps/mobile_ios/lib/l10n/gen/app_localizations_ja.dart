@@ -23225,4 +23225,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get boardFlagErrorFailed => '報告を送信できませんでした。もう一度お試しください。';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first、$second';
+  }
 }

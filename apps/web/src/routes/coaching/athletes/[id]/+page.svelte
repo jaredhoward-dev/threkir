@@ -23,6 +23,7 @@
 	import { formatDistance, formatPace } from '#lib/format/units.svelte.ts';
 	import { formatDuration, formatDate, formatDateRange } from '#lib/format/time.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { isWorkoutSkipped } from '#lib/training/training.ts';
@@ -358,7 +359,7 @@
 							{m('coachingAthlete.assignAfterMany', {
 								name: athleteName,
 								count: blockers.length,
-								plans: blockers.map((p) => p.name).join(', '),
+								plans: formatList(blockers.map((p) => p.name)),
 								end: formatDate(blockers[blockers.length - 1].end_date)
 							})}
 						</p>

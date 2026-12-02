@@ -1,5 +1,6 @@
 import 'import_refusal.dart';
 import 'l10n/gen/app_localizations.dart';
+import 'l10n/list_format.dart';
 import 'loggable_message.dart';
 
 /// What went wrong (or what a reader should know) about one part of a backup
@@ -136,7 +137,8 @@ String restoreWarningText(AppLocalizations l10n, RestoreWarning w) {
     case RestoreWarningKind.food:
       return l10n.importRestoreWarnFood(reason);
     case RestoreWarningKind.columnsDropped:
-      return l10n.importRestoreWarnColumnsDropped(w.columns.join(', '));
+      return l10n.importRestoreWarnColumnsDropped(
+          formatList(l10n, w.columns, kind: ListKind.plain));
     case RestoreWarningKind.runsSkipped:
       return l10n.importRestoreWarnRunsSkipped;
   }

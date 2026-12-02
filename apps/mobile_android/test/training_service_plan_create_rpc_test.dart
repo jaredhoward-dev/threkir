@@ -281,13 +281,13 @@ void main() {
       ];
     });
 
-    Matcher blocked(String? planName) => isA<PlanTrimBlockedError>()
-        .having((e) => e.planName, 'planName', planName)
+    Matcher blocked(List<String> planNames) => isA<PlanTrimBlockedError>()
+        .having((e) => e.planNames, 'planNames', planNames)
         .having((e) => e.trimEndIso, 'trimEndIso', '2031-03-01');
 
     test('createPlan names the plan that runs into the new start', () async {
       await expectLater(create(plan(), onOverlap: PlanOverlapAction.trim),
-          throwsA(blocked('Winter base')));
+          throwsA(blocked(['Winter base'])));
     });
 
     test('names every plan that runs into the new start, in start order',
@@ -300,19 +300,19 @@ void main() {
         active('Summer 5k', '2031-06-01', '2031-07-20'),
       ];
       await expectLater(create(plan(), onOverlap: PlanOverlapAction.trim),
-          throwsA(blocked('Winter base, Hill block')));
+          throwsA(blocked(['Winter base', 'Hill block'])));
     });
 
     test('both clone RPCs map it the same way', () async {
       await expectLater(
         training.clonePlanTemplate(
             templateId: 'tmpl-1', startDate: start, onOverlap: PlanOverlapAction.trim),
-        throwsA(blocked('Winter base')),
+        throwsA(blocked(['Winter base'])),
       );
       await expectLater(
         training.clonePublicPlan(
             templateId: 'tmpl-2', startDate: start, onOverlap: PlanOverlapAction.trim),
-        throwsA(blocked('Winter base')),
+        throwsA(blocked(['Winter base'])),
       );
     });
 
@@ -320,7 +320,7 @@ void main() {
         () async {
       fake.activePlans = const [];
       await expectLater(create(plan(), onOverlap: PlanOverlapAction.trim),
-          throwsA(blocked(null)));
+          throwsA(blocked([])));
     });
   });
 

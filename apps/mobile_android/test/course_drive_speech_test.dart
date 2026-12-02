@@ -27,7 +27,7 @@ void main() {
         DistanceUnit.km,
         'en',
       ),
-      'In 400 metres: Aid station, Mile 8. Services: Water, Food, sponges.',
+      'In 400 metres: Aid station, Mile 8. Services: Water, Food, and sponges.',
     );
   });
 

@@ -477,7 +477,7 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     expect(
         find.text(l10n.coachingAthleteAssignAfterMany('Alice Runner', 3,
-            'Spring Half, Autumn Full, Winter Ultra', formatDateMed(_day(90), 'en'))),
+            'Spring Half, Autumn Full, and Winter Ultra', formatDateMed(_day(90), 'en'))),
         findsOneWidget);
     expect(find.text(formatDateMed(_day(91), 'en')), findsOneWidget);
   });

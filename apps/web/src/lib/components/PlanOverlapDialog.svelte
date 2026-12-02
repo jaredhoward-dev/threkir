@@ -3,6 +3,7 @@
 	import { parseISO } from '#lib/training/training.ts';
 	import { overlapTrimDate, type OverlapPlan } from '#lib/training/plan_overlap.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 
 	const fmtDay = (iso: string) =>
 		parseISO(iso).toLocaleDateString(activeFormatLocale(), { dateStyle: 'medium' });
@@ -13,7 +14,7 @@
 	/// choice and this is the answer when it fails.
 	export function trimBlockedMessage(overlapping: OverlapPlan[], startDate: string): string {
 		return m('planEditor.overlapTrimBlocked', {
-			plan: overlapping.map((p) => p.name).join(', '),
+			plan: formatList(overlapping.map((p) => p.name)),
 			date: fmtDay(overlapTrimDate(startDate))
 		});
 	}
@@ -49,14 +50,14 @@
 	const canTrim = $derived(canTrimOverlap(overlapping, startDate));
 	const message = $derived(
 		m('planEditor.overlapMessage', {
-			plans: overlapping
-				.map((p) =>
+			plans: formatList(
+				overlapping.map((p) =>
 					m('planEditor.overlapPlanItem', {
 						name: p.name,
 						range: formatDateRange(p.start_date, p.end_date, { dateStyle: 'medium' })
 					})
 				)
-				.join(', ')
+			)
 		}) + (canTrim ? '' : ' ' + m('planEditor.overlapNoTrim'))
 	);
 	const trimLabel = $derived(

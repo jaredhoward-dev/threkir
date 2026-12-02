@@ -24655,4 +24655,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get boardFlagErrorFailed => 'Couldn\'t send the flag. Try again.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first, and $second';
+  }
 }

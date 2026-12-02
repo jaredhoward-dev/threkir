@@ -24981,4 +24981,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get boardFlagErrorFailed =>
       'Impossible d\'envoyer le signalement. Réessayez.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first et $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first et $second';
+  }
 }

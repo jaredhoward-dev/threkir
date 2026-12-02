@@ -6597,5 +6597,8 @@
   "boardFlagSent": "Obrigado. Vamos conferir.",
   "boardFlagErrorAlreadyFlagged": "Você já sinalizou este tempo.",
   "boardFlagErrorGone": "Este tempo não está mais na classificação.",
-  "boardFlagErrorFailed": "Não foi possível enviar. Tente de novo."
+  "boardFlagErrorFailed": "Não foi possível enviar. Tente de novo.",
+  "listAndPair": "{first} e {second}",
+  "listAndMiddle": "{first}, {second}",
+  "listAndEnd": "{first} e {second}"
 }

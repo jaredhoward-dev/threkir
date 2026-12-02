@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/date_format.dart';
 import '../l10n/locale_support.dart';
 import '../overrun_format.dart';
@@ -574,7 +575,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
             : '${l10n.workoutCompleted} · ${l10n.planWorkoutOverrun(overrun)}',
         semanticsLabel: overrun == null
             ? null
-            : '${l10n.workoutCompleted}, ${l10n.planWorkoutOverrunA11y(overrun)}',
+            : formatList(
+                l10n,
+                [l10n.workoutCompleted, l10n.planWorkoutOverrunA11y(overrun)],
+                kind: ListKind.plain),
         actions: [
           if (w.completedRunId != null)
             TextButton(

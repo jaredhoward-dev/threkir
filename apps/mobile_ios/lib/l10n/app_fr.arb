@@ -6597,5 +6597,8 @@
   "boardFlagSent": "Merci. Nous allons vérifier.",
   "boardFlagErrorAlreadyFlagged": "Vous avez déjà signalé ce temps.",
   "boardFlagErrorGone": "Ce temps n'est plus au classement.",
-  "boardFlagErrorFailed": "Impossible d'envoyer le signalement. Réessayez."
+  "boardFlagErrorFailed": "Impossible d'envoyer le signalement. Réessayez.",
+  "listAndPair": "{first} et {second}",
+  "listAndMiddle": "{first}, {second}",
+  "listAndEnd": "{first} et {second}"
 }
