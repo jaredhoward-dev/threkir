@@ -14,19 +14,27 @@ import '../widgets/photo_lightbox.dart';
 import '../widgets/caption_editor.dart';
 import '../widgets/top_banner.dart';
 import 'confirm_destructive.dart';
+import 'section_scroll_view.dart';
 
 /// Mirrors the web `RoutePhotos.svelte` — grid of photos for a route, with
 /// owner-gated upload (image_picker), caption edit, and delete.
-class RoutePhotos extends StatefulWidget {
+///
+/// Builds a sliver, so it goes in a [SectionScrollView] or a
+/// CustomScrollView: the grid builds only the rows near the viewport.
+class RoutePhotos extends StatefulWidget implements SliverSection {
   final ApiClient api;
   final String routeId;
   final String routeOwnerId;
+
+  /// Around the whole section, header and grid.
+  final EdgeInsetsGeometry padding;
 
   const RoutePhotos({
     super.key,
     required this.api,
     required this.routeId,
     required this.routeOwnerId,
+    this.padding = EdgeInsets.zero,
   });
 
   @override
@@ -284,16 +292,21 @@ class _RoutePhotosState extends State<RoutePhotos> with WidgetsBindingObserver {
     final l10n = AppLocalizations.of(context);
 
     if (_loading) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(l10n.routePhotosLoading),
+      return SliverPadding(
+        padding: widget.padding,
+        sliver: SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(l10n.routePhotosLoading),
+          ),
+        ),
       );
     }
     if (_photos.isEmpty && !_canManage) {
-      return const SizedBox.shrink();
+      return const SliverToBoxAdapter();
     }
 
-    return Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -373,20 +386,26 @@ class _RoutePhotosState extends State<RoutePhotos> with WidgetsBindingObserver {
               ],
             ),
           ),
-        if (_photos.isNotEmpty)
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 180,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.85,
-            ),
-            itemCount: _photos.length,
-            itemBuilder: (context, i) => _buildTile(_photos[i], theme),
-          ),
       ],
+    );
+    return SliverPadding(
+      padding: widget.padding,
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: header),
+          if (_photos.isNotEmpty)
+            SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 180,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.85,
+              ),
+              itemCount: _photos.length,
+              itemBuilder: (context, i) => _buildTile(_photos[i], theme),
+            ),
+        ],
+      ),
     );
   }
 

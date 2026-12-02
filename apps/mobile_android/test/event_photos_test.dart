@@ -106,7 +106,7 @@ class _PhotosApi extends ApiClient {
 Widget _host(Widget child) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(body: SingleChildScrollView(child: child)),
+      home: Scaffold(body: CustomScrollView(slivers: [child])),
     );
 
 EventPhotos _widget(
@@ -154,9 +154,13 @@ Future<void> _pumpNarrow(
       child: child!,
     ),
     home: Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: _widget(api),
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: _widget(api),
+          ),
+        ],
       ),
     ),
   ));

@@ -21,6 +21,7 @@ import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/route_conditions.dart';
 import '../widgets/route_photos.dart';
+import '../widgets/section_scroll_view.dart';
 import '../widgets/segments_panel.dart';
 import '../widgets/shared_with_you_chip.dart';
 import '../widgets/top_banner.dart';
@@ -260,7 +261,7 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
     // Web's derivation: neither the viewer's, public, nor a club route, so it
     // can only have come through `shared_routes`.
     final sharedWithMe = !_isOwner && !route.isPublic && route.clubId == null;
-    return ListView(
+    return SectionScrollView(
       controller: _scrollController,
       children: [
         SizedBox(
@@ -336,13 +337,11 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
             routeDistanceM: route.distanceMetres,
             canCreate: false,
           ),
-        Padding(
+        RoutePhotos(
+          api: widget.api,
+          routeId: route.id,
+          routeOwnerId: route.userId,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: RoutePhotos(
-            api: widget.api,
-            routeId: route.id,
-            routeOwnerId: route.userId,
-          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

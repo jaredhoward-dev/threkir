@@ -14,15 +14,22 @@ import '../widgets/photo_lightbox.dart';
 import '../widgets/caption_editor.dart';
 import '../widgets/top_banner.dart';
 import 'confirm_destructive.dart';
+import 'section_scroll_view.dart';
 
 /// Mirrors the web `ClubPhotos.svelte` — grid of photos for a club.
 /// [canUpload] is true for any active member; [canModerate] for an
 /// owner/admin (delete anyone's photo). Caption edit is photo-owner only.
-class ClubPhotos extends StatefulWidget {
+///
+/// Builds a sliver, so it goes in a [SectionScrollView] or a
+/// CustomScrollView: the grid builds only the rows near the viewport.
+class ClubPhotos extends StatefulWidget implements SliverSection {
   final ApiClient api;
   final String clubId;
   final bool canUpload;
   final bool canModerate;
+
+  /// Around the whole section, header and grid.
+  final EdgeInsetsGeometry padding;
 
   const ClubPhotos({
     super.key,
@@ -30,6 +37,7 @@ class ClubPhotos extends StatefulWidget {
     required this.clubId,
     this.canUpload = false,
     this.canModerate = false,
+    this.padding = EdgeInsets.zero,
   });
 
   @override
@@ -267,21 +275,31 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
     final l10n = AppLocalizations.of(context);
 
     if (_loading) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(l10n.clubPhotosLoading),
+      return SliverPadding(
+        padding: widget.padding,
+        sliver: SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(l10n.clubPhotosLoading),
+          ),
+        ),
       );
     }
     if (_photos.isEmpty && !widget.canUpload) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(l10n.clubPhotosEmpty,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: cs.onSurfaceVariant)),
+      return SliverPadding(
+        padding: widget.padding,
+        sliver: SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(l10n.clubPhotosEmpty,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: cs.onSurfaceVariant)),
+          ),
+        ),
       );
     }
 
-    return Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -368,20 +386,26 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
               ],
             ),
           ),
-        if (_photos.isNotEmpty)
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 180,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.85,
-            ),
-            itemCount: _photos.length,
-            itemBuilder: (context, i) => _buildTile(_photos[i], theme),
-          ),
       ],
+    );
+    return SliverPadding(
+      padding: widget.padding,
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: header),
+          if (_photos.isNotEmpty)
+            SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 180,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.85,
+              ),
+              itemCount: _photos.length,
+              itemBuilder: (context, i) => _buildTile(_photos[i], theme),
+            ),
+        ],
+      ),
     );
   }
 

@@ -133,7 +133,10 @@ class _RunTrackPreviewState extends State<RunTrackPreview> {
           // replay reads; the thumbnail draws the line ([trackLine]).
           track = trackLine(await widget.api.fetchTrackByPath(url));
         }
-        final renderable = isTrackRenderable(track) ? track : <Waypoint>[];
+        // The cache holds the line the thumbnail draws, not the downloaded
+        // track: up to 200 hour-long tracks at 3,600 fixes each.
+        final renderable =
+            isTrackRenderable(track) ? previewPolyline(track) : <Waypoint>[];
         _cacheSet(key, renderable);
         if (mounted) setState(() => _points = renderable);
       } catch (_) {
