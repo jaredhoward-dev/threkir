@@ -273,16 +273,22 @@ void main() {
         api: _ParksApi(),
       ),
     ));
-    // The parks are below a 320 x 640 viewport, so wait for the race instead;
-    // the walk builds the park cards as it scrolls past them.
+    // The parks are below a 320 x 640 viewport and the list builds lazily, so
+    // wait for the race, then scroll to the park card before reading it; by
+    // the end of the walk the card is past the cache extent and not built.
     await pumpUntil(
       tester,
       () => find.text('Richmond 10K').evaluate().isNotEmpty,
       describe: 'the race to list',
     );
     await tester.pump();
-    await walkScrollable(tester, primaryScrollable(), 'Races & courses');
+    await tester.scrollUntilVisible(
+      find.text('Pocahontas'),
+      200,
+      scrollable: primaryScrollable(),
+    );
     expect(find.text('Pocahontas'), findsOneWidget);
+    await walkScrollable(tester, primaryScrollable(), 'Races & courses');
   });
 
   testWidgets(
