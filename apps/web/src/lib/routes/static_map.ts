@@ -5,7 +5,7 @@
 
 import { toLinePoint, type LinePointSource } from '../runs/track_line';
 import { mapTrackLine } from './basemap_contrast';
-import { basemapIsDark, maptilerSlug, type MapStyle } from './map-style-url';
+import { basemapIsDark, localStyleForSlug, maptilerSlug, type MapStyle } from './map-style-url';
 import { simplifyTrack } from './route_simplify';
 
 type Waypoint = { lat: number; lng: number };
@@ -144,7 +144,7 @@ export function buildTrackThumbnailUrl(
 	const local = buildLocalStaticMapUrl(pts, {
 		w: opts.w,
 		h: opts.h,
-		styleUrl: opts.overrideUrl.trim(),
+		styleUrl: localStyleForSlug(opts.overrideUrl, maptilerSlug(opts.mapStyle, opts.prefersDark)),
 		stroke,
 	});
 	if (local) return local;

@@ -130,11 +130,34 @@ test('override wins even when the API key is empty (no-key local dev)', () => {
 
 test('override wins regardless of the chosen style preference', () => {
 	const override = 'http://10.0.2.2:8080/styles/basic/style.json';
-	for (const style of ['streets', 'dark', 'satellite', 'outdoors'] as const) {
+	for (const style of ['streets', 'outdoors'] as const) {
 		const url = buildMapStyleUrl(style, 'KEY', false, override);
 		assert.equal(url, override,
 			`style=${style} must not bypass the override`);
 	}
+});
+
+test('the dev `basic` override moves to `dark` wherever MapTiler would be dark', () => {
+	// bin/protomaps-dev.sh serves `basic` (light) and `dark`; pinning the
+	// override to `basic` drew light maps under the dark theme in dev.
+	const override = 'http://10.0.2.2:8080/styles/basic/style.json';
+	for (const style of ['streets', 'dark', 'satellite', 'outdoors'] as const) {
+		for (const prefersDark of [false, true]) {
+			const dark = basemapIsDark(style, 'KEY', prefersDark);
+			assert.equal(
+				buildMapStyleUrl(style, 'KEY', prefersDark, override),
+				dark ? 'http://10.0.2.2:8080/styles/dark/style.json' : override,
+				`${style} / ${prefersDark}`,
+			);
+			assert.equal(basemapIsDark(style, 'KEY', prefersDark, override), dark,
+				`the overlay palette reads the ground requested: ${style} / ${prefersDark}`);
+		}
+	}
+});
+
+test('an override naming neither dev style is used as written', () => {
+	const override = 'http://localhost:8080/t/style.json';
+	assert.equal(buildMapStyleUrl('dark', 'KEY', true, override), override);
 });
 
 test('empty key + no override → OSM fallback style URL', () => {
