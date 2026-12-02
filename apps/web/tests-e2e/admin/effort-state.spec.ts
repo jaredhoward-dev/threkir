@@ -148,6 +148,46 @@ test.describe('admin effort decisions', () => {
 			await cleanUp(segmentId, effortId);
 		}
 	});
+
+	test('an automatic signal-quality report names the check, not a reporter', async ({ page }) => {
+		let segmentId: string | null = null;
+		let effortId: string | null = null;
+		try {
+			const planted = await plantEffort();
+			segmentId = planted.segmentId;
+			effortId = planted.effortId;
+			// As public.review_run_signal_quality files it beside the hold: no
+			// reporter, the version and reviewed flags as its note
+			// (reports_signal_quality_check, decisions § 2694).
+			const { error } = await getAdminClient().from('reports').insert({
+				reporter_id: null,
+				target_kind: 'segment_effort',
+				target_id: planted.effortId,
+				reason: 'signal_quality',
+				notes:
+					'Automatic signal-quality check, detector version 2: fabricated_shape. The findings are on /admin/signal-quality.',
+				status: 'pending',
+			});
+			if (error) throw error;
+
+			await page.goto('/admin/reports');
+			const row = page.getByTestId('admin-queue-row').filter({ hasText: planted.effortId.slice(0, 8) });
+			await expect(row).toBeVisible();
+			await expect(row).toContainText('Automatic signal-quality check · 1');
+			await row.getByTestId('admin-queue-review').click();
+
+			const modal = page.getByTestId('admin-detail-modal');
+			await expect(modal).toBeVisible();
+			const report = modal.locator('li.report');
+			await expect(report).toHaveCount(1);
+			await expect(report.locator('.reason')).toHaveText('Automatic signal-quality check');
+			await expect(report.locator('.report-by')).toHaveText('Filed by the automatic signal-quality check');
+			await expect(report.locator('.notes')).toContainText('fabricated_shape');
+			await expect(modal.getByTestId('admin-flagged-effort-panel')).toBeVisible();
+		} finally {
+			await cleanUp(segmentId, effortId);
+		}
+	});
 });
 
 test.describe('admin effort decisions — a non-admin', () => {

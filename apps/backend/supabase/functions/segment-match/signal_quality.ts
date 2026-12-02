@@ -1,8 +1,9 @@
 /// Signal-quality findings for one stored track (issue #1455 Phase 3,
-/// decisions § 2640). LOG-ONLY: segment-match computes these for a run it
-/// scored against at least one catalogue segment and stores them through
+/// decisions § 2640). segment-match computes these for a run it scored
+/// against at least one catalogue segment and stores them through
 /// `record_run_signal_quality` in `run_signal_quality`, a service-role-only
-/// table. Nothing here changes an effort, its state or a board.
+/// table. A flag changes an effort only when its version's review set names
+/// it and the review gate is on (`SIGNAL_QUALITY_REVIEW_FLAGS`, § 2694).
 ///
 /// Every threshold is UNTUNED and lives, per detector version, in
 /// `signal_quality_thresholds.ts` (decisions § 2653); the constants below are
@@ -281,6 +282,29 @@ export function signalFlags(f: SignalFindings, t: Readonly<SignalThresholds> = C
     flags.push('over_smooth_line');
   }
   return flags;
+}
+
+// ─────────────────────────── enforcement (decisions § 2694) ───────────────────────────
+
+/// The flags that put a run's park course times under review, per detector
+/// version. Enforcement is the step after tuning: a flag goes in here only in
+/// a NEW version whose thresholds were tuned on the logged tracks, and never
+/// in a shipped version's list (rows already computed under it were judged by
+/// it). Version 1 is untuned, so it names none. A flagged time is held
+/// `under_review` for a person to decide, never `excluded`, and only while the
+/// `park_course_signal_quality_review` gate is on (`review_run_signal_quality`).
+export const SIGNAL_QUALITY_REVIEW_FLAGS: Readonly<Record<number, readonly SignalFlag[]>> = {
+  1: [],
+};
+
+/// The flags of one assessment its version's review set names; none for a
+/// version the table has no entry for.
+export function reviewFlags(
+  quality: Pick<SignalQuality, 'version' | 'flags'>,
+  table: Readonly<Record<number, readonly SignalFlag[]>> = SIGNAL_QUALITY_REVIEW_FLAGS,
+): SignalFlag[] {
+  const set = table[quality.version] ?? [];
+  return quality.flags.filter((f) => set.includes(f));
 }
 
 /// Every finding and flag for one stored track.

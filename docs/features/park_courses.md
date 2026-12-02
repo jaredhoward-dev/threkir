@@ -478,7 +478,7 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.
 
-### Signal quality (log-only)
+### Signal quality
 
 Issue #1455 Phase 3, decisions § 2640. For each run `segment-match` scores
 against at least one catalogue segment, it also computes what the stored track
@@ -497,17 +497,45 @@ version 1's thresholds:
 | Timing | intervals between on-line fixes: modal interval and its share; hop-speed coefficient of variation | `fabricated_shape`: 60+ intervals, 98 %+ on the mode and a hop-speed CV under 0.03 |
 | Line | hop-to-hop heading changes on hops of 1 m or more | `over_smooth_line`: 60+ turns, 80 %+ of them under 0.5 degrees |
 
-**Nothing reads them to decide anything.** No effort is refused, held or
-excluded, no board, record, badge or notice changes, and the runner sees
-nothing: a flag they could neither act on nor contest, from thresholds with no
-primary source, would only alarm honest runners (canopy, whole-second
-receivers, a steady treadmill-like pace). A failed write is logged and never
-fails the pass. The plan is the issue's: log first, tune the constants on
-real tracks, then decide which flag may put an effort
+**Logged, and enforced only once tuned.** Under detector version 1 no
+effort is refused, held or excluded, no board, record, badge or notice
+changes, and the runner sees nothing: a flag they could neither act on nor
+contest, from thresholds with no primary source, would only alarm honest
+runners (canopy, whole-second receivers, a steady treadmill-like pace). A
+failed write is logged and never fails the pass. The plan is the issue's: log
+first, tune the constants on real tracks, then enforce, sending a time to
 `under_review`, never straight to `excluded`. Whole-second timestamps alone
 are normal for a receiver, which is why `fabricated_shape` needs the even pace
 too. The run-level cadence check reads a run with long stops as slow and skips
 it: a false negative, never a false positive.
+
+**Enforcing a flag** (decisions § 2694, migration `20280118131500`). Two keys,
+both off today. (1) The detector version's review set,
+`SIGNAL_QUALITY_REVIEW_FLAGS` in `segment-match/signal_quality.ts`, names the
+flags that hold a time; version 1 names none. A flag joins a set only in a NEW
+version whose thresholds were tuned on the logged tracks, never in a shipped
+version's set (a Deno test pins version 1's as empty). (2) The
+`park_course_signal_quality_review` gate in `private.feature_flags`, seeded off
+and declared off in `apps/backend/ops/prod_config.json`; turning it on is an
+owner + counsel decision (followups). With both, after `segment-match` records
+a run's findings it calls `review_run_signal_quality` with the flags the
+version sends to review. The database reads the flags from the row it just
+stored for those bytes and that version (the caller can only narrow them),
+answers `disabled` while the gate is off, and otherwise holds every `ok` time
+of the run that has never had a decision:
+
+| The time | What happens |
+|---|---|
+| Counts on a board | `under_review` through `private.set_segment_effort_state` (awards revoked, month notices refreshed, the runner's `effort_off_board`), and a system report with reason `signal_quality` (no reporter, one pending per time) naming the version and flags, so a person reviews it in `/admin/reports` without the runner having to ask |
+| On a run that does not count (a ride, a manual import) | `under_review` directly, no report or notice, so retyping the run later cannot publish it |
+| Already decided (any state-log row: held, excluded or restored before) | left alone, so a time a person restored is never held again by this check |
+
+The runner reads "This time is off the board while a person checks it,
+because the run's GPS recording looked unusual." on the card, beside "Ask for
+a review". A failed review call is logged and never fails the pass; the
+time then stays on the board until the run's next re-score, which records the
+row and asks again. Nothing reviews rows logged while the gate was off or under
+an earlier version: only a pass after both keys are on holds a time.
 
 **Tuning them** (decisions § 2650, migration `20280112110000`). An admin
 reads the findings at `/admin/signal-quality` (linked from `/admin/reports`):
