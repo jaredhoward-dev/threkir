@@ -1,0 +1,117 @@
+{
+ "park": {
+  "slug": "indiana-dunes-glenwood",
+  "name": "Indiana Dunes National Park: Glenwood Dunes",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "indu",
+  "region_code": "US-IN",
+  "country_code": "US",
+  "timezone": "America/Chicago",
+  "website_url": "https://www.nps.gov/indu/planyourvisit/gd16.htm",
+  "osm_boundary": "relation/6414018"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/indu/planyourvisit/gd16.htm",
+   "https://www.nps.gov/indu/planyourvisit/images/GlenwoodDunes2020-01_2.jpg",
+   "https://www.nps.gov/indu/planyourvisit/closuremaps.htm",
+   "https://www.nps.gov/indu/planyourvisit/images/Map-Trail-Closed-02.png",
+   "https://www.nps.gov/indu/planyourvisit/maps.htm"
+  ],
+  "designated": [
+   321559663,
+   321559671,
+   321567643,
+   321567644,
+   321567645,
+   602024634,
+   602024638,
+   602030277,
+   602030278,
+   602047017,
+   602047022,
+   1584322870,
+   1584322872
+  ],
+  "refused": {
+   "1584322876": "Marquette Greenway cycleway on the old trail line north of Teale Road; the NPS closure map shows the trail beside US-12 to the Calumet Dunes trailhead closed for Marquette Greenway construction (checked 2026-12-02), and bikes are prohibited on the Glenwood Dunes trails",
+   "1584322878": "Marquette Greenway cycleway on the old trail line north of Teale Road; closed for Marquette Greenway construction on the NPS closure map (checked 2026-12-02)",
+   "17508074": "Marquette Greenway cycleway along Teale Road and US-12; not a Glenwood Dunes trail on the NPS map, and the section beside US-12 is in the construction closure (checked 2026-12-02)"
+  },
+  "fords": [],
+  "access_notes": [
+   "NPS Glenwood Dunes page (checked 2026-12-02): open daily 6:00 am to 11:00 pm; a park pass is required; bicycles, motorized vehicles and pets are prohibited on the Glenwood Dunes Trail; surface mostly packed dirt with some sand and boardwalk.",
+   "NPS Glenwood Dunes page (checked 2026-12-02): horseback riding is permitted on the Glenwood Dunes Trail from March 16 to December 14, and riders and skiers are asked to go counter-clockwise; cross-country skiing is allowed with snow cover, and horse riding is suspended when there are at least 3 inches of snow. The course is a shared-use horse trail in season.",
+   "NPS closure map (closuremaps.htm, page updated 2026-11-27, checked 2026-12-02): sections of the trail beside US-12 west of Teale Road and towards the Calumet Dunes trailhead are temporarily closed for Marquette Greenway construction; NPS asks hikers from the US-20 lot to use the equestrian trail except the portion east of Teale Road. The course stays south of the closed sections and of that portion (no point north of 41.653 N)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "indiana-dunes-glenwood-5k",
+   "name": "Indiana Dunes National Park, Glenwood Dunes 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    321559663,
+    321559671,
+    321567643,
+    321567644,
+    321567645,
+    602024634,
+    602024638,
+    602030277,
+    602030278,
+    602047017,
+    602047022,
+    1584322870,
+    1584322872
+   ],
+   "lead_in_via": [
+    3283197812,
+    5720045853,
+    3283197809,
+    5720045862,
+    3283278125
+   ],
+   "loop_via": [
+    3283278125,
+    5720045882,
+    3283278121,
+    3283197793,
+    5720045610,
+    5720045598,
+    5720045581,
+    3283197782,
+    14414827806,
+    3283197724,
+    3283197723,
+    3283197689,
+    5719811006,
+    3283197996,
+    3283278087,
+    3283278102,
+    3283278114,
+    5719811032,
+    3283197793,
+    5720045610,
+    5720045835,
+    3283197800,
+    3283197808,
+    3283197809,
+    5720045862,
+    3283278125
+   ],
+   "start_note": "Start and finish on the Glenwood Dunes Trail beside the Glenwood Dunes trailhead (US-20 at Brummitt Road). Out 0.3 km on the trail, one lap of the southern equestrian loops (west to the junctions near 200 East, back east beside Furnessville Road, round the trailhead loop) and the same 0.3 km back. Packed dirt with some sand and boardwalk; shared with horses March 16 to December 14. Stays clear of the sections beside US-12 closed for Marquette Greenway construction. Park pass required; no bikes or pets on this trail.",
+   "route_guide": {
+    "getting_there": "Park at the Glenwood Dunes trailhead lot, 1475 North Brummitt Road at US-20, and walk onto the Glenwood Dunes Trail from the lot; the start line is on the trail a short way in.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

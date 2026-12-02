@@ -1,0 +1,137 @@
+{
+  "park": {
+    "slug": "indiana-dunes-glenwood",
+    "name": "Indiana Dunes National Park: Glenwood Dunes",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "indu",
+    "region_code": "US-IN",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.nps.gov/indu/planyourvisit/gd16.htm",
+    "osm_boundary": "relation/6414018"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "indiana-dunes-glenwood-5k",
+      "name": "Indiana Dunes National Park, Glenwood Dunes 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4348.6,
+      "lead_in_m": 405.3,
+      "start_line_from_lead_in_start_m": 79.6,
+      "start_finish": {
+        "lat": 41.648155,
+        "lng": -87.016361
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/321559663,way/321559671,way/321567643,way/321567644,way/321567645,way/602024634,way/602024638,way/602030277,way/602030278,way/602047017,way/602047022,way/1584322870,way/1584322872",
+      "source_checked_at": "2026-12-02",
+      "geojson": "indiana-dunes-glenwood-5k.geojson",
+      "elevation_m": 17,
+      "checkpoints": [
+        {
+          "lat": 41.648761,
+          "lng": -87.02877
+        },
+        {
+          "lat": 41.652189,
+          "lng": -87.031049
+        },
+        {
+          "lat": 41.647052,
+          "lng": -87.023232
+        }
+      ],
+      "waypoint_count": 245,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Glenwood Dunes trailhead lot, 1475 North Brummitt Road at US-20, and walk onto the Glenwood Dunes Trail from the lot; the start line is on the trail a short way in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Glenwood Dunes Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "North Veden Road",
+            "at_m": 1256
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Furnessville Road",
+            "at_m": 2278
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Furnessville Road",
+            "at_m": 2994
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4674
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
