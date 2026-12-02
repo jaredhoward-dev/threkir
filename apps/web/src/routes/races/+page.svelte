@@ -12,7 +12,7 @@
 		fetchRaceCourseReviewQueue,
 		searchRaceListings,
 		type ParkCourseRecord,
-		type ParkCourseWithPark,
+		type ParkCourseSummary,
 		type RaceListingResult,
 		type RaceListingFilters,
 		type RaceDistanceBand
@@ -215,7 +215,7 @@
 	// search never hides them and a failed course read never hides the races.
 	// The season's records are a second, auxiliary read: when it fails the
 	// courses still list, without records.
-	let courses = $state<ParkCourseWithPark[]>([]);
+	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesLoading = $state(true);
 	let coursesFailed = $state(false);
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
@@ -225,7 +225,7 @@
 	// listed on its own only when a search finds it by its own name
 	// (decisions § 2550).
 	const coursesByPark = $derived.by(() => {
-		const byPark = new Map<string, ParkCourseWithPark[]>();
+		const byPark = new Map<string, ParkCourseSummary[]>();
 		for (const c of courses) {
 			const list = byPark.get(c.park_id);
 			if (list) list.push(c);
@@ -242,9 +242,9 @@
 		),
 	);
 
-	function courseStart(c: ParkCourseWithPark): { lat: number; lng: number } | null {
-		const first = c.segment.waypoints[0];
-		return first ? { lat: Number(first.lat), lng: Number(first.lng) } : null;
+	// The preview keeps the line's first point, which is the course start.
+	function courseStart(c: ParkCourseSummary): { lat: number; lng: number } | null {
+		return c.segment.preview?.line[0] ?? null;
 	}
 
 	const allParks = $derived(

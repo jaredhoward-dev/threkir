@@ -8767,6 +8767,7 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
+          preview: Json | null
           region: string | null
           start_gate_bearing_deg: number | null
           start_gate_half_width_m: number | null
