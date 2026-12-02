@@ -365,12 +365,45 @@ void main() {
         wearCalls.clear();
       });
 
+      // The park lists' row for a course: its facts, never its line
+      // (decisions § 2706).
+      ParkCourseSummary summary(ParkCourseListing l) => ParkCourseSummary(
+            id: l.course.id,
+            parkId: l.course.parkId,
+            slug: l.course.slug,
+            status: l.course.status,
+            courseShape: l.course.courseShape,
+            segmentId: l.segment.id,
+            name: l.segment.name,
+            distanceM: l.segment.distanceM,
+          );
+
+      // The catalogue as listed, and the loader that reads each course whole
+      // by id, recording what it was asked for.
+      Future<List<String>> read(List<ParkCourseListing> catalogue,
+          {Set<String> failing = const {}}) async {
+        final asked = <String>[];
+        await WatchParkCourses().catalogueRead(
+          [for (final l in catalogue) summary(l)],
+          load: (id) async {
+            asked.add(id);
+            if (failing.contains(id)) throw StateError('network down');
+            for (final l in catalogue) {
+              if (l.course.id == id) return l;
+            }
+            return null;
+          },
+        );
+        return asked;
+      }
+
       test('drops a course pulled from the catalogue or closed since',
           () async {
-        await WatchParkCourses().catalogueRead([
+        final asked = await read([
           listing('a'),
           listing('b', status: 'closed'),
         ]);
+        expect(asked, ['a'], reason: 'a gone or closed course is not read');
         expect(pushedIds(wearCalls.single), ['a']);
         final prefs = await SharedPreferences.getInstance();
         final stored =
@@ -378,9 +411,9 @@ void main() {
         expect([for (final c in stored) (c as Map)['id']], ['a']);
       });
 
-      test('keeps a seasonal course, and sends the catalogue\'s current rows',
-          () async {
-        await WatchParkCourses().catalogueRead([
+      test('keeps a seasonal course, and sends each course read whole as it '
+          'now stands', () async {
+        await read([
           listing('a', name: 'Renamed loop'),
           listing('b', status: 'seasonal'),
           listing('c'),
@@ -393,8 +426,28 @@ void main() {
       });
 
       test('an unchanged catalogue sends nothing', () async {
-        await WatchParkCourses()
-            .catalogueRead([listing('a'), listing('b'), listing('c')]);
+        await read([listing('a'), listing('b'), listing('c')]);
+        expect(wearCalls, isEmpty);
+      });
+
+      test('a course whose read fails stays on the wrist as it was', () async {
+        final asked = await read(
+          [listing('a', name: 'Renamed loop'), listing('b'), listing('c')],
+          failing: {'a'},
+        );
+        expect(asked, ['c', 'b', 'a']);
+        expect(wearCalls, isEmpty, reason: 'the list came out the same');
+        final prefs = await SharedPreferences.getInstance();
+        final stored =
+            jsonDecode(prefs.getString(WatchParkCourses.prefsKey)!) as List;
+        expect([for (final c in stored) (c as Map)['id']], ['c', 'b', 'a']);
+        expect((stored.last as Map)['name'], isNot('Renamed loop'));
+      });
+
+      test('with no course stored it reads none', () async {
+        await WatchParkCourses().clear();
+        wearCalls.clear();
+        expect(await read([listing('a'), listing('b')]), isEmpty);
         expect(wearCalls, isEmpty);
       });
     });

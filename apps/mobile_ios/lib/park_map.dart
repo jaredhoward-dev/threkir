@@ -1,5 +1,6 @@
 // Parks on a map: where each park's marker sits and which markers a map view
-// holds, for the parks index's "List · N parks". Pure.
+// holds, for the parks index's "List · N parks", and the light course preview
+// the park lists read in place of a course's whole line. Pure.
 //
 // Parity pair with apps/web/src/lib/parks/park_map.ts. Both read
 // fixtures/park_map_cases.json.
@@ -48,6 +49,60 @@ ParkMapPoint? parkMarkerPoint(
   }
   if (south == double.infinity) return null;
   return (lat: (south + north) / 2, lng: (west + east) / 2);
+}
+
+/// A catalogue course's stored preview (`global_segments.preview`, decisions
+/// § 2706): its line cut to at most 60 points, both ends kept, so the first is
+/// the course start, and the box round the whole line (null when the stored
+/// one is unreadable).
+typedef CoursePreview = ({List<ParkMapPoint> line, ParkMapBounds? box});
+
+double? _coordinate(Object? v) =>
+    v is num && v.toDouble().isFinite ? v.toDouble() : null;
+
+/// A stored course preview as the park lists read it: `{line: [[lat, lng],
+/// ...], box: [south, west, north, east]}`. A line point that is not a usable
+/// pair is dropped; the box is kept only when all four sides are usable and in
+/// order. Null when the value is no object or its line keeps no point.
+CoursePreview? parseCoursePreview(Object? raw) {
+  if (raw is! Map) return null;
+  final rawLine = raw['line'];
+  final rawBox = raw['box'];
+  final line = <ParkMapPoint>[];
+  if (rawLine is List) {
+    for (final p in rawLine) {
+      if (p is! List || p.length != 2) continue;
+      final lat = _coordinate(p[0]);
+      final lng = _coordinate(p[1]);
+      if (_usable(lat, lng)) line.add((lat: lat!, lng: lng!));
+    }
+  }
+  if (line.isEmpty) return null;
+  ParkMapBounds? box;
+  if (rawBox is List && rawBox.length == 4) {
+    final south = _coordinate(rawBox[0]);
+    final west = _coordinate(rawBox[1]);
+    final north = _coordinate(rawBox[2]);
+    final east = _coordinate(rawBox[3]);
+    if (_usable(south, west) &&
+        _usable(north, east) &&
+        south! <= north! &&
+        west! <= east!) {
+      box = (south: south, west: west, north: north, east: east);
+    }
+  }
+  return (line: line, box: box);
+}
+
+/// The points that span a course for its park's marker ([parkMarkerPoint]):
+/// the two corners of its box, which is the box round its whole line, else its
+/// preview line; none without a preview.
+List<ParkMapPoint> coursePreviewExtent(CoursePreview? preview) {
+  if (preview == null) return const [];
+  final b = preview.box;
+  return b != null
+      ? [(lat: b.south, lng: b.west), (lat: b.north, lng: b.east)]
+      : preview.line;
 }
 
 /// Whether a marker is inside a map view, edges included; a view whose west

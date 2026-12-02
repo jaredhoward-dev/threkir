@@ -5,9 +5,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	countInView,
+	coursePreviewExtent,
 	groupOverlapping,
 	parkMarkerPoint,
+	parseCoursePreview,
 	pointInView,
+	type CoursePreview,
 	type LatLng,
 	type MapBounds,
 	type ScreenPoint,
@@ -17,10 +20,11 @@ import {
 // (apps/mobile_android/test/park_map_test.dart) reads too.
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 type Pt = { lat: number | null; lng: number | null };
-const { markerCases, viewCases, overlapCases } = JSON.parse(readFileSync(join(REPO, 'fixtures', 'park_map_cases.json'), 'utf-8')) as {
+const { markerCases, viewCases, overlapCases, previewCases } = JSON.parse(readFileSync(join(REPO, 'fixtures', 'park_map_cases.json'), 'utf-8')) as {
 	markerCases: { name: string; centroid: Pt | null; lines: Pt[][]; point: LatLng | null }[];
 	viewCases: { name: string; bounds: MapBounds; points: (LatLng | null)[]; inView: boolean[] }[];
 	overlapCases: { name: string; box: { width: number; height: number }; points: ScreenPoint[]; groups: number[][] }[];
+	previewCases: { name: string; raw: unknown; preview: CoursePreview | null; extent: LatLng[] }[];
 };
 
 for (const c of markerCases) {
@@ -49,5 +53,13 @@ for (const c of viewCases) {
 for (const c of overlapCases) {
 	test(`overlap: ${c.name}`, () => {
 		assert.deepEqual(groupOverlapping(c.points, c.box), c.groups);
+	});
+}
+
+for (const c of previewCases) {
+	test(`preview: ${c.name}`, () => {
+		const got = parseCoursePreview(c.raw);
+		assert.deepEqual(got, c.preview);
+		assert.deepEqual(coursePreviewExtent(got), c.extent);
 	});
 }

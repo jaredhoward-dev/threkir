@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:core_models/core_models.dart' show ParkCourseListing;
+import 'package:core_models/core_models.dart'
+    show ParkCourseListing, ParkCourseSummary;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugPrint, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/services.dart';
@@ -317,26 +318,50 @@ class WatchParkCourses {
         }
       });
 
-  /// The phone read the whole catalogue ([all], every park course with its
-  /// segment). Each stored course is restated from its current rows: one no
-  /// longer listed (pulled, or its segment gone) or closed since leaves the
-  /// list, and one edited since (a moved line, new checkpoints, a rename)
-  /// is sent as it now stands. Only a full read can say a course is gone,
-  /// so a single park's read must not call this. Nothing is sent when the
+  /// The phone read the whole catalogue ([all], every listed park course as
+  /// the park lists read it: its facts and a preview, never its line;
+  /// decisions § 2706). Each stored course is restated from its current
+  /// rows: one no longer listed (pulled, or its segment gone) or closed since
+  /// leaves the list, and every other is read whole by id through [load] and
+  /// sent as it now stands (a moved line, new checkpoints, a rename). A
+  /// course whose read fails is kept as stored and logged, never dropped: a
+  /// network blip must not take a course off the wrist. Only a full read can
+  /// say a course is gone, so a single park's read must not call this.
+  /// Nothing is read when no course is stored, and nothing is sent when the
   /// list comes out the same.
   ///
   /// Wear OS only: the Apple Watch's one armed course is stated on every arm
   /// and cleared on sign-out, and the phone keeps no list of it.
-  Future<void> catalogueRead(List<ParkCourseListing> all) => _serial(() async {
+  Future<void> catalogueRead(
+    List<ParkCourseSummary> all, {
+    required Future<ParkCourseListing?> Function(String courseId) load,
+  }) =>
+      _serial(() async {
         if (defaultTargetPlatform != TargetPlatform.android) return;
-        final byId = {for (final l in all) l.course.id: l};
         final stored = await _load();
-        final list = pickWearParkCourses([
-          for (final c in stored)
-            if (byId[c['id']] case final l?
-                when courseOffersWayfinding(l.course.status))
-              if (wearParkCourseFor(l) case final course?) course,
-        ]);
+        if (stored.isEmpty) return;
+        final byId = {for (final s in all) s.id: s};
+        final next = <Map<String, Object?>>[];
+        for (final c in stored) {
+          final id = c['id'];
+          final listed = id is String ? byId[id] : null;
+          if (listed == null || !courseOffersWayfinding(listed.status)) {
+            continue;
+          }
+          final ParkCourseListing? whole;
+          try {
+            whole = await load(listed.id);
+          } catch (e) {
+            debugPrint('watch park courses: reading $id failed, kept: $e');
+            next.add(c);
+            continue;
+          }
+          if (whole == null || !courseOffersWayfinding(whole.course.status)) {
+            continue;
+          }
+          if (wearParkCourseFor(whole) case final course?) next.add(course);
+        }
+        final list = pickWearParkCourses(next);
         if (jsonEncode(list) == jsonEncode(stored)) return;
         await _save(list);
         await _publishWear(list);

@@ -245,6 +245,34 @@ test('the park catalogue lists are walked whole, and a short walk fails', () => 
 	assert.match(source, /const PARK_ORDER: readonly KeysetKey\[\] = \[[\s\S]*?'region_code'[\s\S]*?'name'[\s\S]*?'id'/);
 });
 
+test('the park lists read a light preview of each course, never its line', () => {
+	// Races & courses and /parks read every course at once. Reading each
+	// segment whole downloaded every course line, about 5 MB at 142 courses
+	// and ~50 MB at 1,500, for a start point, a pin's box and a thumbnail
+	// (issue #1534, decisions § 2706). The list reads the stored preview and
+	// the course page reads its own course.
+	const fn = body('fetchAllParkCourses');
+	const select = fn.match(/\.select\(\s*'([^']*)'/)?.[1];
+	assert.ok(select, 'fetchAllParkCourses names its columns in one literal');
+	assert.match(select, /global_segments\(id, name, distance_m, preview\)/, 'the segment is read as its preview');
+	assert.doesNotMatch(select, /\*\s*,|^\s*\*|global_segments\(\*\)|waypoints/, 'no whole row, no line');
+	assert.doesNotMatch(select, /route_guide|checkpoints/, 'a course page reads its guide and checkpoints');
+	assert.match(fn, /parseCoursePreview\(segment\.preview\)/, 'the preview is parsed at the read');
+
+	const web = resolve(import.meta.dirname, '..', '..');
+	const read = (...p: string[]) => stripComments(readFileSync(join(web, ...p), 'utf-8'));
+	for (const file of [
+		['routes', 'races', '+page.svelte'],
+		['routes', 'parks', '+page.svelte'],
+		['lib', 'components', 'parks', 'ParkCard.svelte'],
+	]) {
+		assert.doesNotMatch(read(...file), /\.waypoints\b/, `${file.join('/')} must read the preview, not a line`);
+	}
+	const coursePage = read('routes', 'parks', '[region]', '[park]', '[course]', '+page.svelte');
+	assert.match(coursePage, /await fetchParkCourses\(nextPark\.id\)/, 'the course page reads its own course');
+	assert.doesNotMatch(coursePage, /fetchAllParkCourses/, 'the course page never takes a list row');
+});
+
 test('the NPS alert review queue is walked whole, and a short walk fails', () => {
 	// The queue's history grows every day the sweep runs. The RPC used to stop
 	// at 200 rows and one read stops at db.max-rows, each with a 200 and no

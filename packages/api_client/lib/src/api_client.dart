@@ -6228,30 +6228,25 @@ class ApiClient {
     ];
   }
 
-  /// Every listed park course with its catalogue segment, across all parks,
+  /// Every listed park course as the park lists read it, across all parks,
   /// for the "Run any time" section of Races & courses and the park index,
-  /// which search, order and count it on the device. One walk where a
+  /// which search, order and count it on the device: the segment's name,
+  /// distance and stored preview ([ParkCourseSummary.select]), never its line,
+  /// nor the course's route guide or checkpoints. Reading each segment whole
+  /// came to about 5 MB at 142 courses and ~50 MB at 1,500, decoded into a map
+  /// per point on the phone (decisions § 2706). One walk where a
   /// [fetchParkCourses] call per park would be a round trip each; the same
   /// RLS hides an inactive park's courses and a pulled segment. Walked by
   /// keyset because PostgREST cuts an unranged read at `db.max-rows` with a
   /// 200 and no flag, which would silently drop courses from the list, its
   /// count and its search. Mirrors web `fetchAllParkCourses`.
   /// Throws on a failed read.
-  Future<List<ParkCourseListing>> fetchAllParkCourses() async {
+  Future<List<ParkCourseSummary>> fetchAllParkCourses() async {
     final rows = await _walk(
       _parkCourseIdOrder,
-      () => _client.from(ParkCourseRow.table).select('*, global_segments(*)'),
+      () => _client.from(ParkCourseRow.table).select(ParkCourseSummary.select),
     );
-    return [
-      for (final r in rows)
-        if (r['global_segments'] is Map)
-          ParkCourseListing(
-            course: ParkCourseRow.fromJson(r),
-            segment: GlobalSegmentRow.fromJson(
-              (r['global_segments'] as Map).cast<String, dynamic>(),
-            ),
-          ),
-    ];
+    return [for (final r in rows) ?ParkCourseSummary.fromRow(r)];
   }
 
   /// This season's record on every park course the caller can see, keyed by
@@ -6319,10 +6314,11 @@ class ApiClient {
     KeysetKey('course_id', ascending: true, nullsFirst: false),
   ];
 
-  /// One park course by its id, with its park and the park's current season
-  /// and month, for opening a course from a month-close notice (the row
-  /// carries only the course id). Null when RLS hides either or it is gone.
-  /// Throws on a failed read.
+  /// One park course by its id, with its whole catalogue segment, its park and
+  /// the park's current season and month, for opening a course from a row
+  /// that carries only its id: a month-close notice, or a park list row, which
+  /// holds a preview rather than the line (decisions § 2706). Null when RLS
+  /// hides either or it is gone. Throws on a failed read.
   Future<({ParkListing park, ParkCourseListing course})?> fetchParkCourseById(
     String courseId,
   ) async {

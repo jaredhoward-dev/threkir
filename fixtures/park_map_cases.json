@@ -1,5 +1,5 @@
 {
- "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, and which markers' labels overlap on screen (overlapCases, screen pixels), read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. Points compare to 1e-9 degrees.",
+ "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. Points compare to 1e-9 degrees.",
  "markerCases": [
   {
    "name": "a park with a centroid sits on it, whatever its courses",
@@ -112,6 +112,59 @@
    "box": { "width": 200, "height": 60 },
    "points": [],
    "groups": []
+  }
+ ],
+ "previewCases": [
+  {
+   "name": "a stored preview reads as its line and its box, and the box spans the course",
+   "raw": { "line": [[37.0, -77.0], [37.05, -77.2], [37.1, -77.1]], "box": [36.99, -77.21, 37.1, -76.98] },
+   "preview": {
+    "line": [{ "lat": 37.0, "lng": -77.0 }, { "lat": 37.05, "lng": -77.2 }, { "lat": 37.1, "lng": -77.1 }],
+    "box": { "south": 36.99, "west": -77.21, "north": 37.1, "east": -76.98 }
+   },
+   "extent": [{ "lat": 36.99, "lng": -77.21 }, { "lat": 37.1, "lng": -76.98 }]
+  },
+  {
+   "name": "a line point that is not a usable pair is dropped",
+   "raw": {
+    "line": [[37.0, -77.0], ["37.1", -77.1], [95.0, 0.0], [1.0], null, [37.0, -77.0, 5.0], [37.2, -77.2]],
+    "box": [37.0, -77.2, 37.2, -77.0]
+   },
+   "preview": {
+    "line": [{ "lat": 37.0, "lng": -77.0 }, { "lat": 37.2, "lng": -77.2 }],
+    "box": { "south": 37.0, "west": -77.2, "north": 37.2, "east": -77.0 }
+   },
+   "extent": [{ "lat": 37.0, "lng": -77.2 }, { "lat": 37.2, "lng": -77.0 }]
+  },
+  {
+   "name": "a box out of order is dropped, and the line spans the course",
+   "raw": { "line": [[37.0, -77.0], [37.1, -77.1]], "box": [37.1, -77.1, 37.0, -77.0] },
+   "preview": { "line": [{ "lat": 37.0, "lng": -77.0 }, { "lat": 37.1, "lng": -77.1 }], "box": null },
+   "extent": [{ "lat": 37.0, "lng": -77.0 }, { "lat": 37.1, "lng": -77.1 }]
+  },
+  {
+   "name": "a box short of four sides or off the globe is dropped",
+   "raw": { "line": [[10.0, 20.0]], "box": [10.0, 20.0, 91.0, 21.0] },
+   "preview": { "line": [{ "lat": 10.0, "lng": 20.0 }], "box": null },
+   "extent": [{ "lat": 10.0, "lng": 20.0 }]
+  },
+  {
+   "name": "a line with no usable point is no preview, whatever its box",
+   "raw": { "line": [[null, 1.0]], "box": [1.0, 1.0, 2.0, 2.0] },
+   "preview": null,
+   "extent": []
+  },
+  {
+   "name": "no stored preview is none",
+   "raw": null,
+   "preview": null,
+   "extent": []
+  },
+  {
+   "name": "a value that is no object is no preview",
+   "raw": [[37.0, -77.0], [37.1, -77.1]],
+   "preview": null,
+   "extent": []
   }
  ]
 }

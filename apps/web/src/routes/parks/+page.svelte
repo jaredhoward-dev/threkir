@@ -8,9 +8,9 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchAllParkCourses, fetchParks, type Park, type ParkCourseWithPark } from '#lib/core/data.ts';
+	import { fetchAllParkCourses, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
 	import { groupParksByRegion, regionName, regionSlug } from '#lib/parks/park_courses.ts';
-	import { countInView, parkMarkerPoint, type MapBounds } from '#lib/parks/park_map.ts';
+	import { countInView, coursePreviewExtent, parkMarkerPoint, type MapBounds } from '#lib/parks/park_map.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
@@ -27,7 +27,7 @@
 	let loadFailed = $state(false);
 	// The courses are an auxiliary read: when it fails the parks still list,
 	// without their course count, distances and thumbnail.
-	let courses = $state<ParkCourseWithPark[]>([]);
+	let courses = $state<ParkCourseSummary[]>([]);
 
 	// The search once typing pauses. Every park and course is already loaded,
 	// so it is matched on the list. A park is found by its own name and place,
@@ -51,7 +51,7 @@
 	}
 
 	const byPark = $derived.by(() => {
-		const out = new Map<string, ParkCourseWithPark[]>();
+		const out = new Map<string, ParkCourseSummary[]>();
 		for (const c of courses) {
 			const list = out.get(c.park_id);
 			if (list) list.push(c);
@@ -84,7 +84,7 @@
 			const own = byPark.get(p.id) ?? [];
 			const point = parkMarkerPoint(
 				{ lat: p.centroid_lat, lng: p.centroid_lng },
-				own.map((c) => c.segment.waypoints.map((w) => ({ lat: Number(w.lat), lng: Number(w.lng) }))),
+				own.map((c) => coursePreviewExtent(c.segment.preview)),
 			);
 			if (!point) continue;
 			out.push({

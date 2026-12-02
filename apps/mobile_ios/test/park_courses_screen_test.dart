@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection' show ListBase;
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -74,11 +75,11 @@ List<Map<String, dynamic>> _loop({double ele = 100}) => [
     },
 ];
 
-/// A course line that counts how often it is read through.
-class _CountedLine extends ListBase<Map<String, dynamic>> {
+/// A course's preview line that counts how often it is read through.
+class _CountedLine extends ListBase<List<double>> {
   _CountedLine(this._points);
 
-  final List<Map<String, dynamic>> _points;
+  final List<List<double>> _points;
   int reads = 0;
 
   @override
@@ -88,14 +89,14 @@ class _CountedLine extends ListBase<Map<String, dynamic>> {
   set length(int value) => _points.length = value;
 
   @override
-  Map<String, dynamic> operator [](int index) => _points[index];
+  List<double> operator [](int index) => _points[index];
 
   @override
-  void operator []=(int index, Map<String, dynamic> value) =>
+  void operator []=(int index, List<double> value) =>
       _points[index] = value;
 
   @override
-  Iterator<Map<String, dynamic>> get iterator {
+  Iterator<List<double>> get iterator {
     reads++;
     return _points.iterator;
   }
@@ -185,6 +186,42 @@ GlobalSegmentLeaderboardEntry _fast(
   verified: verified,
 );
 
+/// The park lists' row for [c] (`fetchAllParkCourses`), its preview built the
+/// way the server stores it from the course's own line: `{line, box}`. A line
+/// already within the 60-point budget is stored whole.
+ParkCourseSummary _summary(ParkCourseListing c, {List<List<double>>? line}) {
+  final points = line ??
+      [
+        for (final w in c.segment.waypoints)
+          [(w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()],
+      ];
+  // By index, so a counted line counts only the screen's own reads.
+  final lats = [for (var i = 0; i < points.length; i++) points[i][0]];
+  final lngs = [for (var i = 0; i < points.length; i++) points[i][1]];
+  return ParkCourseSummary(
+    id: c.course.id,
+    parkId: c.course.parkId,
+    slug: c.course.slug,
+    status: c.course.status,
+    laps: c.course.laps,
+    courseShape: c.course.courseShape,
+    segmentId: c.segment.id,
+    name: c.segment.name,
+    distanceM: c.segment.distanceM,
+    preview: points.isEmpty
+        ? null
+        : {
+            'line': points,
+            'box': [
+              lats.reduce(math.min),
+              lngs.reduce(math.min),
+              lats.reduce(math.max),
+              lngs.reduce(math.max),
+            ],
+          },
+  );
+}
+
 class _ParksApi extends ApiClient {
   _ParksApi({
     this.parks = const [],
@@ -201,7 +238,12 @@ class _ParksApi extends ApiClient {
     this.failMonthRunners = false,
     this.failRoute = false,
     this.clipFailsClosed = false,
+    this.summaries,
   }) : courses = courses ?? [_course()];
+
+  /// What the park lists read, when a test needs it other than [courses]'
+  /// own previews.
+  final List<ParkCourseSummary>? summaries;
 
   /// Run this course's read of the course route fails.
   final bool failRoute;
@@ -277,10 +319,30 @@ class _ParksApi extends ApiClient {
   Future<List<ParkCourseListing>> fetchParkCourses(String parkId) async =>
       courses;
 
+  /// Every id [fetchParkCourseById] was asked for, in order.
+  final List<String> courseByIdReads = [];
+
+  /// The next [fetchParkCourseById] fails.
+  bool failCourseById = false;
+
   @override
-  Future<List<ParkCourseListing>> fetchAllParkCourses() async {
+  Future<({ParkListing park, ParkCourseListing course})?> fetchParkCourseById(
+    String courseId,
+  ) async {
+    courseByIdReads.add(courseId);
+    if (failCourseById) throw StateError('course network down');
+    for (final c in courses) {
+      if (c.course.id == courseId) {
+        return (park: _park(id: c.course.parkId, name: 'Deep Run Park'), course: c);
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<ParkCourseSummary>> fetchAllParkCourses() async {
     if (failAllCourses) throw StateError('courses network down');
-    return courses;
+    return summaries ?? [for (final c in courses) _summary(c)];
   }
 
   @override
@@ -474,8 +536,8 @@ void main() {
           ],
           coursesByPark: {
             'p1': [
-              _course(id: 'a', distanceM: 5000),
-              _course(id: 'b', distanceM: 21100),
+              _summary(_course(id: 'a', distanceM: 5000)),
+              _summary(_course(id: 'b', distanceM: 21100)),
             ],
           },
           search: search,
@@ -641,13 +703,18 @@ void main() {
     testWidgets('course lines are read once per load to place the parks, not '
         'on every pan or search (decisions § 2699)', (tester) async {
       phoneView(tester);
-      final lines = [_CountedLine(_loop()), _CountedLine(_loop())];
+      List<double> pair(Map<String, dynamic> w) =>
+          [(w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()];
+      final lines = [
+        _CountedLine([for (final w in _loop()) pair(w)]),
+        _CountedLine([for (final w in _loop()) pair(w)]),
+      ];
       await tester.pumpWidget(_host(ParksScreen(
         api: _ParksApi(
           parks: twoParks,
-          courses: [
-            _course(id: 'a', waypoints: lines[0]),
-            _course(id: 'b', waypoints: lines[1]),
+          summaries: [
+            _summary(_course(id: 'a'), line: lines[0]),
+            _summary(_course(id: 'b'), line: lines[1]),
           ],
         ),
       )));
@@ -684,7 +751,7 @@ void main() {
         parks: parks,
         coursesByPark: {
           for (final p in parks)
-            p.park.id: [_course(id: 'c-${p.park.id}', parkId: p.park.id)],
+            p.park.id: [_summary(_course(id: 'c-${p.park.id}', parkId: p.park.id))],
         },
         search: search,
         onSearch: (_) {},
@@ -1002,7 +1069,7 @@ void main() {
               children: [
                 ParkCard(
                   listing: _park(id: 'p1', name: 'Pocahontas State Park'),
-                  courses: courses,
+                  courses: courses?.map(_summary).toList(),
                   onTap: onTap,
                 ),
               ],
@@ -1522,6 +1589,81 @@ void main() {
   });
 
   group('ParkCourseScreen', () {
+    testWidgets(
+        'opened by id from a list row, it reads its own course whole before '
+        'drawing it (decisions § 2706)', (tester) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1', name: 'Lake Loop')]);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+            name: 'Lake Loop',
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('park-course-reading')), findsOneWidget);
+      expect(find.text('Lake Loop'), findsOneWidget);
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1']);
+      expect(find.byKey(const Key('park-course-reading')), findsNothing);
+      // The whole line: its start-and-finish point comes from the course's
+      // own geometry, which a list row no longer carries.
+      expect(
+        tester
+            .widget<SelectableText>(
+                find.byKey(const Key('course-ends-start-finish-coords')))
+            .data,
+        '37.00000, -77.00000',
+      );
+      expect(find.byType(ParkCourseMap), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a failed course read offers a retry that reads it again',
+        (tester) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1')])..failCourseById = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-read-failed')), findsOneWidget);
+      api.failCourseById = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1', 'c1']);
+      expect(find.byKey(const Key('course-ends')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a course that is gone says so rather than loading forever',
+        (tester) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1')]);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'pulled',
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-gone')), findsOneWidget);
+      expect(find.text("Couldn't open this course."), findsOneWidget);
+      await _unmount(tester);
+    });
+
     testWidgets(
         'a loop gives one start-and-finish point to copy, read by its name', (
       tester,
