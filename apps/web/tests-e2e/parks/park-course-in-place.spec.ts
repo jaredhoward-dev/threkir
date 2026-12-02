@@ -123,7 +123,7 @@ async function followInApp(page: Page, href: string) {
 		document.querySelector('.page')!.appendChild(a);
 	}, href);
 	await page.getByTestId('e2e-in-place-link').click();
-	await expect(page).toHaveURL(new RegExp(`${href.replace(/[?]/g, '\\?')}$`));
+	await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
 	expect(await page.evaluate(() => (window as unknown as { __inPlace?: boolean }).__inPlace)).toBe(true);
 }
 
@@ -154,7 +154,7 @@ test.describe('park pages navigated in place', () => {
 		await expect(page.locator(`[data-course-slug="one"]`)).toHaveCount(0);
 	});
 
-	test('a board answer that comes back after a later filter is dropped', async ({ page }) => {
+	test('a board answer that comes back after a later filter is dropped', async ({ page, mockRoute }) => {
 		// Hold the first fastest-board read (every runner) until the women's
 		// board has shown, so the earlier answer lands last.
 		let releaseFirst!: () => void;
@@ -162,7 +162,7 @@ test.describe('park pages navigated in place', () => {
 		let firstLanded!: () => void;
 		const landed = new Promise<void>((resolve) => (firstLanded = resolve));
 		let reads = 0;
-		await page.route(/\/rest\/v1\/rpc\/global_segment_leaderboard\?/, async (route) => {
+		await mockRoute(page, /\/rest\/v1\/rpc\/global_segment_leaderboard\?/, async (route) => {
 			reads += 1;
 			if (reads === 1) {
 				const response = await route.fetch();
