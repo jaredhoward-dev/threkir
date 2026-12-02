@@ -1,0 +1,1043 @@
+{
+  "park": {
+    "slug": "rocky-mountain-bear-lake",
+    "name": "Rocky Mountain National Park: Bear Lake and Glacier Gorge",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "romo",
+    "region_code": "US-CO",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/romo/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "rocky-mountain-bear-lake-10k",
+      "name": "Rocky Mountain National Park, Bear Lake 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9962.5,
+      "lead_in_m": 21.2,
+      "start_line_from_lead_in_start_m": 2.5,
+      "start_finish": {
+        "lat": 40.310557,
+        "lng": -105.633572
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/6165242,way/36981668,way/36981669,way/53622129,way/77322109,way/77449360,way/77449361,way/77449362,way/110477578,way/110477596,way/172584346,way/172599554,way/172599555,way/172599609,way/388360820,way/456521936,way/456521953,way/456527673,way/515093711,way/515093712,way/515350942,way/965442790,way/965442795,way/965442796,way/965442800,way/965442801,way/1311145414,way/1314143372,way/1314143373",
+      "source_checked_at": "2026-12-02",
+      "geojson": "rocky-mountain-bear-lake-10k.geojson",
+      "elevation_m": 346,
+      "checkpoints": [
+        {
+          "lat": 40.317123,
+          "lng": -105.644254
+        },
+        {
+          "lat": 40.32712,
+          "lng": -105.628457
+        },
+        {
+          "lat": 40.319176,
+          "lng": -105.617821
+        }
+      ],
+      "start_gate": {
+        "lat": 40.310557,
+        "lng": -105.633572,
+        "bearing_deg": 4.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 457,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Glacier Gorge trailhead lot on Bear Lake Road, or take the Bear Lake shuttle to the Glacier Gorge stop; the start line is on the Glacier Creek Trail just below the trailhead.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Glacier Creek Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 19
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 811
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 821
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Glacier Gorge Trail",
+            "at_m": 1135
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bear Lake / Glacier Gorge Trail",
+            "at_m": 1180
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1180
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1191
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bear Lake Trail",
+            "at_m": 1773
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1781
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bear Lake-Bierstadt Trail",
+            "at_m": 1995
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mill Creek Basin Trail",
+            "at_m": 3686
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bierstadt Lake Trail",
+            "at_m": 4442
+          },
+          {
+            "kind": "climb",
+            "gain_m": 37,
+            "length_m": 220,
+            "at_m": 4442
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bierstadt Moraine Trail",
+            "at_m": 5388
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6835
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6919
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bear Lake Road",
+            "at_m": 6965
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Storm Pass Trail",
+            "at_m": 7235
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 7309
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7452
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Boulder Brook Trail",
+            "at_m": 7643
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 7643
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Glacier Creek Trail",
+            "at_m": 7831
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7831
+          },
+          {
+            "kind": "climb",
+            "gain_m": 78,
+            "length_m": 1760,
+            "at_m": 8208
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9981
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "rocky-mountain-bear-lake-half",
+      "name": "Rocky Mountain National Park, Bear Lake half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 21089.3,
+      "lead_in_m": 9.8,
+      "start_line_from_lead_in_start_m": 5.7,
+      "start_finish": {
+        "lat": 40.309393,
+        "lng": -105.651216
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/6165242,way/36981668,way/36981669,way/77323912,way/77449360,way/77449361,way/77449362,way/110477578,way/110477596,way/110477597,way/126367456,way/172591621,way/172591622,way/172591670,way/172591671,way/172597784,way/172597786,way/172597787,way/172597790,way/172597791,way/172599278,way/172640958,way/388360820,way/456521936,way/456521948,way/456521953,way/515091709,way/515091710,way/515092854,way/515092855,way/515097748,way/515097752,way/515097753,way/515097754,way/515097755,way/515097756,way/515097757,way/840676140,way/840676141,way/965442790,way/965442799,way/965442800,way/965442801,way/1310913690,way/1311370748,way/1314143372,way/1314143373",
+      "source_checked_at": "2026-12-02",
+      "geojson": "rocky-mountain-bear-lake-half.geojson",
+      "elevation_m": 872,
+      "checkpoints": [
+        {
+          "lat": 40.327367,
+          "lng": -105.632668
+        },
+        {
+          "lat": 40.320844,
+          "lng": -105.615887
+        },
+        {
+          "lat": 40.29431,
+          "lng": -105.617391
+        },
+        {
+          "lat": 40.299192,
+          "lng": -105.639665
+        }
+      ],
+      "start_gate": {
+        "lat": 40.309393,
+        "lng": -105.651216,
+        "bearing_deg": 180.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 40.309393,
+        "lng": -105.651216,
+        "bearing_deg": 341.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1052,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Bear Lake lot at the end of Bear Lake Road, or take the Bear Lake shuttle; the start line is on the trail towards Dream Lake a few metres past the Bear Lake junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Emerald Lake Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 88
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 730
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bear Lake Trail",
+            "at_m": 757
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 785
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 790
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1188
+          },
+          {
+            "kind": "climb",
+            "gain_m": 86,
+            "length_m": 1020,
+            "at_m": 1379
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bear Lake-Bierstadt Trail",
+            "at_m": 1598
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mill Creek Basin Trail",
+            "at_m": 3289
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bierstadt Lake Trail",
+            "at_m": 4045
+          },
+          {
+            "kind": "climb",
+            "gain_m": 37,
+            "length_m": 220,
+            "at_m": 4045
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bierstadt Moraine Trail",
+            "at_m": 5238
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7104
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 430,
+            "at_m": 7439
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 590,
+            "at_m": 7918
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8857
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9146
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bear Lake Road",
+            "at_m": 9174
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9478
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9622
+          },
+          {
+            "kind": "climb",
+            "gain_m": 463,
+            "length_m": 3710,
+            "at_m": 9622
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Boulder Brook Trail",
+            "at_m": 9813
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 9813
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 10000
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10632
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11025
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11286
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Longs Peak Trail",
+            "at_m": 13264
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13332
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 300,
+            "at_m": 16107
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16602
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 500,
+            "at_m": 16617
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Glacier Gorge Trail",
+            "at_m": 16804
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 260,
+            "at_m": 17120
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lake Haiyaha Trail",
+            "at_m": 17573
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 210,
+            "at_m": 17856
+          },
+          {
+            "kind": "climb",
+            "gain_m": 132,
+            "length_m": 1490,
+            "at_m": 18150
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18874
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19033
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19409
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Emerald Lake Trail",
+            "at_m": 20348
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20416
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 21093
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "rocky-mountain-bear-lake-marathon",
+      "name": "Rocky Mountain National Park, Bear Lake marathon",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 1,
+      "lap_m": 42187,
+      "lead_in_m": 9.8,
+      "start_line_from_lead_in_start_m": 5.8,
+      "start_finish": {
+        "lat": 40.309392,
+        "lng": -105.651215
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/6165242,way/36981668,way/36981669,way/37396630,way/37452423,way/37452426,way/77323912,way/77449360,way/77449361,way/77449362,way/110477371,way/110477578,way/110477596,way/110477597,way/126367456,way/130818121,way/172584346,way/172591621,way/172591622,way/172591670,way/172591671,way/172597784,way/172597786,way/172597787,way/172597790,way/172597791,way/174621431,way/174627483,way/174627487,way/175162616,way/175162618,way/175415456,way/175415457,way/180642376,way/254067477,way/254249004,way/388360820,way/456521948,way/456521953,way/515091709,way/515091710,way/515092854,way/515092855,way/515097748,way/515097752,way/515097753,way/515097754,way/515097755,way/515097756,way/515097757,way/515350942,way/840676140,way/840676141,way/965442789,way/965442790,way/965442795,way/965442796,way/965442799,way/965442800,way/965442801,way/1080838655,way/1080838656,way/1080842124,way/1080842125,way/1080842960,way/1080842961,way/1080843567,way/1080843568,way/1080844172,way/1310913690,way/1311370748,way/1314143372,way/1314143373",
+      "source_checked_at": "2026-12-02",
+      "geojson": "rocky-mountain-bear-lake-marathon.geojson",
+      "elevation_m": 1812,
+      "checkpoints": [
+        {
+          "lat": 40.334813,
+          "lng": -105.675659
+        },
+        {
+          "lat": 40.349713,
+          "lng": -105.616112
+        },
+        {
+          "lat": 40.336988,
+          "lng": -105.62938
+        },
+        {
+          "lat": 40.294311,
+          "lng": -105.617391
+        }
+      ],
+      "start_gate": {
+        "lat": 40.309392,
+        "lng": -105.651215,
+        "bearing_deg": 180.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 40.309392,
+        "lng": -105.651215,
+        "bearing_deg": 341,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1865,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Bear Lake lot at the end of Bear Lake Road, or take the Bear Lake shuttle; the start line is on the trail towards Dream Lake a few metres past the Bear Lake junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Emerald Lake Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 88
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 730
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bear Lake Trail",
+            "at_m": 757
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 785
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 789
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1188
+          },
+          {
+            "kind": "climb",
+            "gain_m": 361,
+            "length_m": 4440,
+            "at_m": 1379
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bear Lake-Bierstadt Trail",
+            "at_m": 1598
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Flattop Mountain Trail",
+            "at_m": 2136
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Fern Lake Trail",
+            "at_m": 2924
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5244
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8884
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11719
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cub Lake Trail",
+            "at_m": 12099
+          },
+          {
+            "kind": "climb",
+            "gain_m": 123,
+            "length_m": 1320,
+            "at_m": 12186
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12579
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12615
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "South Lateral Moraine Trail",
+            "at_m": 16880
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 920,
+            "at_m": 18508
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Moraine Tuxedo Cutoff Trail",
+            "at_m": 19936
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 20473
+          },
+          {
+            "kind": "climb",
+            "gain_m": 151,
+            "length_m": 2380,
+            "at_m": 20473
+          },
+          {
+            "kind": "climb",
+            "gain_m": 196,
+            "length_m": 2210,
+            "at_m": 23169
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Hollowell Park Trail",
+            "at_m": 23245
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mill Creek-Cub Lake Connector",
+            "at_m": 24479
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25317,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Cub Lake-Mill Creek Basin Trail",
+            "at_m": 25525
+          },
+          {
+            "kind": "climb",
+            "gain_m": 163,
+            "length_m": 1430,
+            "at_m": 25707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25766
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Mill Creek Basin Trail",
+            "at_m": 25826
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bierstadt Lake Trail",
+            "at_m": 26920
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bierstadt Moraine Trail",
+            "at_m": 28113
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 30102
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 30186
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Bear Lake Road",
+            "at_m": 30232
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Storm Pass Trail",
+            "at_m": 30502
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 30576
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 30719
+          },
+          {
+            "kind": "climb",
+            "gain_m": 463,
+            "length_m": 3710,
+            "at_m": 30719
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Boulder Brook Trail",
+            "at_m": 30910
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 30910
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 31098
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31730
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 32122
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 32383
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33756,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Longs Peak Trail",
+            "at_m": 34362
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34430
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 300,
+            "at_m": 37205
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37699
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 500,
+            "at_m": 37715
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Glacier Gorge Trail",
+            "at_m": 37902
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 260,
+            "at_m": 38218
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lake Haiyaha Trail",
+            "at_m": 38671
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 210,
+            "at_m": 38953
+          },
+          {
+            "kind": "climb",
+            "gain_m": 132,
+            "length_m": 1490,
+            "at_m": 39248
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 39972
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40131
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40507
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Emerald Lake Trail",
+            "at_m": 41445
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 41514
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 42191
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
