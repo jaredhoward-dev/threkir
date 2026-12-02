@@ -6,13 +6,19 @@
 	import { fmtCourseDistanceRange } from '#lib/parks/course_distance_format.ts';
 	import ParkCourseLinesThumb from '#lib/components/parks/ParkCourseLinesThumb.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
+	import { nearViewport } from '#lib/util/near_viewport.ts';
 
 	// One park as a card that opens its page: the course lines, the agency (or "Trail"), and
 	// how many courses at what distances. `courses` is empty while the course
 	// read is out or after it failed, which leaves the name and agency. The
 	// lines are the courses' stored previews, already cut to what a thumbnail
-	// draws (decisions § 2706).
+	// draws (decisions § 2706). The link and its text render at once; only the
+	// thumbnail waits until the card nears the viewport, so a list of every
+	// park draws a screenful of lines rather than the whole catalogue's
+	// (decisions § 2733).
 	let { park, courses }: { park: Park; courses: readonly ParkCourseSummary[] } = $props();
+
+	let near = $state(false);
 
 	const agencyKey = $derived(parkTypeKey(park.kind, park.agency));
 	const range = $derived(fmtCourseDistanceRange(courses.map((c) => c.segment.distance_m)));
@@ -20,8 +26,10 @@
 </script>
 
 <a href="/parks/{regionSlug(park.region_code)}/{park.slug}" class="park-card" data-testid="park-card">
-	<span class="thumb" aria-hidden="true">
-		{#if lines.some((l) => l.length >= 2)}
+	<span class="thumb" aria-hidden="true" data-testid="park-card-thumb" use:nearViewport={() => (near = true)}>
+		{#if !near}
+			<!-- The box keeps its 2:1 shape, so nothing moves when it draws. -->
+		{:else if lines.some((l) => l.length >= 2)}
 			<ParkCourseLinesThumb {lines} />
 		{:else}
 			<span class="material-symbols thumb-icon">park</span>
