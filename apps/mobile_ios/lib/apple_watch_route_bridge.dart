@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart'
         defaultTargetPlatform,
         visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'live_course_timing.dart' show liveCourseGeometry;
 import 'local_route_store.dart';
@@ -196,6 +197,7 @@ class AppleWatchRouteBridge {
     await _channel.invokeMethod<void>('push_park_course', {
       'park_course': parkCourse ?? const <String, Object>{},
     });
+    await _recordArmedParkCourse(parkCourse);
     await _channel.invokeMethod<void>('push', {
       'route_id': id,
       'route_name': name,
@@ -295,11 +297,56 @@ class AppleWatchRouteBridge {
     }
   }
 
+  /// Where the phone keeps the `park_course` dictionary the wrist was last
+  /// told to time ([encodeParkCourseForWatch]'s output, as JSON text).
+  @visibleForTesting
+  static const String armedParkCourseKey = 'apple_watch_armed_park_course_v1';
+
+  /// The course the wrist was last told to time, or null when it was last
+  /// told none (a plain route armed, a clear, or nothing yet). Written on
+  /// every [push] the native side accepted the course half of, since every
+  /// arm states the course, so it follows the wrist whichever screen armed
+  /// it. `WatchParkCourses.catalogueRead` reads it to drop or refresh a
+  /// course the catalogue pulled, closed or edited since (decisions § 2716).
+  static Future<Map<String, Object?>?> armedParkCourse() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(armedParkCourseKey);
+      if (raw == null) return null;
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? decoded.cast<String, Object?>() : null;
+    } catch (e) {
+      debugPrint('Apple Watch armed park course read failed: $e');
+      return null;
+    }
+  }
+
+  static Future<void> _recordArmedParkCourse(
+    Map<String, Object>? parkCourse,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (parkCourse == null || parkCourse.isEmpty) {
+        await prefs.remove(armedParkCourseKey);
+      } else {
+        await prefs.setString(armedParkCourseKey, jsonEncode(parkCourse));
+      }
+    } catch (e) {
+      debugPrint('Apple Watch armed park course write failed: $e');
+    }
+  }
+
   /// Clear the course the wrist holds, so nothing of the departing account's
   /// is timed after sign-out. The armed route itself is left as it is, as it
   /// always was. Never throws.
+  ///
+  /// The phone forgets the armed course first, whatever the native side
+  /// answers. With no watch to take the clear (unpaired, or the watch app
+  /// missing), the native side holds it and sends it when one is next there
+  /// (`WatchIngestBridge.deliverParkCourse`, decisions § 2716).
   static Future<void> clearParkCourse() async {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    await _recordArmedParkCourse(null);
     try {
       await _channel.invokeMethod<void>('push_park_course', {
         'park_course': const <String, Object>{},

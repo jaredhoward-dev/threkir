@@ -330,42 +330,92 @@ class WatchParkCourses {
   /// Nothing is read when no course is stored, and nothing is sent when the
   /// list comes out the same.
   ///
-  /// Wear OS only: the Apple Watch's one armed course is stated on every arm
-  /// and cleared on sign-out, and the phone keeps no list of it.
+  /// On an iPhone the same rule holds for the Apple Watch's one armed course
+  /// ([AppleWatchRouteBridge.armedParkCourse]): pulled or closed, it is
+  /// cleared off the wrist; still listed, it is read whole and re-armed only
+  /// when what the wrist would be told differs from what it holds; a failed
+  /// read keeps it (decisions § 2716).
   Future<void> catalogueRead(
     List<ParkCourseSummary> all, {
     required Future<ParkCourseListing?> Function(String courseId) load,
   }) =>
       _serial(() async {
-        if (defaultTargetPlatform != TargetPlatform.android) return;
-        final stored = await _load();
-        if (stored.isEmpty) return;
         final byId = {for (final s in all) s.id: s};
-        final next = <Map<String, Object?>>[];
-        for (final c in stored) {
-          final id = c['id'];
-          final listed = id is String ? byId[id] : null;
-          if (listed == null || !courseOffersWayfinding(listed.status)) {
-            continue;
-          }
-          final ParkCourseListing? whole;
-          try {
-            whole = await load(listed.id);
-          } catch (e) {
-            debugPrint('watch park courses: reading $id failed, kept: $e');
-            next.add(c);
-            continue;
-          }
-          if (whole == null || !courseOffersWayfinding(whole.course.status)) {
-            continue;
-          }
-          if (wearParkCourseFor(whole) case final course?) next.add(course);
+        switch (defaultTargetPlatform) {
+          case TargetPlatform.android:
+            await _catalogueReadWear(byId, load);
+          case TargetPlatform.iOS:
+            await _catalogueReadApple(byId, load);
+          default:
+            return;
         }
-        final list = pickWearParkCourses(next);
-        if (jsonEncode(list) == jsonEncode(stored)) return;
-        await _save(list);
-        await _publishWear(list);
       });
+
+  Future<void> _catalogueReadApple(
+    Map<String, ParkCourseSummary> byId,
+    Future<ParkCourseListing?> Function(String courseId) load,
+  ) async {
+    final armed = await AppleWatchRouteBridge.armedParkCourse();
+    if (armed == null) return;
+    final id = armed['course_id'];
+    final listed = id is String ? byId[id] : null;
+    if (listed == null || !courseOffersWayfinding(listed.status)) {
+      await AppleWatchRouteBridge.clearParkCourse();
+      return;
+    }
+    final ParkCourseListing? whole;
+    try {
+      whole = await load(listed.id);
+    } catch (e) {
+      debugPrint('Apple Watch park course: reading $id failed, kept: $e');
+      return;
+    }
+    if (whole == null || !courseOffersWayfinding(whole.course.status)) {
+      await AppleWatchRouteBridge.clearParkCourse();
+      return;
+    }
+    // No longer timeable on the wrist (a line or checkpoint edited out of
+    // reach): clear it rather than leave it timing by the old lines.
+    final course = AppleWatchRouteBridge.encodeParkCourseForWatch(whole);
+    if (course == null) {
+      await AppleWatchRouteBridge.clearParkCourse();
+      return;
+    }
+    if (jsonEncode(course) == jsonEncode(armed)) return;
+    await AppleWatchRouteBridge.armParkCourse(whole);
+  }
+
+  Future<void> _catalogueReadWear(
+    Map<String, ParkCourseSummary> byId,
+    Future<ParkCourseListing?> Function(String courseId) load,
+  ) async {
+    final stored = await _load();
+    if (stored.isEmpty) return;
+    final next = <Map<String, Object?>>[];
+    for (final c in stored) {
+      final id = c['id'];
+      final listed = id is String ? byId[id] : null;
+      if (listed == null || !courseOffersWayfinding(listed.status)) {
+        continue;
+      }
+      final ParkCourseListing? whole;
+      try {
+        whole = await load(listed.id);
+      } catch (e) {
+        debugPrint('watch park courses: reading $id failed, kept: $e');
+        next.add(c);
+        continue;
+      }
+      if (whole == null || !courseOffersWayfinding(whole.course.status)) {
+        continue;
+      }
+      if (wearParkCourseFor(whole) case final course?) next.add(course);
+    }
+    final list = pickWearParkCourses(next);
+    if (jsonEncode(list) == jsonEncode(stored)) return;
+    await _save(list);
+    await _publishWear(list);
+  }
 
   /// Sign-out: forget the list and empty it on both wrists.
   Future<void> clear() => _serial(() async {

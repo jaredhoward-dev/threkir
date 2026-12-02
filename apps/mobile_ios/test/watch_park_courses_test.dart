@@ -350,12 +350,44 @@ void main() {
       expect(courses.last, isEmpty);
     });
 
-    group('a catalogue read', () {
-      ParkCourseListing listing(String id,
-              {String status = 'open', String? name}) =>
-          _listingFrom({..._beaverLake(), if (name != null) 'name': name},
-              id: id, status: status);
+    ParkCourseListing listing(String id,
+            {String status = 'open', String? name}) =>
+        _listingFrom({..._beaverLake(), if (name != null) 'name': name},
+            id: id, status: status);
 
+    // The park lists' row for a course: its facts, never its line
+    // (decisions § 2706).
+    ParkCourseSummary summary(ParkCourseListing l) => ParkCourseSummary(
+          id: l.course.id,
+          parkId: l.course.parkId,
+          slug: l.course.slug,
+          status: l.course.status,
+          courseShape: l.course.courseShape,
+          segmentId: l.segment.id,
+          name: l.segment.name,
+          distanceM: l.segment.distanceM,
+        );
+
+    // The catalogue as listed, and the loader that reads each course whole
+    // by id, recording what it was asked for.
+    Future<List<String>> read(List<ParkCourseListing> catalogue,
+        {Set<String> failing = const {}}) async {
+      final asked = <String>[];
+      await WatchParkCourses().catalogueRead(
+        [for (final l in catalogue) summary(l)],
+        load: (id) async {
+          asked.add(id);
+          if (failing.contains(id)) throw StateError('network down');
+          for (final l in catalogue) {
+            if (l.course.id == id) return l;
+          }
+          return null;
+        },
+      );
+      return asked;
+    }
+
+    group('a catalogue read', () {
       setUp(() async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         final bridge = WatchParkCourses();
@@ -364,38 +396,6 @@ void main() {
         await bridge.courseNavigated(listing('c'));
         wearCalls.clear();
       });
-
-      // The park lists' row for a course: its facts, never its line
-      // (decisions § 2706).
-      ParkCourseSummary summary(ParkCourseListing l) => ParkCourseSummary(
-            id: l.course.id,
-            parkId: l.course.parkId,
-            slug: l.course.slug,
-            status: l.course.status,
-            courseShape: l.course.courseShape,
-            segmentId: l.segment.id,
-            name: l.segment.name,
-            distanceM: l.segment.distanceM,
-          );
-
-      // The catalogue as listed, and the loader that reads each course whole
-      // by id, recording what it was asked for.
-      Future<List<String>> read(List<ParkCourseListing> catalogue,
-          {Set<String> failing = const {}}) async {
-        final asked = <String>[];
-        await WatchParkCourses().catalogueRead(
-          [for (final l in catalogue) summary(l)],
-          load: (id) async {
-            asked.add(id);
-            if (failing.contains(id)) throw StateError('network down');
-            for (final l in catalogue) {
-              if (l.course.id == id) return l;
-            }
-            return null;
-          },
-        );
-        return asked;
-      }
 
       test('drops a course pulled from the catalogue or closed since',
           () async {
@@ -449,6 +449,106 @@ void main() {
         wearCalls.clear();
         expect(await read([listing('a'), listing('b')]), isEmpty);
         expect(wearCalls, isEmpty);
+      });
+    });
+
+    // The Apple Watch holds one armed course. The phone used to keep no
+    // record of it, so a course pulled or closed after it was armed stayed
+    // on the wrist until the next arm or sign-out (decisions § 2716).
+    group('on an iPhone, a catalogue read', () {
+      List<Map<dynamic, dynamic>> courses() => [
+            for (final c in appleCalls)
+              if (c.method == 'push_park_course')
+                (c.arguments as Map)['park_course'] as Map,
+          ];
+
+      Future<Object?> armedId() async =>
+          (await AppleWatchRouteBridge.armedParkCourse())?['course_id'];
+
+      setUp(() async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        await WatchParkCourses().courseNavigated(listing('a'));
+        expect(await armedId(), 'a');
+        appleCalls.clear();
+      });
+
+      test('clears a course pulled from the catalogue', () async {
+        expect(await read([listing('b')]), isEmpty);
+        expect(courses(), [isEmpty]);
+        expect(await AppleWatchRouteBridge.armedParkCourse(), isNull);
+      });
+
+      test('clears a course closed since', () async {
+        expect(await read([listing('a', status: 'closed')]), isEmpty);
+        expect(courses(), [isEmpty]);
+        expect(await AppleWatchRouteBridge.armedParkCourse(), isNull);
+      });
+
+      test('clears a course the by-id read finds closed', () async {
+        final closed = listing('a', status: 'closed');
+        await WatchParkCourses().catalogueRead(
+          [summary(listing('a'))],
+          load: (_) async => closed,
+        );
+        expect(courses(), [isEmpty]);
+      });
+
+      test('an unchanged course sends nothing', () async {
+        expect(await read([listing('a'), listing('b')]), ['a']);
+        expect(appleCalls, isEmpty);
+        expect(await armedId(), 'a');
+      });
+
+      test('re-arms a course edited since, as it now stands', () async {
+        await read([listing('a', name: 'Renamed loop')]);
+        expect(courses().single['course_name'], 'Renamed loop');
+        expect(appleCalls.map((c) => c.method),
+            containsAllInOrder(['push_park_course', 'push']));
+        final armed = await AppleWatchRouteBridge.armedParkCourse();
+        expect(armed?['course_name'], 'Renamed loop');
+        appleCalls.clear();
+        await read([listing('a', name: 'Renamed loop')]);
+        expect(appleCalls, isEmpty, reason: 'now the wrist holds it');
+      });
+
+      test('a course whose read fails stays armed as it was', () async {
+        expect(
+          await read([listing('a', name: 'Renamed loop')], failing: {'a'}),
+          ['a'],
+        );
+        expect(appleCalls, isEmpty);
+        expect(await armedId(), 'a');
+      });
+
+      test('a plain route armed since leaves nothing to refresh', () async {
+        await AppleWatchRouteBridge.push(
+          id: 'route-1',
+          name: 'Canal loop',
+          distanceMetres: 1000,
+          points: const [
+            Waypoint(lat: 51.5, lng: -0.12),
+            Waypoint(lat: 51.51, lng: -0.12),
+          ],
+        );
+        expect(await AppleWatchRouteBridge.armedParkCourse(), isNull);
+        appleCalls.clear();
+        expect(await read([listing('a', name: 'Renamed loop')]), isEmpty);
+        expect(appleCalls, isEmpty,
+            reason: "re-arming the course would replace the runner's route");
+      });
+
+      test('sign-out forgets the armed course even when the watch refuses '
+          'the clear', () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(apple, (call) async {
+          appleCalls.add(call);
+          throw PlatformException(code: 'watch_unavailable');
+        });
+        await WatchParkCourses().clear();
+        expect(await AppleWatchRouteBridge.armedParkCourse(), isNull);
+        appleCalls.clear();
+        expect(await read([listing('a', name: 'Renamed loop')]), isEmpty);
+        expect(appleCalls, isEmpty);
       });
     });
 
