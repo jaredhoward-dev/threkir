@@ -3712,7 +3712,7 @@
   "nutritionDayYesterday": "Ayer",
   "nutritionDayBackfillHint": "Todo lo que registres aquí se añade a este día.",
   "nutritionDayEmptyPast": "Nada registrado en este día.",
-  "nutritionDayGoalBreakdown": "Meta {base} + {exercise} kcal quemadas ese día",
+  "nutritionDayGoalBreakdown": "Objetivo {base} + {exercise} kcal quemadas ese día",
   "nutritionDayTrendEnding": "7 días hasta {date}",
   "nutritionDayLogHeadingFor": "Registrar comida — {date}",
   "nutritionLogFood": "Registrar comida",
@@ -3865,7 +3865,7 @@
     }
   },
   "nutritionGoalLine": "Objetivo diario",
-  "nutritionGoalBreakdown": "Meta {base} + {exercise} kcal quemadas hoy",
+  "nutritionGoalBreakdown": "Objetivo {base} + {exercise} kcal quemadas hoy",
   "dashGymReadinessIncluded": "Tus sesiones de gimnasio recientes se incluyen en tu fatiga.",
   "dashGymReadinessExcluded": "La carga del gimnasio se excluye de tu preparación para correr.",
   "prefsExcludeGymFromReadiness": "Excluir la carga del gimnasio de la preparación para correr",

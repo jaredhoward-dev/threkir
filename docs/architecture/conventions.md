@@ -1174,6 +1174,10 @@ and wrap the slot, so the punctuation stays in the catalogue.
 `separator_join_guard.test.ts` fails a lookup glued to the next piece on web
 and in mobile `lib/` ([decisions.md § 2714](decisions.md)). A `·` between
 facts is a visual separator every catalogue uses as is, and stays a literal.
+A Japanese string that writes its own label does the same: 「：」 with no space
+after it, never an ASCII `: ` (times and format hints like 「10:00」「h:mm:ss」
+keep theirs); `ja_fullwidth_parens.test.ts` fails the ASCII form in `ja.ts`,
+`app_ja.arb` and the ja help guides ([decisions.md § 2719](decisions.md)).
 
 ## Mobile component themes — style in `AppTheme`, not at the call site
 

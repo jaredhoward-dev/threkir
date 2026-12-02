@@ -7719,7 +7719,7 @@ export const messages = {
 	"nutrition.nutrientOver": "{n} {unit} acima",
 	"nutrition.nutrientLeft": "Faltam {n} {unit}",
 	"nutrition.nutrientReached": "Meta atingida",
-	"nutrition.nutrientUntargeted": "Sem objetivo diário",
+	"nutrition.nutrientUntargeted": "Sem meta diária",
 	"gym.routine.history.title": "Histórico da rotina",
 	"gym.routine.history.recent": "Sessões recentes",
 	"gym.routine.history.lastDone":
