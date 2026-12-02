@@ -14685,7 +14685,7 @@ const EXERCISE_ORDER: readonly KeysetKey[] = [
 /// `exercises.id`, the browse affordance hides itself, and the picker's
 /// create-custom test is only as good as the list it scans. The same
 /// "unavailable is not empty" contract `fetchRunsWithError`,
-/// `browseClubsWithError` and `fetchGlobalSegmentsWithError` each carry; here
+/// `browseClubsWithError` and `fetchGlobalSegmentSummaries` each carry; here
 /// it is the only shape rather than a sibling, because there is one caller and
 /// a second, swallowing name would be a shim that reads safe.
 export async function fetchExerciseCatalogue(): Promise<{
