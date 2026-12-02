@@ -28,6 +28,13 @@ const val COURSE_GAP_SPEED_MAX = 1.5
 const val COURSE_LENGTH_TOLERANCE = 0.25
 const val COURSE_CHECKPOINT_TOLERANCE_M = 35.0
 
+/// Line fixes the timer keeps before the earliest start that can still
+/// finish, so the physics check reads the fixes either side of it as the
+/// server does (a lone spike is judged by its neighbours), and how many
+/// fixes may arrive between trims while a lap is being timed.
+private const val HISTORY_CONTEXT_FIXES = 4
+private const val HISTORY_TRIM_EVERY = 600
+
 /// What one fix did to the course timing.
 sealed interface CourseEvent {
     /// The runner left the start box going forward with no lap being timed:
@@ -40,6 +47,12 @@ sealed interface CourseEvent {
     data class Finished(val startMs: Double, val endMs: Double) : CourseEvent {
         val elapsedS: Double get() = (endMs - startMs) / 1000.0
     }
+
+    /// The matcher timed this lap, but the effort the board keeps (the
+    /// fastest lap so far) fails the physics check `segment-match` applies
+    /// before it writes one, so the board gets no time: "This won't count as
+    /// a course time." (decisions § 2616, § 2707).
+    data class Refused(val startMs: Double, val endMs: Double, val reason: EffortPhysicsRefusal) : CourseEvent
 
     /// Timing, and the lap followed passed checkpoint [number] of [count]
     /// in order: "Checkpoint 2 of 6". Several on one fix say only the last.
@@ -64,9 +77,16 @@ sealed interface CourseEvent {
 /// `fixtures/park_course_runs.json` by `LiveCourseTimerTest`: the fastest lap
 /// this timer finishes is the matcher's effort, to the millisecond.
 ///
+/// Each lap it would finish is then held to the physics check the server
+/// applies before it writes an effort ([effortPhysicsRefusal], over every
+/// fix offered, off-track and mocked ones included, as the track file
+/// stores them), with [activityType] the recording's `runs.activity_type`:
+/// when the board's effort fails it, the lap is [CourseEvent.Refused], never
+/// "Finished!" (decisions § 2707).
+///
 /// The watch's cue only; the time on the board is still the server's, from
 /// the uploaded track. Not thread-safe: feed it from one place.
-class LiveCourseTimer(private val spec: CourseTimingSpec) {
+class LiveCourseTimer(private val spec: CourseTimingSpec, private val activityType: String? = null) {
     private val len = spec.distanceM
     private val minCovered = len * (1 - COURSE_LENGTH_TOLERANCE)
     private val maxCovered = len * (1 + COURSE_LENGTH_TOLERANCE)
@@ -124,7 +144,16 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     private var tailGap = Gap(0.0, Double.NaN, 0.0, false)
     private var prevEntry = GateProjection(Double.NaN, Double.NaN)
 
+    private class Lap(val startMs: Double, val endMs: Double, val refusal: EffortPhysicsRefusal?)
+
+    /// Every lap the matcher timed, refused or not, in order.
+    private val laps = mutableListOf<Lap>()
     private val finishes = mutableListOf<CourseEvent.Finished>()
+
+    /// The fixes offered, as the track file stores them, for the physics
+    /// check: trimmed to the earliest start that can still finish.
+    private val history = mutableListOf<EffortFix>()
+    private var trimAtSize = HISTORY_TRIM_EVERY
 
     /// The lap the checkpoint and missed-checkpoint cues follow: the newest
     /// start, the one the matcher would time, and only before the first
@@ -146,11 +175,20 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
             return if (missedWarned > p.cursor) missedWarned else null
         }
 
-    /// Every lap finished so far, in order.
+    /// Every lap said "Finished!" so far, in order.
     val finished: List<CourseEvent.Finished> get() = finishes.toList()
 
-    /// The fastest lap finished so far: what the matcher will time.
-    val best: CourseEvent.Finished? get() = finishes.minByOrNull { it.endMs - it.startMs }
+    private val boardLap: Lap? get() = laps.minByOrNull { it.endMs - it.startMs }
+
+    /// The fastest lap the matcher timed, when it passes the physics check:
+    /// the time the board will show. Null when there is none, or when it is
+    /// refused ([refusal]).
+    val best: CourseEvent.Finished?
+        get() = boardLap?.takeIf { it.refusal == null }?.let { CourseEvent.Finished(it.startMs, it.endMs) }
+
+    /// Why the board will get no time from this run although the matcher
+    /// timed a lap: its fastest lap's physics refusal. Null otherwise.
+    val refusal: EffortPhysicsRefusal? get() = boardLap?.refusal
 
     /// Whether a lap is being timed: a start is open.
     val timing: Boolean get() = pending.isNotEmpty()
@@ -166,11 +204,21 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
 
     private fun passed(cursor: Int?): Boolean = cursor != null && cursor >= spec.checkpoints.size
 
-    /// Offer one fix: [tMs] epoch milliseconds. Returns what it did, in
-    /// order (a chained loop's finish can open the next lap on the same fix,
-    /// which is not announced as a start).
-    fun offer(lat: Double, lng: Double, tMs: Double): List<CourseEvent> {
-        if (!usable || !lat.isFinite() || !lng.isFinite() || !tMs.isFinite()) return emptyList()
+    /// Offer one fix: [tMs] epoch milliseconds, [mocked] and [offTrack] as
+    /// the track file stores it. An off-track fix is read by the physics
+    /// check alone, as the server leaves it out of the line it times. Returns
+    /// what it did, in order (a chained loop's finish can open the next lap
+    /// on the same fix, which is not announced as a start).
+    fun offer(
+        lat: Double,
+        lng: Double,
+        tMs: Double,
+        mocked: Boolean = false,
+        offTrack: Boolean = false,
+    ): List<CourseEvent> {
+        if (!usable || !tMs.isFinite()) return emptyList()
+        history.add(EffortFix(lat, lng, tMs, mocked, offTrack))
+        if (offTrack || !lat.isFinite() || !lng.isFinite()) return emptyList()
         if (anyFix) coveredM += courseHaversineM(lastLat, lastLng, lat, lng)
         anyFix = true
         lastLat = lat
@@ -222,9 +270,7 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
         if (entered != null) {
             val chosen = pick(entered.coveredM, entered.tMs, gap, coveredM) { it.cursor }
             if (chosen != null) {
-                val done = CourseEvent.Finished(chosen.crossing.tMs, entered.tMs)
-                finishes.add(done)
-                events.add(done)
+                events.add(lapDone(chosen.crossing.tMs, entered.tMs))
                 pending = mutableListOf()
                 closedBy = entered
             }
@@ -267,7 +313,38 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
         prevCoveredM = coveredM
         sinceAccepted.clear()
         sinceAccepted.add(LineFix(lat, lng, coveredM))
+        trimHistory(force = pending.isEmpty() || closedBy != null)
         return events
+    }
+
+    /// A lap the matcher times, from [startMs] to [endMs]: "Finished!" when
+    /// the board's effort (the fastest lap, this one included) passes the
+    /// physics check, [CourseEvent.Refused] when it does not.
+    private fun lapDone(startMs: Double, endMs: Double): CourseEvent {
+        val refusal = effortPhysicsRefusal(history, startMs, (endMs - startMs) / 1000.0, len, activityType)
+        laps.add(Lap(startMs, endMs, refusal))
+        val board = boardLap!!.refusal ?: return CourseEvent.Finished(startMs, endMs).also { finishes.add(it) }
+        return CourseEvent.Refused(startMs, endMs, board)
+    }
+
+    /// Drops the fixes no later lap can read: those before the earliest start
+    /// still within the length guard of any finish to come, less
+    /// [HISTORY_CONTEXT_FIXES] line fixes. Walked when nothing is being timed
+    /// (a few fixes) or a lap closed, else every [HISTORY_TRIM_EVERY] fixes.
+    private fun trimHistory(force: Boolean) {
+        if (!force && history.size < trimAtSize) return
+        val reach = if (tailOpen) minOf(tailCoveredM, coveredM) else coveredM
+        val from = pending.filter { reach - it.crossing.coveredM <= maxCovered }.minOfOrNull { it.crossing.tMs }
+            ?: Double.POSITIVE_INFINITY
+        var i = history.size - 1
+        while (i >= 0 && (history[i].offTrack || history[i].tMs > from)) i--
+        var kept = 0
+        while (i > 0 && kept < HISTORY_CONTEXT_FIXES) {
+            i--
+            if (!history[i].offTrack) kept++
+        }
+        if (i > 0) history.subList(0, i).clear()
+        trimAtSize = history.size + HISTORY_TRIM_EVERY
     }
 
     /// The checkpoint cues for the followed lap, after this fix's start and
@@ -278,7 +355,7 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
     /// from the interpolated start crossing to the finish entry.
     private fun follow(finishEntryM: Double?, events: MutableList<CourseEvent>) {
         val cps = spec.checkpoints
-        if (finishes.isNotEmpty() || cps.isEmpty()) {
+        if (laps.isNotEmpty() || cps.isEmpty()) {
             followed = null
             return
         }
@@ -316,12 +393,13 @@ class LiveCourseTimer(private val spec: CourseTimingSpec) {
 
     /// The recording stopped. One that ends in the finish box, or 5 m short
     /// of it, without having entered finishes where its last stretch there
-    /// began. Returns that finish, if any; nothing is offered after.
-    fun settle(): CourseEvent.Finished? {
+    /// began. Returns that finish ([CourseEvent.Finished], or
+    /// [CourseEvent.Refused] when the physics check refuses the board's
+    /// effort), if any; nothing is offered after.
+    fun settle(): CourseEvent? {
         if (!usable || !tailOpen || pending.isEmpty()) return null
         val chosen = pick(tailCoveredM, tailMs, tailGap, tailCoveredM) { it.tailCursor } ?: return null
-        val done = CourseEvent.Finished(chosen.crossing.tMs, tailMs)
-        finishes.add(done)
+        val done = lapDone(chosen.crossing.tMs, tailMs)
         tailOpen = false
         pending = mutableListOf()
         return done
@@ -418,14 +496,21 @@ fun formatCourseTime(elapsedS: Double): String {
 /// 21:42" once there is more than one). Each lap is still announced with its
 /// own time as it finishes. Before the first finish it says the last
 /// checkpoint passed ("Checkpoint 2 of 6"), and a missed one while it is
-/// still missed (decisions § 2646). Null before the first start.
+/// still missed (decisions § 2646). [refused]: the board's effort failed the
+/// physics check, so it says the phone's "This won't count as a course
+/// time." until a faster lap passes it (decisions § 2707). Null before the
+/// first start.
 data class CourseCueView(
     val finishedS: Double?,
     val laps: Int = 0,
     val checkpoint: Int? = null,
     val checkpointCount: Int? = null,
     val missed: Int? = null,
-)
+    val refused: Boolean = false,
+) {
+    /// A lap the matcher timed has closed, counted or refused.
+    val closed: Boolean get() = finishedS != null || refused
+}
 
 /// The words of [cue], the same ones the running screen, the tile and the
 /// phone's park course cue say: "Timing started", "Finished! 21:42", or
@@ -433,7 +518,7 @@ data class CourseCueView(
 /// `Context.getString`, passed in so the tile, the screen and a JVM test
 /// share one rule.
 fun courseCueLabel(cue: CourseCueView, getString: (Int, Array<out Any>) -> String): String =
-    when (val s = cue.finishedS) {
+    if (cue.refused) getString(R.string.course_refused, emptyArray()) else when (val s = cue.finishedS) {
         null -> when {
             cue.missed != null -> getString(R.string.course_missed_checkpoint, arrayOf(cue.missed))
             cue.checkpoint != null && cue.checkpointCount != null ->
@@ -456,16 +541,16 @@ fun courseCueAfter(current: CourseCueView?, events: List<CourseEvent>): CourseCu
     for (e in events) {
         cue = when (e) {
             is CourseEvent.Checkpoint ->
-                if (cue?.finishedS != null) cue
+                if (cue?.closed == true) cue
                 else (cue ?: CourseCueView(finishedS = null)).copy(
                     checkpoint = e.number,
                     checkpointCount = e.count,
                     missed = cue?.missed?.takeIf { it > e.number },
                 )
             is CourseEvent.MissedCheckpoint ->
-                if (cue?.finishedS != null) cue
+                if (cue?.closed == true) cue
                 else (cue ?: CourseCueView(finishedS = null)).copy(missed = e.number, checkpointCount = e.count)
-            is CourseEvent.Started -> if (cue?.finishedS != null) cue else CourseCueView(finishedS = null)
+            is CourseEvent.Started -> if (cue?.closed == true) cue else CourseCueView(finishedS = null)
             is CourseEvent.Finished -> {
                 val best = cue?.finishedS
                 CourseCueView(
@@ -473,6 +558,7 @@ fun courseCueAfter(current: CourseCueView?, events: List<CourseEvent>): CourseCu
                     laps = (cue?.laps ?: 0) + 1,
                 )
             }
+            is CourseEvent.Refused -> CourseCueView(finishedS = null, laps = (cue?.laps ?: 0) + 1, refused = true)
         }
     }
     return cue
@@ -481,13 +567,14 @@ fun courseCueAfter(current: CourseCueView?, events: List<CourseEvent>): CourseCu
 /// [cue] with the timer's current missed checkpoint, so going back into the
 /// start box and leaving again does not leave an old warning on screen.
 fun CourseCueView?.withMissed(missed: Int?): CourseCueView? =
-    if (this == null || finishedS != null || this.missed == missed) this else copy(missed = missed)
+    if (this == null || closed || this.missed == missed) this else copy(missed = missed)
 
-/// The timer for a run on [route]: the course it is, when it is one of
-/// [courses] and the timer can time it; null for a saved route, a course no
-/// longer offered, or one without a usable pair of lines or a length.
-fun courseTimerFor(route: SavedRoute?, courses: List<ParkCourse>): LiveCourseTimer? {
+/// The timer for a run on [route] recorded as [activityType]: the course it
+/// is, when it is one of [courses] and the timer can time it; null for a
+/// saved route, a course no longer offered, or one without a usable pair of
+/// lines or a length.
+fun courseTimerFor(route: SavedRoute?, courses: List<ParkCourse>, activityType: String?): LiveCourseTimer? {
     val id = route?.courseId ?: return null
     val course = courses.firstOrNull { it.id == id } ?: return null
-    return LiveCourseTimer(course.timing).takeIf { it.usable }
+    return LiveCourseTimer(course.timing, activityType).takeIf { it.usable }
 }

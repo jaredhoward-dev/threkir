@@ -6,20 +6,31 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-/// One fix the track file stored on the line, at the instant it stored:
-/// `TrackWriter` writes `ts` as `Instant.ofEpochMilli(point.epochMs)`, so
-/// [epochMs] is that `ts` to the millisecond.
-data class CourseFix(val runId: String, val lat: Double, val lng: Double, val epochMs: Long) {
+/// One fix the track file stored, at the instant it stored: `TrackWriter`
+/// writes `ts` as `Instant.ofEpochMilli(point.epochMs)`, so [epochMs] is that
+/// `ts` to the millisecond, and [mocked] / [offTrack] are its `"mocked"` /
+/// `"offTrack"` flags.
+data class CourseFix(
+    val runId: String,
+    val lat: Double,
+    val lng: Double,
+    val epochMs: Long,
+    val mocked: Boolean = false,
+    val offTrack: Boolean = false,
+) {
     companion object {
-        fun of(runId: String, point: GpsPoint) = CourseFix(runId, point.lat, point.lng, point.epochMs)
+        fun of(runId: String, point: GpsPoint, offTrack: Boolean) =
+            CourseFix(runId, point.lat, point.lng, point.epochMs, point.mocked, offTrack)
     }
 }
 
-/// Every line fix the recording stores, in order, for the live course timer
+/// Every fix the recording stores, in order, for the live course timer
 /// (#1446). The server times a course on every stored fix that is not
 /// `offTrack`, at its stored `ts`; the timer has to read the same fixes at the
 /// same instants, or a fix dropped inside a 35 m checkpoint circle leaves the
-/// wrist silent while the board times the run. `RecordingRepository.metrics`
+/// wrist silent while the board times the run. The `offTrack` fixes come
+/// too, flagged: the physics check reads a mocked one anywhere in the effort
+/// (decisions § 2707). `RecordingRepository.metrics`
 /// cannot carry that: it is a conflated `StateFlow`, so a slow collector sees
 /// only the latest point.
 ///

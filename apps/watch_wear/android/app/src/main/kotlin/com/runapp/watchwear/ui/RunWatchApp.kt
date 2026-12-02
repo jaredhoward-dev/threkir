@@ -1905,7 +1905,9 @@ internal fun RunningScreen(
                     courseCueText(courseCue),
                     style = MaterialTheme.typography.title3.copy(shadow = captionShadow),
                     color = MaterialTheme.colors.primary,
-                    maxLines = 1,
+                    // The refusal is a sentence the runner must read whole.
+                    maxLines = if (courseCue.refused) 3 else 1,
+                    textAlign = TextAlign.Center,
                 )
             }
             // How far the start line is, until the start is timed: before the
@@ -2446,7 +2448,7 @@ internal fun PostRunScreen(
                         color = MaterialTheme.colors.primary,
                     )
                 }
-                if (courseCue?.finishedS != null) {
+                if (courseCue?.closed == true) {
                     Text(
                         courseCueText(courseCue),
                         style = MaterialTheme.typography.caption2.copy(shadow = captionShadow),
