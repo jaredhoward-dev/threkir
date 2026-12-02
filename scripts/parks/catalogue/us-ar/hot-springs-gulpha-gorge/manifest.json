@@ -35,7 +35,7 @@
   "race_courses": [
     {
       "slug": "hot-springs-gulpha-gorge-5k",
-      "name": "Hot Springs, Gulpha Gorge 5 km",
+      "name": "Hot Springs National Park, Gulpha Gorge 5 km",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -195,7 +195,7 @@
     },
     {
       "slug": "hot-springs-gulpha-gorge-10k",
-      "name": "Hot Springs, Gulpha Gorge 10 km",
+      "name": "Hot Springs National Park, Gulpha Gorge 10 km",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -401,7 +401,7 @@
     },
     {
       "slug": "hot-springs-gulpha-gorge-half",
-      "name": "Hot Springs, Gulpha Gorge half marathon",
+      "name": "Hot Springs National Park, Gulpha Gorge half marathon (2 laps)",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

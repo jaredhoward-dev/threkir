@@ -35,7 +35,7 @@
   "race_courses": [
     {
       "slug": "hot-springs-west-mountain-5k",
-      "name": "Hot Springs, West Mountain 5 km",
+      "name": "Hot Springs National Park, West Mountain 5 km",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
