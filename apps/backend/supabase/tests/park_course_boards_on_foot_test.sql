@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(17);
+select plan(18);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -220,13 +220,30 @@ select is(
 update private.feature_flags set enabled = true where name = 'park_course_month_notices';
 
 -- 16. October closes: the runner and the hiker are told, the cyclist is not.
-select is(
-  public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z'),
-  2,
+-- The sweep closes the month on every course in the database, so its
+-- return counts any other data's notices too: read this course's rows.
+create temp table pcf_month_notices on commit drop as
+  select public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z') as enqueued;
+
+select results_eq(
+  $$ select user_id::text from notifications
+      where kind = 'park_course_month_closed'
+        and park_course_id = 'f1f1f1f1-0000-0000-0000-0000000000c1'
+      order by user_id $$,
+  $$ values ('00000000-0000-0000-0000-0000000f0001'),
+            ('00000000-0000-0000-0000-0000000f0002') $$,
   'month-close notices: two, for the run and the hike'
 );
 
--- 17. None for the ride.
+-- 17. The return is the number of notices the sweep wrote.
+select is(
+  (select enqueued from pcf_month_notices),
+  (select count(*)::int from notifications
+    where kind = 'park_course_month_closed' and created_at = now()),
+  'month-close notices: the sweep returns the number it wrote'
+);
+
+-- 18. None for the ride.
 select is(
   (select count(*)::int from notifications
     where user_id = '00000000-0000-0000-0000-0000000f0003'
