@@ -25,11 +25,17 @@
 
 	const canSubmit = $derived(!busy && flagNoteValid(note));
 
-	function handleClose() {
+	function finish() {
 		note = '';
 		error = null;
 		busy = false;
 		onclose();
+	}
+
+	// A send in flight keeps the dialog open, so its answer is seen.
+	function handleClose() {
+		if (busy) return;
+		finish();
 	}
 
 	async function handleSubmit() {
@@ -39,7 +45,7 @@
 		try {
 			await flagSegmentEffort(effortId, note);
 			showToast(m('boardFlag.sent'), 'success');
-			handleClose();
+			finish();
 		} catch (e) {
 			error = errorCopy(e, m, 'boardFlag.errorFailed', 'boardFlag.errorFailed');
 		} finally {

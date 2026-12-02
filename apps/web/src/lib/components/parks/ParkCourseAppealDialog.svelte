@@ -28,11 +28,17 @@
 
 	const canSubmit = $derived(!busy && appealNoteValid(note));
 
-	function handleClose() {
+	function finish() {
 		note = '';
 		error = null;
 		busy = false;
 		onclose();
+	}
+
+	// A send in flight keeps the dialog open, so its answer is seen.
+	function handleClose() {
+		if (busy) return;
+		finish();
 	}
 
 	async function handleSubmit() {
@@ -43,7 +49,7 @@
 			await appealSegmentEffort(effortId, note);
 			showToast(m('runDetail.parkCourseAppealSent'), 'success');
 			onsent(effortId);
-			handleClose();
+			finish();
 		} catch (e) {
 			error = errorCopy(e, m, 'runDetail.parkCourseAppealErrorFailed', 'runDetail.parkCourseAppealErrorFailed');
 		} finally {

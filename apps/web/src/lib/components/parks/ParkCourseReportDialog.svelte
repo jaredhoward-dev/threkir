@@ -52,9 +52,16 @@
 		busy = false;
 	}
 
-	function handleClose() {
+	function finish() {
 		reset();
 		onclose();
+	}
+
+	// A send in flight keeps the dialog open: closing it then would let the
+	// form be reopened and sent again, and drop a failure that lands after.
+	function handleClose() {
+		if (busy) return;
+		finish();
 	}
 
 	async function handleSubmit() {
@@ -64,7 +71,7 @@
 		try {
 			await submitParkCourseReport({ courseId, reason, notes, contactEmail: email, website });
 			showToast(m('parks.report.sent'), 'success');
-			handleClose();
+			finish();
 		} catch (e) {
 			error = errorCopy(e, m, 'parks.report.errorFailed', 'parks.report.errorFailed');
 		} finally {
