@@ -22743,6 +22743,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksLoadFailed => 'Impossible de charger les parcours.';
 
   @override
+  String get parksCoursesFailed =>
+      'Impossible de charger les parcours : ils ne sont ni comptés ni trouvés par la recherche.';
+
+  @override
   String get parksRetry => 'Réessayer';
 
   @override

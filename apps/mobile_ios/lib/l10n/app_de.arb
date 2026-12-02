@@ -6040,6 +6040,7 @@
   "parksIntro": "Feste Zeitfahrstrecken in State- und Nationalparks. Lauf eine, wann immer der Park geöffnet ist, und deine Zeit landet auf der Bestenliste dieses Jahres.",
   "parksLoading": "Parkstrecken werden geladen…",
   "parksLoadFailed": "Parkstrecken konnten nicht geladen werden.",
+  "parksCoursesFailed": "Die Strecken konnten nicht geladen werden. Sie werden daher weder gezählt noch von der Suche gefunden.",
   "parksRetry": "Erneut versuchen",
   "parksEmpty": "Noch keine Parkstrecken. Die ersten sind unterwegs.",
   "parksSearchPlaceholder": "Parks und Strecken suchen…",

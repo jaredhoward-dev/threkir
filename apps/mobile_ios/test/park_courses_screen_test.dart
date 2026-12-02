@@ -255,8 +255,8 @@ class _ParksApi extends ApiClient {
   final List<ParkListing> parks;
   final List<ParkCourseListing> courses;
   final String? viewer;
-  final bool failParks;
-  final bool failAllCourses;
+  bool failParks;
+  bool failAllCourses;
   final bool failRecords;
   final Map<String, ParkCourseRecord> records;
   final bool emptyBoards;
@@ -1055,6 +1055,69 @@ void main() {
       await _settle(tester);
       expect(find.text("Couldn't load park courses."), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+    });
+
+    testWidgets('a failed course read counts nothing on the pins, says so, '
+        'and its retry reads them', (tester) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final api = _ParksApi(
+        parks: [
+          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
+        ],
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        failAllCourses: true,
+      );
+      await tester.pumpWidget(_host(ParksScreen(api: api)));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      expect(find.bySemanticsLabel('Pocahontas State Park'), findsOneWidget);
+      expect(find.textContaining('0 courses'), findsNothing);
+      expect(find.byKey(const Key('parks-courses-failed')), findsOneWidget);
+
+      api.failAllCourses = false;
+      await tester.tap(find.byKey(const Key('parks-courses-retry')));
+      await _settle(tester);
+      expect(find.byKey(const Key('parks-courses-failed')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('Retry after a failed load reads the courses again too',
+        (tester) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final api = _ParksApi(
+        parks: [
+          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
+        ],
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        failParks: true,
+        failAllCourses: true,
+      );
+      await tester.pumpWidget(_host(ParksScreen(api: api)));
+      await _settle(tester);
+      api
+        ..failParks = false
+        ..failAllCourses = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(
+        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
     });
   });
 

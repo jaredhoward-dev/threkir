@@ -35337,6 +35337,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load park courses.'**
   String get parksLoadFailed;
 
+  /// Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the courses, so they aren\'t counted or found by search.'**
+  String get parksCoursesFailed;
+
   /// Park courses (#1313): web key parks.retry.
   ///
   /// In en, this message translates to:

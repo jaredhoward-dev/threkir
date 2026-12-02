@@ -6040,6 +6040,7 @@
   "parksIntro": "Des parcours chronométrés permanents dans les parcs d'État et nationaux. Courez-en un quand le parc est ouvert et votre temps entre dans le classement de l'année.",
   "parksLoading": "Chargement des parcours…",
   "parksLoadFailed": "Impossible de charger les parcours.",
+  "parksCoursesFailed": "Impossible de charger les parcours : ils ne sont ni comptés ni trouvés par la recherche.",
   "parksRetry": "Réessayer",
   "parksEmpty": "Aucun parcours pour l'instant. Les premiers arrivent bientôt.",
   "parksSearchPlaceholder": "Rechercher des parcs et parcours…",

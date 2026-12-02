@@ -22681,6 +22681,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksLoadFailed => 'No se pudieron cargar los recorridos.';
 
   @override
+  String get parksCoursesFailed =>
+      'No se pudieron cargar los recorridos, así que no se cuentan ni aparecen en la búsqueda.';
+
+  @override
   String get parksRetry => 'Reintentar';
 
   @override

@@ -135,6 +135,12 @@ class _ParksScreenState extends State<ParksScreen> {
   /// parks listed without their lines.
   Map<String, List<ParkCourseSummary>> _coursesByPark = const {};
 
+  /// Where the course read stands: until it answers a pin shows no count
+  /// rather than "0 courses", and a failure says so with its own retry, so a
+  /// course search that finds nothing is not mistaken for a park without
+  /// courses. Mirrors `coursesState` on web `/parks`.
+  _CoursesRead _coursesRead = _CoursesRead.loading;
+
   /// Each park's marker point, worked out once per read ([parkPinPoints])
   /// rather than on every build: the page rebuilds on every settled pan and
   /// every search.
@@ -202,9 +208,18 @@ class _ParksScreenState extends State<ParksScreen> {
     }
   }
 
+  /// The error state's retry: the parks, and the courses unless they read.
+  void _retry() {
+    _load();
+    if (_coursesRead != _CoursesRead.ok) _loadCourses();
+  }
+
   Future<void> _loadCourses() async {
     final api = widget.api;
     if (api == null) return;
+    if (_coursesRead != _CoursesRead.loading) {
+      setState(() => _coursesRead = _CoursesRead.loading);
+    }
     try {
       final courses =
           await api.fetchAllParkCourses().timeout(kBackendLoadTimeout);
@@ -225,9 +240,11 @@ class _ParksScreenState extends State<ParksScreen> {
       setState(() {
         _coursesByPark = byPark;
         _points = parkPinPoints(_parks, byPark);
+        _coursesRead = _CoursesRead.ok;
       });
     } catch (e) {
       debugPrint('parks index: course read failed: $e');
+      if (mounted) setState(() => _coursesRead = _CoursesRead.failed);
     }
   }
 
@@ -237,7 +254,9 @@ class _ParksScreenState extends State<ParksScreen> {
             ParkMapPin(
               id: listing.park.id,
               name: listing.park.name,
-              courseCount: (_coursesByPark[listing.park.id] ?? const []).length,
+              courseCount: _coursesRead == _CoursesRead.ok
+                  ? (_coursesByPark[listing.park.id] ?? const []).length
+                  : null,
               point: point,
             ),
       ];
@@ -304,7 +323,7 @@ class _ParksScreenState extends State<ParksScreen> {
     if (_error) {
       return PushedPage.placeholder(
         title: l10n.parksTitle,
-        child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _load),
+        child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _retry),
       );
     }
     if (_parks.isEmpty) {
@@ -357,6 +376,26 @@ class _ParksScreenState extends State<ParksScreen> {
               onChanged: _onSearch,
             ),
           ),
+          if (_coursesRead == _CoursesRead.failed)
+            Padding(
+              key: const Key('parks-courses-failed'),
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.parksCoursesFailed,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('parks-courses-retry'),
+                    onPressed: _loadCourses,
+                    child: Text(l10n.parksRetry),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
       map: ParksMap(
@@ -522,3 +561,5 @@ class _ParksListScreenState extends State<ParksListScreen> {
     );
   }
 }
+
+enum _CoursesRead { loading, ok, failed }

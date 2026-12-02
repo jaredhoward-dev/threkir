@@ -6040,6 +6040,7 @@
   "parksIntro": "Recorridos contrarreloj permanentes en parques estatales y nacionales. Corre uno cuando el parque esté abierto y tu tiempo entra en la clasificación de este año.",
   "parksLoading": "Cargando recorridos…",
   "parksLoadFailed": "No se pudieron cargar los recorridos.",
+  "parksCoursesFailed": "No se pudieron cargar los recorridos, así que no se cuentan ni aparecen en la búsqueda.",
   "parksRetry": "Reintentar",
   "parksEmpty": "Todavía no hay recorridos. Los primeros están en camino.",
   "parksSearchPlaceholder": "Buscar parques y recorridos…",

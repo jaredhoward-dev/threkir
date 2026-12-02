@@ -22454,6 +22454,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksLoadFailed => 'Couldn\'t load park courses.';
 
   @override
+  String get parksCoursesFailed =>
+      'Couldn\'t load the courses, so they aren\'t counted or found by search.';
+
+  @override
   String get parksRetry => 'Retry';
 
   @override
