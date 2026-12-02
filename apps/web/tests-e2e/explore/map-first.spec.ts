@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 
@@ -171,5 +172,122 @@ test.describe('/routes?tab=explore — map first at phone width', () => {
 		await expect(empty).toContainText('No routes here');
 		await expect(empty.getByTestId('explore-zoom-out')).toBeVisible();
 		await expect(page.getByTestId('explore-list-pill')).toHaveText(/List · 0 routes/);
+	});
+});
+
+/**
+ * Segments explore (`/segments`) reads the catalogue as walked previews, not
+ * full lines (decisions § 2728): each row carries its stored 60-point
+ * `preview`, which places the pin, draws the line and the list thumbnail, and
+ * frames the map; the detail page reads its own segment whole. A planted
+ * segment with a 150-point line is found by search, framed, listed in view
+ * with its thumbnail, and opened. The crash net in `fixtures/test` fails the
+ * test on any uncaught page error along the way.
+ */
+test.describe('/segments — map first over walked previews at phone width', () => {
+	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
+
+	test.beforeEach(async ({ context }) => {
+		await acceptCookieConsent(context);
+	});
+
+	test('a catalogue segment is found, framed, listed with its preview, and opened with its full line', async ({
+		page,
+	}) => {
+		const admin = getAdminClient();
+		const token = `e2eprev${Date.now().toString(36)}`;
+		const name = `Preview ridge ${token}`;
+		const waypoints = Array.from({ length: 150 }, (_, i) => ({
+			lat: 46.5 + i * 0.0002,
+			lng: 11.35 + (i % 2) * 0.0003,
+		}));
+		let id = '';
+
+		const summaryBodies: unknown[][] = [];
+		page.on('response', async (res) => {
+			const url = new URL(res.url());
+			if (!url.pathname.endsWith('/rest/v1/global_segments') || url.searchParams.has('id')) return;
+			if (res.request().method() !== 'GET' || !res.ok()) return;
+			try {
+				summaryBodies.push((await res.json()) as unknown[]);
+			} catch {
+				// A body dropped by a navigation is no row; the poll below still
+				// needs the read that carried the planted segment.
+			}
+		});
+
+		try {
+			const { data, error } = await admin
+				.from('global_segments')
+				.insert({
+					name,
+					waypoints,
+					distance_m: 3300,
+					elevation_m: 40,
+					surface: 'trail',
+					region: `Dolomites ${token}, IT`,
+					country_code: 'IT',
+				})
+				.select('id')
+				.single();
+			if (error) throw error;
+			id = (data as { id: string }).id;
+
+			const explore = page.waitForRequest((req) => {
+				const url = new URL(req.url());
+				return url.pathname.endsWith('/rest/v1/global_segments') && !url.searchParams.has('id');
+			});
+			await page.goto('/segments');
+			const select = new URL((await explore).url()).searchParams.get('select') ?? '';
+			expect(select.split(',').map((c) => c.trim())).toContain('preview');
+			expect(select).not.toMatch(/waypoints|\*/);
+
+			await expect(page.getByTestId('explore-segments-map')).toBeVisible({ timeout: 15_000 });
+			await page.getByTestId('explore-search-open').click();
+			await page.getByTestId('explore-search').fill(token);
+			await page.getByTestId('explore-search-result').filter({ hasText: name }).click();
+			const card = page.getByTestId('explore-segment-card');
+			await expect(card.getByRole('heading', { name })).toBeVisible();
+
+			type SummaryRow = { id?: string; preview?: { line?: unknown[] } | null };
+			const summaryRow = () => summaryBodies.flat().find((r) => (r as SummaryRow).id === id) as SummaryRow | undefined;
+			await expect.poll(() => summaryRow() !== undefined, { timeout: 10_000 }).toBe(true);
+			const row = summaryRow()!;
+			expect(row).not.toHaveProperty('waypoints');
+			const previewPoints = row.preview?.line?.length ?? 0;
+			expect(previewPoints).toBeGreaterThan(1);
+			expect(previewPoints).toBeLessThanOrEqual(60);
+
+			await card.getByTestId('explore-card-close').click();
+			await page.getByTestId('explore-list-pill').click();
+			await expect(page).toHaveURL(/view=list/);
+			const listed = page.getByTestId(`segment-card-${id}`);
+			await expect(listed).toBeVisible({ timeout: 15_000 });
+			await expect(listed.locator('svg.track-preview path').first()).toHaveAttribute('d', /\S/);
+
+			await listed.click();
+			await expect(page).not.toHaveURL(/view=list/);
+			await expect(card.getByRole('heading', { name })).toBeVisible();
+
+			const detail = page.waitForResponse((res) => {
+				const url = new URL(res.url());
+				return url.pathname.endsWith('/rest/v1/global_segments') && url.searchParams.get('id') === `eq.${id}`;
+			});
+			await card.getByTestId('explore-card-details').click();
+			await page.waitForURL(`**/segments/${id}`);
+			const whole = (await (await detail).json()) as { waypoints?: unknown[] } | { waypoints?: unknown[] }[];
+			const segment = Array.isArray(whole) ? whole[0] : whole;
+			expect(segment.waypoints).toHaveLength(150);
+			await expect(page.locator('h1', { hasText: name })).toBeVisible({ timeout: 10_000 });
+		} finally {
+			if (id) {
+				try {
+					await admin.from('global_segments').delete().eq('id', id);
+				} catch {
+					// Best-effort teardown: a failure here must not mask the assertion
+					// that already failed above.
+				}
+			}
+		}
 	});
 });
