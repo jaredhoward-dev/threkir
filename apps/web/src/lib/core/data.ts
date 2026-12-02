@@ -12069,23 +12069,28 @@ export async function fetchParkCourseMonthRunners(parkId: string): Promise<Map<s
 /// One listed park course as the park lists read it (`fetchAllParkCourses`):
 /// the facts a list row and a park card show, and the segment's stored preview
 /// in place of its whole line, so the read stays small however many courses
-/// the catalogue holds (decisions § 2706). A course page reads its own course.
+/// the catalogue holds (decisions § 2706). Its park is named by `park_id`
+/// alone: the parks are read once by `fetchParks` and joined on the client
+/// with `joinCourseParks`, rather than repeated in every course (decisions
+/// § 2733). A course page reads its own course.
 export interface ParkCourseSummary
 	extends Pick<ParkCourseRow, 'id' | 'park_id' | 'slug' | 'status' | 'laps' | 'course_shape'> {
 	segment: Pick<Database['public']['Tables']['global_segments']['Row'], 'id' | 'name' | 'distance_m'> & {
 		/** Null when the stored preview is missing or unreadable. */
 		preview: CoursePreview | null;
 	};
-	park: Database['public']['Tables']['parks']['Row'];
 }
 
-/// Every listed park course with its segment's name, distance and preview and
-/// its park, for the "Run any time" section of `/races` and the `/parks` index,
+/// Every listed park course with its segment's name, distance and preview,
+/// for the "Run any time" section of `/races` and the `/parks` index,
 /// which search, order and count it on the client. Never the line itself, nor
 /// the course's route guide or checkpoints: at 142 courses those came to about
 /// 5 MB, ~50 MB at 1,500 (decisions § 2706). Walked by keyset, so the set is
-/// whole past PostgREST's `db.max-rows`. A course whose park was pulled or
-/// whose segment was pulled is dropped (RLS hides them). Unordered: the page
+/// whole past PostgREST's `db.max-rows`. A course whose segment was pulled is
+/// dropped (RLS hides it); one whose park was pulled is dropped by
+/// `joinCourseParks`, since `fetchParks` does not return that park. Never the
+/// park row, which repeated each park once per course (decisions § 2733).
+/// Unordered: the page
 /// orders by `orderAnyTimeCourses`. Throws on a failed read or a walk that
 /// ended short.
 export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
@@ -12093,7 +12098,7 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 		let q = supabase
 			.from(TABLES.park_courses)
 			.select(
-				'id, park_id, slug, status, laps, course_shape, global_segments(id, name, distance_m, preview), parks!inner(*)',
+				'id, park_id, slug, status, laps, course_shape, global_segments(id, name, distance_m, preview)',
 			);
 		if (after) q = q.or(after);
 		for (const k of PARK_COURSE_ID_ORDER) {
@@ -12102,8 +12107,8 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 		return q.limit(limit);
 	});
 	return rows.flatMap((row) => {
-		const { parks: park, global_segments: segment, ...course } = row;
-		if (!park || !segment) return [];
+		const { global_segments: segment, ...course } = row;
+		if (!segment) return [];
 		return [
 			{
 				...course,
@@ -12113,7 +12118,6 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 					distance_m: segment.distance_m,
 					preview: parseCoursePreview(segment.preview),
 				},
-				park,
 			},
 		];
 	});

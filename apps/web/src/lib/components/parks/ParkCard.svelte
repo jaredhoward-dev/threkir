@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import type { ParkCourseSummary } from '#lib/core/data.ts';
+	import type { Park, ParkCourseSummary } from '#lib/core/data.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
 	import { parkTypeKey } from '#lib/parks/park_labels.ts';
 	import { fmtCourseDistanceRange } from '#lib/parks/course_distance_format.ts';
@@ -12,7 +12,7 @@
 	// read is out or after it failed, which leaves the name and agency. The
 	// lines are the courses' stored previews, already cut to what a thumbnail
 	// draws (decisions § 2706).
-	let { park, courses }: { park: ParkCourseSummary['park']; courses: readonly ParkCourseSummary[] } = $props();
+	let { park, courses }: { park: Park; courses: readonly ParkCourseSummary[] } = $props();
 
 	const agencyKey = $derived(parkTypeKey(park.kind, park.agency));
 	const range = $derived(fmtCourseDistanceRange(courses.map((c) => c.segment.distance_m)));

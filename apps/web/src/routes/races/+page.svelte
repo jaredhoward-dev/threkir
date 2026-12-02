@@ -9,14 +9,17 @@
 	import {
 		fetchAllParkCourses,
 		fetchParkCourseRecords,
+		fetchParks,
 		fetchRaceCourseReviewQueue,
 		searchRaceListings,
+		type Park,
 		type ParkCourseRecord,
 		type ParkCourseSummary,
 		type RaceListingResult,
 		type RaceListingFilters,
 		type RaceDistanceBand
 	} from '#lib/core/data.ts';
+	import { joinCourseParks } from '#lib/parks/course_parks.ts';
 	import { raceImportLegFor } from '#lib/integrations/race_import_providers.ts';
 	import { addDays, formatISO } from '#lib/training/training.ts';
 	import { probeRaceLeg } from '#lib/integrations/race_import_probe.svelte.ts';
@@ -220,8 +223,11 @@
 	// "Run any time": park courses, loaded on their own so a failed race
 	// search never hides them and a failed course read never hides the races.
 	// The season's records are a second, auxiliary read: when it fails the
-	// courses still list, without records.
-	let courses = $state<ParkCourseSummary[]>([]);
+	// courses still list, without records. The parks are read once beside the
+	// courses and joined to them here, not repeated in every course row
+	// (decisions § 2733).
+	type ListedCourse = ParkCourseSummary & { park: Park };
+	let courses = $state<ListedCourse[]>([]);
 	let coursesLoading = $state(true);
 	let coursesFailed = $state(false);
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
@@ -234,7 +240,7 @@
 	// listed on its own only when a search finds it by its own name
 	// (decisions § 2550).
 	const coursesByPark = $derived.by(() => {
-		const byPark = new Map<string, ParkCourseSummary[]>();
+		const byPark = new Map<string, ListedCourse[]>();
 		for (const c of courses) {
 			const list = byPark.get(c.park_id);
 			if (list) list.push(c);
@@ -252,7 +258,7 @@
 	);
 
 	// The preview keeps the line's first point, which is the course start.
-	function courseStart(c: ParkCourseSummary): { lat: number; lng: number } | null {
+	function courseStart(c: ListedCourse): { lat: number; lng: number } | null {
 		return c.segment.preview?.line[0] ?? null;
 	}
 
@@ -306,7 +312,8 @@
 		coursesLoading = true;
 		coursesFailed = false;
 		try {
-			courses = await fetchAllParkCourses();
+			const [rows, parks] = await Promise.all([fetchAllParkCourses(), fetchParks()]);
+			courses = joinCourseParks(rows, parks);
 		} catch (e) {
 			console.error('park courses read failed', e);
 			coursesFailed = true;

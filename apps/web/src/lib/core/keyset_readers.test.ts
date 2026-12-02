@@ -259,6 +259,10 @@ test('the park lists read a light preview of each course, never its line', () =>
 	assert.doesNotMatch(select, /\*\s*,|^\s*\*|global_segments\(\*\)|waypoints/, 'no whole row, no line');
 	assert.doesNotMatch(select, /route_guide|checkpoints/, 'a course page reads its guide and checkpoints');
 	assert.match(fn, /parseCoursePreview\(segment\.preview\)/, 'the preview is parsed at the read');
+	// Embedding `parks!inner(*)` repeated each park's whole row once per course;
+	// the parks are read once by fetchParks and joined on the client
+	// (decisions § 2733).
+	assert.doesNotMatch(select, /\bparks\b/, 'the park row is not embedded in every course');
 
 	const web = resolve(import.meta.dirname, '..', '..');
 	const read = (...p: string[]) => stripComments(readFileSync(join(web, ...p), 'utf-8'));
@@ -269,6 +273,16 @@ test('the park lists read a light preview of each course, never its line', () =>
 	]) {
 		assert.doesNotMatch(read(...file), /\.waypoints\b/, `${file.join('/')} must read the preview, not a line`);
 	}
+	const races = read('routes', 'races', '+page.svelte');
+	assert.match(
+		races,
+		/Promise\.all\(\[fetchAllParkCourses\(\), fetchParks\(\)\]\)[\s\S]*?joinCourseParks\(rows, parks\)/,
+		'Races & courses reads the parks once beside the courses and joins them',
+	);
+	const parksIndex = read('routes', 'parks', '+page.svelte');
+	assert.match(parksIndex, /parks = await fetchParks\(\)/, '/parks lists the parks it read itself');
+	assert.doesNotMatch(parksIndex, /\bc\.park\b/, '/parks takes each park from its own parks read');
+
 	const coursePage = read('routes', 'parks', '[region]', '[park]', '[course]', '+page.svelte');
 	assert.match(coursePage, /await fetchParkCourses\(nextPark\.id\)/, 'the course page reads its own course');
 	assert.doesNotMatch(coursePage, /fetchAllParkCourses/, 'the course page never takes a list row');
