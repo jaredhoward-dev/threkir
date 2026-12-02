@@ -47,6 +47,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { compactJson } from './lib/compact_json.mjs';
 import { parseWayFull } from './lib/osm_response.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { ROAD_HIGHWAY_PATTERN, parseRoadCrossings } from './lib/road_crossings.mjs';
@@ -108,7 +109,7 @@ async function overpass(query) {
  */
 function writeSnapshot(snapshotPath, snapshot) {
 	const tmp = `${snapshotPath}.tmp`;
-	fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 1)}\n`);
+	fs.writeFileSync(tmp, compactJson(snapshot));
 	fs.renameSync(tmp, snapshotPath);
 }
 
