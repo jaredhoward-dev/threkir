@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../dm_image.dart';
 import '../l10n/gen/app_localizations.dart';
+import 'display_sized_image.dart';
 import 'photo_lightbox.dart';
 
 /// A message's photo (migration 20271213121604): "Preparing photo…" while
@@ -140,9 +141,8 @@ class _DmPhotoState extends State<DmPhoto> {
               aspectRatio: aspect,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Image.network(
+                child: DisplaySizedNetworkImage(
                   url,
-                  fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Center(
                     child: _note(
                       'dm-photo-unavailable',

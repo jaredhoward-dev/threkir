@@ -16,6 +16,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart' show formatDistanceForPref;
 import '../social_service.dart' show RecentRunRow;
 import '../undo_queue.dart';
+import 'display_sized_image.dart';
 import 'photo_lightbox.dart';
 import 'section_scroll_view.dart';
 import 'top_banner.dart';
@@ -522,7 +523,7 @@ class _EventPhotosState extends State<EventPhotos> {
     );
   }
 
-  /// The photos in rows of as many [_PhotoTile]s as fit, as the Wrap it
+  /// The photos in rows of as many [EventPhotoTile]s as fit, as the Wrap it
   /// replaces laid them out, built one row at a time as they near the
   /// viewport.
   Widget _gallery(AppLocalizations l10n) {
@@ -531,7 +532,7 @@ class _EventPhotosState extends State<EventPhotos> {
       builder: (context, constraints) {
         final perRow = math.max(
           1,
-          ((constraints.crossAxisExtent + gap) / (_PhotoTile.width + gap))
+          ((constraints.crossAxisExtent + gap) / (EventPhotoTile.width + gap))
               .floor(),
         );
         return SliverList.builder(
@@ -557,7 +558,7 @@ class _EventPhotosState extends State<EventPhotos> {
     );
   }
 
-  Widget _tile(EventPhotoView p, AppLocalizations l10n) => _PhotoTile(
+  Widget _tile(EventPhotoView p, AppLocalizations l10n) => EventPhotoTile(
         url: _galleryUrl(p),
         caption: p.caption,
         uploader: p.uploaderName ?? l10n.eventPhotoRunnerFallback,
@@ -573,7 +574,8 @@ class _EventPhotosState extends State<EventPhotos> {
       );
 }
 
-class _PhotoTile extends StatelessWidget {
+@visibleForTesting
+class EventPhotoTile extends StatelessWidget {
   static const double width = 150;
 
   final String url;
@@ -585,7 +587,7 @@ class _PhotoTile extends StatelessWidget {
   final VoidCallback? onHide;
   final VoidCallback? onRestore;
   final VoidCallback? onDelete;
-  const _PhotoTile({
+  const EventPhotoTile({
     required this.url,
     required this.caption,
     required this.uploader,
@@ -630,9 +632,8 @@ class _PhotoTile extends StatelessWidget {
                     opacity: hidden ? 0.45 : 1,
                     child: url.isEmpty
                         ? Icon(Icons.image_outlined, color: cs.onSurfaceVariant)
-                        : Image.network(
+                        : DisplaySizedNetworkImage(
                             url,
-                            fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Icon(
                                 Icons.broken_image_outlined,
                                 color: cs.onSurfaceVariant),
