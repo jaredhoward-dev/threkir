@@ -426,13 +426,89 @@ void main() {
 
     test('back into the start box, the next exit starts it again', () {
       final track = [
-        ...run(-10, 30),
-        for (var m = 26.0, s = 11; m >= -10; m -= 4, s++) at(m, s),
-        ...run(-6, 60, startS: 30),
+        ...run(-10, 60),
+        for (var m = 56.0, s = 18; m >= -10; m -= 4, s++) at(m, s),
+        ...run(-6, 100, startS: 40),
       ];
       final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
       expect(_timingKinds(fed.events),
           [LiveCourseEventKind.started, LiveCourseEventKind.started]);
+    });
+
+    test(
+        'GPS jitter across the start line while standing says "started" '
+        'once, and the board times the last exit', () {
+      final track = [
+        ...run(-20, -4),
+        at(2, 5),
+        at(-3, 6),
+        at(3, 7),
+        at(-2, 8),
+        at(4, 9),
+        at(-1, 10),
+        ...run(6, 430, startS: 11),
+      ];
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(_timingKinds(fed.events),
+          [LiveCourseEventKind.started, LiveCourseEventKind.finished]);
+      expect(fed.events.last.timeSeconds,
+          computeGlobalSegmentEffort(track, segment)!.timeSeconds);
+    });
+
+    test('a stride out and back short of the tolerance restarts silently',
+        () {
+      final track = [
+        ...run(-10, 20),
+        for (var m = 16.0, s = 8; m >= -10; m -= 4, s++) at(m, s),
+        ...run(-6, 60, startS: 20),
+      ];
+      final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+      expect(_timingKinds(fed.events), [LiveCourseEventKind.started]);
+      expect((fed.tracker.progress! as CourseToFinish).metres,
+          closeTo(340, 6),
+          reason: 'timed from the second exit, as the board reads it');
+    });
+
+    group('the physics check segment-match applies', () {
+      // 400 m at 20 m/s: over the 11 m/s on-foot ceiling, under the 25 m/s
+      // ride ceiling.
+      final fast = [
+        for (var m = -20.0, s = 0; m <= 440; m += 20, s++) at(m, s),
+      ];
+
+      test('a time the board refuses is not "Finished!"', () {
+        expect(computeGlobalSegmentEffort(fast, segment), isNotNull);
+        final fed = _feed(LiveCourseTracker.forSegment(segment)!, fast);
+        expect(_timingKinds(fed.events), [LiveCourseEventKind.started]);
+        expect(fed.tracker.phase, LiveCoursePhase.timing);
+        expect(fed.tracker.settle(fast), isNull);
+        expect(fed.tracker.stopsShort(fast), isTrue);
+      });
+
+      test('a ride is held to the ride ceiling', () {
+        final fed = _feed(
+            LiveCourseTracker.forSegment(segment, activityType: 'cycle')!,
+            fast);
+        expect(_timingKinds(fed.events),
+            [LiveCourseEventKind.started, LiveCourseEventKind.finished]);
+      });
+
+      test('a mocked fix inside the effort is not "Finished!"', () {
+        final track = [
+          for (final w in run(-10, 430))
+            w.timestamp == DateTime.utc(2026, 11, 20, 8, 0, 50)
+                ? Waypoint(
+                    lat: w.lat,
+                    lng: w.lng,
+                    timestamp: w.timestamp,
+                    mocked: true)
+                : w,
+        ];
+        expect(computeGlobalSegmentEffort(track, segment), isNotNull);
+        final fed = _feed(LiveCourseTracker.forSegment(segment)!, track);
+        expect(_timingKinds(fed.events), [LiveCourseEventKind.started]);
+        expect(fed.tracker.stopsShort(track), isTrue);
+      });
     });
 
     test('a recording that ends in the finish box is not stopped short', () {

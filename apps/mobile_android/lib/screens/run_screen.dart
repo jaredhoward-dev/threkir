@@ -1301,6 +1301,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   final LongCourseRateSwitch _longCourseRate =
       LongCourseRateSwitch(log: (message) => debugPrint(message));
 
+  /// The line a crash-recovered resume restored: an earlier process already
+  /// timed it and said its cues, so a course read now is fed it silently
+  /// before the first live fix.
+  List<cm.Waypoint> _resumedLine = const [];
+
   /// Nearby courses being followed silently until the runner starts one.
   LiveCourseDetector? _courseDetector;
   int _courseLooks = 0;
@@ -1399,7 +1404,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           _followedCourseFor(routeId) ?? await _readCourseForRoute(routeId);
       if (!mounted || load != _liveCourseLoad || geometry == null) return;
       _followedCourse = (routeId: routeId, geometry: geometry);
-      final course = LiveCourseTracker.forSegment(geometry);
+      final course = LiveCourseTracker.forSegment(geometry,
+          activityType: _activityType.name);
+      if (course != null && _resumedLine.isNotEmpty) {
+        course.offer(_resumedLine);
+      }
       _liveCourse = course;
       if (course?.phase == LiveCoursePhase.waiting) _onCourseArmed();
     } catch (e) {
@@ -1435,8 +1444,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         candidates = nearbyCourseCandidates(listings, lat, lng);
       }
       if (!mounted || load != _liveCourseLoad || _liveCourse != null) return;
-      final detector = LiveCourseDetector(candidates);
-      if (!detector.isEmpty) _courseDetector = detector;
+      final detector =
+          LiveCourseDetector(candidates, activityType: _activityType.name);
+      if (detector.isEmpty) return;
+      // A course started before a crash-recovered resume is taken up
+      // silently: its cues were said by the earlier process.
+      final adopted =
+          _resumedLine.isEmpty ? null : detector.offer(_resumedLine);
+      if (adopted != null) {
+        _liveCourse = adopted.tracker;
+        _liveCourseName = adopted.candidate.name;
+      } else {
+        _courseDetector = detector;
+      }
     } catch (e) {
       debugPrint('nearby course lookup failed: $e');
     } finally {
@@ -1748,6 +1768,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _courseCue.value = null;
     _courseStoppedShort = false;
     _courseSettledSeconds = null;
+    _resumedLine = const [];
   }
 
   /// The summary's Done. A clean, synced finish that earned a moment may ask
@@ -3422,6 +3443,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         partial.metadata?[cm.MetadataKeys.indoorEstimated] == true;
     _storedTrack = List<cm.Waypoint>.from(partial.track);
     _track = List<cm.Waypoint>.from(cm.trackLine(partial.track));
+    _resumedLine = List<cm.Waypoint>.unmodifiable(_track);
     _distanceMetres = indoorEstimateResumed ? 0 : partial.distanceMetres;
     _elapsed = partial.duration;
     _lapCount = restoredLaps.length;
@@ -3482,6 +3504,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _startSteps = 0;
 
     _attachRecordingSideEffects();
+    unawaited(_loadLiveCourse());
 
     setState(() => _setScreenState(_ScreenState.recording));
     _announceA11yState(_l10n.runA11yStarted);
