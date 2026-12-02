@@ -30,11 +30,6 @@ const _lookAlikesLeft = <String, (int, String)>{
     'the next-event card is a gradient, which ListCard has no slot for '
         '(decisions § 2504)',
   ),
-  'lib/screens/coach_screen.dart': (
-    2,
-    'the context and plan chips, each holding a dropdown or opening a '
-        'menu of its own',
-  ),
   'lib/screens/event_detail_screen.dart': (
     1,
     'an attendee chip carrying its own attendance toggle, a 48 dp '

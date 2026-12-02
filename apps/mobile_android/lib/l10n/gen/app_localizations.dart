@@ -13364,11 +13364,17 @@ abstract class AppLocalizations {
   /// **'No runs'**
   String get coachContextNoRuns;
 
-  /// Context-strip runs chip prefix before the run-count selector
+  /// Coach context chip naming how many recent runs the Coach reads, and each option in its sheet; count is 10, 20, 50 or 100
   ///
   /// In en, this message translates to:
-  /// **'Last'**
-  String get coachContextLast;
+  /// **'{count, plural, one{Last {count} run} other{Last {count} runs}}'**
+  String coachContextLastRuns(int count);
+
+  /// Title of the Coach's runs-window sheet, and the accessible name of the runs chip that opens it
+  ///
+  /// In en, this message translates to:
+  /// **'Runs the Coach reads'**
+  String get coachRunsWindowTitle;
 
   /// Context-strip heart-rate-zones chip
   ///
