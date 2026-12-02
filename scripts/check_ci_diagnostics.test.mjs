@@ -639,6 +639,11 @@ const NOT_A_GUARD = new Map([
 	['scripts/dev_run_osrm.mjs', 'a local dev tool'],
 	['scripts/seed-run-tracks.mjs', 'a local dev seeding tool'],
 	['apps/backend/scripts/sql_lex.mjs', 'a lexer, consumed by four guards'],
+	[
+		'apps/backend/scripts/supabase_cli.mjs',
+		'the local Supabase CLI entry point behind bin/supabase, and the CLI '
+			+ 'chooser gen_types.mjs runs in CI; supabase_cli.test.mjs is its suite (decisions § 2712)',
+	],
 	['apps/backend/scripts/edge_function_neuter.mjs', "the vacuity guard's mutation operator"],
 	['apps/backend/scripts/pgtap_definer_neutralisers.mjs', "the pgtap guard's mutation operator"],
 	['apps/web/scripts/env_isolation.mjs', 'a vite plugin, loaded by the web build'],

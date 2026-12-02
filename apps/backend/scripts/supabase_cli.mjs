@@ -1,0 +1,410 @@
+#!/usr/bin/env node
+// `bin/supabase` / `pnpm supabase`: the one way to run the Supabase CLI
+// against this repo on a workstation. It runs the CLI version ci.yml pins,
+// against a config that CLI can read.
+//
+// Why: config.toml names the Mailpit section `[local_smtp]`, which only CLI
+// 2.108.0+ loads, while ci.yml pins 2.84.2 on purpose and CI renames the
+// section in its own checkout (.github/actions/setup-supabase-cli/
+// local_smtp_compat.sh). A workstation CLI between the two (2.95.4 is
+// common) refuses the config outright — `'config.config' has invalid keys:
+// local_smtp` — so `supabase start/status/db reset`, the e2e harness's
+// `supabase status` and every script that shells out to the CLI failed
+// locally while CI stayed green. And a CLI of another version formats
+// `gen types` output differently (decisions § 2712).
+//
+// What it does:
+//   1. Version: the installed `supabase` when it IS the pin; otherwise the
+//      pinned release, downloaded once from GitHub into
+//      ~/.cache/threkir/supabase-cli/<version>/ and verified against the
+//      release's own checksums file, as setup-supabase-cli does in CI.
+//      `npx supabase@<pin>` is NOT used: the npm package fetches its binary
+//      in a postinstall that npm >= 11.16 skips, after which npx silently
+//      runs whatever `supabase` is on PATH.
+//   2. Config: when that CLI predates `[local_smtp]`, the CLI runs against a
+//      temporary project dir that is a SIBLING of the real one
+//      (apps/.supabase-cli-XXXX/ for apps/backend), holding the renamed
+//      config.toml and a symlink to every other entry. A sibling, because
+//      Edge Functions import `../../../../web/src/lib/...`, which only
+//      resolves from the same depth. The repo's config.toml is never edited
+//      (several sessions share one checkout), and the dir is removed on exit.
+//
+// THREKIR_SUPABASE_CLI=<path> runs that binary instead (still applying the
+// config rename its version needs), e.g. offline with no cached pin.
+//
+// Run: bin/supabase <args...>   [--workdir <dir> or SUPABASE_WORKDIR; default apps/backend]
+// Unit tests: node --test apps/backend/scripts/supabase_cli.test.mjs
+
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const REPO = path.resolve(BACKEND, '..', '..');
+const CI = path.join(REPO, '.github', 'workflows', 'ci.yml');
+
+export const FIRST_WITH_LOCAL_SMTP = '2.108.0';
+export const COMPAT_DIR_PREFIX = '.supabase-cli-';
+
+/**
+ * The one Supabase CLI version ci.yml installs. Every `setup-supabase-cli`
+ * step names its `version:`; they must agree, or there is no single pin to
+ * match.
+ *
+ * @param {string} ciYml
+ * @returns {string}
+ */
+export function pinnedCliVersion(ciYml) {
+	const versions = new Set();
+	const lines = ciYml.split('\n');
+	lines.forEach((line, i) => {
+		if (!line.includes('./.github/actions/setup-supabase-cli')) return;
+		for (const next of lines.slice(i + 1, i + 8)) {
+			const m = /^\s+version:\s*['"]?([\d.]+)['"]?\s*$/.exec(next);
+			if (m) {
+				versions.add(m[1]);
+				break;
+			}
+		}
+	});
+	if (versions.size !== 1) {
+		throw new Error(`ci.yml's setup-supabase-cli steps name ${versions.size === 0 ? 'no' : 'several'} CLI versions (${[...versions].join(', ')}); expected one pin`);
+	}
+	return /** @type {string} */ ([...versions][0]);
+}
+
+/**
+ * Numeric dotted-version comparison, the order `sort -V` gives
+ * local_smtp_compat.sh.
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} negative, zero or positive
+ */
+export function compareVersions(a, b) {
+	const pa = a.split('.').map(Number);
+	const pb = b.split('.').map(Number);
+	for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+		const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+		if (d !== 0) return d;
+	}
+	return 0;
+}
+
+/** @param {string} version */
+export function readsLocalSmtp(version) {
+	return compareVersions(version, FIRST_WITH_LOCAL_SMTP) >= 0;
+}
+
+/**
+ * The same rename local_smtp_compat.sh's `sed 's/^\[local_smtp\]/[inbucket]/'`
+ * makes; the test suite holds the two byte-identical on the committed config.
+ *
+ * @param {string} text
+ */
+export function toInbucket(text) {
+	return text.replace(/^\[local_smtp\]/gm, '[inbucket]');
+}
+
+/**
+ * The first line of `supabase --version`, or null when it is not a version.
+ *
+ * @param {string} out
+ */
+export function parseVersion(out) {
+	const m = /^v?(\d+\.\d+\.\d+)\s*$/m.exec(out.trim().split('\n')[0] ?? '');
+	return m ? /** @type {string} */ (m[1]) : null;
+}
+
+/**
+ * Pull `--workdir <dir>` / `--workdir=<dir>` out of the arguments, resolved
+ * against `cwd`. The wrapper hands the CLI the dir it must use instead.
+ *
+ * @param {string[]} args
+ * @param {string} cwd
+ * @returns {{ workdir: string | null, rest: string[] }}
+ */
+export function splitWorkdir(args, cwd) {
+	/** @type {string | null} */
+	let workdir = null;
+	/** @type {string[]} */
+	const rest = [];
+	for (let i = 0; i < args.length; i++) {
+		const a = /** @type {string} */ (args[i]);
+		if (a === '--') {
+			rest.push(...args.slice(i));
+			break;
+		}
+		if (a === '--workdir') {
+			const v = args[i + 1];
+			if (v === undefined) throw new Error('--workdir needs a directory');
+			workdir = path.resolve(cwd, v);
+			i++;
+		} else if (a.startsWith('--workdir=')) {
+			workdir = path.resolve(cwd, a.slice('--workdir='.length));
+		} else {
+			rest.push(a);
+		}
+	}
+	return { workdir, rest };
+}
+
+/**
+ * The release asset suffix for this machine, as setup-supabase-cli names it.
+ *
+ * @param {string} platform
+ * @param {string} arch
+ */
+export function releaseAsset(platform, arch) {
+	/** @type {Record<string, string>} */
+	const oses = { linux: 'linux', darwin: 'darwin' };
+	/** @type {Record<string, string>} */
+	const cpus = { x64: 'amd64', arm64: 'arm64' };
+	const os_ = oses[platform];
+	const cpu = cpus[arch];
+	return os_ && cpu ? `${os_}_${cpu}` : null;
+}
+
+/**
+ * The tarball the release's checksums file lists for `asset`, and its digest.
+ * Upstream renamed the tarball between 2.84.2 (`supabase_linux_amd64.tar.gz`)
+ * and 2.109.1 (`supabase_<ver>_linux_amd64.tar.gz`); the file that states the
+ * digest names the asset, so read the name from it.
+ *
+ * @param {string} checksums
+ * @param {string} asset
+ * @returns {{ name: string, sha256: string } | null}
+ */
+export function tarballFromChecksums(checksums, asset) {
+	for (const line of checksums.split('\n')) {
+		const m = /^([0-9a-f]{64})\s+\*?(\S+)$/.exec(line.trim());
+		if (m && /** @type {string} */ (m[2]).endsWith(`_${asset}.tar.gz`)) {
+			return { name: /** @type {string} */ (m[2]), sha256: /** @type {string} */ (m[1]) };
+		}
+	}
+	return null;
+}
+
+/**
+ * True for a `supabase` that is one of these wrappers rather than the CLI —
+ * bin/supabase in any checkout — so a PATH that holds bin/ cannot recurse.
+ *
+ * @param {string} file
+ */
+function isWrapper(file) {
+	const st = fs.statSync(file);
+	return st.size < 64 * 1024 && fs.readFileSync(file, 'utf8').includes('supabase_cli.mjs');
+}
+
+/**
+ * The first executable `supabase` on `pathEnv` that is the real CLI.
+ *
+ * @param {string} pathEnv
+ * @returns {string | null}
+ */
+export function findCliOnPath(pathEnv) {
+	for (const dir of pathEnv.split(path.delimiter)) {
+		if (!dir) continue;
+		const file = path.join(dir, 'supabase');
+		try {
+			fs.accessSync(file, fs.constants.X_OK);
+			if (!fs.statSync(file).isFile() || isWrapper(file)) continue;
+			return file;
+		} catch {
+			continue;
+		}
+	}
+	return null;
+}
+
+/**
+ * Which binary to run: an explicit override, the installed CLI when it is
+ * the pin, otherwise the cached pinned release.
+ *
+ * @param {{ pin: string, override?: string | null, installed: { path: string, version: string | null } | null }} o
+ * @returns {{ kind: 'override' | 'installed' | 'pinned', path?: string }}
+ */
+export function chooseCli({ pin, override, installed }) {
+	if (override) return { kind: 'override', path: override };
+	if (installed && installed.version === pin) return { kind: 'installed', path: installed.path };
+	return { kind: 'pinned' };
+}
+
+/** @param {string} file */
+function sha256File(file) {
+	return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+/** @param {string} dir */
+function cachedBinaryOk(dir) {
+	const bin = path.join(dir, 'supabase');
+	const digest = path.join(dir, 'supabase.sha256');
+	try {
+		return fs.readFileSync(digest, 'utf8').trim() === sha256File(bin);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * @param {string} url
+ * @returns {Promise<Buffer>}
+ */
+async function download(url) {
+	let last;
+	for (let attempt = 1; attempt <= 4; attempt++) {
+		try {
+			const res = await fetch(url, { signal: AbortSignal.timeout(300_000) });
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			return Buffer.from(await res.arrayBuffer());
+		} catch (e) {
+			last = e;
+			if (attempt < 4) await new Promise((r) => setTimeout(r, attempt * 2000));
+		}
+	}
+	throw new Error(`could not download ${url}: ${String(last)}`);
+}
+
+/**
+ * The pinned CLI's path under `cacheRoot`, downloading and verifying it first
+ * when it is missing or its recorded digest no longer matches.
+ *
+ * @param {string} version
+ * @param {string} cacheRoot
+ */
+export async function ensurePinnedCli(version, cacheRoot) {
+	const dir = path.join(cacheRoot, version);
+	if (cachedBinaryOk(dir)) return path.join(dir, 'supabase');
+
+	const asset = releaseAsset(process.platform, process.arch);
+	if (!asset) throw new Error(`no Supabase CLI release asset for ${process.platform}/${process.arch}; set THREKIR_SUPABASE_CLI to a ${version} binary`);
+	console.error(`bin/supabase: installing Supabase CLI ${version} (the ci.yml pin) into ${dir}`);
+	const base = `https://github.com/supabase/cli/releases/download/v${version}`;
+	const checksums = await download(`${base}/checksums.txt`).catch(() => download(`${base}/supabase_${version}_checksums.txt`));
+	const tarball = tarballFromChecksums(checksums.toString('utf8'), asset);
+	if (!tarball) throw new Error(`the v${version} checksums file lists no ${asset} tarball`);
+	const body = await download(`${base}/${tarball.name}`);
+	const got = createHash('sha256').update(body).digest('hex');
+	if (got !== tarball.sha256) throw new Error(`${tarball.name} sha256 ${got} does not match the release checksums (${tarball.sha256})`);
+
+	// Built beside its final name and renamed into place, so two sessions
+	// installing at once never see a half-written binary.
+	fs.mkdirSync(cacheRoot, { recursive: true });
+	const tmp = fs.mkdtempSync(path.join(cacheRoot, `.${version}-`));
+	try {
+		fs.writeFileSync(path.join(tmp, tarball.name), body);
+		execFileSync('tar', ['-xzf', path.join(tmp, tarball.name), '-C', tmp, 'supabase']);
+		fs.rmSync(path.join(tmp, tarball.name));
+		fs.chmodSync(path.join(tmp, 'supabase'), 0o755);
+		fs.writeFileSync(path.join(tmp, 'supabase.sha256'), `${sha256File(path.join(tmp, 'supabase'))}\n`);
+		fs.rmSync(dir, { recursive: true, force: true });
+		try {
+			fs.renameSync(tmp, dir);
+		} catch (e) {
+			if (!cachedBinaryOk(dir)) throw e;
+		}
+	} finally {
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
+	return path.join(dir, 'supabase');
+}
+
+/**
+ * The project dir a CLI of `version` can read: `source` itself, or — when
+ * the CLI predates `[local_smtp]` and the config has one — a sibling dir
+ * with the renamed config.toml and a symlink to everything else.
+ *
+ * @param {string} source a Supabase project dir (holds supabase/config.toml)
+ * @param {string} version the CLI version that will read it
+ * @returns {{ workdir: string, compat: boolean, cleanup: () => void }}
+ */
+export function prepareWorkdir(source, version) {
+	const plain = { workdir: source, compat: false, cleanup: () => {} };
+	const configPath = path.join(source, 'supabase', 'config.toml');
+	if (readsLocalSmtp(version) || !fs.existsSync(configPath)) return plain;
+	const config = fs.readFileSync(configPath, 'utf8');
+	if (!/^\[local_smtp\]/m.test(config)) return plain;
+
+	const workdir = fs.mkdtempSync(path.join(path.dirname(source), COMPAT_DIR_PREFIX));
+	const cleanup = () => fs.rmSync(workdir, { recursive: true, force: true });
+	try {
+		for (const entry of fs.readdirSync(source)) {
+			if (entry === 'supabase') continue;
+			fs.symlinkSync(path.join(source, entry), path.join(workdir, entry));
+		}
+		fs.mkdirSync(path.join(workdir, 'supabase'));
+		for (const entry of fs.readdirSync(path.join(source, 'supabase'))) {
+			if (entry === 'config.toml') continue;
+			fs.symlinkSync(path.join(source, 'supabase', entry), path.join(workdir, 'supabase', entry));
+		}
+		fs.writeFileSync(path.join(workdir, 'supabase', 'config.toml'), toInbucket(config));
+	} catch (e) {
+		cleanup();
+		throw e;
+	}
+	return { workdir, compat: true, cleanup };
+}
+
+/**
+ * The CLI binary to run and its version.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {Promise<{ path: string, version: string }>}
+ */
+export async function resolveCli(env = process.env) {
+	const pin = pinnedCliVersion(fs.readFileSync(CI, 'utf8'));
+	const versionOf = (/** @type {string} */ bin) => {
+		const r = spawnSync(bin, ['--version'], { encoding: 'utf8' });
+		return r.status === 0 ? parseVersion(r.stdout) : null;
+	};
+	const onPath = findCliOnPath(env.PATH ?? '');
+	const choice = chooseCli({
+		pin,
+		override: env.THREKIR_SUPABASE_CLI || null,
+		installed: onPath ? { path: onPath, version: versionOf(onPath) } : null,
+	});
+	if (choice.kind === 'pinned') {
+		const cacheRoot = path.join(env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'threkir', 'supabase-cli');
+		return { path: await ensurePinnedCli(pin, cacheRoot), version: pin };
+	}
+	const bin = /** @type {string} */ (choice.path);
+	const version = versionOf(bin);
+	if (!version) throw new Error(`${bin} --version did not print a version`);
+	return { path: bin, version };
+}
+
+async function main() {
+	const { workdir: given, rest } = splitWorkdir(process.argv.slice(2), process.cwd());
+	const source = given ?? (process.env.SUPABASE_WORKDIR ? path.resolve(process.env.SUPABASE_WORKDIR) : BACKEND);
+	const cli = await resolveCli();
+	const { workdir, cleanup } = prepareWorkdir(source, cli.version);
+
+	// The project dir goes in SUPABASE_WORKDIR, which the CLI reads like
+	// `--workdir`, so the argv is the caller's own: `--version` still works,
+	// and a `pkill -f` on the CLI's command line (bin/payments-dev.sh) still
+	// matches.
+	const child = spawn(cli.path, rest, { stdio: 'inherit', env: { ...process.env, SUPABASE_WORKDIR: workdir } });
+	// Ctrl-C reaches the CLI through the terminal's process group; forwarding
+	// SIGINT as well would hand it two and cut its container teardown short.
+	process.on('SIGINT', () => {});
+	for (const sig of /** @type {const} */ (['SIGTERM', 'SIGHUP'])) process.on(sig, () => child.kill(sig));
+	child.on('error', (e) => {
+		cleanup();
+		console.error(`bin/supabase: could not run ${cli.path}: ${e.message}`);
+		process.exit(127);
+	});
+	child.on('exit', (code, signal) => {
+		cleanup();
+		process.exit(code ?? 128 + (signal ? os.constants.signals[signal] : 0));
+	});
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main().catch((e) => {
+		console.error(`bin/supabase: ${e instanceof Error ? e.message : String(e)}`);
+		process.exit(1);
+	});
+}
