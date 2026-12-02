@@ -1358,7 +1358,10 @@ class _CoachScreenState extends State<CoachScreen> {
         icon: const Icon(Icons.headset_mic_outlined),
         label: l10n.guidedRunsTitle,
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const GuidedRunsScreen()),
+          MaterialPageRoute<void>(
+            settings: ScreenName.guidedRuns.settings,
+            builder: (_) => const GuidedRunsScreen(),
+          ),
         ),
         menuOnly: true,
       ),
@@ -1369,6 +1372,7 @@ class _CoachScreenState extends State<CoachScreen> {
           label: l10n.coachingTitle,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
+              settings: ScreenName.coaching.settings,
               builder: (_) =>
                   CoachingScreen(api: widget.api, preferences: prefs),
             ),
