@@ -31,10 +31,12 @@ scripts/parks/
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
     park.json                    the spec, written by hand
-    snapshot.json                source data, written by fetch_snapshot.mjs
+    snapshot.json                source data, written by fetch_snapshot.mjs (layout kept by build.mjs)
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
 ```
+
+Course GeoJSON and `snapshot.json` are written by `lib/compact_json.mjs`: one-space indent, but an array of scalars or an object of only numbers sits on one line, so each position (`[lng,lat,ele]`), each snapshot node (`{"lat":…,"lon":…,"ele":…}`) and each way's node list is one line, and a moved point shows as one changed line in a diff. Numbers are written exactly as `JSON.stringify` writes them (the build already rounds positions to 6 decimal places, about 0.1 m, and elevations to 0.1 m), so nothing the matcher, gate or tests read changes. Tags and every other object with a string in it stay one key per line. `build.mjs` rewrites a snapshot in this layout without changing its value, and `--check` refuses one that is not in it, so a park folder made with an older layout only needs a plain build (decisions § 2738). `manifest.json` keeps its two-space layout: it is the route guide and gate result a reviewer reads line by line, and it is a small share of a park's bytes.
 
 ## Overpass instances
 
@@ -103,7 +105,7 @@ A course the build cannot build at all (a way missing from the snapshot, a trace
 
 Name a course after the park and its distance ("Deep Run Park, 5 km", "Swift Creek Loop, 5 km"). Never after an event that uses the same paths: the build and the payload check refuse any string in the spec or manifest that says parkrun or parkwalk in any spelling, or links to its site (`lib/third_party_marks.mjs`). Where an organised group regularly uses the paths, set the course's `shared_use` (today only `saturday_morning_group`); the clients show a give-way note that names no one.
 
-`node scripts/parks/build.mjs --check <dir>` fails when a committed output no longer matches its spec and snapshot.
+`node scripts/parks/build.mjs --check <dir>` fails when a committed output no longer matches its spec and snapshot, or the snapshot is not in the compact layout.
 
 Every `park.json` `park` names its `kind`: `park`, or `trail` for a long trail through several parks that belongs to none (the Virginia Capital Trail). `agency` still says who runs it (`other` for the Capital Trail, a VDOT trail). The payload check refuses a missing or unknown kind, and the clients label a trail "Trail" in place of its agency.
 
