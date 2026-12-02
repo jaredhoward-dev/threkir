@@ -1,0 +1,138 @@
+{
+ "park": {
+  "slug": "rocky-mountain-beaver-meadows",
+  "name": "Rocky Mountain National Park: Upper Beaver Meadows",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "romo",
+  "region_code": "US-CO",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/romo/planyourvisit/maps.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/romo/planyourvisit/maps.htm",
+   "https://www.nps.gov/romo/planyourvisit/timed-entry-permit-system.htm",
+   "https://www.nps.gov/romo/planyourvisit/road_status.htm",
+   "https://www.nps.gov/romo/planyourvisit/special_use_permits.htm",
+   "https://www.nps.gov/romo/planyourvisit/fees.htm",
+   "https://www.nps.gov/romo/planyourvisit/area_closures.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27ROMO%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   174575641,
+   174575643,
+   253539591,
+   253539592,
+   253539593,
+   253539594,
+   253539595,
+   549788011,
+   1098410081,
+   1224643523
+  ],
+  "refused": {},
+  "fords": [],
+  "joins": [
+   {
+    "nodes": [
+     10057319352,
+     11357162215
+    ],
+    "reason": "OSM ends two pieces of the Beaver Meadows / Moraine Park trail complex 1.7 m apart where the NPS Public Trails layer draws one continuous line"
+   }
+  ],
+  "access_notes": [
+   "Timed entry: from May 22 to Oct. 18, 2026, a vehicle entering the Bear Lake Road corridor between 5 a.m. and 6 p.m. needs a Timed Entry+ Bear Lake Road reservation, and from May 22 to Oct. 12 the rest of the park, including Lily Lake, Lumpy Ridge, Wild Basin and East Inlet, needs a Timed Entry reservation between 9 a.m. and 2 p.m.; arriving outside those hours avoids it, bicycle entrants need none, and an entrance pass is needed as well (https://www.nps.gov/romo/planyourvisit/timed-entry-permit-system.htm, checked 2026-12-02).",
+   "The entrance fee applies on foot too: $15 a day or $20 for 7 days per person aged 16 or over arriving on foot or by bicycle, $30 a day per private vehicle (https://www.nps.gov/romo/planyourvisit/fees.htm, checked 2026-12-02).",
+   "Trail Ridge Road closes to through travel for the winter at Many Parks Curve and the Colorado River Trailhead and typically reopens in the last week of May; Bear Lake Road stays open all year with snow and ice possible, while Upper Beaver Meadows Road and Fern Lake Road close to vehicles in winter (https://www.nps.gov/romo/planyourvisit/road_status.htm, checked 2026-12-02).",
+   "The Bear Lake and Moraine Park shuttles run through mid-October, weather permitting (https://www.nps.gov/romo/planyourvisit/timed-entry-permit-system.htm, checked 2026-12-02).",
+   "An organised gathering, such as a race or group run, needs written authorization from the park before the event: a special use permit with a $350 fee, applied for at least two weeks ahead, possibly with proof of liability insurance, and the area stays open to other visitors (https://www.nps.gov/romo/planyourvisit/special_use_permits.htm, checked 2026-12-02).",
+   "From Sept. 1 to Oct. 31 foot travel off roads and trails is closed from 5 p.m. to 10 a.m. in Moraine Park, Upper Beaver Meadows, Horseshoe Park, Harbison Meadow and Holzwarth Meadow for the elk rut; the courses stay on trail and are not closed by it (https://www.nps.gov/romo/planyourvisit/area_closures.htm, checked 2026-12-02).",
+   "The trails are at about 2,500 to 2,590 m above sea level: expect thin air, afternoon thunderstorms in summer, and snow on the meadow trails in winter (https://www.nps.gov/romo/planyourvisit/maps.htm, checked 2026-12-02).",
+   "Upper Beaver Meadows Road, the only road to this course's trailhead lot, is closed to vehicles in winter, so the course is reached on foot from US 36 in that season; NPS gives no fixed dates (https://www.nps.gov/romo/planyourvisit/road_status.htm, checked 2026-12-02).",
+   "Every walked way lies within 25 m of the Beaver Meadows / Moraine Park Complex Trail in the NPS Public Trails layer for ROMO, which lists it as open to hikers and pack and saddle stock (a few segments Unknown), so expect horses throughout (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27ROMO%27&outFields=*&f=geojson, checked 2026-12-02)."
+  ],
+  "seasonal_closures": [
+   {
+    "trails": "Upper Beaver Meadows and Moraine Park, off trail only",
+    "closure": "Elk rut: foot travel off roads and trails is closed 5 p.m. to 10 a.m.; the course stays on trail, so it is not closed.",
+    "source_urls": [
+     "https://www.nps.gov/romo/planyourvisit/area_closures.htm"
+    ],
+    "courses": [],
+    "closed_from": "09-01",
+    "reopens_on": "10-31"
+   }
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "rocky-mountain-beaver-meadows-5k",
+   "name": "Rocky Mountain National Park, Beaver Meadows 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    174575641,
+    174575643,
+    253539591,
+    253539592,
+    253539593,
+    253539594,
+    253539595,
+    549788011,
+    1098410081,
+    1224643523
+   ],
+   "lead_in_via": [
+    1852394427,
+    3108604732,
+    3108604697,
+    1852394330
+   ],
+   "loop_via": [
+    1852394330,
+    1852394333,
+    1852394382,
+    8781003765,
+    8781003777,
+    1852394351,
+    1852394345,
+    1852394336,
+    2594588788,
+    2594588761,
+    2594588674,
+    11430161878,
+    2594588635,
+    2594588606,
+    2594588595,
+    2594588512,
+    2594588502,
+    2594588479,
+    2594588477,
+    10057316707,
+    10057319357,
+    10057319356,
+    2594588591,
+    2594588588,
+    2594588376,
+    5523710428,
+    11357162218,
+    2594588690,
+    5523696477,
+    1852394330
+   ],
+   "start_note": "Start on the Upper Beaver Meadows Trail just below the Upper Beaver Meadows trailhead lot. A 290 m lead-in down the trailhead path to the meadow, then one 4.4 km lap of the Beaver Meadows / Moraine Park trail complex through the open meadow and ponderosa edge, and back up the same path to finish. Stock trails at about 2,500-2,590 m with about 140 m of climb, shared with horses. Upper Beaver Meadows Road is closed to vehicles in winter.",
+   "route_guide": {
+    "getting_there": "Drive Upper Beaver Meadows Road to the trailhead lot at its end (the road is closed to vehicles in winter). The start line is a few metres down the Upper Beaver Meadows Trail from the lot.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}
