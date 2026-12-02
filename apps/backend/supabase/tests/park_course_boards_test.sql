@@ -4,7 +4,8 @@
 --
 -- The real Pocahontas catalogue is loaded through private.load_park_catalogue,
 -- the call the release sync makes in production, so the parks, segments,
--- lines and checkpoints here have prod's exact shape. Each run then lands the
+-- lines and checkpoints here have prod's exact shape (under the suite's own
+-- park slug, so no other data shares its boards). Each run then lands the
 -- way a phone sync lands it (the row with its track_url, then the object
 -- behind it), which queues its segment_match job, and is scored the way the
 -- segment-match Edge Function scores it: segment_match_run_source for the
@@ -77,6 +78,12 @@ insert into pcb_runs values
   ('50k_one_lap', 'swift-creek-50k', 37.360357, -77.593404, 37.400028, -77.536001, '[]'::jsonb);
 -- <<< END GENERATED
 
+-- The park goes in under a slug of its own. The load keys a park by its slug,
+-- so under the real one it would land on a database's existing Pocahontas
+-- (the demo dataset loads it, with other runners' times on every course) and
+-- every board read below would rank those runners too.
+update pcb_payload set j = jsonb_set(j, '{park,slug}', to_jsonb('pcb-pocahontas'::text));
+
 grant select on pcb_payload, pcb_lines, pcb_runs to service_role, authenticated;
 
 -- ── Fixture ──
@@ -121,7 +128,7 @@ language sql stable as $$ select t0 + p_day * interval '1 day' from pcb_clock $$
 create function pg_temp.pcb_seg(p_slug text) returns uuid
 language sql stable as $$
   select pc.global_segment_id from park_courses pc join parks p on p.id = pc.park_id
-   where p.slug = 'pocahontas' and pc.slug = p_slug
+   where p.slug = 'pcb-pocahontas' and pc.slug = p_slug
 $$;
 
 -- A run as a phone sync lands it: the row naming its track, then the upload.
@@ -178,13 +185,13 @@ select is(
 select is(
   (select array_agg(pc.slug || ':' || coalesce(pc.laps::text, '-') || ':' || jsonb_array_length(pc.checkpoints) || ':' || pc.status
                     order by pc.slug)
-     from park_courses pc join parks p on p.id = pc.park_id where p.slug = 'pocahontas'),
+     from park_courses pc join parks p on p.id = pc.park_id where p.slug = 'pcb-pocahontas'),
   array['beaver-lake-trail:1:4:open', 'swift-creek-10k:2:6:open', 'swift-creek-50k:2:12:open',
         'swift-creek-5k:1:3:open', 'swift-creek-half:1:6:open', 'swift-creek-marathon:2:12:open'],
   'each course carries its laps and its checkpoints, open');
 
 select is(
-  (select timezone from parks where slug = 'pocahontas'), 'America/New_York',
+  (select timezone from parks where slug = 'pcb-pocahontas'), 'America/New_York',
   'the park seasons in New York time');
 
 -- The matcher tests time every course by the lines the fixture derives (or
@@ -323,7 +330,7 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cb0c3",
 select results_eq(
   $$ select display_name, time_seconds
        from global_segment_leaderboard(pg_temp.pcb_seg('beaver-lake-trail'), null, null, 10, null,
-              (select park_season(p) from parks p where p.slug = 'pocahontas')) $$,
+              (select park_season(p) from parks p where p.slug = 'pcb-pocahontas')) $$,
   $$ values ('Pcb Runner A'::text, pg_temp.pcb_time('beaver_three_laps', 'beaver-lake-trail')),
             ('Pcb Runner B'::text, pg_temp.pcb_time('beaver_canopy', 'beaver-lake-trail')) $$,
   'this season''s Beaver Lake board: A''s best (the three-lap run), then B; the 2025 run is not on it');
@@ -331,7 +338,7 @@ select results_eq(
 select results_eq(
   $$ select display_name, completions::int
        from global_segment_completions(pg_temp.pcb_seg('beaver-lake-trail'),
-              (select park_season(p) from parks p where p.slug = 'pocahontas'), 10)
+              (select park_season(p) from parks p where p.slug = 'pcb-pocahontas'), 10)
       order by display_name $$,
   $$ values ('Pcb Runner A'::text, 2), ('Pcb Runner B'::text, 1) $$,
   'most completions: A on two days, B on one (the refused shortcut does not count)');
@@ -340,7 +347,7 @@ select results_eq(
   $$ select pc.slug, r.display_name, r.time_seconds
        from park_course_records() r join park_courses pc on pc.id = r.course_id
        join parks p on p.id = pc.park_id
-      where p.slug = 'pocahontas' order by pc.slug $$,
+      where p.slug = 'pcb-pocahontas' order by pc.slug $$,
   $$ values ('beaver-lake-trail'::text, 'Pcb Runner A'::text, pg_temp.pcb_time('beaver_three_laps', 'beaver-lake-trail')),
             ('swift-creek-5k'::text, 'Pcb Runner A'::text, pg_temp.pcb_time('5k_two_passes_slow_fast', 'swift-creek-5k')) $$,
   'park_course_records: this season''s record on Beaver Lake and the 5K, and nothing on a course nobody has run');
@@ -348,7 +355,7 @@ select results_eq(
 select is(
   (select array_agg(display_name order by time_seconds)
      from global_segment_leaderboard(pg_temp.pcb_seg('swift-creek-5k'), null, null, 10, null,
-            (select park_season(p) from parks p where p.slug = 'pocahontas'))),
+            (select park_season(p) from parks p where p.slug = 'pcb-pocahontas'))),
   array['Pcb Runner A', 'Pcb Runner B'],
   'the 5K board holds A and B (one lap of the 10K), not E''s faster private run');
 
@@ -357,7 +364,7 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cb0e5",
 select is(
   (select array_agg(display_name order by time_seconds)
      from global_segment_leaderboard(pg_temp.pcb_seg('swift-creek-5k'), null, null, 10, null,
-            (select park_season(p) from parks p where p.slug = 'pocahontas'))),
+            (select park_season(p) from parks p where p.slug = 'pcb-pocahontas'))),
   array['Pcb Runner E', 'Pcb Runner A', 'Pcb Runner B'],
   'E''s own board shows their private run first');
 
@@ -366,9 +373,9 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cb0a1",
 select results_eq(
   $$ select course_slug, park_slug, region_code, time_seconds, season, season_rank
        from run_park_course_times('cb000000-0000-4000-8000-000000000003') $$,
-  $$ values ('beaver-lake-trail'::text, 'pocahontas'::text, 'US-VA'::text,
+  $$ values ('beaver-lake-trail'::text, 'pcb-pocahontas'::text, 'US-VA'::text,
              pg_temp.pcb_time('beaver_three_laps', 'beaver-lake-trail'),
-             (select park_season(p) from parks p where p.slug = 'pocahontas'), 1) $$,
+             (select park_season(p) from parks p where p.slug = 'pcb-pocahontas'), 1) $$,
   'run_park_course_times: the three-lap run is this season''s record on Beaver Lake');
 
 select results_eq(
@@ -435,7 +442,7 @@ select is(
   array['swift-creek-10k'], 'and timed on the open 10K');
 
 update park_courses pc set status = 'closed', status_note = 'Closed for the test.'
-  from parks p where p.id = pc.park_id and p.slug = 'pocahontas' and pc.slug = 'swift-creek-10k';
+  from parks p where p.id = pc.park_id and p.slug = 'pcb-pocahontas' and pc.slug = 'swift-creek-10k';
 
 select is(
   (select pg_temp.pcb_seg('swift-creek-10k') = any (array(
@@ -519,7 +526,7 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cb0c3",
 select results_eq(
   $$ select display_name, time_seconds
        from global_segment_leaderboard(pg_temp.pcb_seg('swift-creek-10k'), null, null, 10, null,
-              (select park_season(p) from parks p where p.slug = 'pocahontas')) $$,
+              (select park_season(p) from parks p where p.slug = 'pcb-pocahontas')) $$,
   $$ values ('Pcb Runner A'::text, pg_temp.pcb_time('10k_clean', 'swift-creek-10k')) $$,
   'the closed course''s board still ranks it, and only it');
 select is(
@@ -533,7 +540,7 @@ select is(
 reset role;
 set local "request.jwt.claims" = '{}';
 update park_courses pc set status = 'seasonal', status_note = 'Seasonal for the test.'
-  from parks p where p.id = pc.park_id and p.slug = 'pocahontas' and pc.slug = 'swift-creek-10k';
+  from parks p where p.id = pc.park_id and p.slug = 'pcb-pocahontas' and pc.slug = 'swift-creek-10k';
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
 select is(
