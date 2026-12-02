@@ -700,6 +700,23 @@
 							<OldMatchNote segment={course.segment} />
 							{#if fastest == null}
 								<p class="muted">{m('segments.loading')}</p>
+							{:else if fastest.length === 0 && (genderFilter || ageFilter)}
+								<!-- The course has times; these filters leave none. Saying
+								     "run it and yours is the first" here would be untrue. -->
+								<p class="muted" data-testid="park-board-empty-filtered">
+									{m('segments.noEffortsFiltered')}
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										onclick={() => {
+											genderFilter = null;
+											ageFilter = null;
+										}}
+										data-testid="park-board-clear-filters"
+									>
+										{m('segments.clearFilters')}
+									</button>
+								</p>
 							{:else if fastest.length === 0}
 								<p class="muted" data-testid="park-board-empty">{m('parks.noEfforts')}</p>
 							{:else}

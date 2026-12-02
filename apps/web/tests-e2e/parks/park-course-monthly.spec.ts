@@ -185,6 +185,19 @@ test.describe('monthly park course boards', () => {
 		await expect(page).toHaveURL(new RegExp(`${base}$`));
 	});
 
+	test('filters that leave the board empty say so, and Clear filters brings the times back', async ({ page }) => {
+		const p = planted!;
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
+		const rows = page.getByTestId('park-board').locator('li');
+		await expect(rows.first()).toBeVisible();
+		await page.getByTestId('park-board-filters').locator('select').nth(1).selectOption('18-19');
+		await expect(page.getByTestId('park-board-empty-filtered')).toContainText('No efforts match this filter');
+		await expect(page.getByTestId('park-board-empty')).toHaveCount(0);
+		await page.getByTestId('park-board-clear-filters').click();
+		await expect(rows.first()).toBeVisible();
+		await expect(page.getByTestId('park-board-empty-filtered')).toHaveCount(0);
+	});
+
 	test('a board read that lands after a newer pick is dropped, not shown under the newer month', async ({ page, mockRoute }) => {
 		const p = planted!;
 		let release!: () => void;
