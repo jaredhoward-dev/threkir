@@ -35648,6 +35648,12 @@ abstract class AppLocalizations {
   /// **'No times on this board yet. Run the course and yours is the first.'**
   String get parksNoEfforts;
 
+  /// Park course boards: spoken to a screen reader once a board the runner re-sorted, re-filtered or moved to another period has loaded; how many runners it shows. Web key parks.boardStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{No times on this board yet.} =1{{n} runner on this board.} other{{n} runners on this board.}}'**
+  String parksBoardStatus(int n);
+
   /// Park courses (#1313): web key parks.signInForBoards.
   ///
   /// In en, this message translates to:

@@ -21309,6 +21309,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksNoEfforts => 'このランキングにはまだタイムがありません。コースを走れば最初のタイムを残せます。';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'このランキングのランナーは$n人です。',
+      zero: 'このランキングにはまだタイムがありません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards => 'このコースのランキングを見るにはサインインしてください。';
 
   @override

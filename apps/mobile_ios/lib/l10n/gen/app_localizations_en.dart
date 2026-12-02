@@ -22651,6 +22651,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'No times on this board yet. Run the course and yours is the first.';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n runners on this board.',
+      one: '$n runner on this board.',
+      zero: 'No times on this board yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards => 'Sign in to see this course\'s boards.';
 
   @override

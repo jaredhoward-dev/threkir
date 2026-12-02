@@ -8160,6 +8160,7 @@ export const messages = {
 	"parks.monthRunners": "{n, plural, other {今月#人}}",
 	"parks.monthRunnersFailed": "今月各コースを走った人数を読み込めませんでした。",
 	"parks.noEfforts": "このランキングにはまだタイムがありません。コースを走れば最初のタイムを残せます。",
+	"parks.boardStatus": "{n, plural, =0 {このランキングにはまだタイムがありません。} other {このランキングのランナーは#人です。}}",
 	"parks.signInForBoards": "このコースのランキングを見るにはサインインしてください。",
 	"parks.signIn": "サインイン",
 	"parks.boardFailed": "このランキングを読み込めませんでした。",

@@ -8164,6 +8164,7 @@ export const messages = {
 	"parks.monthRunners": "{n, plural, one {# corredor este mês} other {# corredores este mês}}",
 	"parks.monthRunnersFailed": "Não foi possível carregar quantos correram cada percurso este mês.",
 	"parks.noEfforts": "Ainda não há tempos nesta classificação. Corra o percurso e o seu será o primeiro.",
+	"parks.boardStatus": "{n, plural, =0 {Ainda não há tempos nesta classificação.} one {# corredor nesta classificação.} other {# corredores nesta classificação.}}",
 	"parks.signInForBoards": "Inicie sessão para ver as classificações deste percurso.",
 	"parks.signIn": "Iniciar sessão",
 	"parks.boardFailed": "Não foi possível carregar esta classificação.",

@@ -171,6 +171,22 @@ test.describe('monthly park course boards', () => {
 		await expect(page.getByTestId('park-period-next')).toBeEnabled();
 		await expect(rows.nth(0).locator('.value')).toHaveText('8:20');
 		await expect(rows.nth(1).locator('.value')).toHaveText('9:10');
+		await expect(page.getByTestId('park-board-status')).toHaveText('2 runners on this board.');
+
+		// Stepping forward into the park's month turns Next off while it holds
+		// focus. It is turned off with aria-disabled, never the disabled
+		// attribute: the HTML focus fixup rule sends focus from a button that
+		// becomes disabled to the page body (Firefox does; Chromium, which this
+		// suite runs, keeps it, so the attribute is what is asserted).
+		const next = page.getByTestId('park-period-next');
+		await next.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByTestId('park-period-month')).toHaveText(label(thisMonth));
+		await expect(next).toBeDisabled();
+		await expect(next).not.toHaveAttribute('disabled');
+		await expect(next).toBeFocused();
+		await page.getByTestId('park-period-prev').click();
+		await expect(rows.nth(0).locator('.value')).toHaveText('8:20');
 
 		await page.getByTestId('park-board-completions').click();
 		await expect(rows).toHaveCount(2);

@@ -22941,6 +22941,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun temps dans ce classement pour l\'instant. Courez le parcours et le vôtre sera le premier.';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n coureurs dans ce classement.',
+      one: '$n coureur dans ce classement.',
+      zero: 'Pas encore de temps dans ce classement.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards =>
       'Connectez-vous pour voir les classements de ce parcours.';
 

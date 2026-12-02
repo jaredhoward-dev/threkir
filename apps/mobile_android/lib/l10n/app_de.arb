@@ -6092,6 +6092,7 @@
   "parksMonthRunners": "{n, plural, one {{n} Läufer diesen Monat} other {{n} Läufer diesen Monat}}",
   "parksMonthRunnersFailed": "Wie viele diesen Monat jede Strecke gelaufen sind, konnte nicht geladen werden.",
   "parksNoEfforts": "Noch keine Zeiten auf dieser Liste. Lauf die Strecke, und deine ist die erste.",
+  "parksBoardStatus": "{n, plural, =0{Noch keine Zeiten auf dieser Liste.} =1{{n} Läufer auf dieser Liste.} other{{n} Läufer auf dieser Liste.}}",
   "parksSignInForBoards": "Melde dich an, um die Bestenlisten dieser Strecke zu sehen.",
   "parksSignIn": "Anmelden",
   "parksBoardFailed": "Diese Liste konnte nicht geladen werden.",
