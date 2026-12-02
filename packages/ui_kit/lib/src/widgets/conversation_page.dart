@@ -18,9 +18,8 @@ import 'package:flutter/material.dart';
 /// footer reads an inset itself. With no footer the body clears it.
 ///
 /// The header is capped at [headerMaxFraction] of the body's height and
-/// scrolls inside that cap: at large text a plan-change card or the Coach's
-/// context strip would otherwise outgrow a phone and push the composer off
-/// the bottom. The cap is a share of the space the body has, not of the
+/// scrolls inside that cap: at large text a plan-change card would otherwise
+/// outgrow a phone and push the composer off the bottom. The cap is a share of the space the body has, not of the
 /// screen, so it shrinks with the keyboard up.
 ///
 /// A [drawer] (the Coach's chat history) opens from the start edge. The bar
@@ -57,8 +56,8 @@ class ConversationPage extends StatelessWidget {
 
   final Widget? drawer;
 
-  /// A strip above the messages (a pending plan change, the Coach's context
-  /// and limit banners), capped at [headerMaxFraction] of the body.
+  /// A strip above the messages (a pending plan change, the Coach's
+  /// archived-thread banner), capped at [headerMaxFraction] of the body.
   final Widget? header;
 
   final double headerMaxFraction;

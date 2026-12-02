@@ -8549,7 +8549,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coachContextNoRuns => 'No runs';
 
   @override
-  String get coachContextLast => 'Last';
+  String coachContextLastRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Last $count runs',
+      one: 'Last $count run',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachRunsWindowTitle => 'Runs the Coach reads';
 
   @override
   String get coachContextHr => 'HR';

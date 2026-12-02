@@ -275,6 +275,13 @@ void _phone(WidgetTester tester, {double navBar = 0, double keyboard = 0}) {
 
 final _composer = find.widgetWithText(TextField, 'Ask Coach…');
 
+/// Opens the chat bar's overflow menu.
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   setUpAll(_ensureSupabase);
   // The consent memo is process-wide; a grant one case records must not open
@@ -300,12 +307,15 @@ void main() {
     });
 
     testWidgets(
-        'the consented view names Guided runs and Athletes & coaches as peers '
-        'of AI Coach (#666 I7, #1374)', (tester) async {
+        'the consented chat holds Chat history, Guided runs and Athletes & '
+        'coaches in its bar menu, with nothing above the messages '
+        '(#666 I7, #1374)', (tester) async {
       // Web reaches the guided-run library from a rail on `/coach`; on mobile
       // the library used to be filed under Settings -> Account, then on You
-      // beside Athletes & coaches. Both now hang off the Coach. Pin the peers
-      // and pin that tapping each opens its screen.
+      // beside Athletes & coaches, then on a peer strip above the chat. The
+      // chat keeps only the bar above its messages, so both move into its
+      // overflow menu beside Chat history. Pin the menu's population and
+      // that each item opens its screen.
       SharedPreferences.setMockInitialValues({});
       final prefs = Preferences();
       await prefs.init();
@@ -320,19 +330,21 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final strip = find.byType(SurfacePeerStrip);
-      expect(strip, findsOneWidget);
-      // Assert the population: both peers are on the strip, and the current
-      // one is the coach itself, so the pass cannot come from an empty strip.
-      final peers = tester.widget<SurfacePeerStrip>(strip).peers;
-      expect(peers.map((p) => p.label).toList(),
-          ['AI Coach', 'Guided runs', 'Athletes & coaches']);
-      expect(peers.first.isCurrent, isTrue);
+      expect(find.byType(SurfacePeerStrip), findsNothing);
+      expect(find.byTooltip('Chat history'), findsNothing,
+          reason: 'history is a menu item, not a bar button');
 
-      await tester.tap(find.descendant(
-        of: strip,
-        matching: find.text('Guided runs'),
-      ));
+      await _openMenu(tester);
+      final items = tester
+          .widgetList<PopupMenuItem<int>>(find.byType(PopupMenuItem<int>))
+          .map((i) => i.key)
+          .toList();
+      expect(items, const [
+        Key('coach-menu-history'),
+        Key('coach-menu-guided-runs'),
+        Key('coach-menu-coaching'),
+      ]);
+      await tester.tap(find.text('Guided runs'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(GuidedRunsScreen), findsOneWidget);
@@ -341,13 +353,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(GuidedRunsScreen), findsNothing);
-      final athletes = find.descendant(
-        of: strip,
-        matching: find.text('Athletes & coaches'),
-      );
-      await tester.ensureVisible(athletes);
-      await tester.pump();
-      await tester.tap(athletes);
+      await _openMenu(tester);
+      await tester.tap(find.text('Athletes & coaches'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(CoachingScreen), findsOneWidget);
@@ -573,7 +580,8 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.byTooltip('Chat history'));
+      await _openMenu(tester);
+      await tester.tap(find.text('Chat history'));
       await tester.pumpAndSettle();
       return api;
     }
@@ -688,7 +696,8 @@ void main() {
 
       expect(find.byType(BackButton), findsOneWidget);
       expect(find.byType(Drawer), findsNothing);
-      await tester.tap(find.byTooltip('Chat history'));
+      await _openMenu(tester);
+      await tester.tap(find.text('Chat history'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(Drawer), findsOneWidget);
@@ -700,8 +709,8 @@ void main() {
       await _drain(tester);
     });
 
-    testWidgets('at 2x text on a 320 dp phone the header keeps to its cap and '
-        'the composer stays on screen', (tester) async {
+    testWidgets('at 2x text on a 320 dp phone nothing stands between the bar '
+        'and the messages, and the composer stays on screen', (tester) async {
       _phone(tester, navBar: 48);
       await _pushCoach(tester, _ThreadApi(), textScale: 2);
       expect(tester.takeException(), isNull);
@@ -710,12 +719,9 @@ void main() {
       final composer = tester.getRect(_composer);
       expect(composer.bottom, lessThanOrEqualTo(640 - 48));
       expect(composer.top, greaterThan(bar.bottom));
-      final header = tester.getRect(find.ancestor(
-        of: find.byType(SurfacePeerStrip),
-        matching: find.byType(SingleChildScrollView),
-      ));
-      expect(header.height,
-          lessThanOrEqualTo((composer.top - 8 - bar.bottom) * 0.4 + 0.5));
+      expect(find.byType(SurfacePeerStrip), findsNothing);
+      final messages = tester.getRect(find.byType(Scrollable).first);
+      expect(messages.top, bar.bottom);
       await _drain(tester);
     });
   });

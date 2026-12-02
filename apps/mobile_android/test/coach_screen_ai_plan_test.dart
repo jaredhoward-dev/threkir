@@ -126,6 +126,22 @@ Future<void> _pump(
   }
 }
 
+/// The empty thread's suggestion chips, without the context row's pickers.
+List<ActionChip> _suggestions(WidgetTester tester) {
+  final pickers = find
+      .descendant(
+        of: find.byKey(const Key('coach-context-strip')),
+        matching: find.byType(ActionChip),
+      )
+      .evaluate()
+      .map((e) => e.widget)
+      .toSet();
+  return tester
+      .widgetList<ActionChip>(find.byType(ActionChip))
+      .where((c) => !pickers.contains(c))
+      .toList();
+}
+
 void main() {
   setUpAll(_ensureSupabase);
 
@@ -208,8 +224,8 @@ void main() {
       await _pump(tester, aiPlan: true);
       expect(find.text(_en.coachSuggestBuildHalfPlan), findsOneWidget);
       expect(find.text(_en.coachSuggestNoPlanTempo), findsNothing);
-      expect(find.byType(ActionChip), findsNWidgets(4));
-      final first = tester.widget<ActionChip>(find.byType(ActionChip).first);
+      expect(_suggestions(tester), hasLength(4));
+      final first = _suggestions(tester).first;
       expect((first.label as Text).data, _en.coachSuggestBuildHalfPlan);
     });
 
@@ -218,7 +234,7 @@ void main() {
       await _pump(tester, aiPlan: false);
       expect(find.text(_en.coachSuggestBuildHalfPlan), findsNothing);
       expect(find.text(_en.coachSuggestNoPlanTempo), findsOneWidget);
-      expect(find.byType(ActionChip), findsNWidgets(4));
+      expect(_suggestions(tester), hasLength(4));
     });
 
     realtimeWidgetTest('a new runner gets the first-5K plan chip when live',
@@ -226,7 +242,7 @@ void main() {
       await _pump(tester, aiPlan: true, runs: 0);
       expect(find.text(_en.coachSuggestBuildFirst5kPlan), findsOneWidget);
       expect(find.text(_en.coachSuggestNewHowOften), findsNothing);
-      expect(find.byType(ActionChip), findsNWidgets(4));
+      expect(_suggestions(tester), hasLength(4));
     });
 
     realtimeWidgetTest('a new runner sees no plan chip when off',
@@ -241,7 +257,7 @@ void main() {
       await _pump(tester, aiPlan: true, plan: _plan());
       expect(find.text(_en.coachSuggestPlanNextRace), findsOneWidget);
       expect(find.text(_en.coachSuggestPlanLongRun), findsNothing);
-      expect(find.byType(ActionChip), findsNWidgets(4));
+      expect(_suggestions(tester), hasLength(4));
     });
 
     realtimeWidgetTest('with a plan: the long-run chip stays when off',
