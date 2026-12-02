@@ -8,7 +8,7 @@
 --
 -- Every call passes p_now, so nothing here depends on the wall clock.
 begin;
-select plan(26);
+select plan(28);
 
 set local timezone = 'UTC';
 
@@ -125,13 +125,41 @@ begin
 end;
 $$;
 
+-- The job reminds every runner in the database whose local morning it is, so
+-- what it returns counts any other data's reminders too. Each tick below goes
+-- through this wrapper, which logs the job's return beside the reminders it
+-- wrote, in all and to this suite's runners, and answers with the suite's
+-- share; the last assertions hold the return to what each tick wrote.
+create temp table wr_ticks (returned integer, written_all integer, written_ours integer);
+
+create function pg_temp.tick(p_now timestamptz) returns integer
+language plpgsql as $$
+declare
+  v_all_before integer;
+  v_ours_before integer;
+  v_returned integer;
+  v_all integer;
+  v_ours integer;
+begin
+  select count(*), count(*) filter (where user_id::text like '11860909-%')
+    into v_all_before, v_ours_before
+    from notifications where kind = 'workout_reminder';
+  v_returned := public.enqueue_workout_reminders(p_now);
+  select count(*), count(*) filter (where user_id::text like '11860909-%')
+    into v_all, v_ours
+    from notifications where kind = 'workout_reminder';
+  insert into wr_ticks values (v_returned, v_all - v_all_before, v_ours - v_ours_before);
+  return v_ours - v_ours_before;
+end;
+$$;
+
 -- ─────────── before the window ───────────
 
-select is(public.enqueue_workout_reminders('2031-01-16 06:59:00+00'), 0,
+select is(pg_temp.tick('2031-01-16 06:59:00+00'), 0,
   '06:59 local raises nothing');
 
 -- Brisbane at 21:00 UTC on the 15th is 07:00 local on the 16th.
-select is(public.enqueue_workout_reminders('2031-01-15 21:00:00+00'), 1,
+select is(pg_temp.tick('2031-01-15 21:00:00+00'), 1,
   '07:00 Brisbane raises exactly one reminder');
 select is(pg_temp.reminders('11860909-0000-0000-0000-0000000000b1'), 1,
   'the Brisbane runner is reminded on their local morning');
@@ -140,7 +168,7 @@ select is(pg_temp.reminders('11860909-0000-0000-0000-0000000000a1'), 0,
 
 -- ─────────── inside the window, UTC ───────────
 
-select is(public.enqueue_workout_reminders('2031-01-16 07:30:00+00'), 2,
+select is(pg_temp.tick('2031-01-16 07:30:00+00'), 2,
   '07:30 UTC raises the control and the non-off value, nothing else');
 select is(pg_temp.reminders('11860909-0000-0000-0000-0000000000a1'), 1,
   'the UTC runner is reminded once on their local morning');
@@ -167,7 +195,7 @@ select is(pg_temp.reminders('11860909-0000-0000-0000-0000000000d1'), 0,
 do $$
 begin
   for h in 0..23 loop
-    perform public.enqueue_workout_reminders(('2031-01-16 00:00:00+00'::timestamptz + make_interval(hours => h)));
+    perform pg_temp.tick('2031-01-16 00:00:00+00'::timestamptz + make_interval(hours => h));
   end loop;
 end;
 $$;
@@ -178,36 +206,36 @@ select is(
 
 -- ─────────── idempotent per local day ───────────
 
-select is(public.enqueue_workout_reminders('2031-01-16 08:07:00+00'), 0,
+select is(pg_temp.tick('2031-01-16 08:07:00+00'), 0,
   'the next tick the same morning raises nothing');
 
 -- Deleting the bell row does not re-arm the day: the claim outlives it.
 delete from notifications
  where user_id = '11860909-0000-0000-0000-0000000000a1' and kind = 'workout_reminder';
-select is(public.enqueue_workout_reminders('2031-01-16 09:07:00+00'), 0,
+select is(pg_temp.tick('2031-01-16 09:07:00+00'), 0,
   'a deleted reminder is not raised again the same day');
 
 -- A day that has had its reminder stays reminded, whatever changes on it.
 update plan_workouts pw set kind = 'tempo'
   from plan_weeks w join training_plans tp on tp.id = w.plan_id
  where pw.week_id = w.id and tp.user_id = '11860909-0000-0000-0000-0000000000b1';
-select is(public.enqueue_workout_reminders('2031-01-15 22:07:00+00'), 0,
+select is(pg_temp.tick('2031-01-15 22:07:00+00'), 0,
   'editing an already-reminded day does not remind again');
 
 -- A rest day turned into a run later in the morning was never reminded, so it is now.
 update plan_workouts pw set kind = 'easy'
   from plan_weeks w join training_plans tp on tp.id = w.plan_id
  where pw.week_id = w.id and tp.user_id = '11860909-0000-0000-0000-0000000000c1';
-select is(public.enqueue_workout_reminders('2031-01-16 10:07:00+00'), 1,
+select is(pg_temp.tick('2031-01-16 10:07:00+00'), 1,
   'a workout that appears on today mid-morning is reminded on the next tick');
 
 -- ─────────── after the window ───────────
 
-select is(public.enqueue_workout_reminders('2031-01-17 12:00:00+00'), 0,
+select is(pg_temp.tick('2031-01-17 12:00:00+00'), 0,
   '12:00 local is past the window, even with a workout due that day');
 select is(pg_temp.reminders('11860909-0000-0000-0000-0000000000c8'), 0,
   'the afternoon tick did not remind the runner whose workout is today');
-select is(public.enqueue_workout_reminders('2031-01-17 11:59:00+00'), 1,
+select is(pg_temp.tick('2031-01-17 11:59:00+00'), 1,
   '11:59 local is still inside it');
 
 -- ─────────── delivery hand-off ───────────
@@ -217,6 +245,7 @@ select ok(
     select 1 from public.jobs j
       join notifications n on n.id::text = j.payload ->> 'notification_id'
      where j.kind = 'notification_email' and n.kind = 'workout_reminder'
+       and n.user_id = '11860909-0000-0000-0000-0000000000b1'
   ),
   'the existing fan-out trigger enqueues the email leg for a reminder');
 
@@ -224,8 +253,26 @@ select ok(
 
 insert into private.workout_reminder_claims (user_id, workout_date)
 values ('11860909-0000-0000-0000-0000000000c1', current_date - 3);
-select cmp_ok(private.cleanup_stale_workout_reminder_claims(), '>=', 1,
+-- The sweep clears every runner's stale claims: read this suite's claim, and
+-- hold the return to the rows it removed.
+create temp table wr_sweep as
+select count(*)::int as before_all, null::integer as returned
+  from private.workout_reminder_claims;
+update wr_sweep set returned = private.cleanup_stale_workout_reminder_claims();
+select ok(
+  not exists (select 1 from private.workout_reminder_claims
+               where user_id = '11860909-0000-0000-0000-0000000000c1'
+                 and workout_date = current_date - 3),
   'the sweep removes a claim whose date has passed everywhere');
+select is(
+  (select returned from wr_sweep),
+  (select before_all - (select count(*)::int from private.workout_reminder_claims) from wr_sweep),
+  'the sweep returns the number of claims it removed');
+
+select is(
+  (select count(*)::int from wr_ticks where returned is distinct from written_all),
+  0,
+  'every tick returns the number of reminders it wrote across the database');
 
 select ok(
   not has_function_privilege('authenticated', 'public.enqueue_workout_reminders(timestamptz)', 'execute'),

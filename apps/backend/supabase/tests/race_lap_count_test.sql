@@ -15,11 +15,12 @@
 --          no count; the same lap with the start line on the finish has one.
 --   17-19. A closed lap counted around the loop: its own line, and an
 --          organiser's line 10 m and 25 m past the route's end, each 3.
---   20-23. The backfill: an armed session's copy takes its count, a running
---          session's and one whose live course has moved are left alone.
+--   20-24. The backfill: an armed session's copy takes its count, a running
+--          session's and one whose live course has moved are left alone, and
+--          it returns the rows it filled across the database.
 
 begin;
-select plan(23);
+select plan(24);
 
 -- The drawn length the function measures: gate_plane_xy between neighbours.
 create function pg_temp.geom_len(p jsonb) returns double precision
@@ -233,7 +234,24 @@ update race_session_courses set distance_m = 12000
  where event_id = 'e2472000-0000-0000-0000-0000000000e1' and instance_start = '2026-09-15 08:00+00'
    and course_id = 'e2472000-0000-0000-0000-0000000000a1';
 
-select is(private.backfill_race_lap_counts(), 1, '20: the backfill fills one row');
+-- The backfill fills every armed session's copy in the database, so its
+-- return counts any other data's rows too: read this event's copies, and hold
+-- the return to the counts it filled.
+create temp table lap_backfill as
+select count(*) filter (where finish_lap_count is null)::int as nulls_before,
+       count(*) filter (where finish_lap_count is null
+                          and event_id = 'e2472000-0000-0000-0000-0000000000e1')::int as ours_before,
+       null::integer as returned
+  from race_session_courses;
+update lap_backfill set returned = private.backfill_race_lap_counts();
+
+select is(
+  (select ours_before - (select count(*)::int from race_session_courses
+                          where finish_lap_count is null
+                            and event_id = 'e2472000-0000-0000-0000-0000000000e1')
+     from lap_backfill),
+  1,
+  '20: the backfill fills one of this event''s rows');
 
 select is(
   (select finish_lap_count from race_session_courses
@@ -252,6 +270,12 @@ select is(
     where instance_start = '2026-09-15 08:00+00' and course_id = 'e2472000-0000-0000-0000-0000000000a1'),
   null,
   '23: a copy whose course has moved since it was frozen is left alone');
+
+select is(
+  (select returned from lap_backfill),
+  (select nulls_before - (select count(*)::int from race_session_courses where finish_lap_count is null)
+     from lap_backfill),
+  '24: the backfill returns the number of rows it filled');
 
 select * from finish();
 rollback;
