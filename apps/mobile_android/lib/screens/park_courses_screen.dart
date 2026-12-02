@@ -1151,9 +1151,14 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     _refreshBoard();
   }
 
+  /// Bumped by every board read; a read that lands after a newer one began
+  /// is dropped, so a slow board never shows under a newer pick.
+  int _boardRead = 0;
+
   Future<void> _refreshBoard() async {
     final api = widget.api;
     if (api == null || api.userId == null) return;
+    final read = ++_boardRead;
     setState(() {
       _fastest = null;
       _completions = null;
@@ -1172,7 +1177,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
               month: args.month,
             )
             .timeout(kBackendLoadTimeout);
-        if (!mounted) return;
+        if (!mounted || read != _boardRead) return;
         setState(() {
           _fastest = board;
           if (board.isNotEmpty) _neverRun = false;
@@ -1188,11 +1193,11 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
               month: args.month,
             )
             .timeout(kBackendLoadTimeout);
-        if (!mounted) return;
+        if (!mounted || read != _boardRead) return;
         setState(() => _completions = board);
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || read != _boardRead) return;
       setState(() => _boardFailed = true);
     }
   }
