@@ -438,6 +438,77 @@ test('walkKeyset: the declared cap is the db.max-rows config.toml pins', () => {
 	assert.equal(KEYSET_WALK_PAGE_SIZE, POSTGREST_MAX_ROWS);
 });
 
+// ── Segments explore's catalogue walk ──────────────────────────────────────
+// `fetchGlobalSegmentSummaries` (data.ts) walks the whole catalogue in name
+// order made total by id (decisions § 2728). data.ts imports the supabase
+// singleton, so the walk is driven here through `walkKeyset` with the same
+// order; keyset_readers.test.ts pins that data.ts spells exactly this order
+// and that `walkWholeCatalogue` throws on an incomplete walk.
+
+const SEGMENT_NAME_ORDER: readonly KeysetKey[] = [
+	{ column: 'name', ascending: true, nullsFirst: false },
+	{ column: 'id', ascending: true, nullsFirst: false },
+];
+
+/// 523 segments in groups of 7 sharing one name, so ties straddle every page
+/// boundary of 100, plus names carrying the logic-tree delimiters, served in
+/// an order that is not the sort order.
+function segmentCatalogue(): Row[] {
+	const rows: Row[] = [];
+	for (let i = 0; i < 523; i++) {
+		const group = Math.floor(i / 7);
+		const name = group % 9 === 0 ? `Hill, "loop" (${group}) it's` : `Hill ${String(group).padStart(3, '0')}`;
+		rows.push({ name, id: `seg-${String((i * 211) % 523).padStart(4, '0')}` });
+	}
+	return rows.reverse();
+}
+
+test('segments walk: over 500 segments across capped pages arrive once each, in name then id order', async () => {
+	const table = segmentCatalogue();
+	const expected = walkIds(sortRows(SEGMENT_NAME_ORDER, table));
+	assert.equal(new Set(expected).size, 523);
+
+	const asked = walkServer(SEGMENT_NAME_ORDER, () => table);
+	const byAsk = await walkKeyset(SEGMENT_NAME_ORDER, asked.fetchPage, { pageSize: 100 });
+	assert.equal(byAsk.complete, true);
+	assert.deepEqual(walkIds(byAsk.rows), expected);
+	assert.equal(asked.calls.length, 6, 'five full pages and the short one');
+
+	const capped = walkServer(SEGMENT_NAME_ORDER, () => table, { cap: 100 });
+	const byCap = await walkKeyset(SEGMENT_NAME_ORDER, capped.fetchPage, { maxRows: 100 });
+	assert.equal(byCap.complete, true);
+	assert.deepEqual(walkIds(byCap.rows), expected);
+	assert.ok(capped.calls.every((c) => c.limit === KEYSET_WALK_PAGE_SIZE), 'the server cut each page, not the ask');
+});
+
+test('segments walk: the id tiebreak is what keeps a name tie across a page boundary', async () => {
+	const table = segmentCatalogue();
+	const nameOnly: KeysetKey[] = [SEGMENT_NAME_ORDER[0]];
+	const { fetchPage } = walkServer(nameOnly, () => table);
+	const walk = await walkKeyset(nameOnly, fetchPage, { pageSize: 100 });
+	assert.ok(walk.rows.length < table.length, 'a name-only cursor drops the tied rows past each boundary');
+});
+
+test('segments walk: a page that ends the walk short leaves it incomplete, never whole', async () => {
+	const table = segmentCatalogue();
+	const { fetchPage } = walkServer(SEGMENT_NAME_ORDER, () => table);
+	let n = 0;
+	const failed = await walkKeyset(
+		SEGMENT_NAME_ORDER,
+		(after, limit) =>
+			n++ < 2 ? fetchPage(after, limit) : Promise.resolve({ data: null, error: new Error('timeout') }),
+		{ pageSize: 100 },
+	);
+	assert.equal(failed.complete, false);
+	assert.equal(failed.rows.length, 200);
+	assert.equal((failed.error as Error).message, 'timeout');
+
+	const first = sortRows(SEGMENT_NAME_ORDER, table).slice(0, 100);
+	const stuck = await walkKeyset(SEGMENT_NAME_ORDER, async () => ({ data: first, error: null }), { pageSize: 100 });
+	assert.equal(stuck.complete, false);
+	assert.equal(stuck.rows.length, 100);
+});
+
 // ── literalSubstringPattern ────────────────────────────────────────────────
 // The pattern goes to Postgres `~*`. For the metacharacters escaped here a JS
 // RegExp reads `\<char>` exactly as a Postgres advanced regex does (that
