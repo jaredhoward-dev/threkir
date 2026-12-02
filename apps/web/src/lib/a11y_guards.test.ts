@@ -453,6 +453,17 @@ test('accessibility: the park course board keeps its focus ring inside its clipp
 	);
 });
 
+test('accessibility: a closed park course keeps its name at AA contrast', () => {
+	// WCAG 1.4.3. The park page dimmed a closed course's name with opacity
+	// 0.6, which measured 4.28:1 on a selected card over the page body; a
+	// colour token is what contrast_guard holds to AA on every surface.
+	const src = read('src/routes/parks/[region]/[park]/+page.svelte');
+	const rule = src.match(/\.course-card\.closed \.list-card-title\) \{([^}]*)\}/);
+	assert.ok(rule, 'the park page must still style a closed course card title');
+	assert.doesNotMatch(rule![1], /opacity/, 'dim a closed course name with a text colour token, not opacity');
+	assert.match(rule![1], /color: var\(--color-text-secondary\)/);
+});
+
 test('accessibility: a map that adds controls is a region, never an image', () => {
 	// WCAG 4.1.2 / 1.3.1. role="img" makes its subtree presentational, so a
 	// map carrying MapLibre's zoom buttons, its attribution and its focusable

@@ -714,8 +714,11 @@
 		font-size: 1rem;
 		color: var(--color-crown);
 	}
+	/* Dimmed by colour, not opacity: 0.6 of the text colour measured 4.28:1 on
+	   a selected card over the page (WCAG 1.4.3); the secondary text token is
+	   6.66:1 there in light and 7.77:1 in dark. */
 	.course-list :global(.course-card.closed .list-card-title) {
-		opacity: 0.6;
+		color: var(--color-text-secondary);
 	}
 	.stats {
 		display: block;
