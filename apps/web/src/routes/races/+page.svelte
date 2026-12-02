@@ -226,6 +226,9 @@
 	let coursesFailed = $state(false);
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsFailed = $state(false);
+	// Until the records answer, a course says nothing about its record rather
+	// than "No time yet", which would be untrue of a course that has one.
+	let recordsLoaded = $state(false);
 
 	// The section lists parks, each opening its page of courses; a course is
 	// listed on its own only when a search finds it by its own name
@@ -316,6 +319,7 @@
 		recordsFailed = false;
 		try {
 			records = await fetchParkCourseRecords();
+			recordsLoaded = true;
 		} catch (e) {
 			console.error('park course records read failed', e);
 			recordsFailed = true;
@@ -465,14 +469,21 @@
 		}, 350);
 	}
 
+	// A fix can take up to the 15 s timeout; until it answers the button is
+	// busy, so a second tap neither starts another request nor looks ignored.
+	let locating = $state(false);
+
 	function useMyLocation() {
+		if (locating) return;
 		geoError = '';
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
 			geoError = m('discover.geoNeedsHttps');
 			return;
 		}
+		locating = true;
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
+				locating = false;
 				clearTimeout(placeTimer);
 				placeSeq += 1;
 				center = { lng: pos.coords.longitude, lat: pos.coords.latitude };
@@ -482,6 +493,7 @@
 				geoError = '';
 			},
 			() => {
+				locating = false;
 				geoError = m('discover.geoFailed');
 			},
 			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
@@ -570,7 +582,7 @@
 				testid="races-near"
 				describedby="races-near-hint"
 			/>
-			<button type="button" class="chip near-locate" onclick={useMyLocation} data-testid="races-use-location">
+			<button type="button" class="chip near-locate" onclick={useMyLocation} disabled={locating} aria-busy={locating} data-testid="races-use-location">
 				{m('discover.useMyLocation')}
 			</button>
 		</div>
@@ -742,7 +754,7 @@
 				<div class="filters" data-testid="races-any-time-near" bind:this={nearControls}>
 					<div class="active-filters">
 						{#if nearLabel}{@render nearChip()}{/if}
-						<button type="button" class="chip near-locate" onclick={useMyLocation} data-testid="races-use-location">
+						<button type="button" class="chip near-locate" onclick={useMyLocation} disabled={locating} aria-busy={locating} data-testid="races-use-location">
 							{m('discover.useMyLocation')}
 						</button>
 					</div>
@@ -837,7 +849,7 @@
 							<span class="course-meta" data-testid="races-any-time-meta">
 								<span data-testid="races-any-time-distance">{fmtCourseDistance(course.segment.distance_m)}</span>{#if laps}&nbsp;·&nbsp;<span data-testid="races-any-time-laps">{m('parks.lapsChip', { n: laps })}</span>{/if}{#if shapeKey}&nbsp;·&nbsp;{m(shapeKey)}{/if}{#if awayM !== null}&nbsp;·&nbsp;{m('races.anyTimeAway', { distance: fmtCompactDistance(awayM) })}{/if}
 							</span>
-							{#if !recordsFailed}
+							{#if recordsLoaded}
 								<span class="course-record" data-testid="races-any-time-record">
 									{#if record}
 										{record.displayName
@@ -1085,6 +1097,10 @@
 	.near-locate {
 		flex-shrink: 0;
 		white-space: nowrap;
+	}
+	.near-locate:disabled {
+		cursor: progress;
+		opacity: 0.6;
 	}
 	.near-error {
 		color: var(--color-danger-text);

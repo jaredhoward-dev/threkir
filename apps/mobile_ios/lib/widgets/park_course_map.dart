@@ -985,7 +985,10 @@ class _BoxSwatchPainter extends CustomPainter {
 class ParkMapPin {
   final String id;
   final String name;
-  final int courseCount;
+
+  /// Null until the courses are read, or when that read failed: the chip
+  /// then shows no count rather than "0 courses".
+  final int? courseCount;
   final ParkMapPoint point;
 
   const ParkMapPin({
@@ -1293,7 +1296,7 @@ class _ParkPinsLayer extends StatelessWidget {
         ))
           p,
     ]..sort((a, b) {
-        final byCount = b.courseCount.compareTo(a.courseCount);
+        final byCount = (b.courseCount ?? 0).compareTo(a.courseCount ?? 0);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
       });
     final groups = camera.zoom >= _kParkPinsUngroupZoom
@@ -1711,12 +1714,15 @@ class _ParkPinChip extends StatelessWidget {
     final scheme = theme.colorScheme;
     final semantic = AppSemanticColors.of(context);
     final base = theme.textTheme.labelLarge;
-    final courses = l10n.parksCourseCount(pin.courseCount);
+    final count = pin.courseCount;
+    final courses = count == null ? null : l10n.parksCourseCount(count);
     return _MarkerChip(
       fill: scheme.surface,
       edge: parkChipEdge(scheme),
       padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
-      label: l10n.parksMapMarkerLabel(pin.name, courses),
+      label: courses == null
+          ? pin.name
+          : l10n.parksMapMarkerLabel(pin.name, courses),
       onTap: onTap,
       // The name gives way first, the tag only once the name is gone, so
       // neither ever overflows the chip.
@@ -1739,35 +1745,37 @@ class _ParkPinChip extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                constraints: BoxConstraints(
-                  minHeight: 30,
-                  maxWidth: math.max(0.0, box.maxWidth - 8),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  // The soft success tint: success over the surface, as web's
-                  // --color-success-light.
-                  color: Color.alphaBlend(
-                    semantic.success.withValues(alpha: 0.12),
-                    scheme.surface,
+              if (courses != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  constraints: BoxConstraints(
+                    minHeight: 30,
+                    maxWidth: math.max(0.0, box.maxWidth - 8),
                   ),
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  courses,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: semantic.success,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(
+                    // The soft success tint: success over the surface, as web's
+                    // --color-success-light.
+                    color: Color.alphaBlend(
+                      semantic.success.withValues(alpha: 0.12),
+                      scheme.surface,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    courses,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: semantic.success,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

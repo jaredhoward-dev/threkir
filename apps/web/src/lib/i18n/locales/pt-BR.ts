@@ -8117,6 +8117,7 @@ export const messages = {
 	"parks.intro": "Percursos de contrarrelógio permanentes em parques estaduais e nacionais. Corra um sempre que o parque estiver aberto e o seu tempo entra na classificação deste ano.",
 	"parks.loading": "Carregando percursos…",
 	"parks.loadFailed": "Não foi possível carregar os percursos.",
+	"parks.coursesFailed": "Não foi possível carregar os percursos, então eles não são contados nem encontrados na busca.",
 	"parks.retry": "Tentar novamente",
 	"parks.empty": "Ainda não há percursos. Os primeiros estão a caminho.",
 	"parks.searchPlaceholder": "Buscar parques e percursos…",

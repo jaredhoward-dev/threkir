@@ -29019,6 +29019,10 @@
   "@parksLoadFailed": {
     "description": "Park courses (#1313): web key parks.loadFailed."
   },
+  "parksCoursesFailed": "Couldn't load the courses, so they aren't counted or found by search.",
+  "@parksCoursesFailed": {
+    "description": "Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed."
+  },
   "parksRetry": "Retry",
   "@parksRetry": {
     "description": "Park courses (#1313): web key parks.retry."

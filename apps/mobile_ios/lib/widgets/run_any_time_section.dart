@@ -89,6 +89,11 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   bool _failed = false;
   Map<String, ParkCourseRecord> _records = const {};
   bool _recordsFailed = false;
+
+  /// Until the records answer, a course says nothing about its record rather
+  /// than "No time yet", which would be untrue of a course that has one.
+  /// Mirrors `recordsLoaded` on web `/races`.
+  bool _recordsLoaded = false;
   ({double lat, double lng})? _origin;
   StreamSubscription<Position>? _fixes;
 
@@ -171,7 +176,12 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       final records = await widget.api
           .fetchParkCourseRecords()
           .timeout(kBackendLoadTimeout);
-      if (mounted) setState(() => _records = records);
+      if (mounted) {
+        setState(() {
+          _records = records;
+          _recordsLoaded = true;
+        });
+      }
     } catch (e) {
       debugPrint('run any time: course records read failed: $e');
       if (mounted) setState(() => _recordsFailed = true);
@@ -391,7 +401,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
           entry: row.course,
           awayM: row.awayM,
           record: _records[row.course.course.id],
-          showRecord: signedIn && !_recordsFailed,
+          showRecord: signedIn && _recordsLoaded,
           onTap: () => _open(row.course),
           onOpenPark: () => _openPark(row.course.park),
         ),

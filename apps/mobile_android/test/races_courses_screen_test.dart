@@ -127,6 +127,9 @@ class _ParksApi extends ApiClient {
   final int extraParks;
   int recordCalls = 0;
 
+  /// Holds the records read until completed.
+  Completer<void>? recordsGate;
+
   @override
   String? get userId => viewer;
 
@@ -170,6 +173,7 @@ class _ParksApi extends ApiClient {
   @override
   Future<Map<String, ParkCourseRecord>> fetchParkCourseRecords() async {
     recordCalls++;
+    await recordsGate?.future;
     if (failRecords) throw StateError('records down');
     return const {
       'far': ParkCourseRecord(season: 2026, timeSeconds: 1500, displayName: 'Bea'),
@@ -399,6 +403,29 @@ void main() {
     );
     expect(anyTime(find.text('Near Loop')), findsOneWidget);
     expect(anyTime(find.textContaining('Fastest in')), findsNothing);
+  });
+
+  testWidgets(
+      'a course found by name says nothing of its record until the records '
+      'answer', (tester) async {
+    tallView(tester);
+    final api = _ParksApi()..recordsGate = Completer<void>();
+    await tester.pumpWidget(_app(RacesScreen(service: _Races(), api: api)));
+    await coursesListed(tester);
+    await type(tester, 'far loop');
+    expect(anyTime(find.text('Far Loop')), findsOneWidget);
+    // "No time yet this season" would be untrue of a course with a record.
+    expect(anyTime(find.textContaining('No time yet')), findsNothing);
+    expect(anyTime(find.textContaining('Fastest in')), findsNothing);
+
+    api.recordsGate!.complete();
+    await pumpUntil(
+      tester,
+      () => anyTime(find.text('Fastest in 2026: 25:00 by Bea'))
+          .evaluate()
+          .isNotEmpty,
+      describe: 'the record to show once read',
+    );
   });
 
   testWidgets('signed out, the parks list with no record read at all',

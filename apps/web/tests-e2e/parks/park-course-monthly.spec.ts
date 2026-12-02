@@ -201,6 +201,19 @@ test.describe('monthly park course boards', () => {
 		await expect(page).toHaveURL(new RegExp(`${base}$`));
 	});
 
+	test('filters that leave the board empty say so, and Clear filters brings the times back', async ({ page }) => {
+		const p = planted!;
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
+		const rows = page.getByTestId('park-board').locator('li');
+		await expect(rows.first()).toBeVisible();
+		await page.getByTestId('park-board-filters').locator('select').nth(1).selectOption('18-19');
+		await expect(page.getByTestId('park-board-empty-filtered')).toContainText('No efforts match this filter');
+		await expect(page.getByTestId('park-board-empty')).toHaveCount(0);
+		await page.getByTestId('park-board-clear-filters').click();
+		await expect(rows.first()).toBeVisible();
+		await expect(page.getByTestId('park-board-empty-filtered')).toHaveCount(0);
+	});
+
 	test('a board read that lands after a newer pick is dropped, not shown under the newer month', async ({ page, mockRoute }) => {
 		const p = planted!;
 		let release!: () => void;
@@ -266,6 +279,27 @@ test.describe('monthly park course boards', () => {
 		await failed.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('park-course-month-runners')).toContainText('2 runners this month');
 		await expect(failed).toHaveCount(0);
+	});
+
+	test('failed fastest times are said with a retry, which reads them again', async ({ page, mockRoute }) => {
+		const p = planted!;
+		let fail = true;
+		let reads = 0;
+		await mockRoute(page, '**/rest/v1/rpc/park_course_records*', (route) => {
+			reads += 1;
+			return fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.fallback();
+		});
+		await page.goto(`/parks/us-va/${p.parkSlug}`);
+		const failed = page.getByTestId('park-records-failed');
+		await expect(failed).toBeVisible();
+		await expect(page.getByTestId('park-course-card')).toHaveCount(1);
+		const before = reads;
+		fail = false;
+		await failed.getByTestId('park-records-retry').click();
+		await expect(failed).toHaveCount(0);
+		expect(reads).toBeGreaterThan(before);
 	});
 
 	test('the month-close notice names the course, the month and the best time, and opens that month', async ({ page }) => {

@@ -22690,6 +22690,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksLoadFailed => 'Parkstrecken konnten nicht geladen werden.';
 
   @override
+  String get parksCoursesFailed =>
+      'Die Strecken konnten nicht geladen werden. Sie werden daher weder gezählt noch von der Suche gefunden.';
+
+  @override
   String get parksRetry => 'Erneut versuchen';
 
   @override

@@ -8118,6 +8118,7 @@ export const messages = {
 	"parks.intro": "Recorridos contrarreloj permanentes en parques estatales y nacionales. Corre uno cuando el parque esté abierto y tu tiempo entra en la clasificación de este año.",
 	"parks.loading": "Cargando recorridos…",
 	"parks.loadFailed": "No se pudieron cargar los recorridos.",
+	"parks.coursesFailed": "No se pudieron cargar los recorridos, así que no se cuentan ni aparecen en la búsqueda.",
 	"parks.retry": "Reintentar",
 	"parks.empty": "Todavía no hay recorridos. Los primeros están en camino.",
 	"parks.searchPlaceholder": "Buscar parques y recorridos…",

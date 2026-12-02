@@ -16,6 +16,8 @@ import 'package:flutter_map/flutter_map.dart'
     show FlutterMap, PolygonLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:ui_kit/ui_kit.dart' show EmptyState;
@@ -33,6 +35,15 @@ import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
+
+class _TempPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _TempPathProvider(this._root);
+  final Directory _root;
+
+  @override
+  Future<String?> getTemporaryPath() async => _root.path;
+}
 
 ParkListing _park({
   required String id,
@@ -233,6 +244,7 @@ class _ParksApi extends ApiClient {
     this.records = const {},
     this.emptyBoards = false,
     this.emptyThisSeasonOnly = false,
+    this.emptyWhenFiltered = false,
     this.seasonBoard,
     this.monthRunners = const {},
     this.failMonthRunners = false,
@@ -255,12 +267,15 @@ class _ParksApi extends ApiClient {
   final List<ParkListing> parks;
   final List<ParkCourseListing> courses;
   final String? viewer;
-  final bool failParks;
-  final bool failAllCourses;
+  bool failParks;
+  bool failAllCourses;
   final bool failRecords;
   final Map<String, ParkCourseRecord> records;
   final bool emptyBoards;
   final bool emptyThisSeasonOnly;
+
+  /// A gender or age filter leaves the fastest board empty.
+  final bool emptyWhenFiltered;
 
   /// This season's fastest board, in place of the default two rows.
   final List<GlobalSegmentLeaderboardEntry>? seasonBoard;
@@ -388,6 +403,7 @@ class _ParksApi extends ApiClient {
     leaderboardSeasons.add(season);
     leaderboardMonths.add(month);
     if (emptyBoards || (emptyThisSeasonOnly && season != null)) return [];
+    if (emptyWhenFiltered && (gender != null || ageBand != null)) return [];
     final planted = seasonBoard;
     if (planted != null && season != null) return planted;
     return season == null
@@ -1056,6 +1072,69 @@ void main() {
       expect(find.text("Couldn't load park courses."), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
+
+    testWidgets('a failed course read counts nothing on the pins, says so, '
+        'and its retry reads them', (tester) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final api = _ParksApi(
+        parks: [
+          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
+        ],
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        failAllCourses: true,
+      );
+      await tester.pumpWidget(_host(ParksScreen(api: api)));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      expect(find.bySemanticsLabel('Pocahontas State Park'), findsOneWidget);
+      expect(find.textContaining('0 courses'), findsNothing);
+      expect(find.byKey(const Key('parks-courses-failed')), findsOneWidget);
+
+      api.failAllCourses = false;
+      await tester.tap(find.byKey(const Key('parks-courses-retry')));
+      await _settle(tester);
+      expect(find.byKey(const Key('parks-courses-failed')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('Retry after a failed load reads the courses again too',
+        (tester) async {
+      phoneView(tester);
+      final semantics = tester.ensureSemantics();
+      final api = _ParksApi(
+        parks: [
+          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
+        ],
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        failParks: true,
+        failAllCourses: true,
+      );
+      await tester.pumpWidget(_host(ParksScreen(api: api)));
+      await _settle(tester);
+      api
+        ..failParks = false
+        ..failAllCourses = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(
+        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+      await _unmount(tester);
+    });
   });
 
   group('ParkCard', () {
@@ -1660,7 +1739,13 @@ void main() {
       );
       await _settle(tester);
       expect(find.byKey(const Key('park-course-gone')), findsOneWidget);
-      expect(find.text("Couldn't open this course."), findsOneWidget);
+      // Not listed is not a failure: no "Couldn't", and no retry to offer.
+      expect(find.text('Course not found'), findsOneWidget);
+      expect(
+        find.text("This course isn't listed, or isn't listed any more."),
+        findsOneWidget,
+      );
+      expect(find.text("Couldn't open this course."), findsNothing);
       await _unmount(tester);
     });
 
@@ -3028,6 +3113,68 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('a second tap on Share GPX while the share sheet is up shares '
+        'nothing more', (tester) async {
+      tallView(tester);
+      final tmp = Directory.systemTemp.createTempSync('park_course_gpx_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(tmp);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      final sheetUp = Completer<void>();
+      var shares = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(share, (call) async {
+        shares++;
+        await sheetUp.future;
+        return 'dev.fluttercommunity.plus/share/success';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(share, null));
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final button = find.byKey(const Key('park-course-share-gpx'));
+      await tester.ensureVisible(button);
+      // The file is written for real, so the tap runs where I/O completes.
+      await tester.runAsync(() async {
+        await tester.tap(button);
+        for (var i = 0; i < 100 && shares == 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pump();
+      expect(
+        tester.widget<ButtonStyleButton>(button).onPressed,
+        isNull,
+      );
+      await tester.runAsync(() async {
+        await tester.tap(button, warnIfMissed: false);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      expect(shares, 1);
+
+      await tester.runAsync(() async {
+        sheetUp.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(
+        tester.widget<ButtonStyleButton>(button).onPressed,
+        isNotNull,
+      );
+      await _unmount(tester);
+    });
+
     testWidgets('an empty board is an invitation, with its filters hidden', (
       tester,
     ) async {
@@ -3055,6 +3202,37 @@ void main() {
       expect(find.text('All genders'), findsNothing);
       // The all-time completions board is what said nobody has run it.
       expect(api.completionSeasons, [null]);
+      await _unmount(tester);
+    });
+
+    testWidgets('filters that leave the board empty say so, and Reset brings '
+        'the times back', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(emptyWhenFiltered: true),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.text('Bea'), findsOneWidget);
+      await tester.tap(find.text('All genders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Women').last);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-board-empty-filtered')), findsOneWidget);
+      expect(
+        find.text('No efforts match this filter — try widening it.'),
+        findsOneWidget,
+      );
+      expect(find.text('No times on this board yet. Run the course and yours '
+          'is the first.'), findsNothing);
+      await tester.tap(find.text('Reset'));
+      await _settle(tester);
+      expect(find.text('Bea'), findsOneWidget);
       await _unmount(tester);
     });
 

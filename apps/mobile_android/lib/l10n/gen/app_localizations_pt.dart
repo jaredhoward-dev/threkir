@@ -22710,6 +22710,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
 
   @override
+  String get parksCoursesFailed =>
+      'Não foi possível carregar os percursos, por isso não são contados nem encontrados na pesquisa.';
+
+  @override
   String get parksRetry => 'Tentar novamente';
 
   @override
@@ -47655,6 +47659,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
+
+  @override
+  String get parksCoursesFailed =>
+      'Não foi possível carregar os percursos, então eles não são contados nem encontrados na busca.';
 
   @override
   String get parksRetry => 'Tentar novamente';

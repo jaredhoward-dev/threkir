@@ -21130,6 +21130,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksLoadFailed => '公園コースを読み込めませんでした。';
 
   @override
+  String get parksCoursesFailed => 'コースを読み込めなかったため、コース数の表示とコース名での検索ができません。';
+
+  @override
   String get parksRetry => '再試行';
 
   @override
