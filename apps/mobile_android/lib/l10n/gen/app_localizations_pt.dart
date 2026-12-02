@@ -687,6 +687,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get commonDismiss => 'Dispensar';
 
   @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Remover substituição';
 
   @override
@@ -25609,6 +25619,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get commonDismiss => 'Dispensar';
+
+  @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
 
   @override
   String get settingsDevicesRemoveOverride => 'Remover substituição';

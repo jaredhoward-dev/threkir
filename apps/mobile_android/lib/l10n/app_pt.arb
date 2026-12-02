@@ -144,6 +144,8 @@
   "placeSearchUnavailable": "A pesquisa de lugares está indisponível de momento",
   "placeSearchRetry": "Tentar novamente",
   "commonDismiss": "Dispensar",
+  "commonLabelValue": "{label}: {value}",
+  "commonSentencePair": "{first}. {second}",
   "settingsDevicesRemoveOverride": "Remover substituição",
   "peopleSearchResultsHeader": "Resultados da pesquisa",
   "peopleSuggestedHeader": "Sugestões para si",

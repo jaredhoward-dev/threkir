@@ -135,9 +135,10 @@ class ActivityHeatmap extends StatelessWidget {
             Semantics(
               container: true,
               excludeSemantics: true,
-              label:
-                  '${l10n.dashboardHeatmapTitle}. '
-                  '${l10n.dashboardSectionLast20Weeks}. ${l10n.historyCount(total)}',
+              label: l10n.commonSentencePair(
+                  l10n.dashboardHeatmapTitle,
+                  l10n.commonSentencePair(l10n.dashboardSectionLast20Weeks,
+                      l10n.historyCount(total))),
               value: canStep ? label(weekAt(selectedCol)) : null,
               increasedValue: canStep && selectedCol < weeks - 1
                   ? label(weekAt(selectedCol + 1))

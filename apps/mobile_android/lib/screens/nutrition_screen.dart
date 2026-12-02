@@ -1857,7 +1857,8 @@ class _NutritionScreenState extends State<NutritionScreen>
                     right: 0,
                     bottom: (labelLane - 4) + (goal / maxCal) * barArea,
                     child: Tooltip(
-                      message: '${l10n.nutritionGoalLine}: $goal kcal',
+                      message: l10n.commonLabelValue(
+                          l10n.nutritionGoalLine, '$goal kcal'),
                       child: Container(
                         height: 1.5,
                         color: theme.colorScheme.outline,

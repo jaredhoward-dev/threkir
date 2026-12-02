@@ -847,6 +847,30 @@
   "@commonDismiss": {
     "description": "Generic tooltip for a dismiss / close icon button"
   },
+  "commonLabelValue": "{label}: {value}",
+  "@commonLabelValue": {
+    "description": "Joins an already-localised label to its value or note (tooltips, screen-reader labels, the roadbook fuel line, plan card facts, the ongoing run notification). Code never glues the two with a literal ': ': the separator is the locale's (ja full-width colon, fr space before the colon). Web twin common.labelValue.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "commonSentencePair": "{first}. {second}",
+  "@commonSentencePair": {
+    "description": "Joins two already-localised sentences ({first} has no full stop of its own) for a screen-reader label, a tooltip, a dialog intro or a spoken cue. Code never glues them with a literal '. ': ja takes the ideographic full stop with no space. Web twin common.sentencePair.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
   "settingsDevicesRemoveOverride": "Remove override",
   "@settingsDevicesRemoveOverride": {
     "description": "Tooltip for the per-row remove-override icon button in the device override editor"

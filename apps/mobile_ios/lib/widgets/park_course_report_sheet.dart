@@ -186,7 +186,8 @@ class _ParkCourseReportSheetState extends State<ParkCourseReportSheet> {
           Text(l10n.parkCourseReportAction, style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
-            '${widget.courseName}. ${l10n.parkCourseReportExplainer}',
+            l10n.commonSentencePair(
+                widget.courseName, l10n.parkCourseReportExplainer),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

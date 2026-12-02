@@ -96,9 +96,10 @@ class PlanListCard extends StatelessWidget {
     final label = [
       plan.name,
       statusLabel,
-      '${l10n.plansHeroGoal}: $goal',
-      '${l10n.plansHeroTarget}: $target',
-      if (vdot != null) '${metricText(l10n, Metric.vdot)}: $vdot',
+      l10n.commonLabelValue(l10n.plansHeroGoal, goal),
+      l10n.commonLabelValue(l10n.plansHeroTarget, target),
+      if (vdot != null)
+        l10n.commonLabelValue(metricText(l10n, Metric.vdot), vdot),
       dates,
       length,
       ?weekLine,

@@ -971,6 +971,18 @@ abstract class AppLocalizations {
   /// **'Dismiss'**
   String get commonDismiss;
 
+  /// Joins an already-localised label to its value or note (tooltips, screen-reader labels, the roadbook fuel line, plan card facts, the ongoing run notification). Code never glues the two with a literal ': ': the separator is the locale's (ja full-width colon, fr space before the colon). Web twin common.labelValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String commonLabelValue(String label, String value);
+
+  /// Joins two already-localised sentences ({first} has no full stop of its own) for a screen-reader label, a tooltip, a dialog intro or a spoken cue. Code never glues them with a literal '. ': ja takes the ideographic full stop with no space. Web twin common.sentencePair.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}. {second}'**
+  String commonSentencePair(String first, String second);
+
   /// Tooltip for the per-row remove-override icon button in the device override editor
   ///
   /// In en, this message translates to:
