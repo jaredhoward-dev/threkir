@@ -1154,7 +1154,8 @@ platforms:
   "N laps" chip (`courseLapsChip`).
 - **`/parks` list:** a responsive card grid by region. Each card has a static SVG
   of the park's course lines (no tile request; mobile paints the same
-  projection with `ParkCourseLinesThumb`, decisions § 2696), the agency, and the course
+  projection with `ParkCourseLinesThumb`, decisions § 2696; both draw each
+  line through `previewPaths`, at most 60 points, § 2698 and § 2709), the agency, and the course
   count with the distance range. The course read is auxiliary: when it fails
   the parks still list, and parks without a centroid lose their pins.
 - **Park page:** region and agency as separate items; the website ("Website",
