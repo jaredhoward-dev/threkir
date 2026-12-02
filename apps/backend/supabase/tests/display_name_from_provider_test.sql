@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(21);
+select plan(22);
 
 insert into private.feature_flags (name, enabled) values ('display_name_from_provider', false)
   on conflict (name) do update set enabled = false;
@@ -92,8 +92,26 @@ select is((select display_name from user_profiles where id = '00000000-0000-0000
   null, 'a metadata name on an account older than a day does not refill');
 
 -- ── Backfill ──
-select is(private.backfill_display_names_from_provider(), 2,
+-- The backfill fills every null name in the database, so its return counts
+-- any other data's rows too: read this suite's accounts, and hold the return
+-- to the names it filled.
+create temp table dn_backfill as
+select count(*)::int as nulls_before,
+       count(*) filter (where id::text like '00000000-0000-0000-0000-0000d40000%')::int as ours_before,
+       null::integer as returned
+  from user_profiles where display_name is null;
+update dn_backfill set returned = private.backfill_display_names_from_provider();
+select is(
+  (select ours_before - (select count(*)::int from user_profiles
+                          where display_name is null
+                            and id::text like '00000000-0000-0000-0000-0000d40000%')
+     from dn_backfill),
+  2,
   'the backfill fills the two null rows that have a provider name');
+select is(
+  (select returned from dn_backfill),
+  (select nulls_before - (select count(*)::int from user_profiles where display_name is null) from dn_backfill),
+  'the backfill returns the number of names it filled');
 select is((select display_name from user_profiles where id = '00000000-0000-0000-0000-0000d4000001'),
   'Closed Gate', 'the backfill fills a row created while the gate was closed');
 select is((select display_name from user_profiles where id = '00000000-0000-0000-0000-0000d4000003'),

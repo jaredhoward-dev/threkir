@@ -42,6 +42,23 @@ select plan(43);
 
 -- ── Fixture ──
 
+-- The sweep takes the whole queue, fewest attempts then oldest first, so a
+-- time any other data queued would be taken before this suite's and counted
+-- in what each sweep returns. Drain it first, as the minute's pg_cron run
+-- would, so every later sweep reads only the rows this suite queues; a queue
+-- that will not empty fails the fixture rather than the assertions.
+do $$
+begin
+  for i in 1..1000 loop
+    exit when not exists (select 1 from private.segment_effort_outlier_queue);
+    perform private.drain_segment_effort_outlier_queue();
+  end loop;
+  if exists (select 1 from private.segment_effort_outlier_queue) then
+    raise exception 'the outlier queue holds rows the sweep will not take';
+  end if;
+end;
+$$;
+
 -- Established accounts, a year old.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('00000000-0000-0000-0000-0000b0a100' || lpad(i::text, 2, '0'))::uuid,

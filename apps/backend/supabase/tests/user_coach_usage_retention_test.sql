@@ -9,19 +9,32 @@ begin;
 
 select plan(3);
 
+-- An account of the suite's own: the seed runner is shared, so other data may
+-- already hold buckets for it.
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values ('00000000-0000-0000-0000-0000c0a5e001', 'authenticated', 'authenticated',
+        'coach-usage-retention@coach.local', '', now(), now());
+
 insert into user_coach_usage (user_id, usage_date, message_count)
 values
-  ('a1b2c3d4-e5f6-7890-abcd-ef1234567890', (now() - interval '10 days')::date, 5),
-  ('a1b2c3d4-e5f6-7890-abcd-ef1234567890', current_date, 1);
+  ('00000000-0000-0000-0000-0000c0a5e001', (now() - interval '10 days')::date, 5),
+  ('00000000-0000-0000-0000-0000c0a5e001', current_date, 1);
+
+-- The purge sweeps every account's buckets, so its return counts any other
+-- data's stale buckets too: hold it to the rows it removed, and read this
+-- account's buckets.
+create temp table usage_purge as
+select count(*)::int as before_all, null::integer as returned from user_coach_usage;
+update usage_purge set returned = cleanup_stale_user_coach_usage();
 
 select is(
-  (select cleanup_stale_user_coach_usage()),
-  1,
-  'cleanup_stale_user_coach_usage purges exactly the one stale bucket'
+  (select returned from usage_purge),
+  (select before_all - (select count(*)::int from user_coach_usage) from usage_purge),
+  'cleanup_stale_user_coach_usage returns the number of buckets it purged'
 );
 select is(
   (select count(*)::int from user_coach_usage
-     where user_id = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'),
+     where user_id = '00000000-0000-0000-0000-0000c0a5e001'),
   1,
   'the fresh bucket survives the sweep'
 );
@@ -30,7 +43,7 @@ select is(
 -- service_role claim before calling it.
 set local "request.jwt.claims" = '{"role":"service_role"}';
 select is(
-  (select get_coach_usage('a1b2c3d4-e5f6-7890-abcd-ef1234567890')),
+  (select get_coach_usage('00000000-0000-0000-0000-0000c0a5e001')),
   1,
   'the cap RPC still reads today''s bucket after a purge'
 );
