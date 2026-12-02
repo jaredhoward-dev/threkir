@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { insertRun, deleteRun } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
@@ -207,11 +208,8 @@ test.describe('monthly park course boards', () => {
 		await expect(page.getByTestId('park-period-month')).toHaveText(label(thisMonth));
 		await expect(first).toHaveText('10:00');
 
-		const landed = page.waitForResponse((r) => r.url().includes('global_segment_leaderboard') && isLastMonth(r.url()));
 		release();
-		await landed;
-		// Let the page handle the late answer before reading the board again.
-		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+		await readsSettled(page.getByTestId('park-board-section'));
 		await expect(first).toHaveText('10:00');
 		await expect(page.getByTestId('park-board').locator('li').nth(1).locator('.value')).toHaveText('11:40');
 	});

@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { USER_A, USER_B } from '../fixtures/users';
 
@@ -235,14 +236,11 @@ test.describe('admin effort panel — opening another time', () => {
 			// Hold the first time's read until the second has shown.
 			let release!: () => void;
 			const held = new Promise<void>((resolve) => (release = resolve));
-			let landed!: () => void;
-			const firstLanded = new Promise<void>((resolve) => (landed = resolve));
 			await page.route(/\/rest\/v1\/rpc\/admin_segment_effort\?/, async (route) => {
 				if (route.request().url().includes(a.effortId)) {
 					const response = await route.fetch();
 					await held;
 					await route.fulfill({ response });
-					landed();
 					return;
 				}
 				await route.continue();
@@ -255,8 +253,7 @@ test.describe('admin effort panel — opening another time', () => {
 			await expect(panel).toContainText(nameB);
 
 			release();
-			await firstLanded;
-			await page.waitForTimeout(250);
+			await readsSettled(panel);
 			await expect(panel).toContainText(nameB);
 			await expect(panel).not.toContainText(await segmentName(a.segmentId));
 		} finally {

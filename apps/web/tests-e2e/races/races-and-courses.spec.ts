@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 import type { MockRoute } from '../fixtures/mock-route';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { insertRun, deleteRun } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
@@ -255,8 +256,6 @@ test.describe('races & courses', () => {
 		// race; the read for the typed words answers at once with none.
 		let release!: () => void;
 		const held = new Promise<void>((resolve) => (release = resolve));
-		let landed!: () => void;
-		const firstLanded = new Promise<void>((resolve) => (landed = resolve));
 		let reads = 0;
 		await mockRoute(page, '**/rest/v1/rpc/search_race_listings*', async (route) => {
 			reads += 1;
@@ -280,7 +279,6 @@ test.describe('races & courses', () => {
 						},
 					],
 				});
-				landed();
 				return;
 			}
 			await route.fulfill({ json: [] });
@@ -292,8 +290,7 @@ test.describe('races & courses', () => {
 		await expect(page.getByTestId('races-empty')).toBeVisible({ timeout: 10_000 });
 
 		release();
-		await firstLanded;
-		await page.waitForTimeout(250);
+		await readsSettled(page.getByTestId('races-upcoming'));
 		await expect(page.getByTestId('races-empty')).toBeVisible();
 		await expect(page.getByText('Stale Answer 10K')).toHaveCount(0);
 	});
