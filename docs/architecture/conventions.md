@@ -921,6 +921,10 @@ The sidebar is collapsible — there's a `menu` / `menu_open` icon button in `.s
 
 A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it, and wait on the region's `data-reads-out` count reaching 0 (`readsSettled`, [testing.md](../testing/testing.md)) before asserting the late answer changed nothing.
 
+## Web async mounts — check the component is alive before a channel or a poll
+
+An async `onMount` keeps running after its component is destroyed, and `onDestroy` has already run by then, so a realtime channel or interval it starts after an `await` is never torn down. Take `const lifetime = componentLifetime()` (`#lib/core/component_lifetime.ts`) during init and `if (lifetime.aborted) return;` after the last `await` before the side effect. `src/lib/component_lifetime_guard.test.ts` enforces it ([decisions § 2722](decisions.md)).
+
 ## Web motion — the resting state is the markup's own
 
 Motion on the public pages (`/`, `/login`, `/auth/*`) is a decoration over a finished page, never a requirement for seeing one ([decisions § 1626](decisions.md)). Four rules, each pinned by `tests-e2e/landing/motion.spec.ts` or `tests-e2e/auth/shell.spec.ts`:
