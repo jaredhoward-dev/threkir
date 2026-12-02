@@ -1,0 +1,666 @@
+{
+  "park": {
+    "slug": "congaree",
+    "name": "Congaree National Park",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "cong",
+    "region_code": "US-SC",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/cong/planyourvisit/Trail-Information.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "congaree-5k",
+      "name": "Congaree National Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4952.4,
+      "lead_in_m": 70.9,
+      "start_line_from_lead_in_start_m": 47.1,
+      "start_finish": {
+        "lat": 33.8298,
+        "lng": -80.824538
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
+      "source_checked_at": "2026-12-02",
+      "geojson": "congaree-5k.geojson",
+      "elevation_m": 10,
+      "checkpoints": [
+        {
+          "lat": 33.832368,
+          "lng": -80.816143
+        },
+        {
+          "lat": 33.823506,
+          "lng": -80.818206
+        },
+        {
+          "lat": 33.825197,
+          "lng": -80.825427
+        }
+      ],
+      "start_gate": {
+        "lat": 33.8298,
+        "lng": -80.824538,
+        "bearing_deg": 227.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 33.8298,
+        "lng": -80.824538,
+        "bearing_deg": 47.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 182,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Longleaf Trail just west of the visitor center, a few metres short of where it meets the top of the Boardwalk Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Longleaf Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "National Park Road",
+            "at_m": 219
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 391
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bluff Trail",
+            "at_m": 1645
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Boardwalk",
+            "at_m": 1689
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 1689
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Boardwalk Loop",
+            "at_m": 1786
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4373
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Firefly Trail",
+            "at_m": 4393
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4648
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Longleaf Trail",
+            "at_m": 4976
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "congaree-10k",
+      "name": "Congaree National Park, 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4952.4,
+      "lead_in_m": 70.9,
+      "start_line_from_lead_in_start_m": 23.3,
+      "start_finish": {
+        "lat": 33.829991,
+        "lng": -80.82451
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
+      "source_checked_at": "2026-12-02",
+      "geojson": "congaree-10k.geojson",
+      "elevation_m": 20,
+      "checkpoints": [
+        {
+          "lat": 33.83124,
+          "lng": -80.816544
+        },
+        {
+          "lat": 33.822123,
+          "lng": -80.819733
+        },
+        {
+          "lat": 33.829359,
+          "lng": -80.824908
+        },
+        {
+          "lat": 33.832602,
+          "lng": -80.821234
+        },
+        {
+          "lat": 33.826354,
+          "lng": -80.818395
+        },
+        {
+          "lat": 33.823818,
+          "lng": -80.825409
+        }
+      ],
+      "start_gate": {
+        "lat": 33.829991,
+        "lng": -80.82451,
+        "bearing_deg": 154.5,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 33.829991,
+        "lng": -80.82451,
+        "bearing_deg": 334.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 362,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Longleaf Trail just west of the visitor center, a few metres short of where it meets the top of the Boardwalk Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Longleaf Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "National Park Road",
+            "at_m": 242
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 415
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bluff Trail",
+            "at_m": 1669
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Boardwalk",
+            "at_m": 1713
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 1713
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Boardwalk Loop",
+            "at_m": 1810
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4397
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Firefly Trail",
+            "at_m": 4417
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 4672
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Longleaf Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Longleaf Trail",
+            "at_m": 9952
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "congaree-marathon",
+      "name": "Congaree National Park, marathon (3 laps)",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 3,
+      "lap_m": 14035.2,
+      "lead_in_m": 70.9,
+      "start_line_from_lead_in_start_m": 26.2,
+      "start_finish": {
+        "lat": 33.829968,
+        "lng": -80.824497
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731471,way/464731473,way/804283950,way/958544957,way/958544958,way/958548378,way/958548379,way/958548380,way/958548383,way/958548385,way/1040820823,way/1040820824,way/1040820829,way/1040820830,way/1040820831,way/1040820832,way/1042419636,way/1042419637,way/1042419638,way/1042419639,way/1042419640,way/1042419641,way/1245929978,way/1245929979,way/1245929980,way/1245929982,way/1245929983",
+      "source_checked_at": "2026-12-02",
+      "geojson": "congaree-marathon.geojson",
+      "elevation_m": 19,
+      "checkpoints": [
+        {
+          "lat": 33.810454,
+          "lng": -80.822806
+        },
+        {
+          "lat": 33.806271,
+          "lng": -80.821702
+        },
+        {
+          "lat": 33.822068,
+          "lng": -80.820329
+        },
+        {
+          "lat": 33.814396,
+          "lng": -80.813271
+        },
+        {
+          "lat": 33.811477,
+          "lng": -80.828759
+        },
+        {
+          "lat": 33.813941,
+          "lng": -80.813078
+        },
+        {
+          "lat": 33.824663,
+          "lng": -80.818694
+        },
+        {
+          "lat": 33.813474,
+          "lng": -80.83145
+        },
+        {
+          "lat": 33.804384,
+          "lng": -80.811249
+        }
+      ],
+      "start_gate": {
+        "lat": 33.829968,
+        "lng": -80.824497,
+        "bearing_deg": 154.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 33.829968,
+        "lng": -80.824497,
+        "bearing_deg": 334.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 2038,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Longleaf Trail just west of the visitor center, a few metres short of where it meets the top of the Boardwalk Trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Longleaf Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Firefly Trail",
+            "at_m": 45
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 114
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Boardwalk Loop",
+            "at_m": 184
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 246
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Firefly Trail",
+            "at_m": 267
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Boardwalk",
+            "at_m": 658
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 658
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Boardwalk Loop",
+            "at_m": 890
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Weston Lake Loop",
+            "at_m": 1757
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1780
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1877
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Oakridge Trail",
+            "at_m": 5089
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5116
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5939
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6140
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6915
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10871
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Weston Lake Loop",
+            "at_m": 10944
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12295
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Boardwalk Loop",
+            "at_m": 12400
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 12400
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14080,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Firefly Trail",
+            "at_m": 14080
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 21098,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25317,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 28115,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Firefly Trail",
+            "at_m": 28115
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 29537,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33756,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37976,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Longleaf Trail",
+            "at_m": 42150
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
