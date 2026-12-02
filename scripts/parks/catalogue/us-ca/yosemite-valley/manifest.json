@@ -603,7 +603,7 @@
     },
     {
       "slug": "yosemite-valley-half",
-      "name": "Yosemite National Park, Valley Loop Trail half marathon",
+      "name": "Yosemite National Park, Yosemite Valley half marathon",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -921,7 +921,7 @@
     },
     {
       "slug": "yosemite-valley-marathon",
-      "name": "Yosemite National Park, Valley Loop Trail marathon (2 laps)",
+      "name": "Yosemite National Park, Yosemite Valley marathon (2 laps)",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,
