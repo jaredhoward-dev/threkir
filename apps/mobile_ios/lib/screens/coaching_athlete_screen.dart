@@ -18,6 +18,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/date_format.dart';
 import '../l10n/locale_support.dart';
 import '../plan_assign.dart';
@@ -367,7 +368,7 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
             l10n.coachingAthleteAssignAfterMany(
               name,
               blockers.length,
-              blockers.map((p) => p.name).join(', '),
+              formatList(l10n, [for (final p in blockers) p.name]),
               date(blockers.last.endDate),
             ),
             key: const ValueKey('assign-blockers'),

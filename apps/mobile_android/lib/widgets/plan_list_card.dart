@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../metrics.dart';
@@ -93,7 +94,7 @@ class PlanListCard extends StatelessWidget {
       progress = _calendarProgress(startIso, endIso, todayIso);
     }
 
-    final label = [
+    final label = formatList(l10n, kind: ListKind.plain, [
       plan.name,
       statusLabel,
       l10n.commonLabelValue(l10n.plansHeroGoal, goal),
@@ -104,7 +105,7 @@ class PlanListCard extends StatelessWidget {
       length,
       ?weekLine,
       if (when != null && when.isNotEmpty) when,
-    ].join(', ');
+    ]);
 
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

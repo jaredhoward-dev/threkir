@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'audio_cues.dart' show formatSpokenDistance;
 import 'course_drive.dart';
 import 'l10n/gen/app_localizations.dart';
+import 'l10n/list_format.dart';
 
 /// The marker kind as the screens name it.
 String driveKindLabel(AppLocalizations l, String kind) => switch (kind) {
@@ -78,7 +79,7 @@ String? driveNoteDetailSpoken(
 ) {
   if (note.services.isNotEmpty) {
     return l.ttsDriveServices(
-      note.services.map((s) => _serviceLabel(l, s)).join(', '),
+      formatList(l, [for (final s in note.services) _serviceLabel(l, s)]),
     );
   }
   final cutoff = note.cutoff;
@@ -103,7 +104,11 @@ String? driveNoteDetailShown(
   String Function(double metres) formatDistance,
 ) {
   if (note.services.isNotEmpty) {
-    return note.services.map((s) => _serviceLabel(l, s)).join(', ');
+    return formatList(
+      l,
+      [for (final s in note.services) _serviceLabel(l, s)],
+      kind: ListKind.plain,
+    );
   }
   final cutoff = note.cutoff;
   if (cutoff?.clock != null) return l.courseDriveCutoffClock(cutoff!.clock!);

@@ -317,7 +317,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Drop 2 metrics?'), findsOneWidget);
-      expect(find.textContaining('Heart rate, Altitude'), findsOneWidget);
+      expect(find.textContaining('Heart rate and Altitude'), findsOneWidget);
     });
 
     testWidgets('cancelling the narrow keeps every metric', (tester) async {

@@ -35,6 +35,7 @@ import '../goals.dart';
 import '../l10n/date_format.dart';
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../local_activities.dart';
 import '../local_food_store.dart';
@@ -2745,7 +2746,10 @@ class _MonthGrid extends StatelessWidget {
         container: true,
         button: true,
         selected: isStart || isEnd || inRange,
-        label: isToday ? '${ml.currentDateLabel}, $dayLabel' : dayLabel,
+        label: isToday
+            ? formatList(AppLocalizations.of(context),
+                [ml.currentDateLabel, dayLabel], kind: ListKind.plain)
+            : dayLabel,
         onTap: () => onTapDate(date),
         excludeSemantics: true,
         child: Material(
