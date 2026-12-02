@@ -1,0 +1,274 @@
+{
+  "park": {
+    "slug": "great-smoky-mountains-cades-cove",
+    "name": "Great Smoky Mountains National Park: Cades Cove",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "grsm",
+    "region_code": "US-TN",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/grsm/planyourvisit/cadescove.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "great-smoky-mountains-cades-cove-marathon",
+      "name": "Great Smoky Mountains National Park, Cades Cove marathon (3 laps)",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 3,
+      "lap_m": 14058.4,
+      "lead_in_m": 421.2,
+      "start_line_from_lead_in_start_m": 411.4,
+      "start_finish": {
+        "lat": 35.610263,
+        "lng": -83.782659
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/222046214,way/222046236,way/222046246,way/222046270",
+      "source_checked_at": "2026-12-02",
+      "geojson": "great-smoky-mountains-cades-cove-marathon.geojson",
+      "elevation_m": 2174,
+      "checkpoints": [
+        {
+          "lat": 35.623848,
+          "lng": -83.774113
+        },
+        {
+          "lat": 35.624416,
+          "lng": -83.808349
+        },
+        {
+          "lat": 35.609994,
+          "lng": -83.795129
+        },
+        {
+          "lat": 35.616658,
+          "lng": -83.770395
+        },
+        {
+          "lat": 35.624879,
+          "lng": -83.796571
+        },
+        {
+          "lat": 35.620475,
+          "lng": -83.793867
+        },
+        {
+          "lat": 35.610552,
+          "lng": -83.775766
+        },
+        {
+          "lat": 35.627752,
+          "lng": -83.784089
+        },
+        {
+          "lat": 35.620644,
+          "lng": -83.800814
+        }
+      ],
+      "start_gate": {
+        "lat": 35.610263,
+        "lng": -83.782659,
+        "bearing_deg": 298.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 1148,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Cades Cove Loop Road entrance lots by the orientation kiosk (a Smokies parking tag is needed for any stop over 15 minutes). Walk to the Rich Mountain Loop Trail trailhead at the start of the Loop Road and follow the trail about 700 m; the start line is just before the Crooked Arm Ridge Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Rich Mountain Loop Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crooked Arm Ridge Trail",
+            "at_m": 10
+          },
+          {
+            "kind": "climb",
+            "gain_m": 97,
+            "length_m": 1380,
+            "at_m": 3376
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Indian Grave Gap Trail",
+            "at_m": 3411
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 490,
+            "at_m": 5065
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 120,
+            "length_m": 1010,
+            "at_m": 8469
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 8469
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rich Mountain Loop Trail",
+            "at_m": 9480
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "John Oliver Cabin access",
+            "at_m": 12587
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 260,
+            "at_m": 12617
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rich Mountain Loop Trail",
+            "at_m": 12649
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 320,
+            "at_m": 13580
+          },
+          {
+            "kind": "climb",
+            "gain_m": 439,
+            "length_m": 3290,
+            "at_m": 14028
+          },
+          {
+            "kind": "lap",
+            "at_m": 14068,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Crooked Arm Ridge Trail",
+            "at_m": 14068
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 21097,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25317,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 28127,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Crooked Arm Ridge Trail",
+            "at_m": 28127
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 29536,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33756,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37975,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
