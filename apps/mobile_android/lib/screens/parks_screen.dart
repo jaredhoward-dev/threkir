@@ -22,6 +22,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show groupParksByRegion, regionName;
 import '../park_map.dart';
 import '../quiet_location.dart' show browseLocateErrorText, locateForBrowse;
+import '../watch_park_courses.dart' show WatchParkCourses;
 import '../widgets/error_state.dart';
 import '../widgets/info_tip.dart' show InfoTipButton;
 import '../widgets/live_run_map.dart' show currentBasemapIsDark;
@@ -208,6 +209,9 @@ class _ParksScreenState extends State<ParksScreen> {
     try {
       final courses =
           await api.fetchAllParkCourses().timeout(kBackendLoadTimeout);
+      // The whole catalogue: a course on the wrist that was pulled or closed
+      // since leaves it.
+      unawaited(WatchParkCourses().catalogueRead(courses));
       final byPark = <String, List<ParkCourseListing>>{};
       for (final c in courses) {
         byPark.putIfAbsent(c.course.parkId, () => []).add(c);
