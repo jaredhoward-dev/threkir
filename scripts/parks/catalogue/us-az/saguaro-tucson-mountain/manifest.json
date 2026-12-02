@@ -1,0 +1,266 @@
+{
+  "park": {
+    "slug": "saguaro-tucson-mountain",
+    "name": "Saguaro National Park: Tucson Mountain District (King Canyon)",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "sagu",
+    "region_code": "US-AZ",
+    "country_code": "US",
+    "timezone": "America/Phoenix",
+    "website_url": "https://www.nps.gov/sagu/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "staged",
+    "reason": "Go-live gate failed: saguaro-king-canyon-half: parking. Details in the manifest gate_failures."
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "saguaro-king-canyon-half",
+      "name": "Saguaro National Park, King Canyon half marathon (2 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 9212,
+      "lead_in_m": 1387.4,
+      "start_line_from_lead_in_start_m": 50.6,
+      "start_finish": {
+        "lat": 32.249087,
+        "lng": -111.169695
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/38312216,way/38312226,way/314359336,way/314359337,way/402031605,way/866021872,way/1173561805,way/1173561806,way/1351562077,way/1351562078",
+      "source_checked_at": "2026-12-02",
+      "geojson": "saguaro-king-canyon-half.geojson",
+      "elevation_m": 1055,
+      "checkpoints": [
+        {
+          "lat": 32.262931,
+          "lng": -111.17076
+        },
+        {
+          "lat": 32.270623,
+          "lng": -111.157439
+        },
+        {
+          "lat": 32.266839,
+          "lng": -111.144551
+        },
+        {
+          "lat": 32.257112,
+          "lng": -111.157281
+        },
+        {
+          "lat": 32.263901,
+          "lng": -111.171292
+        },
+        {
+          "lat": 32.271448,
+          "lng": -111.156046
+        },
+        {
+          "lat": 32.265889,
+          "lng": -111.143667
+        },
+        {
+          "lat": 32.256346,
+          "lng": -111.15833
+        }
+      ],
+      "waypoint_count": 1135,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The King Canyon and Gould Mine trails leave North Kinney Road opposite the Arizona-Sonora Desert Museum. The nearest public car park in map data is a small lot on the north side of Kinney Road at McCain Loop Road, about 600 m west. From the trailhead, take the Gould Mine Trail (the left fork) about 250 m to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Gould Mine Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 137,
+            "length_m": 1720,
+            "at_m": 163
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sendero Esperanza Trail",
+            "at_m": 1337
+          },
+          {
+            "kind": "climb",
+            "gain_m": 390,
+            "length_m": 3880,
+            "at_m": 1950
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2344,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Hugh Norris Trail",
+            "at_m": 2879
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "King Canyon Trail",
+            "at_m": 5851
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7032,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 9395
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9517
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9576
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 180,
+            "at_m": 9585
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9729
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sendero Esperanza Trail",
+            "at_m": 9869
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 190,
+            "at_m": 9984
+          },
+          {
+            "kind": "climb",
+            "gain_m": 49,
+            "length_m": 580,
+            "at_m": 10521
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11721,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16409,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Gould Mine Trail",
+            "at_m": 19761
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 210,
+            "at_m": 20935
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "parking",
+          "detail": "no public car park within 800 m of the start"
+        }
+      ]
+    }
+  ]
+}
