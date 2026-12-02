@@ -172,8 +172,7 @@ void main() {
           if (!l.contains('LineCalibration')) continue;
           if (l.trimLeft().startsWith('import ')) continue;
           refs.add('${f.path}:${i + 1}');
-          final window = lines.sublist(math.max(0, i - 3), i + 1).join('\n');
-          expect(window, contains('if (kDebugMode)'),
+          expect(_enclosingIf(lines, i), 'if (kDebugMode)',
               reason: '${f.path}:${i + 1} reaches the calibration tools '
                   'outside a kDebugMode branch');
         }
@@ -345,3 +344,27 @@ void main() {
 }
 
 void _noop() {}
+
+int _indent(String line) => line.length - line.trimLeft().length;
+
+/// The collection `if` or statement `if` that encloses line [at]: walking up,
+/// each line indented less than every line below it opens an enclosing
+/// construct, and the first of those that is an `if` is the one that decides
+/// whether a release build keeps the reference. Indentation stands in for the
+/// parse, which `dart format` keeps honest.
+String? _enclosingIf(List<String> lines, int at) {
+  var indent = _indent(lines[at]);
+  final own = lines[at].trimLeft();
+  if (own.startsWith('if (')) return own.split(')').first + ')';
+  for (var j = at - 1; j >= 0; j--) {
+    final line = lines[j];
+    if (line.trim().isEmpty) continue;
+    final ind = _indent(line);
+    if (ind >= indent) continue;
+    indent = ind;
+    final t = line.trimLeft();
+    if (t.startsWith('if (')) return '${t.split(')').first})';
+    if (ind == 0) return null;
+  }
+  return null;
+}
