@@ -917,6 +917,10 @@ Sidebar palette is theme-aware via CSS variables in `app.css`: `--gradient-sideb
 
 The sidebar is collapsible — there's a `menu` / `menu_open` icon button in `.sidebar-head` that toggles between full width (`var(--sidebar-width)`, ~15rem) and an icon-only rail (`var(--sidebar-collapsed-width)`, ~4.5rem). State persists in `localStorage` under the key `sidebar_collapsed` (`'1'` / `'0'`). When collapsed, `.nav-label` and `.user-details` are hidden via `visibility: hidden; width: 0`; the logo is `display: none` so the menu button stands alone on the rail. Don't add features that assume the sidebar is always expanded — width-sensitive content lives in `.main-content`, which has its own `margin-left` transition.
 
+## Web page reads — keyed on the address, and only the latest answer shown
+
+A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it.
+
 ## Web motion — the resting state is the markup's own
 
 Motion on the public pages (`/`, `/login`, `/auth/*`) is a decoration over a finished page, never a requirement for seeing one ([decisions § 1626](decisions.md)). Four rules, each pinned by `tests-e2e/landing/motion.spec.ts` or `tests-e2e/auth/shell.spec.ts`:
