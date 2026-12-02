@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { readRow, readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -259,17 +260,13 @@ test.describe.serial('NPS park alerts review', () => {
 			});
 			await page.goto('/admin/park-alerts');
 			await expect(page.getByTestId('park-alerts-tab-reviewed')).toBeVisible({ timeout: 15_000 });
-			const reviewedFinished = page.waitForEvent('requestfinished', (r) =>
-				r.url().includes('admin_park_nps_alerts') && r.url().includes('p_status=reviewed'),
-			);
 			await page.getByTestId('park-alerts-tab-reviewed').click();
 			await page.getByTestId('park-alerts-tab-dismissed').click();
 			const slide = page.getByTestId('park-alert-row').filter({ hasText: `Rock slide on the ridge ${TAG}` });
 			await expect(slide).toBeVisible({ timeout: 10_000 });
 
 			releaseReviewed();
-			await reviewedFinished;
-			await page.evaluate(() => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), 0)));
+			await readsSettled(page.getByTestId('park-alerts-page'));
 
 			await expect(page.getByTestId('park-alerts-tab-dismissed')).toHaveAttribute('aria-pressed', 'true');
 			await expect(slide).toBeVisible();

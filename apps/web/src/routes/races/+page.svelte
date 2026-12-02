@@ -159,9 +159,13 @@
 	// typing on while a search is out sends another, and the first can answer
 	// last.
 	let runSeq = 0;
+	// Searches still out, the dropped ones included, so a test can tell when a
+	// late answer has been handled rather than sleeping on it.
+	let runsOut = $state(0);
 
 	async function run() {
 		const seq = ++runSeq;
+		runsOut++;
 		loading = true;
 		error = false;
 		const f: RaceListingFilters = {};
@@ -186,6 +190,7 @@
 			if (seq === runSeq) error = true;
 		} finally {
 			if (seq === runSeq) loading = false;
+			runsOut--;
 		}
 	}
 
@@ -665,7 +670,12 @@
 	</div>
 
 	{#if show !== 'courses'}
-		<section class="races-section" aria-labelledby="races-upcoming-heading" data-testid="races-upcoming">
+		<section
+			class="races-section"
+			aria-labelledby="races-upcoming-heading"
+			data-testid="races-upcoming"
+			data-reads-out={runsOut}
+		>
 			<div class="section-head">
 				<h2 id="races-upcoming-heading">{m('races.sectionUpcoming')}</h2>
 				<p class="section-intro">{m('races.subtitle')}</p>

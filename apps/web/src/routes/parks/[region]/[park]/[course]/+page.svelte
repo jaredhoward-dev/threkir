@@ -2,6 +2,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
@@ -254,6 +255,10 @@
 	// before the last change) can answer after a later one.
 	let loadSeq = 0;
 	let boardSeq = 0;
+	// Board reads still out, the dropped ones included, so a test can tell
+	// when a late answer has been handled rather than sleeping on it. Counted
+	// untracked: the effects that start a read must not re-run when it ends.
+	let boardReadsOut = $state(0);
 
 	async function load() {
 		const seq = ++loadSeq;
@@ -278,6 +283,7 @@
 
 	async function refreshBoard(segmentId: string) {
 		const seq = ++boardSeq;
+		untrack(() => boardReadsOut++);
 		boardFailed = false;
 		fastest = null;
 		completions = null;
@@ -299,6 +305,8 @@
 			if (seq !== boardSeq) return;
 			console.error('park course board failed', e);
 			boardFailed = true;
+		} finally {
+			untrack(() => boardReadsOut--);
 		}
 	}
 
@@ -306,6 +314,7 @@
 	// read still out for the course before.
 	async function probeBoard(segmentId: string) {
 		const seq = ++boardSeq;
+		untrack(() => boardReadsOut++);
 		probeFailed = false;
 		anyTimes = null;
 		try {
@@ -315,6 +324,8 @@
 			if (seq !== boardSeq) return;
 			console.error('park course board probe failed', e);
 			probeFailed = true;
+		} finally {
+			untrack(() => boardReadsOut--);
 		}
 	}
 
@@ -526,7 +537,12 @@
 					</div>
 				{/if}
 
-				<section class="board" aria-labelledby="park-board-title">
+				<section
+					class="board"
+					aria-labelledby="park-board-title"
+					data-testid="park-board-section"
+					data-reads-out={boardReadsOut}
+				>
 					<SectionHeader title label={m('parks.boardTitle')} id="park-board-title" />
 					{#if !auth.loggedIn}
 						<p class="muted" data-testid="park-course-sign-in">
