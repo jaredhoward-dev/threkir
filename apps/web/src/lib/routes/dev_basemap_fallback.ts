@@ -20,7 +20,7 @@ import {
 	unionBounds,
 	type Bbox,
 } from './dev_basemap_coverage';
-import { OSM_FALLBACK_STYLE_URL } from './map-style-url';
+import { localStyleForSlug, OSM_FALLBACK_STYLE_URL } from './map-style-url';
 
 type Engine = typeof engine;
 type StyleDoc = engine.StyleSpecification;
@@ -80,6 +80,10 @@ function coverage(url: string): Promise<Bbox | null> {
 
 interface SwapState {
 	shown: string | null;
+	/// The local style the surface itself asked for: `basic`, or its `dark`
+	/// sibling under dark ground (`localStyleForSlug`). A swap back into the
+	/// extract returns to this one, not to whichever the env names.
+	local: string | null;
 	checking: boolean;
 	/// A settle arrived while a check was running. The running check read the
 	/// viewport before it moved, so it runs once more when it finishes.
@@ -116,29 +120,31 @@ export function installDevBasemapFallback(maplibre: Engine, localStyleUrl: strin
 	if (localStyleUrl === '' || localStyleUrl === OSM_FALLBACK_STYLE_URL) return;
 
 	const originalSetStyle = proto.setStyle;
+	const localStyles = new Set([localStyleUrl, localStyleForSlug(localStyleUrl, 'streets-v2-dark')]);
 
 	async function check(map: engine.Map, state: SwapState): Promise<void> {
 		const shown = state.shown;
-		if (shown !== localStyleUrl && shown !== OSM_FALLBACK_STYLE_URL) return;
+		const local = state.local;
+		if (local === null || (shown !== local && shown !== OSM_FALLBACK_STYLE_URL)) return;
 		if (state.checking) {
 			state.dirty = true;
 			return;
 		}
 		state.checking = true;
 		try {
-			const cov = await coverage(localStyleUrl);
+			const cov = await coverage(local);
 			const b = map.getBounds();
 			const want = devBasemapStyle({
 				coverage: cov,
 				viewport: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
-				localStyleUrl,
+				localStyleUrl: local,
 				fallbackStyleUrl: OSM_FALLBACK_STYLE_URL,
 			});
 			if (want === shown) return;
 			const replacedDoc = await styleDoc(shown);
 			if (!replacedDoc || state.shown !== shown) return;
 			console.info(
-				`[dev-basemap] viewport ${want === localStyleUrl ? 'inside' : 'outside'} the local tile extract; showing ${want}`,
+				`[dev-basemap] viewport ${want === local ? 'inside' : 'outside'} the local tile extract; showing ${want}`,
 			);
 			state.shown = want;
 			const replaced = basemapIds(replacedDoc);
@@ -170,8 +176,9 @@ export function installDevBasemapFallback(maplibre: Engine, localStyleUrl: strin
 				if (current && installed) void installed.check(this, current);
 			};
 			let state = this[MAP_STATE];
+			const local = localStyles.has(style) ? style : null;
 			if (!state) {
-				state = { shown: style, checking: false, dirty: false };
+				state = { shown: style, local, checking: false, dirty: false };
 				this[MAP_STATE] = state;
 				this.on('load', settle);
 				this.on('moveend', settle);
@@ -182,6 +189,7 @@ export function installDevBasemapFallback(maplibre: Engine, localStyleUrl: strin
 				// names none, and the surface re-adds its own overlays, which
 				// would then collide.
 				state.shown = style;
+				state.local = local;
 				if (!options?.transformStyle) options = { ...options, transformStyle: (_prev, next) => next };
 				this.once('style.load', settle);
 			}

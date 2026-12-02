@@ -7,7 +7,7 @@ import {
 	geoUri,
 } from './static_map';
 import { mapTrackLine } from './basemap_contrast';
-import { buildMapStyleUrl, type MapStyle } from './map-style-url';
+import { buildMapStyleUrl, maptilerSlug, slugIsDark, type MapStyle } from './map-style-url';
 
 test('buildStaticMarkerMapUrl centres on lon,lat and adds a marker', () => {
 	const url = buildStaticMarkerMapUrl(51.5074, -0.1278, {
@@ -136,7 +136,7 @@ test('buildTrackThumbnailUrl: the stroke follows the resolved ground, not the th
 });
 
 test('buildTrackThumbnailUrl: the dev override wins and keeps the path grammar', () => {
-	const url = thumb('satellite', true, {
+	const url = thumb('outdoors', true, {
 		overrideUrl: '  http://localhost:8080/styles/basic/style.json ',
 		key: '',
 	});
@@ -151,6 +151,21 @@ test('buildTrackThumbnailUrl: the dev override wins and keeps the path grammar',
 		overrideUrl: 'http://localhost:8080/styles/dark/style.json',
 	});
 	assert.equal(strokeOf(dark), mapTrackLine(true));
+});
+
+test('buildTrackThumbnailUrl: the dev `basic` override moves to `dark` on dark ground', () => {
+	// The reported bug: light dev thumbnails in the dark theme, where
+	// MapTiler would have drawn streets-v2-dark.
+	const overrideUrl = 'http://localhost:8080/styles/basic/style.json';
+	for (const style of Object.keys(EXPECTED_SLUG) as MapStyle[]) {
+		for (const prefersDark of [false, true]) {
+			const dark = slugIsDark(maptilerSlug(style, prefersDark));
+			const url = thumb(style, prefersDark, { overrideUrl, key: '' });
+			const expected = dark ? '/styles/dark/static/' : '/styles/basic/static/';
+			assert.ok(url?.includes(expected), `${style} / ${prefersDark} → ${url}`);
+			assert.equal(strokeOf(url), mapTrackLine(dark));
+		}
+	}
 });
 
 test('buildTrackThumbnailUrl: the self-hosted override needs no consent; MapTiler does', () => {
