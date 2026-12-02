@@ -697,6 +697,21 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String listAndPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Remover substituição';
 
   @override
@@ -25628,6 +25643,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String commonSentencePair(String first, String second) {
     return '$first. $second';
+  }
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first e $second';
   }
 
   @override

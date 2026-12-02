@@ -633,6 +633,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String listAndPair(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => '上書き設定を削除';
 
   @override

@@ -682,6 +682,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String listAndPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first, and $second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Remove override';
 
   @override
