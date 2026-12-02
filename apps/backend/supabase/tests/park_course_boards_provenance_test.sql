@@ -14,7 +14,7 @@
 
 begin;
 
-select plan(13);
+select plan(14);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -207,13 +207,30 @@ select results_eq(
 update private.feature_flags set enabled = true where name = 'park_course_month_notices';
 
 -- 12. October closes: the app runner and the recorded import are told.
-select is(
-  public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z'),
-  2,
+-- The sweep closes the month on every course in the database, so its
+-- return counts any other data's notices too: read this course's rows.
+create temp table pcp_month_notices on commit drop as
+  select public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z') as enqueued;
+
+select results_eq(
+  $$ select user_id::text from notifications
+      where kind = 'park_course_month_closed'
+        and park_course_id = 'e1e1e1e1-0000-0000-0000-0000000000c1'
+      order by user_id $$,
+  $$ values ('00000000-0000-0000-0000-0000000e0001'),
+            ('00000000-0000-0000-0000-0000000e0002') $$,
   'month-close notices: two, for the app run and the recorded import'
 );
 
--- 13. None for the manual, trainer or flagged runners.
+-- 13. The return is the number of notices the sweep wrote.
+select is(
+  (select enqueued from pcp_month_notices),
+  (select count(*)::int from notifications
+    where kind = 'park_course_month_closed' and created_at = now()),
+  'month-close notices: the sweep returns the number it wrote'
+);
+
+-- 14. None for the manual, trainer or flagged runners.
 select is(
   (select count(*)::int from notifications
     where user_id in ('00000000-0000-0000-0000-0000000e0003',
