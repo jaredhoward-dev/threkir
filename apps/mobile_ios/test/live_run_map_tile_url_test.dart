@@ -478,7 +478,8 @@ void main() {
           'TILE_URL_TEMPLATE': ' http://127.0.0.1:8080/styles/basic/{z}/{x}/{y}.png ',
           'MAPTILER_KEY': 'k',
         }, mapStyle: 'satellite', brightness: Brightness.dark),
-        'http://127.0.0.1:8080/styles/basic/static/auto/144x80.png?path=P',
+        // Satellite is dark ground, so the dev server's dark style.
+        'http://127.0.0.1:8080/styles/dark/static/auto/144x80.png?path=P',
       );
     });
 
