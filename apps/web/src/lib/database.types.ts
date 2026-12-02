@@ -8725,6 +8725,7 @@ export type Database = {
           p_month?: number
           p_season?: number
           p_segment_id: string
+          p_verified_only?: boolean
         }
         Returns: {
           age: number
@@ -9249,6 +9250,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      park_course_records_verified: { Args: never; Returns: boolean }
       park_course_status_history: {
         Args: { p_course_id: string }
         Returns: {

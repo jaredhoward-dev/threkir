@@ -28,6 +28,12 @@ name: Release Wear OS
 #   ANDROID_KEY_ALIAS
 #   ANDROID_KEY_PASSWORD
 #   PLAY_SERVICE_ACCOUNT_JSON     the release-android.yml service account
+#
+# Repository variable read (not a secret; the number ships in the app):
+#   PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER  the same Cloud project number
+#                                 release-android.yml reads. Unset or not all
+#                                 digits → the watch never asks for a Play
+#                                 Integrity token (decisions § 2682, § 2702).
 
 # Release-triggered: publishing a GitHub Release whose tag is `watch_wear@*`
 # runs this workflow — a bare `watch_wear@*` tag push does NOT deploy. `on:
@@ -164,7 +170,15 @@ jobs:
           PUBLIC_MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SENTRY_DSN: ${{ secrets.WATCH_WEAR_SENTRY_DSN }}
           APP_RELEASE: ${{ github.event.release.tag_name }}
+          PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER: ${{ vars.PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER }}
         run: |
+          # Anything but digits is dropped, so a typo leaves attestation off.
+          if [[ ! "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" =~ ^[0-9]+$ ]]; then
+            if [[ -n "$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" ]]; then
+              echo "::warning::PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER is not all digits; building without app attestation."
+            fi
+            PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=""
+          fi
           # Use the same PUBLIC_SUPABASE_* secret names the web release
           # workflow reads — keeps a single pair of GitHub secrets in
           # sync with the Supabase project's anon key + URL across all
@@ -178,6 +192,7 @@ jobs:
             -PPUBLIC_MAPTILER_KEY="$PUBLIC_MAPTILER_KEY" \
             -PSENTRY_DSN="$SENTRY_DSN" \
             -PAPP_RELEASE="$APP_RELEASE" \
+            -PPLAY_INTEGRITY_CLOUD_PROJECT_NUMBER="$PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER" \
             --no-daemon
 
       - name: What the bundle carries for Play's crash reports

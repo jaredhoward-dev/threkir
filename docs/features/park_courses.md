@@ -21,7 +21,7 @@ is timed against it. Virginia is the pilot. Issue #1313; decisions § 2383.
 | Runners this month per course on the park page (`park_course_month_runners`, migration `20271227011343`) | Shipped, web and mobile, signed in |
 | Web `/parks`, `/parks/[region]/[park]`, `/parks/[region]/[park]/[course]` (the full index and the deep-link target; reached from **Run any time** on `/races` (its park cards, a searched course card and its park link, and the section heading's **Map**) and share pages, with a back-link to Races & courses and no run-surface strip of its own; decisions § 2436, superseding the Parks tab of § 2431) | Shipped |
 | Web **Run any time** on `/races` (Races & courses, issue #1352): up to eight parks, each a park card (course lines, agency, course count and distance range) opening its park page of courses, nearest first once the page has a place or the runner's location (the park's nearest course start), otherwise region then name; a park whose courses are all closed last (`orderAnyTimeParks` in `lib/parks/any_time_courses.ts`). A course is listed on its own, with distance, shape, its park and this season's record, only when the search finds it by its own name (`anyTimeSearchHits`, `orderAnyTimeCourses`; decisions § 2550). Its own loading, error and `EmptyState`, independent of the race calendar above it. An **All · Races · Courses** switch (`?show=`, `lib/races/races_show.ts`; decisions § 2480) shows either section alone, and Courses lists every park with the place control beside them; mobile has the same switch on the Races & courses tab | Shipped |
-| `park_course_records()`: this season's record on every course in one call, a security-invoker wrapper over `global_segment_leaderboard` (migration `20271129002436`) | Shipped |
+| `park_course_records()`: this season's record on every course in one call, a security-invoker wrapper over `global_segment_leaderboard` (migration `20271129002436`); verified times only behind the off `park_course_records_verified` gate (`20280118140000`, decisions § 2702) | Shipped; the verified-only record is gated off |
 | Mobile `ParksScreen` → `ParkScreen` → `ParkCourseScreen` (from Races & courses: the park cards, a searched course card and its park link, and the section heading's **Map**; a course screen's park name links back to its park; decisions § 2480) | Shipped |
 | Local fixture park (`seed.sql`, "Fixture State Park") | Shipped, local and CI only |
 | Geometry pipeline (`scripts/parks/`) and the load (`private.load_park_catalogue`, migrations `20271126002425` + `20271127002429`, last replaced by `20280101001431`; the full list is in [api_database.md](../backend/api_database.md); decisions § 2425, § 2429), run by the release's "Sync production state" step (`scripts/parks/sync.mjs`) | Shipped. Pocahontas (Beaver Lake Trail + the five Swift Creek distances) was loaded by hand on 2026-11-10; every backend release since re-syncs it. The Virginia Capital Trail (a `trail`, nine point-to-point and out-and-back courses up to 50 miles, decisions § 2581) is staged by the go-live gate (every course crosses a trunk road, or a primary road with no signal, at grade; the Shiplock marathon and the Jamestown marathon also have no public car park within 800 m of an end). High Bridge Trail State Park (a state park that is a rail trail, so a `park`: it has its own hours; six linear race courses, 10K to 100K) loads its 10K and 50K and holds the other four (§ 2602). Whether a park loads is the gate's call (decisions § 2600). See *Loading courses* |
@@ -607,9 +607,18 @@ the page yet, rather than comparing against another version's cuts.
   `20280111100100`, `20280111100101`), so a web-fallback effort on a course
   the matcher never considered stays unverified. An unverified time keeps its place; the board shows a
   "Verified" badge beside the verified ones (web course page and segment
-  page, both phone twins). Records, awards and notices still follow the
-  board rule, not the verified tier, until the re-score has stamped stored
-  efforts (§ 2639). pgTAP: `park_course_verified_test.sql`.
+  page, both phone twins). Awards and notices follow the board rule, not the
+  verified tier. The season record can require it (decisions § 2702,
+  migration `20280118140000`): `park_course_records()` passes the
+  `park_course_records_verified` gate (seeded off, off in
+  `apps/backend/ops/prod_config.json`) to the board's `p_verified_only`,
+  which ranks each runner's fastest verified time, so a faster unverified time
+  of theirs does not hide a slower verified one, and a course with no verified
+  time this season has no record. It stays off until the re-score has stamped
+  stored efforts and the verified share has been read (§ 2639); with
+  `park_course_attestation` on too, the record is the fastest attested
+  verified time. pgTAP: `park_course_verified_test.sql`,
+  `park_course_records_verified_test.sql`.
 - **App attestation** (issue #1455, decisions § 2670, migration
   `20280115120000`, gated on `park_course_attestation`, seeded off and off
   in `apps/backend/ops/prod_config.json`). With the gate on, an effort is
@@ -652,10 +661,12 @@ the page yet, rather than comparing against another version's cuts.
   server records as `recorder` `watch`, `attested_by` `recorder`. Like the
   phone, it reads the gate first and requests nothing while it is off, and
   it is installed only in a build carrying the Cloud project number
-  (`-PPLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` on Wear OS). Pre-deploy: the
-  privacy and store sign-off, the `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON`
-  secret, and the Cloud project number in the phone and Wear OS release
-  builds. pgTAP: `run_attestation_test.sql`.
+  (`-PPLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` on Wear OS). Both release
+  workflows read it from the `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`
+  repository variable (digits only; unset, the build carries none, decisions
+  § 2702). Pre-deploy: the privacy and store sign-off, the
+  `PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON` secret, and that repository
+  variable. pgTAP: `run_attestation_test.sql`.
 - **Only `ok` efforts** (issue #1455 Phase 2, decisions § 2626, migrations
   `20280108154723`, `20280108154724`, `20280108163636`). A catalogue effort
   carries `state` (`ok`, `excluded` or `under_review`, default `ok`) and
@@ -808,7 +819,8 @@ the page yet, rather than comparing against another version's cuts.
 - **This season's record on every course at once:** `park_course_records()`,
   for the park page and a searched course on Run any time. It calls the fastest board per course
   with `p_limit` 1 and that park's `park_season`, so it applies exactly the
-  board's rules; a course with nothing this season has no row, and the card
+  board's rules (with the `park_course_records_verified` gate on, only
+  verified times, decisions § 2702); a course with nothing this season has no row, and the card
   says no time yet. A failed read leaves the courses listed without records.
 
 ## Months
