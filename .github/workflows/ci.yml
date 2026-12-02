@@ -354,6 +354,17 @@ jobs:
             echo "Reproduce with: node --test .github/scripts/issue_progress.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
+      # .github/scripts/secret_scan_report.mjs decides the secret-scan verdict,
+      # including the weekly full-history sweep, which runs on no PR; its
+      # verdict rules and the reviewed-history list are tested here first.
+      - name: secret-scan report fails live findings and honours only reviewed past-commit entries
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node --test .github/scripts/secret_scan_report.test.mjs; then
+            echo "::error::.github/scripts/secret_scan_report.mjs no longer fails a verified or unknown finding, applies .github/secret-scan-reviewed.json as its tests expect, or that list no longer parses. Nothing here is about workflow syntax, the toolchain pins, the CI diagnoses or the cache keys."
+            echo "Reproduce with: node --test .github/scripts/secret_scan_report.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
       # An actions/cache entry is not scoped by runner OS, so a restore key is
       # a prefix match across every OS that caches the same path. Run
       # 35642229273 restored build-mobile-ios' macOS ~/.pub-cache onto the
