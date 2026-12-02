@@ -29,7 +29,6 @@ import {
 	decodeTrack,
 	fixtureCourses,
 	hopM,
-	loadCourses,
 	paceMps,
 	simulate,
 	slice,
