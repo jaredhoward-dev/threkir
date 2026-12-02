@@ -250,7 +250,7 @@ test.describe('races & courses', () => {
 		await expect(page.getByTestId('races-any-time-error')).toHaveCount(0);
 	});
 
-	test('a race search answered late never replaces the search typed after it', async ({ page }) => {
+	test('a race search answered late never replaces the search typed after it', async ({ page, mockRoute }) => {
 		// The first read (the page's own, no words) is held and answered with a
 		// race; the read for the typed words answers at once with none.
 		let release!: () => void;
@@ -258,7 +258,7 @@ test.describe('races & courses', () => {
 		let landed!: () => void;
 		const firstLanded = new Promise<void>((resolve) => (landed = resolve));
 		let reads = 0;
-		await page.route('**/rest/v1/rpc/search_race_listings*', async (route) => {
+		await mockRoute(page, '**/rest/v1/rpc/search_race_listings*', async (route) => {
 			reads += 1;
 			if (reads === 1) {
 				await held;

@@ -179,7 +179,11 @@ select is(
   1, 'one report per time');
 
 -- 24. A person restores A; the next pass leaves it on the board.
-select private.set_segment_effort_state((select id from effort_ids where k = 'a'), 'ok', 'Checked: a real run.');
+-- Through perform: the function returns the new state, and a bare select
+-- would print 'ok' on a line of its own, which pg_prove reads as a test.
+do $$ begin
+  perform private.set_segment_effort_state((select id from effort_ids where k = 'a'), 'ok', 'Checked: a real run.');
+end $$;
 select is(
   review_run_signal_quality('5a5a5a5a-0000-0000-0000-00000000a00a', 'v1', 2, array['fabricated_shape']),
   'none', 'a restored time is never held again by the same check');
