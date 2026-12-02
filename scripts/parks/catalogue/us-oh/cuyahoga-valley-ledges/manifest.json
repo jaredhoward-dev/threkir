@@ -1,0 +1,393 @@
+{
+  "park": {
+    "slug": "cuyahoga-valley-ledges",
+    "name": "Cuyahoga Valley National Park: The Ledges",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "cuva",
+    "region_code": "US-OH",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/cuva/planyourvisit/trail-maps.htm",
+    "osm_boundary": "relation/1286297"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "cuyahoga-valley-ledges-5k",
+      "name": "Cuyahoga Valley National Park, Ledges 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4974.7,
+      "lead_in_m": 66.7,
+      "start_line_from_lead_in_start_m": 54.1,
+      "start_finish": {
+        "lat": 41.221327,
+        "lng": -81.51662
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/281212391,way/281212392,way/281212399,way/441858074,way/539542356,way/539542357,way/539542358,way/545849866,way/777358439,way/777358440,way/1188469167,way/1553748800",
+      "source_checked_at": "2026-12-02",
+      "geojson": "cuyahoga-valley-ledges-5k.geojson",
+      "elevation_m": 77,
+      "checkpoints": [
+        {
+          "lat": 41.222561,
+          "lng": -81.521456
+        },
+        {
+          "lat": 41.21945,
+          "lng": -81.511706
+        },
+        {
+          "lat": 41.226445,
+          "lng": -81.510119
+        }
+      ],
+      "end_gate": {
+        "lat": 41.221327,
+        "lng": -81.51662,
+        "bearing_deg": 191,
+        "half_width_m": 15
+      },
+      "waypoint_count": 206,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Ledges lot or the Octagon lot (no fee). The start line is on the trail between the two, about 550 m west of the Ledges lot and about 600 m south of the Octagon lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Pine Grove Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Connector Trail",
+            "at_m": 1989
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ledges Trail",
+            "at_m": 2493
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3213
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3508
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3733
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3875
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3875
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4151
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4151
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4240
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Connector Trail",
+            "at_m": 4320
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4357
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pine Grove Trail",
+            "at_m": 4987
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "cuyahoga-valley-ledges-10k",
+      "name": "Cuyahoga Valley National Park, Ledges 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4974.7,
+      "lead_in_m": 66.7,
+      "start_line_from_lead_in_start_m": 41.5,
+      "start_finish": {
+        "lat": 41.221216,
+        "lng": -81.516649
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/281212391,way/281212392,way/281212399,way/441858074,way/539542356,way/539542357,way/539542358,way/545849866,way/777358439,way/777358440,way/1188469167,way/1553748800",
+      "source_checked_at": "2026-12-02",
+      "geojson": "cuyahoga-valley-ledges-10k.geojson",
+      "elevation_m": 153,
+      "checkpoints": [
+        {
+          "lat": 41.222517,
+          "lng": -81.519598
+        },
+        {
+          "lat": 41.220961,
+          "lng": -81.51016
+        },
+        {
+          "lat": 41.226086,
+          "lng": -81.512962
+        },
+        {
+          "lat": 41.224021,
+          "lng": -81.520033
+        },
+        {
+          "lat": 41.220523,
+          "lng": -81.515122
+        },
+        {
+          "lat": 41.226151,
+          "lng": -81.5088
+        }
+      ],
+      "waypoint_count": 407,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Ledges lot or the Octagon lot (no fee). The start line is on the trail between the two, about 550 m west of the Ledges lot and about 600 m south of the Octagon lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Pine Grove Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Connector Trail",
+            "at_m": 2001
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ledges Trail",
+            "at_m": 2506
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3226
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3521
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3746
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3888
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3888
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4163
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4163
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4253
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Connector Trail",
+            "at_m": 4332
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4369
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Pine Grove Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7480
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pine Grove Trail",
+            "at_m": 9975
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
