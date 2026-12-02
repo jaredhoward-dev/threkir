@@ -8,6 +8,11 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { planWorkoutAriaLabel, planWorkoutStatusOf } from './plan_workout_view';
 import { en } from '../i18n/locales/en';
+import { messages as ja } from '../i18n/locales/ja';
+import { interpolate } from '../i18n/interpolate';
+import type { MessageKey } from '../i18n/messages';
+
+const lookup = (dict: Record<string, string>) => (k: MessageKey, p?: Record<string, string>) => interpolate(dict[k], p);
 import { planWorkoutStatusLook } from './plan_workout_status_style';
 
 const tempo = {
@@ -32,7 +37,7 @@ test('planWorkoutAriaLabel names the day, kind, distance and state', () => {
 			tempo,
 			'2026-10-20',
 			{ day: 'Tue 13 Oct', kind: 'Tempo', distance: '8.0 km' },
-			(k) => en[k]
+			lookup(en)
 		),
 		'Tue 13 Oct: Tempo, 8.0 km, missed'
 	);
@@ -41,10 +46,15 @@ test('planWorkoutAriaLabel names the day, kind, distance and state', () => {
 			{ ...tempo, completed_run_id: 'r1' },
 			'2026-10-13',
 			{ day: 'Tue', kind: 'Tempo', distance: null },
-			(k) => en[k]
+			lookup(en)
 		),
 		'Tue: Tempo, completed, today'
 	);
+});
+
+test('planWorkoutAriaLabel joins the day through the locale template, not a literal colon', () => {
+	const label = planWorkoutAriaLabel(tempo, '2026-10-13', { day: '10/13(火)', kind: 'テンポ', distance: null }, lookup(ja));
+	assert.ok(label.startsWith('10/13(火)：テンポ'), label);
 });
 
 test('missed is neutral: dashed outline in the muted text colour, no error or warning ramp', () => {

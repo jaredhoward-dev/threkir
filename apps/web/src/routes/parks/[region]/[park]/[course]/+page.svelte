@@ -51,6 +51,7 @@
 		SHAPE_LABEL,
 		STATUS_LABEL,
 		courseCredit,
+		courseStatusLine,
 		labelKey,
 	} from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
@@ -792,7 +793,7 @@
 							{/if}
 						{:else}
 							<p class="status-line">
-								{m(statusKey)}{#if course.status_note}: {course.status_note}{/if}
+								{courseStatusLine(statusKey, course.status_note, m)}
 								{#if statusCheckedLabel}
 									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
 								{/if}

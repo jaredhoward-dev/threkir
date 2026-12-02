@@ -19,6 +19,7 @@
 	import { formatDuration, formatRelativeTime } from '#lib/format/time.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { SegmentEffortState } from '#lib/types.ts';
 	import {
@@ -136,8 +137,13 @@
 			· {formatRelativeTime(effort.started_at)}
 		</p>
 		<p data-testid="admin-effort-state">
-			<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
-			{#if effort.state_reason}: {effort.state_reason}{/if}
+			{#if effort.state_reason}
+				{@const reason = effort.state_reason}
+				{@const parts = aroundSlot((slot) => t('common.labelValue', { label: slot, value: reason }))}
+				{parts.before}<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>{parts.after}
+			{:else}
+				<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
+			{/if}
 		</p>
 		{#if appeal}
 			<div class="appeal" data-testid="admin-effort-appeal">

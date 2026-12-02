@@ -39,6 +39,22 @@ export function parkTypeKey(kind: string | null | undefined, agency: string | nu
 	return kindKey ?? labelKey(AGENCY_LABEL, agency);
 }
 
+/**
+ * The status line a course that isn't open shows: the status alone, or the
+ * status and the operator's note through the locale's label-value template
+ * ("Closed: Bridge out", ja "閉鎖中：…"), never a literal ": " (decisions
+ * § 2714). `t` is the catalogue lookup (`m` in a component).
+ */
+export function courseStatusLine(
+	statusKey: MessageKey,
+	note: string | null | undefined,
+	t: (key: MessageKey, params?: Record<string, string>) => string,
+): string {
+	const status = t(statusKey);
+	const trimmed = note?.trim();
+	return trimmed ? t('common.labelValue', { label: status, value: trimmed }) : status;
+}
+
 export const SHAPE_LABEL: Record<CourseShape, MessageKey> = {
 	loop: 'parks.shapeLoop',
 	out_and_back: 'parks.shapeOutAndBack',

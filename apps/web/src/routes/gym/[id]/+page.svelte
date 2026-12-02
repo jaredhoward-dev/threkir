@@ -512,7 +512,7 @@
 				{#if lt}
 					<a class="last-time" href="/gym/exercise?name={encodeURIComponent(block.name)}">
 						<span class="lt-text">
-							{t('gym.detail.lastTime', { date: formatDate(lt.prev.startedAt) })}: {prevSetLine(lt.prev)}
+							{t('common.labelValue', { label: t('gym.detail.lastTime', { date: formatDate(lt.prev.startedAt) }), value: prevSetLine(lt.prev) })}
 						</span>
 						{#if lt.deltaKg != null && lt.deltaKg !== 0}
 							<span class="lt-delta lt-{lt.deltaKg > 0 ? 'up' : 'down'}">

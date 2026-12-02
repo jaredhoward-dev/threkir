@@ -4,6 +4,10 @@ import { strict as assert } from 'node:assert';
 import { CATALOGUE_LOADERS } from '../i18n/catalogues.ts';
 import { SUPPORTED_LOCALES } from '../i18n/locale.ts';
 import type { MessageKey } from '../i18n/messages.ts';
+import { interpolate } from '../i18n/interpolate.ts';
+import { en } from '../i18n/locales/en.ts';
+import { messages as fr } from '../i18n/locales/fr.ts';
+import { messages as ja } from '../i18n/locales/ja.ts';
 import {
 	AGENCY_LABEL,
 	ATTRIBUTION_LABEL,
@@ -12,6 +16,7 @@ import {
 	KIND_LABEL,
 	STATUS_LABEL,
 	courseCredit,
+	courseStatusLine,
 	labelKey,
 	parkTypeKey,
 } from './park_labels.ts';
@@ -61,6 +66,18 @@ test('every label key is a non-empty string in every locale', async () => {
 			}
 		}
 	}
+});
+
+test('courseStatusLine: the status alone, or joined to its note by the locale template', () => {
+	const lookup = (dict: Record<string, string>) => (key: MessageKey, params?: Record<string, string>) =>
+		interpolate(dict[key], params);
+	const t = lookup(en);
+	assert.equal(courseStatusLine('parks.statusClosed', null, t), 'Closed');
+	assert.equal(courseStatusLine('parks.statusClosed', '   ', t), 'Closed');
+	assert.equal(courseStatusLine('parks.statusClosed', ' Bridge out ', t), 'Closed: Bridge out');
+	// Japanese takes the full-width colon with no space; French a space before it.
+	assert.equal(courseStatusLine('parks.statusClosed', '橋が流失', lookup(ja)), '閉鎖中：橋が流失');
+	assert.equal(courseStatusLine('parks.statusSeasonal', 'Neige', lookup(fr)), `${fr['parks.statusSeasonal']} : Neige`);
 });
 
 test('labelKey: a stored value maps to its key', () => {

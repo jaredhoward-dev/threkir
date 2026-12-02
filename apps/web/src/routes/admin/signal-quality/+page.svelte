@@ -13,6 +13,7 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import { adminEffortHref } from '#lib/parks/admin_effort_link.ts';
 	import {
 		SIGNAL_FLAGS,
@@ -253,8 +254,9 @@
 								</div>
 								<ul class="values">
 									{#each flaggedMetrics(run) as fm (fm.metric)}
+										{@const parts = aroundSlot((slot) => t('common.labelValue', { label: metricLabel(fm.metric), value: slot }))}
 										<li>
-											{metricLabel(fm.metric)}: <strong>{value(fm.metric, fm.value)}</strong>
+											{parts.before}<strong>{value(fm.metric, fm.value)}</strong>{parts.after}
 											<span class="muted">({threshold(fm.metric)})</span>
 										</li>
 									{/each}

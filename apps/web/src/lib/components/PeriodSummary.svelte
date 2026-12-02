@@ -189,15 +189,22 @@
 
 	async function handleShare() {
 		const lines = [
-			`${type === 'week' ? m('periodSummary.weekOf') : ''} ${periodLabel(startDate, type)}`,
-			`${m('periodSummary.shareDistance')}: ${formatDistance(stats.distance)}`,
-			`${m('periodSummary.shareTime')}: ${formatDuration(stats.duration)}`,
-			`${m('periodSummary.shareRuns')}: ${stats.count}`,
+			type === 'week'
+				? m('periodSummary.weekOf', { date: periodLabel(startDate, type) })
+				: periodLabel(startDate, type),
+			m('common.labelValue', { label: m('periodSummary.shareDistance'), value: formatDistance(stats.distance) }),
+			m('common.labelValue', { label: m('periodSummary.shareTime'), value: formatDuration(stats.duration) }),
+			m('common.labelValue', { label: m('periodSummary.shareRuns'), value: stats.count }),
 		];
 		if (stats.count > 0) {
-			lines.push(`${m('periodSummary.shareLongest')}: ${formatDistance(stats.longest)}`);
+			lines.push(m('common.labelValue', { label: m('periodSummary.shareLongest'), value: formatDistance(stats.longest) }));
 			if (stats.paceDistance > 0) {
-				lines.push(`${m('periodSummary.shareAvgPace')}: ${formatPace(stats.paceDuration, stats.paceDistance)}`);
+				lines.push(
+					m('common.labelValue', {
+						label: m('periodSummary.shareAvgPace'),
+						value: formatPace(stats.paceDuration, stats.paceDistance),
+					}),
+				);
 			}
 		}
 		const text = lines.join('\n');

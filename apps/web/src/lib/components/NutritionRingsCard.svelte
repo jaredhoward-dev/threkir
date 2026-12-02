@@ -56,7 +56,7 @@
 			<div
 				class="nutrition-ring"
 				role="group"
-				aria-label={`${r.label}: ${r.consumed}${r.target !== null ? ` / ${r.target}` : ''}`}
+				aria-label={m('common.labelValue', { label: r.label, value: r.target !== null ? `${r.consumed} / ${r.target}` : r.consumed })}
 			>
 				<div class="nutrition-ring-dial" style={`--ring-color: ${b?.exceeded ? 'var(--color-danger)' : r.color}`}>
 					<svg viewBox="0 0 44 44" aria-hidden="true">

@@ -5,12 +5,18 @@
 	// it. Not the club `VerifiedBadge`: that ribbon means "the official
 	// operator", which a runner's time is not.
 	import { m } from '#lib/i18n/store.svelte.ts';
+
+	// One announced name, "Verified. Recorded live…", joined by the locale's
+	// own sentence template (ja "。"), the same as the phone's badge.
+	const described = $derived(
+		m('common.sentencePair', { first: m('parks.verifiedBadge'), second: m('parks.verifiedHint') }),
+	);
 </script>
 
-<span class="verified-time" title={m('parks.verifiedHint')} data-testid="board-verified">
+<span class="verified-time" title={described} data-testid="board-verified">
 	<span class="material-symbols" aria-hidden="true">verified</span>
 	<span class="label" aria-hidden="true">{m('parks.verifiedBadge')}</span>
-	<span class="visually-hidden">{m('parks.verifiedHint')}</span>
+	<span class="visually-hidden">{described}</span>
 </span>
 
 <style>
