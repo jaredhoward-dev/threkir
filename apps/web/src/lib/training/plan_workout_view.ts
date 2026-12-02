@@ -35,7 +35,7 @@ export function planWorkoutAriaLabel(
 	wo: Row,
 	todayIso: string,
 	parts: { day: string; kind: string; distance: string | null },
-	t: (key: MessageKey) => string
+	t: (key: MessageKey, params?: Record<string, string>) => string
 ): string {
 	const status = planWorkoutStatusOf(wo, todayIso);
 	const suffix =
@@ -48,5 +48,5 @@ export function planWorkoutAriaLabel(
 					: '';
 	const today = wo.scheduled_date === todayIso ? t('planDetail.ariaTodaySuffix') : '';
 	const dist = parts.distance ? `, ${parts.distance}` : '';
-	return `${parts.day}: ${parts.kind}${dist}${suffix}${today}`;
+	return t('common.labelValue', { label: parts.day, value: `${parts.kind}${dist}${suffix}${today}` });
 }

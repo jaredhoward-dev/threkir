@@ -856,7 +856,8 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
           children: [
             Flexible(
               child: Text(
-                '${l10n.gymDetailLastTime(dateText)}: $prevSet',
+                l10n.commonLabelValue(
+                    l10n.gymDetailLastTime(dateText), prevSet),
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 overflow: TextOverflow.ellipsis,

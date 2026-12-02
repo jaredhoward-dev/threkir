@@ -144,6 +144,8 @@
   "placeSearchUnavailable": "Die Ortssuche ist derzeit nicht verfügbar",
   "placeSearchRetry": "Erneut versuchen",
   "commonDismiss": "Schließen",
+  "commonLabelValue": "{label}: {value}",
+  "commonSentencePair": "{first}. {second}",
   "settingsDevicesRemoveOverride": "Überschreibung entfernen",
   "peopleSearchResultsHeader": "Suchergebnisse",
   "peopleSuggestedHeader": "Für dich vorgeschlagen",

@@ -754,8 +754,10 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
         padding: const EdgeInsets.only(top: 2),
         child: Text(
           [
-            '${l10n.roadbookCarbs}: ${l10n.roadbookCarbsValue(fuelLeg.carbsG.round().toString())}',
-            '${l10n.roadbookFluid}: ${l10n.roadbookFluidValue(fuelLeg.fluidMl.round().toString())}',
+            l10n.commonLabelValue(l10n.roadbookCarbs,
+                l10n.roadbookCarbsValue(fuelLeg.carbsG.round().toString())),
+            l10n.commonLabelValue(l10n.roadbookFluid,
+                l10n.roadbookFluidValue(fuelLeg.fluidMl.round().toString())),
           ].join(' · '),
           style: theme.textTheme.bodySmall
               ?.copyWith(color: theme.colorScheme.primary),

@@ -20,6 +20,11 @@ export const en = {
 	'common.discard': 'Discard',
 	"common.unsavedBusy": "Still saving. You can leave when it finishes.",
 	"common.back": "Back",
+	// Joins for two already-localised pieces. Code never glues them with a
+	// literal ": " or ". ": the separator is the locale's (ja "：" / "。",
+	// fr " : "), decisions § 2714.
+	"common.labelValue": "{label}: {value}",
+	"common.sentencePair": "{first}. {second}",
 	"metricLabel.about": "About {name}",
 	// Rate-limit refusals (postgres P0001 from enforce_create_rate_limit).
 	// The bucket picks the whole sentence; {wait} is the one noun phrase
@@ -3559,7 +3564,7 @@ export const en = {
 	"periodSummary.emptyMonth": "No runs logged for this month. Use Previous / Next above to browse other months, or close this and record a new run.",
 	"periodSummary.runsAllTime": "All runs",
 	"periodSummary.emptyAll": "No runs yet. Record or import a run and it'll show up here.",
-	"periodSummary.weekOf": "Week of",
+	"periodSummary.weekOf": "Week of {date}",
 	"periodSummary.shareDistance": "Distance",
 	"periodSummary.shareTime": "Time",
 	"periodSummary.shareRuns": "Runs",
@@ -6173,6 +6178,7 @@ export const en = {
 	"nutrition.weekOnGoal": "On goal",
 	"nutrition.weekProtein": "Protein {met}/{total, plural, one {# day} other {# days}}",
 	"nutrition.goalLine": "Daily goal",
+	"nutrition.ringAriaOfTarget": "{consumed} of {target} {unit} target",
 	"nutrition.trendMetric": "Trend metric",
 	"nutrition.trendAvgCalories": "{n} kcal avg",
 	"nutrition.trendAvgProtein": "{n} g avg",

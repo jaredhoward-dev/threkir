@@ -12,6 +12,7 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import type { PrivacyZone } from '#lib/routes/privacy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 
@@ -29,6 +30,7 @@
 	let lat = $state<number | null>(null);
 	let lng = $state<number | null>(null);
 	let radius = $state(250);
+	const radiusParts = $derived(aroundSlot((slot) => m('common.labelValue', { label: m('privacyZonePicker.radiusLabel'), value: slot })));
 	let geoBusy = $state(false);
 	let geoError = $state<string | null>(null);
 	// MapTiler logs the requester IP per tile fetch, so we never
@@ -223,7 +225,7 @@
 		</button>
 
 		<label class="radius">
-			<span>{m('privacyZonePicker.radiusLabel')}: <strong>{m('privacyZonePicker.radiusMeters', { meters: radius })}</strong></span>
+			<span>{radiusParts.before}<strong>{m('privacyZonePicker.radiusMeters', { meters: radius })}</strong>{radiusParts.after}</span>
 			<input
 				type="range"
 				min="100"

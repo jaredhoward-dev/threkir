@@ -679,6 +679,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get commonDismiss => 'Schließen';
 
   @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Überschreibung entfernen';
 
   @override

@@ -144,6 +144,8 @@
   "placeSearchUnavailable": "現在、場所の検索を利用できません",
   "placeSearchRetry": "再試行",
   "commonDismiss": "閉じる",
+  "commonLabelValue": "{label}：{value}",
+  "commonSentencePair": "{first}。{second}",
   "settingsDevicesRemoveOverride": "上書き設定を削除",
   "peopleSearchResultsHeader": "検索結果",
   "peopleSuggestedHeader": "おすすめ",

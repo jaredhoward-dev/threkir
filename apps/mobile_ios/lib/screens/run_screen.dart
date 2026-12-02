@@ -4350,7 +4350,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _lastNotificationAt = now;
 
     final frame = _lockScreenFrame();
-    final content = runNotificationContent(frame);
+    final content =
+        runNotificationContent(frame, labelValue: _l10n.commonLabelValue);
     _lockScreen.update(
       title: content.title,
       text: content.text,

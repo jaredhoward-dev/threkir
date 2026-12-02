@@ -99,6 +99,7 @@
 	let center = $state<{ lng: number; lat: number } | null>(null);
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
+	const nearChipLabel = $derived(m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
 	let geoError = $state('');
 
 	let results = $state<RaceListingResult[]>([]);
@@ -150,7 +151,7 @@
 			out.push({ key: 'distance', label: distanceLabel, onRemove: () => (distance = ''), testid: 'races-chip-distance' });
 		}
 		if (nearLabel) {
-			out.push({ key: 'near', label: `${m('discover.nearLabel')}: ${nearLabel}`, onRemove: clearNear, testid: 'races-near-clear' });
+			out.push({ key: 'near', label: nearChipLabel, onRemove: clearNear, testid: 'races-near-clear' });
 		}
 		return out;
 	});
@@ -521,10 +522,10 @@
 		type="button"
 		class="chip active removable"
 		onclick={clearNear}
-		aria-label={m('filterBar.removeFilter', { filter: `${m('discover.nearLabel')}: ${nearLabel}` })}
+		aria-label={m('filterBar.removeFilter', { filter: nearChipLabel })}
 		data-testid="races-near-clear"
 	>
-		<span>{m('discover.nearLabel')}: {nearLabel}</span>
+		<span>{nearChipLabel}</span>
 		<span class="material-symbols" aria-hidden="true">close</span>
 	</button>
 {/snippet}
