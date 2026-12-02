@@ -22880,6 +22880,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Noch keine Zeiten auf dieser Liste. Lauf die Strecke, und deine ist die erste.';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Läufer auf dieser Liste.',
+      one: '$n Läufer auf dieser Liste.',
+      zero: 'Noch keine Zeiten auf dieser Liste.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards =>
       'Melde dich an, um die Bestenlisten dieser Strecke zu sehen.';
 

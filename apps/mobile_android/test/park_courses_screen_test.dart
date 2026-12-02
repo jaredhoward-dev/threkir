@@ -1931,6 +1931,42 @@ void main() {
     );
 
     testWidgets(
+      'a board the runner changes says how many it shows once it loads; the '
+      'first board says nothing',
+      (tester) async {
+        tallView(tester);
+        final api = _ParksApi();
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: api,
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(),
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(find.text('Bea'), findsOneWidget);
+        expect(tester.takeAnnouncements(), isEmpty);
+
+        await tester.tap(find.text('All time'));
+        await _settle(tester);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          ['2 runners on this board.'],
+        );
+
+        await tester.tap(find.text('Most completions'));
+        await _settle(tester);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          ['1 runner on this board.'],
+        );
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets(
       'a board read that lands after a newer pick is dropped, not shown '
       'under the newer chip',
       (tester) async {

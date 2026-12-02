@@ -22899,6 +22899,18 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ainda não há tempos nesta classificação. Corra o percurso e o seu será o primeiro.';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores nesta classificação.',
+      one: '$n corredor nesta classificação.',
+      zero: 'Ainda não há tempos nesta classificação.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards =>
       'Inicie sessão para ver as classificações deste percurso.';
 
@@ -47813,6 +47825,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get parksNoEfforts =>
       'Ainda não há tempos nesta classificação. Corra o percurso e o seu será o primeiro.';
+
+  @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores nesta classificação.',
+      one: '$n corredor nesta classificação.',
+      zero: 'Ainda não há tempos nesta classificação.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get parksSignInForBoards =>

@@ -6091,6 +6091,7 @@
   "parksMonthRunners": "{n, plural, one {{n} corredor este mes} other {{n} corredores este mes}}",
   "parksMonthRunnersFailed": "No se pudo cargar cuántos corrieron cada recorrido este mes.",
   "parksNoEfforts": "Todavía no hay tiempos en esta clasificación. Corre el recorrido y el tuyo será el primero.",
+  "parksBoardStatus": "{n, plural, =0{Todavía no hay tiempos en esta clasificación.} =1{{n} corredor en esta clasificación.} other{{n} corredores en esta clasificación.}}",
   "parksSignInForBoards": "Inicia sesión para ver las clasificaciones de este recorrido.",
   "parksSignIn": "Iniciar sesión",
   "parksBoardFailed": "No se pudo cargar esta clasificación.",

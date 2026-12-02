@@ -8197,6 +8197,7 @@ export const en = {
 	"parks.monthRunners": "{n, plural, one {# runner this month} other {# runners this month}}",
 	"parks.monthRunnersFailed": "Couldn't load how many ran each course this month.",
 	"parks.noEfforts": "No times on this board yet. Run the course and yours is the first.",
+	"parks.boardStatus": "{n, plural, =0 {No times on this board yet.} one {# runner on this board.} other {# runners on this board.}}",
 	"parks.signInForBoards": "Sign in to see this course's boards.",
 	"parks.signIn": "Sign in",
 	"parks.boardFailed": "Couldn't load this board.",

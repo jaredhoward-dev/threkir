@@ -6091,6 +6091,7 @@
   "parksMonthRunners": "{n, plural, other {今月{n}人}}",
   "parksMonthRunnersFailed": "今月各コースを走った人数を読み込めませんでした。",
   "parksNoEfforts": "このランキングにはまだタイムがありません。コースを走れば最初のタイムを残せます。",
+  "parksBoardStatus": "{n, plural, =0{このランキングにはまだタイムがありません。} other{このランキングのランナーは{n}人です。}}",
   "parksSignInForBoards": "このコースのランキングを見るにはサインインしてください。",
   "parksSignIn": "サインイン",
   "parksBoardFailed": "このランキングを読み込めませんでした。",

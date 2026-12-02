@@ -260,6 +260,13 @@
 	// when a late answer has been handled rather than sleeping on it. Counted
 	// untracked: the effects that start a read must not re-run when it ends.
 	let boardReadsOut = $state(0);
+	// What a screen reader hears once a board the runner changed has loaded
+	// (WCAG 4.1.3): the kind, the period and the filters each clear the list
+	// to "Loading…" and refill it in place. Cleared as each read starts, so
+	// the same count twice is still a change; the first board a course shows
+	// is part of the page and says nothing.
+	let boardStatus = $state('');
+	let boardShown = false;
 
 	async function load() {
 		const seq = ++loadSeq;
@@ -288,6 +295,7 @@
 		boardFailed = false;
 		fastest = null;
 		completions = null;
+		boardStatus = '';
 		const args = periodArgs ?? { season: null, month: null };
 		try {
 			if (boardKind === 'fastest') {
@@ -298,9 +306,11 @@
 					month: args.month,
 				});
 				if (seq === boardSeq) fastest = rows;
+				if (seq === boardSeq) settleBoard(rows.length);
 			} else {
 				const rows = await fetchGlobalSegmentCompletions(segmentId, args.season, 50, args.month);
 				if (seq === boardSeq) completions = rows;
+				if (seq === boardSeq) settleBoard(rows.length);
 			}
 		} catch (e) {
 			if (seq !== boardSeq) return;
@@ -311,11 +321,18 @@
 		}
 	}
 
+	function settleBoard(n: number) {
+		if (boardShown) boardStatus = m('parks.boardStatus', { n });
+		boardShown = true;
+	}
+
 	// The probe starts a course's board afresh, so it also retires any board
 	// read still out for the course before.
 	async function probeBoard(segmentId: string) {
 		const seq = ++boardSeq;
 		untrack(() => boardReadsOut++);
+		boardShown = false;
+		boardStatus = '';
 		probeFailed = false;
 		anyTimes = null;
 		try {
@@ -545,6 +562,7 @@
 					data-reads-out={boardReadsOut}
 				>
 					<SectionHeader title label={m('parks.boardTitle')} id="park-board-title" />
+					<p class="visually-hidden" role="status" data-testid="park-board-status">{boardStatus}</p>
 					{#if !auth.loggedIn}
 						<p class="muted" data-testid="park-course-sign-in">
 							{m('parks.signInForBoards')}
@@ -641,7 +659,7 @@
 									type="button"
 									class="month-step"
 									aria-label={m('parks.periodPrevMonth')}
-									disabled={!prevMonth}
+									aria-disabled={!prevMonth}
 									onclick={() => prevMonth && setPeriod(prevMonth)}
 									data-testid="park-period-prev"
 								>
@@ -654,7 +672,7 @@
 									type="button"
 									class="month-step"
 									aria-label={m('parks.periodNextMonth')}
-									disabled={!nextMonth}
+									aria-disabled={!nextMonth}
 									onclick={() => nextMonth && setPeriod(nextMonth)}
 									data-testid="park-period-next"
 								>
@@ -1151,6 +1169,12 @@
 		cursor: pointer;
 		font-size: 0.85rem;
 	}
+	/* The group clips its corners, which clipped the browser's outside focus
+	   ring on every edge but the seams (WCAG 2.4.7): draw it inside. */
+	.segmented button:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: -2px;
+	}
 	.segmented button.active {
 		background: var(--color-primary-light);
 		color: var(--color-text);
@@ -1174,7 +1198,10 @@
 		color: var(--color-text);
 		cursor: pointer;
 	}
-	.month-step:disabled {
+	/* aria-disabled, not disabled: stepping into the current month disables
+	   the very button that was pressed, and a disabled button drops its focus
+	   to the page body (WCAG 2.4.3). The click handlers already ignore it. */
+	.month-step[aria-disabled='true'] {
 		color: var(--color-text-tertiary);
 		cursor: default;
 	}

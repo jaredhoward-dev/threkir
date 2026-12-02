@@ -8165,6 +8165,7 @@ export const messages = {
 	"parks.monthRunners": "{n, plural, one {# Läufer diesen Monat} other {# Läufer diesen Monat}}",
 	"parks.monthRunnersFailed": "Wie viele diesen Monat jede Strecke gelaufen sind, konnte nicht geladen werden.",
 	"parks.noEfforts": "Noch keine Zeiten auf dieser Liste. Lauf die Strecke, und deine ist die erste.",
+	"parks.boardStatus": "{n, plural, =0 {Noch keine Zeiten auf dieser Liste.} one {# Läufer auf dieser Liste.} other {# Läufer auf dieser Liste.}}",
 	"parks.signInForBoards": "Melde dich an, um die Bestenlisten dieser Strecke zu sehen.",
 	"parks.signIn": "Anmelden",
 	"parks.boardFailed": "Diese Liste konnte nicht geladen werden.",

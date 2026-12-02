@@ -440,6 +440,19 @@ test('accessibility: every range input carries aria-valuetext', () => {
 	assert.deepEqual(offenders, [], `range inputs without aria-valuetext:\n${offenders.join('\n')}`);
 });
 
+test('accessibility: the park course board keeps its focus ring inside its clipped groups', () => {
+	// WCAG 2.4.7. `.segmented` clips its corners with overflow: hidden, which
+	// clipped the browser's outside focus ring on the board kind and period
+	// buttons to the seams between them, so the ring is drawn inset.
+	const src = read('src/routes/parks/[region]/[park]/[course]/+page.svelte');
+	assert.match(src, /\.segmented \{[^}]*overflow: hidden/, 'the guard assumes .segmented clips; drop it if that changes');
+	assert.match(
+		src,
+		/\.segmented button:focus-visible \{[^}]*outline: 2px solid[^}]*outline-offset: -2px/,
+		'.segmented buttons need an inset focus-visible outline, or the clipped group hides it.',
+	);
+});
+
 test('accessibility: a map that adds controls is a region, never an image', () => {
 	// WCAG 4.1.2 / 1.3.1. role="img" makes its subtree presentational, so a
 	// map carrying MapLibre's zoom buttons, its attribution and its focusable
