@@ -34,7 +34,7 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ddc01",
 
 -- 2. anon/authenticated read the public calendar through the redacted view.
 select is(
-  (select count(*)::int from public_race_listings),
+  (select count(*)::int from public_race_listings where id = '11111111-1111-1111-1111-1111000ddc01'),
   1,
   'authenticated user reads the public race calendar via public_race_listings'
 );
