@@ -1,0 +1,186 @@
+{
+  "park": {
+    "slug": "hot-springs-west-mountain",
+    "name": "Hot Springs National Park: West Mountain",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "hosp",
+    "region_code": "US-AR",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.nps.gov/hosp/planyourvisit/west-mountain-trails.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "hot-springs-west-mountain-5k",
+      "name": "Hot Springs, West Mountain 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4754.4,
+      "lead_in_m": 225.5,
+      "start_line_from_lead_in_start_m": 102.7,
+      "start_finish": {
+        "lat": 34.517231,
+        "lng": -93.055483
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/250875468,way/626283171,way/626283172,way/982296362",
+      "source_checked_at": "2026-12-02",
+      "geojson": "hot-springs-west-mountain-5k.geojson",
+      "elevation_m": 193,
+      "checkpoints": [
+        {
+          "lat": 34.511313,
+          "lng": -93.06215
+        },
+        {
+          "lat": 34.507253,
+          "lng": -93.070666
+        },
+        {
+          "lat": 34.509776,
+          "lng": -93.060205
+        }
+      ],
+      "start_gate": {
+        "lat": 34.517231,
+        "lng": -93.055483,
+        "bearing_deg": 219.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 34.517231,
+        "lng": -93.055483,
+        "bearing_deg": 39.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 147,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the lot on Central Avenue at the north end of Bathhouse Row, by the Canyon trailhead. The start line is on the Canyon Trail about 100 m up from the trailhead.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Canyon Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Mountain Drive",
+            "at_m": 323
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "West Mountain Trail",
+            "at_m": 894
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 69,
+            "length_m": 670,
+            "at_m": 1714
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Mountain Top Trail",
+            "at_m": 1737
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "West Mountain Trail",
+            "at_m": 2911
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 350,
+            "at_m": 2911
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Oak Trail",
+            "at_m": 3408
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Mountain Drive",
+            "at_m": 3635
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 260,
+            "at_m": 4584
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Canyon Trail",
+            "at_m": 4877
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

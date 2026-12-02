@@ -1,0 +1,697 @@
+{
+  "park": {
+    "slug": "hot-springs-gulpha-gorge",
+    "name": "Hot Springs National Park: Gulpha Gorge and Hot Springs Mountain",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "hosp",
+    "region_code": "US-AR",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.nps.gov/hosp/planyourvisit/hot-springs-and-north-mountain-trails.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "hot-springs-gulpha-gorge-5k",
+      "name": "Hot Springs, Gulpha Gorge 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4908.7,
+      "lead_in_m": 344.4,
+      "start_line_from_lead_in_start_m": 298.8,
+      "start_finish": {
+        "lat": 34.524305,
+        "lng": -93.039148
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/626283164,way/626283167,way/626283168,way/626283170,way/982266800,way/982266801,way/982266804,way/982266809",
+      "source_checked_at": "2026-12-02",
+      "geojson": "hot-springs-gulpha-gorge-5k.geojson",
+      "elevation_m": 171,
+      "checkpoints": [
+        {
+          "lat": 34.520246,
+          "lng": -93.045086
+        },
+        {
+          "lat": 34.522316,
+          "lng": -93.047764
+        },
+        {
+          "lat": 34.529469,
+          "lng": -93.03786
+        }
+      ],
+      "start_gate": {
+        "lat": 34.524305,
+        "lng": -93.039148,
+        "bearing_deg": 323.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 34.524305,
+        "lng": -93.039148,
+        "bearing_deg": 143.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 171,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Gulpha Gorge picnic area lot off Gorge Road (AR 7 Spur / US 70B), north-east of downtown Hot Springs. Walk north through the campground to the Gulpha Gorge Trail by the amphitheater; climb it about 650 m to the start line, just below the Goat Rock Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Gulpha Gorge Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Hot Springs Mountain Trail",
+            "at_m": 486
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 494
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 250,
+            "at_m": 942
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fountain Street",
+            "at_m": 1029
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Honeysuckle Trail",
+            "at_m": 1364
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Floral Trail",
+            "at_m": 1463
+          },
+          {
+            "kind": "climb",
+            "gain_m": 83,
+            "length_m": 840,
+            "at_m": 1817
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fountain Street",
+            "at_m": 1824
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Dogwood Trail",
+            "at_m": 2032
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Upper Dogwood Trail",
+            "at_m": 2300
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Goat Rock Trail",
+            "at_m": 3486
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Gulpha Gorge Trail",
+            "at_m": 4954
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "hot-springs-gulpha-gorge-10k",
+      "name": "Hot Springs, Gulpha Gorge 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9976.7,
+      "lead_in_m": 184.1,
+      "start_line_from_lead_in_start_m": 172.5,
+      "start_finish": {
+        "lat": 34.524203,
+        "lng": -93.03766
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/626283164,way/626283165,way/626283167,way/626283168,way/626283169,way/626283170,way/982266800,way/982266801,way/982266804,way/982266806",
+      "source_checked_at": "2026-12-02",
+      "geojson": "hot-springs-gulpha-gorge-10k.geojson",
+      "elevation_m": 351,
+      "checkpoints": [
+        {
+          "lat": 34.527349,
+          "lng": -93.042367
+        },
+        {
+          "lat": 34.519147,
+          "lng": -93.047755
+        },
+        {
+          "lat": 34.522625,
+          "lng": -93.04363
+        },
+        {
+          "lat": 34.513877,
+          "lng": -93.050224
+        }
+      ],
+      "start_gate": {
+        "lat": 34.524203,
+        "lng": -93.03766,
+        "bearing_deg": 169.1,
+        "half_width_m": 15
+      },
+      "waypoint_count": 315,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Gulpha Gorge picnic area lot off Gorge Road (AR 7 Spur / US 70B), north-east of downtown Hot Springs. Walk north through the campground to the Gulpha Gorge Trail by the amphitheater; climb it about 400 m to the start line at the Oertel Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Gulpha Gorge Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Goat Rock Trail",
+            "at_m": 303
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Upper Dogwood Trail",
+            "at_m": 1771
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Dogwood Trail",
+            "at_m": 2878
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Floral Trail",
+            "at_m": 3691
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fountain Street",
+            "at_m": 3899
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 350,
+            "at_m": 3905
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Honeysuckle Trail",
+            "at_m": 4260
+          },
+          {
+            "kind": "climb",
+            "gain_m": 74,
+            "length_m": 630,
+            "at_m": 4564
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Peak Trail",
+            "at_m": 4862
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Hot Springs Mountain Trail",
+            "at_m": 5190
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fountain Street",
+            "at_m": 5908
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 530,
+            "at_m": 5908
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 6443
+          },
+          {
+            "kind": "climb",
+            "gain_m": 33,
+            "length_m": 710,
+            "at_m": 6779
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Short Cut Trail",
+            "at_m": 7703
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Oertel Trail",
+            "at_m": 8005
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 410,
+            "at_m": 9206
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 170,
+            "at_m": 9797
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Gulpha Gorge Trail",
+            "at_m": 9988
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "hot-springs-gulpha-gorge-half",
+      "name": "Hot Springs, Gulpha Gorge half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 9976.7,
+      "lead_in_m": 637,
+      "start_line_from_lead_in_start_m": 65,
+      "start_finish": {
+        "lat": 34.527828,
+        "lng": -93.035326
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/517966979,way/626283164,way/626283165,way/626283167,way/626283168,way/626283169,way/626283170,way/982266800,way/982266801,way/982266804,way/982266806",
+      "source_checked_at": "2026-12-02",
+      "geojson": "hot-springs-gulpha-gorge-half.geojson",
+      "elevation_m": 765,
+      "checkpoints": [
+        {
+          "lat": 34.527998,
+          "lng": -93.040208
+        },
+        {
+          "lat": 34.519518,
+          "lng": -93.047155
+        },
+        {
+          "lat": 34.523415,
+          "lng": -93.041427
+        },
+        {
+          "lat": 34.516212,
+          "lng": -93.042446
+        },
+        {
+          "lat": 34.529797,
+          "lng": -93.036644
+        },
+        {
+          "lat": 34.518927,
+          "lng": -93.05091
+        },
+        {
+          "lat": 34.521606,
+          "lng": -93.044188
+        },
+        {
+          "lat": 34.514322,
+          "lng": -93.048069
+        }
+      ],
+      "start_gate": {
+        "lat": 34.527828,
+        "lng": -93.035326,
+        "bearing_deg": 301.6,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 34.527828,
+        "lng": -93.035326,
+        "bearing_deg": 121.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 680,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Gulpha Gorge picnic area lot off Gorge Road, north-east of downtown Hot Springs. Walk north through the campground to the amphitheater, take the Gulpha Gorge Trail about 100 m to the Sunset Trail fork, then the Sunset Trail north about 250 m to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sunset Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Gulpha Gorge Trail",
+            "at_m": 248
+          },
+          {
+            "kind": "climb",
+            "gain_m": 153,
+            "length_m": 1770,
+            "at_m": 248
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Goat Rock Trail",
+            "at_m": 863
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Upper Dogwood Trail",
+            "at_m": 2332
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2344,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Dogwood Trail",
+            "at_m": 3438
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Floral Trail",
+            "at_m": 4251
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fountain Street",
+            "at_m": 4459
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 350,
+            "at_m": 4466
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Honeysuckle Trail",
+            "at_m": 4820
+          },
+          {
+            "kind": "climb",
+            "gain_m": 74,
+            "length_m": 630,
+            "at_m": 5125
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Peak Trail",
+            "at_m": 5422
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Hot Springs Mountain Trail",
+            "at_m": 5750
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Fountain Street",
+            "at_m": 6469
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 530,
+            "at_m": 6469
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 7004
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7032,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 33,
+            "length_m": 710,
+            "at_m": 7340
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Short Cut Trail",
+            "at_m": 8264
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Oertel Trail",
+            "at_m": 8566
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 410,
+            "at_m": 9766
+          },
+          {
+            "kind": "climb",
+            "gain_m": 130,
+            "length_m": 1630,
+            "at_m": 10358
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Gulpha Gorge Trail",
+            "at_m": 10549
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11721,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16409,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 170,
+            "at_m": 20335
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Gulpha Gorge Trail",
+            "at_m": 20525
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sunset Trail",
+            "at_m": 20849
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 200,
+            "at_m": 20849
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
