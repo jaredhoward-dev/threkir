@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../crash_context.dart';
 import '../fab_clearance.dart';
 import '../shell_back.dart';
 import '../fitness_surface_requests.dart' show FitnessHubViews;
@@ -214,6 +215,8 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
   void _rememberTab() => PageStorage.maybeOf(context)
       ?.writeState(context, _tab.value.name, identifier: _storageId);
 
+  void _reportTab() => screenTrail.enter('hub/${_tab.value.name}');
+
   @override
   void initState() {
     super.initState();
@@ -228,6 +231,7 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
     _tab
       ..addListener(_adoptTab)
       ..addListener(_rememberTab)
+      ..addListener(_reportTab)
       ..addListener(_updateCollapseTitle);
     _actions.addListener(_updateCollapseTitle);
     widget.preferences.addListener(_onVisibilityInputs);
@@ -293,6 +297,7 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
     _actions.removeListener(_updateCollapseTitle);
     _tab
       ..removeListener(_updateCollapseTitle)
+      ..removeListener(_reportTab)
       ..removeListener(_rememberTab)
       ..removeListener(_adoptTab);
     _tabSet.dispose();

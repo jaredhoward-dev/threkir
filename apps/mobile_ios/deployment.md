@@ -308,6 +308,7 @@ Same Sentry mobile project as Android — different DSN platform tag, same dashb
 | What | Where |
 |---|---|
 | Crash reports | Sentry mobile project + Xcode Organizer (post-launch). The embedded watch reports to its own project through `WATCH_IOS_SENTRY_DSN` once `sentry-cocoa` is linked into its target ([above](#the-apple-watch-apps-supabase-project-and-sentry-config)) |
+| Hangs and OS kills | Sentry, consent-gated: an app hang over 2 s (`enableAppHangTracking`), and a watchdog or memory termination reported on the next launch (`enableWatchdogTerminationTracking`) with the `navigation` breadcrumbs that name the screen. Both set explicitly in `configureErrorReporting`; the full table is in [`apps/mobile_android/deployment.md` § Observability](../mobile_android/deployment.md#observability) (decisions § 2700) |
 | Energy / power metrics | Xcode Organizer → Energy / Hangs |
 | Adoption rate | App Store Connect → Analytics |
 | User reviews | App Store Connect → Ratings and Reviews |

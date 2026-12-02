@@ -11,6 +11,7 @@ import '../adaptive_width.dart';
 import '../audio_cues.dart';
 import '../auth_change_aware.dart';
 import '../ble_heart_rate.dart';
+import '../crash_context.dart';
 import '../ble_treadmill.dart';
 import '../challenge_invite_link.dart';
 import '../club_invite_link.dart' show pendingClubInviteToken;
@@ -242,6 +243,12 @@ class _HomeScreenState extends State<HomeScreen>
   void _syncRunPageShown() =>
       _runPageShown.value = _currentIndex.value == _pageRun;
 
+  static const _pageNames = ['home', 'fitness', 'run', 'social', 'you'];
+
+  /// The page names error reporting's screen trail (decisions § 2700).
+  void _reportPage() =>
+      screenTrail.enter('shell/${_pageNames[_currentIndex.value]}');
+
   /// A kept-alive page holds on to its focused field after the runner moves
   /// to another page (Android's back hides the keyboard without unfocusing),
   /// and Flutter hands focus back to it whenever a route above the shell
@@ -303,6 +310,7 @@ class _HomeScreenState extends State<HomeScreen>
     _currentIndex.addListener(_syncRunPageShown);
     _currentIndex.addListener(_dropFocusLeftBehind);
     _currentIndex.addListener(_refreshSocialUnread);
+    _currentIndex.addListener(_reportPage);
     // The nav dot needs the count before the lazily built Social page
     // exists, so the shell binds it; binding the same client again is free.
     if (widget.socialUnread == null) _socialUnread.bind(widget.apiClient);
@@ -1123,6 +1131,7 @@ class _HomeScreenState extends State<HomeScreen>
     _currentIndex.removeListener(_syncRunPageShown);
     _currentIndex.removeListener(_dropFocusLeftBehind);
     _currentIndex.removeListener(_refreshSocialUnread);
+    _currentIndex.removeListener(_reportPage);
     _currentIndex.dispose();
     _runPageShown.dispose();
     _fitnessTab.dispose();
