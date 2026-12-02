@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripComments, stripSvelteComments } from '../core/strip_comments';
 
 // A catalogue lookup glued to the next piece with a literal ": " or ". "
 // ("Closed: …", "Verified. Recorded live…") reads wrong outside English:
@@ -73,10 +74,10 @@ function walk(dir: string, ext: RegExp, skip: RegExp): string[] {
 	return out;
 }
 
-function offenders(text: string, rules: [string, RegExp][]): string[] {
+function offenders(text: string, rules: [string, RegExp][], svelte = false): string[] {
 	const found: string[] = [];
-	text.split('\n').forEach((line, i) => {
-		if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+	const code = svelte ? stripSvelteComments(text) : stripComments(text);
+	code.split('\n').forEach((line, i) => {
 		for (const [name, re] of rules) if (re.test(line)) found.push(`${i + 1} (${name}): ${line.trim()}`);
 	});
 	return found;
@@ -87,7 +88,7 @@ function offenders(text: string, rules: [string, RegExp][]): string[] {
 function scan(root: string, files: string[], rules: [string, RegExp][], seen: Map<string, number>): string[] {
 	return files.flatMap((f) => {
 		const rel = relative(root, f);
-		const found = offenders(readFileSync(f, 'utf8'), rules);
+		const found = offenders(readFileSync(f, 'utf8'), rules, f.endsWith('.svelte'));
 		const lists = found.filter((o) => o.includes('(list join)'));
 		if (LIST_JOIN_EXEMPT[rel]) {
 			seen.set(rel, lists.length);

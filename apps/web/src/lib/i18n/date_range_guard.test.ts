@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripComments, stripSvelteComments } from '../core/strip_comments';
 
 // Two formatted dates joined in code with " – " or " → " impose the English
 // separator and repeat what the pair shares; "{month} {year}" glued in code
@@ -45,14 +46,11 @@ function walk(dir: string, ext: RegExp, skip: RegExp): string[] {
 	return out;
 }
 
-/// Comment lines are blanked (kept as empty lines so numbers still match),
-/// then each rule runs over the whole text, so a join split across lines is
-/// still one match.
-export function offenders(text: string): string[] {
-	const code = text
-		.split('\n')
-		.map((line) => (/^\s*(\/\/|\*|\/\*|<!--)/.test(line) ? '' : line))
-		.join('\n');
+/// Comments are blanked by the shared stripper (newlines kept, so line
+/// numbers still match), then each rule runs over the whole text, so a join
+/// split across lines is still one match.
+export function offenders(text: string, svelte = false): string[] {
+	const code = svelte ? stripSvelteComments(text) : stripComments(text);
 	const found: string[] = [];
 	for (const [name, re] of RULES) {
 		const g = new RegExp(re.source, 'g');
@@ -65,7 +63,7 @@ export function offenders(text: string): string[] {
 }
 
 function scan(root: string, files: string[]): string[] {
-	return files.flatMap((f) => offenders(readFileSync(f, 'utf8')).map((o) => `${relative(root, f)}:${o}`));
+	return files.flatMap((f) => offenders(readFileSync(f, 'utf8'), f.endsWith('.svelte')).map((o) => `${relative(root, f)}:${o}`));
 }
 
 test('web: no date range or month-year assembled in code', () => {
