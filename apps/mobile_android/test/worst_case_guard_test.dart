@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// wide or narrower. The files below predate the rule; the list may only
 /// shrink, and a file that is fixed must leave it.
 const _wideAtLargeText = <String>{
-  'coach_screen_strip_test.dart',
   'finished_summary_test.dart',
   'grisnir_milestone_test.dart',
   'plan_detail_adherence_test.dart',

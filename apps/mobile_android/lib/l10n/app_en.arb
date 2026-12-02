@@ -11337,9 +11337,18 @@
   "@coachContextNoRuns": {
     "description": "Context-strip runs chip when there are no runs"
   },
-  "coachContextLast": "Last",
-  "@coachContextLast": {
-    "description": "Context-strip runs chip prefix before the run-count selector"
+  "coachContextLastRuns": "{count, plural, one{Last {count} run} other{Last {count} runs}}",
+  "@coachContextLastRuns": {
+    "description": "Coach context chip naming how many recent runs the Coach reads, and each option in its sheet; count is 10, 20, 50 or 100",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "coachRunsWindowTitle": "Runs the Coach reads",
+  "@coachRunsWindowTitle": {
+    "description": "Title of the Coach's runs-window sheet, and the accessible name of the runs chip that opens it"
   },
   "coachContextHr": "HR",
   "@coachContextHr": {

@@ -77,7 +77,10 @@ Future<void> _pumpAndOpenDrawer(WidgetTester tester, _ArchiveApi api) async {
   );
   // Let consent + _reloadAll resolve and the streaming timer fire.
   await tester.pump(const Duration(milliseconds: 200));
-  await tester.tap(find.byTooltip('Chat history'));
+  // Chat history sits in the bar's overflow menu.
+  await tester.tap(find.byTooltip('More'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Chat history'));
   await tester.pumpAndSettle();
 }
 

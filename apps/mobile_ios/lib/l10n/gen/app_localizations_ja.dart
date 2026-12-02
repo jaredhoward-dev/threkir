@@ -8021,7 +8021,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachContextNoRuns => 'ランなし';
 
   @override
-  String get coachContextLast => '直近';
+  String coachContextLastRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '直近$count件のラン',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachRunsWindowTitle => 'コーチが読むラン';
 
   @override
   String get coachContextHr => '心拍';

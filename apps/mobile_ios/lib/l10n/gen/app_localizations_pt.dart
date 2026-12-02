@@ -8655,7 +8655,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get coachContextNoRuns => 'Sem corridas';
 
   @override
-  String get coachContextLast => 'Últimas';
+  String coachContextLastRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Últimas $count corridas',
+      one: 'Última $count corrida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachRunsWindowTitle => 'Corridas que o coach lê';
 
   @override
   String get coachContextHr => 'FC';
@@ -33619,7 +33630,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get coachContextNoRuns => 'Sem corridas';
 
   @override
-  String get coachContextLast => 'Últimas';
+  String coachContextLastRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Últimas $count corridas',
+      one: 'Última $count corrida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get coachRunsWindowTitle => 'Corridas que o coach lê';
 
   @override
   String get coachContextHr => 'FC';

@@ -13,9 +13,11 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppSemanticColors,
         ConversationPage,
+        AppRadius,
         ListSkeleton,
         PageHeader,
         PushedPage,
+        SheetScaffold,
         SkeletonBlock,
         StatusPill,
         reduceMotion,
@@ -40,6 +42,7 @@ import '../web_base_url.dart';
 import '../weekly_goal.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/ai_tag.dart';
+import '../widgets/app_bar_actions.dart';
 import '../widgets/chat_stick_to_bottom.dart';
 import '../widgets/coach_share_sheet.dart';
 import '../widgets/pro_upsell_link.dart';
@@ -314,6 +317,7 @@ class _CoachScreenState extends State<CoachScreen> {
   final _scrollCtrl = ScrollController();
   late final _stick = ChatStickToBottom(_scrollCtrl);
   final _draftCtrl = TextEditingController();
+  final _contextRowScroll = ScrollController();
   final _editCtrl = TextEditingController();
   // Generation counter for _loadContext. A plan switch refires the
   // load while a previous one may still be in flight; a stale response
@@ -456,6 +460,7 @@ class _CoachScreenState extends State<CoachScreen> {
     _stick.dispose();
     _scrollCtrl.dispose();
     _draftCtrl.dispose();
+    _contextRowScroll.dispose();
     _editCtrl.dispose();
     super.dispose();
   }
@@ -1286,35 +1291,29 @@ class _CoachScreenState extends State<CoachScreen> {
       return _buildCoachConsentScaffold(theme, l10n);
     }
 
+    final contextRow = _buildContextRow(theme, l10n);
     return ConversationPage(
       title: Text(l10n.coachTitle),
       actions: [
-        if (_messages.isNotEmpty && _viewingArchiveAt == null)
-          IconButton(
-            tooltip: l10n.coachNewChatTooltip,
-            icon: const Icon(Icons.add_comment_outlined),
-            onPressed: _busy ? null : _archiveCurrent,
-          ),
         Builder(
-          builder: (ctx) => IconButton(
-            tooltip: l10n.coachHistoryTooltip,
-            icon: const Icon(Icons.history),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
+          builder: (ctx) => AppBarActions(
+            actions: [
+              if (_messages.isNotEmpty && _viewingArchiveAt == null)
+                AppBarAction(
+                  icon: const Icon(Icons.add_comment_outlined),
+                  label: l10n.coachNewChatTooltip,
+                  onPressed: _busy ? null : _archiveCurrent,
+                ),
+              ..._peerActions(
+                  l10n, onHistory: () => Scaffold.of(ctx).openDrawer()),
+            ],
           ),
         ),
       ],
       drawer: _buildArchivesDrawer(theme, l10n),
-      header: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _peerStrip(l10n),
-          // The plan picker does not wait for the context read: until that
-          // lands the runner could not change scope at all.
-          if (_ctx != null || _plans.isNotEmpty)
-            _buildContextStrip(theme, l10n),
-          if (_viewingArchiveAt != null) _buildArchiveBanner(theme, l10n),
-        ],
-      ),
+      header: _viewingArchiveAt != null
+          ? _buildArchiveBanner(theme, l10n)
+          : null,
       body: _threadLoaded
           ? _buildScroll(theme, l10n, hasPlan)
           : ListSkeleton(
@@ -1323,22 +1322,60 @@ class _CoachScreenState extends State<CoachScreen> {
               rowHeight: 72,
               hasLeading: false,
             ),
-      // The allowance banner sits on the composer it explains, as web's
-      // limit bar does. In the header it fell under the header's height cap
-      // on a 360 x 800 phone once the peer and context strips were above it,
-      // so the exhausted banner and its See Pro link were scrolled out of
-      // sight (issue #1374 finding 11).
+      // What the Coach reads and what is left today sit on the composer they
+      // shape, so nothing but the bar stands above the messages
+      // (decisions § 2726). The allowance in the header fell under its
+      // height cap on a 360 x 800 phone, scrolling the exhausted banner and
+      // its See Pro link out of sight (issue #1374 finding 11).
       footer: _viewingArchiveAt == null
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_remaining <= 3) _buildLimitBanner(theme, l10n, cs),
+                ?contextRow,
                 _buildComposer(theme, l10n, cs),
               ],
             )
           : null,
     );
+  }
+
+  /// The chat's bar menu: chat history, then the two surfaces the signed-out
+  /// and consent states show as peers, each going where its peer goes.
+  List<AppBarAction> _peerActions(AppLocalizations l10n,
+      {required VoidCallback onHistory}) {
+    final prefs = activePreferences;
+    return [
+      AppBarAction(
+        key: const Key('coach-menu-history'),
+        icon: const Icon(Icons.history),
+        label: l10n.coachHistoryTooltip,
+        onPressed: onHistory,
+        menuOnly: true,
+      ),
+      AppBarAction(
+        key: const Key('coach-menu-guided-runs'),
+        icon: const Icon(Icons.headset_mic_outlined),
+        label: l10n.guidedRunsTitle,
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const GuidedRunsScreen()),
+        ),
+        menuOnly: true,
+      ),
+      if (prefs != null)
+        AppBarAction(
+          key: const Key('coach-menu-coaching'),
+          icon: const Icon(Icons.groups_outlined),
+          label: l10n.coachingTitle,
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  CoachingScreen(api: widget.api, preferences: prefs),
+            ),
+          ),
+          menuOnly: true,
+        ),
+    ];
   }
 
   /// Coaching's three surfaces as peers: this chat, Guided runs and Athletes
@@ -1347,7 +1384,8 @@ class _CoachScreenState extends State<CoachScreen> {
   /// nothing about the surrounding rows suggests a workout library or a
   /// roster (#666 I7, issue #1374 owner decision). A labelled peer is the
   /// mobile shape of that rail. Athletes & coaches needs an account, so a
-  /// signed-out viewer sees the two that work without one.
+  /// signed-out viewer sees the two that work without one. The chat itself
+  /// carries them in its bar menu ([_peerActions]).
   Widget _peerStrip(AppLocalizations l10n) {
     final prefs = activePreferences;
     final signedIn = widget.api.userId != null;
@@ -1529,43 +1567,72 @@ class _CoachScreenState extends State<CoachScreen> {
     );
   }
 
-  Widget _buildContextStrip(ThemeData theme, AppLocalizations l10n) {
+  /// The chips above the composer: the plan and runs window the Coach reads,
+  /// the settings it reads, and what is left of today's allowance. Null while
+  /// there is nothing to show.
+  Widget? _buildContextRow(ThemeData theme, AppLocalizations l10n) {
     final c = _ctx;
     final cs = theme.colorScheme;
-    final chips = <Widget>[];
-    // The picker names what is in force now. A season read before its first
-    // block ended still sits in [c] until the next load, so its weeks are
-    // only shown while the scope still matches.
-    final season = _effectiveScope == 'season';
-    final planName = season
-        ? l10n.coachSeasonName
-        : (c == null || c.season
-            ? _plans.where((p) => p.id == _planId).firstOrNull?.name
-            : c.planName);
-    final weeks = c != null && season == c.season ? c.planWeeks : null;
-    final planLabel = planName == null
-        ? l10n.coachContextNoPlan
-        : (weeks != null
-            ? l10n.coachContextPlanWeeks(planName, weeks)
-            : planName);
-    if (_plans.isNotEmpty) {
-      chips.add(_buildPlanPicker(theme, l10n, planLabel,
-          muted: planName == null));
-    } else {
-      chips.add(_chip(cs,
-          icon: Icons.calendar_month, label: planLabel, muted: true));
+    final items = <Widget>[];
+    // The plan chip does not wait for the context read: until that lands the
+    // runner could not change scope at all.
+    if (c != null || _plans.isNotEmpty) {
+      // The chip names what is in force now. A season read before its first
+      // block ended still sits in [c] until the next load, so its weeks are
+      // only shown while the scope still matches.
+      final season = _effectiveScope == 'season';
+      final planName = season
+          ? l10n.coachSeasonName
+          : (c == null || c.season
+              ? _plans.where((p) => p.id == _planId).firstOrNull?.name
+              : c.planName);
+      final weeks = c != null && season == c.season ? c.planWeeks : null;
+      final planLabel = planName == null
+          ? l10n.coachContextNoPlan
+          : (weeks != null
+              ? l10n.coachContextPlanWeeks(planName, weeks)
+              : planName);
+      items.add(_plans.isNotEmpty
+          ? _pickerChip(
+              theme,
+              key: const Key('coach-plan-picker'),
+              icon: Icons.calendar_month,
+              label: planLabel,
+              tooltip: l10n.coachPlanPickerTooltip,
+              muted: planName == null,
+              onPressed: () => _openPlanSheet(l10n),
+            )
+          : _chip(cs,
+              icon: Icons.calendar_month, label: planLabel, muted: true));
+      if (c != null) _addContextChips(items, theme, l10n, c);
     }
-    if (c != null) _addContextChips(chips, theme, l10n, c);
+    if (_remaining <= 3) items.add(_buildUsage(theme, l10n, cs));
+    if (items.isEmpty) return null;
     // Wrapped, not scrolled sideways: a horizontal scroller clipped the runs
     // window at the right edge on a 360 dp phone, with nothing saying more
-    // of the strip was off screen.
+    // of the row was off screen. Capped and scrolled downwards instead, with
+    // its thumb showing, because at 2x text on a 320 x 640 phone the wrapped
+    // row alone outgrew the space above the keyboard and pushed the composer
+    // off the bottom.
+    final room = MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       key: const Key('coach-context-strip'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 6,
-        children: chips,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: room * 0.25),
+        child: Scrollbar(
+          controller: _contextRowScroll,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _contextRowScroll,
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: items,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1573,51 +1640,16 @@ class _CoachScreenState extends State<CoachScreen> {
   void _addContextChips(List<Widget> chips, ThemeData theme,
       AppLocalizations l10n, _ContextSummary c) {
     final cs = theme.colorScheme;
-    chips.add(
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(color: cs.outlineVariant),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.directions_run, size: 14, color: cs.onSurfaceVariant),
-              const SizedBox(width: 6),
-              Text(
-                  c.runCount == 0
-                      ? l10n.coachContextNoRuns
-                      : l10n.coachContextLast,
-                  style: theme.textTheme.bodySmall),
-              if (c.runCount > 0) ...[
-                const SizedBox(width: 4),
-                DropdownButton<int>(
-                  value: _runsLimit,
-                  isDense: true,
-                  underline: const SizedBox.shrink(),
-                  style: theme.textTheme.bodySmall,
-                  items: _runLimitOptions
-                      .map((n) =>
-                          DropdownMenuItem(value: n, child: Text('$n')))
-                      .toList(),
-                  onChanged: _busy
-                      ? null
-                      : (v) {
-                          if (v != null) {
-                            setState(() => _runsLimit = v);
-                            _loadContext();
-                          }
-                        },
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+    chips.add(c.runCount == 0
+        ? _chip(cs, icon: Icons.directions_run, label: l10n.coachContextNoRuns)
+        : _pickerChip(
+            theme,
+            key: const Key('coach-runs-picker'),
+            icon: Icons.directions_run,
+            label: l10n.coachContextLastRuns(_runsLimit),
+            tooltip: l10n.coachRunsWindowTitle,
+            onPressed: () => _openRunsSheet(l10n),
+          ));
     if (c.hrZonesLoaded) {
       chips.add(_chip(cs, icon: Icons.monitor_heart, label: l10n.coachContextHr));
     }
@@ -1632,82 +1664,135 @@ class _CoachScreenState extends State<CoachScreen> {
     }
   }
 
-  Widget _buildPlanPicker(ThemeData theme, AppLocalizations l10n, String label,
-      {required bool muted}) {
+  /// A context chip that opens a sheet of choices; padded to a 48 dp target.
+  Widget _pickerChip(
+    ThemeData theme, {
+    required Key key,
+    required IconData icon,
+    required String label,
+    required String tooltip,
+    required VoidCallback onPressed,
+    bool muted = false,
+  }) {
     final cs = theme.colorScheme;
     final color = muted ? cs.onSurfaceVariant : cs.onSurface;
-    final value =
-        _effectiveScope == 'season' ? kCoachSeasonOption : (_planId ?? '');
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: PopupMenuButton<String>(
-        key: const Key('coach-plan-picker'),
-        enabled: !_busy,
-        tooltip: l10n.coachPlanPickerTooltip,
-        initialValue: value,
-        onSelected: (v) =>
-            v == kCoachFindRaceOption ? _openRaces() : _onPlanChanged(v),
-        itemBuilder: (_) => [
-          PopupMenuItem(value: '', child: Text(l10n.coachNoPlanOption)),
-          if (_seasonPlans.length > 1)
-            PopupMenuItem(
-              value: kCoachSeasonOption,
-              child: Text(l10n.coachSeasonOption),
-            ),
-          for (final p in _plans)
-            PopupMenuItem(
-              value: p.id,
-              child: Text(p.status == 'active'
-                  ? l10n.coachPlanActive(p.name)
-                  : (p.status == 'completed'
-                      ? l10n.coachPlanDone(p.name)
-                      : p.name)),
-            ),
-          // My season is only offered once a plan is queued behind the
-          // current one, so with one plan the menu says how to get it.
-          if (_seasonPlans.length == 1) ...[
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              key: const Key('coach-season-hint-action'),
-              value: kCoachFindRaceOption,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.coachSeasonHint,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: cs.onSurfaceVariant)),
-                  const SizedBox(height: 4),
-                  Text(l10n.coachSeasonHintAction,
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(color: cs.primary)),
-                ],
-              ),
-            ),
-          ],
+    return ActionChip(
+      key: key,
+      tooltip: tooltip,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      avatar: Icon(icon, size: 18, color: color),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(label,
+                style: theme.textTheme.labelMedium?.copyWith(color: color)),
+          ),
+          Icon(Icons.arrow_drop_down, size: 18, color: color),
         ],
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            border: Border.all(color: cs.outlineVariant),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.calendar_month, size: 14, color: color),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(label,
-                    style: theme.textTheme.labelMedium
-                        ?.copyWith(color: color)),
+      ),
+      onPressed: _busy ? null : onPressed,
+    );
+  }
+
+  /// A modal sheet listing [options], the [selected] one ticked; resolves to
+  /// the one tapped, or null when dismissed.
+  Future<T?> _showOptionSheet<T>({
+    required String title,
+    required T selected,
+    required List<(T, String)> options,
+    Widget Function(BuildContext sheet)? footer,
+  }) {
+    return showModalBottomSheet<T>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => SheetScaffold(
+        title: Text(title),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (value, label) in options)
+              ListTile(
+                key: ValueKey('coach-option-$value'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(label),
+                selected: value == selected,
+                trailing: value == selected ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(sheet, value),
               ),
-              Icon(Icons.arrow_drop_down, size: 18, color: color),
-            ],
-          ),
+            if (footer != null) footer(sheet),
+          ],
         ),
       ),
     );
+  }
+
+  Future<void> _openPlanSheet(AppLocalizations l10n) async {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final current =
+        _effectiveScope == 'season' ? kCoachSeasonOption : (_planId ?? '');
+    final picked = await _showOptionSheet<String>(
+      title: l10n.coachPlanPickerTooltip,
+      selected: current,
+      options: [
+        ('', l10n.coachNoPlanOption),
+        if (_seasonPlans.length > 1) (kCoachSeasonOption, l10n.coachSeasonOption),
+        for (final p in _plans)
+          (
+            p.id,
+            p.status == 'active'
+                ? l10n.coachPlanActive(p.name)
+                : (p.status == 'completed' ? l10n.coachPlanDone(p.name) : p.name),
+          ),
+      ],
+      // My season is only offered once a plan is queued behind the current
+      // one, so with one plan the sheet says how to get it.
+      footer: _seasonPlans.length == 1
+          ? (sheet) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Divider(),
+                  ListTile(
+                    key: const Key('coach-season-hint-action'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.coachSeasonHint,
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: cs.onSurfaceVariant)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(l10n.coachSeasonHintAction,
+                          style: theme.textTheme.labelLarge
+                              ?.copyWith(color: cs.primary)),
+                    ),
+                    onTap: () => Navigator.pop(sheet, kCoachFindRaceOption),
+                  ),
+                ],
+              )
+          : null,
+    );
+    if (!mounted || picked == null) return;
+    if (picked == kCoachFindRaceOption) {
+      _openRaces();
+    } else if (picked != current) {
+      _onPlanChanged(picked);
+    }
+  }
+
+  Future<void> _openRunsSheet(AppLocalizations l10n) async {
+    final picked = await _showOptionSheet<int>(
+      title: l10n.coachRunsWindowTitle,
+      selected: _runsLimit,
+      options: [
+        for (final n in _runLimitOptions) (n, l10n.coachContextLastRuns(n)),
+      ],
+    );
+    if (!mounted || picked == null || picked == _runsLimit) return;
+    setState(() => _runsLimit = picked);
+    _loadContext();
   }
 
   void _openRaces() {
@@ -1724,14 +1809,11 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Widget _chip(ColorScheme cs,
       {required IconData icon, required String label, bool muted = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: StatusPill(
-        icon: icon,
-        label: label,
-        foreground: muted ? cs.onSurfaceVariant : cs.onSurface,
-        outline: cs.outlineVariant,
-      ),
+    return StatusPill(
+      icon: icon,
+      label: label,
+      foreground: muted ? cs.onSurfaceVariant : cs.onSurface,
+      outline: cs.outlineVariant,
     );
   }
 
@@ -1759,8 +1841,8 @@ class _CoachScreenState extends State<CoachScreen> {
     );
   }
 
-  Widget _buildLimitBanner(
-      ThemeData theme, AppLocalizations l10n, ColorScheme cs) {
+  /// Today's allowance, last in the context row.
+  Widget _buildUsage(ThemeData theme, AppLocalizations l10n, ColorScheme cs) {
     final upsell = _limitReached && _tier != 'pro';
     final String text;
     if (_limitReached) {
@@ -1778,9 +1860,11 @@ class _CoachScreenState extends State<CoachScreen> {
     final foreground = _limitReached ? sem.onWarning : cs.onSurfaceVariant;
     return Container(
       key: const Key('coach-limit-banner'),
-      width: double.infinity,
-      color: background,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: upsell
           ? ProUpsellLink(message: text, color: foreground)
           : Text(
