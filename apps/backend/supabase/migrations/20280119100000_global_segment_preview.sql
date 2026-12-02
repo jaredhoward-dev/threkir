@@ -28,7 +28,10 @@
 -- no default (metadata only), then backfilled inline: global_segments is the
 -- bounded catalogue (155 rows locally, ~3 ms a row), not a high-volume table,
 -- and the ACCESS EXCLUSIVE the ADD COLUMN takes is held to the end of the file,
--- about half a second today. The trigger is created after the backfill, which
+-- about half a second today (it grows ~3 ms a course; a catalogue near 1,500
+-- would hold it ~5 s, and should split the backfill into its own file). The
+-- backfill also re-fires the gates trigger on every row, which re-derives the
+-- same derived lines and keeps a curator's. The trigger is created after the backfill, which
 -- it would otherwise undo (its UPDATE rule keeps the stored value when
 -- `waypoints` is unchanged).
 
