@@ -33,7 +33,11 @@
   ],
   "refused": {},
   "fords": [],
-  "access_notes": "Every walked way is an Arrowhead Trails segment (Adena, Clovis, Connector, Craig Branch, Dalton, LeCroy) that the NPS Public Trails dataset for NERI lists as Existing, use Hiker/Pedestrian and Bicycle: a stacked-loop singletrack system built for mountain bikes and open on foot, so expect riders. OSM carries no bike-only tags on these ways. No entrance fee (nps.gov/neri fees page). Unnamed tracks south of Craig Branch that OSM maps (465131445, 465131452, 465131453, 465131454) are not NPS trails and are not used; nor is the temporarily closed part of the Kaymoor Trail (way 465131457)."
+  "access_notes": [
+    "Every walked way is an Arrowhead Trails segment (Adena, Clovis, Connector, Craig Branch, Dalton, LeCroy) that the NPS Public Trails dataset for NERI lists as Existing, use Hiker/Pedestrian and Bicycle: stacked-loop singletrack built for mountain bikes and open on foot, so expect riders. OSM carries no bike-only tags on these ways (NPS Public Trails layer, checked 2026-12-02).",
+    "No entrance fee (nps.gov/neri/planyourvisit/fees.htm, checked 2026-12-02).",
+    "Unnamed tracks south of Craig Branch that OSM maps (465131445, 465131452, 465131453, 465131454) are not NPS trails and are not used; nor is the temporarily closed part of the Kaymoor Trail, way 465131457 (NPS Public Trails layer and nps.gov/neri/planyourvisit/hiking.htm, checked 2026-12-02)."
+  ]
  },
  "courses": [],
  "race_courses": [
