@@ -144,3 +144,32 @@ export function formatDateShort(iso: string, locale: string | undefined = active
 		month: 'short',
 	});
 }
+
+/// `D Mon YYYY` fields, the shape `formatDate` renders one day in.
+export const DATE_RANGE_MEDIUM: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+/// `D Mon` fields; the engine still adds the years when the span crosses one.
+export const DATE_RANGE_SHORT: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+
+/**
+ * A span of days in the locale's own interval form (decisions § 2718):
+ * `Mar 3 – 9, 2026` (en), `3.–9. März 2026` (de), `3–9 mars 2026` (fr), and
+ * `～` in ja. Two formatted dates joined with " – " repeat what the pair
+ * shares and impose the English separator; `formatRange` folds the shared
+ * fields and picks the separator from CLDR. A bare `yyyy-mm-dd` is a calendar
+ * day (`calendarDate`), so the span is the same in every timezone; a full
+ * timestamp keeps its conversion to the reader's zone.
+ */
+export function formatDateRange(
+	start: string | Date,
+	end: string | Date,
+	options: Intl.DateTimeFormatOptions = DATE_RANGE_MEDIUM,
+	locale: string | undefined = activeLocale,
+): string {
+	const a = typeof start === 'string' ? calendarDate(start) : start;
+	const b = typeof end === 'string' ? calendarDate(end) : end;
+	// formatRange throws a RangeError on an invalid Date and on end < start in
+	// older engines; a reversed pair is rendered in order rather than refused.
+	if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return '';
+	const [lo, hi] = a.getTime() <= b.getTime() ? [a, b] : [b, a];
+	return new Intl.DateTimeFormat(locale, options).formatRange(lo, hi);
+}

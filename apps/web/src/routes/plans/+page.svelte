@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
 	import { formatDuration } from '#lib/format/time.ts';
-	import { formatDateShort } from '#lib/format/time.ts';
+	import { formatDateRange, formatDateShort, DATE_RANGE_SHORT } from '#lib/format/time.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
@@ -470,7 +470,7 @@
 					<div class="meta">
 						<span class="meta-item">
 							<span class="material-symbols" aria-hidden="true">date_range</span>
-							{formatDateShort(p.start_date)} → {formatDateShort(p.end_date)}
+							{formatDateRange(p.start_date, p.end_date, DATE_RANGE_SHORT)}
 						</span>
 						<span class="meta-item">
 							<span class="material-symbols" aria-hidden="true">view_week</span>

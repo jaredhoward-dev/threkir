@@ -21,7 +21,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { formatDistance, formatPace } from '#lib/format/units.svelte.ts';
-	import { formatDuration, formatDate } from '#lib/format/time.ts';
+	import { formatDuration, formatDate, formatDateRange } from '#lib/format/time.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
@@ -157,8 +157,7 @@
 						? m('coachingAthlete.assignOverlapNamed', {
 								name: athleteName,
 								plan: hit.name,
-								start: formatDate(hit.start_date),
-								end: formatDate(hit.end_date)
+								range: formatDateRange(hit.start_date, hit.end_date)
 							})
 						: m('coachingAthlete.assignOverlap', { name: athleteName }),
 					'error'

@@ -6,6 +6,8 @@ import {
 	formatHoursMinutes,
 	formatDate,
 	formatDateShort,
+	formatDateRange,
+	DATE_RANGE_SHORT,
 	setActiveFormatLocale,
 } from './time';
 
@@ -216,4 +218,67 @@ test('formatHoursMinutes — whole minutes under an hour, hours and minutes past
 	assert.equal(formatHoursMinutes(42 * 60 + 59), '42m');
 	assert.equal(formatHoursMinutes(3600), '1h 0m');
 	assert.equal(formatHoursMinutes(110 * 3600 + 5 * 60 + 30), '110h 5m');
+});
+
+// formatRange folds what the two ends share and puts CLDR's thin spaces
+// (U+2009) round the en dash; ja joins with a fullwidth tilde and no space.
+const T = ' ';
+
+test('formatDateRange — each locale folds the shared fields and picks its own separator', () => {
+	const cases: [string, string, string, string][] = [
+		['en', '2026-03-03', '2026-03-09', `Mar 3${T}–${T}9, 2026`],
+		['en', '2026-03-30', '2026-04-05', `Mar 30${T}–${T}Apr 5, 2026`],
+		['en', '2025-12-29', '2026-01-04', `Dec 29, 2025${T}–${T}Jan 4, 2026`],
+		['de', '2026-03-03', '2026-03-09', '3.–9. März 2026'],
+		['de', '2026-03-30', '2026-04-05', `30. März${T}–${T}5. Apr. 2026`],
+		['fr', '2026-03-03', '2026-03-09', '3–9 mars 2026'],
+		['fr', '2025-12-29', '2026-01-04', `29 déc. 2025${T}–${T}4 janv. 2026`],
+	];
+	for (const [locale, a, b, want] of cases) {
+		assert.equal(formatDateRange(a, b, undefined, locale), want, `${locale} ${a}..${b}`);
+	}
+});
+
+test('formatDateRange — ja joins with a fullwidth tilde, never the English " – "', () => {
+	for (const [a, b] of [
+		['2026-03-03', '2026-03-09'],
+		['2025-12-29', '2026-01-04'],
+	]) {
+		const out = formatDateRange(a, b, undefined, 'ja');
+		assert.match(out, /^[^～]+～[^～]+$/, out);
+		assert.doesNotMatch(out, /–/, out);
+	}
+});
+
+test('formatDateRange — the short form leaves the year out until the span crosses one', () => {
+	assert.equal(formatDateRange('2026-03-30', '2026-04-05', DATE_RANGE_SHORT, 'en'), `Mar 30${T}–${T}Apr 5`);
+	assert.equal(formatDateRange('2026-03-03', '2026-03-09', DATE_RANGE_SHORT, 'de'), '3.–9. März');
+	assert.equal(formatDateRange('2026-03-03', '2026-03-09', DATE_RANGE_SHORT, 'fr'), '3–9 mars');
+	assert.equal(
+		formatDateRange('2025-12-29', '2026-01-04', DATE_RANGE_SHORT, 'en'),
+		`Dec 29, 2025${T}–${T}Jan 4, 2026`,
+	);
+});
+
+test('formatDateRange — one day is one date, a reversed pair is put in order, an invalid end is empty', () => {
+	assert.equal(formatDateRange('2026-03-03', '2026-03-03', undefined, 'en'), 'Mar 3, 2026');
+	assert.equal(formatDateRange('2026-03-09', '2026-03-03', undefined, 'en'), `Mar 3${T}–${T}9, 2026`);
+	assert.equal(formatDateRange('2026-03-03', 'not a date', undefined, 'en'), '');
+});
+
+test('formatDateRange — a date-only span is the same days in every timezone', () => {
+	for (const tz of ['Pacific/Midway', 'America/New_York', 'UTC', 'Asia/Tokyo', 'Pacific/Kiritimati']) {
+		withTz(tz, () => {
+			assert.equal(formatDateRange('2026-03-01', '2026-03-31', undefined, 'en'), `Mar 1${T}–${T}31, 2026`, tz);
+		});
+	}
+});
+
+test('formatDateRange — follows the active format locale by default', () => {
+	setActiveFormatLocale('fr');
+	try {
+		assert.equal(formatDateRange('2026-03-03', '2026-03-09'), '3–9 mars 2026');
+	} finally {
+		setActiveFormatLocale(undefined);
+	}
 });

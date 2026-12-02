@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { activeFormatLocale } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDateRange } from '#lib/format/time.ts';
 	import { parseISO } from '#lib/training/training.ts';
 	import { overlapTrimDate, type OverlapPlan } from '#lib/training/plan_overlap.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -53,8 +53,7 @@
 				.map((p) =>
 					m('planEditor.overlapPlanItem', {
 						name: p.name,
-						start: fmtDay(p.start_date),
-						end: fmtDay(p.end_date)
+						range: formatDateRange(p.start_date, p.end_date, { dateStyle: 'medium' })
 					})
 				)
 				.join(', ')
