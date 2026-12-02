@@ -8,12 +8,14 @@ import assert from 'node:assert/strict';
 
 import {
 	countHeadSignals,
+	markServerHead,
 	spliceIntoHead,
 	stripStaleHeadSignals,
 	type HeadSignal,
 } from './head_splice';
 import { injectShareRecapMeta } from './share_recap_spa_shell';
 import { buildShareRecapMeta } from './share_recap_meta';
+import { SERVER_HEAD_ATTR } from './server_head';
 
 const ALL: readonly HeadSignal[] = ['title', 'social', 'canonical', 'jsonLd'];
 
@@ -140,6 +142,40 @@ test('spliceIntoHead — inserts before </head>, including one spelled with junk
 test('spliceIntoHead — a document with no </head> comes back unchanged', () => {
 	const broken = '<html><body>no head</body></html>';
 	assert.equal(spliceIntoHead(broken, '<title>x</title>'), broken);
+});
+
+// The app boots from the shell without hydrating it and renders these tags
+// again from the page's <svelte:head>; the client removes every marked tag as
+// it starts, or the reader ends up with two canonicals (decisions § 2710).
+const ENTITY_HEAD = [
+	'<title>Club — Threkir</title>',
+	'<meta name="description" content="a &gt; b">',
+	'<link rel="canonical" href="https://threkir.com/share/club/c">',
+	'<meta property="og:url" content="https://threkir.com/share/club/c"/>',
+	'<meta name="twitter:card" content="summary">',
+	'<meta name="robots" content="noindex">',
+	'<script type="application/ld+json">{"@type":"SportsOrganization"}</script>',
+].join('\n');
+
+function marked(html: string): string[] {
+	return html.split('\n').filter((line) => line.includes(SERVER_HEAD_ATTR));
+}
+
+test('spliceIntoHead — marks every tag the app re-renders, and only those', () => {
+	const out = spliceIntoHead(stripStaleHeadSignals(SHELL, ALL), ENTITY_HEAD);
+	assert.deepEqual(marked(out), [
+		`<meta name="description" content="a &gt; b" ${SERVER_HEAD_ATTR}>`,
+		`<link rel="canonical" href="https://threkir.com/share/club/c" ${SERVER_HEAD_ATTR}>`,
+		`<meta property="og:url" content="https://threkir.com/share/club/c" ${SERVER_HEAD_ATTR}/>`,
+		`<meta name="twitter:card" content="summary" ${SERVER_HEAD_ATTR}>`,
+		`<script type="application/ld+json" ${SERVER_HEAD_ATTR}>{"@type":"SportsOrganization"}</script>`,
+	]);
+	assert.ok(out.includes('<title>Club — Threkir</title>'), 'the title is not re-rendered as an element');
+	assert.ok(out.includes('<meta name="robots" content="noindex">'), 'nothing re-renders the noindex');
+});
+
+test('markServerHead — a marked tag still counts as the signal it is', () => {
+	assert.deepEqual(countHeadSignals(markServerHead(ENTITY_HEAD)), countHeadSignals(ENTITY_HEAD));
 });
 
 test('countHeadSignals — counts what the strips act on, so a full strip zeroes it', () => {

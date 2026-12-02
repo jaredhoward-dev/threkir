@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/sveltekit";
 import { dev } from "$app/env";
 import { PUBLIC_APP_RELEASE, PUBLIC_SENTRY_DSN } from "$app/env/public";
-import type { HandleClientError } from "@sveltejs/kit/hooks";
+import type { ClientInit, HandleClientError } from "@sveltejs/kit/hooks";
 import {
 	redactBreadcrumb,
 	redactEventSignedUrls,
@@ -11,6 +11,7 @@ import {
 import { SENTRY_DATA_COLLECTION } from "#lib/sentry/data_collection.ts";
 import { hasAcceptedConsent } from "#lib/settings/consent.svelte.ts";
 import { logClientError } from "#lib/core/client_error_log.ts";
+import { releaseServerHead } from "#lib/share/server_head.ts";
 
 const dsn = PUBLIC_SENTRY_DSN ?? "";
 const release = PUBLIC_APP_RELEASE || "dev";
@@ -46,4 +47,10 @@ export const handleError: HandleClientError = (input) => {
 	logClientError(input);
 	if (!hasAcceptedConsent()) return;
 	return handleErrorViaSentry(input);
+};
+
+// A share Lambda's head is for readers that never run the app; the page's own
+// `<svelte:head>` replaces it from here on (decisions § 2710).
+export const init: ClientInit = () => {
+	releaseServerHead(document.head);
 };
