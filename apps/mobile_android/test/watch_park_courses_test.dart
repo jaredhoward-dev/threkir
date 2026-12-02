@@ -350,6 +350,55 @@ void main() {
       expect(courses.last, isEmpty);
     });
 
+    group('a catalogue read', () {
+      ParkCourseListing listing(String id,
+              {String status = 'open', String? name}) =>
+          _listingFrom({..._beaverLake(), if (name != null) 'name': name},
+              id: id, status: status);
+
+      setUp(() async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final bridge = WatchParkCourses();
+        await bridge.courseNavigated(listing('a'));
+        await bridge.courseNavigated(listing('b'));
+        await bridge.courseNavigated(listing('c'));
+        wearCalls.clear();
+      });
+
+      test('drops a course pulled from the catalogue or closed since',
+          () async {
+        await WatchParkCourses().catalogueRead([
+          listing('a'),
+          listing('b', status: 'closed'),
+        ]);
+        expect(pushedIds(wearCalls.single), ['a']);
+        final prefs = await SharedPreferences.getInstance();
+        final stored =
+            jsonDecode(prefs.getString(WatchParkCourses.prefsKey)!) as List;
+        expect([for (final c in stored) (c as Map)['id']], ['a']);
+      });
+
+      test('keeps a seasonal course, and sends the catalogue\'s current rows',
+          () async {
+        await WatchParkCourses().catalogueRead([
+          listing('a', name: 'Renamed loop'),
+          listing('b', status: 'seasonal'),
+          listing('c'),
+        ]);
+        final pushed =
+            jsonDecode((wearCalls.single.arguments as Map)['courses_json']
+                as String) as List;
+        expect([for (final c in pushed) (c as Map)['id']], ['c', 'b', 'a']);
+        expect((pushed.last as Map)['name'], 'Renamed loop');
+      });
+
+      test('an unchanged catalogue sends nothing', () async {
+        await WatchParkCourses()
+            .catalogueRead([listing('a'), listing('b'), listing('c')]);
+        expect(wearCalls, isEmpty);
+      });
+    });
+
     test('a refused push is logged and tried again on the next one',
         () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;

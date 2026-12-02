@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'apple_watch_route_bridge.dart' show AppleWatchRouteBridge;
 import 'gate_crossing.dart' show Gate;
 import 'live_course_timing.dart' show liveCourseGeometry;
+import 'park_courses.dart' show courseOffersWayfinding;
 import 'preferences.dart' show Preferences, VoiceCue;
 import 'route_simplify.dart' show simplifyToBudget;
 
@@ -169,8 +170,10 @@ List<Map<String, Object?>> pickWearParkCourses(
 /// it gets the one being navigated, with its line as the armed route.
 ///
 /// **When.** On every Run this course, on startup (so a watch paired since, or a
-/// list a failed push left behind, catches up), and on sign-out, which
-/// empties the list on both wrists: which parks someone runs is theirs.
+/// list a failed push left behind, catches up), on every full catalogue read
+/// ([catalogueRead]: a course pulled or closed since leaves the wrist, one
+/// edited since is sent as it now stands), and on sign-out, which empties the
+/// list on both wrists: which parks someone runs is theirs.
 ///
 /// **In order.** Every operation runs after the one asked for before it
 /// ([_serial]). Each reads the stored list, awaits, then writes it and
@@ -312,6 +315,31 @@ class WatchParkCourses {
         } catch (e) {
           debugPrint('watch park course push failed: $e');
         }
+      });
+
+  /// The phone read the whole catalogue ([all], every park course with its
+  /// segment). Each stored course is restated from its current rows: one no
+  /// longer listed (pulled, or its segment gone) or closed since leaves the
+  /// list, and one edited since (a moved line, new checkpoints, a rename)
+  /// is sent as it now stands. Only a full read can say a course is gone,
+  /// so a single park's read must not call this. Nothing is sent when the
+  /// list comes out the same.
+  ///
+  /// Wear OS only: the Apple Watch's one armed course is stated on every arm
+  /// and cleared on sign-out, and the phone keeps no list of it.
+  Future<void> catalogueRead(List<ParkCourseListing> all) => _serial(() async {
+        if (defaultTargetPlatform != TargetPlatform.android) return;
+        final byId = {for (final l in all) l.course.id: l};
+        final stored = await _load();
+        final list = pickWearParkCourses([
+          for (final c in stored)
+            if (byId[c['id']] case final l?
+                when courseOffersWayfinding(l.course.status))
+              if (wearParkCourseFor(l) case final course?) course,
+        ]);
+        if (jsonEncode(list) == jsonEncode(stored)) return;
+        await _save(list);
+        await _publishWear(list);
       });
 
   /// Sign-out: forget the list and empty it on both wrists.
