@@ -1,0 +1,88 @@
+{
+ "park": {
+  "slug": "chincoteague",
+  "name": "Chincoteague National Wildlife Refuge",
+  "kind": "park",
+  "agency": "usfws",
+  "region_code": "US-VA",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.fws.gov/refuge/chincoteague"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-01",
+  "source_urls": [
+   "https://www.fws.gov/refuge/chincoteague",
+   "https://www.fws.gov/refuge/chincoteague/visit-us/activities/hiking"
+  ],
+  "designated": [],
+  "refused": {},
+  "fords": [],
+  "road_connectors": {
+   "415336977": "Wildlife Drive, the one-way part of the refuge's Wildlife Loop (OSM highway=unclassified, foot=yes, bicycle=yes, 20 mph). Issue #1434 lists the Wildlife Loop 5K as the refuge's course; the loop is a paved road, open to people on foot and on bikes and, from 3 pm to dusk, to cars.",
+   "52276225": "Wildlife Drive, the two-way part of the refuge's Wildlife Loop (OSM highway=unclassified, foot=yes, bicycle=yes, 20 mph), closing the loop back to the junction by the car park. Same owner decision as way 415336977 (issue #1434).",
+   "75009342": "Unnamed gravel service road (OSM highway=service) from the Wildlife Loop car park's aisle to the loop: the course's lead-in, the only mapped link from the car park to the loop."
+  },
+  "access_notes": [
+   "The refuge's hiking page (checked 2026-12-01): hikers and cyclists may use the Wildlife Loop, which is also open to vehicles after 3:00 pm until dusk; pets are not allowed on the refuge, even in a vehicle.",
+   "Issue #1434 records (checked 2026-11-18): the loop is about 3.2 mi and paved, it is not mapped as a path in OSM (OSM draws it as the road Wildlife Drive, ways 415336977 and 52276225, 4,836 m together), nesting closures apply, and an organised event needs a refuge permit at least 2 weeks ahead.",
+   "The whole course is on Wildlife Drive and its access road, so it is listed as road connectors rather than designated trail: the go-live gate holds it on road_connector and road_share, as its rule for road stretches requires. It can only go live if the loop is mapped as a car-free path in OSM or the gate's road rule changes."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "chincoteague-wildlife-loop-5k",
+   "name": "Chincoteague Wildlife Loop, 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "road",
+   "osm_ways": [
+    415336977,
+    52276225,
+    75009342
+   ],
+   "lead_in_via": [
+    885615200,
+    205671523,
+    205671562
+   ],
+   "loop_via": [
+    205671562,
+    205671749,
+    205671723,
+    205671720,
+    205254182,
+    205254184,
+    205254208,
+    205254211,
+    205254239,
+    205254241,
+    205254295,
+    205232784,
+    205254368,
+    205254369,
+    205254415,
+    205254417,
+    205254471,
+    205254473,
+    205254488,
+    205254501,
+    665291464,
+    665291463,
+    4163790817,
+    665291458,
+    665291455,
+    4163790883,
+    205671562
+   ],
+   "start_note": "Start and finish on the gravel access road between the Wildlife Loop car park and the loop. One lap of the paved Wildlife Loop (Wildlife Drive), the way its one-way stretch runs, then back to the finish. Open to people on foot and bikes all day and to cars from 3 pm to dusk. No pets on the refuge.",
+   "route_guide": {
+    "getting_there": "Park at the Wildlife Loop car park off Beach Road in the Chincoteague National Wildlife Refuge. The start line is on the gravel road from the car park to the loop. Cars use the loop from 3 pm to dusk, and pets are not allowed on the refuge.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}
