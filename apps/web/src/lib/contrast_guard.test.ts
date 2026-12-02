@@ -190,12 +190,16 @@ for (const { label, marker } of THEMES) {
 	test(`accent/status -text tokens meet WCAG AA as text — ${label}`, () => {
 		const surface = resolveToken(marker, 'color-surface');
 		const bg = resolveToken(marker, 'color-bg');
+		const bgSecondary = resolveToken(marker, 'color-bg-secondary');
 		for (const { text, base, chipPct } of ACCENT_TEXT) {
 			const fg = resolveToken(marker, text);
 			for (const [ctxName, ctx] of [
 				['color-surface', surface],
 				['color-bg', bg],
 				[`${base}@${chipPct}% chip on surface`, mixOverHex(resolveToken(marker, base), chipPct, surface)],
+				// The body is --color-bg-secondary, and a tinted banner sits on
+				// it directly (the closed park course's notice measured 4.43:1).
+				[`${base}@${chipPct}% chip on color-bg-secondary`, mixOverHex(resolveToken(marker, base), chipPct, bgSecondary)],
 			] as const) {
 				const ratio = contrastRatio(fg, ctx);
 				assert.ok(
