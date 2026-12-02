@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { injectShareRunMeta } from './share_run_spa_shell';
 import { buildShareRunMeta } from './share_run_meta';
 import { buildShareBadgeMeta } from './share_badge_meta';
+import { SERVER_HEAD_ATTR } from './server_head';
 
 function meta() {
 	return buildShareRunMeta({
@@ -176,9 +177,9 @@ test('injectShareRunMeta — uses per-env site URL for og:url + og:image', () =>
 	// `content="..."` attribute built from the meta (not a bare host
 	// substring) so this stays an injection assertion, not a URL-prefix check
 	// that CodeQL reads as an incomplete-sanitization guard.
-	assert.ok(out.includes(`<meta property="og:url" content="${previewMeta.canonical}">`));
-	assert.ok(out.includes(`<link rel="canonical" href="${previewMeta.canonical}">`));
-	assert.ok(out.includes(`<meta property="og:image" content="${previewMeta.ogImageUrl}">`));
+	assert.ok(out.includes(`<meta property="og:url" content="${previewMeta.canonical}" ${SERVER_HEAD_ATTR}>`));
+	assert.ok(out.includes(`<link rel="canonical" href="${previewMeta.canonical}" ${SERVER_HEAD_ATTR}>`));
+	assert.ok(out.includes(`<meta property="og:image" content="${previewMeta.ogImageUrl}" ${SERVER_HEAD_ATTR}>`));
 });
 
 /// The run shell's own SHELL above carries no JSON-LD; the deployed one does

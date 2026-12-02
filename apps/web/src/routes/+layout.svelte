@@ -23,6 +23,7 @@
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
 	import { dmUnreadStore, DM_UNREAD_POLL_MS } from '#lib/stores/dm_unread.svelte.ts';
 	import { m, initLocale } from '#lib/i18n/store.svelte.ts';
+	import { holdsServerMarkup } from '#lib/i18n/catalogue_set.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
 		hasNonRunData,
@@ -72,6 +73,20 @@
 		: null;
 	onMount(() => {
 		if (strayLanding) goto(strayLanding, { replace: true });
+	});
+
+	// The server renders with no session, so it puts an anon-reachable page in
+	// the signed-out branch below. When this tab's session resolves before
+	// hydration, the client would pick the shell branch instead, and Svelte
+	// renders a mismatched branch from scratch while leaving the server's
+	// `<svelte:head>` nodes in `document.head`: a second canonical beside the
+	// page's own. So the first render keeps the server's branch, and the shell
+	// takes over once mounted. Only a server-rendered page hydrates (a
+	// prerendered page, or any page under the dev server); one booted from the
+	// SPA shell never holds anything here. decisions § 2710.
+	let hydrating = $state(browser && holdsServerMarkup(document.body.querySelector(':scope > div')));
+	onMount(() => {
+		hydrating = false;
 	});
 
 	// Apply the persisted theme on first client mount. A blocking
@@ -612,7 +627,7 @@
 	     why the landmark work had to land first. -->
 	<a href="#main-content" class="skip-link">{m('shell.skipToMain')}</a>
 	<slot />
-{:else if !auth.loggedIn && isAnonAllowed(page.url.pathname)}
+{:else if (!auth.loggedIn || hydrating) && isAnonAllowed(page.url.pathname)}
 	<!-- Anon viewer on an anon-allowed content page (/privacy, /terms,
 	     /cookie-notice, /compare, /guided, /guided/*, /recap/*). Render
 	     the slot without the signed-in shell. Bypasses the auth.loading

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { injectShareRouteMeta } from './share_route_spa_shell';
 import { buildShareRouteHead } from './share_route_meta';
+import { SERVER_HEAD_ATTR } from './server_head';
 
 function head(siteUrl = 'https://threkir.com', id = 'rt-1') {
 	return buildShareRouteHead({
@@ -179,9 +180,9 @@ test('buildShareRouteHead — uses per-env site URL for canonical + og:image', (
 	assert.equal(h.canonical, 'https://preview.threkir.com/share/route/rt-preview');
 	assert.equal(h.ogImageUrl, 'https://preview.threkir.com/og/route/rt-preview.png');
 	const out = injectShareRouteMeta(SHELL, h);
-	assert.ok(out.includes(`<link rel="canonical" href="${h.canonical}">`));
-	assert.ok(out.includes(`<meta property="og:url" content="${h.canonical}">`));
-	assert.ok(out.includes(`<meta property="og:image" content="${h.ogImageUrl}">`));
+	assert.ok(out.includes(`<link rel="canonical" href="${h.canonical}" ${SERVER_HEAD_ATTR}>`));
+	assert.ok(out.includes(`<meta property="og:url" content="${h.canonical}" ${SERVER_HEAD_ATTR}>`));
+	assert.ok(out.includes(`<meta property="og:image" content="${h.ogImageUrl}" ${SERVER_HEAD_ATTR}>`));
 });
 
 /// An end tag closes at `</script` + whitespace, `/` or `>`, whatever follows
