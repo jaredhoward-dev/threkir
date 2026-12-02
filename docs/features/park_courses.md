@@ -1129,7 +1129,16 @@ platforms:
   Segments explore, which lists every catalogue segment and so every park
   course, reads the same preview through `fetchGlobalSegmentSummaries`, walked
   by keyset with no row cap, and fetches a full line only for the segment
-  opened (decisions § 2728).
+  opened (decisions § 2728). On web the read names each course's park by
+  `park_id` only and never embeds the park row: `/parks` lists the parks
+  from its own `fetchParks`, and Races & courses reads `fetchParks` beside
+  the courses and joins them with `joinCourseParks`
+  (`lib/parks/course_parks.ts`), which drops a course whose park RLS hides.
+  Both web lists put every park card's link, name and facts in the page at
+  once, but a card draws its course-lines thumbnail only as it nears the
+  viewport (`nearViewport` in `lib/util/near_viewport.ts`, 600 px ahead,
+  drawn once), so a list of several hundred parks draws a screenful of lines
+  rather than all of them (decisions § 2733).
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map of about two
   fifths of the screen with every course in its own colour (the categorical
