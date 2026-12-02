@@ -8,7 +8,7 @@ import { viteCommand } from './fixtures/vite-command';
 /**
  * Playwright e2e config for apps/web.
  *
- * Prereq: local Supabase up via `cd apps/backend && supabase start`.
+ * Prereq: local Supabase up via `bin/supabase start`.
  * The dev server is auto-started by the webServer block below.
  *
  * Why `vite dev` instead of `vite build && vite preview`:

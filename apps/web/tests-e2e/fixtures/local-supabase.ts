@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
@@ -9,7 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  *   - simulate.ts — service-role helpers for actions only mobile/watch
  *     can do on the canonical web surface.
  *
- * The service-role key is fetched once via `supabase status -o env`
+ * The service-role key is fetched once via `bin/supabase status -o env`
  * (cached for the test process). Local dev + CI both have the local
  * stack running, so this always resolves.
  */
@@ -20,22 +20,27 @@ let envCache: LocalEnv | null = null;
 export function loadSupabaseEnv(): LocalEnv {
 	if (envCache) return envCache;
 
-	// `supabase` looks for config.toml in cwd. apps/backend is two
-	// levels up from tests-e2e/fixtures. SUPABASE_STATUS_WORKDIR overrides
-	// it so a lane running against an isolated stack (e.g. local SSO e2e
-	// verification on a throwaway instance) can point the fixtures at that
-	// stack instead of the shared apps/backend one. CI leaves it unset.
+	// The project is apps/backend, two levels up from tests-e2e/fixtures.
+	// SUPABASE_STATUS_WORKDIR overrides it so a lane running against an
+	// isolated stack (e.g. local SSO e2e verification on a throwaway
+	// instance) can point the fixtures at that stack instead of the shared
+	// apps/backend one. CI leaves it unset.
 	const backendDir =
 		process.env.SUPABASE_STATUS_WORKDIR ??
 		resolve(import.meta.dirname, '..', '..', '..', 'backend');
+	// bin/supabase, not a bare `supabase`: it runs the CLI version ci.yml pins
+	// against a config.toml that version can read, so a workstation CLI that
+	// refuses `[local_smtp]` no longer fails every fixture (decisions § 2712).
+	// In CI the installed CLI is the pin, so it runs that one unchanged.
+	const cli = resolve(import.meta.dirname, '..', '..', '..', '..', 'bin', 'supabase');
 
 	let out: string;
 	try {
-		out = execSync('supabase status -o env', { cwd: backendDir }).toString();
+		out = execFileSync(cli, ['status', '-o', 'env', '--workdir', backendDir]).toString();
 	} catch (e) {
 		throw new Error(
-			`saga fixtures: 'supabase status -o env' failed in ${backendDir}. ` +
-				`Is the local Supabase stack running? (cd apps/backend && supabase start)`
+			`saga fixtures: 'bin/supabase status -o env' failed for ${backendDir}. ` +
+				`Is the local Supabase stack running? (bin/supabase start)`
 		);
 	}
 

@@ -9,23 +9,41 @@ The backend must be running before any client app can authenticate or sync data.
 | Tool | Install |
 |---|---|
 | Docker Desktop | `docker.com/products/docker-desktop` |
-| Supabase CLI | `brew install supabase/tap/supabase` |
+| Node | the repo's nvm version; `bin/supabase` fetches the Supabase CLI itself |
+
+---
+
+## Running the Supabase CLI
+
+Run the CLI as **`bin/supabase`** from the repo root (or `pnpm supabase …`), never a bare `supabase`. Every command on this page does; `--workdir` defaults to `apps/backend`.
+
+```bash
+bin/supabase status
+bin/supabase db reset
+bin/supabase status --workdir /path/to/isolated/project   # another project dir
+```
+
+Why: `config.toml` names the Mailpit section `[local_smtp]`, which only Supabase CLI 2.108.0+ loads, while CI pins 2.84.2 and renames the section in its own checkout (`.github/actions/setup-supabase-cli/local_smtp_compat.sh`). A workstation CLI in between (2.95.4, say) refuses the file with `'config.config' has invalid keys: local_smtp`, and a CLI of any other version formats `gen types` differently from CI. `bin/supabase` ([apps/backend/scripts/supabase_cli.mjs](scripts/supabase_cli.mjs)):
+
+- runs the installed `supabase` only when it **is** the `ci.yml` pin; otherwise it downloads that release once into `~/.cache/threkir/supabase-cli/<version>/`, verified against the release's checksums file the way CI's `setup-supabase-cli` does. `npx supabase@<pin>` is not a substitute: npm 11.16+ skips the package's binary-download postinstall, and npx then silently runs whatever `supabase` is on `PATH`.
+- when that CLI predates `[local_smtp]`, points it at a temporary sibling project, `apps/.supabase-cli-XXXX/`, holding a renamed copy of `config.toml` and a symlink to everything else, removed when the command exits. The repo's `config.toml` is never edited, since several sessions share one checkout. It is a sibling so the Edge Functions' `../../../../web/...` imports still resolve.
+- passes every other argument through unchanged; set `THREKIR_SUPABASE_CLI=<path>` to run a specific binary instead (offline, say), with the same config handling.
+
+`npm run gen:types`, the root `dev:db:*` scripts, `bin/dev-core.sh`, `bin/payments-dev.sh`, `scripts/seed-run-tracks.mjs` and the web e2e harness (`tests-e2e/fixtures/local-supabase.ts`, `start-livehub.sh`, `start-exporthub.sh`) all go through it. In CI the installed CLI is the pin and the config is already renamed, so it runs that CLI as is.
 
 ---
 
 ## Starting the local stack
 
 ```bash
-cd apps/backend
-
-# Start Postgres, Auth, Storage, and REST API
-supabase start --exclude vector
+# Start Postgres, Auth, Storage, and REST API (from the repo root)
+bin/supabase start --exclude vector
 ```
 
 On first run this pulls Docker images — takes a few minutes. On success it prints URLs, database credentials, and API keys. You can retrieve them at any time with:
 
 ```bash
-supabase status
+bin/supabase status
 ```
 
 Key values for client apps:
@@ -36,14 +54,14 @@ Key values for client apps:
 | Publishable key | `sb_publishable_...` |
 | Database URL | `postgresql://postgres:postgres@127.0.0.1:24322/postgres` |
 
-These are local defaults and are regenerated on each `supabase start` — no need to save them.
+These are local defaults and are regenerated on each `bin/supabase start` — no need to save them.
 
 ---
 
 ## Apply database migrations and seed data
 
 ```bash
-supabase db reset
+bin/supabase db reset
 ```
 
 This drops and recreates the local database using the migration files in `supabase/migrations/`, then runs `seed.sql` which creates a test user and populates all tables with realistic mock data.
@@ -59,8 +77,8 @@ The seed includes 12 runs (across app, Strava, parkrun, HealthKit sources), 5 ro
 To click through every page with realistic data (a crowd of runners in the feed, the real park catalogue with a board on every course, races, 58 routes, six months of activities, clubs with events, challenges, messages, a past plan, gym, food and weight history), load the demo dataset on top of the seed:
 
 ```bash
-supabase db reset
-../../bin/seed-demo.sh            # from apps/backend; add --db-url <url> for a stack on other ports
+bin/supabase db reset
+bin/seed-demo.sh                  # add --db-url <url> for a stack on other ports
 ```
 
 The script first loads the real park catalogue: every park committed under `scripts/parks/catalogue/`, staged ones included (Deep Run Park, the Virginia Capital Trail, Pocahontas), through the same SQL the backend release runs (`scripts/parks/local_load.mjs`). No park or course is invented. Because no local stack has the official club, it creates one (`threkir`, the id in `scripts/parks/publisher.json`, verified, owned by `runner@test.com`), which then appears in the club lists. The demo runs are then timed on those courses, so every course has a board. A park added to the catalogue later loads on the next run, and its boards fill in.
@@ -69,7 +87,7 @@ It refuses any host other than `localhost`, `127.0.0.1` or `::1`, is safe to run
 
 ### Regenerate client row types
 
-After `supabase db reset` picks up a new migration, refresh the generated row classes both clients depend on:
+After `bin/supabase db reset` picks up a new migration, refresh the generated row classes both clients depend on:
 
 ```bash
 # From repo root
@@ -84,11 +102,12 @@ dart run scripts/gen_dart_models.dart   # writes packages/core_models/lib/src/ge
 ## Start Edge Functions
 
 ```bash
+cd apps/backend
 # Create .env.local from the example
 cp .env.example .env.local
 # Fill in STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET (optional for basic testing)
 
-supabase functions serve --env-file .env.local
+../../bin/supabase functions serve --env-file .env.local   # or: pnpm dev:run:fns from the root
 ```
 
 Functions are now available at `http://localhost:24321/functions/v1/{function-name}`.
@@ -129,14 +148,13 @@ Open `http://localhost:24323` in your browser to:
 ## Stopping
 
 ```bash
-cd apps/backend
-supabase stop
+bin/supabase stop
 ```
 
 To stop and remove all local data (full reset):
 
 ```bash
-supabase stop --no-backup
+bin/supabase stop --no-backup
 ```
 
 ---
@@ -148,21 +166,25 @@ supabase stop --no-backup
 A previous Supabase instance is still running:
 
 ```bash
-supabase stop
-supabase start
+bin/supabase stop
+bin/supabase start
 ```
 
 ### Something still dials 54321 / 54322 / 54324
 
-The stack used to publish the CLI's default 5432x ports. It now pins every host port below 32768 (API 24321, DB 24322, Studio 24323, Mailpit 24324 / SMTP 24325 / POP3 24326, analytics 24327), outside Linux's ephemeral source-port range, so an outbound connection can never take one before docker binds it (issue #963). A checkout from before the move needs two things: restart the stack (`supabase stop && supabase start`) so it republishes on the new ports, and regenerate any **uncommitted** env file copied from the old values — `apps/web/.env`, `apps/backend/.env.local`, a mobile `.env` — plus any `adb reverse tcp:54321` set by hand (`npm run dev:core` re-runs it on 24321 / 24322). The committed `.env.development` / `.env.example` files already carry the new ports.
+The stack used to publish the CLI's default 5432x ports. It now pins every host port below 32768 (API 24321, DB 24322, Studio 24323, Mailpit 24324 / SMTP 24325 / POP3 24326, analytics 24327), outside Linux's ephemeral source-port range, so an outbound connection can never take one before docker binds it (issue #963). A checkout from before the move needs two things: restart the stack (`bin/supabase stop && bin/supabase start`) so it republishes on the new ports, and regenerate any **uncommitted** env file copied from the old values — `apps/web/.env`, `apps/backend/.env.local`, a mobile `.env` — plus any `adb reverse tcp:54321` set by hand (`npm run dev:core` re-runs it on 24321 / 24322). The committed `.env.development` / `.env.example` files already carry the new ports.
+
+### `'config.config' has invalid keys: local_smtp`
+
+A bare `supabase` older than 2.108.0 read the repo's `config.toml`. Run it as `bin/supabase` ([§ Running the Supabase CLI](#running-the-supabase-cli)).
 
 ### Docker not running
 
-`supabase start` requires Docker Desktop to be running. Open Docker Desktop and wait for it to finish starting before retrying.
+`bin/supabase start` requires Docker Desktop to be running. Open Docker Desktop and wait for it to finish starting before retrying.
 
 ### Migrations fail
 
-Check the SQL syntax in `supabase/migrations/`. Run `supabase db reset` to apply all migrations from scratch. Look at the error output — it usually points to the exact line number.
+Check the SQL syntax in `supabase/migrations/`. Run `bin/supabase db reset` to apply all migrations from scratch. Look at the error output — it usually points to the exact line number.
 
 ---
 
