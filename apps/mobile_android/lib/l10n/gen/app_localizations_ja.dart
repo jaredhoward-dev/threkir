@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -630,6 +631,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String commonSentencePair(String first, String second) {
     return '$first。$second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start～$end';
   }
 
   @override
@@ -7098,8 +7104,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start〜$end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -14233,10 +14239,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'その期間は$nameさんのプラン「$plan」（$start〜$end）と重なっています。終了後の開始日を選んでください。';
+    return 'その期間は$nameさんのプラン「$plan」（$range）と重なっています。終了後の開始日を選んでください。';
   }
 
   @override
@@ -18932,13 +18937,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks週間',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -18968,13 +18973,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seasonPlanPlanCreated => '作成済み';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days日',
     );
-    return '$race 後の回復：プランなしで$_temp0（$from – $to）';
+    return '$race 後の回復：プランなしで$_temp0（$range）';
   }
 
   @override

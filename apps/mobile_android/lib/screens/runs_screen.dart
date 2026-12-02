@@ -698,7 +698,9 @@ class _RunsScreenState extends State<RunsScreen>
     if (from == null && to == null) return l10n.historyRangeCustom;
     final tag = localeToTag(Localizations.localeOf(context));
     if (from != null && to != null) {
-      return '${_formatRangeDate(from, tag)} – ${_formatRangeDate(to, tag)}';
+      final year = DateTime.now().year;
+      return formatDateRange(from, to, tag,
+          withYear: from.year != year || to.year != year);
     }
     if (from != null) return l10n.historyRangeFrom(_formatRangeDate(from, tag));
     return l10n.historyRangeUntil(_formatRangeDate(to!, tag));
@@ -2553,8 +2555,9 @@ class _EndpointChip extends StatelessWidget {
 
   static String _formatChip(DateTime d, String tag) {
     final now = DateTime.now();
-    final base = formatDowDateShort(d, tag);
-    return d.year == now.year ? base : '$base, ${d.year}';
+    return d.year == now.year
+        ? formatDowDateShort(d, tag)
+        : formatDowDateMed(d, tag);
   }
 }
 
@@ -2601,8 +2604,8 @@ class _MonthGrid extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
               child: Text(
-                '${formatMonthName(month, localeToTag(Localizations.localeOf(context)))} '
-                '${month.year}',
+                formatMonthYear(
+                    month, localeToTag(Localizations.localeOf(context))),
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: cs.onSurface,
                   fontWeight: FontWeight.w600,

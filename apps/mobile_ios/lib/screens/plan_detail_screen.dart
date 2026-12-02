@@ -3171,8 +3171,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${formatDateShort(p.startDate, tag)} → '
-                      '${formatDateMed(p.endDate, tag)} · '
+                      '${formatDateRange(p.startDate, p.endDate, tag)} · '
                       '${l10n.planDetailDaysPerWeek(p.daysPerWeek)}',
                       key: const Key('planDetailDateRange'),
                       style: theme.textTheme.bodySmall?.copyWith(

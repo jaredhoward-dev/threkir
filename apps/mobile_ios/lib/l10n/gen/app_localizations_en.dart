@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -571,8 +572,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$count runs are saved on this device — their upload to the cloud didn\'t go through. They will retry on the next sync.',
-      one:
-          '1 run is saved on this device — its upload to the cloud didn\'t go through. It will retry on the next sync.',
+      one: '1 run is saved on this device — its upload to the cloud didn\'t go through. It will retry on the next sync.',
     );
     return '$_temp0';
   }
@@ -679,6 +679,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String commonSentencePair(String first, String second) {
     return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
   }
 
   @override
@@ -7590,8 +7595,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -13478,8 +13483,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           'Your calendar can\'t skip called-off dates, so $count cancelled occurrences will still appear.',
-      one:
-          'Your calendar can\'t skip called-off dates, so 1 cancelled occurrence will still appear.',
+      one: 'Your calendar can\'t skip called-off dates, so 1 cancelled occurrence will still appear.',
     );
     return '$_temp0';
   }
@@ -15190,10 +15194,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Those dates overlap $name\'s plan “$plan” ($start – $end). Pick a start date after it ends.';
+    return 'Those dates overlap $name\'s plan “$plan” ($range). Pick a start date after it ends.';
   }
 
   @override
@@ -20146,14 +20149,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks weeks',
       one: '$weeks week',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20183,14 +20186,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Created';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days days',
       one: '$days day',
     );
-    return 'Recovery after $race: $_temp0 with no plan ($from – $to)';
+    return 'Recovery after $race: $_temp0 with no plan ($range)';
   }
 
   @override
@@ -22843,8 +22846,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           'Start recording in the start box. Follow the arrows round the loop $n times and finish back in it.',
-      one:
-          'Start recording in the start box. Follow the arrows and finish back in it.',
+      one: 'Start recording in the start box. Follow the arrows and finish back in it.',
     );
     return '$_temp0';
   }

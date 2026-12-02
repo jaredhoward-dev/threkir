@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -575,8 +576,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           '$count carreras están guardadas en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
-      one:
-          '1 carrera está guardada en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
+      one: '1 carrera está guardada en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
     );
     return '$_temp0';
   }
@@ -685,6 +685,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String commonSentencePair(String first, String second) {
     return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
   }
 
   @override
@@ -7658,8 +7663,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -13607,8 +13612,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Tu calendario no puede omitir las fechas canceladas: $count fechas canceladas seguirán apareciendo.',
-      one:
-          'Tu calendario no puede omitir las fechas canceladas: 1 fecha cancelada seguirá apareciendo.',
+      one: 'Tu calendario no puede omitir las fechas canceladas: 1 fecha cancelada seguirá apareciendo.',
     );
     return '$_temp0';
   }
@@ -15332,10 +15336,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Esas fechas se solapan con el plan «$plan» de $name ($start – $end). Elige una fecha de inicio posterior a su fin.';
+    return 'Esas fechas se solapan con el plan «$plan» de $name ($range). Elige una fecha de inicio posterior a su fin.';
   }
 
   @override
@@ -20341,14 +20344,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semanas',
       one: '$weeks semana',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20378,14 +20381,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Creado';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days días',
       one: '$days día',
     );
-    return 'Recuperación tras $race: $_temp0 sin plan ($from – $to)';
+    return 'Recuperación tras $race: $_temp0 sin plan ($range)';
   }
 
   @override
@@ -23062,8 +23065,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Empieza a grabar en el recuadro verde. Sigue las flechas $n vueltas al circuito y termina en el recuadro rojo.',
-      one:
-          'Empieza a grabar en el recuadro verde. Sigue las flechas hasta el recuadro rojo.',
+      one: 'Empieza a grabar en el recuadro verde. Sigue las flechas hasta el recuadro rojo.',
     );
     return '$_temp0';
   }
@@ -23075,8 +23077,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Empieza a grabar en el recuadro de salida. Sigue las flechas $n vueltas al circuito y termina en el mismo recuadro.',
-      one:
-          'Empieza a grabar en el recuadro de salida. Sigue las flechas y termina en el mismo recuadro.',
+      one: 'Empieza a grabar en el recuadro de salida. Sigue las flechas y termina en el mismo recuadro.',
     );
     return '$_temp0';
   }
@@ -23105,8 +23106,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Mapa del recorrido con $n puntos de control. La leyenda de abajo explica cada marca.',
-      one:
-          'Mapa del recorrido con 1 punto de control. La leyenda de abajo explica cada marca.',
+      one: 'Mapa del recorrido con 1 punto de control. La leyenda de abajo explica cada marca.',
       zero: 'Mapa del recorrido. La leyenda de abajo explica cada marca.',
     );
     return '$_temp0';

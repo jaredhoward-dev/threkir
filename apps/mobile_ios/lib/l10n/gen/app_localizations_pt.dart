@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -694,6 +695,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String commonSentencePair(String first, String second) {
     return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
   }
 
   @override
@@ -7670,8 +7676,8 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -15359,10 +15365,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Essas datas sobrepõem-se ao plano “$plan” de $name ($start – $end). Escolha uma data de início depois de ele terminar.';
+    return 'Essas datas sobrepõem-se ao plano “$plan” de $name ($range). Escolha uma data de início depois de ele terminar.';
   }
 
   @override
@@ -20376,14 +20381,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semanas',
       one: '$weeks semana',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20413,14 +20418,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Criado';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days dias',
       one: '$days dia',
     );
-    return 'Recuperação após $race: $_temp0 sem plano ($from – $to)';
+    return 'Recuperação após $race: $_temp0 sem plano ($range)';
   }
 
   @override
@@ -23101,8 +23106,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           'Comece a gravar na caixa de partida. Siga as setas $n voltas ao circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -25628,6 +25632,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String commonSentencePair(String first, String second) {
     return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
   }
 
   @override
@@ -32600,8 +32609,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -40280,10 +40289,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Essas datas se sobrepõem ao plano “$plan” de $name ($start – $end). Escolha uma data de início depois que ele terminar.';
+    return 'Essas datas se sobrepõem ao plano “$plan” de $name ($range). Escolha uma data de início depois que ele terminar.';
   }
 
   @override
@@ -45288,14 +45296,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semanas',
       one: '$weeks semana',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -45325,14 +45333,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get seasonPlanPlanCreated => 'Criado';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days dias',
       one: '$days dia',
     );
-    return 'Recuperação após $race: $_temp0 sem plano ($from – $to)';
+    return 'Recuperação após $race: $_temp0 sem plano ($range)';
   }
 
   @override
@@ -48017,8 +48025,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other:
           'Comece a gravar na caixa de largada. Siga as setas por $n voltas no circuito e termine na mesma caixa.',
-      one:
-          'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
+      one: 'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }

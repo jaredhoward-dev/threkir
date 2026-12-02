@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -687,6 +688,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String commonSentencePair(String first, String second) {
     return '$first. $second';
+  }
+
+  @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
   }
 
   @override
@@ -7685,8 +7691,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name : $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name : $range';
   }
 
   @override
@@ -15374,10 +15380,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Ces dates chevauchent le plan « $plan » de $name ($start – $end). Choisissez une date de début après sa fin.';
+    return 'Ces dates chevauchent le plan « $plan » de $name ($range). Choisissez une date de début après sa fin.';
   }
 
   @override
@@ -20398,14 +20403,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semaines',
       one: '$weeks semaine',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20435,14 +20440,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Créé';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days jours',
       one: '$days jour',
     );
-    return 'Récupération après $race : $_temp0 sans plan ($from – $to)';
+    return 'Récupération après $race : $_temp0 sans plan ($range)';
   }
 
   @override
@@ -23126,8 +23131,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone verte. Suivez les flèches sur $n tours de la boucle et terminez dans la zone rouge.',
-      one:
-          'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
+      one: 'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
     );
     return '$_temp0';
   }
@@ -23139,8 +23143,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches sur $n tours de la boucle et terminez dans cette même zone.',
-      one:
-          'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
+      one: 'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
     );
     return '$_temp0';
   }
