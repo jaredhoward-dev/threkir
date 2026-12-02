@@ -18,6 +18,7 @@ import '../local_food_store.dart';
 import '../nutrition_totals.dart';
 import '../typed_decimal.dart';
 import 'full_screen_form.dart';
+import '../screen_names.dart';
 
 /// Open the nutrition log composer as a fullscreen dialog. Resolves `true`
 /// when a food entry was logged (so the caller can kick a sync), null when
@@ -45,6 +46,7 @@ Future<bool?> showNutritionLogSheet({
           formatDateMed(day, localeToTag(Localizations.localeOf(context))));
   return showFullScreenForm<bool>(
     context,
+    name: ScreenName.nutritionLog,
     title: title,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
@@ -252,7 +254,10 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
 
   Future<String?> _showScannerScreen(BuildContext context) {
     return Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const _BarcodeScanScreen()),
+      MaterialPageRoute(
+        settings: ScreenName.barcodeScan.settings,
+        builder: (_) => const _BarcodeScanScreen(),
+      ),
     );
   }
 

@@ -132,6 +132,70 @@ void main() {
     });
   });
 
+  group('formatDowDateMed', () {
+    test('the year-bearing weekday date, in each locale order', () {
+      expect(formatDowDateMed(d, 'en'), 'Fri, May 15, 2026');
+      expect(formatDowDateMed(d, 'de'), 'Fr., 15. Mai 2026');
+      expect(formatDowDateMed(d, 'fr'), 'ven. 15 mai 2026');
+      expect(formatDowDateMed(d, 'ja'), '2026年5月15日(金)');
+    });
+  });
+
+  // Decisions § 2718: a span of days takes the locale's own separator and
+  // writes a shared year once, on the side the locale puts its year.
+  group('formatDateRange', () {
+    final a = DateTime(2026, 3, 3);
+    final b = DateTime(2026, 3, 9);
+    final c = DateTime(2026, 4, 5);
+    final lastYear = DateTime(2025, 12, 29);
+
+    test('en: year after the end, month repeated', () {
+      expect(formatDateRange(a, b, 'en'), 'Mar 3 – Mar 9, 2026');
+      expect(formatDateRange(a, c, 'en'), 'Mar 3 – Apr 5, 2026');
+      expect(formatDateRange(a, b, 'en', withYear: false), 'Mar 3 – Mar 9');
+    });
+
+    test('de: day-first, year after the end', () {
+      expect(formatDateRange(a, b, 'de'), '3. März – 9. März 2026');
+      expect(formatDateRange(a, b, 'de', withYear: false), '3. März – 9. März');
+    });
+
+    test('fr: day-first, year after the end', () {
+      expect(formatDateRange(a, c, 'fr'), '3 mars – 5 avr. 2026');
+      expect(formatDateRange(a, b, 'fr', withYear: false), '3 mars – 9 mars');
+    });
+
+    test('ja: full-width tilde, no space, year written once at the start', () {
+      expect(formatDateRange(a, b, 'ja'), '2026年3月3日～3月9日');
+      expect(formatDateRange(a, b, 'ja', withYear: false), '3月3日～3月9日');
+      expect(formatDateRange(a, b, 'ja'), isNot(contains('–')));
+    });
+
+    test('ends in different years each carry theirs, even without the year',
+        () {
+      expect(formatDateRange(lastYear, c, 'en', withYear: false),
+          'Dec 29, 2025 – Apr 5, 2026');
+      expect(formatDateRange(lastYear, c, 'ja'), '2025年12月29日～2026年4月5日');
+    });
+
+    test('one day is one date, and a reversed pair is put in order', () {
+      expect(formatDateRange(a, a, 'en'), 'Mar 3, 2026');
+      expect(formatDateRange(a, a, 'en', withYear: false), 'Mar 3');
+      expect(formatDateRange(b, a, 'en'), 'Mar 3 – Mar 9, 2026');
+    });
+
+    test('a locale with no catalogue falls back to the en separator', () {
+      expect(formatDateRange(a, b, 'it'), '3 mar – 9 mar 2026');
+    });
+
+    test('UTC instants count their local days', () {
+      final from = DateTime.utc(2026, 3, 3, 23, 30);
+      final to = DateTime.utc(2026, 3, 9, 23, 30);
+      expect(formatDateRange(from, to, 'en'),
+          formatDateRange(from.toLocal(), to.toLocal(), 'en'));
+    });
+  });
+
   group('UTC instants render in local time', () {
     // Stored timestamps arrive as UTC `DateTime`s (parsed from `Z`-suffixed
     // ISO). The helpers must convert to local before formatting, else a run

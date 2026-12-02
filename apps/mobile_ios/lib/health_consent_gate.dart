@@ -7,6 +7,7 @@ import 'preferences.dart';
 import 'screens/settings_body_metrics_screen.dart';
 import 'settings_sync.dart';
 import 'widgets/single_flight.dart';
+import 'screen_names.dart';
 
 /// Heart rate and the food log are kept only with health-data consent
 /// (decisions § 2514). The database refuses a food-log write and strips a
@@ -37,6 +38,7 @@ Future<void> openHealthConsent(
   if (prefs == null) return;
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
+      settings: ScreenName.bodyMetrics.settings,
       builder: (_) => SettingsBodyMetricsScreen(
         api: api,
         settingsSync: settingsSync,

@@ -115,6 +115,37 @@ void main() {
       final anchor = DateTime(2026, 2, 14);
       expect(periodLabel(PeriodType.month, anchor, 'en'), 'February 2026');
     });
+
+    test('a week across New Year names both years', () {
+      final anchor = DateTime(2025, 12, 29); // Monday
+      expect(periodLabel(PeriodType.week, anchor, 'en'),
+          'Dec 29, 2025 – Jan 4, 2026');
+    });
+  });
+
+  // Decisions § 2718: the week range takes the locale's separator and order,
+  // and the month title is the locale's month-year skeleton, not
+  // "{month} {year}" glued in code.
+  group('periodTitle / periodLabel per locale', () {
+    final week = DateTime(2026, 4, 13); // Monday
+    final month = DateTime(2026, 11, 5);
+
+    test('de', () {
+      expect(periodLabel(PeriodType.week, week, 'de'), '13. Apr. – 19. Apr.');
+      expect(periodTitle(PeriodType.month, month, 'de'), 'November 2026');
+    });
+
+    test('fr', () {
+      expect(periodLabel(PeriodType.week, week, 'fr'), '13 avr. – 19 avr.');
+      expect(periodTitle(PeriodType.month, month, 'fr'), 'novembre 2026');
+    });
+
+    test('ja joins the week with a full-width tilde and puts the year first',
+        () {
+      expect(periodLabel(PeriodType.week, week, 'ja'), '4月13日～4月19日');
+      expect(periodTitle(PeriodType.month, month, 'ja'), '2026年11月');
+      expect(periodLabel(PeriodType.month, month, 'ja'), '2026年11月');
+    });
   });
 
   // ── all-time period ──────────────────────────────────────────────────
@@ -364,20 +395,12 @@ void main() {
     });
   });
 
-  // ── shortDate / monthName ────────────────────────────────────────────
+  // ── shortDate ────────────────────────────────────────────────────────
 
   group('shortDate', () {
     test('formats day and abbreviated month', () {
       expect(shortDate(DateTime(2026, 1, 5), 'en'), 'Jan 5');
       expect(shortDate(DateTime(2026, 12, 31), 'en'), 'Dec 31');
-    });
-  });
-
-  group('monthName', () {
-    test('returns full month name', () {
-      expect(monthName(1, 'en'), 'January');
-      expect(monthName(6, 'en'), 'June');
-      expect(monthName(12, 'en'), 'December');
     });
   });
 }

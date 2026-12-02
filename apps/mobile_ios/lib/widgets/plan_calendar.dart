@@ -121,7 +121,8 @@ class _PlanCalendarState extends State<PlanCalendar> {
               ),
               Flexible(
                 child: Text(
-                  '${formatMonthName(DateTime(current.year, current.month + 1), tag)} ${current.year}',
+                  formatMonthYear(
+                      DateTime(current.year, current.month + 1), tag),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium,

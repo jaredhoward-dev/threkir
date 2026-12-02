@@ -149,7 +149,7 @@ class _RecapScreenState extends State<RecapScreen> {
 
   String _periodLabel(String localeTag) => _period == RecapPeriod.year
       ? '$_year'
-      : '${formatMonthName(DateTime(_year, _month), localeTag)} $_year';
+      : formatMonthYear(DateTime(_year, _month), localeTag);
 
   /// `public_recaps.period_kind` / `period_key` — the same wire pair the web
   /// routes upsert on, so a recap published from either client refreshes the

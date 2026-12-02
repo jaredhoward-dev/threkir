@@ -76,8 +76,7 @@ Future<PlanOverlapAction?> confirmPlanOverlap(
                   child: Text(
                     l10n.planOverlapPlanLine(
                       p.name,
-                      formatDateMed(p.startDate, tag),
-                      formatDateMed(p.endDate, tag),
+                      formatDateRange(p.startDate, p.endDate, tag),
                     ),
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(fontWeight: FontWeight.w600),

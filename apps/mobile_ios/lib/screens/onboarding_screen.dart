@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppIconSize, AppMotion, motionDuration, reduceMotion, ListCard;
 
+import '../crash_context.dart' show screenTrail;
 import '../mascot.dart';
 import '../widgets/grisnir_moments.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -16,6 +17,7 @@ import '../widgets/sign_in_required_state.dart' show resolveApiForSignIn;
 import 'help_screen.dart';
 import 'sign_in_screen.dart';
 import 'sign_up_screen.dart';
+import '../screen_names.dart';
 
 /// First-launch welcome flow. Three info pages, a privacy-default chooser
 /// that also runs the location-permission request, and finally the account
@@ -58,6 +60,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// page. Privacy-by-default for a brand-new runner (persona #56);
   /// matches the web wizard's default so cross-device sync agrees.
   String _privacyDefault = 'private';
+
+  @override
+  void initState() {
+    super.initState();
+    // The app's root route has no name; the screen says what it is
+    // (decisions § 2723).
+    screenTrail.enter('onboarding');
+  }
 
   /// The three info pages before the privacy chooser.
   static const int _infoPageCount = 3;
@@ -180,6 +190,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (api == null) return;
     final signedIn = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
+        settings: (signUp ? ScreenName.signUp : ScreenName.signIn).settings,
         builder: (_) => signUp
             ? SignUpScreen(apiClient: api)
             : SignInScreen(apiClient: api),

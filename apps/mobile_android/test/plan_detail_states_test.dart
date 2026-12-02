@@ -139,7 +139,7 @@ void main() {
     expect(_text(tester, const Key('planDetailWeekOfN')), 'Week 2 of 3');
     expect(_text(tester, const Key('planDetailCountdown')), 'Race in 11 days');
     expect(_text(tester, const Key('planDetailDateRange')),
-        startsWith('Mar 2 → Mar 22, 2026'));
+        startsWith('Mar 2 – Mar 22, 2026'));
     expect(find.textContaining('2026-03-'), findsNothing);
   });
 

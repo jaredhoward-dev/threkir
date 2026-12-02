@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show EditorPage, EditorSave;
 
 import 'confirm_discard.dart';
+import '../screen_names.dart';
 
 export 'package:ui_kit/ui_kit.dart' show EditorSave;
 
@@ -16,6 +17,8 @@ export 'package:ui_kit/ui_kit.dart' show EditorSave;
 /// wrapper. A full-page editor pushed as an ordinary route builds the same
 /// [EditorPage] itself under a [DiscardGuard].
 ///
+/// [name] is the screen error reporting's trail records (decisions § 2723).
+///
 /// [title] is read from the caller's context once (the heading lives in the
 /// app bar, not inline in the body). Resolves to whatever the form pops.
 ///
@@ -26,6 +29,7 @@ export 'package:ui_kit/ui_kit.dart' show EditorSave;
 /// refuses the pop while a save is in flight.
 Future<T?> showFullScreenForm<T>(
   BuildContext context, {
+  required ScreenName name,
   required String title,
   required WidgetBuilder builder,
   bool Function()? isDirty,
@@ -33,6 +37,7 @@ Future<T?> showFullScreenForm<T>(
 }) {
   return Navigator.of(context).push<T>(
     MaterialPageRoute<T>(
+      settings: name.settings,
       fullscreenDialog: true,
       builder: (ctx) {
         final page = _FormTitle(

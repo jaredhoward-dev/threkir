@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { formatISO } from '#lib/training/training.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { monthNames, weekdayAbbrevs } from '#lib/format/calendar.ts';
 	import Modal from './Modal.svelte';
 
 	interface Props {
@@ -19,11 +20,9 @@
 
 	let { open, onclose, initialFrom, initialTo, onapply, onclear }: Props = $props();
 
-	const MONTH_NAMES = [
-		'January', 'February', 'March', 'April', 'May', 'June',
-		'July', 'August', 'September', 'October', 'November', 'December',
-	];
-	const DOW_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+	// The grid is Monday-first; names follow the reader's locale.
+	const monthOptions = $derived(monthNames(currentLocale()));
+	const dowLabels = $derived(weekdayAbbrevs('monday', currentLocale(), 'narrow'));
 
 	function parseIso(s: string | undefined): Date | null {
 		if (!s) return null;
@@ -230,7 +229,7 @@
 					onchange={(e) =>
 						setView(viewYear, Number((e.currentTarget as HTMLSelectElement).value))}
 				>
-					{#each MONTH_NAMES as name, i (i)}
+					{#each monthOptions as name, i (i)}
 						<option value={i}>{name}</option>
 					{/each}
 				</select>
@@ -279,7 +278,7 @@
 		</div>
 
 		<div class="dow-row" aria-hidden="true">
-			{#each DOW_LABELS as dow, i (i)}
+			{#each dowLabels as dow, i (i)}
 				<span>{dow}</span>
 			{/each}
 		</div>

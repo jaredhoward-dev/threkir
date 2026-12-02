@@ -15,7 +15,7 @@
 --   * neither the mover nor the fill is executable by a client role.
 
 begin;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -130,7 +130,35 @@ update event_attendees set offer_expires_at = now() - interval '1 minute'
 where event_id = 'cccc7732-0000-0000-0000-000000000003'
   and user_id = 'aaaa7732-0000-0000-0000-000000000003';
 
-do $$ begin perform private.expire_event_waitlist_offers(); end $$;
+-- The mover lapses every unclaimed offer in the database, so what it returns
+-- counts any other data's offers too. Each run below goes through this
+-- wrapper, which logs the return beside the queue rows it removed, in all and
+-- on this suite's events, and answers with the suite's share; the last
+-- assertion holds the return to what each run removed.
+create temp table lapse_runs (returned integer, removed_all integer, removed_ours integer);
+
+create function pg_temp.lapse() returns integer
+language plpgsql as $$
+declare
+  v_all_before integer;
+  v_ours_before integer;
+  v_returned integer;
+  v_all integer;
+  v_ours integer;
+begin
+  select count(*), count(*) filter (where event_id::text like 'cccc7732-%')
+    into v_all_before, v_ours_before
+    from event_attendees;
+  v_returned := private.expire_event_waitlist_offers();
+  select count(*), count(*) filter (where event_id::text like 'cccc7732-%')
+    into v_all, v_ours
+    from event_attendees;
+  insert into lapse_runs values (v_returned, v_all_before - v_all, v_ours_before - v_ours);
+  return v_ours_before - v_ours;
+end;
+$$;
+
+do $$ begin perform pg_temp.lapse(); end $$;
 
 select is(
   (select count(*)::int from event_attendees
@@ -142,7 +170,7 @@ select is(
    where event_id = 'cccc7732-0000-0000-0000-000000000003'
      and user_id = 'aaaa7732-0000-0000-0000-000000000004'),
   now() + interval '12 hours', 'the next waiter is offered the seat');
-select is(private.expire_event_waitlist_offers(), 0,
+select is(pg_temp.lapse(), 0,
   'a second mover run has nothing left to lapse');
 select is(
   (select count(*)::int from notifications
@@ -210,6 +238,11 @@ select throws_ok(
   '42501', null,
   'anon calling the mover is refused');
 reset role;
+
+select is(
+  (select count(*)::int from lapse_runs where returned is distinct from removed_all),
+  0,
+  'the mover returns the number of offers it lapsed across the database');
 
 select * from finish();
 rollback;

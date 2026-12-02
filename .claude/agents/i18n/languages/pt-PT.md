@@ -153,7 +153,7 @@ twin the same way so the two surfaces read alike. Both rules are guards
 | log (verb) | Registar | `navLog` |
 | record (GPS / an activity), recording | **Gravar** / **gravação** — "A gravar", "Gravação e voz", "Começar uma gravação", "corrida gravada", "distância gravada", "grave com uma cinta" | settled 2026-11-12; never *registar* / *registo* for recording. *Registar* / *registo* stay for logging (manual entry, diary, gym and food log), sign-up, records on file (consent, DNF / DNS, weigh-ins, payment records, a DNS record) and a race finish being recorded |
 | streak | Sequência | |
-| goal | Meta / Metas (dominant); "Objetivo" on web onboarding and plans | |
+| goal | Meta / Metas (dominant); "Objetivo" on web onboarding and plans | the daily nutrition goal is **meta** on every nutrition string, both surfaces: « Meta atingida », « Sem meta diária » (settled 2026-12-01, decisions § 2719; mobile `nutritionNutrientReached` / `nutritionNutrientUntargeted` and web `nutrition.nutrientUntargeted` said *objetivo*). « Fase do objetivo » stays: it is the weight goal (lose / gain / keep) |
 | coach (a person) | **Treinador** | `coaching.*`, guided-run "voz de treinador" |
 | AI Coach (the product) | **Coach** as its name (capital C, also mid-sentence: "o Coach está a pensar"); **Coach de IA** where the English says *AI Coach* | settled 2026-10-13; never "Treinador IA", "Coach IA" or "AI Coach" |
 | AI disclosure | **o aviso de IA** ("precisa que aceite o aviso de IA atualizado" — keep the consent: the reader accepts the notice, not merely needs it) | settled 2026-11-13; never "as informações atualizadas sobre IA". Consent wording: CISO/counsel review |

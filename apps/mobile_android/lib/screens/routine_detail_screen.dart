@@ -20,6 +20,7 @@ import '../widgets/pending_sync_banner.dart';
 import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
 import 'gym_session_screen.dart';
+import '../screen_names.dart';
 
 /// Detail view for a single routine — mirrors web `/gym/routines/[id]`.
 /// Planned targets per exercise; ONE primary action, `Start session`, which
@@ -158,6 +159,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void _openSession(String workoutId) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.gymWorkout.settings,
         builder: (_) => GymDetailScreen(
           api: widget.api,
           store: widget.gymStore,
@@ -340,6 +342,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   Future<void> _startSession(StoredRoutine r) async {
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: ScreenName.gymSession.settings,
         builder: (_) => GymSessionScreen(
           api: widget.api,
           routine: r,

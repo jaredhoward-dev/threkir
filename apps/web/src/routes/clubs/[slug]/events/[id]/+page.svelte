@@ -6,6 +6,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { onMount, onDestroy, untrack } from 'svelte';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import StaticMapImage from '#lib/components/StaticMapImage.svelte';
 	import { initial, hashHue } from '#lib/format/avatar.ts';
@@ -1602,6 +1603,7 @@
 	// and the banner never appears. Waiting on data-realtime-ready
 	// closes that window deterministically.
 	let realtimeReady = $state(false);
+	const lifetime = componentLifetime();
 
 	onMount(async () => {
 		isAndroid = /Android/i.test(navigator.userAgent);
@@ -1613,6 +1615,9 @@
 		// Same shape we patch on every authed page.
 		await auth.ready();
 		await load();
+		// Destroyed while loading: onDestroy has already run, so a channel or
+		// heartbeat started now would outlive the page.
+		if (lifetime.aborted) return;
 		// Returned from Stripe Checkout: reconcile the order (?paid=1).
 		if (page.url.searchParams.get('paid') === '1') {
 			void pollForPaidOrder();

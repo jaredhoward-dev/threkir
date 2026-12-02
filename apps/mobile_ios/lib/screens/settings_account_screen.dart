@@ -39,6 +39,7 @@ import '../widgets/undo_bar.dart';
 import 'edit_profile_screen.dart';
 import 'import_screen.dart';
 import 'sign_in_screen.dart';
+import '../screen_names.dart';
 
 class SettingsAccountScreen extends StatefulWidget {
   final ApiClient? apiClient;
@@ -467,7 +468,10 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       return;
     }
     final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => SignInScreen(apiClient: api)),
+      MaterialPageRoute(
+        settings: ScreenName.signIn.settings,
+        builder: (_) => SignInScreen(apiClient: api),
+      ),
     );
     if (ok == true && mounted) setState(() {});
   }
@@ -1237,6 +1241,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
+                    settings: ScreenName.editProfile.settings,
                     builder: (_) =>
                         EditProfileScreen(apiClient: widget.apiClient!),
                   ),
@@ -1283,6 +1288,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                   Navigator.push(
                     context,
                     MaterialPageRoute(
+                      settings: ScreenName.importRuns.settings,
                       builder: (importContext) => ImportScreen(
                         apiClient: widget.apiClient,
                         runStore: widget.runStore!,

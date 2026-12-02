@@ -19,6 +19,7 @@ import '../main.dart' show pendingArmGuidedRun;
 import '../return_to_shell.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 /// Browse the guided-runs library and preview each script.
 ///
@@ -64,6 +65,7 @@ class _GuidedRunCard extends StatelessWidget {
       margin: ListCard.listMargin,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
+          settings: ScreenName.guidedRunDetail.settings,
           builder: (_) => GuidedRunDetailScreen(run: run),
         ),
       ),

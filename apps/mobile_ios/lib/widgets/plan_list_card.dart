@@ -77,7 +77,7 @@ class PlanListCard extends StatelessWidget {
         ? null
         : formatFixed(plan.vdot!.toDouble(), 1, activeLocaleTag);
     final dates =
-        '${formatDateShort(plan.startDate, tag)} → ${formatDateShort(plan.endDate, tag)}';
+        formatDateRange(plan.startDate, plan.endDate, tag, withYear: false);
     final length = planLengthLabel(l10n, weeks, plan.daysPerWeek);
 
     String? weekLine;

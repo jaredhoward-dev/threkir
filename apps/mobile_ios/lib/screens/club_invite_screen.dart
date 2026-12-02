@@ -10,6 +10,7 @@ import '../widgets/activity_waiver_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import 'club_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Redeem a club invite token. Mirrors the web
 /// `/clubs/join/[token]` landing page. The web version is a public
@@ -102,6 +103,7 @@ class _ClubInviteScreenState extends State<ClubInviteScreen> {
       // back into the redemption form).
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.clubDetail.settings,
           builder: (_) => ClubDetailScreen(
             social: widget.social,
             training: widget.training,

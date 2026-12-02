@@ -458,7 +458,7 @@ void main() {
     await tester.pump();
     expect(
         find.text(l10n.coachingAthleteAssignOverlapNamed('Alice Runner',
-            'Surprise 10K', formatDateMed(_day(10), 'en'), formatDateMed(_day(40), 'en'))),
+            'Surprise 10K', formatDateRange(_day(10), _day(40), 'en'))),
         findsOneWidget);
     expect(find.textContaining('assign_plan_to_athlete'), findsNothing);
     expect(find.textContaining('try again'), findsNothing);
@@ -500,7 +500,7 @@ void main() {
     await tester.pump();
     expect(
         find.text(l10n.coachingAthleteAssignOverlapNamed('Alice Runner',
-            'Early Block', formatDateMed(_day(5), 'en'), formatDateMed(_day(30), 'en'))),
+            'Early Block', formatDateRange(_day(5), _day(30), 'en'))),
         findsOneWidget);
   });
 

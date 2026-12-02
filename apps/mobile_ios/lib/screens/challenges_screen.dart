@@ -13,6 +13,7 @@ import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/top_banner.dart';
 import 'challenge_detail_screen.dart';
+import '../screen_names.dart';
 
 /// The Social hub's Challenges tab: the challenges the runner joined, with
 /// their progress, and the public ones to join. A ui_kit `HubTabBody`, so in
@@ -101,6 +102,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
 
   Future<void> _openById(String id) async {
     await Navigator.of(context).push(MaterialPageRoute(
+      settings: ScreenName.challengeDetail.settings,
       builder: (_) => ChallengeDetailScreen(social: widget.social, challengeId: id),
     ));
     if (!mounted) return;

@@ -15,6 +15,7 @@ import '../widgets/report_sheet.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import '../undo_queue.dart';
+import '../screen_names.dart';
 
 /// Run-detail kudos pill + one-level comment thread + composer. Mirrors
 /// the web `RunSocial.svelte` component.
@@ -453,6 +454,7 @@ class _RunSocialSectionState extends State<RunSocialSection> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: ScreenName.profile.settings,
         builder: (_) => ProfileScreen(api: widget.api, userId: userId),
       ),
     );

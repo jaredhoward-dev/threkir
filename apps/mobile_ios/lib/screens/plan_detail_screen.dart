@@ -80,6 +80,7 @@ import '../widgets/top_banner.dart';
 import '../widgets/workout_edit_sheet.dart';
 import '../widgets/loading_skeletons.dart';
 import 'workout_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Wider than kContentMaxWidth — the week grid and calendar read better with
 /// more room than a prose column.
@@ -391,6 +392,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.raceDetail.settings,
       builder: (_) => RaceDetailScreen(
         service: _races,
         listingId: race.id,
@@ -407,6 +409,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
     if (!ApiClient.isInitialized) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.profile.settings,
       builder: (_) => ProfileScreen(api: ApiClient(), userId: coachId),
     ));
   }
@@ -415,6 +418,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final prefs = activePreferences;
     if (prefs == null || !ApiClient.isInitialized) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.coaching.settings,
       builder: (_) => CoachingScreen(api: ApiClient(), preferences: prefs),
     ));
   }
@@ -1458,6 +1462,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     if (!mounted) return;
     showTopBanner(context, l10n.planDetailRestartDone);
     unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      settings: ScreenName.planDetail.settings,
       builder: (_) => PlanDetailScreen(
         training: widget.training,
         planId: newId,
@@ -2307,6 +2312,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             graduation: graduation,
             onTrainForTenK: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
+                settings: ScreenName.planNew.settings,
                 builder: (_) => PlanNewScreen(
                   training: widget.training,
                   initialGoal: GoalEvent.distance10k,
@@ -3171,8 +3177,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${formatDateShort(p.startDate, tag)} → '
-                      '${formatDateMed(p.endDate, tag)} · '
+                      '${formatDateRange(p.startDate, p.endDate, tag)} · '
                       '${l10n.planDetailDaysPerWeek(p.daysPerWeek)}',
                       key: const Key('planDetailDateRange'),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -3243,6 +3248,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         onTap: templateId == null
             ? null
             : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  settings: ScreenName.planLibraryLink.settings,
                   builder: (_) => PlanLibraryLinkScreen(
                       training: widget.training, planId: templateId),
                 )),
@@ -3656,6 +3662,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   /// race's recovery, with the race's 5K equivalent filled but unconfirmed.
   void _openNextPlan(String startIso, int? seed5kSec) {
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.planNew.settings,
       builder: (_) => PlanNewScreen(
         training: widget.training,
         initialRecent5kSec: seed5kSec,
@@ -3669,6 +3676,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
   Future<void> _openWorkout(PlanWorkoutRow wo) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planWorkout.settings,
         builder: (_) => WorkoutDetailScreen(
           training: widget.training,
           planId: widget.planId,

@@ -921,6 +921,10 @@ The sidebar is collapsible — there's a `menu` / `menu_open` icon button in `.s
 
 A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it, and wait on the region's `data-reads-out` count reaching 0 (`readsSettled`, [testing.md](../testing/testing.md)) before asserting the late answer changed nothing.
 
+## Web async mounts — check the component is alive before a channel or a poll
+
+An async `onMount` keeps running after its component is destroyed, and `onDestroy` has already run by then, so a realtime channel or interval it starts after an `await` is never torn down. Take `const lifetime = componentLifetime()` (`#lib/core/component_lifetime.ts`) during init and `if (lifetime.aborted) return;` after the last `await` before the side effect. `src/lib/component_lifetime_guard.test.ts` enforces it ([decisions § 2722](decisions.md)).
+
 ## Web motion — the resting state is the markup's own
 
 Motion on the public pages (`/`, `/login`, `/auth/*`) is a decoration over a finished page, never a requirement for seeing one ([decisions § 1626](decisions.md)). Four rules, each pinned by `tests-e2e/landing/motion.spec.ts` or `tests-e2e/auth/shell.spec.ts`:
@@ -998,6 +1002,10 @@ A handler that awaits a read (a run from the network, the gear list for a picker
 ## Mobile shell Back — the shell's one `PopScope` asks the showing page first
 
 The shell's pages share one route, so a tab body never takes Back with a `PopScope` of its own: every scope on the route runs on every Back, and a kept-alive tab's would answer for a page the runner cannot see (issue #1374 NS-2, NS-3). A list in select mode passes its `HubSelection` to `HubTabBody`, which registers Back with its hub (`HubPrimaryActions.consumeBack`) while selecting; the hub answers for its showing tab through `ShellBackHandler` (`lib/shell_back.dart`), and the shell asks the showing page before it navigates. Pushed on its own, `HubTabBody` closes the selection on Back itself. `hub_tab_body_guard_test.dart` fails a tab body with a `PopScope` and a hub that does not answer the shell.
+
+## Mobile pushed routes — every page route carries a `ScreenName`
+
+A page route pushed from `lib/` passes `settings: ScreenName.<role>.settings`, a constant from `lib/screen_names.dart` saying what the screen is for (`run/detail`), so error reporting's screen trail names it the same in an obfuscated build and after a class rename. A helper that pushes a screen it is handed takes a `ScreenName` parameter. A new screen adds its role to the registry; never a `RouteSettings` string with an id or typed text in it. `screen_name_guard_test.dart` fails an unnamed route and a registry name no route uses (decisions § 2723).
 
 ## Mobile distances and paces render through the unit pref, never a hand-rolled divide
 
@@ -1170,6 +1178,34 @@ and wrap the slot, so the punctuation stays in the catalogue.
 `separator_join_guard.test.ts` fails a lookup glued to the next piece on web
 and in mobile `lib/` ([decisions.md § 2714](decisions.md)). A `·` between
 facts is a visual separator every catalogue uses as is, and stays a literal.
+A Japanese string that writes its own label does the same: 「：」 with no space
+after it, never an ASCII `: ` (times and format hints like 「10:00」「h:mm:ss」
+keep theirs); `ja_fullwidth_parens.test.ts` fails the ASCII form in `ja.ts`,
+`app_ja.arb` and the ja help guides ([decisions.md § 2719](decisions.md)).
+
+## A span of days and a month with its year come from the formatter
+
+Two formatted dates joined with `" – "` or `" → "` impose the English
+separator (ja writes `～` with no space) and repeat what the ends share;
+`"{month} {year}"` glued in code imposes English order (ja writes `2026年11月`).
+On web, a span of days is `formatDateRange(start, end, options)` in
+`lib/format/time.ts`, which is `Intl.DateTimeFormat.formatRange`: it folds the
+shared fields (`Mar 3 – 9, 2026`, `3.–9. März 2026`) and takes the separator
+from CLDR. Pass `DATE_RANGE_MEDIUM` or `DATE_RANGE_SHORT` (the engine adds the
+years itself when the span crosses one). A bare `yyyy-mm-dd` is a calendar day,
+the same in every timezone. On mobile, `formatDateRange` in
+`l10n/date_format.dart` formats each end with an `intl` skeleton, writes a
+shared year once on the side the locale puts it, and joins with the
+catalogue's `commonDateRange`; `intl` has no interval formats, so the month is
+repeated where web folds it. A month with its year is `monthYearLabel` (web,
+`lib/format/calendar.ts`) or `formatMonthYear` (mobile), and a weekday date
+outside this year is `formatDowDateMed`, never `'$base, ${d.year}'`. A
+catalogue template whose range is bare punctuation takes one `{range}`
+(`seasonPlanner.planWindow`); one whose translators wrote the range as words
+("du {start} au {end}") keeps two dates. `date_range_guard.test.ts` fails two
+date-named formatter calls joined by a dash, arrow or tilde, and a month name
+followed by a year, on web and in mobile `lib/`
+([decisions.md § 2718](decisions.md)).
 
 ## Mobile component themes — style in `AppTheme`, not at the call site
 

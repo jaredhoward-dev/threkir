@@ -3,6 +3,7 @@ import 'package:ui_kit/ui_kit.dart' show AppMotion, motionDuration;
 
 import '../l10n/gen/app_localizations.dart';
 import 'log_sheet.dart';
+import '../screen_names.dart';
 
 // The docked centre Log FAB sits with its centre on the top edge of the 64 dp
 // BottomAppBar (`centerDocked`), so its centre is this far above the screen
@@ -61,6 +62,7 @@ Future<LogAction?> showLogSpeedDial({
   final fabCentreFromBottom = MediaQuery.paddingOf(context).bottom + _kBarHeight;
   return Navigator.of(context).push<LogAction>(
     PageRouteBuilder<LogAction>(
+      settings: ScreenName.logMenu.settings,
       opaque: false,
       barrierDismissible: false,
       transitionDuration: Duration.zero,

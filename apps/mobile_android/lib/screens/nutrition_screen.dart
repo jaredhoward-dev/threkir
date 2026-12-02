@@ -45,6 +45,7 @@ import 'nutrition_meal_detail_screen.dart';
 import 'plate_photo_screen.dart';
 import 'nutrition_targets_screen.dart';
 import 'settings_body_metrics_screen.dart';
+import '../screen_names.dart';
 
 /// Daily calorie + macro targets for the signed-in user, or null when a
 /// required body metric is missing. Shared by [NutritionScreen] and the
@@ -368,6 +369,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   Future<void> _openTargets() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.nutritionTargets.settings,
         builder: (_) => NutritionTargetsScreen(
           api: widget.api,
           settingsSync: widget.settingsSync,
@@ -382,6 +384,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (prefs == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.bodyMetrics.settings,
         builder: (_) => SettingsBodyMetricsScreen(
           api: widget.api,
           settingsSync: widget.settingsSync,
@@ -1941,6 +1944,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   void _openMealDetail(String slot) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.nutritionMeal.settings,
         builder: (_) => NutritionMealDetailScreen(
           store: widget.store,
           day: _dayWindow.start,

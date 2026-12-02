@@ -8,6 +8,7 @@ import '../help_illustration.dart';
 import '../help_loader.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../widgets/error_state.dart';
+import '../screen_names.dart';
 
 // In-app help: the guide list with search and an audience filter, one guide,
 // and "the guides about this screen". Mobile renderer of web's help centre
@@ -20,12 +21,18 @@ const _pagePadding = EdgeInsets.fromLTRB(16, 12, 16, 32);
 /// Opens the guide list.
 Future<void> openHelp(BuildContext context) => Navigator.of(
   context,
-).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen()));
+).push(MaterialPageRoute<void>(
+  settings: ScreenName.help.settings,
+  builder: (_) => const HelpScreen(),
+));
 
 /// Opens one guide.
 Future<void> openGuide(BuildContext context, String guideId) => Navigator.of(
   context,
-).push(MaterialPageRoute<void>(builder: (_) => GuideScreen(guideId: guideId)));
+).push(MaterialPageRoute<void>(
+  settings: ScreenName.helpGuide.settings,
+  builder: (_) => GuideScreen(guideId: guideId),
+));
 
 /// Opens the guides whose `routes` include any of [routes] — the guide itself
 /// when exactly one matches. [audience] narrows to guides written for that
@@ -36,6 +43,7 @@ Future<void> openHelpForRoutes(
   String? audience,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
+    settings: ScreenName.helpForScreen.settings,
     builder: (_) => HelpForRouteScreen(routes: routes, audience: audience),
   ),
 );

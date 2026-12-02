@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { formatDistance, formatPace, sourceLabel } from '#lib/core/mock-data.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
-	import { formatDate, formatDuration, activeFormatLocale } from '#lib/format/time.ts';
+	import { formatDate, formatDateRange, formatDuration, activeFormatLocale, DATE_RANGE_MEDIUM } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { formatISO } from '#lib/training/training.ts';
 	import { weekStartLocal } from '#lib/training/goals.ts';
@@ -93,12 +93,7 @@
 	function periodLabel(d: Date, t: PeriodType): string {
 		if (t === 'all') return m('dash.allTime');
 		if (t === 'week') {
-			const end = periodEnd(d, t);
-			const fmtLocale = activeFormatLocale();
-			return `${d.toLocaleDateString(fmtLocale, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(
-				fmtLocale,
-				{ month: 'short', day: 'numeric', year: 'numeric' },
-			)}`;
+			return formatDateRange(d, periodEnd(d, t), DATE_RANGE_MEDIUM, activeFormatLocale());
 		}
 		return d.toLocaleDateString(activeFormatLocale(), { month: 'long', year: 'numeric' });
 	}

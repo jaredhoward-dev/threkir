@@ -216,6 +216,10 @@ mount added a second canonical. Production server-renders only `/` and
 rule is general: the layout's first client render keeps the signed-out branch
 while it hydrates server markup (`holdsServerMarkup`, the same test the i18n
 store uses for `structureLocale`), and the shell takes over once mounted.
+That hand-off destroys the hydrated page and mounts it again in the shell, so
+under the dev server a signed-in page's async `onMount` runs twice and the
+first copy is destroyed mid-load; every such mount checks `componentLifetime()`
+before it opens a channel or starts a poll (decisions § 2722).
 `tests-e2e/built/head-tags-unique.spec.ts` loads a prerendered page, a
 Lambda-answered share page and a shell-booted page from a production build,
 and `tests-e2e/cross-cutting/head-tags-unique.spec.ts` the same shapes on the

@@ -9,6 +9,7 @@ import '../park_courses.dart' show BoardPeriod, RunParkCourseTime;
 import '../preferences.dart' show formatEffortTime;
 import '../screens/park_courses_screen.dart';
 import 'top_banner.dart';
+import '../screen_names.dart';
 
 /// The owner's park course chips on run detail: one per park course the run
 /// completed, with the time and its places on that month's and that season's
@@ -79,6 +80,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
         return;
       }
       await Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: ScreenName.parkCourse.settings,
         builder: (_) => ParkCourseScreen(
           api: widget.api,
           listing: found.park,

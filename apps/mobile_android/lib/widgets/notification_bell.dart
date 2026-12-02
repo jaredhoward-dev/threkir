@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import '../screens/profile_screen.dart';
+import '../screen_names.dart';
 
 /// Notification bell icon for the dashboard action toolbar. Mirrors
 /// `apps/web/src/lib/components/NotificationBell.svelte`. Tapping
@@ -54,6 +55,7 @@ class _NotificationBellState extends State<NotificationBell> {
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
+            settings: ScreenName.profile.settings,
             builder: (_) => ProfileScreen(
               api: widget.api,
               userId: uid,

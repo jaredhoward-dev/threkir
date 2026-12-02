@@ -11,6 +11,7 @@ import '../routine_editor_build.dart';
 import '../typed_decimal.dart';
 import 'full_screen_form.dart';
 import 'metric_label.dart';
+import '../screen_names.dart';
 
 /// Open the routine builder as a fullscreen dialog. Pass [seedExercises] /
 /// [seedTitle] to prefill it (e.g. the output of `routineFromWorkout` for a
@@ -33,6 +34,7 @@ Future<String?> showRoutineBuilderSheet({
   final formKey = GlobalKey<_RoutineBuilderSheetState>();
   return showFullScreenForm<String>(
     context,
+    name: ScreenName.routineForm,
     title: l10n.gymRoutineEditorNewTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,

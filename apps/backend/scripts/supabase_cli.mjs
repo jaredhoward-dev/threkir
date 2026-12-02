@@ -349,6 +349,89 @@ export function prepareWorkdir(source, version) {
 }
 
 /**
+ * True for a supabase/postgres image whose supautils is 3.2.0: builds .100
+ * to .112 of 17.6.1 and 15.14.1 (supabase/postgres c53966ce87 moved the pin
+ * to 3.2.0 at .100, 490c2b359c to 3.2.2 at .113). Its executor hook
+ * segfaults the backend, and with it every session, when a `hint_roles`
+ * role (anon, authenticated, service_role) is refused EXECUTE on a function
+ * (supautils#196, fixed by supautils#190 in v3.2.2). CLI 2.84.7 to 2.101.0
+ * pull such an image; the ci.yml pin's 17.6.1.095 has supautils 3.0.1,
+ * which has no hint at all (decisions § 2721).
+ *
+ * @param {string} image e.g. public.ecr.aws/supabase/postgres:17.6.1.106
+ */
+export function hintRolesCrashImage(image) {
+	const m = /\/postgres:(17\.6\.1|15\.14\.1)\.(\d+)$/.exec(image.trim());
+	if (!m) return false;
+	const build = Number(m[2]);
+	return build >= 100 && build <= 112;
+}
+
+/**
+ * True when `args` (the caller's, `--workdir` already removed) bring up a
+ * database container: `start`, `db start`, `db reset`.
+ *
+ * @param {string[]} args
+ */
+export function startsDatabase(args) {
+	const end = args.indexOf('--');
+	const words = (end === -1 ? args : args.slice(0, end)).filter((a) => !a.startsWith('-'));
+	return words[0] === 'start' || (words[0] === 'db' && (words[1] === 'start' || words[1] === 'reset'));
+}
+
+/**
+ * The database container the CLI names for the project whose config this is.
+ *
+ * @param {string} config config.toml text
+ * @returns {string | null}
+ */
+export function dbContainerName(config) {
+	const m = /^project_id\s*=\s*"([^"]+)"/m.exec(config);
+	return m ? `supabase_db_${m[1]}` : null;
+}
+
+export const SUPAUTILS_CONF = '/etc/postgresql-custom/supautils.conf';
+export const HINT_ROLES_OFF = "supautils.hint_roles = ''";
+
+/**
+ * When the project's running database is a supautils 3.2.0 image, turn its
+ * permission hint off in that container and reload, so a refused EXECUTE
+ * raises 42501 instead of restarting the server. The edit is to the
+ * container's own copy of supautils.conf, never the data volume, so nothing
+ * outlives the container: a `bin/supabase stop` + `start` recreates it on
+ * the pin's image, where there is nothing to turn off. `docker` runs one
+ * docker command and returns its status and stdout.
+ *
+ * @param {string} container
+ * @param {(args: string[]) => { status: number | null, stdout: string }} docker
+ * @returns {{ image: string | null, applied: boolean }}
+ */
+export function disableHintRolesIfAffected(container, docker) {
+	const inspect = docker(['inspect', '--format', '{{.State.Running}} {{.Config.Image}}', container]);
+	if (inspect.status !== 0) return { image: null, applied: false };
+	const [running, image = ''] = inspect.stdout.trim().split(/\s+/);
+	if (running !== 'true' || !hintRolesCrashImage(image)) return { image, applied: false };
+
+	const steps = [
+		['exec', '-u', 'postgres', container, 'sed', '-i', `s/^supautils\\.hint_roles[[:space:]]*=.*/${HINT_ROLES_OFF}/`, SUPAUTILS_CONF],
+		['exec', '-u', 'postgres', container, 'grep', '-qx', HINT_ROLES_OFF, SUPAUTILS_CONF],
+		['exec', '-u', 'postgres', container, 'pg_ctl', 'reload', '-D', '/var/lib/postgresql/data'],
+	];
+	for (const step of steps) {
+		if (docker(step).status !== 0) {
+			throw new Error(`${container} runs ${image}, which segfaults when anon or authenticated is refused EXECUTE on a function, and its \`${step[4]}\` step failed while turning supautils.hint_roles off (decisions § 2721). Move the stack to the pinned image: bin/supabase stop && bin/supabase start`);
+		}
+	}
+	return { image, applied: true };
+}
+
+/** @param {string[]} args */
+function runDocker(args) {
+	const r = spawnSync('docker', args, { encoding: 'utf8' });
+	return { status: r.error ? null : r.status, stdout: r.stdout ?? '' };
+}
+
+/**
  * The CLI binary to run and its version.
  *
  * @param {NodeJS.ProcessEnv} env
@@ -398,7 +481,23 @@ async function main() {
 	});
 	child.on('exit', (code, signal) => {
 		cleanup();
-		process.exit(code ?? 128 + (signal ? os.constants.signals[signal] : 0));
+		let status = code ?? 128 + (signal ? os.constants.signals[signal] : 0);
+		// After a start or reset whatever its exit code: an "already running"
+		// stack another CLI started is exactly the one that needs this.
+		const configPath = path.join(source, 'supabase', 'config.toml');
+		const container = startsDatabase(rest) && fs.existsSync(configPath) ? dbContainerName(fs.readFileSync(configPath, 'utf8')) : null;
+		if (container) {
+			try {
+				const { image, applied } = disableHintRolesIfAffected(container, runDocker);
+				if (applied) {
+					console.error(`bin/supabase: ${container} runs ${image}, whose supautils segfaults when anon or authenticated is refused EXECUTE on a function; turned supautils.hint_roles off in that container (decisions § 2721). \`bin/supabase stop && bin/supabase start\` moves it to the ci.yml pin's image.`);
+				}
+			} catch (e) {
+				console.error(`bin/supabase: ${e instanceof Error ? e.message : String(e)}`);
+				if (status === 0) status = 1;
+			}
+		}
+		process.exit(status);
 	});
 }
 

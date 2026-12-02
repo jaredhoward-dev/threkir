@@ -19,6 +19,7 @@ import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/official_badge.dart';
 import 'routine_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Public gym-routine library — browse + search routines published as public
 /// templates that any signed-in user can adopt (migration 20270224_001).
@@ -116,6 +117,7 @@ class _RoutinePublicLibraryScreenState
   void _open(({GymRoutineRow routine, String? authorHandle, bool isOfficial}) entry) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.routinePublicPreview.settings,
         builder: (_) => RoutinePublicPreviewScreen(
           api: widget.api,
           store: widget.store,
@@ -315,6 +317,7 @@ class _RoutinePublicPreviewScreenState
     }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
+        settings: ScreenName.routineDetail.settings,
         builder: (_) => RoutineDetailScreen(
           api: api,
           store: widget.store,

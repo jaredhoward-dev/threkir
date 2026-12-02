@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
-	import { activeFormatLocale } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDateRange } from '#lib/format/time.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -440,7 +440,7 @@
 					{#each preview.plans as plan, i (plan.endDate)}
 						<li class="plan" data-testid="season-plan">
 							<h3>{plan.name}</h3>
-							<p>{m('seasonPlanner.planWindow', { start: fmtDay(plan.startDate), end: fmtDay(plan.endDate), weeks: plan.weeks })}</p>
+							<p>{m('seasonPlanner.planWindow', { range: formatDateRange(plan.startDate, plan.endDate, { dateStyle: 'medium' }), weeks: plan.weeks })}</p>
 							<p>
 								{m('seasonPlanner.planGoal', { distance: formatDistance(plan.goalDistanceM), date: fmtDay(plan.endDate) })}
 								{#if plan.goalTimeSec}
@@ -471,8 +471,7 @@
 								{m('seasonPlanner.recoveryLine', {
 									race: preview.gaps[i].afterRace,
 									days: preview.gaps[i].days,
-									from: fmtDay(preview.gaps[i].from),
-									to: fmtDay(preview.gaps[i].to),
+									range: formatDateRange(preview.gaps[i].from, preview.gaps[i].to, { dateStyle: 'medium' }),
 								})}
 							</li>
 						{/if}

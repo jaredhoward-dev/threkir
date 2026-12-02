@@ -31,6 +31,7 @@ import 'parkrun_barcode_screen.dart';
 import 'plan_calendar_feed_screen.dart';
 import 'races_screen.dart';
 import 'watch_live_screen.dart';
+import '../screen_names.dart';
 
 /// The reason a refused Strava connect or sync gives, in the runner's
 /// language. The function's code picks it (`stravaConnectError`) and is never
@@ -384,6 +385,7 @@ class _SettingsIntegrationsScreenState
     openFitnessSurface(
       context,
       FitnessTab.races,
+      fallbackName: ScreenName.races,
       fallback: () => RacesScreen(
         service: _raceService,
         mapTilerKey: key,
@@ -396,6 +398,7 @@ class _SettingsIntegrationsScreenState
     final api = widget.apiClient;
     if (api == null) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.parkrunBarcode.settings,
       builder: (_) => ParkrunBarcodeScreen(api: api),
     ));
   }
@@ -553,6 +556,7 @@ class _SettingsIntegrationsScreenState
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
+                      settings: ScreenName.planCalendarFeed.settings,
                       builder: (_) => PlanCalendarFeedScreen(
                         loadStatus: api.planCalendarFeedStatus,
                         rotate: api.rotatePlanCalendarFeed,
@@ -609,6 +613,7 @@ class _SettingsIntegrationsScreenState
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
+                  settings: ScreenName.watchLive.settings,
                   builder: (_) => WatchLiveScreen(
                     apiClient: widget.apiClient,
                     settingsSync: widget.settingsSync,

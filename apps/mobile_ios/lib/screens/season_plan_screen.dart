@@ -23,6 +23,7 @@ import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/plan_overlap_dialog.dart';
 import 'plan_detail_screen.dart';
+import '../screen_names.dart';
 
 const int _kSeasonDescriptionMaxChars = 1200;
 const double _kMetresPerMile = 1609.344;
@@ -429,6 +430,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
       final firstId = _created.firstWhere((c) => c.index == 0).id;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) =>
               PlanDetailScreen(training: widget.training, planId: firstId),
         ),
@@ -504,6 +506,8 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
     String day(String iso) => formatDateMed(parseIsoDate(iso), tag);
+    String span(String from, String to) =>
+        formatDateRange(parseIsoDate(from), parseIsoDate(to), tag);
     final preview = _preview;
     final unit = activeDistanceUnit == DistanceUnit.mi ? 'mi' : 'km';
     final createError = _createError;
@@ -603,7 +607,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
           ],
           if (preview != null) ...[
             const SizedBox(height: 20),
-            _previewSection(theme, l10n, preview, day),
+            _previewSection(theme, l10n, preview, day, span),
           ],
         ],
       ),
@@ -820,6 +824,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
     AppLocalizations l10n,
     SeasonBuildResult preview,
     String Function(String) day,
+    String Function(String, String) span,
   ) {
     final cs = theme.colorScheme;
     if (!preview.ok) {
@@ -858,8 +863,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
                 ),
                 Text(
                   l10n.seasonPlanPlanWindow(
-                    day(preview.plans[i].startDate),
-                    day(preview.plans[i].endDate),
+                    span(preview.plans[i].startDate, preview.plans[i].endDate),
                     preview.plans[i].weeks,
                   ),
                 ),
@@ -906,8 +910,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
                 l10n.seasonPlanRecoveryLine(
                   preview.gaps[i].afterRace,
                   preview.gaps[i].days,
-                  day(preview.gaps[i].from),
-                  day(preview.gaps[i].to),
+                  span(preview.gaps[i].from, preview.gaps[i].to),
                 ),
                 key: Key('season-gap-$i'),
                 style: theme.textTheme.bodySmall?.copyWith(

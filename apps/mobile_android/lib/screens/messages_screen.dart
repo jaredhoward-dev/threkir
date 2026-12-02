@@ -33,6 +33,7 @@ import 'coach_screen.dart';
 import 'group_create_screen.dart';
 import 'group_thread_screen.dart';
 import 'message_thread_screen.dart';
+import '../screen_names.dart';
 
 /// How often the inbox re-reads its conversation list while on screen. No
 /// Realtime channel carries this rail on any platform.
@@ -335,6 +336,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
     await Navigator.of(context).push(
       MaterialPageRoute<bool>(
+        settings: ScreenName.messageThread.settings,
         builder: (_) => MessageThreadScreen(
           api: widget.api,
           partnerId: r.id,
@@ -349,7 +351,10 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   Future<void> _createGroup() async {
     final id = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => GroupCreateScreen(api: widget.api)),
+      MaterialPageRoute(
+        settings: ScreenName.groupCreate.settings,
+        builder: (_) => GroupCreateScreen(api: widget.api),
+      ),
     );
     if (id == null || !mounted) return;
     unawaited(_load());
@@ -363,6 +368,7 @@ class _MessagesScreenState extends State<MessagesScreen>
   }) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
+        settings: ScreenName.groupThread.settings,
         builder: (_) => GroupThreadScreen(
           api: widget.api,
           conversationId: conversationId,
@@ -479,6 +485,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     if (training == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.coach.settings,
         builder: (_) => CoachScreen(
           api: widget.api,
           training: training,
@@ -556,6 +563,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     final partnerId = hit.partnerId;
     await Navigator.of(context).push(
       MaterialPageRoute<bool>(
+        settings: ScreenName.messageThread.settings,
         builder: (_) => partnerId == null
             ? MessageThreadScreen.deletedPartner(
                 api: widget.api,
@@ -694,6 +702,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     final partnerId = t.partnerId;
     final markedUnread = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
+        settings: ScreenName.messageThread.settings,
         builder: (_) => partnerId == null
             ? MessageThreadScreen.deletedPartner(
                 api: widget.api,

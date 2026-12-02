@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
 import '../screens/global_segments_screen.dart';
 import '../segments.dart';
+import '../screen_names.dart';
 
 /// Per-run segment-effort chips on `run_detail_screen`. Mirrors the
 /// web `RunSegmentEfforts.svelte` component (decisions §37), including its
@@ -97,12 +98,14 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
       context,
       FitnessTab.routes,
       routesShow: RoutesShow.segments,
+      fallbackName: ScreenName.segments,
       fallback: () => GlobalSegmentsScreen(api: widget.api),
     );
   }
 
   void _openCatalogueSegment(String segmentId) {
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.segmentDetail.settings,
       builder: (_) => GlobalSegmentDetailScreen(
         api: widget.api,
         segmentId: segmentId,
