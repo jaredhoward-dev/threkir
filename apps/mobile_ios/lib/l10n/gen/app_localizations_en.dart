@@ -22655,6 +22655,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'No times on this board yet. Run the course and yours is the first.';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n runners on this board.',
+      one: '$n runner on this board.',
+      zero: 'No times on this board yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards => 'Sign in to see this course\'s boards.';
 
   @override
@@ -24659,4 +24671,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get boardFlagErrorFailed => 'Couldn\'t send the flag. Try again.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first, and $second';
+  }
 }

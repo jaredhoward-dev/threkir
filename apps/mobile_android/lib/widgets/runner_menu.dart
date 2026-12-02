@@ -5,6 +5,7 @@ import 'package:run_recorder/run_recorder.dart' show WorkoutStep;
 import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
 
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../plan_workout_steps.dart' show expandPlanWorkoutSteps;
 import '../preferences.dart' show UnitFormat;
 import '../training.dart'
@@ -376,7 +377,10 @@ class _RouteChip extends StatelessWidget {
     final distance = UnitFormat.distance(route.distanceMetres, unit);
     return Semantics(
       button: true,
-      label: '${l10n.runnerMenuFollowRouteNamed(route.name)}, $distance',
+      label: formatList(
+          l10n,
+          [l10n.runnerMenuFollowRouteNamed(route.name), distance],
+          kind: ListKind.plain),
       excludeSemantics: true,
       child: _Tile(
         icon: Icons.route,

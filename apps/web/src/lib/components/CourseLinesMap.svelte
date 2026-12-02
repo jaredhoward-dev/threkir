@@ -223,7 +223,7 @@
 </script>
 
 {#if consented}
-	<div class="course-lines-map" bind:this={container} role="img" aria-label={label} data-testid={testid}></div>
+	<div class="course-lines-map" bind:this={container} role="region" aria-label={label} data-testid={testid}></div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so
 	     the map waits for consent or an explicit "Load map", as RunMap does. -->

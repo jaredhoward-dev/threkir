@@ -399,7 +399,7 @@ void main() {
         ),
       ],
       createError: const PlanTrimBlockedError(
-        planName: 'Marathon block',
+        planNames: ['Marathon block'],
         trimEndIso: '2027-03-27',
       ),
     );
@@ -423,7 +423,7 @@ void main() {
   ) async {
     final training = _Training(
       createError: const PlanTrimBlockedError(
-        planName: null,
+        planNames: [],
         trimEndIso: '2027-03-27',
       ),
     );

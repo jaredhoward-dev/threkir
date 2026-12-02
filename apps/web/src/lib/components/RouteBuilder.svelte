@@ -39,6 +39,7 @@
 	import { payloadSha256Hex } from '#lib/util/payload_hash.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { haversineMetres } from '#lib/runs/run_stats.ts';
 	import { searchPlaces } from '#lib/routes/geocoding.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -47,7 +48,7 @@
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import {
 		closestPointDistanceM,
-		formatWaypointRanges,
+		waypointRanges,
 		haversineM as routingHaversineM,
 		identifyFailedWaypoints,
 		OSRM_SNAP_RADIUS_M,
@@ -928,7 +929,7 @@
 				} else if (!opts.suppressSoftWarnings) {
 					const failedWaypoints = identifyFailedWaypoints(perSegment);
 					const failedSegments = perSegment.length - okSegments;
-					const wpList = formatWaypointRanges(failedWaypoints);
+					const wpList = formatList(waypointRanges(failedWaypoints), 'plain');
 					const wpClause =
 						failedWaypoints.length > 0
 							? ' ' +

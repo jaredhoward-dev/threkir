@@ -440,3 +440,51 @@ test('accessibility: every range input carries aria-valuetext', () => {
 	assert.deepEqual(offenders, [], `range inputs without aria-valuetext:\n${offenders.join('\n')}`);
 });
 
+test('accessibility: the park course board keeps its focus ring inside its clipped groups', () => {
+	// WCAG 2.4.7. `.segmented` clips its corners with overflow: hidden, which
+	// clipped the browser's outside focus ring on the board kind and period
+	// buttons to the seams between them, so the ring is drawn inset.
+	const src = read('src/routes/parks/[region]/[park]/[course]/+page.svelte');
+	assert.match(src, /\.segmented \{[^}]*overflow: hidden/, 'the guard assumes .segmented clips; drop it if that changes');
+	assert.match(
+		src,
+		/\.segmented button:focus-visible \{[^}]*outline: 2px solid[^}]*outline-offset: -2px/,
+		'.segmented buttons need an inset focus-visible outline, or the clipped group hides it.',
+	);
+});
+
+test('accessibility: a closed park course keeps its name at AA contrast', () => {
+	// WCAG 1.4.3. The park page dimmed a closed course's name with opacity
+	// 0.6, which measured 4.28:1 on a selected card over the page body; a
+	// colour token is what contrast_guard holds to AA on every surface.
+	const src = read('src/routes/parks/[region]/[park]/+page.svelte');
+	const rule = src.match(/\.course-card\.closed \.list-card-title\) \{([^}]*)\}/);
+	assert.ok(rule, 'the park page must still style a closed course card title');
+	assert.doesNotMatch(rule![1], /opacity/, 'dim a closed course name with a text colour token, not opacity');
+	assert.match(rule![1], /color: var\(--color-text-secondary\)/);
+});
+
+test('accessibility: a map that adds controls is a region, never an image', () => {
+	// WCAG 4.1.2 / 1.3.1. role="img" makes its subtree presentational, so a
+	// map carrying MapLibre's zoom buttons, its attribution and its focusable
+	// canvas announced those controls as nothing: the park overview map and
+	// the club event's course map were both built that way. A map with no
+	// controls (the 3D preview's static canvas) may stay an image.
+	const roots = [resolve(__dirname), resolve(__dirname, '..', 'routes')];
+	const offenders: string[] = [];
+	const walk = (dir: string) => {
+		for (const e of readdirSync(dir, { withFileTypes: true })) {
+			const p = resolve(dir, e.name);
+			if (e.isDirectory()) walk(p);
+			else if (e.name.endsWith('.svelte')) {
+				const src = readFileSync(p, 'utf-8');
+				if (/new maplibregl\.Map\(/.test(src) && /\.addControl\(/.test(src) && /role="img"/.test(src)) {
+					offenders.push(p);
+				}
+			}
+		}
+	};
+	roots.forEach(walk);
+	assert.deepEqual(offenders, [], `maps with controls marked role="img":\n${offenders.join('\n')}`);
+});
+

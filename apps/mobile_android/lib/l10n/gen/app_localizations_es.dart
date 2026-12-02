@@ -22882,6 +22882,18 @@ class AppLocalizationsEs extends AppLocalizations {
       'Todavía no hay tiempos en esta clasificación. Corre el recorrido y el tuyo será el primero.';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n corredores en esta clasificación.',
+      one: '$n corredor en esta clasificación.',
+      zero: 'Todavía no hay tiempos en esta clasificación.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards =>
       'Inicia sesión para ver las clasificaciones de este recorrido.';
 
@@ -24921,4 +24933,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get boardFlagErrorFailed => 'No se pudo enviar. Inténtalo de nuevo.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first y $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first y $second';
+  }
 }

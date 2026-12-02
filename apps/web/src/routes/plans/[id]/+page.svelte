@@ -141,6 +141,7 @@
 	import { fmtCompactDistance, fmtKm, fmtPace } from '#lib/format/units.svelte.ts';
 	import { fmtOverrun } from '#lib/format/overrun.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
@@ -583,7 +584,7 @@
 	}
 
 	function planNames(plans: PlanName[]): string {
-		return new Intl.ListFormat(activeFormatLocale(), { type: 'conjunction' }).format(plans.map((p) => p.name));
+		return formatList(plans.map((p) => p.name));
 	}
 
 	/// A failed plan date write. 23P01 is the only exclusion constraint there

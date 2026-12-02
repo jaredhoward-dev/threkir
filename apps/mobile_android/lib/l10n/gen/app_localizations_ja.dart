@@ -21312,6 +21312,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksNoEfforts => 'このランキングにはまだタイムがありません。コースを走れば最初のタイムを残せます。';
 
   @override
+  String parksBoardStatus(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'このランキングのランナーは$n人です。',
+      zero: 'このランキングにはまだタイムがありません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get parksSignInForBoards => 'このコースのランキングを見るにはサインインしてください。';
 
   @override
@@ -23228,4 +23239,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get boardFlagErrorFailed => '報告を送信できませんでした。もう一度お試しください。';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first、$second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first、$second';
+  }
 }

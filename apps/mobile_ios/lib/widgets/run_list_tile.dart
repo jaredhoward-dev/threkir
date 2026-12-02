@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart' show ListCard;
 import '../l10n/date_format.dart';
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../preferences.dart';
 import 'run_track_preview.dart';
@@ -179,7 +180,7 @@ class RunListTile extends StatelessWidget {
       ),
     );
 
-    final semanticsLabel = [
+    final semanticsLabel = formatList(l10n, kind: ListKind.plain, [
       dist,
       activityTypeLabel(l10n, activity),
       date,
@@ -191,7 +192,7 @@ class RunListTile extends StatelessWidget {
         l10n.historyBlockedRowSemantics
       else if (isUnsynced)
         l10n.historyUnsyncedRowSemantics,
-    ].join(', ');
+    ]);
 
     // The trailing metric is "{value} {unit}" — pivot on the last space so the
     // numeric reads as the hero and the unit as supporting metadata.

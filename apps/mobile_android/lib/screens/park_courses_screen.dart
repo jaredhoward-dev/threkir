@@ -28,12 +28,14 @@ import 'package:ui_kit/ui_kit.dart'
         TextLane;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../a11y_announce.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../elevation_profile.dart' show elevationSeries;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../main.dart' show pendingArmRunWithRoute;
 import '../park_course_distance.dart';
@@ -114,7 +116,8 @@ class ParkCard extends StatelessWidget {
     final type = parkTypeLabel(l10n, park.kind, park.agency);
     return ListCard.flush(
       onTap: onTap,
-      semanticLabel: [park.name, type, ?summary].join(', '),
+      semanticLabel:
+          formatList(l10n, [park.name, type, ?summary], kind: ListKind.plain),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1243,6 +1246,20 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   /// is dropped, so a slow board never shows under a newer pick.
   int _boardRead = 0;
 
+  /// Whether a board has already loaded on this screen. The kind, the period
+  /// and the filters each clear the list to "Loading…" and refill it in
+  /// place, so every board after the first says how many it shows (WCAG
+  /// 4.1.3, web's `park-board-status`); the first is part of the screen.
+  bool _boardShown = false;
+
+  void _settleBoard(int n) {
+    if (_boardShown) {
+      announceForAccessibility(
+          context, AppLocalizations.of(context).parksBoardStatus(n));
+    }
+    _boardShown = true;
+  }
+
   Future<void> _refreshBoard() async {
     final api = widget.api;
     if (api == null || api.userId == null) return;
@@ -1270,6 +1287,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           _fastest = board;
           if (board.isNotEmpty) _neverRun = false;
         });
+        _settleBoard(board.length);
         if (board.isEmpty && _defaultSelection && _neverRun == null) {
           await _checkNeverRun();
         }
@@ -1283,6 +1301,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
             .timeout(kBackendLoadTimeout);
         if (!mounted || read != _boardRead) return;
         setState(() => _completions = board);
+        _settleBoard(board.length);
       }
     } catch (_) {
       if (!mounted || read != _boardRead) return;

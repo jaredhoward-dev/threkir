@@ -12,6 +12,7 @@ import '../course_gates.dart';
 import '../course_jump.dart';
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../park_courses.dart' show CourseCheckpoint, checkpointMarks;
 import '../park_map.dart' show ParkMapBounds, ParkMapPoint, groupOverlapping;
 import '../run_stats.dart' show haversineMetres;
@@ -633,7 +634,9 @@ class ParkCourseMapState extends State<ParkCourseMap>
                           child: _CheckpointMarker(
                             key: ValueKey(
                                 'park-course-checkpoint-${k.numbers.join('-')}'),
-                            number: k.numbers.join(', '),
+                            number: formatList(
+                                l10n, [for (final n in k.numbers) '$n'],
+                                kind: ListKind.plain),
                             fill: ring,
                             ink: basemapVoidColour(darkBasemap: darkBasemap),
                           ),

@@ -6093,6 +6093,7 @@
   "parksMonthRunners": "{n, plural, one {{n} coureur ce mois-ci} other {{n} coureurs ce mois-ci}}",
   "parksMonthRunnersFailed": "Impossible de charger le nombre de coureurs de chaque parcours ce mois-ci.",
   "parksNoEfforts": "Aucun temps dans ce classement pour l'instant. Courez le parcours et le vôtre sera le premier.",
+  "parksBoardStatus": "{n, plural, =0{Pas encore de temps dans ce classement.} =1{{n} coureur dans ce classement.} other{{n} coureurs dans ce classement.}}",
   "parksSignInForBoards": "Connectez-vous pour voir les classements de ce parcours.",
   "parksSignIn": "Se connecter",
   "parksBoardFailed": "Impossible de charger ce classement.",
@@ -6598,5 +6599,8 @@
   "boardFlagSent": "Merci. Nous allons vérifier.",
   "boardFlagErrorAlreadyFlagged": "Vous avez déjà signalé ce temps.",
   "boardFlagErrorGone": "Ce temps n'est plus au classement.",
-  "boardFlagErrorFailed": "Impossible d'envoyer le signalement. Réessayez."
+  "boardFlagErrorFailed": "Impossible d'envoyer le signalement. Réessayez.",
+  "listAndPair": "{first} et {second}",
+  "listAndMiddle": "{first}, {second}",
+  "listAndEnd": "{first} et {second}"
 }

@@ -199,7 +199,7 @@ test.describe('assigning over an athlete who now holds active plans', () => {
 		try {
 			await openAssignForm(page, browserDate(91));
 			const hint = page.getByTestId('assign-blockers');
-			await expect(hint).toContainText(`Overlap Athlete has 3 plans still ahead: ${OVERLAPPING}, ${QUEUED}, ${THIRD}.`);
+			await expect(hint).toContainText(`Overlap Athlete has 3 plans still ahead: ${OVERLAPPING}, ${QUEUED}, and ${THIRD}.`);
 
 			// Inside the gap after the second plan, but running into the third.
 			await page.getByLabel('Start date').fill(browserDate(55));
