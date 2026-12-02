@@ -1,5 +1,5 @@
 {
- "fetched_at": "2026-11-30",
+ "fetched_at": "2026-12-01",
  "sources": {
   "geometry": "OpenStreetMap API 0.6, © OpenStreetMap contributors, ODbL 1.0",
   "elevation": "USGS 3D Elevation Program, 3DEPElevation ImageServer getSamples (public domain)"
@@ -318,6 +318,69 @@
     154040666,
     13578408298,
     1402367150
+   ]
+  },
+  "15482575": {
+   "id": 15482575,
+   "version": 10,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "bridge:ref": "16",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "designated",
+    "layer": "1",
+    "name": "Virginia Creeper Trail",
+    "note:old_railway_operator": "Virginia-Carolina",
+    "old_railway_operator": "N&W",
+    "railway": "abandoned",
+    "surface": "wood",
+    "tiger:cfcc": "A49",
+    "tiger:county": "Washington, VA",
+    "tiger:reviewed": "yes"
+   },
+   "nodes": [
+    154423799,
+    154157449,
+    154157451,
+    154157453,
+    154157455,
+    154157457,
+    1402366743
+   ]
+  },
+  "15494093": {
+   "id": 15494093,
+   "version": 10,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "designated",
+    "name": "Virginia Creeper Trail",
+    "note:old_railway_operator": "Virginia-Carolina",
+    "old_railway_operator": "N&W",
+    "railway": "abandoned",
+    "surface": "gravel",
+    "tiger:cfcc": "A41",
+    "tiger:county": "Washington, VA",
+    "tiger:name_base": "Virginia Creeper",
+    "tiger:name_type": "Trl",
+    "tiger:reviewed": "yes"
+   },
+   "nodes": [
+    9719670408,
+    154423789,
+    154423791,
+    1402366744,
+    154423793,
+    9719670407,
+    9719670405,
+    154423795,
+    9719670406,
+    154423797,
+    154423799
    ]
   },
   "126517146": {
@@ -1443,6 +1506,62 @@
     11625834263,
     154125601,
     154125602
+   ]
+  },
+  "1456148907": {
+   "id": 1456148907,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "designated",
+    "name": "Virginia Creeper Trail",
+    "note:old_railway_operator": "Virginia-Carolina",
+    "old_railway_operator": "N&W",
+    "railway": "abandoned",
+    "surface": "gravel",
+    "tiger:cfcc": "A41:A71",
+    "tiger:county": "Washington, VA",
+    "tiger:name_base": "Daniel Boone:Va Creeper:Virginia Creeper",
+    "tiger:name_type": "St:Trl",
+    "tiger:reviewed": "no"
+   },
+   "nodes": [
+    13354623316,
+    13354623317,
+    13354623318,
+    13354623319,
+    13354623320,
+    13354623327
+   ]
+  },
+  "1456148910": {
+   "id": 1456148910,
+   "version": 2,
+   "tags": {
+    "crossing": "unmarked",
+    "crossing:island": "no",
+    "crossing:markings": "no",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "designated",
+    "name": "Virginia Creeper Trail",
+    "note:old_railway_operator": "Virginia-Carolina",
+    "old_railway_operator": "N&W",
+    "railway": "abandoned",
+    "surface": "gravel",
+    "tiger:cfcc": "A41",
+    "tiger:county": "Washington, VA",
+    "tiger:name_base": "Virginia Creeper",
+    "tiger:name_type": "Trl",
+    "tiger:reviewed": "yes"
+   },
+   "nodes": [
+    13354623316,
+    1402366746,
+    9719670408
    ]
   },
   "1480469218": {
@@ -3840,6 +3959,31 @@
    "lon": -81.8876806,
    "ele": 533
   },
+  "154157449": {
+   "lat": 36.634777,
+   "lon": -81.791174,
+   "ele": 584.6
+  },
+  "154157451": {
+   "lat": 36.634592,
+   "lon": -81.790872,
+   "ele": 586.1
+  },
+  "154157453": {
+   "lat": 36.634506,
+   "lon": -81.790698,
+   "ele": 586.3
+  },
+  "154157455": {
+   "lat": 36.634471,
+   "lon": -81.790609,
+   "ele": 586.1
+  },
+  "154157457": {
+   "lat": 36.634424,
+   "lon": -81.79047,
+   "ele": 586.2
+  },
   "154168093": {
    "lat": 36.6494645,
    "lon": -81.8337917,
@@ -4235,6 +4379,36 @@
    "lon": -81.887719,
    "ele": 533.2
   },
+  "154423789": {
+   "lat": 36.6354314,
+   "lon": -81.7920682,
+   "ele": 585.5
+  },
+  "154423791": {
+   "lat": 36.6353859,
+   "lon": -81.7920412,
+   "ele": 585.6
+  },
+  "154423793": {
+   "lat": 36.6353209,
+   "lon": -81.7919926,
+   "ele": 585.6
+  },
+  "154423795": {
+   "lat": 36.6352155,
+   "lon": -81.7918824,
+   "ele": 586.1
+  },
+  "154423797": {
+   "lat": 36.6351595,
+   "lon": -81.7917971,
+   "ele": 586.4
+  },
+  "154423799": {
+   "lat": 36.6350361,
+   "lon": -81.7915938,
+   "ele": 586.9
+  },
   "154423809": {
    "lat": 36.6416907,
    "lon": -81.8110433,
@@ -4519,6 +4693,21 @@
    "lat": 36.637208,
    "lon": -81.792683,
    "ele": 582.4
+  },
+  "1402366743": {
+   "lat": 36.6343828,
+   "lon": -81.7903298,
+   "ele": 588
+  },
+  "1402366744": {
+   "lat": 36.6353532,
+   "lon": -81.7920183,
+   "ele": 585.6
+  },
+  "1402366746": {
+   "lat": 36.6355346,
+   "lon": -81.7921151,
+   "ele": 585.4
   },
   "1402366754": {
    "lat": 36.642214,
@@ -5440,6 +5629,26 @@
    "lon": -81.9713093,
    "ele": 622.8
   },
+  "9719670405": {
+   "lat": 36.6352488,
+   "lon": -81.7919219,
+   "ele": 585.9
+  },
+  "9719670406": {
+   "lat": 36.6351865,
+   "lon": -81.7918417,
+   "ele": 586.2
+  },
+  "9719670407": {
+   "lat": 36.635287,
+   "lon": -81.7919598,
+   "ele": 585.8
+  },
+  "9719670408": {
+   "lat": 36.6354587,
+   "lon": -81.7920837,
+   "ele": 585.4
+  },
   "11625834225": {
    "lat": 36.6416835,
    "lon": -81.8110755,
@@ -5469,6 +5678,31 @@
    "lat": 36.6780992,
    "lon": -81.9354119,
    "ele": 588.2
+  },
+  "13354623316": {
+   "lat": 36.6356427,
+   "lon": -81.7921599,
+   "ele": 584.9
+  },
+  "13354623317": {
+   "lat": 36.6356753,
+   "lon": -81.7921847,
+   "ele": 584.7
+  },
+  "13354623318": {
+   "lat": 36.6357286,
+   "lon": -81.7922146,
+   "ele": 584.6
+  },
+  "13354623319": {
+   "lat": 36.6358419,
+   "lon": -81.7922585,
+   "ele": 584.5
+  },
+  "13354623320": {
+   "lat": 36.636241,
+   "lon": -81.7923714,
+   "ele": 583.8
   },
   "13354623322": {
    "lat": 36.6370648,
@@ -5552,8 +5786,10 @@
   }
  },
  "road_crossings": {
-  "fetched_at": "2026-11-30",
+  "fetched_at": "2026-12-01",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-01T22:30:02Z",
   "nodes": {
    "154033637": {
     "tags": {},
@@ -6059,6 +6295,34 @@
      }
     ]
    },
+   "1402366746": {
+    "tags": {
+     "crossing": "unmarked",
+     "crossing:markings": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 119968020,
+      "tags": {
+       "highway": "trunk",
+       "name": "West Laurel Avenue"
+      },
+      "arms": [
+       {
+        "node": 154385704,
+        "lat": 36.6355537,
+        "lon": -81.7921707
+       },
+       {
+        "node": 13354623328,
+        "lat": 36.6355236,
+        "lon": -81.7920683
+       }
+      ]
+     }
+    ]
+   },
    "1402366805": {
     "tags": {
      "crossing": "unmarked",
@@ -6407,8 +6671,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-30",
+  "fetched_at": "2026-12-01",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-01T22:31:01Z",
   "ends": [
    {
     "lat": 36.708299,
@@ -6498,6 +6764,361 @@
        {
         "lat": 36.708797,
         "lng": -81.970538
+       }
+      ]
+     },
+     {
+      "id": 1525536190,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {
+        "lat": 36.7088633,
+        "lng": -81.9714407
+       },
+       {
+        "lat": 36.7088436,
+        "lng": -81.9713894
+       },
+       {
+        "lat": 36.7088226,
+        "lng": -81.97135
+       },
+       {
+        "lat": 36.7087955,
+        "lng": -81.9713369
+       },
+       {
+        "lat": 36.7087504,
+        "lng": -81.9713256
+       },
+       {
+        "lat": 36.7086226,
+        "lng": -81.9712994
+       },
+       {
+        "lat": 36.7085158,
+        "lng": -81.9712637
+       },
+       {
+        "lat": 36.7084572,
+        "lng": -81.9712131
+       },
+       {
+        "lat": 36.7083865,
+        "lng": -81.9711531
+       },
+       {
+        "lat": 36.7083444,
+        "lng": -81.9711399
+       },
+       {
+        "lat": 36.7082812,
+        "lng": -81.9711324
+       },
+       {
+        "lat": 36.7082263,
+        "lng": -81.9711446
+       },
+       {
+        "lat": 36.7081865,
+        "lng": -81.9711868
+       },
+       {
+        "lat": 36.708197,
+        "lng": -81.9712412
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 36.70887,
+    "lng": -81.971169,
+    "parking": [
+     {
+      "id": "way/605300791",
+      "lat": 36.7093312,
+      "lng": -81.9715949,
+      "m": 64,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "name": "Virginia Creeper Trail Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/994895087",
+      "lat": 36.7085319,
+      "lng": -81.9702367,
+      "m": 91,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "name": "Virginia Creeper Trail Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/1525648066",
+      "lat": 36.7061376,
+      "lng": -81.974871,
+      "m": 449,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 15486242,
+      "name": "Gibson Street Southeast",
+      "highway": "residential",
+      "line": [
+       {
+        "lat": 36.7089574,
+        "lng": -81.9714116
+       },
+       {
+        "lat": 36.708851,
+        "lng": -81.971513
+       },
+       {
+        "lat": 36.708825,
+        "lng": -81.971557
+       },
+       {
+        "lat": 36.708796,
+        "lng": -81.971597
+       },
+       {
+        "lat": 36.708672,
+        "lng": -81.971719
+       },
+       {
+        "lat": 36.70839,
+        "lng": -81.971963
+       },
+       {
+        "lat": 36.708362,
+        "lng": -81.972007
+       },
+       {
+        "lat": 36.708317,
+        "lng": -81.972159
+       },
+       {
+        "lat": 36.708289,
+        "lng": -81.9722
+       },
+       {
+        "lat": 36.70826,
+        "lng": -81.972222
+       },
+       {
+        "lat": 36.708088,
+        "lng": -81.972254
+       },
+       {
+        "lat": 36.707997,
+        "lng": -81.972257
+       }
+      ]
+     },
+     {
+      "id": 15488662,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {
+        "lat": 36.709521,
+        "lng": -81.969845
+       },
+       {
+        "lat": 36.709314,
+        "lng": -81.970033
+       },
+       {
+        "lat": 36.709149,
+        "lng": -81.970172
+       },
+       {
+        "lat": 36.709099,
+        "lng": -81.970238
+       },
+       {
+        "lat": 36.709049,
+        "lng": -81.970338
+       },
+       {
+        "lat": 36.708978,
+        "lng": -81.970444
+       },
+       {
+        "lat": 36.708897,
+        "lng": -81.970537
+       },
+       {
+        "lat": 36.708858,
+        "lng": -81.970573
+       },
+       {
+        "lat": 36.708832,
+        "lng": -81.970574
+       },
+       {
+        "lat": 36.708809,
+        "lng": -81.970559
+       },
+       {
+        "lat": 36.708797,
+        "lng": -81.970538
+       }
+      ]
+     },
+     {
+      "id": 15491153,
+      "name": "Gibson Street Southeast",
+      "highway": "residential",
+      "line": [
+       {
+        "lat": 36.7089574,
+        "lng": -81.9714116
+       },
+       {
+        "lat": 36.709015,
+        "lng": -81.97166
+       },
+       {
+        "lat": 36.709031,
+        "lng": -81.971739
+       },
+       {
+        "lat": 36.709031,
+        "lng": -81.971803
+       },
+       {
+        "lat": 36.709015,
+        "lng": -81.971863
+       },
+       {
+        "lat": 36.708945,
+        "lng": -81.972072
+       },
+       {
+        "lat": 36.708881,
+        "lng": -81.972232
+       },
+       {
+        "lat": 36.708634,
+        "lng": -81.9729
+       },
+       {
+        "lat": 36.708411,
+        "lng": -81.973476
+       },
+       {
+        "lat": 36.708279,
+        "lng": -81.973796
+       },
+       {
+        "lat": 36.708231,
+        "lng": -81.973871
+       },
+       {
+        "lat": 36.708186,
+        "lng": -81.973923
+       },
+       {
+        "lat": 36.708025,
+        "lng": -81.97404
+       },
+       {
+        "lat": 36.707965,
+        "lng": -81.974061
+       },
+       {
+        "lat": 36.707902,
+        "lng": -81.974064
+       },
+       {
+        "lat": 36.707845,
+        "lng": -81.974049
+       },
+       {
+        "lat": 36.707795,
+        "lng": -81.974019
+       },
+       {
+        "lat": 36.707754,
+        "lng": -81.973973
+       },
+       {
+        "lat": 36.707591,
+        "lng": -81.973708
+       }
+      ]
+     },
+     {
+      "id": 1016719087,
+      "name": "Green Spring Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 36.7097998,
+        "lng": -81.9711318
+       },
+       {
+        "lat": 36.7097108,
+        "lng": -81.9711556
+       },
+       {
+        "lat": 36.7095232,
+        "lng": -81.9712215
+       },
+       {
+        "lat": 36.7092856,
+        "lng": -81.9713025
+       }
+      ]
+     },
+     {
+      "id": 1285717532,
+      "name": "Green Spring Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 36.7092856,
+        "lng": -81.9713025
+       },
+       {
+        "lat": 36.7090447,
+        "lng": -81.9713846
+       }
+      ]
+     },
+     {
+      "id": 1525536189,
+      "name": "Green Spring Road",
+      "highway": "tertiary",
+      "line": [
+       {
+        "lat": 36.7090447,
+        "lng": -81.9713846
+       },
+       {
+        "lat": 36.7089574,
+        "lng": -81.9714116
+       },
+       {
+        "lat": 36.7088633,
+        "lng": -81.9714407
+       },
+       {
+        "lat": 36.7071145,
+        "lng": -81.9719818
        }
       ]
      },
