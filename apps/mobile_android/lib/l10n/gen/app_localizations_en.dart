@@ -672,6 +672,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonDismiss => 'Dismiss';
 
   @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Remove override';
 
   @override

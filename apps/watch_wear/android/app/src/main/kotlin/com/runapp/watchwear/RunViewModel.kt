@@ -821,7 +821,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private fun advanceCourseTimer(fix: CourseFix) {
         val timer = courseTimer ?: return
         if (fix.runId != _state.value.thisRunId) return
-        val events = timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble())
+        val events = timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble(), fix.mocked, fix.offTrack)
         val missed = timer.missedCheckpoint
         if (events.isEmpty()) {
             val cue = _state.value.courseCue
@@ -858,6 +858,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                         RunRecordingService.courseCheckpointCue(getApplication(), missed = false, e.number, e.count)
                     is CourseEvent.MissedCheckpoint ->
                         RunRecordingService.courseCheckpointCue(getApplication(), missed = true, e.number, e.count)
+                    // No buzz or voice: nothing timed, as on the phone, which
+                    // says it on the summary; the screen and tile say it here.
+                    is CourseEvent.Refused -> Unit
                 }
             } catch (ex: Throwable) {
                 Log.w(TAG, "course cue not sent; timing carries on", ex)
@@ -2088,7 +2091,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             workoutView = null,
             courseCue = null,
         )
-        courseTimer = courseTimerFor(route, _state.value.courses)
+        courseTimer = courseTimerFor(route, _state.value.courses, _state.value.activityType)
         RunRecordingService.start(
             context = getApplication(),
             runId = runId,

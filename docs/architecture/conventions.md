@@ -919,7 +919,7 @@ The sidebar is collapsible — there's a `menu` / `menu_open` icon button in `.s
 
 ## Web page reads — keyed on the address, and only the latest answer shown
 
-A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it.
+A page that reads from its route params loads in an `$effect` that reads those params, never once in `onMount`: SvelteKit answers a link to the same route with other params (a notification in the layout's bell, a next/previous link) by reusing the page component, so an `onMount` load leaves the old entity under the new address. And every read a page repeats — on a param, a filter, a search term, a period — numbers itself (`const seq = ++loadSeq`) and applies its answer only while `seq` is still the latest, because an earlier read can answer after a later one: a board showed one filter's rows under another, and an admin panel showed the effort opened before the one asked for. Input written about one entity (a decision's reason) is cleared when the entity changes. `tests-e2e/parks/park-course-in-place.spec.ts`, the late-answer case in `races/races-and-courses.spec.ts` and the "opening another time" cases in `admin/effort-state.spec.ts` hold a read with `page.route` to pin it, and wait on the region's `data-reads-out` count reaching 0 (`readsSettled`, [testing.md](../testing/testing.md)) before asserting the late answer changed nothing.
 
 ## Web motion — the resting state is the markup's own
 
@@ -1155,6 +1155,21 @@ and a short form are needed, carry both: `WeekBar` has `week` for the hover and
 number — never parse back a string `Intl.NumberFormat` produced — and for a
 duration or pace, which is why `paceMinutesSeconds` takes seconds rather than a
 formatted string.
+
+## Two localised pieces are joined by a template, never a literal separator
+
+The reverse holds too: two catalogue strings are not glued with a literal
+`": "` or `". "`. Japanese takes `：` and `。` with no space, French a space
+before the colon, so `${status}: ${note}` reads as English punctuation inside
+Japanese text. Join a label to its value with `common.labelValue` (mobile
+`commonLabelValue`) and two sentences with `common.sentencePair` (mobile
+`commonSentencePair`); a whole phrase with its own grammar ("85 of 140 g
+target") gets its own key. When one piece needs markup (a `<strong>` name, a
+bold value), render the template with `aroundSlot` (`lib/i18n/slot_parts.ts`)
+and wrap the slot, so the punctuation stays in the catalogue.
+`separator_join_guard.test.ts` fails a lookup glued to the next piece on web
+and in mobile `lib/` ([decisions.md § 2714](decisions.md)). A `·` between
+facts is a visual separator every catalogue uses as is, and stays a literal.
 
 ## Mobile component themes — style in `AppTheme`, not at the call site
 

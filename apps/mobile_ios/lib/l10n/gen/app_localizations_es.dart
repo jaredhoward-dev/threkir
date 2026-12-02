@@ -678,6 +678,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get commonDismiss => 'Descartar';
 
   @override
+  String commonLabelValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String commonSentencePair(String first, String second) {
+    return '$first. $second';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Quitar ajuste';
 
   @override

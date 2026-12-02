@@ -6,6 +6,7 @@
 	// runner's appeal waits, the actions are its answer instead: restore, or
 	// keep off with the reason the runner reads (decisions § 2669).
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { untrack } from 'svelte';
 	import {
 		adminDecideSegmentEffortAppeal,
 		adminSetSegmentEffortState,
@@ -19,6 +20,7 @@
 	import { formatDuration, formatRelativeTime } from '#lib/format/time.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { SegmentEffortState } from '#lib/types.ts';
 	import {
@@ -49,9 +51,14 @@
 	// Each read counts itself, and only the latest one's answer is shown: the
 	// time opened before can answer after the one opened now.
 	let loadSeq = 0;
+	// Reads still out, the dropped ones included, so a test can tell when a
+	// late answer has been handled rather than sleeping on it. Counted
+	// untracked: the effect that starts a read must not re-run when it ends.
+	let readsOut = $state(0);
 
 	async function load(id: string) {
 		const seq = ++loadSeq;
+		untrack(() => readsOut++);
 		loading = true;
 		loadError = null;
 		try {
@@ -71,6 +78,7 @@
 			loadError = errorCopy(e, t, 'admin.reports.effort.loadFailed');
 		} finally {
 			if (seq === loadSeq) loading = false;
+			untrack(() => readsOut--);
 		}
 	}
 
@@ -118,7 +126,7 @@
 	}
 </script>
 
-<section class="effort-panel" data-testid="admin-effort-panel">
+<section class="effort-panel" data-testid="admin-effort-panel" data-reads-out={readsOut}>
 	<h3>{t('admin.reports.effort.panelTitle')}</h3>
 	{#if loading}
 		<p class="muted">…</p>
@@ -136,8 +144,13 @@
 			· {formatRelativeTime(effort.started_at)}
 		</p>
 		<p data-testid="admin-effort-state">
-			<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
-			{#if effort.state_reason}: {effort.state_reason}{/if}
+			{#if effort.state_reason}
+				{@const reason = effort.state_reason}
+				{@const parts = aroundSlot((slot) => t('common.labelValue', { label: slot, value: reason }))}
+				{parts.before}<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>{parts.after}
+			{:else}
+				<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
+			{/if}
 		</p>
 		{#if appeal}
 			<div class="appeal" data-testid="admin-effort-appeal">

@@ -22,7 +22,7 @@
 
 begin;
 
-select plan(53);
+select plan(54);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -338,9 +338,38 @@ select throws_ok(
 
 reset role;
 
+-- The job closes the month on every course in the database, so what it
+-- returns counts any other data's notices too. Each tick below goes through
+-- this wrapper, which logs the job's return beside the notices it wrote, in
+-- all and on this suite's two courses, and answers with the suite's share.
+create temp table pcm_ticks (returned integer, written_all integer, written_ours integer);
+
+create function pg_temp.pcm_tick(p_now timestamptz) returns integer
+language plpgsql as $$
+declare
+  v_all_before integer;
+  v_ours_before integer;
+  v_returned integer;
+  v_all integer;
+  v_ours integer;
+begin
+  select count(*), count(*) filter (where park_course_id in ('a6a6a6a6-0000-0000-0000-0000000000c1',
+                                                             'a6a6a6a6-0000-0000-0000-0000000000c2'))
+    into v_all_before, v_ours_before
+    from notifications where kind = 'park_course_month_closed';
+  v_returned := public.enqueue_park_course_month_notices(p_now);
+  select count(*), count(*) filter (where park_course_id in ('a6a6a6a6-0000-0000-0000-0000000000c1',
+                                                             'a6a6a6a6-0000-0000-0000-0000000000c2'))
+    into v_all, v_ours
+    from notifications where kind = 'park_course_month_closed';
+  insert into pcm_ticks values (v_returned, v_all - v_all_before, v_ours - v_ours_before);
+  return v_ours - v_ours_before;
+end;
+$$;
+
 -- 30. The gate is seeded off, and off raises nothing.
 select is(
-  public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z'),
+  pg_temp.pcm_tick('2026-11-02T12:00:00Z'),
   0,
   'with park_course_month_notices off the job raises nothing'
 );
@@ -351,7 +380,7 @@ update private.feature_flags set enabled = true where name = 'park_course_month_
 --     October on the Month Loop; D muted the notice; the Quiet Loop had an
 --     empty October.
 select is(
-  public.enqueue_park_course_month_notices('2026-11-02T12:00:00Z'),
+  pg_temp.pcm_tick('2026-11-02T12:00:00Z'),
   2,
   'the job raises one notice per runner with an effort that month'
 );
@@ -364,6 +393,8 @@ select results_eq(
             run_id is null and actor_id is null
        from notifications
       where kind = 'park_course_month_closed'
+        and park_course_id in ('a6a6a6a6-0000-0000-0000-0000000000c1',
+                               'a6a6a6a6-0000-0000-0000-0000000000c2')
       order by user_id $$,
   $$ values ('00000000-0000-0000-0000-00000000a601', 'a6a6a6a6-0000-0000-0000-0000000000c1', '2026-10-01'::date, 300, true),
             ('00000000-0000-0000-0000-00000000b602', 'a6a6a6a6-0000-0000-0000-0000000000c1', '2026-10-01'::date, 310, true) $$,
@@ -388,7 +419,7 @@ select is_empty(
 
 -- 35. Idempotent: the next tick raises nothing more.
 select is(
-  public.enqueue_park_course_month_notices('2026-11-02T13:00:00Z'),
+  pg_temp.pcm_tick('2026-11-02T13:00:00Z'),
   0,
   'a second tick in the same window raises nothing'
 );
@@ -398,7 +429,7 @@ delete from notifications
  where kind = 'park_course_month_closed'
    and user_id = '00000000-0000-0000-0000-00000000a601';
 select is(
-  public.enqueue_park_course_month_notices('2026-11-02T14:00:00Z'),
+  pg_temp.pcm_tick('2026-11-02T14:00:00Z'),
   0,
   'a cleared notice is not raised again'
 );
@@ -411,7 +442,7 @@ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_sec
 values ('a6a6a6a6-0000-0000-0000-0000000000e1', 'b6b6b6b6-0000-0000-0000-0000000000c1',
         '00000000-0000-0000-0000-00000000c603', 350, '2026-10-25T12:00:00Z');
 select is(
-  public.enqueue_park_course_month_notices('2026-11-03T12:00:00Z'),
+  pg_temp.pcm_tick('2026-11-03T12:00:00Z'),
   1,
   'an effort imported on the 3rd for last month is told once, and nobody else again'
 );
@@ -425,7 +456,7 @@ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_sec
 values ('a6a6a6a6-0000-0000-0000-0000000000e2', 'b6b6b6b6-0000-0000-0000-0000000000c2',
         '00000000-0000-0000-0000-00000000c603', 345, '2026-10-26T12:00:00Z');
 select is(
-  public.enqueue_park_course_month_notices('2026-11-04T12:00:00Z'),
+  pg_temp.pcm_tick('2026-11-04T12:00:00Z'),
   0,
   'after the first three local days of the month the job raises nothing'
 );
@@ -433,7 +464,7 @@ select is(
 -- 39. The window is the park's: 03:30 UTC on 4 November is still the 3rd in
 --     New York.
 select is(
-  public.enqueue_park_course_month_notices('2026-11-04T03:30:00Z'),
+  pg_temp.pcm_tick('2026-11-04T03:30:00Z'),
   1,
   'the three-day window is read in the park timezone'
 );
@@ -443,7 +474,7 @@ select is(
 update user_settings set prefs = '{"notify_park_course_month":"on"}'::jsonb
  where user_id = '00000000-0000-0000-0000-00000000d604';
 select is(
-  public.enqueue_park_course_month_notices('2026-11-02T15:00:00Z'),
+  pg_temp.pcm_tick('2026-11-02T15:00:00Z'),
   1,
   'only the literal "off" mutes the notice'
 );
@@ -451,7 +482,7 @@ select is(
 -- 41. Ledger rows older than any window are swept by the job.
 insert into private.park_course_month_notices (park_course_id, month, user_id)
 values ('a6a6a6a6-0000-0000-0000-0000000000c1', '2026-01-01', '00000000-0000-0000-0000-00000000c603');
-select public.enqueue_park_course_month_notices('2026-11-02T16:00:00Z');
+select pg_temp.pcm_tick('2026-11-02T16:00:00Z');
 select is_empty(
   $$ select 1 from private.park_course_month_notices where month = '2026-01-01' $$,
   'the job sweeps ledger rows whose month can no longer come round'
@@ -601,6 +632,14 @@ select throws_ok(
   $$ select * from park_course_month_runners('a6a6a6a6-0000-0000-0000-0000000000a1') $$,
   '42501', null, 'a caller with no subject is refused');
 reset role;
+
+-- 53. Every tick above returned the number of notices it wrote, across the
+--     whole database.
+select is(
+  (select count(*)::int from pcm_ticks where returned is distinct from written_all),
+  0,
+  'the month-close job returns the number of notices it writes'
+);
 
 select * from finish();
 rollback;

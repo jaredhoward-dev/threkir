@@ -34,14 +34,12 @@ err()  { printf '  %s✗%s %s\n' "$RED" "$RST" "$1"; }
 
 # ── Supabase ──────────────────────────────────────────────────────────────
 step "Supabase (local stack on :24321)"
-if ! command -v supabase >/dev/null 2>&1; then
-  err "supabase CLI not found — install it (see apps/backend/CLAUDE.md), then re-run."
-  exit 1
-fi
-if ( cd apps/backend && supabase status ) >/dev/null 2>&1; then
+# bin/supabase runs the CLI version ci.yml pins against a config.toml it can
+# read (apps/backend/local_testing.md § Running the Supabase CLI).
+if bin/supabase status >/dev/null 2>&1; then
   ok "already running"
 else
-  ( cd apps/backend && supabase start ) >/dev/null
+  bin/supabase start >/dev/null
   ok "started"
 fi
 

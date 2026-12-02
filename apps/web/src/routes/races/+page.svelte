@@ -99,6 +99,7 @@
 	let center = $state<{ lng: number; lat: number } | null>(null);
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
+	const nearChipLabel = $derived(m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
 	let geoError = $state('');
 
 	let results = $state<RaceListingResult[]>([]);
@@ -150,7 +151,7 @@
 			out.push({ key: 'distance', label: distanceLabel, onRemove: () => (distance = ''), testid: 'races-chip-distance' });
 		}
 		if (nearLabel) {
-			out.push({ key: 'near', label: `${m('discover.nearLabel')}: ${nearLabel}`, onRemove: clearNear, testid: 'races-near-clear' });
+			out.push({ key: 'near', label: nearChipLabel, onRemove: clearNear, testid: 'races-near-clear' });
 		}
 		return out;
 	});
@@ -159,9 +160,13 @@
 	// typing on while a search is out sends another, and the first can answer
 	// last.
 	let runSeq = 0;
+	// Searches still out, the dropped ones included, so a test can tell when a
+	// late answer has been handled rather than sleeping on it.
+	let runsOut = $state(0);
 
 	async function run() {
 		const seq = ++runSeq;
+		runsOut++;
 		loading = true;
 		error = false;
 		const f: RaceListingFilters = {};
@@ -186,6 +191,7 @@
 			if (seq === runSeq) error = true;
 		} finally {
 			if (seq === runSeq) loading = false;
+			runsOut--;
 		}
 	}
 
@@ -516,10 +522,10 @@
 		type="button"
 		class="chip active removable"
 		onclick={clearNear}
-		aria-label={m('filterBar.removeFilter', { filter: `${m('discover.nearLabel')}: ${nearLabel}` })}
+		aria-label={m('filterBar.removeFilter', { filter: nearChipLabel })}
 		data-testid="races-near-clear"
 	>
-		<span>{m('discover.nearLabel')}: {nearLabel}</span>
+		<span>{nearChipLabel}</span>
 		<span class="material-symbols" aria-hidden="true">close</span>
 	</button>
 {/snippet}
@@ -665,7 +671,12 @@
 	</div>
 
 	{#if show !== 'courses'}
-		<section class="races-section" aria-labelledby="races-upcoming-heading" data-testid="races-upcoming">
+		<section
+			class="races-section"
+			aria-labelledby="races-upcoming-heading"
+			data-testid="races-upcoming"
+			data-reads-out={runsOut}
+		>
 			<div class="section-head">
 				<h2 id="races-upcoming-heading">{m('races.sectionUpcoming')}</h2>
 				<p class="section-intro">{m('races.subtitle')}</p>

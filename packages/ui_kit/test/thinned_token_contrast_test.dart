@@ -71,6 +71,7 @@ void main() {
           greaterThanOrEqualTo(_aaMark),
         );
       });
+
     });
 
     group('$name repaired sites', () {
@@ -113,6 +114,18 @@ void main() {
         final fill = _thin(s.primaryContainer, 0.4, scaffold);
         expect(_contrast(s.primary, fill), greaterThanOrEqualTo(_aaMark));
         expect(_contrast(_thin(s.primary, 0.4, fill), fill), lessThan(_aaMark));
+      });
+
+      test('the park card course line is the full primary', () {
+        // The line is the only mark in the picture: it paints over its own
+        // `surface` casing, which sits on the card's `surfaceContainerHighest`
+        // box, and owes 3:1 to both. Web's 0.85 opacity read 2.90:1 in light.
+        expect(_contrast(s.primary, s.surface), greaterThanOrEqualTo(_aaMark));
+        expect(_contrast(s.primary, sCHighest), greaterThanOrEqualTo(_aaMark));
+        if (name == 'light') {
+          expect(_contrast(_thin(s.primary, 0.85, s.surface), sCHighest),
+              lessThan(_aaMark));
+        }
       });
 
       test('the calorie goal line could not simply be un-thinned', () {

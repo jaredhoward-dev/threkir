@@ -74,6 +74,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // stepWork), the pace alert's for one missed (its paceSpeedUp).
         case .checkpoint: WKInterfaceDevice.current().play(.start)
         case .missedCheckpoint: WKInterfaceDevice.current().play(.notification)
+        // A lap the board would refuse is a warning, never the finish buzz.
+        case .refused: WKInterfaceDevice.current().play(.notification)
         }
     }
 
@@ -532,9 +534,11 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         } ?? []
     }
 
-    /// A fresh timer for the course the phone last sent, if any.
+    /// A fresh timer for the course the phone last sent, if any, held to
+    /// the physics check by this recording's activity type.
     func armCourseTiming(_ course: ParkCourse? = ParkCourseStore.load()) {
-        courseTimer = course?.makeTimer(line: course?.line(from: ArmedRouteStore.load()) ?? [])
+        courseTimer = course?.makeTimer(line: course?.line(from: ArmedRouteStore.load()) ?? [],
+                                        activityType: activityType.rawValue)
         courseTiming = nil
     }
 
@@ -542,15 +546,28 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// stored fix on the line (not flagged `offTrack`), timed by the stored
     /// `ts` as the server parses it — whole seconds, the precision
     /// `ISO8601DateFormatter` writes — so the wrist's time is the time the
-    /// course board will show.
+    /// course board will show. The physics check also reads the off-track
+    /// ones' `mocked` flag, as segment-match does.
     func feedCourseTimer(_ records: [TrackPointRecord]) {
         guard let timer = courseTimer else { return }
         var events: [CourseTimingEvent] = []
-        for record in records where !record.isOffTrack {
-            guard let date = iso8601.date(from: record.ts) else { continue }
-            events += timer.offer(lat: record.lat, lng: record.lng, tMs: date.timeIntervalSince1970 * 1000)
+        for record in records {
+            events += offerCourseFix(record, to: timer)
         }
         publishCourseTiming(events)
+    }
+
+    /// One stored fix to the course timer: on the line to the box rule, off
+    /// it to the physics check alone.
+    private func offerCourseFix(_ record: TrackPointRecord, to timer: CourseBoxTimer) -> [CourseTimingEvent] {
+        guard let date = iso8601.date(from: record.ts) else { return [] }
+        let tMs = date.timeIntervalSince1970 * 1000
+        let mocked = record.mocked == true
+        if record.isOffTrack {
+            timer.offerOffTrack(tMs: tMs, mocked: mocked)
+            return []
+        }
+        return timer.offer(lat: record.lat, lng: record.lng, tMs: tMs, mocked: mocked)
     }
 
     private func publishCourseTiming(_ events: [CourseTimingEvent], buzz: Bool = true) {
@@ -728,10 +745,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         store.forEachTrackPoint { record in
             if record.opensSegment(pointsBefore: count) { segments += 1 }
             count += 1
-            if let timer = courseTimer, !record.isOffTrack, let date = iso8601.date(from: record.ts) {
-                courseEvents += timer.offer(lat: record.lat, lng: record.lng,
-                                            tMs: date.timeIntervalSince1970 * 1000)
-            }
+            if let timer = courseTimer { courseEvents += offerCourseFix(record, to: timer) }
             // The map is the line; a fix stored only for the server's
             // distance replay is not on it.
             guard !record.isOffTrack else { return }

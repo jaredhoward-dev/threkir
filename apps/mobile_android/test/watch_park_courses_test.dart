@@ -30,7 +30,11 @@ Map<String, dynamic> _beaverLake() =>
 /// A fixture course as the rows the phone reads it from: the
 /// `global_segments` row (lines, length, polyline) and the `park_courses`
 /// row (id, route id, laps, checkpoints).
-ParkCourseListing _listingFrom(Map<String, dynamic> c, {String? id}) {
+ParkCourseListing _listingFrom(
+  Map<String, dynamic> c, {
+  String? id,
+  String status = 'open',
+}) {
   final start = c['start_gate'] as Map<String, dynamic>;
   final end = c['end_gate'] as Map<String, dynamic>;
   return ParkCourseListing(
@@ -41,7 +45,7 @@ ParkCourseListing _listingFrom(Map<String, dynamic> c, {String? id}) {
       'route_id': c['route_id'],
       'slug': 'course',
       'course_shape': 'loop',
-      'status': 'open',
+      'status': status,
       'geometry_source': 'osm',
       'seasonal_closures': const <dynamic>[],
       'checkpoints': c['checkpoints'],
@@ -289,6 +293,163 @@ void main() {
       expect(pushedIds(wearCalls.last), isEmpty);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(WatchParkCourses.prefsKey), isNull);
+    });
+
+    // Every operation runs in the order it was asked for. Navigate reads the
+    // stored list, then writes it back; a sign-out landing between the two
+    // used to be undone by the write, so the departing runner's courses
+    // stayed on the phone and went back to the wrist at the next launch.
+    test('a sign-out asked for during a Navigate still empties both sides',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final bridge = WatchParkCourses();
+      await bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'a'));
+      await Future.wait([
+        bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'b')),
+        bridge.clear(),
+      ]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(WatchParkCourses.prefsKey), isNull);
+      expect(pushedIds(wearCalls.last), isEmpty);
+    });
+
+    test('two Navigates in flight at once keep both courses', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final bridge = WatchParkCourses();
+      await Future.wait([
+        bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'a')),
+        bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'b')),
+      ]);
+      expect(pushedIds(wearCalls.last), ['b', 'a']);
+      await bridge.attach();
+      expect(pushedIds(wearCalls.last), ['b', 'a']);
+    });
+
+    test('on an iPhone, a sign-out asked for during an arm clears the course '
+        'last', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      // The reachability check is a real round trip to the native side.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(apple, (call) async {
+        appleCalls.add(call);
+        if (call.method != 'available') return null;
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        return true;
+      });
+      final bridge = WatchParkCourses();
+      await Future.wait([
+        bridge.courseNavigated(_listingFrom(_beaverLake(), id: 'a')),
+        bridge.clear(),
+      ]);
+      final courses = [
+        for (final c in appleCalls)
+          if (c.method == 'push_park_course')
+            (c.arguments as Map)['park_course'] as Map,
+      ];
+      expect(courses, hasLength(2));
+      expect(courses.last, isEmpty);
+    });
+
+    group('a catalogue read', () {
+      ParkCourseListing listing(String id,
+              {String status = 'open', String? name}) =>
+          _listingFrom({..._beaverLake(), if (name != null) 'name': name},
+              id: id, status: status);
+
+      setUp(() async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final bridge = WatchParkCourses();
+        await bridge.courseNavigated(listing('a'));
+        await bridge.courseNavigated(listing('b'));
+        await bridge.courseNavigated(listing('c'));
+        wearCalls.clear();
+      });
+
+      // The park lists' row for a course: its facts, never its line
+      // (decisions § 2706).
+      ParkCourseSummary summary(ParkCourseListing l) => ParkCourseSummary(
+            id: l.course.id,
+            parkId: l.course.parkId,
+            slug: l.course.slug,
+            status: l.course.status,
+            courseShape: l.course.courseShape,
+            segmentId: l.segment.id,
+            name: l.segment.name,
+            distanceM: l.segment.distanceM,
+          );
+
+      // The catalogue as listed, and the loader that reads each course whole
+      // by id, recording what it was asked for.
+      Future<List<String>> read(List<ParkCourseListing> catalogue,
+          {Set<String> failing = const {}}) async {
+        final asked = <String>[];
+        await WatchParkCourses().catalogueRead(
+          [for (final l in catalogue) summary(l)],
+          load: (id) async {
+            asked.add(id);
+            if (failing.contains(id)) throw StateError('network down');
+            for (final l in catalogue) {
+              if (l.course.id == id) return l;
+            }
+            return null;
+          },
+        );
+        return asked;
+      }
+
+      test('drops a course pulled from the catalogue or closed since',
+          () async {
+        final asked = await read([
+          listing('a'),
+          listing('b', status: 'closed'),
+        ]);
+        expect(asked, ['a'], reason: 'a gone or closed course is not read');
+        expect(pushedIds(wearCalls.single), ['a']);
+        final prefs = await SharedPreferences.getInstance();
+        final stored =
+            jsonDecode(prefs.getString(WatchParkCourses.prefsKey)!) as List;
+        expect([for (final c in stored) (c as Map)['id']], ['a']);
+      });
+
+      test('keeps a seasonal course, and sends each course read whole as it '
+          'now stands', () async {
+        await read([
+          listing('a', name: 'Renamed loop'),
+          listing('b', status: 'seasonal'),
+          listing('c'),
+        ]);
+        final pushed =
+            jsonDecode((wearCalls.single.arguments as Map)['courses_json']
+                as String) as List;
+        expect([for (final c in pushed) (c as Map)['id']], ['c', 'b', 'a']);
+        expect((pushed.last as Map)['name'], 'Renamed loop');
+      });
+
+      test('an unchanged catalogue sends nothing', () async {
+        await read([listing('a'), listing('b'), listing('c')]);
+        expect(wearCalls, isEmpty);
+      });
+
+      test('a course whose read fails stays on the wrist as it was', () async {
+        final asked = await read(
+          [listing('a', name: 'Renamed loop'), listing('b'), listing('c')],
+          failing: {'a'},
+        );
+        expect(asked, ['c', 'b', 'a']);
+        expect(wearCalls, isEmpty, reason: 'the list came out the same');
+        final prefs = await SharedPreferences.getInstance();
+        final stored =
+            jsonDecode(prefs.getString(WatchParkCourses.prefsKey)!) as List;
+        expect([for (final c in stored) (c as Map)['id']], ['c', 'b', 'a']);
+        expect((stored.last as Map)['name'], isNot('Renamed loop'));
+      });
+
+      test('with no course stored it reads none', () async {
+        await WatchParkCourses().clear();
+        wearCalls.clear();
+        expect(await read([listing('a'), listing('b')]), isEmpty);
+        expect(wearCalls, isEmpty);
+      });
     });
 
     test('a refused push is logged and tried again on the next one',

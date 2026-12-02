@@ -4,6 +4,7 @@
 	import { undoStore } from '#lib/stores/undo.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { withoutFinalStop } from '#lib/i18n/sentence_join.ts';
 
 	const pending = $derived(undoStore.pending);
 
@@ -62,7 +63,9 @@
 	{#if pending}
 		<div class="undo-bar" data-testid="undo-bar">
 			<p class="undo-message">
-				{pending.message}<span class="visually-hidden"> {m('undo.hint')}</span>
+				<span aria-hidden="true">{pending.message}</span><span class="visually-hidden"
+					>{m('common.sentencePair', { first: withoutFinalStop(pending.message), second: m('undo.hint') })}</span
+				>
 			</p>
 			<div class="undo-actions">
 				<button type="button" class="undo-action" data-testid="undo-action" onclick={undo}>

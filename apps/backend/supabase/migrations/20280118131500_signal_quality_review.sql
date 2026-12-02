@@ -99,6 +99,7 @@ create or replace function private.signal_quality_hold_reason()
 returns text
 language sql
 immutable
+set search_path = ''
 as $$
   select 'This time is off the board while a person checks it, because the run''s GPS recording looked unusual.'::text;
 $$;

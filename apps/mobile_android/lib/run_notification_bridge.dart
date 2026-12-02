@@ -11,14 +11,19 @@ import 'live_activity_bridge.dart' show LiveActivityFrame;
 /// stats keep the line. A paused run keeps its paused title, since the state
 /// of the button just pressed matters more than the step, and the step moves
 /// to the top of the expanded text instead of disappearing.
+///
+/// [labelValue] is the locale's label-value template
+/// (`AppLocalizations.commonLabelValue`): "Time: 12:00" in English, "時間：12:00"
+/// in Japanese, never a literal ": " (decisions § 2714).
 ({String title, String text, String bigText}) runNotificationContent(
-  LiveActivityFrame frame,
-) {
+  LiveActivityFrame frame, {
+  required String Function(String label, String value) labelValue,
+}) {
   final stats =
       '${frame.elapsedText}  •  ${frame.distanceText}  •  ${frame.paceText}';
-  final statsBig = '${frame.timeLabel}: ${frame.elapsedText}\n'
-      '${frame.distanceLabel}: ${frame.distanceText}\n'
-      '${frame.paceLabel}: ${frame.paceText}';
+  final statsBig = '${labelValue(frame.timeLabel, frame.elapsedText)}\n'
+      '${labelValue(frame.distanceLabel, frame.distanceText)}\n'
+      '${labelValue(frame.paceLabel, frame.paceText)}';
   final step = frame.step;
   if (step == null) {
     return (title: frame.title, text: stats, bigText: statsBig);

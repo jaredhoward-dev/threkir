@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/widgets/park_course_lines_thumb.dart';
+import '../lib/widgets/track_preview.dart' show kMaxPreviewPoints;
 
 Waypoint _w(double lat, double lng) => Waypoint(lat: lat, lng: lng);
 
@@ -50,5 +53,28 @@ void main() {
     final line = [_w(37.0, -77.0), _w(37.01, -77.0)];
     expect(painter([line]).project(Size.zero), isEmpty);
     expect(painter(const []).project(const Size(200, 100)), isEmpty);
+  });
+
+  test('paints each long course with at most kMaxPreviewPoints points', () {
+    // Two 5 km courses stored at about one fix per metre: painting them as
+    // stored drew 5,000 segments each, and again for the casing.
+    List<Waypoint> course(double lng0) => [
+          for (var i = 0; i < 5000; i++)
+            _w(
+              37.0 + 0.004 * math.sin(2 * math.pi * i / 4999),
+              lng0 + 0.005 * math.cos(2 * math.pi * i / 4999),
+            ),
+        ];
+    final out =
+        painter([course(-77.02), course(-77.0)]).project(const Size(200, 100));
+    expect(out, hasLength(2));
+    for (final line in out) {
+      expect(line.length, greaterThanOrEqualTo(2));
+      expect(line.length, lessThanOrEqualTo(kMaxPreviewPoints),
+          reason: 'painted ${line.length} points');
+    }
+    // Still one shared frame: the western course stays west.
+    expect(out[0].map((o) => o.dx).reduce(math.max),
+        lessThan(out[1].map((o) => o.dx).reduce(math.min)));
   });
 }

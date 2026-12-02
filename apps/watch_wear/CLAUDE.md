@@ -86,6 +86,7 @@ apps/watch_wear/
             │   ├── RaceResultStore.kt       # DataStore: race results owed the server, withdrawn finishes still to delete, the cached race and its course, the kept server clock offset (24 h) and an undone finish (decisions § 2450)
             │   ├── CourseGates.kt           # box half of the `course_gates` pair, one-way port: `gateBoxParts`, `gateTimingEdges`, `linesChain` (fixtures/course_gates_cases.json)
             │   ├── LiveCourseTimer.kt       # live park-course timer (#1446, decisions § 2595): the matcher's box rule streamed fix by fix, `CourseEvent.Started` / `Finished`, `settle` on Stop; held to fixtures/park_course_runs.json; `Checkpoint` / `MissedCheckpoint` cues (#1438, § 2646)
+            │   ├── EffortPhysics.kt         # one-way port of the server's physics check on a timed effort (`effortPhysicsRefusal`, decisions § 2707); held to fixtures/segment_effort_physics_cases.json
             │   ├── CourseLinePlacer.kt      # one-way port of the phone's `CourseLinePlacer`: follows the runner along the course line for the missed-checkpoint warning (decisions § 2642)
             │   ├── ParkCourseBridge.kt      # Wearable Data Layer listener for the park courses the phone puts on the watch (`/park_courses`, fail-closed; fixtures/wear_park_courses_payload.json)
             │   ├── LineCalibration.kt       # debug builds only: the #1304 line-calibration capture + scoring + CSV, Kotlin half of the phone's `line_calibration.dart` (decisions § 2453)
@@ -590,7 +591,7 @@ second lap, `course_finished_best`), and a later start does not hide it. Stop se
 recording that ends in the finish box (or 5 m short) finishes there. The rule
 is the server matcher's (`LiveCourseTimerTest` replays
 `fixtures/park_course_runs.json` and `SegmentsGateCasesTest` every box case of
-`fixtures/segments_gate_cases.json`, both to the matcher's millisecond); the board's time is still the server's. The phone writes
+`fixtures/segments_gate_cases.json`, both to the matcher's millisecond); the board's time is still the server's. A lap is said "Finished!" only when the board's effort also passes the physics check `segment-match` applies (`EffortPhysics.kt`, held to `fixtures/segment_effort_physics_cases.json` by `EffortPhysicsTest`; the timer gets the recording's activity type and every stored fix with its `mocked` / `offTrack` flags); otherwise it is `CourseEvent.Refused` and the screen, tile and summary read the phone's `course_refused` sentence, silently (decisions § 2707). The phone writes
 `/park_courses` (`apps/mobile_android/lib/watch_park_courses.dart` through
 `WearParkCoursesBridge.kt`, contract `fixtures/wear_park_courses_payload.json`,
 path and keys held by `DataLayerContractTest`): the courses the runner pressed

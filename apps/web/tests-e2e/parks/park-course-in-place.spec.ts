@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { readsSettled } from '../fixtures/reads';
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { USER_A } from '../fixtures/users';
 
@@ -123,7 +124,7 @@ async function followInApp(page: Page, href: string) {
 		document.querySelector('.page')!.appendChild(a);
 	}, href);
 	await page.getByTestId('e2e-in-place-link').click();
-	await expect(page).toHaveURL(new RegExp(`${href.replace(/[?]/g, '\\?')}$`));
+	await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
 	expect(await page.evaluate(() => (window as unknown as { __inPlace?: boolean }).__inPlace)).toBe(true);
 }
 
@@ -154,21 +155,18 @@ test.describe('park pages navigated in place', () => {
 		await expect(page.locator(`[data-course-slug="one"]`)).toHaveCount(0);
 	});
 
-	test('a board answer that comes back after a later filter is dropped', async ({ page }) => {
+	test('a board answer that comes back after a later filter is dropped', async ({ page, mockRoute }) => {
 		// Hold the first fastest-board read (every runner) until the women's
 		// board has shown, so the earlier answer lands last.
 		let releaseFirst!: () => void;
 		const firstHeld = new Promise<void>((resolve) => (releaseFirst = resolve));
-		let firstLanded!: () => void;
-		const landed = new Promise<void>((resolve) => (firstLanded = resolve));
 		let reads = 0;
-		await page.route(/\/rest\/v1\/rpc\/global_segment_leaderboard\?/, async (route) => {
+		await mockRoute(page, /\/rest\/v1\/rpc\/global_segment_leaderboard\?/, async (route) => {
 			reads += 1;
 			if (reads === 1) {
 				const response = await route.fetch();
 				await firstHeld;
 				await route.fulfill({ response });
-				firstLanded();
 				return;
 			}
 			await route.continue();
@@ -181,10 +179,9 @@ test.describe('park pages navigated in place', () => {
 		await expect(page.getByTestId('park-board-empty')).toBeVisible({ timeout: 15_000 });
 
 		releaseFirst();
-		await landed;
-		// The held answer (one row, every runner) has landed; the board still
-		// reads as the women's board.
-		await page.waitForTimeout(250);
+		// The held answer (one row, every runner) has been handled; the board
+		// still reads as the women's board.
+		await readsSettled(page.getByTestId('park-board-section'));
 		await expect(page.getByTestId('park-board-empty')).toBeVisible();
 		await expect(page.getByTestId('park-board')).toHaveCount(0);
 	});

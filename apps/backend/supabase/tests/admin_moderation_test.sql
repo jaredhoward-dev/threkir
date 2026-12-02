@@ -101,16 +101,19 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ad301",
 
 select is(am_i_admin(), true, 'am_i_admin is true for an admin');
 
+-- The queue holds every pending report in the database, so each read below
+-- picks out this suite's own targets.
+
 select is(
-  (select count(*)::int from fetch_pending_reports()),
+  (select count(*)::int from fetch_pending_reports() where target_id = '00000000-0000-0000-0000-0000000ad304'),
   1, 'queue has one reported target');
 
 select is(
-  (select report_count from fetch_pending_reports()),
+  (select report_count from fetch_pending_reports() where target_id = '00000000-0000-0000-0000-0000000ad304'),
   2::bigint, 'queue rolls up two reports for the target');
 
 select is(
-  (select reporter_count from fetch_pending_reports()),
+  (select reporter_count from fetch_pending_reports() where target_id = '00000000-0000-0000-0000-0000000ad304'),
   2::bigint, 'queue counts two distinct reporters');
 
 select is(
@@ -142,7 +145,7 @@ select is(
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ad301","role":"authenticated"}';
 select is(
-  (select count(*)::int from fetch_pending_reports()),
+  (select count(*)::int from fetch_pending_reports() where target_id = '00000000-0000-0000-0000-0000000ad304'),
   0, 'resolved target is gone from the queue');
 
 -- ─── page_id: the page each queued target's link opens ─────────────
@@ -186,25 +189,32 @@ values
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ad301","role":"authenticated"}';
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'user'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'user' and target_id = '00000000-0000-0000-0000-0000000ad303'),
   '00000000-0000-0000-0000-0000000ad303'::uuid, 'a user report links to the user');
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'run'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'run' and target_id = '00000000-0000-0000-0000-0000000ad310'),
   '00000000-0000-0000-0000-0000000ad310'::uuid, 'a run report links to the run');
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'comment'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'comment' and target_id = '00000000-0000-0000-0000-0000000ad311'),
   '00000000-0000-0000-0000-0000000ad310'::uuid, 'a comment report links to the run it is on');
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'club'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'club' and target_id = '00000000-0000-0000-0000-0000000ad312'),
   '00000000-0000-0000-0000-0000000ad312'::uuid, 'a club report links to the club');
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'club_post'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'club_post' and target_id = '00000000-0000-0000-0000-0000000ad313'),
   '00000000-0000-0000-0000-0000000ad312'::uuid, 'a club post report links to its club');
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'route'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'route' and target_id = '00000000-0000-0000-0000-0000000ad314'),
   '00000000-0000-0000-0000-0000000ad314'::uuid, 'a route report links to the route');
 select is(
-  (select page_id from fetch_pending_reports() where target_kind = 'route_review'),
+  (select page_id from fetch_pending_reports()
+     where target_kind = 'route_review' and target_id = '00000000-0000-0000-0000-0000000ad315'),
   '00000000-0000-0000-0000-0000000ad314'::uuid, 'a route review report links to its route');
 
 select * from finish();

@@ -25,7 +25,7 @@
 #
 # Prerequisites:
 #   • Docker running (the Supabase stack runs in containers)
-#   • supabase CLI            (brew install supabase/tap/supabase)
+#   • node (bin/supabase fetches the Supabase CLI version ci.yml pins)
 #   • stripe CLI + logged in  (brew install stripe/stripe-cli/stripe && stripe login)
 #   • node + openssl + curl   (node ships with the repo toolchain)
 #
@@ -72,7 +72,7 @@ read_secret() {
 }
 
 supabase_running() {
-	supabase --workdir "$BACKEND_DIR" status >/dev/null 2>&1
+	"$REPO_ROOT/bin/supabase" --workdir "$BACKEND_DIR" status >/dev/null 2>&1
 }
 
 webhook_reachable() {
@@ -99,7 +99,6 @@ cleanup() {
 # ---- subcommands ----------------------------------------------------------
 
 cmd_start() {
-	need_cmd supabase
 	need_cmd stripe
 	need_cmd node
 	need_cmd curl
@@ -119,7 +118,7 @@ cmd_start() {
 		ok "already running"
 	else
 		log "starting (first run pulls images — can take a minute)…"
-		supabase --workdir "$BACKEND_DIR" start
+		"$REPO_ROOT/bin/supabase" --workdir "$BACKEND_DIR" start
 		ok "started"
 	fi
 
@@ -127,7 +126,7 @@ cmd_start() {
 	# `supabase start` auto-starts an edge runtime that ignores
 	# .env.local, so REVENUECAT_WEBHOOK_SECRET would be unset → 503.
 	# Re-serve with the env file (mirrors the edge-functions CI job).
-	supabase --workdir "$BACKEND_DIR" functions serve --env-file "$ENV_FILE" &
+	"$REPO_ROOT/bin/supabase" --workdir "$BACKEND_DIR" functions serve --env-file "$ENV_FILE" &
 	FN_PID=$!
 	trap cleanup INT TERM EXIT
 	log "functions serve pid $FN_PID — waiting for the endpoint…"

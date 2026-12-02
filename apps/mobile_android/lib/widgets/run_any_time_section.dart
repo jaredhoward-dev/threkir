@@ -17,6 +17,7 @@ import '../preferences.dart' show compactDistanceForPref, formatEffortTime;
 import '../quiet_location.dart';
 import '../screens/park_courses_screen.dart';
 import '../screens/parks_screen.dart';
+import '../watch_park_courses.dart' show WatchParkCourses;
 
 /// How many parks (and searched courses) the section lists in the All view;
 /// the parks map behind the heading's Map holds every one.
@@ -125,6 +126,15 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
         widget.api.fetchParks(),
         widget.api.fetchAllParkCourses(),
       ).wait.timeout(kBackendLoadTimeout);
+      // The whole catalogue: a course on the wrist that was pulled or closed
+      // since leaves it, and one still listed is read whole and restated.
+      unawaited(WatchParkCourses().catalogueRead(
+        courses,
+        load: (id) async => (await widget.api
+                .fetchParkCourseById(id)
+                .timeout(kBackendLoadTimeout))
+            ?.course,
+      ));
       final byId = {for (final p in parks) p.park.id: p};
       if (!mounted) return;
       setState(() {

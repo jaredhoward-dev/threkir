@@ -82,7 +82,7 @@
 		if (nearLabel) {
 			out.push({
 				key: 'near',
-				label: `${m('discover.nearLabel')}: ${nearLabel}`,
+				label: m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }),
 				onRemove: clearNear,
 				testid: 'discover-near-clear',
 			});

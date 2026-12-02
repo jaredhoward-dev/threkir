@@ -52,10 +52,14 @@
 	// land, and the actions follow the tab the rows were read for, not the one
 	// that is selected while the next tab is still loading.
 	let loadSeq = 0;
+	// Reads still out, the dropped ones included, so a test can tell when a
+	// late answer has been handled rather than sleeping on it.
+	let readsOut = $state(0);
 	let rowsView = $state<ParkNpsAlertStatus>('pending');
 
 	async function load() {
 		const seq = ++loadSeq;
+		readsOut++;
 		const requested = view;
 		let nextRows: ParkNpsAlert[] = [];
 		let nextError: string | null = null;
@@ -69,6 +73,7 @@
 				rowsView = requested;
 				loadError = nextError;
 			}
+			readsOut--;
 		}
 	}
 
@@ -127,7 +132,7 @@
 
 <svelte:head><title>{t('admin.parkAlerts.title')}</title></svelte:head>
 
-<div class="page">
+<div class="page" data-testid="park-alerts-page" data-reads-out={readsOut}>
 	{#if loading}
 		<p class="muted">…</p>
 	{:else if !isAdmin}

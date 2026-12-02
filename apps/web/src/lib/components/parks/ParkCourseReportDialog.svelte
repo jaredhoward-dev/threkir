@@ -8,6 +8,7 @@
 	import { submitParkCourseReport } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import {
 		COURSE_REPORT_EMAIL_MAX,
 		COURSE_REPORT_NOTES_MAX,
@@ -26,6 +27,7 @@
 	}
 
 	let { open, courseId, courseName, onclose }: Props = $props();
+	const introParts = $derived(aroundSlot((slot) => m('common.sentencePair', { first: slot, second: m('parks.report.explainer') })));
 
 	let reason = $state<CourseReportReason>('course_hazard');
 	let notes = $state('');
@@ -73,7 +75,7 @@
 
 <Modal {open} title={m('parks.report.title')} narrow onclose={handleClose} bodyClass="course-report-body" data-testid="park-course-report-dialog">
 	<p class="intro">
-		<strong>{courseName}</strong>. {m('parks.report.explainer')}
+		{introParts.before}<strong>{courseName}</strong>{introParts.after}
 	</p>
 
 	<fieldset>

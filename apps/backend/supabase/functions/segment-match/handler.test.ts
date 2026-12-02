@@ -583,10 +583,11 @@ Deno.test('a stale signal-quality write asks for no review', async () => {
   const realInfo = console.info;
   console.info = () => {};
   try {
-    await scoreRun(fake.client, RUN, { 1: ['fabricated_shape'] });
+    assertEquals(await scoreRun(fake.client, RUN, { 1: ['fabricated_shape'] }), { outcome: 'recorded', matched: 2 });
   } finally {
     console.info = realInfo;
   }
+  assert(fake.calls.some((c) => c.name === 'record_run_signal_quality'));
   assert(!fake.calls.some((c) => c.name === 'review_run_signal_quality'));
 });
 

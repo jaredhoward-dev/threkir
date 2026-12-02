@@ -1,9 +1,13 @@
+import 'package:flutter/material.dart' show Locale;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_activity_bridge.dart';
 import '../lib/lock_screen_step.dart';
 import '../lib/run_notification_bridge.dart';
+
+final _en = lookupAppLocalizations(const Locale('en')).commonLabelValue;
 
 LiveActivityFrame _frame({bool paused = false, LockScreenStep? step}) =>
     LiveActivityFrame(
@@ -155,7 +159,7 @@ void main() {
 
   group('runNotificationContent', () {
     test('a free run reads exactly as it did before workouts reached it', () {
-      final c = runNotificationContent(_frame());
+      final c = runNotificationContent(_frame(), labelValue: _en);
       expect(c.title, 'Run');
       expect(c.text, '12:00  •  2.40 km  •  5:00 /km');
       expect(c.bigText, 'Time: 12:00\nDistance: 2.40 km\nPace: 5:00 /km');
@@ -163,7 +167,7 @@ void main() {
 
     test('a workout step takes the title; the stats keep the collapsed line',
         () {
-      final c = runNotificationContent(_frame(step: _rep));
+      final c = runNotificationContent(_frame(step: _rep), labelValue: _en);
       expect(c.title, 'Rep 3 of 6 · 400 m to go · @ 4:00 /km');
       expect(c.text, '12:00  •  2.40 km  •  5:00 /km');
       expect(c.bigText, isNot(contains('Rep 3 of 6')),
@@ -171,18 +175,28 @@ void main() {
     });
 
     test('paused keeps the paused title and moves the step into the body', () {
-      final c = runNotificationContent(_frame(paused: true, step: _rep));
+      final c = runNotificationContent(_frame(paused: true, step: _rep),
+          labelValue: _en);
       expect(c.title, 'Run • paused');
       expect(c.bigText.split('\n').first,
           'Rep 3 of 6 · 400 m to go · @ 4:00 /km');
     });
 
     test('a finished workout says so in the title', () {
-      final c = runNotificationContent(_frame(
-        step: const LockScreenStep(
-            index: 6, name: 'Workout complete', complete: true),
-      ));
+      final c = runNotificationContent(
+          _frame(
+            step: const LockScreenStep(
+                index: 6, name: 'Workout complete', complete: true),
+          ),
+          labelValue: _en);
       expect(c.title, 'Workout complete');
+    });
+
+    test('each stat line takes the locale template, not a literal colon', () {
+      final c = runNotificationContent(_frame(),
+          labelValue:
+              lookupAppLocalizations(const Locale('ja')).commonLabelValue);
+      expect(c.bigText, 'Time：12:00\nDistance：2.40 km\nPace：5:00 /km');
     });
   });
 }

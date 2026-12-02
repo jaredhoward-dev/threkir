@@ -1433,6 +1433,17 @@ jobs:
             echo "Reproduce with: node --test infra/modules/web-stack/functions/www_redirect.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
+      # bin/supabase is how every local script and the e2e harness run the
+      # CLI: the ci.yml pin, against a config that version can read
+      # (decisions § 2712). Stdlib only; it stubs the CLI, so it needs no stack.
+      - name: Local Supabase CLI entry point
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          if ! node --test apps/backend/scripts/supabase_cli.test.mjs; then
+            echo "::error::bin/supabase (apps/backend/scripts/supabase_cli.mjs) no longer picks the ci.yml CLI pin, no longer renames [local_smtp] exactly as local_smtp_compat.sh does, or leaves its compat dir behind. Local dev and the e2e harness run the CLI through it; nothing here is about the schema or the generated types."
+            echo "Reproduce with: node --test apps/backend/scripts/supabase_cli.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
       - uses: ./.github/actions/setup-supabase-cli
         id: supabase_cli
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -1447,7 +1458,7 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.supabase_stack.outcome == 'success' }}
         run: |
           if ! node --test apps/backend/scripts/gen_types.test.mjs; then
-            echo "::error::apps/backend/scripts/gen_types.mjs, which gen:types and gen:types:check run, no longer reads one Supabase CLI pin from ci.yml or no longer filters the CLI's noise lines. The generated types themselves were not checked yet."
+            echo "::error::apps/backend/scripts/gen_types.mjs, which gen:types and gen:types:check run, no longer filters the CLI's noise lines. The generated types themselves were not checked yet."
             echo "Reproduce with: node --test apps/backend/scripts/gen_types.test.mjs (stdlib only, no install needed)."
             exit 1
           fi

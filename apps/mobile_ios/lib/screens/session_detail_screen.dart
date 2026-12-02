@@ -529,7 +529,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     try {
       final cue = step.cue;
       _cues.speakGuidedCue(
-          cue == null || cue.isEmpty ? movement : '$movement. $cue');
+          cue == null || cue.isEmpty
+              ? movement
+              : l10n.commonSentencePair(movement, cue));
     } catch (e) {
       debugPrint('session runner movement cue failed: $e');
     }
