@@ -290,7 +290,7 @@
 	<div
 		class="park-courses-map"
 		bind:this={container}
-		role="img"
+		role="region"
 		aria-label={label}
 		data-testid={testid}
 		data-selected={selectedId ?? undefined}

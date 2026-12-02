@@ -440,3 +440,27 @@ test('accessibility: every range input carries aria-valuetext', () => {
 	assert.deepEqual(offenders, [], `range inputs without aria-valuetext:\n${offenders.join('\n')}`);
 });
 
+test('accessibility: a map that adds controls is a region, never an image', () => {
+	// WCAG 4.1.2 / 1.3.1. role="img" makes its subtree presentational, so a
+	// map carrying MapLibre's zoom buttons, its attribution and its focusable
+	// canvas announced those controls as nothing: the park overview map and
+	// the club event's course map were both built that way. A map with no
+	// controls (the 3D preview's static canvas) may stay an image.
+	const roots = [resolve(__dirname), resolve(__dirname, '..', 'routes')];
+	const offenders: string[] = [];
+	const walk = (dir: string) => {
+		for (const e of readdirSync(dir, { withFileTypes: true })) {
+			const p = resolve(dir, e.name);
+			if (e.isDirectory()) walk(p);
+			else if (e.name.endsWith('.svelte')) {
+				const src = readFileSync(p, 'utf-8');
+				if (/new maplibregl\.Map\(/.test(src) && /\.addControl\(/.test(src) && /role="img"/.test(src)) {
+					offenders.push(p);
+				}
+			}
+		}
+	};
+	roots.forEach(walk);
+	assert.deepEqual(offenders, [], `maps with controls marked role="img":\n${offenders.join('\n')}`);
+});
+
