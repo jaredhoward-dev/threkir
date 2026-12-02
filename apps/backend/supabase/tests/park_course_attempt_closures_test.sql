@@ -250,7 +250,7 @@ select is(
 -- ── idempotent ─────────────────────────────────────────────────────────────
 
 create temp table pcac_again as select * from private.close_park_courses_failing_runs();
--- refusal: every qualifying course is already closed, so a second pass has nothing to close
+-- every qualifying course is already closed, so a second pass has nothing to close
 select is((select count(*)::int from pcac_again where park_course_id in (select id from park_courses where slug like 'pcac-%')), 0,
   'a second pass closes nothing new');
 select is(
