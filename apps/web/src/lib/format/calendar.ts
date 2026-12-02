@@ -46,11 +46,11 @@ export function monthYearLabel(year: number, month: number, locale?: string): st
 	);
 }
 
-function weekdaysMonFirst(locale?: string): string[] {
-	const key = locale ?? '';
+function weekdaysMonFirst(locale: string | undefined, width: 'short' | 'narrow'): string[] {
+	const key = `${locale ?? ''}|${width}`;
 	let v = dowCache.get(key);
 	if (!v) {
-		const f = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+		const f = new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' });
 		v = WEEK_REF_MON.map((d) => f.format(d));
 		dowCache.set(key, v);
 	}
@@ -59,8 +59,14 @@ function weekdaysMonFirst(locale?: string): string[] {
 
 /// Short weekday abbreviations (7), ordered to begin on the chosen week
 /// start: `['Mon'…'Sun']` for monday, `['Sun','Mon'…'Sat']` for sunday.
-export function weekdayAbbrevs(weekStart: WeekStart, locale?: string): string[] {
-	const mon = weekdaysMonFirst(locale);
+/// `narrow` is the one-letter form a compact grid heads its columns with
+/// (`M`, `T` in en, `月`, `火` in ja).
+export function weekdayAbbrevs(
+	weekStart: WeekStart,
+	locale?: string,
+	width: 'short' | 'narrow' = 'short',
+): string[] {
+	const mon = weekdaysMonFirst(locale, width);
 	return weekStart === 'sunday' ? [mon[6], ...mon.slice(0, 6)] : mon;
 }
 
