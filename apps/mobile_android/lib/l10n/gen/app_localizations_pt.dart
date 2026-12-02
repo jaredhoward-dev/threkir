@@ -24953,6 +24953,21 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get boardFlagErrorFailed =>
       'Não foi possível enviar. Tente novamente.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first e $second';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -49882,4 +49897,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get boardFlagErrorFailed => 'Não foi possível enviar. Tente de novo.';
+
+  @override
+  String listAndPair(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String listAndMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listAndEnd(String first, String second) {
+    return '$first e $second';
+  }
 }

@@ -38609,6 +38609,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t send the flag. Try again.'**
   String get boardFlagErrorFailed;
+
+  /// CLDR's list pattern for exactly two items joined by 'and' ({first} and {second} are already-localised names). Applied by formatList in lib/l10n/list_format.dart; code never joins a list with a literal ', '. Must equal what Intl.ListFormat(locale, {type: 'conjunction'}) gives on web for two items (list_format.test.ts checks every ARB). Spanish 'y' becomes 'e' before an i sound in code, not here.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String listAndPair(String first, String second);
+
+  /// CLDR's list pattern between an item and the rest of a list of three or more ({first} is one item, {second} the rest, already joined). Also the separator of a plain run of facts in a screen-reader label. ja '、', most others ', '. Must equal web's Intl.ListFormat (list_format.test.ts).
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {second}'**
+  String listAndMiddle(String first, String second);
+
+  /// CLDR's list pattern for the last two items of a list of three or more joined by 'and' ({first} is the second-to-last item, {second} the last). en keeps the serial comma, de/fr/es/pt do not. Must equal web's Intl.ListFormat (list_format.test.ts).
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, and {second}'**
+  String listAndEnd(String first, String second);
 }
 
 class _AppLocalizationsDelegate

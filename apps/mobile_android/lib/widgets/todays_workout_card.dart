@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppIconSize, AppRadius;
 
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../overrun_format.dart';
 import '../plan_current.dart';
 import '../planned_size_label.dart';
@@ -66,14 +67,14 @@ class TodaysWorkoutCard extends StatelessWidget {
         ? null
         : l10n.todaysWorkoutAtPace(fmtPace(w.targetPaceSecPerKm));
     final overrun = done && overrunMetres != null ? fmtOverrun(overrunMetres!) : null;
-    final label = [
+    final label = formatList(l10n, kind: ListKind.plain, [
       done ? l10n.todaysWorkoutDone : l10n.todaysWorkoutToday,
       if (overrun != null) l10n.planWorkoutOverrunA11y(overrun),
       workoutKindLabel(l10n, kind),
       ?size,
       ?pattern,
       ?pace,
-    ].join(', ');
+    ]);
 
     final summary = Semantics(
       button: onTap != null,

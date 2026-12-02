@@ -1207,6 +1207,35 @@ date-named formatter calls joined by a dash, arrow or tilde, and a month name
 followed by a year, on web and in mobile `lib/`
 ([decisions.md § 2718](decisions.md)).
 
+## A list of localised items is formatted by the locale, never joined with ", "
+
+`names.join(', ')` reads as English punctuation in every other language:
+Japanese runs a list with `、`, German and French put their own "and" before
+the last item, Spanish says "e" rather than "y" before an "i" sound. Format a
+list with `formatList` — web `lib/i18n/list_format.ts` (on `Intl.ListFormat`,
+in the active locale), mobile `lib/l10n/list_format.dart` (Dart's `intl` has
+no list formatter, so the three CLDR patterns `listAndPair` /
+`listAndMiddle` / `listAndEnd` live in the ARBs). Two kinds:
+
+- **`and`** (the default) — a list a sentence names: plans in the way, races
+  to check, metrics a layout would drop. "A, B, and C" / "A、B、C" /
+  "A, B und C".
+- **`plain`** — the same separator with no conjunction: facts in a
+  screen-reader label, weekdays, checkpoint numbers, waypoint ranges,
+  identifiers such as backup section names. "1, 3, 5" / "1、3、5".
+
+Pass the items, not a joined string: an error that names several plans
+carries `planNames`, and the message formats them. The pair is a registered
+parity pair (`list_format`); `list_format.test.ts` holds every ARB's three
+patterns to what `Intl.ListFormat` gives, so a phone list reads like the web
+one. `separator_join_guard.test.ts` fails a literal `.join(', ')` (or
+`' and '`, `' or '`, `'、'`) on web and in mobile `lib/`, and a lookup glued
+to the next piece with `", "`; a join whose text never reaches a reader in
+their language (a CSS value, an HTTP header, a file export, the Coach's
+prompt) is named in its `LIST_JOIN_EXEMPT` map with a count and a reason
+([decisions.md § 2717](decisions.md)). A join of machine values with `','`
+(CSV, URL parameters) is not a list and is not checked.
+
 ## Mobile component themes — style in `AppTheme`, not at the call site
 
 On the Flutter apps, presentation that every instance of a widget should share lives in `packages/ui_kit/lib/src/theme/app_theme.dart` (both the `light` and `dark` getters), never repeated per call site. Five contracts are now themed, each guarded by a test in `packages/ui_kit/test/` ([decisions.md § 482](decisions.md) and [§ 487](decisions.md)):

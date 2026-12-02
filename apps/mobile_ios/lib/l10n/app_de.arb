@@ -6598,5 +6598,8 @@
   "boardFlagSent": "Danke. Wir sehen es uns an.",
   "boardFlagErrorAlreadyFlagged": "Du hast diese Zeit bereits gemeldet.",
   "boardFlagErrorGone": "Diese Zeit steht nicht mehr in der Bestenliste.",
-  "boardFlagErrorFailed": "Die Meldung konnte nicht gesendet werden. Versuch es noch einmal."
+  "boardFlagErrorFailed": "Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.",
+  "listAndPair": "{first} und {second}",
+  "listAndMiddle": "{first}, {second}",
+  "listAndEnd": "{first} und {second}"
 }

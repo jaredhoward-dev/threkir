@@ -6,6 +6,7 @@
 	import { activeFormatLocale, formatDateRange } from '#lib/format/time.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -253,18 +254,18 @@
 			} else if (outcome.kind === 'blocked') {
 				createError = m('seasonPlanner.blocked', {
 					plan: drafts[outcome.index].name,
-					existing: outcome.overlapping.map((p) => p.name).join(', '),
+					existing: formatList(outcome.overlapping.map((p) => p.name)),
 				});
 			} else if (outcome.kind === 'failed') {
 				created = outcome.created;
 				failedIndex = outcome.failedIndex;
 				const error = errorCopy(outcome.error, m, 'SeasonPlanner: error');
-				const remaining = drafts.slice(outcome.failedIndex).map((d) => d.name).join(', ');
+				const remaining = formatList(drafts.slice(outcome.failedIndex).map((d) => d.name));
 				createError =
 					outcome.created.length === 0
 						? m('seasonPlanner.failedNone', { error })
 						: m('seasonPlanner.failedPartial', {
-								created: outcome.created.map((c) => drafts[c.index].name).join(', '),
+								created: formatList(outcome.created.map((c) => drafts[c.index].name)),
 								failed: remaining,
 								error,
 							});
@@ -432,7 +433,7 @@
 			<h2 id="season-preview-title">{m('seasonPlanner.previewTitle')}</h2>
 			{#if !preview.ok}
 				<p class="error" role="alert" data-testid="season-refusal">
-					{m(REFUSAL_KEYS[preview.reason], { races: preview.races.join(', ') })}
+					{m(REFUSAL_KEYS[preview.reason], { races: formatList(preview.races) })}
 				</p>
 			{:else}
 				<p class="hint">{m('seasonPlanner.previewHint', { count: preview.plans.length })}</p>

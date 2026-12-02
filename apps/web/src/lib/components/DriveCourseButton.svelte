@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Modal from './Modal.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -93,7 +94,7 @@
 	}
 
 	function noteDetail(n: DriveNote): string | null {
-		if (n.services.length > 0) return n.services.map(serviceLabel).join(', ');
+		if (n.services.length > 0) return formatList(n.services.map(serviceLabel), 'plain');
 		if (n.cutoff?.clock) return m('courseDrive.cutoffClock', { clock: n.cutoff.clock });
 		if (n.cutoff?.elapsedS != null) {
 			return m('courseDrive.cutoffElapsed', { time: formatDuration(n.cutoff.elapsedS) });

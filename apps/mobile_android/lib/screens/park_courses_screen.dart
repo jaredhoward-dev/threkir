@@ -35,6 +35,7 @@ import '../backend_timeout.dart';
 import '../elevation_profile.dart' show elevationSeries;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../main.dart' show pendingArmRunWithRoute;
 import '../park_course_distance.dart';
@@ -115,7 +116,8 @@ class ParkCard extends StatelessWidget {
     final type = parkTypeLabel(l10n, park.kind, park.agency);
     return ListCard.flush(
       onTap: onTap,
-      semanticLabel: [park.name, type, ?summary].join(', '),
+      semanticLabel:
+          formatList(l10n, [park.name, type, ?summary], kind: ListKind.plain),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
