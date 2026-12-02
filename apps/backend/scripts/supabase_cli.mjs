@@ -195,8 +195,15 @@ export function tarballFromChecksums(checksums, asset) {
  * @param {string} file
  */
 function isWrapper(file) {
-	const st = fs.statSync(file);
-	return st.size < 64 * 1024 && fs.readFileSync(file, 'utf8').includes('supabase_cli.mjs');
+	// One descriptor for the size check and the read, so the file judged is
+	// the file read.
+	const fd = fs.openSync(file, 'r');
+	try {
+		if (fs.fstatSync(fd).size >= 64 * 1024) return false;
+		return fs.readFileSync(fd, 'utf8').includes('supabase_cli.mjs');
+	} finally {
+		fs.closeSync(fd);
+	}
 }
 
 /**
@@ -295,9 +302,9 @@ export async function ensurePinnedCli(version, cacheRoot) {
 	fs.mkdirSync(cacheRoot, { recursive: true });
 	const tmp = fs.mkdtempSync(path.join(cacheRoot, `.${version}-`));
 	try {
-		fs.writeFileSync(path.join(tmp, tarball.name), body);
-		execFileSync('tar', ['-xzf', path.join(tmp, tarball.name), '-C', tmp, 'supabase']);
-		fs.rmSync(path.join(tmp, tarball.name));
+		// The verified bytes go straight to tar; no copy of the download is
+		// left on disk.
+		execFileSync('tar', ['-xzf', '-', '-C', tmp, 'supabase'], { input: body });
 		fs.chmodSync(path.join(tmp, 'supabase'), 0o755);
 		fs.writeFileSync(path.join(tmp, 'supabase.sha256'), `${sha256File(path.join(tmp, 'supabase'))}\n`);
 		fs.rmSync(dir, { recursive: true, force: true });
