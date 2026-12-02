@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { projectTrack } from '#lib/routes/track_projection.ts';
+	import { previewPaths } from '#lib/routes/preview_paths.ts';
 	import type { TrackPoint } from '#lib/types.ts';
 
 	// Every course line of a park in one SVG thumbnail, projected into one
@@ -13,20 +13,11 @@
 	let vbW = $derived(100 * aspect);
 	const vbH = 100;
 
-	let paths = $derived.by(() => {
-		const drawn = lines.filter((l) => l.length >= 2);
-		const all = drawn.flat();
-		const projected = projectTrack(all, vbW, vbH, PAD);
-		if (projected.length === 0) return [];
-		const out: string[] = [];
-		let at = 0;
-		for (const line of drawn) {
-			const pts = projected.slice(at, at + line.length);
-			at += line.length;
-			out.push(pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '));
-		}
-		return out;
-	});
+	let paths = $derived.by(() =>
+		previewPaths(lines, vbW, vbH, PAD).map((pts) =>
+			pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '),
+		),
+	);
 </script>
 
 <svg

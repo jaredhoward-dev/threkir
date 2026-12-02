@@ -52,7 +52,9 @@
 	{...data}
 >
 	{#if safeUrl}
-		<img src={safeUrl} alt="" />
+		<!-- Avatars repeat down member lists, leaderboards and feeds that grow
+		     with the data, so an offscreen one waits until it is scrolled to. -->
+		<img src={safeUrl} alt="" loading="lazy" decoding="async" />
 	{:else}
 		{initial(name)}
 	{/if}
