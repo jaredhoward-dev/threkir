@@ -143,15 +143,27 @@
 	let mapRef = $state<ReturnType<typeof ParksMap> | null>(null);
 	let geoError = $state('');
 
+	// A fix can take up to the 15 s timeout; until it answers Near me is
+	// busy, so a second tap neither starts another request nor looks ignored.
+	let locating = $state(false);
+
 	function nearMe() {
+		if (locating) return;
 		geoError = '';
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
 			geoError = m('discover.geoNeedsHttps');
 			return;
 		}
+		locating = true;
 		navigator.geolocation.getCurrentPosition(
-			(pos) => mapRef?.showPlace({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-			() => (geoError = m('discover.geoFailed')),
+			(pos) => {
+				locating = false;
+				mapRef?.showPlace({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+			},
+			() => {
+				locating = false;
+				geoError = m('discover.geoFailed');
+			},
 			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
 		);
 	}
@@ -249,7 +261,7 @@
 					testid="parks-map"
 				/>
 				{#if mapShown}
-					<button type="button" class="btn btn-secondary btn-sm near-me" onclick={nearMe} data-testid="parks-near-me">
+					<button type="button" class="btn btn-secondary btn-sm near-me" onclick={nearMe} disabled={locating} aria-busy={locating} data-testid="parks-near-me">
 						<span class="material-symbols" aria-hidden="true">near_me</span>
 						{m('races.nearMe')}
 					</button>
