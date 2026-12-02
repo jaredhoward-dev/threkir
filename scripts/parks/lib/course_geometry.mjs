@@ -297,6 +297,7 @@ export function assertFootAccess(sequence, ways, footConfirmed = {}) {
  *   foot_confirmed?: Record<string, string>,
  *   road_connectors?: Record<string, string>,
  *   joins?: Array<{ nodes: number[], reason: string }>,
+ *   access_notes?: string[],
  * }} TrailReview
  */
 
@@ -326,6 +327,10 @@ export function assertTrailReview(sequence, ways, review) {
 	for (const [id, reason] of Object.entries(review.foot_confirmed ?? {})) {
 		if (!designated.has(Number(id))) throw new Error(`trail_review foot_confirmed lists way ${id}, which is not designated`);
 		if (typeof reason !== 'string' || reason.trim() === '') throw new Error(`trail_review foot_confirmed way ${id} needs the land manager's word as its reason`);
+	}
+	const notes = review.access_notes;
+	if (notes !== undefined && (!Array.isArray(notes) || notes.some((n) => typeof n !== 'string' || n.trim() === ''))) {
+		throw new Error('trail_review access_notes must be a list of sentences, each naming its source and checked date');
 	}
 	const connectors = new Set(Object.keys(review.road_connectors ?? {}).map(Number));
 	for (const [id, reason] of Object.entries(review.road_connectors ?? {})) {
