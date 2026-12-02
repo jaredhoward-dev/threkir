@@ -277,6 +277,32 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets(
+      'a filing in flight keeps the sheet up against back, and shows the '
+      'failure that lands after', (tester) async {
+    final api = _FakeApiClient()
+      ..gate = Completer<void>()
+      ..errorToThrow = Exception('SocketException: Failed host lookup');
+    await _openSheet(tester, api);
+    await tester.enterText(_notes, 'A hazard');
+    await tester.pump();
+    await tester.tap(_submit);
+    await tester.pump();
+
+    // The spinner on Send never settles; step the clock instead.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('park-course-report-sheet')), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    api.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(_error, findsOneWidget);
+    expect(find.text(_l10n.parkCourseReportErrorFailed), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   final refusals = <String, (Object, String Function())>{
     'already reported': (
       const FunctionException(

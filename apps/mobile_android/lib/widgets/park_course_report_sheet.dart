@@ -146,6 +146,7 @@ class _ParkCourseReportSheetState extends State<ParkCourseReportSheet> {
   @override
   Widget build(BuildContext context) => SheetDiscardGuard(
         isDirty: () => _notesCtl.text.trim().isNotEmpty || _emailCtl.text.trim().isNotEmpty,
+        isBusy: () => _busy,
         child: _sheet(context),
       );
 

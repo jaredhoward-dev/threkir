@@ -85,10 +85,14 @@ class SheetDiscardGuard extends StatefulWidget {
     required this.isDirty,
     required this.child,
     this.confirmBody,
+    this.isBusy,
   });
 
   final bool Function() isDirty;
   final Widget child;
+
+  /// A send still running: closing is refused, as [DiscardGuard.isBusy].
+  final bool Function()? isBusy;
 
   /// Replaces the generic "You have unsaved changes" message.
   final String? confirmBody;
@@ -119,7 +123,7 @@ class _SheetDiscardGuardState extends State<SheetDiscardGuard> {
     final closing =
         velocity > _minFlingVelocity ||
         (controller != null && controller.value < _closeProgressThreshold);
-    if (closing && !widget.isDirty()) {
+    if (closing && !widget.isDirty() && !(widget.isBusy?.call() ?? false)) {
       Navigator.of(context).pop();
       return;
     }
@@ -135,6 +139,7 @@ class _SheetDiscardGuardState extends State<SheetDiscardGuard> {
     return DiscardGuard(
       isDirty: widget.isDirty,
       confirmBody: widget.confirmBody,
+      isBusy: widget.isBusy,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onVerticalDragUpdate: _dragUpdate,

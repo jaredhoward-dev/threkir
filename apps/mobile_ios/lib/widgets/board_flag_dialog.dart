@@ -113,58 +113,63 @@ class _BoardFlagDialogState extends State<BoardFlagDialog> {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    return AlertDialog(
-      title: Text(l10n.boardFlagTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${widget.runnerName} · ${widget.timeLabel}',
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.boardFlagBody, style: muted),
-            const SizedBox(height: 8),
-            Text(
-              l10n.boardFlagReason,
-              style: muted?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('board-flag-note'),
-              controller: _noteCtl,
-              maxLength: kFlagNoteMax,
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: l10n.boardFlagNoteLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            if (_error != null)
+    // A flag in flight keeps the dialog up: dismissing it then would drop
+    // the answer, a failure included, where nobody can see it.
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: Text(l10n.boardFlagTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                _error!,
-                key: const Key('board-flag-error'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+                '${widget.runnerName} · ${widget.timeLabel}',
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              Text(l10n.boardFlagBody, style: muted),
+              const SizedBox(height: 8),
+              Text(
+                l10n.boardFlagReason,
+                style: muted?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('board-flag-note'),
+                controller: _noteCtl,
+                maxLength: kFlagNoteMax,
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: l10n.boardFlagNoteLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
-          ],
+              if (_error != null)
+                Text(
+                  _error!,
+                  key: const Key('board-flag-error'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: Text(l10n.reportCancel),
+          ),
+          FilledButton(
+            key: const Key('board-flag-submit'),
+            onPressed: !_busy && flagNoteValid(_noteCtl.text) ? _send : null,
+            child: Text(l10n.boardFlagSubmit),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(l10n.reportCancel),
-        ),
-        FilledButton(
-          key: const Key('board-flag-submit'),
-          onPressed: !_busy && flagNoteValid(_noteCtl.text) ? _send : null,
-          child: Text(l10n.boardFlagSubmit),
-        ),
-      ],
     );
   }
 }
