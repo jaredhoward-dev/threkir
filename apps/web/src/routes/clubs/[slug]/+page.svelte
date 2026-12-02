@@ -12,6 +12,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { clubRoleLabel, joinPolicyLabel, routeSurfaceLabel, rsvpStatusLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { onMount, onDestroy } from 'svelte';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { handleTablistKeydown } from '#lib/util/tablist.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { hashHue } from '#lib/format/avatar.ts';
@@ -443,6 +444,7 @@
 	// SUBSCRIBED status so e2e can wait deterministically before
 	// firing a service-role INSERT against the channel's filters.
 	let realtimeReady = $state(false);
+	const lifetime = componentLifetime();
 
 	onMount(async () => {
 		const initial = page.url.searchParams.get('tab');
@@ -457,6 +459,10 @@
 		// indefinitely (no reactive re-fetch when auth lifts later).
 		await auth.ready();
 		await load();
+		// Destroyed while loading (navigated away, or the root layout's
+		// hydration hand-off remounting the page): onDestroy has already run,
+		// so a channel or poll started now would outlive the page.
+		if (lifetime.aborted) return;
 		// Guard each side-effect: if subscribeRealtime throws (the
 		// `.on('postgres_changes', ...) after subscribe()` bug that
 		// bites when Supabase's RealtimeClient returns a cached
