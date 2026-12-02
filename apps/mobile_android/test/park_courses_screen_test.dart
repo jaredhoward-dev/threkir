@@ -922,16 +922,22 @@ void main() {
       await _settle(tester);
       Finder inList(Finder f) =>
           find.descendant(of: find.byType(ParksListScreen), matching: f);
-      expect(inList(find.text('Trail')), findsOneWidget);
+      // The list builds only the cards near the screen, so each label is
+      // scrolled to before it is read.
+      Future<void> seen(String label) async {
+        await tester.scrollUntilVisible(
+          inList(find.text(label)),
+          200,
+          scrollable: inList(find.byType(Scrollable)).first,
+        );
+        expect(inList(find.text(label)), findsOneWidget);
+      }
+
+      await seen('Wildlife refuge');
+      await seen('National forest');
+      await seen('State park');
+      await seen('Trail');
       expect(inList(find.text('Park')), findsNothing);
-      expect(inList(find.text('State park')), findsOneWidget);
-      await tester.scrollUntilVisible(
-        inList(find.text('Wildlife refuge')),
-        200,
-        scrollable: inList(find.byType(Scrollable)).first,
-      );
-      expect(inList(find.text('National forest')), findsOneWidget);
-      expect(inList(find.text('Wildlife refuge')), findsOneWidget);
       await _unmount(tester);
     });
 
