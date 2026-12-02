@@ -290,7 +290,6 @@ import {
 	normalisePlanWorkoutNotes,
 	shouldRescoreGlobalSegments,
 	stampGlobalSegmentsScored,
-	GLOBAL_SEGMENT_SCORING_LIMIT,
 	GLOBAL_SEGMENT_CANDIDATE_LIMIT,
 	GLOBAL_SEGMENT_CANDIDATE_PAD_M,
 } from './data_normalise';
@@ -11603,37 +11602,51 @@ export interface GlobalSegmentEffortWithSegment {
 	rank: number | null;
 }
 
-export async function fetchGlobalSegments(
-	limit = GLOBAL_SEGMENT_SCORING_LIMIT,
-): Promise<GlobalSegment[]> {
-	return (await fetchGlobalSegmentsWithError(limit)).segments;
+/// One catalogue segment as Segments explore reads it: what its pin, card,
+/// list row and filters show, and its stored preview in place of its line.
+/// The detail page reads its own segment whole (`fetchGlobalSegment`).
+export interface GlobalSegmentSummary
+	extends Pick<GlobalSegment, 'id' | 'name' | 'surface' | 'region' | 'distance_m' | 'elevation_m'> {
+	/** Null when the stored preview is missing or unreadable; such a segment has no pin. */
+	preview: CoursePreview | null;
 }
 
-/// Browse the catalogue. Region filtering is client-side (the curated v1
-/// catalogue is small); this fetch just pulls the active rows. Surfaces the
-/// error instead of swallowing to `[]` so the browse page can show a
-/// distinct error state rather than a false "empty catalogue".
-///
-/// The default IS the catalogue bound, not a convenience number. It read 200
-/// while the scoring sweep passed GLOBAL_SEGMENT_SCORING_LIMIT (500), so the
-/// two callers of one function disagreed about what "the whole catalogue"
-/// means and `/segments` dropped the alphabetical tail of any catalogue past
-/// 200 rows — silently, which is the same false-incomplete-result the error
-/// return above exists to prevent, one layer up.
-export async function fetchGlobalSegmentsWithError(
-	limit = GLOBAL_SEGMENT_SCORING_LIMIT,
-): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
-	const { data, error } = await supabase
-		.from(TABLES.global_segments)
-		.select('*')
-		.eq('is_active', true)
-		.order('name', { ascending: true })
-		.limit(limit);
-	if (error) {
-		console.error('fetchGlobalSegments failed', error);
-		return { segments: [], error: dbError(error) };
-	}
-	return { segments: (data ?? []).map(asGlobalSegment), error: null };
+/// The columns Segments explore reads: never `waypoints`.
+export const GLOBAL_SEGMENT_SUMMARY_COLUMNS = 'id, name, surface, region, distance_m, elevation_m, preview';
+
+/// Name order, the list's default; `id` makes it total.
+const GLOBAL_SEGMENT_NAME_ORDER: readonly KeysetKey[] = [
+	{ column: 'name', ascending: true, nullsFirst: false },
+	{ column: 'id', ascending: true, nullsFirst: false },
+];
+
+/// Every active catalogue segment for Segments explore (`/segments`), which
+/// draws, searches, filters and counts it on the client. Each row carries the
+/// segment's stored preview (at most 60 points, decisions § 2706), never its
+/// line: every park course is a catalogue segment, and reading each line
+/// whole came to about 15 MB at 500 segments. Walked by keyset like the park
+/// lists, so the set is whole however large the catalogue grows: the 500-row
+/// cap this replaced silently dropped the alphabetical tail (decisions
+/// § 2728). Throws on a failed read or a walk that ended short, so an outage
+/// never reads as an empty catalogue.
+export async function fetchGlobalSegmentSummaries(): Promise<GlobalSegmentSummary[]> {
+	const rows = await walkWholeCatalogue(GLOBAL_SEGMENT_NAME_ORDER, (after, limit) => {
+		let q = supabase.from(TABLES.global_segments).select(GLOBAL_SEGMENT_SUMMARY_COLUMNS).eq('is_active', true);
+		if (after) q = q.or(after);
+		for (const k of GLOBAL_SEGMENT_NAME_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	return rows.map((row) => ({
+		id: row.id,
+		name: row.name,
+		surface: row.surface,
+		region: row.region,
+		distance_m: row.distance_m,
+		elevation_m: row.elevation_m,
+		preview: parseCoursePreview(row.preview),
+	}));
 }
 
 export async function fetchGlobalSegment(id: string): Promise<GlobalSegment | null> {
@@ -11949,9 +11962,9 @@ export interface ParkCourse extends Omit<ParkCourseRow, 'checkpoints'> {
 
 const PARK_COLUMNS = '*, park_season, park_month';
 
-/// The park catalogue lists are read whole and then searched, ordered and
-/// counted on the client, so a read that stops short is a list that silently
-/// lost courses: PostgREST answers past `db.max-rows` (1000) with a 200 and no
+/// The park catalogue lists and Segments explore are read whole and then
+/// searched, ordered and counted on the client, so a read that stops short is
+/// a list that silently lost rows: PostgREST answers past `db.max-rows` (1000) with a 200 and no
 /// flag. Each one is walked by keyset cursor, and a walk that ended short fails
 /// rather than returning what it reached.
 async function walkWholeCatalogue<T extends object>(
@@ -11959,7 +11972,7 @@ async function walkWholeCatalogue<T extends object>(
 	fetchPage: (after: string | null, limit: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
 ): Promise<T[]> {
 	const walk = await walkKeyset(keys, fetchPage);
-	if (!walk.complete) throw dbError(walk.error ?? new Error('park catalogue walk ended short'));
+	if (!walk.complete) throw dbError(walk.error ?? new Error('catalogue walk ended short'));
 	return walk.rows;
 }
 

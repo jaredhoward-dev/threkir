@@ -479,8 +479,8 @@ function distantCatalogue(n: number): GlobalSegmentGeometry[] {
 }
 
 test('global sweep: rejects distant segments without walking the track for each', () => {
-	// The run-detail sweep scores one run against the whole catalogue
-	// (GLOBAL_SEGMENT_SCORING_LIMIT = 500). Scoring each segment in isolation
+	// The run-detail sweep scored one run against the whole catalogue (up
+	// to 500 segments). Scoring each segment in isolation
 	// walked every track point twice per segment before the check that
 	// rejected it, so the sweep cost segments x points — seconds of blocked
 	// main thread on a long track. The track may be walked a bounded number

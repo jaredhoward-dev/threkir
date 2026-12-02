@@ -20,7 +20,8 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { distanceInPreferred, formatElevation } from '#lib/format/units.svelte.ts';
-	import { fetchGlobalSegmentsWithError, type GlobalSegment } from '#lib/core/data.ts';
+	import { fetchGlobalSegmentSummaries, type GlobalSegmentSummary } from '#lib/core/data.ts';
+	import { coursePreviewExtent } from '#lib/parks/park_map.ts';
 	import {
 		catalogueRegions,
 		catalogueSurfaces,
@@ -41,13 +42,14 @@
 	// Routes → Explore segments, map first like Explore routes (decisions
 	// § 2611): every catalogue segment drawn on the map with its start pin, a
 	// tapped one as a card, and the segments in view as a list of their own
-	// (`?view=list`). The catalogue is world-readable and fetched whole, so the
-	// view, the search and the filters cost no round-trip, and the page works
-	// signed out.
+	// (`?view=list`). The catalogue is world-readable and fetched whole, every
+	// row as its stored 60-point preview rather than its line (decisions
+	// § 2728), so the view, the search and the filters cost no round-trip, and
+	// the page works signed out. The detail page reads a segment's own line.
 
 	type ListSort = CatalogueSort | 'nearest';
 
-	let segments = $state<GlobalSegment[]>([]);
+	let segments = $state<GlobalSegmentSummary[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 
@@ -78,9 +80,9 @@
 		{ value: 'climb', key: 'segments.browseSortClimb' },
 	];
 
-	function startOf(s: GlobalSegment): LatLng | null {
-		const p = s.waypoints[0];
-		return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? { lat: p.lat, lng: p.lng } : null;
+	/// The preview keeps both ends of the line, so its first point is the start.
+	function startOf(s: GlobalSegmentSummary): LatLng | null {
+		return s.preview?.line[0] ?? null;
 	}
 
 	const placed = $derived(segments.filter((s) => startOf(s) !== null));
@@ -88,9 +90,9 @@
 	const surfaces = $derived(catalogueSurfaces(segments));
 	/// The catalogue helpers answer in their own row type; these map that answer
 	/// back onto the full rows, in its order.
-	function byIds(rows: readonly { id: string }[]): GlobalSegment[] {
+	function byIds(rows: readonly { id: string }[]): GlobalSegmentSummary[] {
 		const byId = new Map(segments.map((s) => [s.id, s]));
-		return rows.map((r) => byId.get(r.id)).filter((s): s is GlobalSegment => !!s);
+		return rows.map((r) => byId.get(r.id)).filter((s): s is GlobalSegmentSummary => !!s);
 	}
 	const filtered = $derived(byIds(filterCatalogue(placed, { region, surface })));
 	/// Until the map has a view (no consent yet, or not laid out), every
@@ -103,7 +105,7 @@
 		const narrowed = byIds(filterCatalogue(inView, { query }));
 		if (sort !== 'nearest' || !origin) return byIds(sortCatalogue(narrowed, sort === 'nearest' ? 'name' : sort));
 		const o = origin;
-		const d = (s: GlobalSegment) => {
+		const d = (s: GlobalSegmentSummary) => {
 			const p = startOf(s)!;
 			return haversineMetres(o.lat, o.lng, p.lat, p.lng);
 		};
@@ -111,7 +113,7 @@
 	});
 	const filterCount = $derived((region != null ? 1 : 0) + (surface != null ? 1 : 0));
 
-	function pinOf(s: GlobalSegment): ExplorePin {
+	function pinOf(s: GlobalSegmentSummary): ExplorePin {
 		const p = startOf(s)!;
 		return {
 			id: s.id,
@@ -126,13 +128,13 @@
 	}
 	const pins = $derived(filtered.map(pinOf));
 	const lines = $derived<ExploreLine[]>(
-		filtered.map((s) => ({ id: s.id, coords: s.waypoints.map((w) => [w.lng, w.lat] as [number, number]) })),
+		filtered.map((s) => ({ id: s.id, coords: (s.preview?.line ?? []).map((w) => [w.lng, w.lat] as [number, number]) })),
 	);
 	const selected = $derived(segments.find((s) => s.id === selectedId) ?? null);
 	const pickItems = $derived(
 		(pickIds ?? [])
 			.map((id) => segments.find((s) => s.id === id))
-			.filter((s): s is GlobalSegment => !!s)
+			.filter((s): s is GlobalSegmentSummary => !!s)
 			.map((s) => ({ id: s.id, name: s.name, stats: stats(s) })),
 	);
 	const mapMatches = $derived(mapQuery.trim() ? byIds(filterCatalogue(filtered, { query: mapQuery })).slice(0, 20) : []);
@@ -147,7 +149,7 @@
 		return `${value.toFixed(2)} ${unit}`;
 	}
 
-	function stats(s: GlobalSegment): string {
+	function stats(s: GlobalSegmentSummary): string {
 		return [
 			fmtDist(s.distance_m),
 			s.elevation_m != null && Number(s.elevation_m) > 0 ? `${formatElevation(Number(s.elevation_m))} ↑` : null,
@@ -161,12 +163,7 @@
 		loading = true;
 		loadError = null;
 		try {
-			const res = await fetchGlobalSegmentsWithError();
-			if (res.error) {
-				loadError = errorCopy(res.error, m, 'segments: loadError');
-				return;
-			}
-			segments = res.segments;
+			segments = await fetchGlobalSegmentSummaries();
 		} catch (e) {
 			// A rejected fetch must not read as "the catalogue is empty".
 			loadError = errorCopy(e, m, 'segments: loadError');
@@ -194,7 +191,9 @@
 		pickIds = null;
 		searchOpen = false;
 		const s = segments.find((x) => x.id === id);
-		if (frame && s) mapRef?.fitLine(s.waypoints.map((w) => [w.lng, w.lat] as [number, number]));
+		// The preview's box is round the whole line, so it frames the segment
+		// as its full line would.
+		if (frame && s) mapRef?.fitLine(coursePreviewExtent(s.preview).map((w) => [w.lng, w.lat] as [number, number]));
 	}
 
 	function onPick(ids: string[]) {
@@ -460,7 +459,7 @@
 									testid="segment-card-{s.id}"
 								>
 									{#snippet thumbnail()}
-										<TrackPreview points={s.waypoints} />
+										<TrackPreview points={s.preview?.line ?? []} />
 									{/snippet}
 								</ExploreListCard>
 							</li>

@@ -7,12 +7,12 @@
  * haven't already run — the one thing a curated catalogue exists for. The
  * schema anticipated it (`global_segments.region` / `country_code` are
  * documented in `20270411_001` as the coarse filter/grouping columns "on
- * the browse page") and so does the fetcher (`fetchGlobalSegmentsWithError`
- * carries the browse-page error contract); only the surface was missing.
+ * the browse page"); only the surface was missing.
  *
- * Filtering is client-side because the curated v1 catalogue is bounded by
- * `GLOBAL_SEGMENT_SCORING_LIMIT` (500 rows) and already fetched whole — a
- * server round-trip per keystroke would buy nothing.
+ * Filtering is client-side because the catalogue is fetched whole for the
+ * map (`fetchGlobalSegmentSummaries`: every row walked by keyset, each one a
+ * 60-point preview rather than its line, decisions § 2728) — a server
+ * round-trip per keystroke would buy nothing.
  *
  * Pure module — no Supabase, no DOM, no runes.
  */
