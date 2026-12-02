@@ -437,6 +437,69 @@ class ParkCourseListing {
   const ParkCourseListing({required this.course, required this.segment});
 }
 
+/// One listed park course as the park lists read it (`fetchAllParkCourses`):
+/// the facts a list row and a park card show, and its segment's stored
+/// preview in place of the whole line, so the read stays small however many
+/// courses the catalogue holds (decisions § 2706). It is not a
+/// [ParkCourseListing], so a course screen cannot be handed one; it reads its
+/// own course by [id]. Mirrors the web `ParkCourseSummary` type.
+class ParkCourseSummary {
+  /// The `park_courses` columns the list reads, and its segment's
+  /// (`global_segments`) as an embed, never `waypoints`.
+  static const String select =
+      'id, park_id, slug, status, laps, course_shape, '
+      'global_segments(id, name, distance_m, preview)';
+
+  final String id;
+  final String parkId;
+  final String slug;
+  final String status;
+  final int? laps;
+  final String courseShape;
+  final String segmentId;
+  final String name;
+  final double distanceM;
+
+  /// `global_segments.preview` as stored, `{line, box}`; the app reads it with
+  /// `parseCoursePreview`.
+  final Object? preview;
+
+  const ParkCourseSummary({
+    required this.id,
+    required this.parkId,
+    required this.slug,
+    required this.status,
+    this.laps,
+    required this.courseShape,
+    required this.segmentId,
+    required this.name,
+    required this.distanceM,
+    this.preview,
+  });
+
+  /// One row of [select]; null when RLS hid the segment (a pulled one).
+  static ParkCourseSummary? fromRow(Map<String, dynamic> row) {
+    final segment = row['global_segments'];
+    if (segment is! Map) return null;
+    // PostgREST may send a numeric as a string; the row types read both.
+    final distance = segment['distance_m'];
+    return ParkCourseSummary(
+      id: row['id'] as String,
+      parkId: row['park_id'] as String,
+      slug: row['slug'] as String,
+      status: row['status'] as String,
+      laps: (row['laps'] as num?)?.toInt(),
+      courseShape: row['course_shape'] as String,
+      segmentId: segment['id'] as String,
+      name: segment['name'] as String,
+      distanceM: distance is num
+          ? distance.toDouble()
+          : double.tryParse('$distance') ?? double.nan,
+      preview: segment['preview'],
+    );
+  }
+}
+
 /// The fastest visible time on a park course in its park's current season
 /// (`park_course_records`). Mirrors the web `ParkCourseRecord` type.
 class ParkCourseRecord {

@@ -36,7 +36,7 @@ import 'park_courses_screen.dart' show ParkCard, ParkScreen;
 /// ([parkSearchMatches]).
 List<ParkListing> parksMatching(
   List<ParkListing> parks,
-  Map<String, List<ParkCourseListing>> coursesByPark,
+  Map<String, List<ParkCourseSummary>> coursesByPark,
   String query,
 ) {
   final terms = parkSearchTerms(query);
@@ -51,7 +51,7 @@ List<ParkListing> parksMatching(
           (coursesByPark[listing.park.id] ?? const []).any(
             (c) => parkSearchMatches(
               terms,
-              courseName: c.segment.name,
+              courseName: c.name,
               parkName: listing.park.name,
               regionCode: listing.park.regionCode,
             ),
@@ -62,15 +62,14 @@ List<ParkListing> parksMatching(
 
 /// Where each park's marker goes, by park id ([parkMarkerPoint]); a park with
 /// nowhere to go is left out. A park with a stored centroid is placed without
-/// reading its courses; one without is placed from its course lines, the
-/// map's only read of course geometry, so the caller works this out once per
-/// read, not per build (decisions § 2699): decoding every line cost 5 ms
-/// a build at 142 courses on a laptop and 39 ms at 1,500.
+/// reading its courses; one without is placed from its courses' stored
+/// previews ([coursePreviewExtent], the box round each whole line; decisions
+/// § 2706), the map's only read of course geometry, so the caller works this
+/// out once per read, not per build (decisions § 2699).
 Map<String, ParkMapPoint> parkPinPoints(
   List<ParkListing> parks,
-  Map<String, List<ParkCourseListing>> coursesByPark,
+  Map<String, List<ParkCourseSummary>> coursesByPark,
 ) {
-  double? degrees(Object? v) => v is num ? v.toDouble() : null;
   return {
     for (final listing in parks)
       listing.park.id: ?(parkMarkerPoint(
@@ -80,8 +79,8 @@ Map<String, ParkMapPoint> parkPinPoints(
           parkMarkerPoint(null, [
             for (final c in coursesByPark[listing.park.id] ?? const [])
               [
-                for (final w in c.segment.waypoints)
-                  (lat: degrees(w['lat']), lng: degrees(w['lng'])),
+                for (final p in coursePreviewExtent(parseCoursePreview(c.preview)))
+                  (lat: p.lat, lng: p.lng),
               ],
           ])),
   };
@@ -133,7 +132,7 @@ class _ParksScreenState extends State<ParksScreen> {
   /// Every listed course, by park id. A second read that places the parks
   /// with no stored centroid and decorates the list, so a failure leaves the
   /// parks listed without their lines.
-  Map<String, List<ParkCourseListing>> _coursesByPark = const {};
+  Map<String, List<ParkCourseSummary>> _coursesByPark = const {};
 
   /// Each park's marker point, worked out once per read ([parkPinPoints])
   /// rather than on every build: the page rebuilds on every settled pan and
@@ -208,9 +207,9 @@ class _ParksScreenState extends State<ParksScreen> {
     try {
       final courses =
           await api.fetchAllParkCourses().timeout(kBackendLoadTimeout);
-      final byPark = <String, List<ParkCourseListing>>{};
+      final byPark = <String, List<ParkCourseSummary>>{};
       for (final c in courses) {
-        byPark.putIfAbsent(c.course.parkId, () => []).add(c);
+        byPark.putIfAbsent(c.parkId, () => []).add(c);
       }
       if (!mounted) return;
       setState(() {
@@ -391,7 +390,7 @@ class _ParksScreenState extends State<ParksScreen> {
 class ParksListScreen extends StatefulWidget {
   final ApiClient? api;
   final List<ParkListing> parks;
-  final Map<String, List<ParkCourseListing>> coursesByPark;
+  final Map<String, List<ParkCourseSummary>> coursesByPark;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
 
