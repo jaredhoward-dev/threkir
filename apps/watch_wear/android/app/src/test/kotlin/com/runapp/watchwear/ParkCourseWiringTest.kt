@@ -32,16 +32,19 @@ class ParkCourseWiringTest {
 
     @Test
     fun `start builds the timer from the picked course, and every stored line fix feeds it at its stored ts`() {
-        assertTrue(body(vm, "fun start(").contains("courseTimer = courseTimerFor(route, _state.value.courses)"))
-        // The service publishes each line fix right after the track file
-        // stores it, in its own catch, and never an offTrack one (the server
-        // drops those from the line it times).
+        assertTrue(
+            body(vm, "fun start(").contains("courseTimer = courseTimerFor(route, _state.value.courses, _state.value.activityType)"),
+        )
+        // The service publishes each fix right after the track file stores
+        // it, in its own catch, an offTrack one flagged so the timer keeps it
+        // off the line it times and reads it for a mocked fix alone.
         val gps = body(service, "private fun onGps(")
-        val append = gps.indexOf("trackWriter?.append(")
-        val publish = gps.indexOf("if (track) publishCourseFix(p)")
+        val append = gps.indexOf("trackWriter?.append(p, distM = newDistance, offTrack = !track")
+        val publish = gps.indexOf("publishCourseFix(p, offTrack = !track)")
         assertTrue("published right after the append", append >= 0 && publish > append)
+        assertTrue("every stored fix, not just the line's", !gps.contains("if (track) publishCourseFix"))
         val pub = body(service, "private fun publishCourseFix(")
-        assertTrue(pub.contains("CourseFixFeed.publish(CourseFix.of(runId, p))"))
+        assertTrue(pub.contains("CourseFixFeed.publish(CourseFix.of(runId, p, offTrack))"))
         assertTrue("L4: its own catch", pub.contains("catch (e: Throwable)"))
         // The view model reads the feed, not the conflated metrics, each fix
         // in its own catch, at the fix's stored instant, for this run only.
@@ -51,7 +54,7 @@ class ParkCourseWiringTest {
         assertTrue(Regex("""try \{\s+advanceCourseTimer\(fix\)\s+\} catch""").containsMatchIn(observe))
         val advance = body(vm, "private fun advanceCourseTimer(")
         assertTrue(advance.contains("fix.runId != _state.value.thisRunId"))
-        assertTrue(advance.contains("timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble())"))
+        assertTrue(advance.contains("timer.offer(fix.lat, fix.lng, fix.epochMs.toDouble(), fix.mocked, fix.offTrack)"))
         assertTrue("never the latest point alone", !advance.contains("latestPoint"))
         assertTrue("the stage tick no longer feeds it", !body(vm, "private fun observeRecording(").contains("advanceCourseTimer"))
     }
@@ -156,6 +159,8 @@ class ParkCourseWiringTest {
         assertTrue(call >= 0)
         assertTrue("the summary gets the cue", ui.substring(call, ui.indexOf("Stage.RoutePicker", call)).contains("courseCue = state.courseCue"))
         val post = body(ui, "internal fun PostRunScreen(")
-        assertTrue("a finished course on the summary", post.contains("if (courseCue?.finishedS != null)"))
+        // A refused effort too, so the summary says it won't count, as the
+        // phone's does (decisions § 2707).
+        assertTrue("a finished or refused course on the summary", post.contains("if (courseCue?.closed == true)"))
     }
 }

@@ -119,6 +119,7 @@
     <string name="course_finished_best">Im Ziel! Bestzeit %1$s</string>
     <string name="course_checkpoint">Kontrollpunkt %1$d von %2$d</string>
     <string name="course_missed_checkpoint">Kontrollpunkt %1$d verpasst. Lauf zurück, sonst zählt dieser Lauf nicht.</string>
+    <string name="course_refused">Das zählt nicht als Streckenzeit. Dein Lauf ist trotzdem gespeichert.</string>
     <string name="route_course_caption">Strecke · %1$s</string>
     <string name="race_finish_recorded">Zieleinlauf erfasst</string>
     <string name="race_undo_resume">Nicht im Ziel? Fortsetzen</string>
