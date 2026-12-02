@@ -16,6 +16,8 @@ import 'package:flutter_map/flutter_map.dart'
     show FlutterMap, PolygonLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:ui_kit/ui_kit.dart' show EmptyState;
@@ -33,6 +35,15 @@ import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
+
+class _TempPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _TempPathProvider(this._root);
+  final Directory _root;
+
+  @override
+  Future<String?> getTemporaryPath() async => _root.path;
+}
 
 ParkListing _park({
   required String id,
@@ -3057,6 +3068,68 @@ void main() {
           matching: find.byWidgetPredicate((w) => w is OutlinedButton),
         ),
         findsOneWidget,
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a second tap on Share GPX while the share sheet is up shares '
+        'nothing more', (tester) async {
+      tallView(tester);
+      final tmp = Directory.systemTemp.createTempSync('park_course_gpx_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(tmp);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      final sheetUp = Completer<void>();
+      var shares = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(share, (call) async {
+        shares++;
+        await sheetUp.future;
+        return 'dev.fluttercommunity.plus/share/success';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(share, null));
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final button = find.byKey(const Key('park-course-share-gpx'));
+      await tester.ensureVisible(button);
+      // The file is written for real, so the tap runs where I/O completes.
+      await tester.runAsync(() async {
+        await tester.tap(button);
+        for (var i = 0; i < 100 && shares == 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pump();
+      expect(
+        tester.widget<ButtonStyleButton>(button).onPressed,
+        isNull,
+      );
+      await tester.runAsync(() async {
+        await tester.tap(button, warnIfMissed: false);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      expect(shares, 1);
+
+      await tester.runAsync(() async {
+        sheetUp.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(
+        tester.widget<ButtonStyleButton>(button).onPressed,
+        isNotNull,
       );
       await _unmount(tester);
     });

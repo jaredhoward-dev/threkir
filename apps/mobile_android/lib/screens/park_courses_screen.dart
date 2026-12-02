@@ -1314,12 +1314,18 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   /// Shares the course line as GPX with its checkpoints and the geometry
   /// credit, which has to travel with the file (OpenStreetMap's licence asks
   /// for it on the exported work).
+  /// A share in flight: a second tap would write the file again and open a
+  /// second share sheet over the first.
+  bool _sharingGpx = false;
+
   Future<void> _shareGpx(BuildContext anchor) async {
+    if (_sharingGpx) return;
     final l10n = AppLocalizations.of(context);
     final course = _c.course;
     final segment = _c.segment;
     final park = widget.listing.park;
     final guide = parseRouteGuide(course.routeGuide);
+    setState(() => _sharingGpx = true);
     try {
       final gpx = parkCourseGpx(
         name: segment.name,
@@ -1357,6 +1363,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           l10n.routeDetailShareFailed('GPX', friendlyError(l10n, e)),
         );
       }
+    } finally {
+      if (mounted) setState(() => _sharingGpx = false);
     }
   }
 
@@ -1595,13 +1603,17 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                           builder: (anchor) => canNavigate || zones != null
                               ? OutlinedButton.icon(
                                   key: const Key('park-course-share-gpx'),
-                                  onPressed: () => _shareGpx(anchor),
+                                  onPressed: _sharingGpx
+                                      ? null
+                                      : () => _shareGpx(anchor),
                                   icon: const Icon(Icons.ios_share),
                                   label: Text(l10n.parksShareGpx),
                                 )
                               : FilledButton.icon(
                                   key: const Key('park-course-share-gpx'),
-                                  onPressed: () => _shareGpx(anchor),
+                                  onPressed: _sharingGpx
+                                      ? null
+                                      : () => _shareGpx(anchor),
                                   icon: const Icon(Icons.ios_share),
                                   label: Text(l10n.parksShareGpx),
                                 ),
