@@ -1183,6 +1183,30 @@ after it, never an ASCII `: ` (times and format hints like 「10:00」「h:mm:ss
 keep theirs); `ja_fullwidth_parens.test.ts` fails the ASCII form in `ja.ts`,
 `app_ja.arb` and the ja help guides ([decisions.md § 2719](decisions.md)).
 
+## A span of days and a month with its year come from the formatter
+
+Two formatted dates joined with `" – "` or `" → "` impose the English
+separator (ja writes `～` with no space) and repeat what the ends share;
+`"{month} {year}"` glued in code imposes English order (ja writes `2026年11月`).
+On web, a span of days is `formatDateRange(start, end, options)` in
+`lib/format/time.ts`, which is `Intl.DateTimeFormat.formatRange`: it folds the
+shared fields (`Mar 3 – 9, 2026`, `3.–9. März 2026`) and takes the separator
+from CLDR. Pass `DATE_RANGE_MEDIUM` or `DATE_RANGE_SHORT` (the engine adds the
+years itself when the span crosses one). A bare `yyyy-mm-dd` is a calendar day,
+the same in every timezone. On mobile, `formatDateRange` in
+`l10n/date_format.dart` formats each end with an `intl` skeleton, writes a
+shared year once on the side the locale puts it, and joins with the
+catalogue's `commonDateRange`; `intl` has no interval formats, so the month is
+repeated where web folds it. A month with its year is `monthYearLabel` (web,
+`lib/format/calendar.ts`) or `formatMonthYear` (mobile), and a weekday date
+outside this year is `formatDowDateMed`, never `'$base, ${d.year}'`. A
+catalogue template whose range is bare punctuation takes one `{range}`
+(`seasonPlanner.planWindow`); one whose translators wrote the range as words
+("du {start} au {end}") keeps two dates. `date_range_guard.test.ts` fails two
+date-named formatter calls joined by a dash, arrow or tilde, and a month name
+followed by a year, on web and in mobile `lib/`
+([decisions.md § 2718](decisions.md)).
+
 ## Mobile component themes — style in `AppTheme`, not at the call site
 
 On the Flutter apps, presentation that every instance of a widget should share lives in `packages/ui_kit/lib/src/theme/app_theme.dart` (both the `light` and `dark` getters), never repeated per call site. Five contracts are now themed, each guarded by a test in `packages/ui_kit/test/` ([decisions.md § 482](decisions.md) and [§ 487](decisions.md)):

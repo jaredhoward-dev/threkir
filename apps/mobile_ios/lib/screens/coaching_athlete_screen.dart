@@ -212,8 +212,7 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
             : l10n.coachingAthleteAssignOverlapNamed(
                 name,
                 hit.name,
-                formatDateMed(hit.startDate, activeLocaleTag),
-                formatDateMed(hit.endDate, activeLocaleTag),
+                formatDateRange(hit.startDate, hit.endDate, activeLocaleTag),
               ),
       );
     } catch (e) {

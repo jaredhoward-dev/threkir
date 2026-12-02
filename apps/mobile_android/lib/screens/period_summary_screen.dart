@@ -83,7 +83,7 @@ String periodTitle(PeriodType period, DateTime anchor, String localeTag,
       return _l10nFor(localeTag).periodSummaryWeekOf(
           shortDate(periodStart(period, anchor, weekStartDay: weekStartDay), localeTag));
     case PeriodType.month:
-      return '${monthName(anchor.month, localeTag)} ${anchor.year}';
+      return formatMonthYear(DateTime(anchor.year, anchor.month), localeTag);
     case PeriodType.all:
       return _l10nFor(localeTag).historyRangeAll;
   }
@@ -100,9 +100,9 @@ String periodLabel(PeriodType period, DateTime anchor, String localeTag,
   switch (period) {
     case PeriodType.week:
       final end = DateTime(start.year, start.month, start.day + 6);
-      return '${shortDate(start, localeTag)} – ${shortDate(end, localeTag)}';
+      return formatDateRange(start, end, localeTag, withYear: false);
     case PeriodType.month:
-      return '${monthName(start.month, localeTag)} ${start.year}';
+      return formatMonthYear(DateTime(start.year, start.month), localeTag);
     case PeriodType.all:
       return _l10nFor(localeTag).historyRangeAll;
   }
@@ -205,9 +205,6 @@ String buildPeriodShareText({
 
 String shortDate(DateTime dt, String localeTag) =>
     formatDateShort(dt, localeTag);
-
-String monthName(int month, String localeTag) =>
-    formatMonthName(DateTime(2000, month), localeTag);
 
 String formatDurationCoarse(Duration d) {
   final h = d.inHours;

@@ -688,6 +688,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String commonDateRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
   String get settingsDevicesRemoveOverride => 'Quitar ajuste';
 
   @override
@@ -7658,8 +7663,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String planOverlapPlanLine(String name, String start, String end) {
-    return '$name: $start – $end';
+  String planOverlapPlanLine(String name, String range) {
+    return '$name: $range';
   }
 
   @override
@@ -15332,10 +15337,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   ) {
-    return 'Esas fechas se solapan con el plan «$plan» de $name ($start – $end). Elige una fecha de inicio posterior a su fin.';
+    return 'Esas fechas se solapan con el plan «$plan» de $name ($range). Elige una fecha de inicio posterior a su fin.';
   }
 
   @override
@@ -20341,14 +20345,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String seasonPlanPlanWindow(String start, String end, int weeks) {
+  String seasonPlanPlanWindow(String range, int weeks) {
     String _temp0 = intl.Intl.pluralLogic(
       weeks,
       locale: localeName,
       other: '$weeks semanas',
       one: '$weeks semana',
     );
-    return '$start – $end · $_temp0';
+    return '$range · $_temp0';
   }
 
   @override
@@ -20378,14 +20382,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get seasonPlanPlanCreated => 'Creado';
 
   @override
-  String seasonPlanRecoveryLine(String race, int days, String from, String to) {
+  String seasonPlanRecoveryLine(String race, int days, String range) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days días',
       one: '$days día',
     );
-    return 'Recuperación tras $race: $_temp0 sin plan ($from – $to)';
+    return 'Recuperación tras $race: $_temp0 sin plan ($range)';
   }
 
   @override

@@ -871,6 +871,18 @@
       }
     }
   },
+  "commonDateRange": "{start} – {end}",
+  "@commonDateRange": {
+    "description": "Joins the two ends of a span of days, each already formatted in the locale (formatDateRange in l10n/date_format.dart). The separator is the locale's: an en dash with spaces in the Latin-script locales, ja the full-width tilde with no space, the form web gets from Intl.DateTimeFormat.formatRange.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "settingsDevicesRemoveOverride": "Remove override",
   "@settingsDevicesRemoveOverride": {
     "description": "Tooltip for the per-row remove-override icon button in the device override editor"
@@ -9997,17 +10009,14 @@
       }
     }
   },
-  "planOverlapPlanLine": "{name}: {start} – {end}",
+  "planOverlapPlanLine": "{name}: {range}",
   "@planOverlapPlanLine": {
     "description": "One overlapping active plan in the plan-overlap dialog: its name and formatted date range",
     "placeholders": {
       "name": {
         "type": "String"
       },
-      "start": {
-        "type": "String"
-      },
-      "end": {
+      "range": {
         "type": "String"
       }
     }
@@ -19546,7 +19555,7 @@
       }
     }
   },
-  "coachingAthleteAssignOverlapNamed": "Those dates overlap {name}'s plan “{plan}” ({start} – {end}). Pick a start date after it ends.",
+  "coachingAthleteAssignOverlapNamed": "Those dates overlap {name}'s plan “{plan}” ({range}). Pick a start date after it ends.",
   "@coachingAthleteAssignOverlapNamed": {
     "description": "Banner when the server refused an assignment that overlaps the named plan of the athlete",
     "placeholders": {
@@ -19556,10 +19565,7 @@
       "plan": {
         "type": "String"
       },
-      "start": {
-        "type": "String"
-      },
-      "end": {
+      "range": {
         "type": "String"
       }
     }
@@ -25841,14 +25847,11 @@
       }
     }
   },
-  "seasonPlanPlanWindow": "{start} – {end} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}",
+  "seasonPlanPlanWindow": "{range} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}",
   "@seasonPlanPlanWindow": {
     "description": "Season planner (issue #1181)",
     "placeholders": {
-      "start": {
-        "type": "String"
-      },
-      "end": {
+      "range": {
         "type": "String"
       },
       "weeks": {
@@ -25903,7 +25906,7 @@
   "@seasonPlanPlanCreated": {
     "description": "Season planner (issue #1181)"
   },
-  "seasonPlanRecoveryLine": "Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({from} – {to})",
+  "seasonPlanRecoveryLine": "Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({range})",
   "@seasonPlanRecoveryLine": {
     "description": "Season planner (issue #1181)",
     "placeholders": {
@@ -25913,10 +25916,7 @@
       "days": {
         "type": "int"
       },
-      "from": {
-        "type": "String"
-      },
-      "to": {
+      "range": {
         "type": "String"
       }
     }

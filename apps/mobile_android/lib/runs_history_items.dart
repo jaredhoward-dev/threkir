@@ -112,6 +112,7 @@ HistoryFilterSummary summariseRuns(List<Run> runs) {
 }
 
 String _monthLabel(DateTime d, DateTime now, String localeTag) {
-  final name = formatMonthName(d, localeTag);
-  return d.year == now.year ? name : '$name ${d.year}';
+  return d.year == now.year
+      ? formatMonthName(d, localeTag)
+      : formatMonthYear(d, localeTag);
 }
