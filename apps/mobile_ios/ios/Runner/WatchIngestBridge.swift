@@ -380,7 +380,7 @@ import WatchConnectivity
                 ))
                 return
             }
-            guard Self.canPushRoute() else {
+            guard deliverParkCourse(payload) else {
                 result(FlutterError(
                     code: "watch_unavailable",
                     message: "No paired Apple Watch running the app",
@@ -388,7 +388,6 @@ import WatchConnectivity
                 ))
                 return
             }
-            WCSession.default.transferUserInfo(payload)
             result(nil)
         case "push_workout":
             guard let args = call.arguments as? [String: Any],
@@ -631,6 +630,63 @@ import WatchConnectivity
         ]
     }
 
+    // MARK: - Park course clear held for a watch that is not there
+
+    /// A sign-out's course clear that found no watch to take it (unpaired, or
+    /// the watch app deleted). Persisted, so it outlives the phone app too.
+    static let pendingParkCourseClearKey = "watch_park_course_clear_pending"
+
+    /// Where the pending clear is kept. A test hands in its own suite.
+    var parkCourseDefaults: UserDefaults = .standard
+
+    var parkCourseClearPending: Bool {
+        get { parkCourseDefaults.bool(forKey: Self.pendingParkCourseClearKey) }
+        set { parkCourseDefaults.set(newValue, forKey: Self.pendingParkCourseClearKey) }
+    }
+
+    /// Whether WCSession can take a transfer for the watch app now. Its own
+    /// method so a test can answer it without a live session.
+    func canDeliverParkCourse() -> Bool { Self.canPushRoute() }
+
+    func transferParkCourse(_ payload: [String: Any]) {
+        WCSession.default.transferUserInfo(payload)
+    }
+
+    /// Hand a checked `park_course` payload to the watch, or hold it. Returns
+    /// false only for a course arm with no watch to take it, which the caller
+    /// is told about.
+    ///
+    /// A CLEAR with no watch is held as `parkCourseClearPending` and sent the
+    /// next time the session can deliver (`flushPendingParkCourseClear`, on
+    /// activation and on every watch-state change). Refusing it, as this did,
+    /// left the departing runner's course on a watch that came back later
+    /// (decisions § 2716). Not `updateApplicationContext`: it fails in the
+    /// same unpaired / app-missing states (`WCError.deviceNotPaired`,
+    /// `.watchAppNotInstalled`), its one slot holds the preference context a
+    /// prefs push overwrites whole, and it is unordered against the arms,
+    /// which ride `transferUserInfo`, so a stale clear could land after a
+    /// newer arm. Held here, the clear joins the same in-order queue.
+    ///
+    /// Anything delivered supersedes a held clear: it states the course the
+    /// wrist should hold now.
+    func deliverParkCourse(_ payload: [String: Any]) -> Bool {
+        let isClear = (payload["park_course"] as? [String: Any])?.isEmpty == true
+        guard canDeliverParkCourse() else {
+            if isClear { parkCourseClearPending = true }
+            return isClear
+        }
+        transferParkCourse(payload)
+        parkCourseClearPending = false
+        return true
+    }
+
+    /// Send a held clear once the session can deliver it.
+    func flushPendingParkCourseClear() {
+        guard parkCourseClearPending, canDeliverParkCourse() else { return }
+        transferParkCourse(["park_course": [String: Any]()])
+        parkCourseClearPending = false
+    }
+
     /// Repack the wrist picker's starred list for `transferUserInfo`.
     ///
     /// Every element goes through `routeUserInfo(from:)` — the SAME validator
@@ -676,6 +732,13 @@ import WatchConnectivity
         guard activationState == .activated else { return }
         flushPending()
         flushPendingRaceResults()
+        flushPendingParkCourseClear()
+    }
+
+    /// Pairing or the watch app's install state changed: a held course clear
+    /// may now have a watch to go to.
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        flushPendingParkCourseClear()
     }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
