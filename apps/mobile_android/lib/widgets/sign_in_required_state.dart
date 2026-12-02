@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import '../screens/sign_in_screen.dart';
+import '../screen_names.dart';
 
 /// Shared signed-out state for auth-required surfaces. Renders "sign in to
 /// do this" with a working sign-in CTA instead of a generic error + a Retry
@@ -67,7 +68,10 @@ class SignInRequiredState extends StatelessWidget {
 
   Future<void> _signIn(BuildContext context, ApiClient api) async {
     final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => SignInScreen(apiClient: api)),
+      MaterialPageRoute(
+        settings: ScreenName.signIn.settings,
+        builder: (_) => SignInScreen(apiClient: api),
+      ),
     );
     if (ok == true) onSignedIn?.call();
   }
@@ -94,7 +98,10 @@ Future<bool> ensureSignedIn(
   final resolved = resolveApiForSignIn(api);
   if (resolved == null) return false;
   final ok = await Navigator.of(context).push<bool>(
-    MaterialPageRoute(builder: (_) => SignInScreen(apiClient: resolved)),
+    MaterialPageRoute(
+      settings: ScreenName.signIn.settings,
+      builder: (_) => SignInScreen(apiClient: resolved),
+    ),
   );
   if (ok == true) onSignedIn?.call();
   return false;

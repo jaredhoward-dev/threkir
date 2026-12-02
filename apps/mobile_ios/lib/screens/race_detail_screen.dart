@@ -37,6 +37,7 @@ import '../widgets/undo_bar.dart';
 import 'course_drive_screen.dart';
 import 'plan_new_screen.dart';
 import 'races_screen.dart' show showRaceImportSheet;
+import '../screen_names.dart';
 
 /// Who listed a race. Provider names are brands and stay untranslated;
 /// `manual` (or anything unknown) is a hand-added listing, credited to the
@@ -130,6 +131,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
 
   void _openCourseDrive(String title, String routeId) {
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.courseDrive.settings,
       builder: (_) => CourseDriveScreen(
         title: title,
         load: () async {
@@ -694,6 +696,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   }) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planNew.settings,
         builder: (_) => PlanNewScreen(
           training: _training,
           raceDateIso: race.raceDate,

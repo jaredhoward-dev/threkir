@@ -16,6 +16,7 @@ import '../typed_decimal.dart';
 import 'full_screen_form.dart';
 import 'gym_routine_picker.dart';
 import 'session_plan_picker.dart';
+import '../screen_names.dart';
 
 /// Full-screen dialog for creating a new event under a club. Mirrors
 /// the web `EventEditor.svelte` (one-off / weekly / biweekly / monthly, with
@@ -38,6 +39,7 @@ Future<String?> showEventFormSheet(
   final formKey = GlobalKey<_EventFormState>();
   return showFullScreenForm<String>(
     context,
+    name: ScreenName.eventForm,
     title: AppLocalizations.of(context).eventFormTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,

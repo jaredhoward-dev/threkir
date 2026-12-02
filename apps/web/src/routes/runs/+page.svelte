@@ -5,7 +5,14 @@
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
 	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
 	import { RUN_SOURCES, sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
-	import { formatDate, formatDuration } from '#lib/format/time.ts';
+	import {
+		formatDate,
+		formatDateRange,
+		formatDateShort,
+		formatDuration,
+		DATE_RANGE_MEDIUM,
+		DATE_RANGE_SHORT,
+	} from '#lib/format/time.ts';
 	import { fetchRunsWithError, deleteRuns } from '#lib/core/data.ts';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import { periodStart } from '#lib/training/goals.ts';
@@ -673,23 +680,17 @@
 		}
 	}
 
-	/// Compact label for the toolbar chip when a custom range is set.
-	/// "May 1 – May 7" (cross-year picks add the year suffix). The chip
-	/// itself is hidden when both bounds are empty, so this function
-	/// only runs in states where at least one bound is set.
+	/// Compact label for the toolbar chip when a custom range is set, in the
+	/// reader's locale: "May 1 – 7", with the year when either bound is not
+	/// this year. The chip itself is hidden when both bounds are empty, so this
+	/// function only runs in states where at least one bound is set.
 	function customRangeChipLabel(): string {
-		const months = [
-			'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-			'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-		];
-		const fmt = (s: string) => {
-			const d = new Date(s + 'T00:00:00');
-			const base = `${months[d.getMonth()]} ${d.getDate()}`;
-			return d.getFullYear() === new Date().getFullYear()
-				? base
-				: `${base}, ${d.getFullYear()}`;
-		};
-		if (customFrom && customTo) return `${fmt(customFrom)} – ${fmt(customTo)}`;
+		const thisYear = String(new Date().getFullYear());
+		const withYear = [customFrom, customTo].some((s) => s && s.slice(0, 4) !== thisYear);
+		if (customFrom && customTo) {
+			return formatDateRange(customFrom, customTo, withYear ? DATE_RANGE_MEDIUM : DATE_RANGE_SHORT);
+		}
+		const fmt = withYear ? formatDate : formatDateShort;
 		if (customFrom) return m('runs.rangeFrom', { date: fmt(customFrom) });
 		return m('runs.rangeUntil', { date: fmt(customTo) });
 	}

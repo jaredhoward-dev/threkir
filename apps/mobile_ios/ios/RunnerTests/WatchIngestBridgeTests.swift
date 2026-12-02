@@ -272,6 +272,104 @@ final class WatchIngestBridgeTests: XCTestCase {
         })
     }
 
+    // MARK: - Park course clear held for a missing watch
+
+    /// Answers whether a watch is there, and records what would have gone to
+    /// `transferUserInfo`, so the hold-and-flush rule runs without a session.
+    private final class ParkCourseBridge: WatchIngestBridge {
+        var watchThere = false
+        var transferred: [[String: Any]] = []
+
+        override func canDeliverParkCourse() -> Bool { watchThere }
+
+        override func transferParkCourse(_ payload: [String: Any]) {
+            transferred.append(payload)
+        }
+    }
+
+    private let courseClear: [String: Any] = ["park_course": [String: Any]()]
+
+    private func isClear(_ payload: [String: Any]) -> Bool {
+        (payload["park_course"] as? [String: Any])?.isEmpty == true
+    }
+
+    /// A bridge on its own defaults suite, removed when the test ends.
+    private func parkCourseBridge(suite: String? = nil) -> ParkCourseBridge {
+        let name = suite ?? "WatchIngestBridgeTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        if suite == nil {
+            addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        }
+        let bridge = ParkCourseBridge()
+        bridge.parkCourseDefaults = defaults
+        return bridge
+    }
+
+    func testASignOutClearWithNoWatchIsHeldRatherThanRefused() {
+        // The sign-out clear used to be refused here, so a watch unpaired or
+        // missing the app at sign-out kept the departing runner's course.
+        let bridge = parkCourseBridge()
+        XCTAssertTrue(bridge.deliverParkCourse(courseClear))
+        XCTAssertTrue(bridge.transferred.isEmpty)
+        XCTAssertTrue(bridge.parkCourseClearPending)
+    }
+
+    func testAHeldClearGoesWhenTheWatchComesBack() {
+        let bridge = parkCourseBridge()
+        _ = bridge.deliverParkCourse(courseClear)
+        bridge.flushPendingParkCourseClear()
+        XCTAssertTrue(bridge.transferred.isEmpty, "still no watch to take it")
+        bridge.watchThere = true
+        bridge.sessionWatchStateDidChange(WCSession.default)
+        XCTAssertEqual(bridge.transferred.count, 1)
+        XCTAssertTrue(isClear(bridge.transferred[0]))
+        XCTAssertFalse(bridge.parkCourseClearPending)
+        bridge.flushPendingParkCourseClear()
+        XCTAssertEqual(bridge.transferred.count, 1, "sent once")
+    }
+
+    func testActivationSendsAHeldClear() {
+        let bridge = parkCourseBridge()
+        _ = bridge.deliverParkCourse(courseClear)
+        bridge.watchThere = true
+        bridge.session(WCSession.default, activationDidCompleteWith: .activated, error: nil)
+        XCTAssertEqual(bridge.transferred.count, 1)
+        XCTAssertTrue(isClear(bridge.transferred[0]))
+    }
+
+    func testAHeldClearOutlivesTheBridgeThatHeldIt() {
+        let name = "WatchIngestBridgeTests.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        _ = parkCourseBridge(suite: name).deliverParkCourse(courseClear)
+        let relaunched = parkCourseBridge(suite: name)
+        relaunched.watchThere = true
+        relaunched.flushPendingParkCourseClear()
+        XCTAssertEqual(relaunched.transferred.count, 1)
+    }
+
+    func testACourseArmWithNoWatchIsStillRefusedAndTheHeldClearStands() throws {
+        let arm = try XCTUnwrap(WatchIngestBridge.parkCourseUserInfo(from: ["park_course": parkCourse]))
+        let bridge = parkCourseBridge()
+        _ = bridge.deliverParkCourse(courseClear)
+        XCTAssertFalse(bridge.deliverParkCourse(arm))
+        XCTAssertTrue(bridge.transferred.isEmpty)
+        XCTAssertTrue(bridge.parkCourseClearPending)
+    }
+
+    func testADeliveredArmSupersedesAHeldClear() throws {
+        // The arm states the course the wrist should hold now; a stale clear
+        // sent after it would take that course off again.
+        let arm = try XCTUnwrap(WatchIngestBridge.parkCourseUserInfo(from: ["park_course": parkCourse]))
+        let bridge = parkCourseBridge()
+        _ = bridge.deliverParkCourse(courseClear)
+        bridge.watchThere = true
+        XCTAssertTrue(bridge.deliverParkCourse(arm))
+        XCTAssertFalse(bridge.parkCourseClearPending)
+        bridge.flushPendingParkCourseClear()
+        XCTAssertEqual(bridge.transferred.count, 1)
+        XCTAssertFalse(isClear(bridge.transferred[0]))
+    }
+
     // MARK: - Ingest payload
 
     private var fullMetadata: [String: Any] {

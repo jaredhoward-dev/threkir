@@ -4,7 +4,8 @@
 -- The original 4h cutoff (20260509_001) deleted the live feed mid-run for any
 -- ultra. The boundary is now 48h to match race_pings (20261213_001). Seed one
 -- ping just inside the window (47h59m old -> must survive) and one well past it
--- (72h old -> must be reaped), call the cleanup, and assert the split.
+-- (72h old -> must be reaped), call the cleanup, and assert the split on this
+-- run's pings.
 --
 -- Runs as superuser so the spectator-visibility RLS is out of the way — the
 -- assertion is the purge boundary, not RLS.
@@ -35,10 +36,16 @@ values
    '00000000-0000-0000-0000-00000000ee01',
    now() - interval '72 hours', 47.38, 8.55);
 
+-- The purge sweeps every run's pings, so its return counts any other data's
+-- stale pings too: hold it to the rows it removed, and read this run's pings.
+create temp table ping_purge as
+select count(*)::int as before_all, null::integer as returned from live_run_pings;
+update ping_purge set returned = cleanup_stale_live_run_pings();
+
 select is(
-  (select cleanup_stale_live_run_pings()),
-  1,
-  'cleanup_stale_live_run_pings purges exactly the one ping past the 48h cutoff'
+  (select returned from ping_purge),
+  (select before_all - (select count(*)::int from live_run_pings) from ping_purge),
+  'cleanup_stale_live_run_pings returns the number of pings it purged'
 );
 select is(
   (select count(*)::int from live_run_pings

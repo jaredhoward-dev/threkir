@@ -26,6 +26,7 @@ import '../widgets/pending_sync_banner.dart';
 import '../widgets/surface_peer_strip.dart';
 import '../widgets/top_banner.dart';
 import 'gear_rotations_screen.dart';
+import '../screen_names.dart';
 
 /// Settings → Gear: per-user inventory of shoes and bikes plus the
 /// rolled-up total mileage each item has accrued via assigned runs.
@@ -154,6 +155,7 @@ class _GearScreenState extends State<GearScreen> {
     if (api == null || api.userId == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.gearRotations.settings,
         builder: (_) => GearRotationsScreen(api: api, gearStore: widget.store),
       ),
     );

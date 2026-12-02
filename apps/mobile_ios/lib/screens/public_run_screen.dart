@@ -20,6 +20,7 @@ import '../widgets/run_segment_efforts.dart';
 import '../widgets/run_social_section.dart';
 import '../widgets/shared_with_you_chip.dart';
 import '../widgets/loading_skeletons.dart';
+import '../screen_names.dart';
 
 /// Read-only non-owner view of a single run. Mirrors the web
 /// `/share/run/[id]` route for a public run, and the non-owner branch of
@@ -350,6 +351,7 @@ class _LiveBanner extends StatelessWidget {
               label: Text(l10n.publicRunWatchLive),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
+                  settings: ScreenName.liveSpectator.settings,
                   builder: (_) => LiveSpectatorScreen(api: api, runId: runId),
                 ),
               ),

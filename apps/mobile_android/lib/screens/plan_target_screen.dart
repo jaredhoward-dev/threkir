@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../local_run_store.dart';
 import '../push_target.dart';
+import '../screen_names.dart';
 import '../training_service.dart';
 import 'plan_detail_screen.dart';
 import 'workout_detail_screen.dart';
@@ -33,3 +34,9 @@ Widget planTargetScreen(
     runStore: runStore,
   );
 }
+
+/// The name of the screen [planTargetScreen] opens for [target].
+ScreenName planTargetName(PushTarget target) =>
+    target.kind == PushTargetKind.planWorkout && target.workoutId != null
+        ? ScreenName.planWorkout
+        : ScreenName.planDetail;

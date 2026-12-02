@@ -25,6 +25,7 @@ import 'gym_records_screen.dart';
 import 'gym_session_screen.dart';
 import 'routine_library_screen.dart';
 import 'sessions_screen.dart';
+import '../screen_names.dart';
 
 /// Total working volume (Σ reps·weight, rounded) for a stored workout — the
 /// list-row stat. Sets missing reps or weight contribute nothing.
@@ -306,6 +307,7 @@ class _GymScreenState extends State<GymScreen>
   void _openRoutines() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.routineLibrary.settings,
         builder: (_) => RoutineLibraryScreen(
           api: widget.api,
           store: _routineStore,
@@ -319,6 +321,7 @@ class _GymScreenState extends State<GymScreen>
   void _openSessions(ApiClient api) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.sessions.settings,
         builder: (_) => SessionsScreen(api: api, gymStore: widget.store),
       ),
     );
@@ -327,6 +330,7 @@ class _GymScreenState extends State<GymScreen>
   void _openRecords() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.gymRecords.settings,
         builder: (_) => GymRecordsScreen(api: widget.api, store: widget.store),
       ),
     );
@@ -353,6 +357,7 @@ class _GymScreenState extends State<GymScreen>
   Future<void> _open(StoredGymWorkout w) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.gymWorkout.settings,
         builder: (_) => GymDetailScreen(
           api: widget.api,
           store: widget.store,
@@ -389,6 +394,7 @@ class _GymScreenState extends State<GymScreen>
       ({StoredGymWorkout draft, StoredRoutine routine}) d) async {
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: ScreenName.gymSession.settings,
         builder: (_) => GymSessionScreen(
           api: widget.api,
           routine: d.routine,

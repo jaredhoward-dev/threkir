@@ -43,6 +43,7 @@ import '../widgets/place_search_panel.dart';
 import '../race_service.dart';
 import 'public_route_screen.dart';
 import 'race_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Route-discovery browser. Mobile mirror of the web RouteHeatmap.svelte
 /// surface (web keeps its desktop sidebar — this is a deliberate
@@ -551,6 +552,7 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.raceDetail.settings,
       builder: (_) => RaceDetailScreen(
         service: RaceService(api: widget.api),
         listingId: raceId,
@@ -1336,6 +1338,7 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
+                          settings: ScreenName.publicRoute.settings,
                           builder: (_) => PublicRouteScreen(
                             api: widget.api,
                             routeId: p.id,

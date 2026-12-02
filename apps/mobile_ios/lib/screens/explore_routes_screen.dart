@@ -28,6 +28,7 @@ import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
+import '../screen_names.dart';
 
 /// A public route on the Explore map: the pin's facts, as an [ExplorePin] the
 /// viewport rules can filter, sort and count.
@@ -366,6 +367,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     if (api == null) return;
     Navigator.of(context)
         .push(MaterialPageRoute<void>(
+          settings: ScreenName.publicRoute.settings,
           builder: (_) => PublicRouteScreen(api: api, routeId: id),
         ))
         .then((_) => _loadBookmarkedIds());
@@ -570,6 +572,7 @@ class _ExploreRoutesScreenState extends State<ExploreRoutesScreen> {
     final api = widget.apiClient;
     final id = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: ScreenName.exploreRoutesList.settings,
         builder: (_) => ExploreListPage<ExploreRoutePin>(
           title: l10n.exploreMapListRoutesTitle,
           changes: _changes,

@@ -983,6 +983,12 @@ abstract class AppLocalizations {
   /// **'{first}. {second}'**
   String commonSentencePair(String first, String second);
 
+  /// Joins the two ends of a span of days, each already formatted in the locale (formatDateRange in l10n/date_format.dart). The separator is the locale's: an en dash with spaces in the Latin-script locales, ja the full-width tilde with no space, the form web gets from Intl.DateTimeFormat.formatRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String commonDateRange(String start, String end);
+
   /// Tooltip for the per-row remove-override icon button in the device override editor
   ///
   /// In en, this message translates to:
@@ -11969,8 +11975,8 @@ abstract class AppLocalizations {
   /// One overlapping active plan in the plan-overlap dialog: its name and formatted date range
   ///
   /// In en, this message translates to:
-  /// **'{name}: {start} – {end}'**
-  String planOverlapPlanLine(String name, String start, String end);
+  /// **'{name}: {range}'**
+  String planOverlapPlanLine(String name, String range);
 
   /// Plan-overlap dialog hint when only Replace is offered
   ///
@@ -23863,12 +23869,11 @@ abstract class AppLocalizations {
   /// Banner when the server refused an assignment that overlaps the named plan of the athlete
   ///
   /// In en, this message translates to:
-  /// **'Those dates overlap {name}\'s plan “{plan}” ({start} – {end}). Pick a start date after it ends.'**
+  /// **'Those dates overlap {name}\'s plan “{plan}” ({range}). Pick a start date after it ends.'**
   String coachingAthleteAssignOverlapNamed(
     String name,
     String plan,
-    String start,
-    String end,
+    String range,
   );
 
   /// Banner when the server refused an overlapping assignment and the screen cannot name the plan
@@ -31894,8 +31899,8 @@ abstract class AppLocalizations {
   /// Season planner (issue #1181)
   ///
   /// In en, this message translates to:
-  /// **'{start} – {end} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}'**
-  String seasonPlanPlanWindow(String start, String end, int weeks);
+  /// **'{range} · {weeks, plural, one{{weeks} week} other{{weeks} weeks}}'**
+  String seasonPlanPlanWindow(String range, int weeks);
 
   /// Season planner (issue #1181)
   ///
@@ -31935,8 +31940,8 @@ abstract class AppLocalizations {
   /// Season planner (issue #1181)
   ///
   /// In en, this message translates to:
-  /// **'Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({from} – {to})'**
-  String seasonPlanRecoveryLine(String race, int days, String from, String to);
+  /// **'Recovery after {race}: {days, plural, one{{days} day} other{{days} days}} with no plan ({range})'**
+  String seasonPlanRecoveryLine(String race, int days, String range);
 
   /// Season planner (issue #1181)
   ///

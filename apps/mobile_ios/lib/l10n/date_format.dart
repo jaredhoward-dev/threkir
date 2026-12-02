@@ -1,4 +1,8 @@
+import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
+
+import 'gen/app_localizations.dart';
+import 'locale_support.dart';
 
 /// Locale-aware date formatting, centralising what used to be a dozen
 /// hand-rolled English month/day arrays scattered across the screens. Every
@@ -52,6 +56,60 @@ String formatMonthName(DateTime dt, String tag) =>
 /// board shows; pass a synthetic local `DateTime(year, month)`.
 String formatMonthYear(DateTime dt, String tag) =>
     DateFormat.yMMMM(tag).format(_local(dt));
+
+/// Weekday + medium date, locale-ordered: `Fri, May 15, 2026` (en),
+/// `Fr., 15. Mai 2026` (de), `2026年5月15日(金)` (ja). The year-bearing form
+/// of [formatDowDateShort], for a date outside the current year.
+String formatDowDateMed(DateTime dt, String tag) =>
+    DateFormat.yMMMEd(tag).format(_local(dt));
+
+/// A span of calendar days, locale-ordered, joined by the locale's own range
+/// separator (`commonDateRange`: " – ", ja "～"), decisions § 2718. The
+/// year is written once when both ends share it: after the end where the
+/// locale puts the year last (`Mar 3 – Mar 9, 2026`, `3. März – 9. März
+/// 2026`), on the start where it puts it first (`2026年3月3日～3月9日`). Ends in
+/// different years each carry theirs, even with [withYear] false, which
+/// otherwise leaves the year out as [formatDateShort] does. One day is one
+/// date, and a reversed pair is put in order.
+///
+/// `intl` has no interval formats, so unlike web (`Intl.DateTimeFormat
+/// .formatRange`) a shared month is repeated rather than folded.
+String formatDateRange(DateTime start, DateTime end, String tag,
+    {bool withYear = true}) {
+  var a = _local(start);
+  var b = _local(end);
+  if (b.isBefore(a)) {
+    final t = a;
+    a = b;
+    b = t;
+  }
+  final full = DateFormat.yMMMd(tag);
+  final short = DateFormat.MMMd(tag);
+  if (a.year == b.year && a.month == b.month && a.day == b.day) {
+    return (withYear ? full : short).format(a);
+  }
+  final String from;
+  final String to;
+  if (a.year != b.year) {
+    from = full.format(a);
+    to = full.format(b);
+  } else if (!withYear) {
+    from = short.format(a);
+    to = short.format(b);
+  } else if ((full.pattern ?? '').trimLeft().startsWith('y')) {
+    from = full.format(a);
+    to = short.format(b);
+  } else {
+    from = short.format(a);
+    to = full.format(b);
+  }
+  final locale = localeFromTag(tag);
+  final l10n = lookupAppLocalizations(
+      locale != null && AppLocalizations.delegate.isSupported(locale)
+          ? locale
+          : const Locale('en'));
+  return l10n.commonDateRange(from, to);
+}
 
 /// Abbreviated weekday: `Fri` (en). Used for calendar DOW headers and the
 /// runs-list date line.

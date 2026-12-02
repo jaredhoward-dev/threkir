@@ -68,6 +68,7 @@ import 'gym_screen.dart';
 import 'period_summary_screen.dart';
 import 'recap_screen.dart';
 import 'workout_detail_screen.dart';
+import '../screen_names.dart';
 
 const _kSectionGap = SizedBox(height: AppInsets.sectionGap);
 const _kPagePadding = EdgeInsets.fromLTRB(
@@ -406,6 +407,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: ScreenName.periodSummary.settings,
         builder: (_) => PeriodSummaryScreen(
           initialPeriod: period,
           initialAnchor: anchor ?? DateTime.now(),
@@ -425,6 +427,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (svc == null || p == null || id == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planWorkout.settings,
         builder: (_) => WorkoutDetailScreen(
           training: svc,
           planId: p.plan.id,
@@ -440,12 +443,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Future<void> _openGym() => openFitnessSurface(
         context,
         FitnessTab.gym,
+        fallbackName: ScreenName.gym,
         fallback: () =>
             GymScreen(api: widget.apiClient, store: widget.gymStore),
       );
 
   void _openGymWorkout(String workoutId) {
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.gymWorkout.settings,
       builder: (_) => GymDetailScreen(
         api: widget.apiClient,
         store: widget.gymStore,
@@ -734,6 +739,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
+                settings: ScreenName.recap.settings,
                 builder: (_) => RecapScreen(
                   runStore: widget.runStore,
                   preferences: widget.preferences,

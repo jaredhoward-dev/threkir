@@ -43,6 +43,15 @@ test('weekdayAbbrevs: Sunday-first rotates the week, keeping localisation', () =
 	assert.deepEqual(weekdayAbbrevs('sunday', 'de'), ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']);
 });
 
+test('weekdayAbbrevs: the narrow width is the one-letter grid header, localised', () => {
+	assert.deepEqual(weekdayAbbrevs('monday', 'en', 'narrow'), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+	assert.deepEqual(weekdayAbbrevs('monday', 'de', 'narrow'), ['M', 'D', 'M', 'D', 'F', 'S', 'S']);
+	assert.deepEqual(weekdayAbbrevs('monday', 'fr', 'narrow'), ['L', 'M', 'M', 'J', 'V', 'S', 'D']);
+	assert.deepEqual(weekdayAbbrevs('monday', 'ja', 'narrow'), ['月', '火', '水', '木', '金', '土', '日']);
+	// The short form is cached apart from the narrow one.
+	assert.deepEqual(weekdayAbbrevs('monday', 'de').slice(0, 2), ['Mo', 'Di']);
+});
+
 test('leadingBlanks: maps Date.getDay() to the grid offset per week start', () => {
 	// getDay(): 0=Sun … 6=Sat.
 	// Monday-first: Mon→0, Sun→6.
@@ -59,4 +68,5 @@ test('monthYearLabel: a 1-based month with its year, in each locale\'s order', (
 	assert.equal(monthYearLabel(2026, 11, 'en'), 'November 2026');
 	assert.equal(monthYearLabel(2026, 1, 'de'), 'Januar 2026');
 	assert.equal(monthYearLabel(2026, 11, 'ja'), '2026年11月');
+	assert.equal(monthYearLabel(2026, 3, 'fr'), 'mars 2026');
 });

@@ -11,6 +11,7 @@ import '../widgets/challenge_progress_bar.dart' show challengeValueLabel;
 import '../widgets/error_state.dart';
 import '../widgets/sign_in_required_state.dart';
 import 'challenge_detail_screen.dart';
+import '../screen_names.dart';
 
 /// A challenge invite link opened in the app (decisions § 2261). Mirrors the
 /// web `/challenges/join/[token]` page: the challenge the link names, and one
@@ -68,6 +69,7 @@ class _ChallengeInviteScreenState extends State<ChallengeInviteScreen> {
   void _openChallenge(String id) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
+        settings: ScreenName.challengeDetail.settings,
         builder: (_) =>
             ChallengeDetailScreen(social: widget.social, challengeId: id),
       ),

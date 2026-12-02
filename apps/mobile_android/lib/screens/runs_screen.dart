@@ -60,6 +60,7 @@ import 'import_screen.dart';
 import 'nutrition_screen.dart';
 import 'run_detail_screen.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 /// Runs list showing local runs with sync status.
 ///
@@ -698,7 +699,9 @@ class _RunsScreenState extends State<RunsScreen>
     if (from == null && to == null) return l10n.historyRangeCustom;
     final tag = localeToTag(Localizations.localeOf(context));
     if (from != null && to != null) {
-      return '${_formatRangeDate(from, tag)} – ${_formatRangeDate(to, tag)}';
+      final year = DateTime.now().year;
+      return formatDateRange(from, to, tag,
+          withYear: from.year != year || to.year != year);
     }
     if (from != null) return l10n.historyRangeFrom(_formatRangeDate(from, tag));
     return l10n.historyRangeUntil(_formatRangeDate(to!, tag));
@@ -1330,6 +1333,7 @@ class _RunsScreenState extends State<RunsScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: ScreenName.addRun.settings,
         // Full-screen dialog (slide-up + close affordance) to match the
         // app's other create/edit-entity surfaces (gear, club, goal, …).
         fullscreenDialog: true,
@@ -1350,6 +1354,7 @@ class _RunsScreenState extends State<RunsScreen>
     Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: ScreenName.importRuns.settings,
         builder: (_) => ImportScreen(
           apiClient: widget.apiClient,
           runStore: widget.runStore,
@@ -1652,6 +1657,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.runs.settings,
             builder: (_) => RunsScreen(
               apiClient: widget.apiClient,
               runStore: widget.runStore,
@@ -1669,6 +1675,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.gym.settings,
             builder: (_) => GymScreen(api: widget.apiClient, store: store),
           ),
         );
@@ -1678,6 +1685,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.nutrition.settings,
             builder: (_) => NutritionScreen(
               api: widget.apiClient,
               store: store,
@@ -1702,6 +1710,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute(
+            settings: ScreenName.runDetail.settings,
             builder: (_) => RunDetailScreen(
               run: run!,
               runStore: widget.runStore,
@@ -1720,6 +1729,7 @@ class _RunsScreenState extends State<RunsScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: ScreenName.gymWorkout.settings,
         builder: (_) => GymDetailScreen(
           api: widget.apiClient,
           store: store,
@@ -1946,6 +1956,7 @@ class _RunsScreenState extends State<RunsScreen>
           Navigator.push(
             context,
             MaterialPageRoute(
+              settings: ScreenName.runDetail.settings,
               builder: (_) => RunDetailScreen(
                 run: full,
                 runStore: widget.runStore,
@@ -2553,8 +2564,9 @@ class _EndpointChip extends StatelessWidget {
 
   static String _formatChip(DateTime d, String tag) {
     final now = DateTime.now();
-    final base = formatDowDateShort(d, tag);
-    return d.year == now.year ? base : '$base, ${d.year}';
+    return d.year == now.year
+        ? formatDowDateShort(d, tag)
+        : formatDowDateMed(d, tag);
   }
 }
 
@@ -2601,8 +2613,8 @@ class _MonthGrid extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
               child: Text(
-                '${formatMonthName(month, localeToTag(Localizations.localeOf(context)))} '
-                '${month.year}',
+                formatMonthYear(
+                    month, localeToTag(Localizations.localeOf(context))),
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: cs.onSurface,
                   fontWeight: FontWeight.w600,

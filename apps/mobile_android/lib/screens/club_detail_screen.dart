@@ -54,6 +54,7 @@ import '../widgets/sign_in_required_state.dart';
 import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
+import '../screen_names.dart';
 
 class ClubDetailScreen extends StatefulWidget {
   final SocialService social;
@@ -302,6 +303,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     final api = widget.apiClient;
     if (api == null) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.profile.settings,
       builder: (_) => ProfileScreen(api: api, userId: userId),
     ));
   }
@@ -738,6 +740,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       onTap: () async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
+            settings: ScreenName.eventDetail.settings,
             builder: (_) => EventDetailScreen(
               social: widget.social,
               clubSlug: c.row.slug,
@@ -1057,6 +1060,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             onTap: () async {
               await Navigator.of(ctx).push(
                 MaterialPageRoute<void>(
+                  settings: ScreenName.eventDetail.settings,
                   builder: (_) => EventDetailScreen(
                     social: widget.social,
                     clubSlug: c.row.slug,
@@ -1452,6 +1456,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     if (api == null || routeStore == null) return;
     final created = await Navigator.of(context).push<cm.Route>(
       MaterialPageRoute<cm.Route>(
+        settings: ScreenName.routeBuilder.settings,
         builder: (_) => RouteBuilderScreen(
           apiClient: api,
           routeStore: routeStore,
@@ -1558,6 +1563,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       Navigator.push(
         context,
         MaterialPageRoute<void>(
+          settings: ScreenName.routineDetail.settings,
           builder: (_) => RoutineDetailScreen(
             api: api,
             store: store,
@@ -1587,6 +1593,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       Navigator.push(
         context,
         MaterialPageRoute<void>(
+          settings: ScreenName.sessionDetail.settings,
           builder: (_) => SessionDetailScreen(
             api: api,
             planId: newId,
@@ -1630,6 +1637,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       Navigator.push(
         context,
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) => PlanDetailScreen(
             training: widget.training,
             planId: newId,
@@ -1735,6 +1743,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                    onTap: () => Navigator.push(
                      context,
                      MaterialPageRoute<void>(
+                       settings: ScreenName.publicRoute.settings,
                        builder: (_) => PublicRouteScreen(
                          api: ApiClient(),
                          routeId: r.id,

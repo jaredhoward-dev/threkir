@@ -12,13 +12,19 @@ import {
 	chooseCli,
 	compareVersions,
 	COMPAT_DIR_PREFIX,
+	dbContainerName,
+	disableHintRolesIfAffected,
 	findCliOnPath,
+	HINT_ROLES_OFF,
+	hintRolesCrashImage,
 	parseVersion,
 	pinnedCliVersion,
 	prepareWorkdir,
 	readsLocalSmtp,
 	releaseAsset,
 	splitWorkdir,
+	startsDatabase,
+	SUPAUTILS_CONF,
 	tarballFromChecksums,
 	toInbucket,
 } from './supabase_cli.mjs';
@@ -253,4 +259,85 @@ test('bin/supabase runs the override CLI against the renamed config via SUPABASE
 test('the compat dir name is gitignored', () => {
 	const r = spawnSync('git', ['check-ignore', '-q', `apps/${COMPAT_DIR_PREFIX}abc123/supabase/config.toml`], { cwd: REPO });
 	assert.equal(r.status, 0, `add ${COMPAT_DIR_PREFIX}*/ to .gitignore`);
+});
+
+test('hintRolesCrashImage is true for exactly the supautils 3.2.0 builds, .100 to .112', () => {
+	for (const tag of ['17.6.1.100', '17.6.1.102', '17.6.1.104', '17.6.1.106', '17.6.1.112', '15.14.1.104']) {
+		assert.equal(hintRolesCrashImage(`public.ecr.aws/supabase/postgres:${tag}`), true, tag);
+	}
+	assert.equal(hintRolesCrashImage('supabase/postgres:17.6.1.106'), true, 'the Docker Hub name');
+	assert.equal(hintRolesCrashImage('ghcr.io/supabase/postgres:17.6.1.106'), true, "CI's registry");
+	// .095 is the ci.yml pin's image (supautils 3.0.1, no hint); .113 brought 3.2.2.
+	for (const tag of ['17.6.1.095', '17.6.1.099', '17.6.1.113', '17.6.1.143', '17.6.1.158', '17.11.0.002', '15.8.1.085']) {
+		assert.equal(hintRolesCrashImage(`public.ecr.aws/supabase/postgres:${tag}`), false, tag);
+	}
+	assert.equal(hintRolesCrashImage('public.ecr.aws/supabase/postgres-meta:17.6.1.106'), false, 'another image');
+});
+
+test('startsDatabase matches start, db start and db reset, flags anywhere', () => {
+	for (const args of [['start'], ['start', '-x', 'studio'], ['--debug', 'start'], ['db', 'reset'], ['db', 'reset', '--no-seed'], ['db', 'start']]) {
+		assert.equal(startsDatabase(args), true, args.join(' '));
+	}
+	for (const args of [['status'], ['stop'], ['db', 'push'], ['test', 'db'], ['gen', 'types', '--local'], ['functions', 'serve'], ['--', 'start']]) {
+		assert.equal(startsDatabase(args), false, args.join(' '));
+	}
+});
+
+test("dbContainerName names the CLI's db container for the config's project_id", () => {
+	assert.equal(dbContainerName('project_id = "project-running"\n[api]\nport = 24321\n'), 'supabase_db_project-running');
+	assert.equal(dbContainerName('[api]\nport = 24321\n'), null);
+	assert.ok(dbContainerName(fs.readFileSync(CONFIG, 'utf8'))?.startsWith('supabase_db_'));
+});
+
+/**
+ * A docker that answers `inspect` with `inspectOut` and every other command
+ * with `failOn`'s status when its argv contains that word, recording each call.
+ *
+ * @param {{ status: number, stdout: string }} inspectOut
+ * @param {string | null} [failOn]
+ */
+function fakeDocker(inspectOut, failOn = null) {
+	/** @type {string[][]} */
+	const calls = [];
+	const docker = (/** @type {string[]} */ args) => {
+		calls.push(args);
+		if (args[0] === 'inspect') return inspectOut;
+		return { status: failOn && args.includes(failOn) ? 1 : 0, stdout: '' };
+	};
+	return { calls, docker };
+}
+
+test('disableHintRolesIfAffected rewrites the setting and reloads on an affected image', () => {
+	const { calls, docker } = fakeDocker({ status: 0, stdout: 'true public.ecr.aws/supabase/postgres:17.6.1.106\n' });
+	assert.deepEqual(disableHintRolesIfAffected('supabase_db_x', docker), { image: 'public.ecr.aws/supabase/postgres:17.6.1.106', applied: true });
+	assert.equal(calls.length, 4);
+	const [, sed, check, reload] = calls;
+	assert.deepEqual(sed?.slice(0, 6), ['exec', '-u', 'postgres', 'supabase_db_x', 'sed', '-i']);
+	assert.equal(sed?.at(-1), SUPAUTILS_CONF, 'the container copy, never the data volume');
+	assert.deepEqual(check, ['exec', '-u', 'postgres', 'supabase_db_x', 'grep', '-qx', HINT_ROLES_OFF, SUPAUTILS_CONF]);
+	assert.deepEqual(reload?.slice(4, 6), ['pg_ctl', 'reload']);
+	// The sed expression, run here, turns the image's line into the checked one.
+	const expr = /** @type {string} */ (sed?.[6]);
+	const r = spawnSync('sed', [expr], { input: "supautils.privileged_role = 'x'\nsupautils.hint_roles = 'anon, authenticated, service_role'\n", encoding: 'utf8' });
+	assert.equal(r.stdout, `supautils.privileged_role = 'x'\n${HINT_ROLES_OFF}\n`);
+});
+
+test('disableHintRolesIfAffected leaves an unaffected, stopped or missing container alone', () => {
+	for (const out of [
+		{ status: 0, stdout: 'true public.ecr.aws/supabase/postgres:17.6.1.095' },
+		{ status: 0, stdout: 'true public.ecr.aws/supabase/postgres:17.6.1.113' },
+		{ status: 0, stdout: 'false public.ecr.aws/supabase/postgres:17.6.1.106' },
+		{ status: 1, stdout: '' },
+	]) {
+		const { calls, docker } = fakeDocker(out);
+		assert.equal(disableHintRolesIfAffected('supabase_db_x', docker).applied, false, out.stdout);
+		assert.equal(calls.length, 1, 'only the inspect');
+	}
+});
+
+test('disableHintRolesIfAffected fails loudly when a step does not land', () => {
+	for (const word of ['sed', 'grep', 'pg_ctl']) {
+		const { docker } = fakeDocker({ status: 0, stdout: 'true supabase/postgres:17.6.1.106' }, word);
+		assert.throws(() => disableHintRolesIfAffected('supabase_db_x', docker), /segfaults[\s\S]*bin\/supabase stop && bin\/supabase start/, word);
+	}
 });

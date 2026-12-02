@@ -14,6 +14,7 @@ import '../widgets/routine_builder_sheet.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions;
 import 'routine_detail_screen.dart';
 import 'routine_public_library_screen.dart';
+import '../screen_names.dart';
 
 /// The routine library — mirrors web `/gym/routines`. Authored routines,
 /// most-recently-modified first; tap → detail. The `New routine` action opens
@@ -151,6 +152,7 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
   void _open(String id) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.routineDetail.settings,
         builder: (_) => RoutineDetailScreen(
           api: widget.api,
           store: widget.store,
@@ -165,6 +167,7 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
   void _openPublicLibrary() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.routinePublicLibrary.settings,
         builder: (_) => RoutinePublicLibraryScreen(
           api: widget.api,
           store: widget.store,

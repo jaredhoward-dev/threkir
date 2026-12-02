@@ -52,6 +52,7 @@ import 'guided_runs_screen.dart';
 import 'message_thread_screen.dart';
 import 'plan_new_screen.dart';
 import 'races_screen.dart';
+import '../screen_names.dart';
 
 /// The banner for a refused `/api/coach` request other than the daily cap,
 /// always from the catalogue: the response body is English for logs and is
@@ -425,6 +426,7 @@ class _CoachScreenState extends State<CoachScreen> {
     if (coach == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.messageThread.settings,
         builder: (_) => MessageThreadScreen(
           api: widget.api,
           partnerId: coach.userId,
@@ -1170,6 +1172,7 @@ class _CoachScreenState extends State<CoachScreen> {
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.planNew.settings,
           builder: (_) => PlanNewScreen(
             training: widget.training,
             apiClient: widget.api,
@@ -1356,6 +1359,7 @@ class _CoachScreenState extends State<CoachScreen> {
           label: l10n.guidedRunsTitle,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
+              settings: ScreenName.guidedRuns.settings,
               builder: (_) => const GuidedRunsScreen(),
             ),
           ),
@@ -1365,6 +1369,7 @@ class _CoachScreenState extends State<CoachScreen> {
             label: l10n.coachingTitle,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
+                settings: ScreenName.coaching.settings,
                 builder: (_) =>
                     CoachingScreen(api: widget.api, preferences: prefs),
               ),
@@ -1709,6 +1714,7 @@ class _CoachScreenState extends State<CoachScreen> {
     openFitnessSurface(
       context,
       FitnessTab.races,
+      fallbackName: ScreenName.races,
       fallback: () => RacesScreen(
         service: widget.raceService ?? RaceService(),
         api: widget.api,

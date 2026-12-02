@@ -90,6 +90,7 @@ import '../widgets/run_social_section.dart';
 import '../widgets/pacing_strategy_section.dart';
 import '../widgets/workout_review_section.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 /// Map a replay index that advances over the raw `run.track` onto the
 /// track actually drawn on the map. They diverge when the map shows the
@@ -2013,6 +2014,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
+                      settings: ScreenName.guidedRunDetail.settings,
                       builder: (_) => GuidedRunDetailScreen(run: guided),
                     ),
                   ),
@@ -2531,6 +2533,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
+                      settings: ScreenName.settingsPreferences.settings,
                       builder: (_) => SettingsPreferencesScreen(
                         page: PreferencesPage.training,
                         focus: PreferencesRow.maxHr,

@@ -39,6 +39,7 @@ import '../widgets/top_banner.dart';
 import 'plan_detail_screen.dart';
 import 'plan_library_screen.dart';
 import 'plan_new_screen.dart';
+import '../screen_names.dart';
 
 /// The status filter above the list. `null` is "All".
 typedef _StatusFilter = String?;
@@ -210,6 +211,7 @@ class _PlansScreenState extends State<PlansScreen> {
   Future<void> _openPlan(String id) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planDetail.settings,
         builder: (_) => PlanDetailScreen(
           training: widget.training,
           planId: id,
@@ -254,12 +256,14 @@ class _PlansScreenState extends State<PlansScreen> {
 
   void _openLibrary() => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.planLibrary.settings,
           builder: (_) => PlanLibraryScreen(training: widget.training),
         ),
       );
 
   Future<void> _openNewPlan() => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.planNew.settings,
           builder: (_) => PlanNewScreen(training: widget.training),
         ),
       );

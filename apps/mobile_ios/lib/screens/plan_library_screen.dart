@@ -35,6 +35,7 @@ import '../widgets/plan_overlap_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import 'plan_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Public plan library — browse + search published plans any user can
 /// clone. Mirrors web `/plans/library`. Tapping a plan opens a preview
@@ -217,6 +218,7 @@ class _PlanLibraryScreenState extends State<PlanLibraryScreen> {
                                       entry: _plans[i - 1],
                                       onTap: () => Navigator.of(context).push(
                                         MaterialPageRoute<void>(
+                                          settings: ScreenName.planLibraryPreview.settings,
                                           builder: (_) => PlanLibraryPreviewScreen(
                                             training: widget.training,
                                             entry: _plans[i - 1],
@@ -408,6 +410,7 @@ class _PlanLibraryPreviewScreenState extends State<PlanLibraryPreviewScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) => PlanDetailScreen(training: widget.training, planId: newId),
         ),
       );
