@@ -135,24 +135,58 @@ void main() {
         _url(const {
           'TILE_URL_TEMPLATE':
               'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
-        }),
+        }, brightness: Brightness.light),
         'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
       );
     });
 
     test('the override outranks the style preference too', () {
-      for (final style in const ['streets', 'satellite', 'outdoors', 'dark']) {
+      // Local dev runs the self-hosted server for every preference; only
+      // the light/dark ground follows the preference (next test).
+      for (final style in const ['streets', 'outdoors']) {
         expect(
           _url(const {
             'MAPTILER_KEY': 'production-key',
             'TILE_URL_TEMPLATE':
                 'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
-          }, mapStyle: style),
+          }, mapStyle: style, brightness: Brightness.light),
           'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
-          reason: 'local dev runs one self-hosted style for every '
-              'preference — matches web buildMapStyleUrl',
+          reason: style,
         );
       }
+    });
+
+    test('the dev `basic` style moves to `dark` wherever MapTiler would be '
+        'dark', () {
+      // bin/protomaps-dev.sh serves `basic` (light) and `dark`. Pinning
+      // the override to `basic` used to draw light maps and thumbnails
+      // under the dark theme in dev, where production followed it.
+      const env = {
+        'TILE_URL_TEMPLATE':
+            'http://10.0.2.2:8080/styles/basic/{z}/{x}/{y}.png',
+      };
+      const dark = 'http://10.0.2.2:8080/styles/dark/{z}/{x}/{y}.png';
+      const light = 'http://10.0.2.2:8080/styles/basic/{z}/{x}/{y}.png';
+      for (final b in Brightness.values) {
+        for (final style in const ['streets', 'satellite', 'outdoors', 'dark']) {
+          final url = _url(env, mapStyle: style, brightness: b);
+          final maptilerDark =
+              _isDark(const {'MAPTILER_KEY': 'k'}, mapStyle: style, brightness: b);
+          expect(url, maptilerDark ? dark : light, reason: '$style / $b');
+          expect(_isDark(env, mapStyle: style, brightness: b), maptilerDark,
+              reason: 'the overlay palette must read the ground actually '
+                  'requested: $style / $b');
+        }
+      }
+    });
+
+    test('an override that names neither dev style is used as written', () {
+      expect(
+        _url(const {
+          'TILE_URL_TEMPLATE': 'http://localhost:8080/t/{z}/{x}/{y}.png',
+        }, mapStyle: 'dark'),
+        'http://localhost:8080/t/{z}/{x}/{y}.png',
+      );
     });
 
     test('override wins even when MAPTILER_KEY is also set', () {
@@ -162,7 +196,7 @@ void main() {
         'MAPTILER_KEY': 'production-key',
         'TILE_URL_TEMPLATE':
             'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
-      });
+      }, brightness: Brightness.light);
       expect(url, 'http://localhost:8080/styles/basic/{z}/{x}/{y}.png');
       expect(url.contains('maptiler.com'), isFalse,
           reason: 'override path must NOT include the MapTiler URL');
@@ -183,7 +217,7 @@ void main() {
         _url(const {
           'TILE_URL_TEMPLATE':
               'http://10.0.2.2:8080/styles/basic/{z}/{x}/{y}.png',
-        }),
+        }, brightness: Brightness.light),
         'http://10.0.2.2:8080/styles/basic/{z}/{x}/{y}.png',
       );
     });
@@ -237,7 +271,7 @@ void main() {
         _url(const {
           'TILE_URL_TEMPLATE':
               '  http://localhost:8080/styles/basic/{z}/{x}/{y}.png\n',
-        }),
+        }, brightness: Brightness.light),
         'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
       );
     });
@@ -261,7 +295,7 @@ void main() {
         _url(const {
           'TILE_URL_TEMPLATE':
               'https://tiles.example.com/styles/basic/{z}/{x}/{y}.png',
-        }),
+        }, brightness: Brightness.light),
         'https://tiles.example.com/styles/basic/{z}/{x}/{y}.png',
       );
     });
@@ -302,7 +336,7 @@ void main() {
         _isDark(const {
           'TILE_URL_TEMPLATE':
               'http://localhost:8080/styles/basic/{z}/{x}/{y}.png',
-        }),
+        }, brightness: Brightness.light),
         isFalse,
         reason: 'bin/protomaps-dev.sh serves the light `basic` style',
       );
@@ -444,7 +478,8 @@ void main() {
           'TILE_URL_TEMPLATE': ' http://127.0.0.1:8080/styles/basic/{z}/{x}/{y}.png ',
           'MAPTILER_KEY': 'k',
         }, mapStyle: 'satellite', brightness: Brightness.dark),
-        'http://127.0.0.1:8080/styles/basic/static/auto/144x80.png?path=P',
+        // Satellite is dark ground, so the dev server's dark style.
+        'http://127.0.0.1:8080/styles/dark/static/auto/144x80.png?path=P',
       );
     });
 

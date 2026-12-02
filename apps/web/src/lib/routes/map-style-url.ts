@@ -97,7 +97,7 @@ export function styleUrlForSlug(
 	// after `PUBLIC_TILE_STYLE_URL=` in `.env.local` shouldn't
 	// silently break the production fallback. Matches the
 	// `isNotBlank` semantics on the mobile + Wear OS sides.
-	const trimmed = overrideUrl?.trim() ?? '';
+	const trimmed = localStyleForSlug(overrideUrl, slug);
 	if (trimmed.length > 0) return trimmed;
 
 	// No MapTiler key + no override → fall through to the OSM raster
@@ -107,6 +107,22 @@ export function styleUrlForSlug(
 	if (key.trim().length === 0) return OSM_FALLBACK_STYLE_URL;
 
 	return maptilerStyleUrl(slug, key);
+}
+
+/// The `PUBLIC_TILE_STYLE_URL` override, trimmed, and moved onto the dev
+/// server's `dark` style when [slug] is dark ground. `bin/protomaps-dev.sh`
+/// serves the same layers as `basic` (light) and `dark`, and the override
+/// names one of them; without this swap the dark theme drew light maps and
+/// thumbnails in dev while MapTiler followed the theme. An override naming
+/// any other style is used as written. Empty when no override is set. Twin
+/// of mobile's `_themedOverride` (`live_run_map.dart`).
+export function localStyleForSlug(
+	overrideUrl: string | undefined,
+	slug: MaptilerSlug,
+): string {
+	const trimmed = overrideUrl?.trim() ?? '';
+	if (trimmed.length === 0 || !slugIsDark(slug)) return trimmed;
+	return trimmed.replace('/styles/basic/', '/styles/dark/');
 }
 
 /// The MapTiler style-document URL for a slug. The one place the endpoint is
@@ -177,7 +193,7 @@ export function basemapIsDarkForSlug(
 	key: string,
 	overrideUrl: string | undefined = undefined,
 ): boolean {
-	const trimmed = overrideUrl?.trim() ?? '';
+	const trimmed = localStyleForSlug(overrideUrl, slug);
 	if (trimmed.length > 0) return trimmed.toLowerCase().includes('dark');
 	if (key.trim().length === 0) return false;
 	return slugIsDark(slug);

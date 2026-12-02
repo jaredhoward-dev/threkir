@@ -142,6 +142,24 @@ String _maptilerSlug(String mapStyle, bool prefersDark) {
   }
 }
 
+bool _slugIsDark(String slug) =>
+    slug == 'streets-v2-dark' || slug == 'satellite';
+
+/// The `TILE_URL_TEMPLATE` override, moved onto the dev server's `dark`
+/// style when the preference under this theme resolves to dark ground.
+/// `bin/protomaps-dev.sh` serves the same layers as `basic` (light) and
+/// `dark`, and the override names one of them; without this swap the dark
+/// theme drew light maps and thumbnails in dev while production followed
+/// the theme through [_maptilerSlug]. An override naming any other style
+/// is used as written. Twin of web's `localStyleForSlug`
+/// (`map-style-url.ts`).
+String _themedOverride(String override, String mapStyle, Brightness brightness) {
+  if (!_slugIsDark(_maptilerSlug(mapStyle, brightness == Brightness.dark))) {
+    return override;
+  }
+  return override.replaceFirst('/styles/basic/', '/styles/dark/');
+}
+
 /// Build the raster-tile URL template. Resolution precedence:
 ///   1. `TILE_URL_TEMPLATE` override (local Protomaps tileserver-gl
 ///      dev setup — see `docs/ops/protomaps_local_setup.md`)
@@ -173,7 +191,9 @@ String resolveTileUrl(
   required Brightness brightness,
 }) {
   final override = (env['TILE_URL_TEMPLATE'] ?? '').trim();
-  if (override.isNotEmpty) return override;
+  if (override.isNotEmpty) {
+    return _themedOverride(override, mapStyle, brightness);
+  }
   final key = (env['MAPTILER_KEY'] ?? '').trim();
   if (key.isEmpty) return _kOsmTileUrl;
   final slug = _maptilerSlug(mapStyle, brightness == Brightness.dark);
@@ -199,10 +219,13 @@ bool resolveBasemapIsDark(
   required Brightness brightness,
 }) {
   final override = (env['TILE_URL_TEMPLATE'] ?? '').trim();
-  if (override.isNotEmpty) return override.toLowerCase().contains('dark');
+  if (override.isNotEmpty) {
+    return _themedOverride(override, mapStyle, brightness)
+        .toLowerCase()
+        .contains('dark');
+  }
   if ((env['MAPTILER_KEY'] ?? '').trim().isEmpty) return false;
-  final slug = _maptilerSlug(mapStyle, brightness == Brightness.dark);
-  return slug == 'streets-v2-dark' || slug == 'satellite';
+  return _slugIsDark(_maptilerSlug(mapStyle, brightness == Brightness.dark));
 }
 
 /// Static-image URL for a track thumbnail, on the basemap [resolveTileUrl]
@@ -229,11 +252,12 @@ String? resolveStaticMapUrl(
 }) {
   final override = (env['TILE_URL_TEMPLATE'] ?? '').trim();
   if (override.isNotEmpty) {
-    final base = override.replaceFirst(
+    final themed = _themedOverride(override, mapStyle, brightness);
+    final base = themed.replaceFirst(
       RegExp(r'/\{z\}/\{x\}/\{y\}(@2x)?\.png$'),
       '',
     );
-    if (base != override) {
+    if (base != themed) {
       return '$base/static/auto/${width * 2}x${height * 2}.png?path=$path';
     }
   }

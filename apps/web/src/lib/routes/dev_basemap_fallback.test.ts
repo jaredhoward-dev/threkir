@@ -141,6 +141,22 @@ test('swaps once on leaving the extract and once on coming back, without flappin
 	assert.ok(map.calls.slice(1).every((c) => c.transformed), 'every swap carries the overlays across');
 });
 
+test('a map on the `dark` dev style swaps out and back to `dark`, not `basic`', async () => {
+	// Under dark ground the surfaces request the server's `dark` sibling of
+	// the configured `basic` style (localStyleForSlug).
+	const engine = fakeEngine();
+	installDevBasemapFallback(engine, localUrl);
+	const darkUrl = localUrl.replace('/styles/basic/', '/styles/dark/');
+	const map = new engine.Map(darkUrl, RICHMOND);
+	map.emit('load');
+	await settle();
+	moveTo(map, LONDON);
+	await settle();
+	moveTo(map, RICHMOND);
+	await settle();
+	assert.deepEqual(map.swaps(), [OSM_FALLBACK_STYLE_URL, darkUrl]);
+});
+
 test('installing twice wraps setStyle once and registers one listener per event', async () => {
 	const engine = fakeEngine();
 	installDevBasemapFallback(engine, localUrl);
