@@ -364,7 +364,7 @@ void main() {
     final screen = tester.widget<ParkCourseScreen>(
       find.byType(ParkCourseScreen),
     );
-    expect(screen.course.course.slug, 'beaver-lake-trail');
+    expect(screen.course?.course.slug, 'beaver-lake-trail');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
