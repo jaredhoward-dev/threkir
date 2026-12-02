@@ -1869,6 +1869,17 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       if (board == null) {
         return [Text(l10n.segmentsPanelLeaderboardLoading, style: muted)];
       }
+      // The course has times; filters that leave none say so, rather than
+      // "run it and yours is the first". The filters' Reset is just above.
+      if (board.isEmpty && (_gender != null || _ageBand != null)) {
+        return [
+          Text(
+            l10n.segmentsPanelLeaderboardEmptyFiltered,
+            key: const Key('park-board-empty-filtered'),
+            style: muted,
+          ),
+        ];
+      }
       if (board.isEmpty) return [Text(l10n.parksNoEfforts, style: muted)];
       return [
         for (final e in board)

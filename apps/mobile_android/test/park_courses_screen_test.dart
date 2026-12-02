@@ -244,6 +244,7 @@ class _ParksApi extends ApiClient {
     this.records = const {},
     this.emptyBoards = false,
     this.emptyThisSeasonOnly = false,
+    this.emptyWhenFiltered = false,
     this.seasonBoard,
     this.monthRunners = const {},
     this.failMonthRunners = false,
@@ -272,6 +273,9 @@ class _ParksApi extends ApiClient {
   final Map<String, ParkCourseRecord> records;
   final bool emptyBoards;
   final bool emptyThisSeasonOnly;
+
+  /// A gender or age filter leaves the fastest board empty.
+  final bool emptyWhenFiltered;
 
   /// This season's fastest board, in place of the default two rows.
   final List<GlobalSegmentLeaderboardEntry>? seasonBoard;
@@ -399,6 +403,7 @@ class _ParksApi extends ApiClient {
     leaderboardSeasons.add(season);
     leaderboardMonths.add(month);
     if (emptyBoards || (emptyThisSeasonOnly && season != null)) return [];
+    if (emptyWhenFiltered && (gender != null || ageBand != null)) return [];
     final planted = seasonBoard;
     if (planted != null && season != null) return planted;
     return season == null
@@ -3161,6 +3166,37 @@ void main() {
       expect(find.text('All genders'), findsNothing);
       // The all-time completions board is what said nobody has run it.
       expect(api.completionSeasons, [null]);
+      await _unmount(tester);
+    });
+
+    testWidgets('filters that leave the board empty say so, and Reset brings '
+        'the times back', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(emptyWhenFiltered: true),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.text('Bea'), findsOneWidget);
+      await tester.tap(find.text('All genders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Women').last);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-board-empty-filtered')), findsOneWidget);
+      expect(
+        find.text('No efforts match this filter — try widening it.'),
+        findsOneWidget,
+      );
+      expect(find.text('No times on this board yet. Run the course and yours '
+          'is the first.'), findsNothing);
+      await tester.tap(find.text('Reset'));
+      await _settle(tester);
+      expect(find.text('Bea'), findsOneWidget);
       await _unmount(tester);
     });
 
