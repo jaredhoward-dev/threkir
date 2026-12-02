@@ -176,13 +176,13 @@ test.describe('park pages navigated in place', () => {
 		await expect(page.getByRole('heading', { level: 1, name: COURSES[0].name })).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('park-board-filters')).toBeVisible({ timeout: 15_000 });
 		await page.getByTestId('park-board-filters').locator('select').first().selectOption({ label: 'Women' });
-		await expect(page.getByTestId('park-board-empty')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-board-empty-filtered')).toBeVisible({ timeout: 15_000 });
 
 		releaseFirst();
 		// The held answer (one row, every runner) has been handled; the board
-		// still reads as the women's board.
+		// still reads as the women's board, empty under its filter.
 		await readsSettled(page.getByTestId('park-board-section'));
-		await expect(page.getByTestId('park-board-empty')).toBeVisible();
+		await expect(page.getByTestId('park-board-empty-filtered')).toBeVisible();
 		await expect(page.getByTestId('park-board')).toHaveCount(0);
 	});
 
