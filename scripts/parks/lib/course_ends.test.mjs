@@ -42,6 +42,14 @@ test(`at most ${PARKING_KEPT} car parks are kept per end`, () => {
 	assert.equal(parseCourseEnds({ elements }, [end])[0].parking.length, PARKING_KEPT);
 });
 
+test('a public car park behind closer refused ones is kept', () => {
+	const refused = Array.from({ length: 4 }, (_, i) => ({ type: 'node', id: i + 1, lat: 37.5 + (i + 1) * 0.0005, lon: -77.5, tags: { amenity: 'parking', access: 'customers' } }));
+	const open = { type: 'node', id: 9, lat: 37.505, lon: -77.5, tags: { amenity: 'parking' } };
+	const [e] = parseCourseEnds({ elements: [...refused, open] }, [end]);
+	assert.deepEqual(e.parking.map((p) => p.id), ['node/1', 'node/2', 'node/3', 'node/9'], 'the three nearest, then the nearest the public may use');
+	assert.equal(e.parking.filter(publicParking).length, 1);
+});
+
 test('a malformed response stops the fetch', () => {
 	assert.throws(() => parseCourseEnds({}, [end]), /no elements array/);
 	assert.throws(() => parseCourseEnds({ elements: [{ type: 'node', id: -1, tags: { amenity: 'parking' } }] }, [end]), /positive integer/);

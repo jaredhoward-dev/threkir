@@ -16,7 +16,13 @@ import { isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs
 export const PARKING_SEARCH_M = 1500;
 /** How far from a course end the fetch keeps motor roads: past the 30 m runout plus a road's half-width. */
 export const ROAD_SEARCH_M = 60;
-/** The car parks kept per end, nearest first; the gate reads only the nearest. */
+/**
+ * The car parks kept per end, nearest first: the nearest PARKING_KEPT of any
+ * access, so a reviewer sees the private or customers-only lots beside a start,
+ * and the nearest PARKING_KEPT the public may use, so a public lot is never lost
+ * behind closer refused ones (Saguaro's King Canyon start, beside three Desert
+ * Museum customer lots, decisions § 2744). The gate reads the nearest public one.
+ */
 export const PARKING_KEPT = 3;
 /**
  * Car park `access` values that do not let the public park there. `permit` is
@@ -122,16 +128,19 @@ export function parseCourseEnds(body, ends) {
 	}
 	const uniqueParks = [...new Map(parks.map((p) => [p.id, p])).values()];
 	const uniqueRoads = [...new Map(roads.map((r) => [r.id, r])).values()].sort((a, b) => a.id - b.id);
-	return ends.map((end) => ({
-		lat: end.lat,
-		lng: end.lng,
-		parking: uniqueParks
+	return ends.map((end) => {
+		const near = uniqueParks
 			.map((p) => ({ id: p.id, lat: p.at.lat, lng: p.at.lng, m: Math.round(haversineM(end, p.at)), tags: p.tags }))
 			.filter((p) => p.m <= PARKING_SEARCH_M)
-			.sort((a, b) => a.m - b.m || (a.id < b.id ? -1 : 1))
-			.slice(0, PARKING_KEPT),
-		roads: uniqueRoads.filter((r) => distanceToLineM(end, r.line) <= ROAD_SEARCH_M),
-	}));
+			.sort((a, b) => a.m - b.m || (a.id < b.id ? -1 : 1));
+		const kept = new Set([...near.slice(0, PARKING_KEPT), ...near.filter(publicParking).slice(0, PARKING_KEPT)]);
+		return {
+			lat: end.lat,
+			lng: end.lng,
+			parking: near.filter((p) => kept.has(p)),
+			roads: uniqueRoads.filter((r) => distanceToLineM(end, r.line) <= ROAD_SEARCH_M),
+		};
+	});
 }
 
 /**
