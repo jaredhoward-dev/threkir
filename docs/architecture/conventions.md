@@ -999,6 +999,10 @@ A handler that awaits a read (a run from the network, the gear list for a picker
 
 The shell's pages share one route, so a tab body never takes Back with a `PopScope` of its own: every scope on the route runs on every Back, and a kept-alive tab's would answer for a page the runner cannot see (issue #1374 NS-2, NS-3). A list in select mode passes its `HubSelection` to `HubTabBody`, which registers Back with its hub (`HubPrimaryActions.consumeBack`) while selecting; the hub answers for its showing tab through `ShellBackHandler` (`lib/shell_back.dart`), and the shell asks the showing page before it navigates. Pushed on its own, `HubTabBody` closes the selection on Back itself. `hub_tab_body_guard_test.dart` fails a tab body with a `PopScope` and a hub that does not answer the shell.
 
+## Mobile pushed routes — every page route carries a `ScreenName`
+
+A page route pushed from `lib/` passes `settings: ScreenName.<role>.settings`, a constant from `lib/screen_names.dart` saying what the screen is for (`run/detail`), so error reporting's screen trail names it the same in an obfuscated build and after a class rename. A helper that pushes a screen it is handed takes a `ScreenName` parameter. A new screen adds its role to the registry; never a `RouteSettings` string with an id or typed text in it. `screen_name_guard_test.dart` fails an unnamed route and a registry name no route uses (decisions § 2723).
+
 ## Mobile distances and paces render through the unit pref, never a hand-rolled divide
 
 A user-facing distance, pace, speed or elevation on the Flutter apps is formatted by `UnitFormat` (with an explicit `DistanceUnit`) or, on a surface that carries no `Preferences` dep, by the top-level `formatDistanceForPref` / `formatPaceForPref` / `formatElevationForPref` in `lib/preferences.dart`. **Never `'${(metres / 1000).toStringAsFixed(2)} km'`** — that is the shape that leaves a mile-unit runner reading kilometres, and it has been swept out of the browse surfaces twice now (#733 target pace, #734 race calendar / event photos / event results / last-run card).

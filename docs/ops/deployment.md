@@ -160,7 +160,7 @@ The bar for v1 is: **someone gets paged when the site is down, can read the rele
 | Web (AWS) | CloudWatch Logs (Lambda) + CloudWatch Metrics + CloudWatch alarms | request volume, 4xx/5xx rate, cache hit ratio, Lambda p95 + cold-start rate | <$1/mo |
 | Backend (Supabase) | Supabase Dashboard → Logs | Postgres slow queries, EF invocations, Auth events | included |
 | Worker + OSRM (Fly.io) | `fly logs -a threkir-worker` / `fly logs -a osrm` + native metrics | per-machine CPU/RAM, restart history, log stream | included |
-| Cross-service errors | **Sentry** — single org, separate projects per service | grouped exceptions, release tagging, breadcrumb trail on mobile | $0 (free tier) → $26 (team) |
+| Cross-service errors | **Sentry** — single org, separate projects per service | grouped exceptions, release tagging, breadcrumb trail on mobile (one `navigation` breadcrumb per screen, named by the fixed route names in `apps/mobile_android/lib/screen_names.dart` plus the shell page, hub tab and Races & courses view, so an obfuscated build reads the same; [decisions § 2700](../architecture/decisions.md), [§ 2723](../architecture/decisions.md)) | $0 (free tier) → $26 (team) |
 | Uptime | **Better Stack** or **UptimeRobot** | external probe of `/`, `<ref>.supabase.co/rest/v1/…`, `threkir.com/api/coach` (HEAD-only — expect **405 + `Allow: POST`**, not a 2xx: the coach Lambda is POST-only since [decisions § 896](../architecture/decisions.md), and before that a HEAD answered 401. Either status is proof the function is alive; configure the monitor on the status, not on 2xx) | $0 (free tier) |
 | RevenueCat / Stripe events | dashboards on each | subscription lifecycle, churn signals | included |
 
