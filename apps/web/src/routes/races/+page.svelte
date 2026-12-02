@@ -226,6 +226,9 @@
 	let coursesFailed = $state(false);
 	let records = $state<Map<string, ParkCourseRecord>>(new Map());
 	let recordsFailed = $state(false);
+	// Until the records answer, a course says nothing about its record rather
+	// than "No time yet", which would be untrue of a course that has one.
+	let recordsLoaded = $state(false);
 
 	// The section lists parks, each opening its page of courses; a course is
 	// listed on its own only when a search finds it by its own name
@@ -316,6 +319,7 @@
 		recordsFailed = false;
 		try {
 			records = await fetchParkCourseRecords();
+			recordsLoaded = true;
 		} catch (e) {
 			console.error('park course records read failed', e);
 			recordsFailed = true;
@@ -837,7 +841,7 @@
 							<span class="course-meta" data-testid="races-any-time-meta">
 								<span data-testid="races-any-time-distance">{fmtCourseDistance(course.segment.distance_m)}</span>{#if laps}&nbsp;·&nbsp;<span data-testid="races-any-time-laps">{m('parks.lapsChip', { n: laps })}</span>{/if}{#if shapeKey}&nbsp;·&nbsp;{m(shapeKey)}{/if}{#if awayM !== null}&nbsp;·&nbsp;{m('races.anyTimeAway', { distance: fmtCompactDistance(awayM) })}{/if}
 							</span>
-							{#if !recordsFailed}
+							{#if recordsLoaded}
 								<span class="course-record" data-testid="races-any-time-record">
 									{#if record}
 										{record.displayName
