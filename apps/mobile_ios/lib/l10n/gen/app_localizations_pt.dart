@@ -14314,10 +14314,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get nutritionNutrientReached => 'Objetivo atingido';
+  String get nutritionNutrientReached => 'Meta atingida';
 
   @override
-  String get nutritionNutrientUntargeted => 'Sem objetivo diário';
+  String get nutritionNutrientUntargeted => 'Sem meta diária';
 
   @override
   String get nutritionWater => 'Água';

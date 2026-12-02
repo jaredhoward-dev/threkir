@@ -14119,7 +14119,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
-    return 'Meta $base + $exercise kcal quemadas ese día';
+    return 'Objetivo $base + $exercise kcal quemadas ese día';
   }
 
   @override
@@ -14471,7 +14471,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String nutritionGoalBreakdown(int base, int exercise) {
-    return 'Meta $base + $exercise kcal quemadas hoy';
+    return 'Objetivo $base + $exercise kcal quemadas hoy';
   }
 
   @override
