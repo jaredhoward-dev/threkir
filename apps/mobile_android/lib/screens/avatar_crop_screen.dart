@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart' show EditorPage, EditorSave;
 import '../avatar_crop.dart';
 import '../avatar_crop_image.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../screen_names.dart';
 
 /// Push the crop step for a picked profile photo. Resolves to the cropped,
 /// rotated, re-encoded JPEG, or null when the user backs out.
@@ -18,6 +19,7 @@ Future<Uint8List?> showAvatarCropScreen(
   Uint8List bytes,
 ) => Navigator.of(context).push<Uint8List>(
   MaterialPageRoute(
+    settings: ScreenName.avatarCrop.settings,
     fullscreenDialog: true,
     builder: (_) => AvatarCropScreen(bytes: bytes),
   ),

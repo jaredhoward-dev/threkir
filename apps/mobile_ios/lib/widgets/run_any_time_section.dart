@@ -18,6 +18,7 @@ import '../quiet_location.dart';
 import '../screens/park_courses_screen.dart';
 import '../screens/parks_screen.dart';
 import '../watch_park_courses.dart' show WatchParkCourses;
+import '../screen_names.dart';
 
 /// How many parks (and searched courses) the section lists in the All view;
 /// the parks map behind the heading's Map holds every one.
@@ -191,6 +192,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   /// screen reads the course whole for itself (decisions § 2706).
   void _open(_Entry e) => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parkCourse.settings,
           builder: (_) => ParkCourseScreen.byId(
             api: widget.api,
             listing: e.park,
@@ -202,12 +204,14 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
 
   void _openPark(ParkListing park) => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.park.settings,
           builder: (_) => ParkScreen(api: widget.api, listing: park),
         ),
       );
 
   void _openMap() => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parks.settings,
           builder: (_) =>
               ParksScreen(api: widget.api, initialQuery: widget.query.trim()),
         ),

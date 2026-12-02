@@ -18,6 +18,7 @@ import '../typed_decimal.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/top_banner.dart';
 import 'import_screen.dart' show healthLabelFor;
+import '../screen_names.dart';
 
 /// Post-signup setup wizard — mobile twin of web's `/onboarding`
 /// page. Shown once when a signed-in user's `user_profiles.onboarded_at`
@@ -704,7 +705,10 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
   Future<void> _openImport(String source) async {
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: widget.importScreenBuilder));
+    ).push(MaterialPageRoute<void>(
+      settings: ScreenName.importRuns.settings,
+      builder: widget.importScreenBuilder,
+    ));
     if (!mounted) return;
     setState(() => _importOpened.value = true);
   }

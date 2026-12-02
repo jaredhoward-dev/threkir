@@ -99,6 +99,7 @@ import 'settings_safety_screen.dart';
 import 'setup_wizard_screen.dart';
 import 'social_screen.dart';
 import 'you_screen.dart';
+import '../screen_names.dart';
 
 /// The deferred half of the setup wizard's offline fail-safe exit
 /// (issue #246). When the wizard was dismissed via "Finish later" while
@@ -311,6 +312,8 @@ class _HomeScreenState extends State<HomeScreen>
     _currentIndex.addListener(_dropFocusLeftBehind);
     _currentIndex.addListener(_refreshSocialUnread);
     _currentIndex.addListener(_reportPage);
+    // The root route has no name, so the shell names it by its first page.
+    _reportPage();
     // The nav dot needs the count before the lazily built Social page
     // exists, so the shell binds it; binding the same client again is free.
     if (widget.socialUnread == null) _socialUnread.bind(widget.apiClient);
@@ -436,6 +439,7 @@ class _HomeScreenState extends State<HomeScreen>
       // single-flight: guarded by _consentGateOpen.
       final confirmed = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(
+          settings: ScreenName.confirmAge.settings,
           fullscreenDialog: true,
           builder: (_) => ConfirmAgeScreen(apiClient: api),
         ),
@@ -467,6 +471,7 @@ class _HomeScreenState extends State<HomeScreen>
     // single-flight: guarded by _setupWizardShown.
     final goal = await Navigator.of(context).push<String?>(
       MaterialPageRoute<String?>(
+        settings: ScreenName.setupWizard.settings,
         fullscreenDialog: true,
         builder: (_) => SetupWizardScreen(
           apiClient: api,
@@ -496,6 +501,7 @@ class _HomeScreenState extends State<HomeScreen>
     final preset = planPresetForGoal(goal);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planNew.settings,
         builder: (_) => PlanNewScreen(
           training: widget.training,
           initialGoal: preset.goalEvent,
@@ -618,17 +624,18 @@ class _HomeScreenState extends State<HomeScreen>
       case PushTargetKind.notifications:
         final me = api.userId;
         if (me == null) return;
-        await _pushScreen(ProfileScreen(
+        await _pushScreen(ScreenName.profile, ProfileScreen(
           api: api,
           userId: me,
           initialTab: ProfileTab.notifications,
         ));
       case PushTargetKind.profile:
-        await _pushScreen(ProfileScreen(api: api, userId: target.id!));
+        await _pushScreen(
+            ScreenName.profile, ProfileScreen(api: api, userId: target.id!));
       case PushTargetKind.badges:
         final me = api.userId;
         if (me == null) return;
-        await _pushScreen(ProfileScreen(
+        await _pushScreen(ScreenName.profile, ProfileScreen(
           api: api,
           userId: me,
           initialTab: ProfileTab.badges,
@@ -641,10 +648,12 @@ class _HomeScreenState extends State<HomeScreen>
         await _openFitnessTab(FitnessTab.plans);
       case PushTargetKind.plan:
       case PushTargetKind.planWorkout:
-        await _pushScreen(planTargetScreen(target,
-            training: widget.training, runStore: widget.runStore));
+        await _pushScreen(
+            planTargetName(target),
+            planTargetScreen(target,
+                training: widget.training, runStore: widget.runStore));
       case PushTargetKind.planLibrary:
-        await _pushScreen(PlanLibraryLinkScreen(
+        await _pushScreen(ScreenName.planLibraryLink, PlanLibraryLinkScreen(
             training: widget.training,
             planId: target.id!,
             shareRef: target.shareRef));
@@ -657,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen>
             await _resolving(widget.social.fetchClubSlugById(target.id!));
         if (!mounted) return;
         if (slug == null) return _openSocialTab(SocialTab.clubs);
-        await _pushScreen(ClubDetailScreen(
+        await _pushScreen(ScreenName.clubDetail, ClubDetailScreen(
           social: widget.social,
           training: widget.training,
           apiClient: api,
@@ -669,29 +678,29 @@ class _HomeScreenState extends State<HomeScreen>
             await _resolving(widget.social.fetchClubSlugForEvent(target.id!));
         if (!mounted) return;
         if (slug == null) return _openSocialTab(SocialTab.clubs);
-        await _pushScreen(EventDetailScreen(
+        await _pushScreen(ScreenName.eventDetail, EventDetailScreen(
           social: widget.social,
           clubSlug: slug,
           eventId: target.id!,
         ));
       case PushTargetKind.messages:
         final partnerId = target.id;
-        await _pushScreen(partnerId == null
-            ? MessagesScreen(api: api, training: widget.training)
-            : MessageThreadScreen(api: api, partnerId: partnerId));
+        await (partnerId == null
+            ? _pushScreen(ScreenName.messages,
+                MessagesScreen(api: api, training: widget.training))
+            : _pushScreen(ScreenName.messageThread,
+                MessageThreadScreen(api: api, partnerId: partnerId)));
       case PushTargetKind.groupThread:
-        await _pushScreen(
+        await _pushScreen(ScreenName.groupThread,
             GroupThreadScreen(api: api, conversationId: target.id!));
       case PushTargetKind.messageRequests:
-        await _pushScreen(MessagesScreen(
+        await _pushScreen(ScreenName.messages, MessagesScreen(
           api: api,
           training: widget.training,
           initialShowRequests: true,
         ));
       case PushTargetKind.settingsAccount:
-        await _pushScreen(
-          _settingsDestinationScreen(SettingsDestination.account),
-        );
+        await _pushSettings(SettingsDestination.account);
       case PushTargetKind.courseAlert:
         final service = RaceService(api: api);
         ({String? listingId, String? routeId})? alert;
@@ -704,7 +713,7 @@ class _HomeScreenState extends State<HomeScreen>
         final listingId = alert?.listingId;
         final routeId = alert?.routeId;
         if (listingId != null) {
-          await _pushScreen(
+          await _pushScreen(ScreenName.raceDetail,
               RaceDetailScreen(service: service, listingId: listingId));
         } else if (routeId != null) {
           await _openEntityLink(EntityLink(EntityLinkKind.route, routeId));
@@ -731,13 +740,22 @@ class _HomeScreenState extends State<HomeScreen>
     if (destination == null || !mounted) return;
     pendingSettingsDestination.value = null;
     final row = takePendingSettingsRow();
-    _pushScreen(_settingsDestinationScreen(
+    _pushSettings(
       destination,
       focus: row?.page == destination.preferencesPage ? row : null,
-    ));
+    );
   }
 
-  Widget _settingsDestinationScreen(
+  Future<void> _pushSettings(
+    SettingsDestination destination, {
+    PreferencesRow? focus,
+  }) {
+    final (name, screen) =
+        _settingsDestinationScreen(destination, focus: focus);
+    return _pushScreen(name, screen);
+  }
+
+  (ScreenName, Widget) _settingsDestinationScreen(
     SettingsDestination destination, {
     PreferencesRow? focus,
   }) =>
@@ -746,49 +764,71 @@ class _HomeScreenState extends State<HomeScreen>
         SettingsDestination.recording ||
         SettingsDestination.training ||
         SettingsDestination.privacy ||
-        SettingsDestination.notifications =>
-          SettingsPreferencesScreen(
-            page: destination.preferencesPage!,
-            focus: focus,
-            apiClient: widget.apiClient,
-            preferences: widget.preferences,
-            settingsSync: widget.settingsSync,
-            gymStore: widget.gymStore,
-            foodStore: widget.foodStore,
-            runStore: widget.runStore,
+        SettingsDestination.notifications => (
+            ScreenName.settingsPreferences,
+            SettingsPreferencesScreen(
+              page: destination.preferencesPage!,
+              focus: focus,
+              apiClient: widget.apiClient,
+              preferences: widget.preferences,
+              settingsSync: widget.settingsSync,
+              gymStore: widget.gymStore,
+              foodStore: widget.foodStore,
+              runStore: widget.runStore,
+            ),
           ),
-        SettingsDestination.account => SettingsAccountScreen(
-            apiClient: widget.apiClient,
-            preferences: widget.preferences,
-            settingsSync: widget.settingsSync,
-            runStore: widget.runStore,
-            routeStore: widget.routeStore,
+        SettingsDestination.account => (
+            ScreenName.settingsAccount,
+            SettingsAccountScreen(
+              apiClient: widget.apiClient,
+              preferences: widget.preferences,
+              settingsSync: widget.settingsSync,
+              runStore: widget.runStore,
+              routeStore: widget.routeStore,
+            ),
           ),
-        SettingsDestination.safety => SettingsSafetyScreen(
-            api: widget.apiClient,
-            settingsSync: widget.settingsSync,
+        SettingsDestination.safety => (
+            ScreenName.settingsSafety,
+            SettingsSafetyScreen(
+              api: widget.apiClient,
+              settingsSync: widget.settingsSync,
+            ),
           ),
-        SettingsDestination.integrations => SettingsIntegrationsScreen(
-            apiClient: widget.apiClient,
-            heartRate: widget.heartRate,
-            treadmill: widget.treadmill,
-            preferences: widget.preferences,
-            settingsSync: widget.settingsSync,
+        SettingsDestination.integrations => (
+            ScreenName.settingsIntegrations,
+            SettingsIntegrationsScreen(
+              apiClient: widget.apiClient,
+              heartRate: widget.heartRate,
+              treadmill: widget.treadmill,
+              preferences: widget.preferences,
+              settingsSync: widget.settingsSync,
+            ),
           ),
-        SettingsDestination.gear => GearScreen(
-            api: widget.apiClient,
-            preferences: widget.preferences,
-            store: widget.gearStore,
-            runStore: widget.runStore,
+        SettingsDestination.gear => (
+            ScreenName.gear,
+            GearScreen(
+              api: widget.apiClient,
+              preferences: widget.preferences,
+              store: widget.gearStore,
+              runStore: widget.runStore,
+            ),
           ),
-        SettingsDestination.bodyMetrics => SettingsBodyMetricsScreen(
-            api: widget.apiClient,
-            settingsSync: widget.settingsSync,
-            preferences: widget.preferences,
+        SettingsDestination.bodyMetrics => (
+            ScreenName.bodyMetrics,
+            SettingsBodyMetricsScreen(
+              api: widget.apiClient,
+              settingsSync: widget.settingsSync,
+              preferences: widget.preferences,
+            ),
           ),
-        SettingsDestination.about => const SettingsAboutScreen(),
-        SettingsDestination.pro =>
+        SettingsDestination.about => (
+            ScreenName.settingsAbout,
+            const SettingsAboutScreen(),
+          ),
+        SettingsDestination.pro => (
+            ScreenName.settingsPro,
             SettingsProScreen(apiClient: widget.apiClient),
+          ),
       };
 
   /// A help guide's route link asked for a surface. Drain the parked intent
@@ -829,7 +869,7 @@ class _HomeScreenState extends State<HomeScreen>
             HelpDestination.safety ||
             HelpDestination.account ||
             HelpDestination.pro:
-        await _pushScreen(_settingsDestinationScreen(destination.settings!));
+        await _pushSettings(destination.settings!);
     }
   }
 
@@ -872,10 +912,12 @@ class _HomeScreenState extends State<HomeScreen>
     if (tab != null) _openSocialTab(tab);
   }
 
-  Future<void> _pushScreen(Widget screen) {
+  Future<void> _pushScreen(ScreenName name, Widget screen) {
     if (!mounted) return Future<void>.value();
-    return Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    return Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: name.settings,
+      builder: (_) => screen,
+    ));
   }
 
   /// An invite link the OS opened the app with: hand the token to the invite
@@ -885,7 +927,7 @@ class _HomeScreenState extends State<HomeScreen>
     final token = pendingClubInviteToken.value;
     if (token == null || !mounted) return;
     pendingClubInviteToken.value = null;
-    await _pushScreen(ClubInviteScreen(
+    await _pushScreen(ScreenName.clubInvite, ClubInviteScreen(
       social: widget.social,
       training: widget.training,
       initialToken: token,
@@ -899,13 +941,20 @@ class _HomeScreenState extends State<HomeScreen>
     final link = pendingChallengeLink.value;
     if (link == null || !mounted) return;
     pendingChallengeLink.value = null;
-    await _pushScreen(switch (link) {
-      ChallengeInviteLink(:final token) =>
-        ChallengeInviteScreen(social: widget.social, token: token),
-      ChallengeShareLink(:final challengeId, :final shareRef) =>
-        ChallengeDetailScreen(
-            social: widget.social, challengeId: challengeId, shareRef: shareRef),
-    });
+    await switch (link) {
+      ChallengeInviteLink(:final token) => _pushScreen(
+          ScreenName.challengeInvite,
+          ChallengeInviteScreen(social: widget.social, token: token),
+        ),
+      ChallengeShareLink(:final challengeId, :final shareRef) => _pushScreen(
+          ScreenName.challengeDetail,
+          ChallengeDetailScreen(
+            social: widget.social,
+            challengeId: challengeId,
+            shareRef: shareRef,
+          ),
+        ),
+    };
   }
 
   /// A run or route link the OS opened the app with, or a run an in-app
@@ -938,7 +987,7 @@ class _HomeScreenState extends State<HomeScreen>
     final own = await widget.runStore.runById(runId);
     if (!mounted) return;
     if (own != null) {
-      return _pushScreen(RunDetailScreen(
+      return _pushScreen(ScreenName.runDetail, RunDetailScreen(
         run: own,
         runStore: widget.runStore,
         routeStore: widget.routeStore,
@@ -949,7 +998,8 @@ class _HomeScreenState extends State<HomeScreen>
       ));
     }
     if (api == null) return;
-    await _pushScreen(PublicRunScreen(api: api, runId: runId));
+    await _pushScreen(
+        ScreenName.publicRun, PublicRunScreen(api: api, runId: runId));
   }
 
   Future<void> _openEntityLink(EntityLink link) async {
@@ -962,7 +1012,7 @@ class _HomeScreenState extends State<HomeScreen>
             .where((r) => r.id == link.id)
             .firstOrNull;
         if (own != null) {
-          return _pushScreen(RouteDetailScreen(
+          return _pushScreen(ScreenName.routeDetail, RouteDetailScreen(
             route: own,
             routeStore: widget.routeStore,
             preferences: widget.preferences,
@@ -971,7 +1021,8 @@ class _HomeScreenState extends State<HomeScreen>
           ));
         }
         if (api == null) return;
-        await _pushScreen(PublicRouteScreen(api: api, routeId: link.id));
+        await _pushScreen(ScreenName.publicRoute,
+            PublicRouteScreen(api: api, routeId: link.id));
     }
   }
 
@@ -992,6 +1043,7 @@ class _HomeScreenState extends State<HomeScreen>
     showTopBanner(context, l10n.routesImported(route.name));
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.routeDetail.settings,
         builder: (_) => RouteDetailScreen(
           route: route,
           routeStore: widget.routeStore,
@@ -1411,6 +1463,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _openAddPastRun() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.addRun.settings,
         fullscreenDialog: true,
         builder: (_) => AddRunScreen(
           runStore: widget.runStore,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screen_names.dart';
 import '../lib/widgets/full_screen_form.dart';
 import 'package:ui_kit/ui_kit.dart' show EditorPage, PageHeading;
 
@@ -25,6 +26,7 @@ Future<void> _open(
           builder: (ctx) => TextButton(
             onPressed: () => showFullScreenForm<String>(
               ctx,
+              name: ScreenName.gearForm,
               title: title,
               builder: (_) => FullScreenFormBody(save: save, children: [body]),
               isDirty: isDirty,
@@ -69,6 +71,7 @@ void main() {
                 onPressed: () async {
                   result = await showFullScreenForm<String>(
                     ctx,
+                    name: ScreenName.gearForm,
                     title: 'Form',
                     builder: (inner) => FullScreenFormBody(
                       save: EditorSave(
@@ -213,6 +216,7 @@ void main() {
         tester,
         (context) => showFullScreenForm<void>(
           context,
+          name: ScreenName.gearForm,
           title: 'Form',
           builder: (_) => FullScreenFormBody(
             save: EditorSave(label: 'Save', onPressed: () {}),

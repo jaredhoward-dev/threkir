@@ -18,6 +18,7 @@ import '../typed_decimal.dart';
 import '../workout_prescription.dart';
 import 'full_screen_form.dart';
 import 'workout_move_sheet.dart';
+import '../screen_names.dart';
 
 /// Full-screen dialog for inline editing of a planned workout's kind,
 /// target distance, target pace (both in the runner's unit; empty clears),
@@ -39,6 +40,7 @@ Future<bool> showWorkoutEditSheet(
   final formKey = GlobalKey<_WorkoutEditSheetState>();
   final ok = await showFullScreenForm<bool>(
     context,
+    name: ScreenName.planWorkoutEdit,
     title: AppLocalizations.of(context).workoutEditTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,

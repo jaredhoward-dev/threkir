@@ -23,6 +23,7 @@ import '../widgets/verified_badge.dart';
 import 'club_detail_screen.dart';
 import 'club_invite_screen.dart';
 import 'help_screen.dart';
+import '../screen_names.dart';
 
 /// The Social hub's Clubs tab: browse public clubs and the runner's own
 /// memberships. A ui_kit `HubTabBody`, so in the hub it draws no app bar and
@@ -195,6 +196,7 @@ class _ClubsScreenState extends State<ClubsScreen> {
   Future<void> _openClub(String slug) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.clubDetail.settings,
         builder: (_) => ClubDetailScreen(
           social: widget.social,
           training: widget.training,
@@ -235,6 +237,7 @@ class _ClubsScreenState extends State<ClubsScreen> {
     // invite link that the browser redeemed elsewhere and can paste the code.
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.clubInvite.settings,
         builder: (_) => ClubInviteScreen(
           social: widget.social,
           training: widget.training,

@@ -8,6 +8,7 @@ import '../local_gym_store.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import 'session_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Read-only list of the user's session plans (session_planner.md P1). Tapping a
 /// row opens the expanded read view. Building/editing lives on web first; the
@@ -98,6 +99,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
+                              settings: ScreenName.sessionDetail.settings,
                               builder: (_) => SessionDetailScreen(
                                 api: widget.api,
                                 gymStore: widget.gymStore,

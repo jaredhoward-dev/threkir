@@ -82,6 +82,7 @@ import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import '../xml_text.dart';
+import '../screen_names.dart';
 
 /// Pure helper — filter the viewer's club memberships down to clubs
 /// they can transfer a route into (owner or admin). Mirrors the
@@ -1487,6 +1488,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                         ? null
                         : () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
+                                settings: ScreenName.roadbook.settings,
                                 builder: (_) => RoadbookScreen(
                                   route: widget.route,
                                   waypoints: _displayWaypoints,
@@ -1794,6 +1796,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (openWith == null || !context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.messageThread.settings,
         builder: (_) => MessageThreadScreen(
           api: api,
           partnerId: openWith.id,
@@ -1840,6 +1843,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     ];
     final api = widget.apiClient;
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.courseDrive.settings,
       builder: (_) => CourseDriveScreen(
         title: widget.route.name,
         load: () async {

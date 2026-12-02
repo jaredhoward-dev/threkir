@@ -12,6 +12,7 @@ import '../preferences.dart';
 import '../widgets/gym_compose_sheet.dart';
 import 'gym_exercise_screen.dart';
 import 'gym_screen.dart' show gymSetHistory;
+import '../screen_names.dart';
 
 /// Per-exercise personal-record roll-up — mobile mirror of web `/gym/records`.
 /// Reads the signed-in user's gym set history from [LocalGymStore] and drives
@@ -55,6 +56,7 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
   void _open(ExerciseRecord r) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.gymExercise.settings,
         builder: (_) => GymExerciseScreen(
           api: widget.api,
           store: widget.store,

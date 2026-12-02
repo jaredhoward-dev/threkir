@@ -27,6 +27,7 @@ import '../widgets/error_state.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import 'profile_screen.dart';
+import '../screen_names.dart';
 
 /// People discovery — name search + "suggested" people pulled from the
 /// viewer's clubs. Mirrors `apps/web/src/lib/components/SocialPeople.svelte`
@@ -495,6 +496,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
 
   void _openProfile(String id) => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.profile.settings,
           builder: (_) => ProfileScreen(api: widget.api, userId: id),
         ),
       );

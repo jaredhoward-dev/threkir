@@ -7,6 +7,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../screens/coach_screen.dart';
 import '../training_service.dart';
 import 'ai_tag.dart';
+import '../screen_names.dart';
 
 /// AI text another user wrote, drawn as plain text spans from typed blocks
 /// (`parseSharedMarkdown`), never through a markdown widget, so nothing in it
@@ -130,6 +131,7 @@ class CoachShareCard extends StatelessWidget {
     }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.coach.settings,
         builder: (_) => CoachScreen(
           api: api,
           training: TrainingService(),

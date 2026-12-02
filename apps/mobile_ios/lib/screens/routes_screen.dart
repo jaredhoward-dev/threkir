@@ -46,6 +46,7 @@ import 'route_builder_screen.dart';
 import 'route_detail_screen.dart';
 import 'run_heatmap_screen.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 export '../routes_views.dart' show RoutesShow;
 
@@ -726,6 +727,7 @@ class RoutesScreenState extends State<RoutesScreen> {
     try {
       final created = await Navigator.of(context).push<cm.Route>(
         MaterialPageRoute(
+          settings: ScreenName.routeBuilder.settings,
           builder: (_) => RouteBuilderScreen(
             apiClient: api,
             routeStore: widget.routeStore,
@@ -1039,6 +1041,7 @@ class RoutesScreenState extends State<RoutesScreen> {
                       await Navigator.push<void>(
                         context,
                         MaterialPageRoute<void>(
+                          settings: ScreenName.routeDetail.settings,
                           builder: (_) => RouteDetailScreen(
                             route: route,
                             routeStore: widget.routeStore,
@@ -1267,6 +1270,7 @@ class RoutesScreenState extends State<RoutesScreen> {
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(
+            settings: ScreenName.routesHeatmap.settings,
             builder: (_) => RoutesHeatmapScreen(api: api),
           ),
         ),
@@ -1279,6 +1283,7 @@ class RoutesScreenState extends State<RoutesScreen> {
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(
+            settings: ScreenName.runHeatmap.settings,
             builder: (_) => RunHeatmapScreen(
               api: api,
               runStore: widget.runStore,

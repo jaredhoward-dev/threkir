@@ -40,6 +40,7 @@ import '../widgets/plan_overlap_dialog.dart';
 import '../widgets/top_banner.dart';
 import 'plan_detail_screen.dart';
 import 'season_plan_screen.dart';
+import '../screen_names.dart';
 
 /// The wizard's first question. It decides which fields apply: a runner who
 /// has never run gets the walk-run plan and none of the race fields; a runner
@@ -802,6 +803,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) =>
               PlanDetailScreen(training: widget.training, planId: newId),
         ),
@@ -854,6 +856,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) =>
               PlanDetailScreen(training: widget.training, planId: plan.id),
         ),
@@ -873,6 +876,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
   void _openSeason() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.seasonPlan.settings,
         builder: (_) => SeasonPlanScreen(
           training: widget.training,
           apiClient: widget.apiClient,
@@ -887,6 +891,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
     if (planId == null || !mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
+        settings: ScreenName.planDetail.settings,
         builder: (_) =>
             PlanDetailScreen(training: widget.training, planId: planId),
       ),
@@ -1007,6 +1012,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) =>
               PlanDetailScreen(training: widget.training, planId: plan.id),
         ),

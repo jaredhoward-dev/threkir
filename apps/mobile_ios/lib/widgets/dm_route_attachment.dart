@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart' show formatDistanceForPref;
 import '../screens/public_route_screen.dart';
 import 'track_preview.dart';
+import '../screen_names.dart';
 
 /// A route shared in a direct message, drawn as a card. Mirrors web's
 /// `DmRouteAttachment.svelte`.
@@ -144,6 +145,7 @@ class _DmRouteAttachmentState extends State<DmRouteAttachment> {
     if (onOpen != null) return onOpen(context, card.id);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.publicRoute.settings,
         builder: (_) => PublicRouteScreen(api: widget.api, routeId: card.id),
       ),
     );
