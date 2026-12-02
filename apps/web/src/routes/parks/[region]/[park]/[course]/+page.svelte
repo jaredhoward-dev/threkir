@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { activeFormatLocale, formatDuration } from '#lib/format/time.ts';
@@ -381,7 +382,7 @@
 			.filter((k) => k.kind === 'numbered')
 			.map((k) => ({
 				id: `checkpoint-${k.numbers[0]}`,
-				label: m('parks.checkpointShort', { n: k.numbers.join(', ') }),
+				label: m('parks.checkpointShort', { n: formatList(k.numbers.map(String), 'plain') }),
 				color: checkpointPinColour(darkBasemap),
 				lat: k.lat,
 				lng: k.lng,

@@ -22,6 +22,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
@@ -344,10 +345,9 @@
 			{#if result.check.verdict === 'reject'}
 				<p class="error" role="alert" data-testid="ai-adjust-rejected">
 					{m('planDetail.aiAdjustRejected', {
-						weeks: result.check.raisedWeeks
-							.filter((w) => w.after === 'high')
-							.map((w) => w.weekIndex + 1)
-							.join(', '),
+						weeks: formatList(
+							result.check.raisedWeeks.filter((w) => w.after === 'high').map((w) => String(w.weekIndex + 1)),
+						),
 					})}
 				</p>
 			{:else if result.check.verdict === 'confirm'}

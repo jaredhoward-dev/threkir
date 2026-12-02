@@ -30,6 +30,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { WorkoutState } from '#lib/training/plan_edit/apply.ts';
@@ -349,10 +350,9 @@
 					{#if b.check.verdict === 'reject'}
 						<p class="error" data-testid="coach-plan-edit-rejected">
 							{m('planDetail.aiAdjustRejected', {
-								weeks: b.check.raisedWeeks
-									.filter((w) => w.after === 'high')
-									.map((w) => w.weekIndex + 1)
-									.join(', '),
+								weeks: formatList(
+									b.check.raisedWeeks.filter((w) => w.after === 'high').map((w) => String(w.weekIndex + 1)),
+								),
 							})}
 						</p>
 					{:else if b.check.verdict === 'confirm'}

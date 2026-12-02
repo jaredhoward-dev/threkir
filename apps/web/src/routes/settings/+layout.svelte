@@ -4,6 +4,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { BODY_METRICS_PAGE, PREFERENCES_PAGES } from '#lib/settings/preferences_ia.ts';
 	import { shareAttributionEnabled } from '#lib/share/share_attribution.ts';
 	import { searchSettings } from '#lib/settings/settings_search.ts';
@@ -162,7 +163,7 @@
 				<span class="material-symbols">info</span>
 				<div class="finish-setup-text">
 					<strong>{m('settingsLayout.finishSetupTitle')}</strong>
-					<span>{m('settingsLayout.finishSetupBody', { fields: unsetFields.join(', ') })}</span>
+					<span>{m('settingsLayout.finishSetupBody', { fields: formatList(unsetFields) })}</span>
 				</div>
 			</aside>
 		{/if}
