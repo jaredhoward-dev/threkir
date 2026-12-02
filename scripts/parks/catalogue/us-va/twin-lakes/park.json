@@ -33,7 +33,8 @@
   "fords": [],
   "access_notes": [
    "DCR's trail guide (checked 2026-11-30) lists the Otter's Path (2.9 mi), its Connector and High Water Route as open to hiking and biking, and Beaver Point, Between the Lakes, Dogwood Hollow and Goodwin Lake as hiking only. OSM names the High Water Route Poplar Pass Trail (way 1464894118); the courses take it in place of the footbridge on the main line.",
-   "No half marathon: on DCR's named trails the best half is three 7.0 km laps that each re-run 17 % of themselves (scout 2026-11-30), over the gate's 15 %. The unnamed track 744519186 is refused, which is why this differs from the 15 % scouted on 2026-11-19."
+   "No half marathon: on DCR's named trails the best half is three 7.0 km laps that each re-run 17 % of themselves (scout 2026-11-30), over the gate's 15 %. The unnamed track 744519186 is refused, which is why this differs from the 15 % scouted on 2026-11-19. Rescouted 2026-12-01 (OSM data of 2026-12-01T22:26Z): still 17 %, with or without the track.",
+   "What would unlock the half (2026-12-01): the Dogwood Hollow Trail (DCR, 0.9 mi, hiking only) is cut off from the Otter's Path network in OSM. Its nearest node (13438449893, on way 1315381058) is 66 m north of node 13436101710, where Poplar Pass reaches Twin Lakes Road; its only mapped tie to the network is 266 m along Twin Lakes Road, over the gate's 250 m road-connector limit. DCR's trail guide map draws the trail's east end coming down to Twin Lakes Road near the High Water Route. With that 66 m link mapped, the scout rates a half of three 7.0 km laps at 4 % (and a 5K and 10K at 4 %). Check the link on the ground and map it in OSM, then rescout and add the half."
   ]
  },
  "courses": [],
