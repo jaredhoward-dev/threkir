@@ -1222,11 +1222,29 @@ double parkChipShift(
   return math.min(limit, math.max(-limit, target - left));
 }
 
+/// Whether a park whose point projects to [offset] on a map [size] big takes
+/// part in this frame's grouping: anywhere within one map's width or height
+/// of the screen (decisions § 2699). The pins layer regroups on every camera
+/// frame, and the grouping is quadratic in the parks it is given, so grouping
+/// every park in the catalogue cost 1.5 ms a frame on a laptop at 500 parks
+/// zoomed in, and 26 ms at 2,000, nearly all of it on parks nowhere near the
+/// screen. A park a full map away from the screen cannot put its own chip on
+/// it (a chip is never wider than the map and slides at most half its width
+/// off its point), so leaving it out can only change the count of a crowd that
+/// reaches out past the edge, which the tap-to-zoom recounts.
+@visibleForTesting
+bool parkPinNearView(Offset offset, Size size) =>
+    offset.dx >= -size.width &&
+    offset.dx <= 2 * size.width &&
+    offset.dy >= -size.height &&
+    offset.dy <= 2 * size.height;
+
 /// The parks' markers at the map's current zoom: a chip per park where it has
 /// room, and where chips would overlap, one "N parks" chip for the crowd that
 /// zooms in on it ([groupOverlapping], issue #1482, decisions § 2614). Parks
 /// with more courses are placed first, so they keep their own chip. Rebuilds
-/// with the camera.
+/// with the camera, so only the parks near the view are grouped
+/// ([parkPinNearView]).
 class _ParkPinsLayer extends StatelessWidget {
   final List<ParkMapPin> pins;
   final ValueChanged<String> onOpen;
@@ -1264,7 +1282,14 @@ class _ParkPinsLayer extends StatelessWidget {
       chipMax,
       2 * (chipMax - parkChipStemInset(chipHeight)),
     );
-    final ordered = [...pins]..sort((a, b) {
+    final ordered = [
+      for (final p in pins)
+        if (parkPinNearView(
+          camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng)),
+          camera.size,
+        ))
+          p,
+    ]..sort((a, b) {
         final byCount = b.courseCount.compareTo(a.courseCount);
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
       });

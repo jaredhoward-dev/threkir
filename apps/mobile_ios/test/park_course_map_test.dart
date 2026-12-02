@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_map/flutter_map.dart' show MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
@@ -407,6 +408,37 @@ void main() {
       await _settle(tester);
       // 340 dp off: the chip could not reach the screen, so it is culled.
       expect(chip('a'), findsNothing);
+      await _unmount(tester);
+    });
+
+    test('a park takes part in grouping within one map of the screen', () {
+      const size = Size(360, 640);
+      expect(parkPinNearView(const Offset(180, 320), size), isTrue);
+      expect(parkPinNearView(const Offset(-360, -640), size), isTrue);
+      expect(parkPinNearView(const Offset(720, 1280), size), isTrue);
+      expect(parkPinNearView(const Offset(-361, 320), size), isFalse);
+      expect(parkPinNearView(const Offset(721, 320), size), isFalse);
+      expect(parkPinNearView(const Offset(180, -641), size), isFalse);
+      expect(parkPinNearView(const Offset(180, 1281), size), isFalse);
+    });
+
+    testWidgets('zoomed in on a catalogue of 2,500 parks, only the parks near '
+        'the view are grouped and marked (decisions § 2699)', (tester) async {
+      // A degree apart on a 50 x 50 grid: at zoom 9 a degree is ~364 dp, so
+      // no two chips touch and every park grouped would be a marker of its
+      // own. Within a map of the 360 x 640 screen there are at most four
+      // columns by four rows of them.
+      await pumpParks(tester, [
+        for (var i = 0; i < 50; i++)
+          for (var j = 0; j < 50; j++)
+            pin('g$i-$j', 'Park $i $j', 1, -100.0 + j, lat: 20.0 + i * 0.8),
+      ]);
+      mapKey.currentState!.showPlace((lat: 40, lng: -75));
+      await _settle(tester);
+      final layer = tester.widget<MarkerLayer>(
+          find.byKey(const ValueKey('parks-map-pins')));
+      expect(layer.markers.length, inInclusiveRange(1, 25));
+      expect(chip('g25-25'), findsOneWidget);
       await _unmount(tester);
     });
 

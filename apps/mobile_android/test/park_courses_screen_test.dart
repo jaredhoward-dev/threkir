@@ -1,3 +1,4 @@
+import 'dart:collection' show ListBase;
 import 'dart:convert';
 import 'dart:io';
 
@@ -71,6 +72,33 @@ List<Map<String, dynamic>> _loop({double ele = 100}) => [
       'ele': ele + i,
     },
 ];
+
+/// A course line that counts how often it is read through.
+class _CountedLine extends ListBase<Map<String, dynamic>> {
+  _CountedLine(this._points);
+
+  final List<Map<String, dynamic>> _points;
+  int reads = 0;
+
+  @override
+  int get length => _points.length;
+
+  @override
+  set length(int value) => _points.length = value;
+
+  @override
+  Map<String, dynamic> operator [](int index) => _points[index];
+
+  @override
+  void operator []=(int index, Map<String, dynamic> value) =>
+      _points[index] = value;
+
+  @override
+  Iterator<Map<String, dynamic>> get iterator {
+    reads++;
+    return _points.iterator;
+  }
+}
 
 ParkCourseListing _course({
   String id = 'c1',
@@ -426,8 +454,11 @@ void main() {
         ),
       ));
       await _settle(tester);
-      expect(find.byType(Card), findsWidgets);
       await walkScrollable(tester, primaryScrollable(), 'Parks');
+      // The list builds its cards as they near the screen, and at the worst
+      // case the header alone can fill it, so they are looked for once the
+      // walk has scrolled to the end.
+      expect(find.byType(Card), findsWidgets);
       await _unmount(tester);
     }, layoutOnly: true);
 
@@ -575,6 +606,71 @@ void main() {
       await tester.pumpWidget(_host(ParksScreen(api: api)));
       await _settle(tester);
       expect(find.byKey(const ValueKey('parks-map-pin-c1')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('course lines are read once per load to place the parks, not '
+        'on every pan or search (decisions § 2699)', (tester) async {
+      phoneView(tester);
+      final lines = [_CountedLine(_loop()), _CountedLine(_loop())];
+      await tester.pumpWidget(_host(ParksScreen(
+        api: _ParksApi(
+          parks: twoParks,
+          courses: [
+            _course(id: 'a', waypoints: lines[0]),
+            _course(id: 'b', waypoints: lines[1]),
+          ],
+        ),
+      )));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      int reads() => lines.fold(0, (n, l) => n + l.reads);
+      final placed = reads();
+      expect(placed, inInclusiveRange(1, 4));
+      // A pan settles a new view and a search filters the pins: both rebuild
+      // the page, and neither reads a line again.
+      await tester.drag(find.byType(ParksMap), const Offset(-80, 40));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const Key('parks-search')), 'Poca');
+      await tester.pump(const Duration(milliseconds: 300));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
+      expect(reads(), placed);
+      await _unmount(tester);
+    });
+
+    testWidgets('the list builds only the park cards near the screen, not '
+        'every park at once (decisions § 2699)', (tester) async {
+      // Every card carries a live tile map; mounting all of them at once is
+      // what ran a phone out of memory on Races & courses (PR #1517).
+      phoneView(tester);
+      final search = TextEditingController();
+      addTearDown(search.dispose);
+      final parks = [
+        for (var i = 0; i < 60; i++)
+          _park(id: 'q$i', name: 'Park ${i.toString().padLeft(2, '0')}'),
+      ];
+      await tester.pumpWidget(_host(ParksListScreen(
+        api: _ParksApi(),
+        parks: parks,
+        coursesByPark: {
+          for (final p in parks)
+            p.park.id: [_course(id: 'c-${p.park.id}', parkId: p.park.id)],
+        },
+        search: search,
+        onSearch: (_) {},
+      )));
+      await _settle(tester);
+      final built = find.byType(ParkCard).evaluate().length;
+      expect(built, greaterThan(0));
+      expect(built, lessThan(10), reason: 'of 60 parks');
+      await tester.scrollUntilVisible(
+        find.text('Park 59'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Park 59'), findsOneWidget);
+      expect(find.byType(ParkCard).evaluate().length, lessThan(10));
       await _unmount(tester);
     });
 
