@@ -42,7 +42,7 @@ class ParkCourseLinesThumb extends StatelessWidget {
                   painter: ParkCourseLinesPainter(
                     lines: drawn,
                     casing: scheme.surface,
-                    line: scheme.primary.withValues(alpha: 0.85),
+                    line: scheme.primary,
                   ),
                   size: Size.infinite,
                 ),
