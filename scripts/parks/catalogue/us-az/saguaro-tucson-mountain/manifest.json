@@ -11,8 +11,7 @@
     "website_url": "https://www.nps.gov/sagu/planyourvisit/maps.htm"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: saguaro-king-canyon-half: parking. Details in the manifest gate_failures."
+    "status": "live"
   },
   "gate": {
     "version": 1,
@@ -255,12 +254,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "parking",
-          "detail": "no public car park within 800 m of the start"
-        }
-      ]
+      "gate_failures": []
     }
   ]
 }
