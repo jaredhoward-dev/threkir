@@ -1023,7 +1023,9 @@ because a course is something you go and do, not a stretch you happen to run.
   Courses selected, through `openFitnessSurface(..., racesShow:)` rather than
   a pushed copy of the park index (decisions § 2437, § 2480).
 - **Courses view** leads with a scrolling row of park cards (the `/parks`
-  card, `ParkCard` on both platforms), in the order of each park's first
+  card, `ParkCard` on both platforms: a static picture of the course lines
+  with no tiles, and the whole card one tap target read as one label,
+  decisions § 2696), in the order of each park's first
   course, so a set place or fix brings the nearest park first. Each course
   card's park name is a link of its own to the park. All keeps the short list
   with no park row.
@@ -1128,7 +1130,8 @@ platforms:
   out-and-back and point-to-point are. A course with `laps` over 1 carries an
   "N laps" chip (`courseLapsChip`).
 - **`/parks` list:** a responsive card grid by region. Each card has a static SVG
-  of the park's course lines (no tile request), the agency, and the course
+  of the park's course lines (no tile request; mobile paints the same
+  projection with `ParkCourseLinesThumb`, decisions § 2696), the agency, and the course
   count with the distance range. The course read is auxiliary: when it fails
   the parks still list, and parks without a centroid lose their pins.
 - **Park page:** region and agency as separate items; the website ("Website",

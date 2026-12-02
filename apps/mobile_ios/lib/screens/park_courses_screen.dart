@@ -52,6 +52,7 @@ import 'help_screen.dart' show openGuide;
 import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
+import '../widgets/park_course_lines_thumb.dart';
 import '../widgets/park_course_map.dart';
 import '../widgets/board_flag_dialog.dart';
 import '../widgets/park_course_report_sheet.dart';
@@ -62,7 +63,10 @@ import '../widgets/old_match_note.dart';
 
 /// One park as a card that opens it: its course lines, agency, and how many
 /// courses at what distances. Shared by the park index and the Courses view
-/// of Races & courses.
+/// of Races & courses. Mirrors web `ParkCard.svelte`: the picture is a static
+/// thumbnail, not a map, so a list of cards fetches no tiles and the whole
+/// card, picture included, is one tap target read as one label
+/// (decisions § 2696).
 class ParkCard extends StatelessWidget {
   final ParkListing listing;
 
@@ -94,20 +98,19 @@ class ParkCard extends StatelessWidget {
     final summary = sorted == null || sorted.isEmpty
         ? null
         : [l10n.parksCourseCount(sorted.length), ?range].join(' · ');
+    final type = parkTypeLabel(l10n, park.kind, park.agency);
     return ListCard.flush(
       onTap: onTap,
+      semanticLabel: [park.name, type, ?summary].join(', '),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (sorted != null && sorted.isNotEmpty)
-              ParkOverviewMap(
-                lines: [
-                  for (final c in sorted)
-                    ApiClient.globalSegmentGeometry(c.segment),
-                ],
-                aspectRatio: 2.4,
-                showStarts: false,
-              ),
+            ParkCourseLinesThumb(
+              lines: [
+                for (final c in sorted ?? const <ParkCourseListing>[])
+                  ApiClient.globalSegmentGeometry(c.segment),
+              ],
+            ),
             Padding(
               padding: AppInsets.cardDense,
               child: Row(
@@ -117,7 +120,7 @@ class ParkCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(park.name, style: theme.textTheme.titleMedium),
-                        Text(parkTypeLabel(l10n, park.kind, park.agency), style: muted),
+                        Text(type, style: muted),
                         if (summary != null)
                           Text(
                             summary,

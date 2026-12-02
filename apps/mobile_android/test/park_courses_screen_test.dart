@@ -9,7 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_map/flutter_map.dart' show PolygonLayer;
+import 'package:flutter_map/flutter_map.dart'
+    show FlutterMap, PolygonLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,7 @@ import '../lib/screens/parks_screen.dart';
 import '../lib/watch_park_courses.dart' show WatchParkCourses;
 import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
+import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -728,14 +730,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('2 courses · 5–21.1 km'), findsOneWidget);
-      expect(find.byType(ParkOverviewMap), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         inList(find.text('North Carolina')),
         200,
         scrollable: inList(find.byType(Scrollable)).first,
       );
       expect(inList(find.text('North Carolina')), findsOneWidget);
-      // Umstead has no courses in the fixture, so no summary and no map.
+      // Umstead has no courses in the fixture, so no summary and no lines.
       expect(
         find.byKey(const ValueKey('parks-park-summary-p2')),
         findsNothing,
@@ -827,7 +832,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(ParkOverviewMap), findsNothing);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsNothing,
+      );
       expect(
         find.byKey(const ValueKey('parks-park-summary-p1')),
         findsNothing,
@@ -849,6 +857,113 @@ void main() {
       await _settle(tester);
       expect(find.text("Couldn't load park courses."), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('ParkCard', () {
+    Widget card({
+      List<ParkCourseListing>? courses,
+      required VoidCallback onTap,
+    }) =>
+        _host(
+          Scaffold(
+            body: ListView(
+              children: [
+                ParkCard(
+                  listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+                  courses: courses,
+                  onTap: onTap,
+                ),
+              ],
+            ),
+          ),
+        );
+
+    testWidgets('draws the course lines without a map or a tile',
+        (tester) async {
+      phoneView(tester);
+      await tester.pumpWidget(card(
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        onTap: () {},
+      ));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsOneWidget,
+      );
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.byType(TileLayer), findsNothing);
+      // No tiles drawn, so no basemap credit is owed on the card.
+      expect(find.textContaining('OpenStreetMap'), findsNothing);
+      expect(find.textContaining('MapTiler'), findsNothing);
+    });
+
+    testWidgets('a tap on the picture opens the park', (tester) async {
+      phoneView(tester);
+      var opened = 0;
+      await tester.pumpWidget(card(
+        courses: [_course(id: 'a', distanceM: 5000)],
+        onTap: () => opened++,
+      ));
+      await _settle(tester);
+      await tester.tap(find.byType(ParkCourseLinesThumb));
+      await tester.pump();
+      expect(opened, 1);
+      await tester.tap(find.text('Pocahontas State Park'));
+      await tester.pump();
+      expect(opened, 2);
+    });
+
+    testWidgets('is one button read as one label', (tester) async {
+      phoneView(tester);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(card(
+        courses: [
+          _course(id: 'a', distanceM: 5000),
+          _course(id: 'b', distanceM: 21100),
+        ],
+        onTap: () {},
+      ));
+      await _settle(tester);
+      const label =
+          'Pocahontas State Park, State park, 2 courses · 5–21.1 km';
+      expect(
+        find.bySemanticsLabel(label),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        matchesSemantics(
+          label: label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(find.bySemanticsLabel(RegExp('Map of')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('shows the park glyph while there are no lines',
+        (tester) async {
+      phoneView(tester);
+      var opened = 0;
+      await tester.pumpWidget(card(courses: null, onTap: () => opened++));
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('park-course-lines-thumb')),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.park_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.park_outlined));
+      await tester.pump();
+      expect(opened, 1);
     });
   });
 
