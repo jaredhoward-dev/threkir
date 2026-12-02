@@ -1406,7 +1406,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                 ? EmptyState(
                     key: const Key('park-course-gone'),
                     icon: Icons.park_outlined,
-                    title: l10n.runDetailParkCourseOpenFailed,
+                    title: l10n.parksCourseNotFoundTitle,
+                    body: l10n.parksCourseNotFoundBody,
                   )
                 : ListView(
                     key: const Key('park-course-reading'),

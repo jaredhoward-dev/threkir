@@ -1723,7 +1723,13 @@ void main() {
       );
       await _settle(tester);
       expect(find.byKey(const Key('park-course-gone')), findsOneWidget);
-      expect(find.text("Couldn't open this course."), findsOneWidget);
+      // Not listed is not a failure: no "Couldn't", and no retry to offer.
+      expect(find.text('Course not found'), findsOneWidget);
+      expect(
+        find.text("This course isn't listed, or isn't listed any more."),
+        findsOneWidget,
+      );
+      expect(find.text("Couldn't open this course."), findsNothing);
       await _unmount(tester);
     });
 
