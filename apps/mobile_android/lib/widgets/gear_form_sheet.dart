@@ -12,6 +12,7 @@ import '../undo_queue.dart';
 import 'full_screen_form.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
+import '../screen_names.dart';
 
 /// Full-screen dialog for creating or editing a gear row. Returns
 /// a [GearFormResult] carrying the saved row's id + the purchased_at
@@ -50,6 +51,7 @@ Future<GearFormResult?> showGearFormSheet({
   final formKey = GlobalKey<_GearFormSheetState>();
   return showFullScreenForm<GearFormResult>(
     context,
+    name: ScreenName.gearForm,
     title: existing != null
         ? l10n.gearFormTitleEdit
         : (kind == 'shoe'

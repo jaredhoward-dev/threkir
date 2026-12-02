@@ -32,6 +32,7 @@ import '../widgets/activity_heatmap.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/this_week_strip.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 enum PeriodType { week, month, all }
 
@@ -468,6 +469,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
+                      settings: ScreenName.runDetail.settings,
                       builder: (_) => RunDetailScreen(
                         run: full,
                         runStore: widget.runStore,

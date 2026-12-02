@@ -26,6 +26,7 @@ import '../settings_sync.dart';
 import '../widgets/error_state.dart';
 import '../widgets/top_banner.dart';
 import 'settings_body_metrics_screen.dart';
+import '../screen_names.dart';
 
 /// Nutrition → Targets, the mobile mirror of web `/nutrition/targets`
 /// (multi_modal.md § "Status (targets peer)"). Shows how the day's calorie +
@@ -252,6 +253,7 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
     if (prefs == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.bodyMetrics.settings,
         builder: (_) => SettingsBodyMetricsScreen(
           api: widget.api,
           settingsSync: widget.settingsSync,

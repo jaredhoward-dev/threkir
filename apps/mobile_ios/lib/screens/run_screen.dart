@@ -133,6 +133,7 @@ import '../widgets/workout_execution_band.dart';
 import 'help_screen.dart';
 import 'plan_detail_screen.dart';
 import 'plans_screen.dart';
+import '../screen_names.dart';
 
 /// Whether the recording view should darken the live map to save battery
 /// (issue #271). Only while actually recording (not during the countdown,
@@ -5840,6 +5841,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                                     if (overview != null) {
                                       await Navigator.of(context).push(
                                         MaterialPageRoute<void>(
+                                          settings: ScreenName.planDetail.settings,
                                           builder: (_) => PlanDetailScreen(
                                             training: widget.training,
                                             planId: overview.plan.id,
@@ -5850,6 +5852,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                                       await openFitnessSurface(
                                         context,
                                         FitnessTab.plans,
+                                        fallbackName: ScreenName.plans,
                                         fallback: () => PlansScreen(
                                           training: widget.training,
                                           apiClient: widget.apiClient,

@@ -12,6 +12,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../social_service.dart';
 import '../widgets/error_state.dart';
 import 'event_detail_screen.dart';
+import '../screen_names.dart';
 
 /// Cross-club activity search: the Social hub's Events tab (named Discover
 /// until issue #1374). Mirrors
@@ -108,6 +109,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void _openEvent(PublicEventResult e) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.eventDetail.settings,
         builder: (_) => EventDetailScreen(
           social: widget.social,
           clubSlug: e.clubSlug,

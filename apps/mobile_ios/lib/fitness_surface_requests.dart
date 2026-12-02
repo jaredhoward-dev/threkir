@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'routes_views.dart' show RoutesShow;
 import 'screens/fitness_hub_screen.dart';
 import 'screens/races_screen.dart' show RacesShow;
+import 'screen_names.dart';
 
 export 'routes_views.dart' show RoutesShow;
 export 'screens/fitness_hub_screen.dart' show FitnessTab;
@@ -78,18 +79,21 @@ final FitnessSurfaceRequests fitnessSurfaceRequests = FitnessSurfaceRequests();
 
 /// Opens [tab] in the shell's Fitness hub, on [racesShow] when it is Races &
 /// courses or [routesShow] when it is Routes, or pushes [fallback] where there
-/// is no shell to open it in.
+/// is no shell to open it in, named [fallbackName].
 Future<void> openFitnessSurface(
   BuildContext context,
   FitnessTab tab, {
   RacesShow? racesShow,
   RoutesShow? routesShow,
   required Widget Function() fallback,
+  required ScreenName fallbackName,
 }) async {
   if (fitnessSurfaceRequests.request(tab,
       racesShow: racesShow, routesShow: routesShow)) {
     return;
   }
-  await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => fallback()));
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    settings: fallbackName.settings,
+    builder: (_) => fallback(),
+  ));
 }

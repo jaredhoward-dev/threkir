@@ -26,6 +26,7 @@ import 'profile_screen.dart';
 import 'edit_profile_screen.dart';
 import 'settings_screen.dart';
 import 'sign_in_screen.dart';
+import '../screen_names.dart';
 
 /// The You tab: a page title, the runner's identity card, then the settings
 /// list ([SettingsScreen]) with its search and web's groups.
@@ -136,10 +137,10 @@ class _YouScreenState extends State<YouScreen>
     _refreshIdentity();
   }
 
-  Future<void> _push(Widget screen) async {
+  Future<void> _push(ScreenName name, Widget screen) async {
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => screen),
+      MaterialPageRoute<void>(settings: name.settings, builder: (_) => screen),
     );
     if (mounted) _refreshIdentity();
   }
@@ -147,7 +148,10 @@ class _YouScreenState extends State<YouScreen>
   Future<void> _signIn(ApiClient api) async {
     await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => SignInScreen(apiClient: api)),
+      MaterialPageRoute(
+        settings: ScreenName.signIn.settings,
+        builder: (_) => SignInScreen(apiClient: api),
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -166,7 +170,10 @@ class _YouScreenState extends State<YouScreen>
         children: [
           InkWell(
             key: const ValueKey('you-profile-header'),
-            onTap: () => _push(ProfileScreen(api: api, userId: viewerId)),
+            onTap: () => _push(
+              ScreenName.profile,
+              ProfileScreen(api: api, userId: viewerId),
+            ),
             child: Padding(
               padding: AppInsets.card,
               child: Row(
@@ -210,7 +217,10 @@ class _YouScreenState extends State<YouScreen>
                 AppInsets.gutter, 0, AppInsets.gutter, AppSpace.smPlus),
             child: OutlinedButton.icon(
               key: const ValueKey('you-edit-profile'),
-              onPressed: () => _push(EditProfileScreen(apiClient: api)),
+              onPressed: () => _push(
+                ScreenName.editProfile,
+                EditProfileScreen(apiClient: api),
+              ),
               icon: const Icon(Icons.edit_outlined),
               label: Text(l10n.youEditProfile),
             ),
@@ -276,7 +286,10 @@ class _YouScreenState extends State<YouScreen>
               icon: Icons.badge_outlined,
               title: l10n.parkrunBarcodeTitle,
               subtitle: _barcodeNumber,
-              onTap: () => _push(ParkrunBarcodeScreen(api: api!)),
+              onTap: () => _push(
+                ScreenName.parkrunBarcode,
+                ParkrunBarcodeScreen(api: api!),
+              ),
             ),
         ],
       ),

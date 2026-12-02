@@ -14,6 +14,7 @@ import '../settings_destination.dart';
 import '../typed_decimal.dart';
 import '../widgets/full_screen_form.dart';
 import '../widgets/pro_upsell_link.dart';
+import '../screen_names.dart';
 
 /// Picks a picture. Returns null when the runner backs out.
 typedef PlatePhotoPicker = Future<Uint8List?> Function(ImageSource source);
@@ -57,6 +58,7 @@ Future<bool?> showPlatePhotoScreen({
   final key = GlobalKey<PlatePhotoFormState>();
   return showFullScreenForm<bool>(
     context,
+    name: ScreenName.platePhoto,
     title: AppLocalizations.of(context).platePhotoTitle,
     isDirty: () => key.currentState?.isDirty ?? false,
     isBusy: () => key.currentState?.isBusy ?? false,

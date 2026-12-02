@@ -30,6 +30,7 @@ import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart';
 import '../widgets/top_banner.dart';
 import 'park_courses_screen.dart' show ParkCard, ParkScreen;
+import '../screen_names.dart';
 
 /// The parks a search finds: by a park's own name and place, or by any of its
 /// courses' names, so a course name leads to the park that holds it. Every
@@ -94,6 +95,7 @@ Future<void> _pushPark(
 ) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.park.settings,
         builder: (_) => ParkScreen(api: api, listing: listing),
       ),
     );
@@ -266,6 +268,7 @@ class _ParksScreenState extends State<ParksScreen> {
 
   Future<void> _openList() => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parksList.settings,
           builder: (_) => ParksListScreen(
             api: widget.api,
             parks: _parks,

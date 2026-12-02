@@ -25,6 +25,7 @@ import 'people_screen.dart';
 import 'profile_screen.dart';
 import 'public_run_screen.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 /// Activity feed of public runs from people you follow, capped to the
 /// last 14 days. Mirrors the web `/feed` route (decisions §31).
@@ -429,6 +430,7 @@ class _FeedScreenState extends State<FeedScreen> {
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
+                  settings: ScreenName.profile.settings,
                   builder: (_) => ProfileScreen(
                     api: widget.api,
                     userId: h.authorId,
@@ -442,6 +444,7 @@ class _FeedScreenState extends State<FeedScreen> {
           void openAuthor() => Navigator.push(
                 context,
                 MaterialPageRoute(
+                  settings: ScreenName.profile.settings,
                   builder: (_) => ProfileScreen(
                     api: widget.api,
                     userId: entry.author.id,
@@ -465,6 +468,7 @@ class _FeedScreenState extends State<FeedScreen> {
             onCardTap: () => Navigator.push(
               context,
               MaterialPageRoute(
+                settings: ScreenName.publicRun.settings,
                 builder: (_) => PublicRunScreen(
                   api: widget.api,
                   runId: run.run.id,
@@ -583,6 +587,7 @@ class _FeedScreenState extends State<FeedScreen> {
           : () => openSocialSurface(
                 context,
                 SocialTab.people,
+                fallbackName: ScreenName.people,
                 fallback: () => PeopleScreen(api: widget.api),
               ),
     );

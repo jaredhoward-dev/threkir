@@ -83,6 +83,7 @@ import 'plan_new_screen.dart';
 import '../widgets/single_flight.dart';
 import 'progress_screen.dart';
 import 'run_detail_screen.dart';
+import '../screen_names.dart';
 
 const _kSectionGap = SizedBox(height: AppInsets.sectionGap);
 /// The page gutter; the bottom adds the shell's docked centre button on top
@@ -499,6 +500,7 @@ class _TodayScreenState extends State<TodayScreen>
   Future<void> _openGym() => openFitnessSurface(
         context,
         FitnessTab.gym,
+        fallbackName: ScreenName.gym,
         fallback: () =>
             GymScreen(api: widget.apiClient, store: widget.gymStore),
       );
@@ -546,6 +548,7 @@ class _TodayScreenState extends State<TodayScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.runDetail.settings,
             builder: (_) => RunDetailScreen(
               run: full,
               runStore: widget.runStore,
@@ -562,6 +565,7 @@ class _TodayScreenState extends State<TodayScreen>
   Future<void> _openNutrition() => openFitnessSurface(
         context,
         FitnessTab.nutrition,
+        fallbackName: ScreenName.nutrition,
         fallback: () => NutritionScreen(
           api: widget.apiClient,
           store: widget.foodStore,
@@ -623,6 +627,7 @@ class _TodayScreenState extends State<TodayScreen>
     // the cloud-push tile and still allowing local import.
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.importRuns.settings,
         builder: (_) => ImportScreen(
           apiClient: widget.apiClient,
           runStore: widget.runStore,
@@ -637,6 +642,7 @@ class _TodayScreenState extends State<TodayScreen>
   void _openAddRun() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.addRun.settings,
         fullscreenDialog: true,
         builder: (_) => AddRunScreen(
           runStore: widget.runStore,
@@ -671,6 +677,7 @@ class _TodayScreenState extends State<TodayScreen>
     Future<void> open() async {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) => PlanDetailScreen(
             training: svc,
             planId: paused.id,
@@ -740,6 +747,7 @@ class _TodayScreenState extends State<TodayScreen>
     if (svc == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planNew.settings,
         builder: (_) =>
             PlanNewScreen(training: svc, initialRecent5kSec: recent5kSec),
       ),
@@ -939,6 +947,7 @@ class _TodayScreenState extends State<TodayScreen>
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute<void>(
+          settings: ScreenName.coach.settings,
           builder: (_) => CoachScreen(api: api, training: training),
         ),
       ),
@@ -950,6 +959,7 @@ class _TodayScreenState extends State<TodayScreen>
     if (svc == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planDetail.settings,
         builder: (_) => PlanDetailScreen(training: svc, planId: planId),
       ),
     );
@@ -976,6 +986,7 @@ class _TodayScreenState extends State<TodayScreen>
       onMakeUp: () async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
+            settings: ScreenName.planDetail.settings,
             builder: (_) => PlanDetailScreen(
               training: svc,
               planId: p.plan.id,
@@ -1039,6 +1050,7 @@ class _TodayScreenState extends State<TodayScreen>
       TrainingService svc, String planId, PlanNudge n) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planDetail.settings,
         builder: (_) => PlanDetailScreen(
           training: svc,
           planId: planId,
@@ -1061,6 +1073,7 @@ class _TodayScreenState extends State<TodayScreen>
     // the card's own Start button (decisions § 2282).
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.planDetail.settings,
         builder: (_) => PlanDetailScreen(
           training: svc,
           planId: p.plan.id,
@@ -1559,6 +1572,7 @@ class _TodayScreenState extends State<TodayScreen>
   void _openProgress() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.progress.settings,
         builder: (_) => ProgressScreen(
           apiClient: widget.apiClient,
           training: widget.training,

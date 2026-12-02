@@ -61,6 +61,7 @@ import '../widgets/segments_panel.dart' show SegmentTierFilters;
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/old_match_note.dart';
+import '../screen_names.dart';
 
 /// One park as a card that opens it: its course lines, agency, and how many
 /// courses at what distances. Shared by the park index and the Courses view
@@ -532,6 +533,7 @@ class _ParkScreenState extends State<ParkScreen> {
 
   void _openBoard(ParkCourseListing c) => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parkCourse.settings,
           builder: (_) => ParkCourseScreen(
             api: widget.api,
             listing: widget.listing,
@@ -1380,6 +1382,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.park.settings,
         builder: (_) => ParkScreen(api: widget.api, listing: widget.listing),
       ),
     );

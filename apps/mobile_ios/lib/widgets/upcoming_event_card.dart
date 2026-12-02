@@ -5,6 +5,7 @@ import '../l10n/locale_support.dart';
 import '../backend_timeout.dart';
 import '../screens/event_detail_screen.dart';
 import '../social_service.dart';
+import '../screen_names.dart';
 
 /// How far ahead Home's Today block looks for the runner's next club event
 /// (decisions § 2285). The Run tab keeps `fetchNextRsvpedEvent`'s own 48 h
@@ -29,6 +30,7 @@ Future<void> openUpcomingEvent(
   if (slug == null) return;
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
+      settings: ScreenName.eventDetail.settings,
       builder: (_) => EventDetailScreen(
         social: social,
         clubSlug: slug,

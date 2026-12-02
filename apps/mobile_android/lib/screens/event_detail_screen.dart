@@ -56,6 +56,7 @@ import '../widgets/race_preflight_dialog.dart';
 import '../widgets/section_scroll_view.dart';
 import '../training_service.dart' show TrainingService;
 import 'club_detail_screen.dart' show ClubDetailScreen;
+import '../screen_names.dart';
 
 /// Host-only attendance marking is offered iff the viewer organises the
 /// event's club AND the event is a `class` (instructor_business.md M6).
@@ -612,6 +613,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: ScreenName.sessionDetail.settings,
         builder: (_) => SessionDetailScreen(
           api: _api ??= ApiClient(),
           gymStore: store,
@@ -1637,6 +1639,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
+                    settings: ScreenName.checkpointCheckin.settings,
                     builder: (_) => CheckpointCheckinScreen(
                       eventId: e.row.id,
                       instanceStart: active,
@@ -2191,6 +2194,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// The event's club, from the hero's parent chip.
   void _openClub() {
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.clubDetail.settings,
       builder: (_) => ClubDetailScreen(
         social: widget.social,
         training: TrainingService(),

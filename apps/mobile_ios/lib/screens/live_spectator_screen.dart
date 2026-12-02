@@ -33,6 +33,7 @@ import '../widgets/help_button.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/loading_skeletons.dart';
 import 'public_run_screen.dart';
+import '../screen_names.dart';
 
 /// Live spectator screen — mirrors the web `/live/[run_id]` page.
 /// Hydrates the existing `live_run_pings` for a run, then subscribes
@@ -566,6 +567,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   void _openFullRun() {
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: ScreenName.publicRun.settings,
         builder: (_) =>
             PublicRunScreen(api: widget.api, runId: widget.runId),
       ),

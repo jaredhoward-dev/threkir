@@ -15,6 +15,7 @@ import '../text_limits.dart';
 import 'full_screen_form.dart';
 import 'strava_clubs_section.dart' show stravaClubLinkErrorMessage;
 import 'top_banner.dart';
+import '../screen_names.dart';
 
 /// Show the "New club" form (or an edit form when [existing] is set) as a
 /// full-screen dialog. Returns the slug on a create, or `true` on a saved
@@ -41,6 +42,7 @@ Future<String?> showClubFormSheet(
   final formKey = GlobalKey<_ClubFormScreenState>();
   return showFullScreenForm<String>(
     context,
+    name: ScreenName.clubForm,
     title: existing == null
         ? AppLocalizations.of(context).clubFormTitle
         : AppLocalizations.of(context).clubFormEditTitle,

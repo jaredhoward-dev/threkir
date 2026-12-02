@@ -12,6 +12,7 @@ import '../screens/park_courses_screen.dart';
 import 'park_course_fix_dialogs.dart';
 import 'single_flight.dart';
 import 'top_banner.dart';
+import '../screen_names.dart';
 
 /// The owner's park courses on run detail that the run started but got no
 /// time on, one card each saying which rule it missed and how far along it
@@ -106,6 +107,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
       }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parkCourse.settings,
           builder: (_) => ParkCourseScreen(
             api: widget.api,
             listing: found.park,

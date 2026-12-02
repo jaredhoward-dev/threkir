@@ -60,6 +60,7 @@ import 'import_screen.dart';
 import 'nutrition_screen.dart';
 import 'run_detail_screen.dart';
 import '../widgets/top_banner.dart';
+import '../screen_names.dart';
 
 /// Runs list showing local runs with sync status.
 ///
@@ -1330,6 +1331,7 @@ class _RunsScreenState extends State<RunsScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: ScreenName.addRun.settings,
         // Full-screen dialog (slide-up + close affordance) to match the
         // app's other create/edit-entity surfaces (gear, club, goal, …).
         fullscreenDialog: true,
@@ -1350,6 +1352,7 @@ class _RunsScreenState extends State<RunsScreen>
     Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: ScreenName.importRuns.settings,
         builder: (_) => ImportScreen(
           apiClient: widget.apiClient,
           runStore: widget.runStore,
@@ -1652,6 +1655,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.runs.settings,
             builder: (_) => RunsScreen(
               apiClient: widget.apiClient,
               runStore: widget.runStore,
@@ -1669,6 +1673,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.gym.settings,
             builder: (_) => GymScreen(api: widget.apiClient, store: store),
           ),
         );
@@ -1678,6 +1683,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute<void>(
+            settings: ScreenName.nutrition.settings,
             builder: (_) => NutritionScreen(
               api: widget.apiClient,
               store: store,
@@ -1702,6 +1708,7 @@ class _RunsScreenState extends State<RunsScreen>
         Navigator.push(
           context,
           MaterialPageRoute(
+            settings: ScreenName.runDetail.settings,
             builder: (_) => RunDetailScreen(
               run: run!,
               runStore: widget.runStore,
@@ -1720,6 +1727,7 @@ class _RunsScreenState extends State<RunsScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: ScreenName.gymWorkout.settings,
         builder: (_) => GymDetailScreen(
           api: widget.apiClient,
           store: store,
@@ -1946,6 +1954,7 @@ class _RunsScreenState extends State<RunsScreen>
           Navigator.push(
             context,
             MaterialPageRoute(
+              settings: ScreenName.runDetail.settings,
               builder: (_) => RunDetailScreen(
                 run: full,
                 runStore: widget.runStore,

@@ -15,6 +15,7 @@ import '../web_base_url.dart';
 import '../widgets/password_field.dart';
 import '../widgets/top_banner.dart';
 import 'sign_up_screen.dart';
+import '../screen_names.dart';
 
 /// Email/password sign-in screen with Google + Apple OAuth alongside.
 ///
@@ -306,6 +307,7 @@ class _SignInScreenState extends State<SignInScreen> {
     final signedUp = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
+        settings: ScreenName.signUp.settings,
         builder: (_) => SignUpScreen(apiClient: widget.apiClient),
       ),
     );

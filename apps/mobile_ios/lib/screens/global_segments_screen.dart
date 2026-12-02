@@ -46,6 +46,7 @@ import '../widgets/track_preview.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/old_match_note.dart';
 import '../widgets/segments_panel.dart' show SegmentTierFilters;
+import '../screen_names.dart';
 
 /// A catalogue segment on the Explore segments map: its start as an
 /// [ExplorePin], with what its card and list row show.
@@ -287,6 +288,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
 
   void _open(String segmentId) {
     Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.segmentDetail.settings,
       builder: (_) =>
           GlobalSegmentDetailScreen(api: widget.api, segmentId: segmentId),
     ));
@@ -307,6 +309,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
         context,
         FitnessTab.races,
         racesShow: RacesShow.courses,
+        fallbackName: ScreenName.races,
         fallback: () => RacesScreen(
           service: RaceService(),
           api: widget.api,
@@ -425,6 +428,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
     final l10n = AppLocalizations.of(context);
     final id = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: ScreenName.exploreSegmentsList.settings,
         builder: (_) => ExploreListPage<ExploreSegmentPin>(
           title: l10n.exploreMapListSegmentsTitle,
           changes: _changes,
@@ -663,6 +667,7 @@ class _GlobalSegmentDetailScreenState extends State<GlobalSegmentDetailScreen> {
   void _openParkCourse(({ParkListing park, ParkCourseListing course}) pc) =>
       Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.parkCourse.settings,
           builder: (_) => ParkCourseScreen(
             api: widget.api,
             listing: pc.park,

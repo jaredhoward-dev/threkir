@@ -36,6 +36,7 @@ import '../widgets/routine_builder_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'gym_exercise_screen.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions, gymSetHistory;
+import '../screen_names.dart';
 
 typedef _SetRef = ({int index, Map<String, dynamic> set});
 typedef _Block = ({String name, List<_SetRef> sets});
@@ -842,6 +843,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: ScreenName.gymExercise.settings,
           builder: (_) => GymExerciseScreen(
             api: widget.api,
             store: widget.store,

@@ -23,6 +23,7 @@ import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/confirm_discard.dart';
 import '../widgets/plan_overlap_dialog.dart';
 import 'plan_detail_screen.dart';
+import '../screen_names.dart';
 
 const int _kSeasonDescriptionMaxChars = 1200;
 const double _kMetresPerMile = 1609.344;
@@ -429,6 +430,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
       final firstId = _created.firstWhere((c) => c.index == 0).id;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
+          settings: ScreenName.planDetail.settings,
           builder: (_) =>
               PlanDetailScreen(training: widget.training, planId: firstId),
         ),

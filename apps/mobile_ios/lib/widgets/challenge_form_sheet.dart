@@ -16,6 +16,7 @@ import '../social_service.dart';
 import '../typed_decimal.dart';
 import 'challenge_progress_bar.dart';
 import 'full_screen_form.dart';
+import '../screen_names.dart';
 
 /// The metric vocabulary `challenges_metric_ck` admits, in the order web's
 /// `ChallengeEditor.svelte` lists it.
@@ -76,6 +77,7 @@ Future<String?> showChallengeFormSheet(
   final formKey = GlobalKey<_ChallengeFormState>();
   return showFullScreenForm<String>(
     context,
+    name: ScreenName.challengeForm,
     title: AppLocalizations.of(context).challengesCreate,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
