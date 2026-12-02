@@ -1,0 +1,605 @@
+{
+  "park": {
+    "slug": "yosemite-valley",
+    "name": "Yosemite National Park: Yosemite Valley",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "yose",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/yose/planyourvisit/valleyhikes.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "yosemite-valley-5k",
+      "name": "Yosemite National Park, Yosemite Valley 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 5000,
+      "lead_in_m": 17.7,
+      "start_line_from_lead_in_start_m": 17.7,
+      "start_finish": {
+        "lat": 37.744338,
+        "lng": -119.593374
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/10417676,way/62045210,way/62045211,way/62045212,way/147100766,way/162322280,way/162322281,way/162322289,way/162322296,way/162322306,way/162322307,way/162322431,way/162322548,way/162322576,way/162322632,way/162322655,way/162322675,way/162322718,way/162802156,way/302328433,way/414874246,way/452749731,way/452749734,way/1084395452,way/1085020435,way/1085020437,way/1085020438,way/1121208886,way/1121208887,way/1268301881,way/1268301882",
+      "source_checked_at": "2026-12-02",
+      "geojson": "yosemite-valley-5k.geojson",
+      "elevation_m": 17,
+      "checkpoints": [
+        {
+          "lat": 37.741479,
+          "lng": -119.582732
+        },
+        {
+          "lat": 37.741694,
+          "lng": -119.574771
+        },
+        {
+          "lat": 37.746055,
+          "lng": -119.585426
+        }
+      ],
+      "waypoint_count": 172,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Sentinel Bridge Parking and walk about 320 m west on the paved Valley path; the start line is a few metres up a side path off the loop.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 125
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bike Path",
+            "at_m": 331
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Southside Drive",
+            "at_m": 570
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Valley Loop Trail",
+            "at_m": 1238
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1238
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bike Path",
+            "at_m": 1838
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Sierra Circle",
+            "at_m": 1848
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Sierra Circle",
+            "at_m": 1949
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2213
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Southside Drive",
+            "at_m": 2218
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2298
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2353
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 2367
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2792
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 2824
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2846
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2912
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 3362
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3370
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Village Drive",
+            "at_m": 3540
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Tecoya Road",
+            "at_m": 3762
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Village Drive",
+            "at_m": 3910
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Yosemite Fall Trail",
+            "at_m": 4615
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Cook's Meadow Trail",
+            "at_m": 4834
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 4860
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "yosemite-valley-10k",
+      "name": "Yosemite National Park, Yosemite Valley 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9999.8,
+      "lead_in_m": 22,
+      "start_line_from_lead_in_start_m": 21.9,
+      "start_finish": {
+        "lat": 37.746164,
+        "lng": -119.593079
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/10417676,way/61981049,way/61981050,way/61981051,way/147100766,way/162322278,way/162322280,way/162322282,way/162322283,way/162322289,way/162322292,way/162322302,way/162322303,way/162322307,way/162322327,way/162322357,way/162322363,way/162322364,way/162322431,way/162322689,way/162322706,way/162322707,way/162322713,way/162322718,way/162322812,way/302328435,way/302328436,way/302328439,way/414874246,way/440834747,way/440834748,way/452749701,way/452749709,way/452749734,way/487817864,way/987189462,way/987189464,way/1035237742,way/1035238613,way/1084395452,way/1085020435,way/1085020436,way/1121208887,way/1268301881,way/1268301882,way/1300135686,way/1300135687,way/1300135688,way/1300135689,way/1300135690,way/1320515110,way/1321427838,way/1448172010,way/1448172011",
+      "source_checked_at": "2026-12-02",
+      "geojson": "yosemite-valley-10k.geojson",
+      "elevation_m": 109,
+      "checkpoints": [
+        {
+          "lat": 37.739034,
+          "lng": -119.57829
+        },
+        {
+          "lat": 37.744097,
+          "lng": -119.573551
+        },
+        {
+          "lat": 37.744075,
+          "lng": -119.560133
+        },
+        {
+          "lat": 37.748604,
+          "lng": -119.579805
+        }
+      ],
+      "start_gate": {
+        "lat": 37.746164,
+        "lng": -119.593079,
+        "bearing_deg": 168.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 356,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at Sentinel Bridge Parking and walk about 370 m north-west on the paved Valley path towards Yosemite Village; the start line is a few metres up a side path off the loop.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lower Yosemite Fall Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 22
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cook's Meadow Trail",
+            "at_m": 322
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Village Drive",
+            "at_m": 330
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 389
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 436
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 652
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 705
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Sentinel Drive",
+            "at_m": 782
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 794
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Valley Loop Trail",
+            "at_m": 836
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 845
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Southside Drive",
+            "at_m": 1486
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bike Path",
+            "at_m": 2095
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Sierra Circle",
+            "at_m": 2105
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Sierra Circle",
+            "at_m": 2206
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2470
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Southside Drive",
+            "at_m": 2475
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bike Path",
+            "at_m": 2546
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2546
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 2551
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2564
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2621
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 2635
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2844
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3369
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3369
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3626
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3692
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northside Drive",
+            "at_m": 3714
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4001
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4303
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Valley Loop Trail",
+            "at_m": 5683
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 5683
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7329
+          },
+          {
+            "kind": "climb",
+            "gain_m": 59,
+            "length_m": 760,
+            "at_m": 7992
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bike Path",
+            "at_m": 8027
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Valley Loop Trail",
+            "at_m": 8151
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8393
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9095
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "North Valley Trail",
+            "at_m": 9151
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9228
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lower Yosemite Fall Trail",
+            "at_m": 9496
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9594
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9819
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 10000
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
