@@ -1,0 +1,168 @@
+{
+ "park": {
+  "slug": "new-river-gorge-fayetteville",
+  "name": "New River Gorge National Park and Preserve: Arrowhead Trails",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "neri",
+  "region_code": "US-WV",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.nps.gov/neri/planyourvisit/fayetteville_trails.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/neri/planyourvisit/fayetteville_trails.htm",
+   "https://www.nps.gov/neri/planyourvisit/images/Fayetteville-Lansing-Trail-Map-2022_6.jpg",
+   "https://www.nps.gov/neri/planyourvisit/hiking.htm",
+   "https://www.nps.gov/neri/planyourvisit/fees.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27NERI%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   308737193,
+   312085910,
+   312085911,
+   312095830,
+   312095831,
+   312095832,
+   312095833,
+   312095834,
+   312095835,
+   312095836
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": "Every walked way is an Arrowhead Trails segment (Adena, Clovis, Connector, Craig Branch, Dalton, LeCroy) that the NPS Public Trails dataset for NERI lists as Existing, use Hiker/Pedestrian and Bicycle: a stacked-loop singletrack system built for mountain bikes and open on foot, so expect riders. OSM carries no bike-only tags on these ways. No entrance fee (nps.gov/neri fees page). Unnamed tracks south of Craig Branch that OSM maps (465131445, 465131452, 465131453, 465131454) are not NPS trails and are not used; nor is the temporarily closed part of the Kaymoor Trail (way 465131457)."
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "new-river-gorge-fayetteville-5k",
+   "name": "New River Gorge, Arrowhead Trails 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    308737193,
+    312095831,
+    312095832,
+    312095834,
+    312095836
+   ],
+   "lead_in_via": [
+    3179203314,
+    3179203311,
+    3179203309,
+    3179203306,
+    3179065959
+   ],
+   "loop_via": [
+    3179065959,
+    3140011303,
+    3179065967,
+    3179065976,
+    3140011351,
+    3140011359,
+    3179065979,
+    3140011317,
+    3179065960,
+    3179066023,
+    3140011337,
+    3140011281,
+    3179065650,
+    3179203235,
+    3179203305,
+    3179203322,
+    3179203307,
+    3179203236,
+    3140011253,
+    3179065612,
+    3179065936,
+    3179065959
+   ],
+   "start_note": "Start and finish on the Craig Branch Trail near the Arrowhead Trails parking lot off Gatewood Road. One 4.9 km lap of the Arrowhead stacked loops (Dalton, Clovis, Adena and Connector trails): rolling, twisty singletrack shared with mountain bikes. No entrance fee.",
+   "route_guide": {
+    "getting_there": "Park at the Arrowhead Trails lot off Gatewood Road south of Fayetteville. The start line is on the Craig Branch Trail about 200 m east of the lot.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "new-river-gorge-fayetteville-10k",
+   "name": "New River Gorge, Arrowhead Trails 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    308737193,
+    312085910,
+    312085911,
+    312095830,
+    312095831,
+    312095832,
+    312095833,
+    312095835
+   ],
+   "lead_in_via": [
+    3179065619,
+    3179065607,
+    3179065612,
+    3140011253
+   ],
+   "loop_via": [
+    3140011253,
+    3179065610,
+    3179065583,
+    3140011249,
+    3179065618,
+    3140011114,
+    3179065190,
+    3179064922,
+    3179064900,
+    3179203183,
+    3179064749,
+    3140011076,
+    3179064930,
+    3179064928,
+    3179065373,
+    3140011115,
+    3179065246,
+    3140011075,
+    3179064667,
+    3179064696,
+    3140010326,
+    3179058253,
+    3140011031,
+    3140011055,
+    3179202735,
+    3140011055,
+    3179064865,
+    3179064692,
+    3179064702,
+    3179064883,
+    3179064906,
+    3179064913,
+    3140011098,
+    3179065172,
+    3179065365,
+    3140011251,
+    3179065650,
+    3179203235,
+    3179203305,
+    3179203322,
+    3179203307,
+    3179203236,
+    3140011253
+   ],
+   "start_note": "Start and finish on the Adena Trail near the Arrowhead Trails parking lot off Gatewood Road. One 10.0 km lap of the outer Arrowhead loops (Clovis, Adena, Dalton, LeCroy and Connector trails): twisty singletrack shared with mountain bikes, with a short out-and-back at the far end. No entrance fee.",
+   "route_guide": {
+    "getting_there": "Park at the Arrowhead Trails lot off Gatewood Road south of Fayetteville. The start line is on the Adena Trail about 450 m south-east of the lot, reached on the Arrowhead trails.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  }
+ ]
+}

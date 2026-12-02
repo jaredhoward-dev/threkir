@@ -1,0 +1,303 @@
+{
+  "park": {
+    "slug": "new-river-gorge-fayetteville",
+    "name": "New River Gorge National Park and Preserve: Arrowhead Trails",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "neri",
+    "region_code": "US-WV",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/neri/planyourvisit/fayetteville_trails.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "new-river-gorge-fayetteville-5k",
+      "name": "New River Gorge, Arrowhead Trails 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4935.5,
+      "lead_in_m": 32.5,
+      "start_line_from_lead_in_start_m": 0.3,
+      "start_finish": {
+        "lat": 38.040939,
+        "lng": -81.065504
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/308737193,way/312095831,way/312095832,way/312095834,way/312095836",
+      "source_checked_at": "2026-12-02",
+      "geojson": "new-river-gorge-fayetteville-5k.geojson",
+      "elevation_m": 65,
+      "checkpoints": [
+        {
+          "lat": 38.042558,
+          "lng": -81.064276
+        },
+        {
+          "lat": 38.042403,
+          "lng": -81.067582
+        },
+        {
+          "lat": 38.040308,
+          "lng": -81.068914
+        }
+      ],
+      "waypoint_count": 226,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Arrowhead Trails lot off Gatewood Road south of Fayetteville. The start line is on the Craig Branch Trail about 200 m east of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Craig Branch Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Dalton Trail",
+            "at_m": 83
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 250,
+            "at_m": 2107
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Clovis Trail",
+            "at_m": 3400
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Adena Trail",
+            "at_m": 4466
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Connector Trail",
+            "at_m": 4968
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "new-river-gorge-fayetteville-10k",
+      "name": "New River Gorge, Arrowhead Trails 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9985.8,
+      "lead_in_m": 44.7,
+      "start_line_from_lead_in_start_m": 37.6,
+      "start_finish": {
+        "lat": 38.037796,
+        "lng": -81.065274
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/308737193,way/312085910,way/312085911,way/312095830,way/312095831,way/312095832,way/312095833,way/312095835",
+      "source_checked_at": "2026-12-02",
+      "geojson": "new-river-gorge-fayetteville-10k.geojson",
+      "elevation_m": 169,
+      "checkpoints": [
+        {
+          "lat": 38.033772,
+          "lng": -81.066458
+        },
+        {
+          "lat": 38.032083,
+          "lng": -81.057768
+        },
+        {
+          "lat": 38.031941,
+          "lng": -81.066777
+        },
+        {
+          "lat": 38.035344,
+          "lng": -81.071649
+        }
+      ],
+      "start_gate": {
+        "lat": 38.037796,
+        "lng": -81.065274,
+        "bearing_deg": 291.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 512,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Arrowhead Trails lot off Gatewood Road south of Fayetteville. The start line is on the Adena Trail about 450 m south-east of the lot, reached on the Arrowhead trails.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Adena Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Clovis Trail",
+            "at_m": 7
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Adena Trail",
+            "at_m": 480
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 520,
+            "at_m": 2187
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Connector Trail",
+            "at_m": 2877
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Dalton Trail",
+            "at_m": 3432
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "LeCroy Trail",
+            "at_m": 6127
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 310,
+            "at_m": 6362
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Connector Trail",
+            "at_m": 7496
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Dalton Trail",
+            "at_m": 7913
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Clovis Trail",
+            "at_m": 8927
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Adena Trail",
+            "at_m": 9993
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
