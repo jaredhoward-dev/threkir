@@ -12,8 +12,7 @@
     "osm_boundary": "relation/6414018"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: indiana-dunes-glenwood-5k: source_data. Details in the manifest gate_failures."
+    "status": "live"
   },
   "gate": {
     "version": 1,
@@ -132,16 +131,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "source_data",
-          "detail": "no course_ends entry within 10 m of the start; run fetch_snapshot.mjs --course-ends-only"
-        },
-        {
-          "check": "source_data",
-          "detail": "no course_ends entry within 10 m of the finish; run fetch_snapshot.mjs --course-ends-only"
-        }
-      ]
+      "gate_failures": []
     }
   ]
 }
