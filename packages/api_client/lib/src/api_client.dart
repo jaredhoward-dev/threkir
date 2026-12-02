@@ -5910,26 +5910,37 @@ class ApiClient {
 
   // ────── Global / famous-segment catalogue (decisions §233) ──────
 
-  /// Browse the curated catalogue. Filtering, searching and sorting happen
-  /// client-side over the whole fetched set (`catalogue_browse.dart`) because
-  /// the v1 catalogue is bounded by [kGlobalSegmentCatalogueLimit].
+  /// Every active catalogue segment for Segments explore, which draws,
+  /// searches, filters and counts it on the device
+  /// (`catalogue_browse.dart`). Each row carries the segment's stored preview
+  /// (at most 60 points, decisions § 2706), never its line: every park course
+  /// is a catalogue segment, and reading each line whole came to about 15 MB
+  /// at 500 segments, decoded into a map per point on the phone. Walked by
+  /// keyset in name order like [fetchAllParkCourses], so the set is whole
+  /// however large the catalogue grows: the 500-row cap this replaced
+  /// silently dropped the alphabetical tail (decisions § 2728). The detail
+  /// screen reads one segment's line with [fetchGlobalSegment].
   ///
-  /// Throws on failure rather than degrading to `[]`, so the browse screen can
-  /// tell an outage from a genuinely empty catalogue — the same contract web's
-  /// `fetchGlobalSegmentsWithError` carries in its return type.
-  Future<List<GlobalSegmentRow>> fetchGlobalSegments({
-    int limit = kGlobalSegmentCatalogueLimit,
-  }) async {
-    final data = await _client
-        .from(GlobalSegmentRow.table)
-        .select()
-        .eq(GlobalSegmentRow.colIsActive, true)
-        .order(GlobalSegmentRow.colName, ascending: true)
-        .limit(limit);
-    return data
-        .map<GlobalSegmentRow>((r) => GlobalSegmentRow.fromJson(r))
-        .toList();
+  /// Throws on failure rather than degrading to `[]`, so the screen can tell
+  /// an outage from a genuinely empty catalogue. Mirrors web
+  /// `fetchGlobalSegmentSummaries`.
+  Future<List<GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async {
+    final rows = await _walk(
+      _globalSegmentNameOrder,
+      () => _client
+          .from(GlobalSegmentRow.table)
+          .select(GlobalSegmentSummary.select)
+          .eq(GlobalSegmentRow.colIsActive, true),
+    );
+    return [for (final r in rows) GlobalSegmentSummary.fromRow(r)];
   }
+
+  /// Name order, the list's default; `id` makes it total. Mirrors web
+  /// `GLOBAL_SEGMENT_NAME_ORDER`.
+  static const List<KeysetKey> _globalSegmentNameOrder = [
+    KeysetKey(GlobalSegmentRow.colName, ascending: true, nullsFirst: false),
+    KeysetKey(GlobalSegmentRow.colId, ascending: true, nullsFirst: false),
+  ];
 
   /// A catalogue segment's own polyline. Public curated geometry, NOT any
   /// athlete's GPS track, so it needs no privacy clip on the way to a renderer.

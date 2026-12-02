@@ -29,6 +29,7 @@ import '../explore_viewport.dart';
 import '../fab_clearance.dart';
 import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../park_map.dart' show coursePreviewExtent, parseCoursePreview;
 import '../preferences.dart';
 import '../race_service.dart';
 import '../route_surface_label.dart';
@@ -61,26 +62,43 @@ class ExploreSegmentPin extends ExplorePin {
     this.region,
     this.elevationM,
     this.line = const [],
+    this.extent = const [],
   });
 
   final String? region;
   final double? elevationM;
+
+  /// The segment's stored preview line (at most 60 points), never its whole
+  /// line: the detail screen reads that (decisions § 2728).
   final List<Waypoint> line;
+
+  /// What frames the segment on the map: the corners of the preview's box,
+  /// which is round the whole line, else the preview line.
+  final List<LatLng> extent;
 }
 
-/// The curated line of a catalogue row, leaving out any point that does not
-/// parse.
-List<Waypoint> segmentLine(GlobalSegmentRow row) {
-  final out = <Waypoint>[];
-  for (final w in row.waypoints) {
-    try {
-      final p = Waypoint.fromJson(w);
-      if (p.lat.isFinite && p.lng.isFinite) out.add(p);
-    } catch (_) {
-      continue;
-    }
-  }
-  return out;
+/// A catalogue summary as an Explore pin, from its stored preview, whose
+/// first point is the course start. Null when the preview keeps no point,
+/// which leaves the segment off the map, as a line with no readable point
+/// always did.
+ExploreSegmentPin? segmentPin(GlobalSegmentSummary s) {
+  final preview = parseCoursePreview(s.preview);
+  if (preview == null) return null;
+  final start = preview.line.first;
+  return ExploreSegmentPin(
+    id: s.id,
+    name: s.name,
+    lat: start.lat,
+    lng: start.lng,
+    distanceM: s.distanceM,
+    surface: s.surface,
+    region: s.region,
+    elevationM: s.elevationM,
+    line: [for (final p in preview.line) Waypoint(lat: p.lat, lng: p.lng)],
+    extent: [
+      for (final p in coursePreviewExtent(preview)) LatLng(p.lat, p.lng),
+    ],
+  );
 }
 
 /// The curated famous-segment catalogue (decisions § 233) on a map:
@@ -88,7 +106,9 @@ List<Waypoint> segmentLine(GlobalSegmentRow row) {
 /// its start pin; a tapped one opens a card; the segments in view are a list
 /// of their own, searched with accent folding and filtered by region and
 /// surface through the `catalogue_browse.dart` parity pair over the whole
-/// fetched catalogue, so neither costs a round-trip.
+/// fetched catalogue, so neither costs a round-trip. The catalogue is read
+/// whole, walked by keyset, each segment as its stored 60-point preview; the
+/// detail screen reads one segment's line (decisions § 2728).
 ///
 /// The catalogue is world-readable, so this screen works signed out, unlike
 /// the leaderboard on [GlobalSegmentDetailScreen]. Mounted on its own, where
@@ -152,26 +172,17 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
       _error = false;
     });
     try {
-      final segments =
-          await api.fetchGlobalSegments().timeout(kBackendLoadTimeout);
+      final segments = await api
+          .fetchGlobalSegmentSummaries()
+          .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       final pins = <ExploreSegmentPin>[];
       final lines = <String, List<LatLng>>{};
       for (final s in segments) {
-        final line = segmentLine(s);
-        if (line.isEmpty) continue;
-        pins.add(ExploreSegmentPin(
-          id: s.id,
-          name: s.name,
-          lat: line.first.lat,
-          lng: line.first.lng,
-          distanceM: s.distanceM,
-          surface: s.surface,
-          region: s.region,
-          elevationM: s.elevationM,
-          line: line,
-        ));
-        lines[s.id] = [for (final w in line) LatLng(w.lat, w.lng)];
+        final pin = segmentPin(s);
+        if (pin == null) continue;
+        pins.add(pin);
+        lines[s.id] = [for (final w in pin.line) LatLng(w.lat, w.lng)];
       }
       _update(() {
         _pins = pins;
@@ -264,11 +275,11 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
 
   void _select(String id, {bool frame = false}) {
     _update(() => _selectedId = id);
-    final line = _lines[id];
-    if (!frame || line == null || line.isEmpty) return;
+    final extent = _selected?.extent;
+    if (!frame || extent == null || extent.isEmpty) return;
     try {
       _map.fitCamera(CameraFit.bounds(
-        bounds: LatLngBounds.fromPoints(line),
+        bounds: LatLngBounds.fromPoints(extent),
         padding: const EdgeInsets.fromLTRB(40, 96, 40, 260),
         maxZoom: 16,
       ));

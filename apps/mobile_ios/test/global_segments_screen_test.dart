@@ -14,6 +14,7 @@ import '../lib/screens/park_courses_screen.dart';
 import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/routes_views.dart';
+import '../lib/widgets/track_preview.dart';
 import '../lib/widgets/verified_effort_badge.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
@@ -67,6 +68,37 @@ final _catalogue = [
     ],
   ),
 ];
+
+/// A catalogue row as the explore read answers it: its stored preview, here
+/// the row's line as `{line: [[lat, lng], ...]}`, never the line itself.
+GlobalSegmentSummary _summaryOf(GlobalSegmentRow s) => GlobalSegmentSummary(
+      id: s.id,
+      name: s.name,
+      surface: s.surface,
+      region: s.region,
+      distanceM: s.distanceM,
+      elevationM: s.elevationM,
+      preview: s.waypoints.isEmpty
+          ? null
+          : {
+              'line': [
+                for (final w in s.waypoints) [w['lat'], w['lng']],
+              ],
+            },
+    );
+
+/// Serves summaries it was handed, so a test can give a segment a preview
+/// that differs from its line, or a catalogue past the old 500-row cap.
+class _SummaryApi extends _CatalogueApi {
+  _SummaryApi(this.summaries, [List<GlobalSegmentRow> rows = const []])
+      : super(rows);
+
+  final List<GlobalSegmentSummary> summaries;
+
+  @override
+  Future<List<GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
+      summaries;
+}
 
 class _CatalogueApi extends ApiClient {
   _CatalogueApi(
@@ -132,15 +164,18 @@ class _CatalogueApi extends ApiClient {
   @override
   String? get userId => viewer;
 
-  @override
-  Future<List<GlobalSegmentRow>> fetchGlobalSegments({
-    int limit = kGlobalSegmentCatalogueLimit,
-  }) async =>
-      segments;
+  /// The ids the detail screen read whole, in order.
+  final List<String> opened = [];
 
   @override
-  Future<GlobalSegmentRow?> fetchGlobalSegment(String id) async =>
-      segments.where((s) => s.id == id).firstOrNull;
+  Future<List<GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
+      [for (final s in segments) _summaryOf(s)];
+
+  @override
+  Future<GlobalSegmentRow?> fetchGlobalSegment(String id) async {
+    opened.add(id);
+    return segments.where((s) => s.id == id).firstOrNull;
+  }
 
   @override
   Future<List<GlobalSegmentLeaderboardEntry>> fetchGlobalSegmentLeaderboard(
@@ -167,9 +202,7 @@ class _ThrowingCatalogueApi extends ApiClient {
   String? get userId => 'viewer-1';
 
   @override
-  Future<List<GlobalSegmentRow>> fetchGlobalSegments({
-    int limit = kGlobalSegmentCatalogueLimit,
-  }) async =>
+  Future<List<GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
       throw StateError('catalogue network down');
 }
 
@@ -407,6 +440,89 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byKey(const ValueKey('explore-segment-pin-a')), findsNothing);
       expect(find.byKey(const ValueKey('explore-segment-pin-b')), findsOneWidget);
+    });
+
+    testWidgets('the map and list draw each segment from its preview, and '
+        'only the opened segment is read whole', (tester) async {
+      // Decisions § 2728: the explore read carries a 60-point preview, never
+      // the line; the detail screen reads the one segment it opens.
+      final api = _SummaryApi([
+        GlobalSegmentSummary(
+          id: 'b',
+          name: 'Harlem Hill',
+          surface: 'trail',
+          region: 'New York, US',
+          distanceM: 857,
+          preview: const {
+            'line': [
+              [40.7967, -73.9530],
+              [40.7980, -73.9540],
+              [40.7990, -73.9555],
+            ],
+            'box': [40.7967, -73.9555, 40.7990, -73.9530],
+          },
+        ),
+        const GlobalSegmentSummary(
+          id: 'none',
+          name: 'No preview',
+          surface: 'road',
+          distanceM: 100,
+        ),
+      ], _catalogue);
+      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
+      await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('explore-segment-pin-b'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the catalogue on the map');
+      expect(find.byKey(const ValueKey('explore-segment-pin-none')),
+          findsNothing, reason: 'a segment with no preview has no pin');
+      expect(api.opened, isEmpty, reason: 'browsing reads no line');
+      await openList(tester);
+      final thumb = tester.widget<TrackPreview>(find.descendant(
+        of: find.byKey(const ValueKey('segment-list-card-b')),
+        matching: find.byType(TrackPreview),
+      ));
+      expect([for (final p in thumb.points) (p.lat, p.lng)], [
+        (40.7967, -73.9530),
+        (40.7980, -73.9540),
+        (40.7990, -73.9555),
+      ]);
+      await tester.tap(find.byKey(const ValueKey('segment-list-card-b')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const ValueKey('explore-card-details')));
+      await pumpUntil(tester,
+          () => find.text('Elevation gain').evaluate().isNotEmpty,
+          describe: 'the segment page');
+      expect(api.opened, ['b']);
+    });
+
+    testWidgets('a catalogue past the old 500-row cap is listed whole',
+        (tester) async {
+      const count = 620;
+      final api = _SummaryApi([
+        for (var i = 0; i < count; i++)
+          GlobalSegmentSummary(
+            id: 's$i',
+            name: 'Segment $i',
+            surface: 'trail',
+            distanceM: 1000,
+            preview: {
+              'line': [
+                [10 + i * 0.05, 20.0],
+                [10 + i * 0.05, 20.01],
+              ],
+            },
+          ),
+      ]);
+      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
+      await pumpUntil(
+          tester,
+          () => find.text('List · $count segments').evaluate().isNotEmpty,
+          describe: 'every segment counted');
     });
 
     testWidgets('a failed catalogue load offers a retry over the map',

@@ -23,9 +23,7 @@ class _FakeApi extends ApiClient {
       const [];
 
   @override
-  Future<List<cm.GlobalSegmentRow>> fetchGlobalSegments({
-    int limit = kGlobalSegmentCatalogueLimit,
-  }) async =>
+  Future<List<cm.GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
       const [];
 
   @override
