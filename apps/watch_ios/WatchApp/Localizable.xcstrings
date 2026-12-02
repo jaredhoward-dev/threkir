@@ -6624,6 +6624,47 @@
         }
       }
     },
+    "This won't count as a course time. Your run is still saved.": {
+      "comment": "Park course line, live and on the summary, when a lap entered the finish box but the fastest one fails the server's physics check (a mocked location, a jump between fixes, faster than the activity allows, or faster than the world record), so the run gets no course time; the run itself is still saved. The phone's runCourseStoppedShort words (decisions § 2616).",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das zählt nicht als Streckenzeit. Dein Lauf ist trotzdem gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contará como tiempo del recorrido. Tu carrera se ha guardado igualmente."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce ne sera pas compté comme un temps sur le parcours. Votre course est quand même enregistrée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コースのタイムとしては記録されません。ランは保存されています。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso não vai contar como tempo do percurso. Sua corrida continua salva."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não vai contar como tempo do percurso. A sua corrida fica guardada na mesma."
+          }
+        }
+      }
+    },
     "Throws away the unsynced run permanently": {
       "comment": "VoiceOver hint on the Discard button (post-run screen).",
       "localizations": {

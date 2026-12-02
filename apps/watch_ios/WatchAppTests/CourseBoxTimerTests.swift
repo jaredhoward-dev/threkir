@@ -10,7 +10,9 @@ import CoreLocation
 /// the end, the timer must give the batch matcher's effort to the millisecond
 /// — the time the course board will show. Plus the live half the batch
 /// matcher has no word for: which events fire, when, and what the runner sees
-/// and feels.
+/// and feels. And the physics check segment-match applies before it writes a
+/// time, against `fixtures/segment_effort_physics_cases.json` (the table the
+/// phone, web and server read): a lap it refuses is never "Finished!".
 final class CourseBoxTimerTests: XCTestCase {
 
     private func repoURL(_ path: String, file: StaticString = #filePath) -> URL {
@@ -311,6 +313,7 @@ final class CourseBoxTimerTests: XCTestCase {
                 case .started: started = started ?? i
                 case .finished: finished = finished ?? i
                 case .checkpoint, .missedCheckpoint: XCTFail("a course with no checkpoints cues none")
+                case .refused: XCTFail("100 s for 400 m on foot stands")
                 }
             }
         }
@@ -721,5 +724,198 @@ final class CourseBoxTimerTests: XCTestCase {
         XCTAssertEqual(timer.missedCheckpoint, 2)
         _ = timer.offer(lat: 37.5, lng: east(200), tMs: out.last!.tMs)
         XCTAssertNil(timer.missedCheckpoint)
+    }
+
+    // MARK: - The physics check (decisions § 2616)
+
+    private func physicsFixture() throws -> [String: Any] {
+        try json("fixtures/segment_effort_physics_cases.json")
+    }
+
+    func testTheWorldBestFollowsTheSharedRecordTable() throws {
+        let rows = try XCTUnwrap(physicsFixture()["worldBest"] as? [[String: Any]])
+        XCTAssertFalse(rows.isEmpty)
+        for row in rows {
+            let distance = d(row["distance_m"])
+            let got = EffortPhysics.worldBestSeconds(distance)
+            if row["seconds"] is NSNull {
+                XCTAssertNil(got, "\(distance) m")
+            } else {
+                XCTAssertEqual(try XCTUnwrap(got, "\(distance) m"), d(row["seconds"]), accuracy: 1e-6, "\(distance) m")
+            }
+        }
+    }
+
+    /// Every case of the table the phone, web and server are held to: the
+    /// wrist refuses exactly what segment-match refuses, for the same reason.
+    func testThePhysicsCheckRefusesWhatTheServerRefuses() throws {
+        let cases = try XCTUnwrap(physicsFixture()["cases"] as? [[String: Any]])
+        var reasons = Set<String>()
+        for c in cases {
+            let name = c["name"] as? String ?? "?"
+            let track = try (c["track"] as? [[String: Any]] ?? []).map { p in
+                EffortPhysics.Fix(
+                    lat: d(p["lat"]), lng: d(p["lng"]),
+                    tMs: try (p["ts"] as? String).map { try epochMs($0) },
+                    mocked: p["mocked"] as? Bool == true,
+                    offTrack: p["offTrack"] as? Bool == true
+                )
+            }
+            let got = EffortPhysics.refusal(
+                track: track,
+                startedAtMs: try epochMs(try XCTUnwrap(c["started_at"] as? String, name)),
+                timeSeconds: d(c["time_seconds"]),
+                segmentDistanceM: d(c["distance_m"]),
+                activityType: c["activity_type"] as? String
+            )
+            XCTAssertEqual(got?.rawValue, c["refusal"] as? String, name)
+            if let reason = c["refusal"] as? String { reasons.insert(reason) }
+        }
+        XCTAssertEqual(reasons, ["mocked_location", "teleport", "over_sprint_ceiling", "beats_world_best"],
+                       "the table exercises every refusal")
+    }
+
+    /// `seconds` fixes a second at `mps` due east from `fromX`.
+    private func runEast(fromX: Double, mps: Double, seconds: Int, t0: Double = 1_800_000_000_000) -> [Fix] {
+        (0...seconds).map { Fix(lat: 37.5, lng: east(fromX + mps * Double($0)), tMs: t0 + Double($0) * 1000) }
+    }
+
+    private func straightTimer(distanceM: Double = 400, activityType: String? = "run") throws -> CourseBoxTimer {
+        try XCTUnwrap(CourseBoxTimer(
+            startGate: straightStart,
+            endGate: Gate(lat: 37.5, lng: east(distanceM), bearingDeg: 90, halfWidthM: 15),
+            distanceM: distanceM, activityType: activityType))
+    }
+
+    func testAMockedFixInTheLapIsRefusedNeverFinished() throws {
+        let timer = try straightTimer()
+        var events: [CourseTimingEvent] = []
+        for (i, fix) in runEast(fromX: -10, seconds: 107).enumerated() {
+            events += timer.offer(lat: fix.lat, lng: fix.lng, tMs: fix.tMs, mocked: i == 50)
+        }
+        XCTAssertFalse(events.contains { $0.finishSeconds != nil }, "never Finished!")
+        XCTAssertTrue(events.contains(.refused(.mockedLocation)))
+        XCTAssertEqual(try XCTUnwrap(timer.bestSeconds), 100, accuracy: 0.001, "the box rule still timed the lap")
+        XCTAssertEqual(timer.bestRefusal, .mockedLocation)
+        XCTAssertNil(timer.settle())
+    }
+
+    func testAMockedFixBeforeTheLapIsNotTheLaps() throws {
+        // The start is crossed between fix 2 and fix 3; fix 1 is outside the
+        // effort's stretch, as the server reads it.
+        let timer = try straightTimer()
+        var events: [CourseTimingEvent] = []
+        for (i, fix) in runEast(fromX: -10, seconds: 107).enumerated() {
+            events += timer.offer(lat: fix.lat, lng: fix.lng, tMs: fix.tMs, mocked: i == 1)
+        }
+        XCTAssertEqual(try XCTUnwrap(events.compactMap(\.finishSeconds).first), 100, accuracy: 0.001)
+        XCTAssertNil(timer.bestRefusal)
+    }
+
+    func testAMockedFixOffTheLineStillRefusesTheLap() throws {
+        let timer = try straightTimer()
+        var events: [CourseTimingEvent] = []
+        for (i, fix) in runEast(fromX: -10, seconds: 107).enumerated() {
+            events += timer.offer(lat: fix.lat, lng: fix.lng, tMs: fix.tMs)
+            if i == 50 { timer.offerOffTrack(tMs: fix.tMs + 500, mocked: true) }
+        }
+        XCTAssertFalse(events.contains { $0.finishSeconds != nil })
+        XCTAssertEqual(timer.bestRefusal, .mockedLocation)
+    }
+
+    func testAFootTimeOverTheCeilingIsRefusedAndTheSameRideStands() throws {
+        // 400 m at 20 m/s: 20 s line to line.
+        let onFoot = try straightTimer(activityType: "run")
+        let foot = runEast(fromX: -10, mps: 20, seconds: 22).flatMap { onFoot.offer(lat: $0.lat, lng: $0.lng, tMs: $0.tMs) }
+        XCTAssertTrue(foot.contains(.refused(.overSprintCeiling)))
+        XCTAssertFalse(foot.contains { $0.finishSeconds != nil })
+
+        let unknown = try straightTimer(activityType: nil)
+        _ = runEast(fromX: -10, mps: 20, seconds: 22).flatMap { unknown.offer(lat: $0.lat, lng: $0.lng, tMs: $0.tMs) }
+        XCTAssertEqual(unknown.bestRefusal, .overSprintCeiling, "no activity type is held as on foot")
+
+        let ride = try straightTimer(activityType: "cycle")
+        let wheels = runEast(fromX: -10, mps: 20, seconds: 22).flatMap { ride.offer(lat: $0.lat, lng: $0.lng, tMs: $0.tMs) }
+        XCTAssertEqual(try XCTUnwrap(wheels.compactMap(\.finishSeconds).first), 20, accuracy: 0.001)
+        XCTAssertNil(ride.bestRefusal)
+    }
+
+    func testAJumpBetweenFixesIsRefused() throws {
+        // 4 m/s, then 120 m further along the line in one second at x = 230,
+        // then 4 m/s again across the finish: the length still fits the guard,
+        // so the box rule times the lap, and the jump is a teleport.
+        let timer = try straightTimer()
+        let t0 = 1_800_000_000_000.0
+        let fixes = (0...80).map { t -> Fix in
+            let x = t <= 60 ? -10 + 4 * Double(t) : 350 + 4 * Double(t - 61)
+            return Fix(lat: 37.5, lng: east(x), tMs: t0 + Double(t) * 1000)
+        }
+        let events = fixes.flatMap { timer.offer(lat: $0.lat, lng: $0.lng, tMs: $0.tMs) }
+        XCTAssertTrue(events.contains(.refused(.teleport)))
+        XCTAssertFalse(events.contains { $0.finishSeconds != nil })
+        XCTAssertNotNil(timer.bestSeconds, "the box rule timed it")
+    }
+
+    /// The timer keeps only the fixes a lap still to finish can read: a long
+    /// wait at the start does not grow it, and a lap longer than the prune
+    /// step still finds the mocked fix at its start.
+    func testTheStoredFixesStayBoundedAndTheLapKeepsItsOwn() throws {
+        let t0 = 1_800_000_000_000.0
+        let waiting = try straightTimer()
+        for s in 0..<2400 {
+            _ = waiting.offer(lat: 37.5, lng: east(-10), tMs: t0 + Double(s) * 1000, mocked: s == 5)
+        }
+        XCTAssertLessThan(waiting.history.count, 700, "40 minutes at the line is not kept")
+        let lap = runEast(fromX: -10, seconds: 107, t0: t0 + 2_400_000)
+            .flatMap { waiting.offer(lat: $0.lat, lng: $0.lng, tMs: $0.tMs) }
+        XCTAssertEqual(try XCTUnwrap(lap.compactMap(\.finishSeconds).first), 100, accuracy: 0.001)
+
+        // 5 km at 4 m/s, 1250 fixes, with a mocked one just past the start.
+        let long = try straightTimer(distanceM: 5000)
+        let events = runEast(fromX: -10, seconds: 1257).enumerated()
+            .flatMap { i, fix in long.offer(lat: fix.lat, lng: fix.lng, tMs: fix.tMs, mocked: i == 10) }
+        XCTAssertTrue(events.contains(.refused(.mockedLocation)))
+        XCTAssertEqual(try XCTUnwrap(long.bestSeconds), 1250, accuracy: 0.001)
+    }
+
+    func testARefusedLapSaysItWontCountAndBuzzesAWarning() {
+        var display = CourseTimingDisplay.next(nil, after: [.started(atMs: 0)])
+        XCTAssertEqual(CourseTimingDisplay.haptic(for: [.refused(.teleport)], before: display), .refused)
+        display = CourseTimingDisplay.next(display, after: [.refused(.teleport), .started(atMs: 1)])
+        XCTAssertEqual(display, .refused(laps: 1), "the next lap's start keeps the line")
+        XCTAssertNil(CourseTimingDisplay.haptic(for: [.started(atMs: 2)], before: display), "no start buzz after it")
+        XCTAssertEqual(CourseTimingDisplay.next(display, after: [.checkpoint(number: 1, count: 2)]), display)
+        XCTAssertEqual(CourseTimingDisplay.reconcile(display, missed: nil), display)
+        display = CourseTimingDisplay.next(display, after: [.finished(startMs: 0, endMs: 90_000)])
+        XCTAssertEqual(display, .finished(seconds: 90, laps: 2), "a faster lap that stands counts")
+        display = CourseTimingDisplay.next(display, after: [.refused(.overSprintCeiling)])
+        XCTAssertEqual(display, .refused(laps: 3), "a faster lap the board refuses leaves the run no time")
+        XCTAssertEqual(CourseTimingDisplay.refused(laps: 1).glanceLine,
+                       String(localized: "This won't count as a course time. Your run is still saved."))
+    }
+
+    func testTheRecorderSaysARunWithASimulatedFixWontCount() throws {
+        let wm = WorkoutManager()
+        var buzzes: [CourseTimingHaptic] = []
+        wm.courseHaptic = { buzzes.append($0) }
+        wm.armCourseTiming(ParkCourse(id: "c1", name: "Straight", distanceMetres: 400,
+                                      startGate: straightStart, endGate: straightFinish,
+                                      checkpointLatitudes: [], checkpointLongitudes: []))
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let fixes = (0...107).map { i -> CLLocation in
+            CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: 37.5, longitude: east(-10 + 4 * Double(i))),
+                altitude: 10, horizontalAccuracy: 5, verticalAccuracy: 5,
+                course: -1, courseAccuracy: -1, speed: -1, speedAccuracy: -1,
+                timestamp: t0.addingTimeInterval(Double(i)),
+                sourceInfo: CLLocationSourceInformation(softwareSimulationState: i == 50,
+                                                        andExternalAccessoryState: false)
+            )
+        }
+        wm.locationManager(CLLocationManager(), didUpdateLocations: Array(fixes.prefix(50)))
+        XCTAssertEqual(wm.courseTiming, .timing)
+        wm.locationManager(CLLocationManager(), didUpdateLocations: Array(fixes.dropFirst(50)))
+        XCTAssertEqual(wm.courseTiming, .refused(laps: 1))
+        XCTAssertEqual(buzzes, [.started, .refused], "a warning, never the finish buzz")
     }
 }

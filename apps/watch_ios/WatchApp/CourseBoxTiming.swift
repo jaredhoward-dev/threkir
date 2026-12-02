@@ -171,6 +171,11 @@ enum CourseTimingEvent: Equatable {
     /// back to it, or this run won't count." Once per checkpoint (decisions
     /// § 2642, § 2646).
     case missedCheckpoint(number: Int, count: Int)
+    /// Entered the finish box on a lap, but the fastest lap, the effort the
+    /// board keeps, fails the physics check segment-match applies before it
+    /// writes a time (decisions § 2616), so the run gets none: "This won't
+    /// count as a course time." Never "Finished!".
+    case refused(EffortPhysics.Refusal)
 
     var finishSeconds: Double? {
         if case let .finished(startMs, endMs) = self { return (endMs - startMs) / 1000 }
@@ -180,7 +185,11 @@ enum CourseTimingEvent: Equatable {
 
 /// The box rule, streamed. Feed it every fix the run stores on its line (the
 /// fixes the server's `trackLine` reads — not the ones flagged `offTrack`), in
-/// order; `settle()` at Stop applies the "ended inside the finish box" rule.
+/// order, and the off-track ones through `offerOffTrack`, which only the
+/// physics check reads; `settle()` at Stop applies the "ended inside the
+/// finish box" rule. A lap is said finished only when the fastest one, the
+/// effort the board keeps, passes the physics check (`EffortPhysics`, the
+/// phone tracker's `_boardEffort`); otherwise it is `.refused`.
 final class CourseBoxTimer {
     private struct Pending {
         let crossing: GateCrossing
@@ -208,6 +217,7 @@ final class CourseBoxTimer {
     let edges: CourseBox.TimingEdges
     private let checkpoints: [CourseBox.Point]
     private let toleranceM: Double
+    private let distanceM: Double
     private let minCovered: Double
     private let maxCovered: Double
     private let chained: Bool
@@ -215,8 +225,18 @@ final class CourseBoxTimer {
     private let endDetector: GateCrossingDetector
 
     private var pending: [Pending] = []
+    /// The fastest lap the box rule timed: the effort the server's matcher
+    /// returns, before the physics check.
     private(set) var bestStartMs: Double?
     private(set) var bestEndMs: Double?
+    /// Why the physics check refuses that lap, or nil when it stands.
+    private(set) var bestRefusal: EffortPhysics.Refusal?
+
+    /// The recording's `runs.activity_type`, which the physics check reads.
+    private let activityType: String?
+    /// The stored fixes the physics check reads, from the oldest one a lap
+    /// still to finish could need (`pruneHistory`).
+    private(set) var history: [EffortPhysics.Fix] = []
 
     private var idx = -1
     private var cum = 0.0
@@ -262,19 +282,22 @@ final class CourseBoxTimer {
         distanceM: Double,
         checkpoints: [CourseBox.Point] = [],
         line: [CourseBox.Point] = [],
-        toleranceM: Double = CourseBox.checkpointToleranceM
+        toleranceM: Double = CourseBox.checkpointToleranceM,
+        activityType: String? = nil
     ) {
         guard startGate.isUsable, endGate.isUsable, distanceM.isFinite, distanceM > 0 else { return nil }
         let edges = CourseBox.timingEdges(startGate, endGate)
         self.edges = edges
         self.checkpoints = checkpoints
         self.toleranceM = toleranceM
+        self.distanceM = distanceM
         self.minCovered = distanceM * (1 - CourseBox.lengthTolerance)
         self.maxCovered = distanceM * (1 + CourseBox.lengthTolerance)
         self.chained = edges.layout == .apart && CourseBox.linesChain(startGate, endGate)
         self.startDetector = GateCrossingDetector(edges.startExit)
         self.endDetector = GateCrossingDetector(edges.finishEntry)
         self.line = line
+        self.activityType = activityType
         self.finishesThroughStartExit = edges.layout == .shared
             && CourseBox.bearingDelta(startGate.bearingDeg, endGate.bearingDeg) > 90
     }
@@ -289,8 +312,16 @@ final class CourseBoxTimer {
     /// not yet finished.
     var isTiming: Bool { !pending.isEmpty }
 
-    func offer(lat: Double, lng: Double, tMs: Double) -> [CourseTimingEvent] {
+    /// A fix stored off the line (`offTrack`): the box rule never reads it,
+    /// the physics check reads its `mocked` flag, as the server does.
+    func offerOffTrack(tMs: Double, mocked: Bool = false) {
+        guard !settled, tMs.isFinite else { return }
+        history.append(EffortPhysics.Fix(lat: .nan, lng: .nan, tMs: tMs, mocked: mocked, offTrack: true))
+    }
+
+    func offer(lat: Double, lng: Double, tMs: Double, mocked: Bool = false) -> [CourseTimingEvent] {
         guard !settled, lat.isFinite, lng.isFinite, tMs.isFinite else { return [] }
+        history.append(EffortPhysics.Fix(lat: lat, lng: lng, tMs: tMs, mocked: mocked))
         let here = CourseBox.Point(lat: lat, lng: lng)
         idx += 1
         let i = idx
@@ -342,8 +373,7 @@ final class CourseBoxTimer {
 
         var closedBy: GateCrossing?
         if let entered, let chosen = pick(endCoveredM: entered.coveredM, endIdx: i, endMs: entered.tMs, gap: gap, endCum: cum) {
-            record(chosen.crossing.tMs, entered.tMs)
-            events.append(.finished(startMs: chosen.crossing.tMs, endMs: entered.tMs))
+            events.append(finish(chosen.crossing.tMs, entered.tMs))
             pending = []
             closedBy = entered
         }
@@ -373,6 +403,7 @@ final class CourseBoxTimer {
         prevMs = tMs
         prevCum = cum
         sinceAccepted = [(i, here, cum)]
+        pruneHistory()
         return events
     }
 
@@ -386,9 +417,9 @@ final class CourseBoxTimer {
         guard let tail, !pending.isEmpty,
               let chosen = pick(endCoveredM: tail.cum, endIdx: tail.idx, endMs: tail.ms, gap: tail.gap, endCum: tail.cum)
         else { return nil }
-        record(chosen.crossing.tMs, tail.ms)
+        let event = finish(chosen.crossing.tMs, tail.ms)
         pending = []
-        return .finished(startMs: chosen.crossing.tMs, endMs: tail.ms)
+        return event
     }
 
     // MARK: - The batch rule's helpers
@@ -471,11 +502,44 @@ final class CourseBoxTimer {
         return picked
     }
 
-    private func record(_ startMs: Double, _ endMs: Double) {
-        if let s = bestStartMs, let e = bestEndMs, !(endMs - startMs < e - s) { return }
-        bestStartMs = startMs
-        bestEndMs = endMs
+    /// A lap the box rule finished: the new best when it is faster, and then
+    /// held to the physics check as segment-match holds the effort, started
+    /// at the millisecond it stores (`started_at`) and as long as timed. It
+    /// is said finished only while the best lap stands.
+    private func finish(_ startMs: Double, _ endMs: Double) -> CourseTimingEvent {
+        if bestStartMs == nil || bestEndMs == nil || endMs - startMs < bestEndMs! - bestStartMs! {
+            bestStartMs = startMs
+            bestEndMs = endMs
+            bestRefusal = EffortPhysics.refusal(
+                track: history, startedAtMs: startMs.rounded(), timeSeconds: (endMs - startMs) / 1000,
+                segmentDistanceM: distanceM, activityType: activityType)
+        }
+        if let refusal = bestRefusal { return .refused(refusal) }
+        return .finished(startMs: startMs, endMs: endMs)
     }
+
+    /// Drops the stored fixes no lap still to finish can read, so a long
+    /// recording does not keep its whole track: everything before the on-line
+    /// fix preceding the last one at or before the earliest live start (the
+    /// fix that brackets that start, and the neighbour the spike filter reads
+    /// it against). A start is live while an end yet to come, at or past the
+    /// finish-box tail settle would use, is within the length guard of it;
+    /// with none, the next start comes after the latest fix.
+    private func pruneHistory() {
+        guard history.count >= pruneAt else { return }
+        defer { pruneAt = history.count + CourseBoxTimer.historyPruneStep }
+        let reach = min(prevCum, tail?.cum ?? prevCum) - maxCovered
+        let from = pending.first(where: { $0.crossing.coveredM >= reach })?.crossing.tMs ?? prevMs
+        guard let bracket = history.lastIndex(where: { !$0.offTrack && ($0.tMs ?? .infinity) <= from }),
+              let keep = history[..<bracket].lastIndex(where: { !$0.offTrack })
+        else { return }
+        if keep > 0 { history.removeFirst(keep) }
+    }
+
+    /// How many more stored fixes the timer takes before it prunes again:
+    /// one prune per ten minutes of 1 Hz fixes rather than one per fix.
+    private static let historyPruneStep = 600
+    private var pruneAt = CourseBoxTimer.historyPruneStep
 
     /// `_plausibleGap`: at most the finish's longest gap, crossed at about the
     /// runner's own pace since the start.
@@ -621,5 +685,162 @@ final class CourseLinePlacer {
         lastCoveredM = coveredM
         if placed > furthestM { furthestM = placed }
         return placed
+    }
+}
+
+/// The physics check segment-match runs on a timed catalogue effort before it
+/// writes one (issue #1455, decisions § 2616): an effort it refuses gets no
+/// time on the board, so the wrist must not say "Finished!" for it either. A
+/// one-way port of `globalSegmentEffortPhysicsRefusal` and
+/// `effortWorldBestSeconds` in `apps/mobile_android/lib/segments.dart` (the
+/// `segments` pair, which the server bundles from web `segments.ts`), held
+/// by `CourseBoxTimerTests` to every row of
+/// `fixtures/segment_effort_physics_cases.json`, the table the phone, web and
+/// server read. The watch stores no smoothed position, so a fix's line
+/// position is its raw one, as `lineLat` / `lineLng` read a fix without one.
+enum EffortPhysics {
+    enum Refusal: String, Equatable {
+        case mockedLocation = "mocked_location"
+        case teleport
+        case overSprintCeiling = "over_sprint_ceiling"
+        case beatsWorldBest = "beats_world_best"
+    }
+
+    /// `EFFORT_WORLD_BESTS`: the men's world bests, `[distance m, seconds]`,
+    /// ascending (800 m to the marathon).
+    static let worldBests: [(distanceM: Double, seconds: Double)] = [
+        (800, 100.91),
+        (1000, 131.96),
+        (1500, 206),
+        (5000, 755),
+        (10000, 1571),
+        (21097.5, 3450),
+        (42195, 7170),
+    ]
+    /// `EFFORT_WORLD_BEST_MARGIN`, `EFFORT_WORLD_BEST_MIN_DISTANCE_M`.
+    static let worldBestMargin = 0.05
+    static let worldBestMinDistanceM = 400.0
+    /// `EFFORT_SPRINT_CEILING_FOOT_MPS` / `_CYCLE_MPS`, over
+    /// `EFFORT_SUSTAINED_WINDOW_S`.
+    static let sprintCeilingFootMps = 11.0
+    static let sprintCeilingCycleMps = 25.0
+    static let sustainedWindowS = 30.0
+    /// `EFFORT_TELEPORT_MIN_JUMP_M`, `EFFORT_TELEPORT_MPS`.
+    static let teleportMinJumpM = 100.0
+    static let teleportMps = 50.0
+
+    /// A stored track fix as the check reads it: `tMs` nil when it has no
+    /// readable time; `offTrack` ones are off the line but still carry their
+    /// `mocked` flag.
+    struct Fix: Equatable {
+        let lat: Double
+        let lng: Double
+        let tMs: Double?
+        var mocked = false
+        var offTrack = false
+    }
+
+    /// The on-foot world-best time for `distanceM`: the record table on a
+    /// log-log scale, extrapolated with the end pairs. Nil under 400 m or for
+    /// a distance that is not finite.
+    static func worldBestSeconds(_ distanceM: Double) -> Double? {
+        guard distanceM.isFinite, distanceM >= worldBestMinDistanceM else { return nil }
+        var i = 0
+        while i < worldBests.count - 2 && distanceM > worldBests[i + 1].distanceM { i += 1 }
+        let (d1, t1) = worldBests[i]
+        let (d2, t2) = worldBests[i + 1]
+        let k = log(t2 / t1) / log(d2 / d1)
+        return t1 * pow(distanceM / d1, k)
+    }
+
+    /// Why the effort `timeSeconds` long from `startedAtMs` would be refused,
+    /// or nil when it stands: a mocked fix in its stretch, then over its own
+    /// stretch of the line a teleport or a 30 s window over the activity's
+    /// ceiling, then its average over the ceiling, then (on foot) beating the
+    /// world best for `segmentDistanceM` by more than the margin. A ride
+    /// (`cycle`) is held to its own ceiling and to no world best; any other
+    /// type, or none, is on foot.
+    static func refusal(
+        track: [Fix], startedAtMs: Double, timeSeconds: Double,
+        segmentDistanceM: Double?, activityType: String?
+    ) -> Refusal? {
+        let cycle = activityType == "cycle"
+        let ceiling = cycle ? sprintCeilingCycleMps : sprintCeilingFootMps
+        let startMs = startedAtMs
+        let endMs = startMs + timeSeconds * 1000
+
+        if endMs.isFinite && stretchHasMockedFix(track, startMs: startMs, endMs: endMs) { return .mockedLocation }
+
+        var raw: [(lat: Double, lng: Double, tMs: Double)] = []
+        for p in track where !p.offTrack {
+            guard let tMs = p.tMs, tMs.isFinite, p.lat.isFinite, p.lng.isFinite else { continue }
+            raw.append((lat: p.lat, lng: p.lng, tMs: tMs))
+        }
+        // A lone out-and-back spike is dropped before either check.
+        var fixes: [(lat: Double, lng: Double, tMs: Double)] = []
+        for k in raw.indices {
+            if k == 0 || k == raw.count - 1 {
+                fixes.append(raw[k])
+                continue
+            }
+            let a = raw[k - 1], b = raw[k], c = raw[k + 1]
+            let out = GateMath.haversineMetres(a.lat, a.lng, b.lat, b.lng)
+            let back = GateMath.haversineMetres(b.lat, b.lng, c.lat, c.lng)
+            let spike = out >= teleportMinJumpM && back >= teleportMinJumpM
+                && GateMath.haversineMetres(a.lat, a.lng, c.lat, c.lng) < min(out, back) / 2
+            if !spike { fixes.append(b) }
+        }
+        if endMs.isFinite && !fixes.isEmpty {
+            var lo = 0
+            while lo + 1 < fixes.count && fixes[lo + 1].tMs <= startMs { lo += 1 }
+            var hi = lo
+            while hi + 1 < fixes.count && fixes[hi].tMs < endMs { hi += 1 }
+            let win = Array(fixes[lo...hi])
+            let last = win.count - 1
+
+            for i in 0..<max(last, 0) {
+                let a = win[i], b = win[i + 1]
+                let d = GateMath.haversineMetres(a.lat, a.lng, b.lat, b.lng)
+                let dtS = (b.tMs - a.tMs) / 1000
+                if d >= teleportMinJumpM && (dtS <= 0 || d / dtS > teleportMps) { return .teleport }
+            }
+
+            var j = 0
+            for i in 0..<max(last, 0) {
+                if j < i { j = i }
+                while j < last && win[j].tMs - win[i].tMs < sustainedWindowS * 1000 { j += 1 }
+                let dtS = (win[j].tMs - win[i].tMs) / 1000
+                if dtS < sustainedWindowS { break }
+                let d = GateMath.haversineMetres(win[i].lat, win[i].lng, win[j].lat, win[j].lng)
+                if d / dtS > ceiling { return .overSprintCeiling }
+            }
+        }
+
+        if let distance = segmentDistanceM, timeSeconds > 0 {
+            let speed = distance / timeSeconds
+            if speed > ceiling { return .overSprintCeiling }
+            if !cycle, let best = worldBestSeconds(distance),
+               speed > (distance / best) * (1 + worldBestMargin) {
+                return .beatsWorldBest
+            }
+        }
+        return nil
+    }
+
+    /// `effortStretchHasMockedFix`: a fix stored `mocked` from the last timed
+    /// fix at or before the start to the first at or after the end, off-track
+    /// ones included (the flag is about where the fix came from).
+    private static func stretchHasMockedFix(_ track: [Fix], startMs: Double, endMs: Double) -> Bool {
+        guard track.contains(where: { $0.mocked }) else { return false }
+        let timed = track.compactMap { p -> (tMs: Double, mocked: Bool)? in
+            guard let t = p.tMs, t.isFinite else { return nil }
+            return (tMs: t, mocked: p.mocked)
+        }
+        guard !timed.isEmpty else { return false }
+        var lo = 0
+        while lo + 1 < timed.count && timed[lo + 1].tMs <= startMs { lo += 1 }
+        var hi = lo
+        while hi + 1 < timed.count && timed[hi].tMs < endMs { hi += 1 }
+        return timed[lo...hi].contains { $0.mocked }
     }
 }

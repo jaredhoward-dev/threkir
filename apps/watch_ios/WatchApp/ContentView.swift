@@ -1003,6 +1003,14 @@ struct CourseTimingView: View {
                 .foregroundColor(AppTheme.coral)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+        case .refused:
+            // The phone's words for a run the board gives no course time,
+            // live and on the summary alike (decisions § 2616).
+            Text("This won't count as a course time. Your run is still saved.")
+                .font(.footnote)
+                .foregroundColor(AppTheme.coral)
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
         case .timing, .checkpoint, .missed:
             if runEnded {
                 Text("Course not finished")
