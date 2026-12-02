@@ -125,14 +125,14 @@ cmd_down() {
   bin/protomaps-dev.sh stop >/dev/null 2>&1 && ok "stopped" || ok "not running"
 
   step "Supabase"
-  ( cd apps/backend && supabase stop ) >/dev/null 2>&1 && ok "stopped" || ok "not running"
+  bin/supabase stop >/dev/null 2>&1 && ok "stopped" || ok "not running"
 
   printf '\n%sBackend services stopped.%s (Ollama is a system service — left running.)\n' "$BOLD" "$RST"
 }
 
 cmd_status() {
   step "Supabase"
-  ( cd apps/backend && supabase status ) 2>/dev/null | grep -E "API URL|DB URL|Studio" || warn "not running"
+  bin/supabase status 2>/dev/null | grep -E "API URL|DB URL|Studio" || warn "not running"
   step "Containers"
   docker ps --filter 'name=job_worker_osrm' --filter 'name=job_worker_graphhopper' \
     --filter 'name=protomaps' --format '  {{.Names}}  {{.Status}}' 2>/dev/null || true

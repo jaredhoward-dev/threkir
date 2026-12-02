@@ -19,7 +19,8 @@ WORKER_DIR="$REPO_ROOT/apps/job_worker"
 
 HEALTH_PORT="${EXPORTHUB_E2E_PORT:-8098}"
 
-STATUS="$(cd "$BACKEND_DIR" && supabase status -o env)"
+# bin/supabase: the ci.yml CLI pin, against a config.toml it can read.
+STATUS="$("$REPO_ROOT/bin/supabase" status -o env --workdir "$BACKEND_DIR")"
 API_URL="$(printf '%s\n' "$STATUS" | grep '^API_URL=' | cut -d= -f2- | tr -d '"')"
 SERVICE_KEY="$(printf '%s\n' "$STATUS" | grep '^SERVICE_ROLE_KEY=' | cut -d= -f2- | tr -d '"')"
 ANON_KEY="$(printf '%s\n' "$STATUS" | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')"
@@ -27,7 +28,7 @@ STATUS_JWT="$(printf '%s\n' "$STATUS" | grep '^JWT_SECRET=' | cut -d= -f2- | tr 
 
 if [ -z "$API_URL" ] || [ -z "$SERVICE_KEY" ]; then
   echo "start-exporthub: could not resolve API_URL / SERVICE_ROLE_KEY from 'supabase status -o env'." >&2
-  echo "start-exporthub: is the local stack up? (cd apps/backend && supabase start)" >&2
+  echo "start-exporthub: is the local stack up? (bin/supabase start)" >&2
   exit 1
 fi
 

@@ -32,10 +32,7 @@ PG_CONTAINER="${PG_CONTAINER:-supabase_db_backend}"
 # we filter on the env-output form which still uses *_KEY suffixes.
 if [[ -z "${SUPABASE_URL:-}" || -z "${SUPABASE_SECRET_KEY:-}" ]]; then
   echo "→ Pulling creds from supabase status (apps/backend)…" >&2
-  cd_back=$(pwd)
-  cd "$(dirname "$0")/../../backend"
-  eval "$(supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|API_URL)=')"
-  cd "$cd_back"
+  eval "$("$(dirname "$0")/../../../bin/supabase" status -o env | grep -E '^(SERVICE_ROLE_KEY|API_URL)=')"
   : "${SUPABASE_URL:=$API_URL}"
   : "${SUPABASE_SECRET_KEY:=$SERVICE_ROLE_KEY}"
 fi
