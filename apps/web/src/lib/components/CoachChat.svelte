@@ -4,6 +4,7 @@
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
 	import { onMount, onDestroy, tick } from 'svelte';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { renderCoachMarkdown } from '#lib/coach/markdown.ts';
 	import type { RealtimeChannel } from '@supabase/supabase-js';
 	import { supabase } from '#lib/core/supabase.ts';
@@ -355,6 +356,7 @@
 		}
 	}
 
+	const lifetime = componentLifetime();
 	onMount(async () => {
 		const { data: { session } } = await supabase.auth.getSession();
 		if (!session) return;
@@ -380,6 +382,9 @@
 		}
 
 		await loadContextSummary(session.user.id);
+		// Closed while loading: onDestroy has already run, so a channel opened
+		// now would outlive the chat.
+		if (lifetime.aborted) return;
 		subscribeToThread();
 		await scrollToBottom({ force: true });
 	});
