@@ -1156,6 +1156,21 @@ number — never parse back a string `Intl.NumberFormat` produced — and for a
 duration or pace, which is why `paceMinutesSeconds` takes seconds rather than a
 formatted string.
 
+## Two localised pieces are joined by a template, never a literal separator
+
+The reverse holds too: two catalogue strings are not glued with a literal
+`": "` or `". "`. Japanese takes `：` and `。` with no space, French a space
+before the colon, so `${status}: ${note}` reads as English punctuation inside
+Japanese text. Join a label to its value with `common.labelValue` (mobile
+`commonLabelValue`) and two sentences with `common.sentencePair` (mobile
+`commonSentencePair`); a whole phrase with its own grammar ("85 of 140 g
+target") gets its own key. When one piece needs markup (a `<strong>` name, a
+bold value), render the template with `aroundSlot` (`lib/i18n/slot_parts.ts`)
+and wrap the slot, so the punctuation stays in the catalogue.
+`separator_join_guard.test.ts` fails a lookup glued to the next piece on web
+and in mobile `lib/` ([decisions.md § 2714](decisions.md)). A `·` between
+facts is a visual separator every catalogue uses as is, and stays a literal.
+
 ## Mobile component themes — style in `AppTheme`, not at the call site
 
 On the Flutter apps, presentation that every instance of a widget should share lives in `packages/ui_kit/lib/src/theme/app_theme.dart` (both the `light` and `dark` getters), never repeated per call site. Five contracts are now themed, each guarded by a test in `packages/ui_kit/test/` ([decisions.md § 482](decisions.md) and [§ 487](decisions.md)):
