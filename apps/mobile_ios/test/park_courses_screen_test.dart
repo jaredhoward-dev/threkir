@@ -33,6 +33,7 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
+import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -3146,31 +3147,26 @@ void main() {
       final button = find.byKey(const Key('park-course-share-gpx'));
       await tester.ensureVisible(button);
       // The file is written for real, so the tap runs where I/O completes.
-      await tester.runAsync(() async {
-        await tester.tap(button);
-        for (var i = 0; i < 100 && shares == 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-      });
-      await tester.pump();
+      await tester.runAsync(() async => tester.tap(button));
+      await pumpUntil(
+        tester,
+        () => shares == 1,
+        describe: 'the first Share GPX tap to open the share sheet',
+      );
       expect(
         tester.widget<ButtonStyleButton>(button).onPressed,
         isNull,
       );
-      await tester.runAsync(() async {
-        await tester.tap(button, warnIfMissed: false);
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      });
+      // A disabled button starts nothing, so one frame is the whole answer.
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pump();
       expect(shares, 1);
 
-      await tester.runAsync(() async {
-        sheetUp.complete();
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pump();
-      expect(
-        tester.widget<ButtonStyleButton>(button).onPressed,
-        isNotNull,
+      sheetUp.complete();
+      await pumpUntil(
+        tester,
+        () => tester.widget<ButtonStyleButton>(button).onPressed != null,
+        describe: 'Share GPX to come back once the share sheet closes',
       );
       await _unmount(tester);
     });
