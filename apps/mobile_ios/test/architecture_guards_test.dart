@@ -5439,13 +5439,20 @@ void main() {
     });
 
     test('every avatar routes through ui_kit IdentityAvatar', () {
+      // DisplaySizedNetworkImage hands its NetworkImage straight to an Image
+      // that carries the caller's errorBuilder, as IdentityAvatar does.
+      const wrapper = 'display_sized_image.dart';
+      final bare = RegExp(r'\bNetworkImage\(');
       final offenders = <String>[
         for (final f in sources)
-          if (f.readAsStringSync().contains('NetworkImage(')) f.path,
+          if (!f.path.endsWith(wrapper) &&
+              bare.hasMatch(f.readAsStringSync()))
+            f.path,
       ];
       expect(offenders, isEmpty,
           reason: 'a bare NetworkImage has no errorBuilder of its own — use '
-              'IdentityAvatar for identities, Image.network elsewhere');
+              'IdentityAvatar for identities, DisplaySizedNetworkImage for '
+              'a photo in a list, Image.network elsewhere');
     });
   });
 

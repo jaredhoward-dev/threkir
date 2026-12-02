@@ -82,6 +82,12 @@ void main() {
     expect(painter, isNot(contains('projectTrack(')));
   });
 
+  test('the park course thumbnail paints through previewPaths too', () {
+    final src = read('lib/widgets/park_course_lines_thumb.dart');
+    expect(src, contains('previewPaths(lines, vbW, vbH, pad: _pad)'));
+    expect(src, isNot(contains('projectTrack(')));
+  });
+
   test('list thumbnails keep the simplified line, not the downloaded track',
       () {
     expect(read('lib/widgets/run_track_preview.dart'),
