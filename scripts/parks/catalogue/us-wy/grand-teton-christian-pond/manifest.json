@@ -1,0 +1,323 @@
+{
+  "park": {
+    "slug": "grand-teton-christian-pond",
+    "name": "Grand Teton National Park: Christian Pond",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "grte",
+    "region_code": "US-WY",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/grte/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "grand-teton-christian-pond-5k",
+      "name": "Grand Teton National Park, Christian Pond 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4973.3,
+      "lead_in_m": 41.2,
+      "start_line_from_lead_in_start_m": 27.8,
+      "start_finish": {
+        "lat": 43.870554,
+        "lng": -110.552877
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/206131894,way/914447696,way/914452615,way/914454062,way/914454363",
+      "source_checked_at": "2026-12-03",
+      "geojson": "grand-teton-christian-pond-5k.geojson",
+      "elevation_m": 116,
+      "checkpoints": [
+        {
+          "lat": 43.874573,
+          "lng": -110.549179
+        },
+        {
+          "lat": 43.868697,
+          "lng": -110.552463
+        },
+        {
+          "lat": 43.871863,
+          "lng": -110.565489
+        }
+      ],
+      "end_gate": {
+        "lat": 43.870554,
+        "lng": -110.552877,
+        "bearing_deg": 193.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 184,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the roadside parking on North Park Road near Oxbow Bend, about 470 m from the start, and walk up the Oxbow Bend Trail to the Lookout Rock Cutoff Trail; the start line is a few metres up that trail from where it leaves the loop.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lookout Rock Cutoff Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Emma Matilda Loop Trail",
+            "at_m": 709
+          },
+          {
+            "kind": "climb",
+            "gain_m": 37,
+            "length_m": 860,
+            "at_m": 912
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Oxbow Bend Trail",
+            "at_m": 1010
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 430,
+            "at_m": 2308
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Christian Pond Loop Trail",
+            "at_m": 3755
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 80,
+            "at_m": 3944
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 90,
+            "at_m": 4080
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4229
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lookout Rock Cutoff Trail",
+            "at_m": 4987
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "grand-teton-christian-pond-10k",
+      "name": "Grand Teton National Park, Christian Pond 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9307.8,
+      "lead_in_m": 561.8,
+      "start_line_from_lead_in_start_m": 215.7,
+      "start_finish": {
+        "lat": 43.892144,
+        "lng": -110.568826
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/181013523,way/206131892,way/206131894,way/206131895,way/914447696,way/914452615,way/914454062,way/914454363,way/914472900,way/1049987410",
+      "source_checked_at": "2026-12-03",
+      "geojson": "grand-teton-christian-pond-10k.geojson",
+      "elevation_m": 178,
+      "checkpoints": [
+        {
+          "lat": 43.875674,
+          "lng": -110.558631
+        },
+        {
+          "lat": 43.873253,
+          "lng": -110.549241
+        },
+        {
+          "lat": 43.872968,
+          "lng": -110.566465
+        }
+      ],
+      "waypoint_count": 381,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the unpaved trailhead lot on Grand View Point Road and walk down the Christian Pond Spur Trail; the start line is about 220 m down the trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Christian Pond Spur Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Christian Pond Loop Trail",
+            "at_m": 346
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 680,
+            "at_m": 558
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Emma Matilda Loop Trail",
+            "at_m": 1040
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Christian Pond Loop Trail",
+            "at_m": 2567
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2858
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lookout Rock Cutoff Trail",
+            "at_m": 3615
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Emma Matilda Loop Trail",
+            "at_m": 4311
+          },
+          {
+            "kind": "climb",
+            "gain_m": 37,
+            "length_m": 860,
+            "at_m": 4513
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Oxbow Bend Trail",
+            "at_m": 4612
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 430,
+            "at_m": 5910
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Christian Pond Loop Trail",
+            "at_m": 7357
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Christian Pond Spur Trail",
+            "at_m": 9654
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
