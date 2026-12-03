@@ -4640,17 +4640,17 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:13:07Z",
+  "osm_base": "2026-12-03T23:16:02Z",
   "ends": [
    {
-    "lat": 38.250864,
-    "lng": -78.667113,
+    "lat": 38.250581,
+    "lng": -78.668009,
     "parking": [
      {
       "id": "way/366562611",
       "lat": 38.250602,
       "lng": -78.66712,
-      "m": 29,
+      "m": 78,
       "tags": {
        "amenity": "parking",
        "parking": "surface"
@@ -4661,7 +4661,7 @@
       "id": "way/366562208",
       "lat": 38.2493477,
       "lng": -78.6685509,
-      "m": 210,
+      "m": 145,
       "tags": {
        "amenity": "parking",
        "name": "Amphitheater Parking",
@@ -4673,7 +4673,7 @@
       "id": "way/366564507",
       "lat": 38.2475012,
       "lng": -78.6677775,
-      "m": 378,
+      "m": 343,
       "tags": {
        "access": "customers",
        "amenity": "parking",
@@ -4687,7 +4687,7 @@
       "id": "way/1112412185",
       "lat": 38.246718,
       "lng": -78.6681728,
-      "m": 470,
+      "m": 430,
       "tags": {
        "amenity": "parking"
       },
@@ -4878,14 +4878,14 @@
     ]
    },
    {
-    "lat": 38.25076,
-    "lng": -78.667273,
+    "lat": 38.250559,
+    "lng": -78.668025,
     "parking": [
      {
       "id": "way/366562611",
       "lat": 38.250602,
       "lng": -78.66712,
-      "m": 22,
+      "m": 79,
       "tags": {
        "amenity": "parking",
        "parking": "surface"
@@ -4896,7 +4896,7 @@
       "id": "way/366562208",
       "lat": 38.2493477,
       "lng": -78.6685509,
-      "m": 193,
+      "m": 142,
       "tags": {
        "amenity": "parking",
        "name": "Amphitheater Parking",
@@ -4908,7 +4908,7 @@
       "id": "way/366564507",
       "lat": 38.2475012,
       "lng": -78.6677775,
-      "m": 365,
+      "m": 341,
       "tags": {
        "access": "customers",
        "amenity": "parking",
@@ -4922,7 +4922,7 @@
       "id": "way/1112412185",
       "lat": 38.246718,
       "lng": -78.6681728,
-      "m": 456,
+      "m": 427,
       "tags": {
        "amenity": "parking"
       },

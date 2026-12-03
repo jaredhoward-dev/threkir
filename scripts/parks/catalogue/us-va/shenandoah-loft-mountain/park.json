@@ -52,6 +52,8 @@
         2909332718,
         2909282372,
         2909332711,
+        2909332705,
+        2909332711,
         5729126371,
         5729126369,
         5729126349,
@@ -63,15 +65,11 @@
         13007472391,
         13007472438,
         13007472397,
-        13007472415,
-        13007472416,
-        1351939595,
-        1351939596,
         13007472415
       ],
-      "start_note": "Start and finish on the path from Amphitheater Parking at Loft Mountain (Skyline Drive mile 79.5). One 5.0 km lap: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground and back along the campground trails. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
+      "start_note": "Start and finish on the path from Amphitheater Parking at Loft Mountain (Skyline Drive mile 79.5). One 5.0 km lap: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground, with a short out-and-back on it, and back along the campground trails. Crosses Loft Mountain Road just after the start and just before the finish. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
       "route_guide": {
-        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 240 m along.",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 145 m along.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 3
@@ -115,6 +113,9 @@
         2909332718,
         2909282372,
         2909332711,
+        2909332704,
+        2909332703,
+        2909332711,
         5729126371,
         5729126369,
         5729126349,
@@ -126,15 +127,11 @@
         13007472391,
         13007472438,
         13007472397,
-        13007472415,
-        13007472416,
-        1351939595,
-        1351939596,
         13007472415
       ],
-      "start_note": "Start and finish on the path from Amphitheater Parking at Loft Mountain (Skyline Drive mile 79.5). Two laps of the 5.0 km loop: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground and back along the campground trails. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
+      "start_note": "Start and finish on the path from Amphitheater Parking at Loft Mountain (Skyline Drive mile 79.5). Two laps of the 5.0 km loop: the Frazier Discovery Trail to the Appalachian Trail, the Appalachian Trail south past Loft Mountain Campground, with a short out-and-back on it, and back along the campground trails. Crosses Loft Mountain Road just after the start and just before the finish. Rocky and steep in places; the Appalachian Trail is hiking only. Entrance fee applies; no bikes on trails.",
       "route_guide": {
-        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 220 m along.",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 140 m along.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 3
