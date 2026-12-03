@@ -19,15 +19,21 @@
 //   node scripts/parks/scout.mjs --save /tmp/x.json scripts/parks/catalogue/us-va/deep-run
 //   node scripts/parks/scout.mjs --from /tmp/x.json --name "Deep Run Park"
 // Options: --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
-// has shut), --distances 5k,10k, --json (machine-readable picks).
+// has shut), --distances 5k,10k, --json (machine-readable picks),
+// --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
+// needing a wider one rates Drop), --budget <steps> (the loop search's step
+// budget per lap length, default CYCLE_SEARCH_BUDGET), --lead-in <m> (how far
+// up its lead-in a start sits, default LEAD_IN_M; 0 plans laps of the whole
+// distance with no lead-in).
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { fetchOverpass } from './lib/overpass.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
-import { buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
-import { SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
+import { JOIN_MAX_M } from './lib/course_geometry.mjs';
+import { NEAR_MISS_MAX_M, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
+import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 
@@ -49,8 +55,34 @@ function parseArgs(argv) {
 	return { opts, rest };
 }
 
+/**
+ * A numeric option, or its default when absent.
+ *
+ * @param {Record<string, string | boolean>} opts
+ * @param {string} name
+ * @param {number} fallback
+ * @param {(n: number) => boolean} ok
+ * @param {string} what
+ */
+function numberOpt(opts, name, fallback, ok, what) {
+	const raw = opts[name];
+	if (raw === undefined) return fallback;
+	const n = Number(raw);
+	if (typeof raw !== 'string' || raw.trim() === '' || !ok(n)) throw new Error(`--${name} must be ${what}, not ${raw}`);
+	return n;
+}
+
+/** @param {number} ms */
+function seconds(ms) {
+	return `${(ms / 1000).toFixed(1)} s`;
+}
+
 async function main() {
 	const { opts, rest } = parseArgs(process.argv.slice(2));
+	const nearMissMaxM = numberOpt(opts, 'join-max', NEAR_MISS_MAX_M, (n) => Number.isFinite(n) && n >= 0, 'a distance in metres');
+	const budget = numberOpt(opts, 'budget', CYCLE_SEARCH_BUDGET, (n) => Number.isInteger(n) && n > 0, 'a positive whole number of steps');
+	const leadInM = numberOpt(opts, 'lead-in', LEAD_IN_M, (n) => Number.isFinite(n) && n >= 0, 'a distance in metres');
+	if (nearMissMaxM > JOIN_MAX_M) console.warn(`Joining near misses up to ${nearMissMaxM} m: a pick that needs a join over the gate's ${JOIN_MAX_M} m rates Drop until the path is mapped.`);
 	let name = typeof opts.name === 'string' ? opts.name : null;
 	/** @type {string | undefined} */
 	let boundary = typeof opts.boundary === 'string' ? opts.boundary : undefined;
@@ -85,10 +117,38 @@ async function main() {
 	}
 	const { ways, nodes } = parseOverpass(body);
 	const excludeWayIds = typeof opts['exclude-ways'] === 'string' ? opts['exclude-ways'].split(',').map(Number) : [];
-	const net = buildNetwork({ ways, nodes, excludeWayIds });
+	const net = buildNetwork({ ways, nodes, excludeWayIds, nearMissMaxM });
 	const distances = typeof opts.distances === 'string' ? opts.distances.split(',') : SCOUT_DISTANCES;
 	const cache = new Map();
-	const picks = distances.map((d) => planDistance(net, d, { cache }));
+	// Progress goes to stderr, so --json output stays clean; a long search
+	// says how far through its start nodes it is every 15 s.
+	let lastBeat = 0;
+	let started = 0;
+	const picks = distances.map((d) =>
+		planDistance(net, d, {
+			cache,
+			budget,
+			leadInM,
+			onSearch: ({ distance, laps, lapM, done, ms, truncated }) => {
+				const what = `${distance}, ${laps} × ${(lapM / 1000).toFixed(2)} km`;
+				if (!done) {
+					started = Date.now();
+					lastBeat = started;
+					console.warn(`Searching ${what}...`);
+				} else if (truncated) {
+					console.warn(`  ${what}: budget exhausted after ${seconds(ms ?? 0)}: a start node used up its share of the ${budget.toLocaleString('en-US')} steps, so a longer loop may exist (--budget raises it).`);
+				} else {
+					console.warn(`  ${what}: searched in ${seconds(ms ?? 0)}.`);
+				}
+			},
+			onProgress: ({ done, of, steps }) => {
+				const now = Date.now();
+				if (now - lastBeat < 15_000) return;
+				lastBeat = now;
+				console.warn(`  ... ${done} of ${of} start nodes, ${steps.toLocaleString('en-US')} steps, ${seconds(now - started)}`);
+			},
+		}),
+	);
 	if (opts.json) {
 		const out = picks.map((p) => (p.lap ? { ...p, ...lapWays(net, p.lap) } : p));
 		console.log(JSON.stringify({ name, checks: net.checks, warnings: net.warnings, picks: out }, null, 1));

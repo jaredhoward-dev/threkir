@@ -549,7 +549,7 @@ export function buildRouteGuide(input) {
 		if (!entry || (graded(edgeWay[i - 1]) && graded(edgeWay[i]))) continue;
 		const at = (/** @type {number} */ k) => ({ id: sequence[k], lat: points[k].lat, lon: points[k].lng });
 		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => joinEdge[k] === true);
-		const hit = roadCrossingAt(entry, at(i), at(prev), at(next));
+		const hit = roadCrossingAt(entry, at(i), at(prev), at(next), { overJoin: prev !== i - 1 || next !== i + 1 });
 		if (!hit) continue;
 		const name = hit.name ? hit.name.slice(0, MAX_NAME_LENGTH) : null;
 		const last = roadCrossings[roadCrossings.length - 1];

@@ -10,10 +10,11 @@
     "website_url": "https://www.fs.usda.gov/r08/gwj"
   },
   "release": {
-    "status": "live"
+    "status": "staged",
+    "reason": "Go-live gate failed: lake-moomaw-5k: lead_in. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -21,6 +22,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -160,7 +162,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (11899370443-11899370442), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     }
   ]
 }

@@ -1240,6 +1240,38 @@
    }
   }
  },
+ "join_roads": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T21:52:48Z",
+  "joins": ["2838581297-5593459850","5593458344-5939471181"],
+  "roads": [
+   {
+    "id": 628853475,
+    "tags": {
+     "highway": "service"
+    },
+    "geometry": [
+     [37.7790621,-77.5404054],
+     [37.7791798,-77.5402491],
+     [37.7792023,-77.5402192],
+     [37.7793596,-77.5400754],
+     [37.7794536,-77.5399252],
+     [37.7795962,-77.539763],
+     [37.7796111,-77.5397524],
+     [37.779775,-77.5396355],
+     [37.7797782,-77.5396387],
+     [37.7799268,-77.5394921],
+     [37.7799479,-77.5394722],
+     [37.780037,-77.539388],
+     [37.78012,-77.5393303],
+     [37.780203,-77.5392752],
+     [37.7803497,-77.5391785]
+    ]
+   }
+  ]
+ },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",

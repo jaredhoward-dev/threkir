@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +22,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -350,6 +351,11 @@
             "turn": "straight",
             "name": "Firelane Trail",
             "at_m": 4780
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 4927
           },
           {
             "kind": "junction",
@@ -854,6 +860,11 @@
             "turn": "straight",
             "name": "Firelane Trail",
             "at_m": 9759
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 9906
           },
           {
             "kind": "junction",
@@ -1414,6 +1425,11 @@
             "gain_m": 55,
             "length_m": 680,
             "at_m": 10333
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 10501
           },
           {
             "kind": "junction",

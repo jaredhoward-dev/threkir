@@ -234,7 +234,11 @@ test('the build refuses a lead-in that doubles back over its own nodes, naming t
  *
  * @param {number} gapM
  */
-function gappedBuild(gapM, /** @type {Array<{ nodes: number[], reason: string }> | undefined} */ joins) {
+function gappedBuild(
+	gapM,
+	/** @type {Array<{ nodes: number[], reason: string }> | undefined} */ joins,
+	/** @type {import('./join_roads.mjs').JoinRoad[]} */ roads = [],
+) {
 	const s = spec();
 	/** @type {any} */ (s.trail_review).joins = joins;
 	const gapped = { ...ways, 31: { ...ways[31], nodes: [100, ...ways[31].nodes.slice(1)] } };
@@ -242,7 +246,8 @@ function gappedBuild(gapM, /** @type {Array<{ nodes: number[], reason: string }>
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-'));
 	try {
 		fs.writeFileSync(path.join(dir, 'park.json'), JSON.stringify(s));
-		fs.writeFileSync(path.join(dir, 'snapshot.json'), JSON.stringify({ fetched_at: '2026-11-19', ways: gapped, nodes: gappedNodes, ...surroundings }));
+		const joinRoads = joins ? { join_roads: { joins: joins.map((j) => [...j.nodes].sort((x, y) => x - y).join('-')), roads } } : {};
+		fs.writeFileSync(path.join(dir, 'snapshot.json'), JSON.stringify({ fetched_at: '2026-11-19', ways: gapped, nodes: gappedNodes, ...surroundings, ...joinRoads }));
 		const out = buildPark(dir);
 		return (/** @type {string} */ file) => JSON.parse(/** @type {string} */ (out.get(path.join(dir, file))));
 	} finally {
@@ -266,6 +271,21 @@ test('a join over the cap stages the park, naming its gap', () => {
 	const manifest = gappedBuild(15, [{ nodes: [31, 100], reason: 'near-miss junction in OSM' }])('manifest.json');
 	assert.deepEqual(manifest.gate.park_failures, [{ check: 'join_gap', detail: 'join 31-100 spans 15.0 m, over 10 m' }]);
 	assert.match(manifest.release.reason, /^Go-live gate failed: park: join_gap/);
+});
+
+test('a join a road runs across between its nodes stages the park; one with no join_roads stages on source_data', () => {
+	const across = /** @type {import('./join_roads.mjs').JoinRoad} */ ({
+		id: 77,
+		tags: { highway: 'service' },
+		geometry: [[-0.0001, 0.03 + 1.45 / 111195], [0.0001, 0.03 + 1.45 / 111195]],
+	});
+	const joins = [{ nodes: [31, 100], reason: 'near-miss junction in OSM' }];
+	const manifest = gappedBuild(2.9, joins, [across])('manifest.json');
+	assert.deepEqual(manifest.gate.park_failures, [
+		{ check: 'join_gap', detail: 'join 31-100 crosses an unnamed service road (way 77) between its nodes; map the trail\'s crossing in OSM instead' },
+	]);
+	assert.equal(manifest.release.status, 'staged');
+	assert.equal(gappedBuild(2.9, joins, [])('manifest.json').release.status, 'live');
 });
 
 test('every committed park rebuilds byte for byte from its spec and snapshot', () => {

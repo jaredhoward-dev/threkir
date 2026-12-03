@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +22,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -139,6 +140,11 @@
             "turn": "right",
             "way": "path",
             "at_m": 3214
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 3279
           },
           {
             "kind": "climb",
