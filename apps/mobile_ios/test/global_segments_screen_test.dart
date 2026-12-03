@@ -2,7 +2,9 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_map/flutter_map.dart' show FlutterMap, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
@@ -14,6 +16,7 @@ import '../lib/screens/park_courses_screen.dart';
 import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/routes_views.dart';
+import '../lib/widgets/explore_segments_map.dart' show segmentPinNearView;
 import '../lib/widgets/track_preview.dart';
 import '../lib/widgets/verified_effort_badge.dart';
 import 'pump_until.dart';
@@ -523,6 +526,78 @@ void main() {
           tester,
           () => find.text('List · $count segments').evaluate().isNotEmpty,
           describe: 'every segment counted');
+    });
+
+    GlobalSegmentSummary gridSegment(String id, double lat, double lng) =>
+        GlobalSegmentSummary(
+          id: id,
+          name: 'Segment $id',
+          surface: 'trail',
+          distanceM: 1000,
+          preview: {
+            'line': [
+              [lat, lng],
+              [lat, lng + 0.01],
+            ],
+          },
+        );
+
+    test('a segment takes part in clustering within one map of the screen',
+        () {
+      const size = Size(360, 640);
+      expect(segmentPinNearView(const Offset(180, 320), size), isTrue);
+      expect(segmentPinNearView(const Offset(-360, -640), size), isTrue);
+      expect(segmentPinNearView(const Offset(720, 1280), size), isTrue);
+      expect(segmentPinNearView(const Offset(-361, 320), size), isFalse);
+      expect(segmentPinNearView(const Offset(721, 320), size), isFalse);
+      expect(segmentPinNearView(const Offset(180, -641), size), isFalse);
+      expect(segmentPinNearView(const Offset(180, 1281), size), isFalse);
+    });
+
+    testWidgets('zoomed in on a catalogue of 2,500 segments, only the segments '
+        'near the view are clustered and marked (decisions § 2756)',
+        (tester) async {
+      // A degree apart on a 50 x 50 grid: at zoom 9 a degree is ~364 dp, so
+      // no two pins cluster and every segment clustered would be a marker of
+      // its own. Within a map of the screen there are a few dozen at most.
+      final api = _SummaryApi([
+        for (var i = 0; i < 50; i++)
+          for (var j = 0; j < 50; j++)
+            gridSegment('g$i-$j', 10.0 + i * 0.8, -100.0 + j),
+      ]);
+      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
+      await pumpUntil(
+          tester,
+          () => find.text('List · 2500 segments').evaluate().isNotEmpty,
+          describe: 'the catalogue on the map');
+      tester
+          .widget<FlutterMap>(
+              find.byKey(const ValueKey('explore-segments-map')))
+          .mapController!
+          .move(const LatLng(30, -75), 9);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final layer = tester.widget<MarkerLayer>(
+          find.byKey(const ValueKey('explore-segment-pins')));
+      expect(layer.markers.length, inInclusiveRange(1, 60));
+      expect(find.byKey(const ValueKey('explore-segment-pin-g25-25')),
+          findsOneWidget);
+    });
+
+    testWidgets('the list of 1,500 segments in view builds only the cards near '
+        'the screen (decisions § 2756)', (tester) async {
+      const count = 1500;
+      final api = _SummaryApi([
+        for (var i = 0; i < count; i++) gridSegment('s$i', 40 + i * 0.001, -74),
+      ]);
+      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
+      await pumpUntil(
+          tester,
+          () => find.text('List · $count segments').evaluate().isNotEmpty,
+          describe: 'every segment in view');
+      await openList(tester);
+      expect(find.byType(TrackPreview).evaluate().length, lessThan(30),
+          reason: 'a thumbnail is drawn only for a card near the screen');
     });
 
     testWidgets('a failed catalogue load offers a retry over the map',

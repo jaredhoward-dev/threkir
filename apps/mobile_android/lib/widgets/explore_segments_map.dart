@@ -150,7 +150,14 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
         Builder(builder: (context) {
           final camera = MapCamera.of(context);
           final clusters = clusterPins<ExplorePin>(
-            items: widget.pins,
+            items: [
+              for (final p in widget.pins)
+                if (segmentPinNearView(
+                  camera.latLngToScreenOffset(LatLng(p.lat, p.lng)),
+                  camera.size,
+                ))
+                  p,
+            ],
             latOf: (p) => p.lat,
             lngOf: (p) => p.lng,
             project: (lat, lng) {
@@ -159,7 +166,9 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
             },
             radiusPx: 44,
           );
-          return MarkerLayer(markers: [
+          return MarkerLayer(
+              key: const ValueKey('explore-segment-pins'),
+              markers: [
             for (final c in clusters)
               Marker(
                 point: LatLng(c.lat, c.lng),
@@ -215,6 +224,21 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
     );
   }
 }
+
+/// Whether a segment whose start projects to [offset] on a map [size] big
+/// takes part in this frame's clustering: anywhere within one map's width or
+/// height of the screen (decisions § 2756). The pins layer reclusters on every
+/// camera frame and [clusterPins] is quadratic in the pins it is given, so
+/// clustering the whole catalogue made every frame of a pan cost the square
+/// of its size, nearly all of it spent on segments nowhere near the screen. A
+/// cluster takes only pins within 44 px of its first, so leaving out a pin a
+/// whole map away cannot change a cluster drawn on screen.
+@visibleForTesting
+bool segmentPinNearView(Offset offset, Size size) =>
+    offset.dx >= -size.width &&
+    offset.dx <= 2 * size.width &&
+    offset.dy >= -size.height &&
+    offset.dy <= 2 * size.height;
 
 class _Disc extends StatelessWidget {
   const _Disc({
