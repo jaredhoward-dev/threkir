@@ -18,14 +18,11 @@
       "https://www.openstreetmap.org/relation/12222031"
     ],
     "designated": [
-      19937462,
       19937560,
       19939160,
       19939192,
-      19940011,
       19942098,
       19942121,
-      19942798,
       19944982,
       19944999,
       19948131,
@@ -67,8 +64,6 @@
       898536715,
       898536717,
       898536722,
-      898536724,
-      898536725,
       1066130680,
       1066130681,
       1066130682,
@@ -79,6 +74,13 @@
       1533115534,
       1533115535
     ],
+    "road_connectors": {
+      "19937462": "Designated on the 2026-11-09 review against the DCR map, but OSM tags it highway=service (asphalt) from the TIGER import (tiger:reviewed=no) with no motor-access tag, so it counts as a road open to cars until OSM says it is closed to them. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "19940011": "Designated on the 2026-11-09 review against the DCR map, but OSM tags it highway=service (gravel) from the TIGER import (tiger:reviewed=no) with no motor-access tag, so it counts as a road open to cars until OSM says it is closed to them. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "19942798": "Designated on the 2026-11-09 review against the DCR map, but OSM tags it highway=service from the TIGER import (tiger:reviewed=no) with no motor-access tag, so it counts as a road open to cars until OSM says it is closed to them. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "898536724": "Designated on the 2026-11-09 review against the DCR map, but OSM tags it highway=service from the TIGER import (tiger:reviewed=no) with no motor-access tag, so it counts as a road open to cars until OSM says it is closed to them. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "898536725": "Designated on the 2026-11-09 review against the DCR map, but OSM tags it highway=service from the TIGER import (tiger:reviewed=no) with no motor-access tag, so it counts as a road open to cars until OSM says it is closed to them. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03)."
+    },
     "refused": {
       "303463882": "unlabelled grey dashed line on the DCR map between the Beaver Lake Trail and the Old Mill/Bottoms junction; in no trail relation",
       "378250054": "day-use walkway from the picnic shelter past the swim complex to the parking lot; the DCR map draws no trail here",

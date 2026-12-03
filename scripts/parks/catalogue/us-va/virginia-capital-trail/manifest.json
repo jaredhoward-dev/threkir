@@ -12,7 +12,7 @@
   },
   "release": {
     "status": "staged",
-    "reason": "Go-live gate failed: capital-trail-four-mile-creek-5k: major_road_crossing; capital-trail-four-mile-creek-10k: major_road_crossing; capital-trail-four-mile-creek-half: major_road_crossing; capital-trail-four-mile-creek-marathon: major_road_crossing; capital-trail-four-mile-creek-to-herring-creek-half: major_road_crossing; capital-trail-shiplock-marathon: major_road_crossing, parking; capital-trail-shiplock-50k: major_road_crossing; and 2 more. Details in the manifest gate_failures."
+    "reason": "Go-live gate failed: capital-trail-four-mile-creek-5k: major_road_crossing; capital-trail-four-mile-creek-10k: major_road_crossing; capital-trail-four-mile-creek-half: major_road_crossing; capital-trail-four-mile-creek-marathon: major_road_crossing, road_connector; capital-trail-four-mile-creek-to-herring-creek-half: major_road_crossing, road_connector; capital-trail-shiplock-marathon: major_road_crossing, road_connector, parking; and 3 more. Details in the manifest gate_failures."
   },
   "gate": {
     "version": 2,
@@ -817,6 +817,12 @@
             "at_m": 20683
           },
           {
+            "kind": "road",
+            "length_m": 290,
+            "name": "Herring Creek Road",
+            "at_m": 20683
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "State Route 640",
@@ -841,6 +847,12 @@
           {
             "kind": "junction",
             "turn": "left",
+            "name": "State Route 640",
+            "at_m": 21222
+          },
+          {
+            "kind": "road",
+            "length_m": 290,
             "name": "State Route 640",
             "at_m": 21222
           },
@@ -996,6 +1008,14 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses an unnamed trunk road (trunk) at grade 2 times"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 290 m along Herring Creek Road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 290 m along State Route 640 in one go, over 250 m"
         }
       ]
     },
@@ -1220,6 +1240,12 @@
             "at_m": 20683
           },
           {
+            "kind": "road",
+            "length_m": 290,
+            "name": "Herring Creek Road",
+            "at_m": 20683
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "State Route 640",
@@ -1250,6 +1276,10 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses an unnamed trunk road (trunk) at grade"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 290 m along Herring Creek Road in one go, over 250 m"
         }
       ]
     },
@@ -1662,6 +1692,12 @@
             "at_m": 38592
           },
           {
+            "kind": "road",
+            "length_m": 290,
+            "name": "Herring Creek Road",
+            "at_m": 38592
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "State Route 640",
@@ -1698,6 +1734,10 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses an unnamed trunk road (trunk) at grade"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 290 m along Herring Creek Road in one go, over 250 m"
         },
         {
           "check": "parking",
@@ -2122,6 +2162,12 @@
             "at_m": 38592
           },
           {
+            "kind": "road",
+            "length_m": 290,
+            "name": "Herring Creek Road",
+            "at_m": 38592
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "State Route 640",
@@ -2169,6 +2215,12 @@
             "at_m": 49192
           },
           {
+            "kind": "road",
+            "length_m": 574,
+            "name": "Courthouse Road",
+            "at_m": 49192
+          },
+          {
             "kind": "junction",
             "turn": "straight",
             "name": "Virginia Capital Trail",
@@ -2198,6 +2250,14 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses an unnamed trunk road (trunk) at grade"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 290 m along Herring Creek Road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 574 m along Courthouse Road in one go, over 250 m"
         }
       ]
     },
@@ -2308,6 +2368,12 @@
           {
             "kind": "junction",
             "turn": "straight",
+            "name": "Courthouse Road",
+            "at_m": 9280
+          },
+          {
+            "kind": "road",
+            "length_m": 574,
             "name": "Courthouse Road",
             "at_m": 9280
           },
@@ -2531,6 +2597,10 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses Jamestown Road (primary) at grade with no traffic signal"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 574 m along Courthouse Road in one go, over 250 m"
         },
         {
           "check": "parking",
@@ -2980,6 +3050,12 @@
             "at_m": 36992
           },
           {
+            "kind": "road",
+            "length_m": 290,
+            "name": "Herring Creek Road",
+            "at_m": 36992
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "State Route 640",
@@ -3023,6 +3099,12 @@
           {
             "kind": "junction",
             "turn": "straight",
+            "name": "Courthouse Road",
+            "at_m": 47592
+          },
+          {
+            "kind": "road",
+            "length_m": 574,
             "name": "Courthouse Road",
             "at_m": 47592
           },
@@ -3252,6 +3334,14 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses Jamestown Road (primary) at grade with no traffic signal"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 290 m along Herring Creek Road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 574 m along Courthouse Road in one go, over 250 m"
         }
       ]
     }
