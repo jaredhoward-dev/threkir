@@ -213,9 +213,14 @@
     949175286,
     1101541444,
     1101541445,
-    1421451178
+    1421451178,
+    949175284
    ],
    "lead_in_via": [
+    4731316051,
+    4731316050,
+    4731316049,
+    4731316048,
     4731316047,
     365637301
    ],
@@ -255,10 +260,8 @@
     365640856,
     1624770636,
     365636824,
-    365636820,
-    365636860,
-    4173734524,
-    4173734522,
+    367704851,
+    216445658,
     1624770669,
     368842876,
     1624770681,
@@ -276,9 +279,9 @@
     4173734572,
     365637301
    ],
-   "start_note": "Start and finish beside Pandapas Pond. One lap over the pond trails, the Poverty Creek Trail, Jacob's Ladder, Horse Nettle (1.8 km of it on a Forest Service road closed to motor vehicles), Joe Pye, Larkspur and Lady Slipper. The Poverty Creek trails are shared with mountain bikes and horses and stay muddy for days after rain.",
+   "start_note": "Start and finish beside Pandapas Pond. One lap over the pond trails, the Poverty Creek Trail, Jacob's Ladder, Horse Nettle (1.8 km of it on a Forest Service road closed to motor vehicles), 600 m more of Forest Service road, Joe Pye, Larkspur and Lady Slipper. The Poverty Creek trails are shared with mountain bikes and horses and stay muddy for days after rain.",
    "route_guide": {
-    "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Pandapas Pond Loop trail; the start line is beside the pond.",
+    "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Poverty Creek Connector beside the pond; the start line is on it, about 45 m west of its junction with the Lady Slipper trail.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 5
@@ -335,7 +338,8 @@
     1421451178
    ],
    "lead_in_via": [
-    4731316047,
+    4173734566,
+    4173734569,
     365637301
    ],
    "loop_via": [
@@ -438,7 +442,7 @@
    ],
    "start_note": "Start and finish beside Pandapas Pond. One lap over the pond trails and the Poverty Creek trail system: the Lady Slipper, Larkspur and Joe Pye trails, Horse Nettle (2.2 km of it on Forest Service roads closed to motor vehicles), Snakeroot, an out-and-back on May Apple, the Poverty Creek Trail, Skullcap, Prickly Pear, Royale and 100 m of Forest Service Road 808 by the upper lot, about 530 m of climb a lap. Shared with mountain bikes and horses; the creek-side trail stays muddy for days after rain.",
    "route_guide": {
-    "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Pandapas Pond Loop trail; the start line is beside the pond.",
+    "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Poverty Creek Connector beside the pond; the start line is on it, about 20 m from its junction with the Lady Slipper trail.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 7
