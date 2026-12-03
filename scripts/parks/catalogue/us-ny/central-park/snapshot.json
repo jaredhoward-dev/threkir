@@ -5,6 +5,156 @@
   "elevation": "USGS 3D Elevation Program, 3DEPElevation ImageServer getSamples (public domain)"
  },
  "ways": {
+  "23048647": {
+   "id": 23048647,
+   "version": 9,
+   "tags": {
+    "bicycle": "yes",
+    "cycleway": "lane",
+    "highway": "path",
+    "motor_vehicle": "no",
+    "name": "Terrace Drive",
+    "surface": "asphalt"
+   },
+   "nodes": [248709587,2059303947,248709588,3248816675,2059303948,2059303949,2059303950,248709589,248709590,248709591,248709592,248709593,7106318840,248709594,248709595]
+  },
+  "36185337": {
+   "id": 36185337,
+   "version": 37,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [42433881,422438779,9906929112,247221412,9906929113,9906929114,4332700926,9906929115,9906929116,4332700919,9906929117,4332700775,4332700788]
+  },
+  "46613687": {
+   "id": 46613687,
+   "version": 23,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [247224529,9908460391,9908460392,9908460393,4332540840,9908460394,247224530,9908460395,9908460396,1071832237,9908460397,9908460398,4332540831]
+  },
+  "46613691": {
+   "id": 46613691,
+   "version": 22,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [480492947,9178942025,2216963889,9178942026,9178942027,247221429,9178942028,247221628,9908358284,7094731954,9178942030,432751368,9178942031,247221629,9178942032,9908358285,2216963893,9178942033,9908358286,9178942034,247221630,9178942035,2216963894,2216963895,9178942037,9178942038,9908390666,247224743,9178942039,42433923,9178942040,1382339052,9178942041,1382339074,7094731945,1382339043,1382339088]
+  },
+  "46613692": {
+   "id": 46613692,
+   "version": 19,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [595703325,9178942046,42433930,1901016116,9178942047,4304633107,4304633105,9178942048,247224745,9178942049,4304633089,9908358287,247224746,4304633099,9178942050,247224747,9908358288,4304633122,247224997,9178942051,9908358289,9178942052,9178942053,9908390661]
+  },
+  "46613712": {
+   "id": 46613712,
+   "version": 21,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [595703385,9906929097,4263273985,9906929098,561949968,9906929099,9906929100,247220910,2216963622,9906929101,2216963621,9906929102,4263273991,4263273990,9906929103,42424805,2216963620,42439059,9906929104,561949997,2216963618,9906929105,42439057,9906929106,2216963616,9906929107,9906929108]
+  },
+  "46613713": {
+   "id": 46613713,
+   "version": 21,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [3898029175,247220908,9906929089,9906929090,4263273874,9906929091,247220909,9906929092,9906929093,9906929094,9906929095,1420632765]
+  },
   "104336107": {
    "id": 104336107,
    "version": 23,
@@ -17,6 +167,50 @@
     "surface": "fine_gravel"
    },
    "nodes": [11023144240,1203806285,6579409021,1203806399,1203806387,1203806693,1203806416,1203806355,1901016426,1203806468,1203806700,1203806192,1203806220,1203806751,1203806769,1203806584,1901016428,1203806270,4304633325,1203806215,4304633324,4304633323,4304633322,1203806194,4304633320,1203806549,1203806527,4304633312,2216999553,4304633306,1203806659,4304633302,1203806539,4304633296,1203806273,4304633287,2216999492,4304633273,1203806301,4304633260,1203806488,1203806350,4304633247,2216999448,1203806214,1203806622,1203806349,2059119377,1203806333,4304633221,2059119372,1203806590,4304633218,1203806449,1203806588,1203806302,1203806247,1203806492,1203806401,1203806236,1203806199,1901016212,1203806321,4304633196,4304633195,1203806753,1901016195,1901016189,1203806710,1203806757,1203806211,1203806729,1203806742,1203806385,4290879312,1203806185,4290879183,1203806325,4290879174,1203806727,1203806432,4290879168,1203806326,4290879169,1203806324]
+  },
+  "104336123": {
+   "id": 104336123,
+   "version": 18,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "no",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [2059304070,2059304063,9908455793,247225059,247225060,9908455794,9908455795,2059304050,2059304035,247225061,2059304034,2059304033,9908455796,247225062,2057103416,9908455797,2057103414,247225063,2057103412,9908455798,2057103404,247225064,2057103402,2057103400,2057103398,247225065,9908455799,2057103397,247225066,9908455800,1203806378]
+  },
+  "104336139": {
+   "id": 104336139,
+   "version": 19,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [247224999,9178942068,247225000,2059119520,9178942069,9908358294,247225001,9178942070,9908358295,2059119543,9178942071,247225002,9178942072,2059119568,9908358296,9178942073,9908390658]
   },
   "179679714": {
    "id": 179679714,
@@ -47,6 +241,457 @@
    },
    "nodes": [1901016142,4304633135,2216999411,4304633131,1901016136,4304633129,2216999407,4304633128,1901016132,4304633130,2216999406,4304633132,1901016138,2216999412,4304633137,1901016144,2216999414,4304633142,1901016152,4304633150,4304633154,1901016164,12346955499,1901016214,1901016226,4304633210,4304633212,1901016238,4304633215,4304633217,4304633219,1901016240,2059119369,2059119373,2059119375,1901016242,1901016243,1901016265,4304633245,4304633246,4304633249,1901016273,4304633259,4304633261,1901016281,4304633270,2216999493,1901016326,2216999496,4304633295,2216999509,1901016341,2216999540,2216999545,2216999550,1901016356,2216999562,4304633314,2216999565,1901016400,2216999568,2216999567,1901016367,4304633316,4304633313,4304633311,1901016354,1901016353,4304633305,4304633303,1901016343,2216999526,4304633298,4304633297,1901016334,2216999525,4304633299,4304633300,1901016337,4304633301,4304633304,1901016347,4304633307,1901016360,4304633315,2216999566,1901016363,1901016361,1901016358,4304633308,1901016349,1901016345,1901016332,1901016329,4304633293,4304633290,1901016301,4304633286,2216999491,1901016294,4304633274,2216999488,4304633271,1901016287,4304633275,4304633277,4304633281,1901016296,4304633282,4304633279,4304633278,4304633272,1901016285,4304633266,4304633265,6292100848,1901016283,4304633267,4304633269,1901016290,4304633280,4304633284,1901016298,4304633285,4304633283,4304633276,1901016292,4304633268,4304633264,1901016277,4304633262,1901016275,4304633255,1901016271,4304633250,1901016269,4304633244,1901016256,4304633233,4304633224,1901016236,4304633211,1901016234,4304633209,1901016232,1901016230,4304633208,1901016224,1901016220,1901016210,1901016199,4304633189,1901016187,1901016185,4304633176,4304633173,4304633169,1901016172,4304633163,4304633160,1901016163,2216999425,1901016162,2216999422,1901016160,2216999420,1901016158,4304633151,1901016156,4304633147,4304633145,1901016154,2216999416,1901016150,4304633140,1901016148,1901016142]
   },
+  "318476041": {
+   "id": 318476041,
+   "version": 17,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9908460424,247224534,3377460320,3248816517,9908460425,42427919,9908460426,4332562540,4332562523,5300342121,247224535,4332562528,4332562561,5300342123,42431404,5300342125,5300342122,247224536,6463087961]
+  },
+  "318476060": {
+   "id": 318476060,
+   "version": 15,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [1420632765,9906929096,595703385]
+  },
+  "318476063": {
+   "id": 318476063,
+   "version": 23,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [3377460323,9906929028,9178914789,9178914790,9906929030,9906929029,4332562577]
+  },
+  "330748465": {
+   "id": 330748465,
+   "version": 19,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [3377460331,4332562558,4332562575,9906929032,4332563033,9178914796,9906929033,4332562555,9178914797,247224174,561950077,4332563030,9906929034,561950065,561950063,9906929035,4332563032,9906929036,2059303810,247221963]
+  },
+  "385446617": {
+   "id": 385446617,
+   "version": 19,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [3377460352,2059303808,9906929037,1420631978,42431280,3377460351,9906929038,3377460350,247221965,9906929039,2216963613,9906929040,3887931468]
+  },
+  "386465168": {
+   "id": 386465168,
+   "version": 16,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [3898029174,3898029175]
+  },
+  "583505064": {
+   "id": 583505064,
+   "version": 10,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "|right"
+   },
+   "nodes": [247225027,9908358314,247225029,9178942115,2058920004,9908358315,9178942116,247225030,9178942117,9908358316,2059119623,9178942118,9908383417,9178942122,9908383418,247225032,9178942123,9178942124,247225033,12817667483,9908383419,2058920035,9908383420,247225034]
+  },
+  "583505066": {
+   "id": 583505066,
+   "version": 10,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [42423677,1283225327,3887931471,3887931460,9906929058,9906929059,42431281,4332677091,9906929060,9906929061,1283225030]
+  },
+  "648888143": {
+   "id": 648888143,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [4332700788,9906929118,9906929119,4332700922,9906929120,4332700906]
+  },
+  "648888145": {
+   "id": 648888145,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [595703332,595703325]
+  },
+  "648888147": {
+   "id": 648888147,
+   "version": 9,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [247225015,12815111026,247225016]
+  },
+  "648888148": {
+   "id": 648888148,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [1203806378,1203806373]
+  },
+  "648888151": {
+   "id": 648888151,
+   "version": 8,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [3248830964,4332540828]
+  },
+  "648888153": {
+   "id": 648888153,
+   "version": 13,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "no",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:bicycle": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes:forward": "through",
+    "width": "10"
+   },
+   "nodes": [42442175,2059303860,2059303857,248709391,2059303854,9178915174,595703341]
+  },
+  "648888155": {
+   "id": 648888155,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "2",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [247221963,3377460352]
+  },
+  "648888156": {
+   "id": 648888156,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "2",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [3887931468,9906929041,1420632746]
+  },
+  "648888157": {
+   "id": 648888157,
+   "version": 8,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [1420632746,247221966,4332677089,9906929042,561949937,9906929043,1420632727,9906929044,42424899,9906929045,2216963578,2216963569,9906929046,2216963564,247221967,9906929047,4332677109,9906929049,9906929048,42424609]
+  },
+  "689009144": {
+   "id": 689009144,
+   "version": 13,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9178915161,9908460430,9178915162,42442172,9178915163,9178915164,4331118557,7106318820,9178915165,247224239,9178915166,4331118559,247224240,2059303909,12815953310,2059303900,9908460431,9178915167,2059303889,2059303879,4257949516,9906887515]
+  },
+  "689009148": {
+   "id": 689009148,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [6463087961,6463087958]
+  },
   "857870235": {
    "id": 857870235,
    "version": 6,
@@ -72,6 +717,1399 @@
     "surface": "fine_gravel"
    },
    "nodes": [1203806425,1901016228,1203806359,6579409007,1203806542,30807351]
+  },
+  "959011550": {
+   "id": 959011550,
+   "version": 8,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [561950429,42433892,9906929127,9906929128,2059303812,2059303814,9906929129,2059303815,9906929130,247221415,9906929131,2059303816,9906929132,9906929133,561950457]
+  },
+  "959011551": {
+   "id": 959011551,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "layer": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [8873848834,2216963731]
+  },
+  "993520991": {
+   "id": 993520991,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [247225016,4302966182,2058919690,2058919700,247225017,2058919704,9908358312,9178942105,2058919710,9178942106,9908358313,2058919779,9178942107,2058919797,2058919830,9178942108,247225018,2058919883]
+  },
+  "1080868592": {
+   "id": 1080868592,
+   "version": 10,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [595703341,9178915175,9178915176,9178915177,9906929026,247224177,9906929031,9906929027]
+  },
+  "1080868593": {
+   "id": 1080868593,
+   "version": 10,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through|through",
+    "width": "10"
+   },
+   "nodes": [9906929027,3377460323]
+  },
+  "1080868595": {
+   "id": 1080868595,
+   "version": 10,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through|through;right",
+    "width": "10"
+   },
+   "nodes": [4332562577,3391966026,3377460331]
+  },
+  "1080868596": {
+   "id": 1080868596,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [42424609,9906929055,42423677]
+  },
+  "1080868597": {
+   "id": 1080868597,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9906929108,2216963614,9906929109,9906929110,9906929111,42433881]
+  },
+  "1080868598": {
+   "id": 1080868598,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [1490116221,9178915137,9178914798,2216963707,9178914799,2216963712,9178914800,2216963717,9908358281,561950518,9178914801,247221419,8873848834]
+  },
+  "1080868599": {
+   "id": 1080868599,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [4332700906,12175730078,247221413,9906929121,3377461230,9906929122,247221414,9906929123,9906929124,42433889,9906929125,4332700892,9906929126]
+  },
+  "1080868600": {
+   "id": 1080868600,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through",
+    "width": "10"
+   },
+   "nodes": [9906929126,561950429]
+  },
+  "1080868602": {
+   "id": 1080868602,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [561950457,373268478]
+  },
+  "1080868603": {
+   "id": 1080868603,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through;left",
+    "width": "10"
+   },
+   "nodes": [373268478,9906929137,9906929134,2059303818,2059303819,2059303820,2059303823,9906929135,42433896,2059303831,9906929136,2059303834,2059303837,9178915133,247221417]
+  },
+  "1081019373": {
+   "id": 1081019373,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [480492539,9178914802,9178914803,42433908,9178914804,480492646,9178914805,9178914806,247221420,9178914807,3341828646,4254509560,9178914811,247221422,9178914812,2216963796,9178914813,1901016106,9178914814,2216963813,7094731959,9178914815,4254514506,7094731966,9178914816,9908358282,2216963837,247221424,9178942017,2216963847,247221425,9178942018,9908358283,4304632511,9178942019,9178942020,9178942021,9178942022,4254508563,7094731925,42433915,9178942024,4254502087,247221428]
+  },
+  "1081019374": {
+   "id": 1081019374,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through",
+    "width": "6"
+   },
+   "nodes": [247221428,480492947]
+  },
+  "1081019375": {
+   "id": 1081019375,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through|right"
+   },
+   "nodes": [2058919883,2058919897,9178942109,2058919909,9178942110,12815556379,2058919917,247225027]
+  },
+  "1081021541": {
+   "id": 1081021541,
+   "version": 7,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "smoothness": "excellent",
+    "surface": "asphalt"
+   },
+   "nodes": [2058919631,9178942091,432755911,2058919645,9178942092,9178942093,9908358303,2058919646,432755909,9178942094,2058919660,9178942095,247225010,9908358304,432755910,9178942096,247225011,3377460307,9178942097,432755908,247225012,9908358305,9178942098,2058919695,2058919694,42434050,9908358306,9178942099,2058919678,9178942100,247225013,9908358307,12815556374,12814803444,247225014,9178942101,2058919651,9908358308,9178942102,2058919648,2058919650,9178942103,2058919652,9908358309,2058919655,4302966022,4302966051,4302966091,9908358310,247225015]
+  },
+  "1081021542": {
+   "id": 1081021542,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [247225008,12815989147,9178942089,9908358302,9178942090,2058919631]
+  },
+  "1081021543": {
+   "id": 1081021543,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [600524003,9178942081,42434038,9178942082,9178942083,247225007,9178942084,2058919617,9178942085,9178942086,2058919619,42434044,9178942087,9178942088,247225008]
+  },
+  "1081021545": {
+   "id": 1081021545,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9908358301,600524003]
+  },
+  "1081021548": {
+   "id": 1081021548,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [2057103336,3391966111,9178942080,9908358300,9908358301]
+  },
+  "1081021551": {
+   "id": 1081021551,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [2057103330,9908358299,247225006,2057103336]
+  },
+  "1081021552": {
+   "id": 1081021552,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [432760382,9178942079,4331407422,2057103330]
+  },
+  "1081021553": {
+   "id": 1081021553,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [2057103325,9178942078,9908358298,432760382]
+  },
+  "1081021555": {
+   "id": 1081021555,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [581365776,2059119588,9178942074,2059119591,9178942075,2058919571,9178942076,247225005,9178942077,9908358297,2057103325]
+  },
+  "1081021557": {
+   "id": 1081021557,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9908390658,581365776]
+  },
+  "1081021559": {
+   "id": 1081021559,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [2059119505,9178942067,4331407459,247224999]
+  },
+  "1081021563": {
+   "id": 1081021563,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [2216999449,9178942058,2059119418,9178942059,42433957,9908358293,9178942060,42433960,9178942061,42433963,9178942062,2059119476,9178942063,42433964,9178942064,42433968,9178942065,7106445671,9178942066,42433973,7106445673,42433992,42434011,7106445670,7106445672,42434016,42434030,2059119505]
+  },
+  "1081021565": {
+   "id": 1081021565,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9178942057,42433953,9908390670,9908358292,2216999449]
+  },
+  "1081021566": {
+   "id": 1081021566,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [42433933,4304633191,4331407471,4331407433,9908358290,9178942055,42433937,42433942,9908358291,7106435066,42433945,7106435068,42433946,9178942056,7106435065,42433950,9178942057]
+  },
+  "1081021567": {
+   "id": 1081021567,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through;right"
+   },
+   "nodes": [9908390661,1901016191,42433933]
+  },
+  "1081021576": {
+   "id": 1081021576,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [480491548,9178942043,7094731926,9178942044,9178942045,595703332]
+  },
+  "1081021577": {
+   "id": 1081021577,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through",
+    "width": "6"
+   },
+   "nodes": [1382339088,9178942042,1382339065,480491548]
+  },
+  "1081021581": {
+   "id": 1081021581,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through",
+    "width": "6"
+   },
+   "nodes": [2216963731,480492539]
+  },
+  "1081021582": {
+   "id": 1081021582,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "6"
+   },
+   "nodes": [247221417,9178915134,42433901,2216963677]
+  },
+  "1081021584": {
+   "id": 1081021584,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "East Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through",
+    "width": "6"
+   },
+   "nodes": [2216963677,9178915135,9908358280,9908390669,9178915136,1490116221]
+  },
+  "1081028162": {
+   "id": 1081028162,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "no",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [247225034,9178942125,2058920040,247225035,6804416819,6804416818,9908455760,595703242,9178942129,9908455764,12818282371,2058920055,9908455765,6804416817,247225037,6804416816,247225038,6804416815,2058920060,9908455766,2058920063,6804416814,9908455767,6804416813,2058920065,9908455768,247225040,2058920067,247225041,2058920066,9908455769,9908455774,1203884134,9908455770,247225042,2058920064,9908455775,2058920062,247225043,2058920053,2058920049,9908455776,247225044,2058920041,2058920037,9908455777,247225045,4332460241,2058920034,9908455778,2058920033,2058920032,6804416810,761849063,6804416811,6804416812,247225047,9908455779,2058920026,2058920025,2058920024,247225048,2058920023,2058920022,9908455780,247225049,9908455781,247225050,2058920008,2058920003,2058919999,9908455782,247225051,2058919981,9908455783,2058919970,2058919962,9908455784,247225052,2058919950,2058919930,2058919920,9908455785,247225053,9908455786,247225054]
+  },
+  "1081028170": {
+   "id": 1081028170,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "no",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [247225054,9908455787,4332457587,6804416808,432756990,6804416807,247225055,9908455788,4332457990,9908455789]
+  },
+  "1081028171": {
+   "id": 1081028171,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "no",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9908455789,247225056,9908455790,4332457989,9908455791]
+  },
+  "1081028172": {
+   "id": 1081028172,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "no",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9908455791,247225057,2059304086,2059304082,2059304076,247225058,9908455792,2059304071,2059304070]
+  },
+  "1081028173": {
+   "id": 1081028173,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [1203806373,9908455801,2057103396,4332457584,4332457585,1203806294,9908455802,247225068,2057103384,9908455803,247225069,2057103373]
+  },
+  "1081028177": {
+   "id": 1081028177,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [2057103373,9908455804,432757027,9908455805,247225070,9908455806,247225071,2057103365,9908455807,595703304]
+  },
+  "1081028178": {
+   "id": 1081028178,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [595703304,9908455809,9908455810,4332457586,9908455811,595703307,9908455812,247225990,9908455813,2057103332,9908455808]
+  },
+  "1081028181": {
+   "id": 1081028181,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9908455808,247225991,9908460326,2057103328,9908460327,42425231,247225992,4276626601]
+  },
+  "1081028182": {
+   "id": 1081028182,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [4276626601,595703309,2057103309,595703313,4276626333]
+  },
+  "1081028183": {
+   "id": 1081028183,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [4276626333,7106580383,247226076,9908460328,2057103277,9908460329,4332481677,9908460330,247226077,9908460331,9908460332,9908460333,9908460334,42424456,1203806304,9908460341,42431295,9908460343,42431297,42431299,9908460342,42431301,9908460344,42431303,9908460345,42431304,9908460346,42431305,9908460347,42431306,9908460348,9908460349]
+  },
+  "1081028184": {
+   "id": 1081028184,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9908460349,42431309,42431311,9908460350,42431313,9908460351,42431316,9908460352,42431320]
+  },
+  "1081028187": {
+   "id": 1081028187,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [42431320,42431324,9908460353,42431326,9908460354,42431327,9908460355,42431330,9908460356,42431331,10765205990,42431346]
+  },
+  "1081028190": {
+   "id": 1081028190,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [42431346,9908460357,42431353,2057103256,42431355,9908460358]
+  },
+  "1081028197": {
+   "id": 1081028197,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9908460358,42431356,9908460359,42431360,9908460360,42431361,2216999460,3616582587,3616582586,9908460372]
+  },
+  "1081028199": {
+   "id": 1081028199,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9908460372,356623353,9908460373,9908460374,1071832228,9908460375,4332540841,9908460376,4332547310,356623352,9908460377,4332540842,9908460378,4332540830,9908460379,42431373,4332540834,9908460380,1071832236,9908460381,356623350,9908460382,9908460383]
+  },
+  "1081028200": {
+   "id": 1081028200,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [9908460383,4332540829,1071832230,9908460384,9908460385,356623349,4332540837,9908460386,595703314]
+  },
+  "1081028201": {
+   "id": 1081028201,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [595703314,7106818625,595703331,9908460387,11392826359,247224528,9908460388]
+  },
+  "1081028204": {
+   "id": 1081028204,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9908460388,4332540824,9908460389,247224529]
+  },
+  "1081028205": {
+   "id": 1081028205,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [2059303993,2059303992,9908460403,247224532,9908460404,3248830964]
+  },
+  "1081028206": {
+   "id": 1081028206,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [4332540831,247224531,9908460399,4332540835,9908460400,4332540839,9908460401,42424850,4332540832,9908460402,2059303993]
+  },
+  "1081028210": {
+   "id": 1081028210,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [4332540828,4332540843,9908460419,247224533,3248816530,9908460420,4332540825,9908460421,42431385,9908460422,4332540826]
+  },
+  "1081028213": {
+   "id": 1081028213,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [4332540826,9908460423,1740700811,3248816504,480491182,9908460424]
+  },
+  "1081028215": {
+   "id": 1081028215,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [6463087958,3248816651,42424229,3248816643]
+  },
+  "1081028219": {
+   "id": 1081028219,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [3248816643,7106318823,247224537,7106318830,4331118555,4332562564,9908460427,247224538,4332562531,4331118558]
+  },
+  "1081028220": {
+   "id": 1081028220,
+   "version": 6,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "turn:lanes": "through"
+   },
+   "nodes": [4331118558,9908460428,42431413,248709595,9178915160,4331118560,9178915161]
   },
   "1186912080": {
    "id": 1186912080,
@@ -99,6 +2137,53 @@
    },
    "nodes": [11023144239,1203806221,4303264458,11023144240]
   },
+  "1228502676": {
+   "id": 1228502676,
+   "version": 5,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "track",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [42442142,9906929086,9906929085,4332679981,73787300,9906929084,1283225249,9906929083,582992247,9906929082,9906929081,1283225243,9906929088,73787302,9906929087,4332679976,3898029174]
+  },
+  "1308867213": {
+   "id": 1308867213,
+   "version": 4,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:left": "track",
+    "cycleway:left:oneway": "yes",
+    "cycleway:right": "shared_lane",
+    "cycleway:right:oneway": "yes",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "West Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt"
+   },
+   "nodes": [9906887515,2059303872,9178915168,42442175]
+  },
   "1366010966": {
    "id": 1366010966,
    "version": 1,
@@ -112,6 +2197,29 @@
     "surface": "fine_gravel"
    },
    "nodes": [1203806324,1901016119,1203806339,1203806366,4304633134,1203806738,4304633139,4304633141,1203806374,4304633143,1203806282,4304633146,1203806507,4304633153,1203806582,1203806749,4304633156,4304633157,1203806291,1203806493,1203806513,1203806267,1203806328,1203806524,1901016176,1203806286,1203806219,1203806197,4304633194,1203806417,7997766246,1203806235,1203806244,1203806759,1203806425]
+  },
+  "1384217300": {
+   "id": 1384217300,
+   "version": 3,
+   "tags": {
+    "access:conditional": "no @ (01:00-06:00)",
+    "bicycle": "designated",
+    "cycleway:oneway": "yes",
+    "cycleway:right": "shared_lane",
+    "hgv": "no",
+    "highway": "pedestrian",
+    "lanes": "1",
+    "lit": "yes",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "private",
+    "name": "Center Drive",
+    "oneway": "yes",
+    "oneway:foot": "no",
+    "segregated": "yes",
+    "surface": "asphalt",
+    "width": "10"
+   },
+   "nodes": [1283225030,9906929062,4332676966,9906929063,1492283430,9906929064,9906929065,1492283429,42442142]
   }
  },
  "nodes": {
@@ -131,6 +2239,241 @@
   "30807349": {"lat":40.7861016,"lon":-73.9670604,"ele":34.2},
   "30807350": {"lat":40.785886,"lon":-73.9670368,"ele":35},
   "30807351": {"lat":40.7855889,"lon":-73.9669876,"ele":36},
+  "42423677": {"lat":40.7676861,"lon":-73.9785915,"ele":21.6},
+  "42424229": {"lat":40.7783652,"lon":-73.9730123,"ele":20.7},
+  "42424456": {"lat":40.7908584,"lon":-73.9636781,"ele":29.4},
+  "42424609": {"lat":40.7678551,"lon":-73.9788872,"ele":22},
+  "42424805": {"lat":40.7698743,"lon":-73.9734788,"ele":23.4},
+  "42424850": {"lat":40.7825726,"lon":-73.9693772,"ele":33.8},
+  "42424899": {"lat":40.7687808,"lon":-73.9798937,"ele":21.3},
+  "42425231": {"lat":40.7923308,"lon":-73.9622159,"ele":28.8},
+  "42427919": {"lat":40.7798356,"lon":-73.9712047,"ele":26.3},
+  "42431280": {"lat":40.7702731,"lon":-73.9791204,"ele":21.4},
+  "42431281": {"lat":40.7673418,"lon":-73.9778341,"ele":19.4},
+  "42431295": {"lat":40.7907592,"lon":-73.9638386,"ele":29.6},
+  "42431297": {"lat":40.7906507,"lon":-73.9639613,"ele":29.5},
+  "42431299": {"lat":40.7905864,"lon":-73.96402,"ele":29.5},
+  "42431301": {"lat":40.7904753,"lon":-73.9641007,"ele":29.6},
+  "42431303": {"lat":40.7903562,"lon":-73.964165,"ele":29.7},
+  "42431304": {"lat":40.7902259,"lon":-73.964206,"ele":29.9},
+  "42431305": {"lat":40.7901075,"lon":-73.9642231,"ele":30.2},
+  "42431306": {"lat":40.789966,"lon":-73.9642175,"ele":30.5},
+  "42431309": {"lat":40.7895669,"lon":-73.9641685,"ele":31.3},
+  "42431311": {"lat":40.789482,"lon":-73.964168,"ele":31.4},
+  "42431313": {"lat":40.7893941,"lon":-73.9641876,"ele":31.6},
+  "42431316": {"lat":40.7892784,"lon":-73.964228,"ele":31.8},
+  "42431320": {"lat":40.7891771,"lon":-73.9642835,"ele":32.2},
+  "42431324": {"lat":40.7891145,"lon":-73.9643288,"ele":32.4},
+  "42431326": {"lat":40.7890005,"lon":-73.9644353,"ele":32.9},
+  "42431327": {"lat":40.7889013,"lon":-73.9645737,"ele":33.4},
+  "42431330": {"lat":40.7888275,"lon":-73.9647089,"ele":34},
+  "42431331": {"lat":40.78877,"lon":-73.9648607,"ele":34.6},
+  "42431346": {"lat":40.7885236,"lon":-73.9656365,"ele":37.1},
+  "42431353": {"lat":40.7884591,"lon":-73.9658104,"ele":37.4},
+  "42431355": {"lat":40.7883523,"lon":-73.966043,"ele":37.7},
+  "42431356": {"lat":40.7882339,"lon":-73.9662578,"ele":37.7},
+  "42431360": {"lat":40.7880972,"lon":-73.9664572,"ele":37.2},
+  "42431361": {"lat":40.7879791,"lon":-73.9666084,"ele":36.3},
+  "42431373": {"lat":40.7862169,"lon":-73.9675398,"ele":30.7},
+  "42431385": {"lat":40.7811876,"lon":-73.9694973,"ele":28.5},
+  "42431404": {"lat":40.778973,"lon":-73.9720669,"ele":22.7},
+  "42431413": {"lat":40.7773902,"lon":-73.9740918,"ele":20.3},
+  "42433881": {"lat":40.7695384,"lon":-73.9722423,"ele":24.3},
+  "42433889": {"lat":40.7711001,"lon":-73.970516,"ele":22.4},
+  "42433892": {"lat":40.7714705,"lon":-73.9697575,"ele":24.5},
+  "42433896": {"lat":40.7729028,"lon":-73.9687984,"ele":23.1},
+  "42433901": {"lat":40.7733434,"lon":-73.9689396,"ele":21.2},
+  "42433908": {"lat":40.7749022,"lon":-73.9684496,"ele":17.8},
+  "42433915": {"lat":40.7776467,"lon":-73.9667753,"ele":31.2},
+  "42433923": {"lat":40.7807187,"lon":-73.9643212,"ele":33.5},
+  "42433930": {"lat":40.781624,"lon":-73.9625606,"ele":31.8},
+  "42433933": {"lat":40.7842128,"lon":-73.9588732,"ele":33.9},
+  "42433937": {"lat":40.7867389,"lon":-73.9570736,"ele":32.6},
+  "42433942": {"lat":40.7867814,"lon":-73.9570504,"ele":32.6},
+  "42433945": {"lat":40.7869196,"lon":-73.9570013,"ele":32.4},
+  "42433946": {"lat":40.787051,"lon":-73.9569775,"ele":32.1},
+  "42433950": {"lat":40.7872868,"lon":-73.9569766,"ele":31.4},
+  "42433953": {"lat":40.7874737,"lon":-73.957005,"ele":30.7},
+  "42433957": {"lat":40.787874,"lon":-73.9569949,"ele":29.5},
+  "42433960": {"lat":40.7880575,"lon":-73.9569277,"ele":29},
+  "42433963": {"lat":40.7882237,"lon":-73.9568646,"ele":28.6},
+  "42433964": {"lat":40.7884558,"lon":-73.9568406,"ele":28.5},
+  "42433968": {"lat":40.7886072,"lon":-73.956862,"ele":28.4},
+  "42433973": {"lat":40.7888789,"lon":-73.9569785,"ele":28.1},
+  "42433992": {"lat":40.7890241,"lon":-73.9570933,"ele":28},
+  "42434011": {"lat":40.789244,"lon":-73.9573165,"ele":27.9},
+  "42434016": {"lat":40.7893854,"lon":-73.957376,"ele":27.8},
+  "42434030": {"lat":40.7894437,"lon":-73.9573773,"ele":27.8},
+  "42434038": {"lat":40.7943218,"lon":-73.9547813,"ele":23.6},
+  "42434044": {"lat":40.7949461,"lon":-73.9541188,"ele":22.8},
+  "42434050": {"lat":40.7959683,"lon":-73.9542226,"ele":15.3},
+  "42439057": {"lat":40.7695981,"lon":-73.9728631,"ele":24.2},
+  "42439059": {"lat":40.7698212,"lon":-73.973334,"ele":23.6},
+  "42442142": {"lat":40.7672027,"lon":-73.9767027,"ele":19.5},
+  "42442172": {"lat":40.7758173,"lon":-73.9740061,"ele":18.7},
+  "42442175": {"lat":40.7747049,"lon":-73.9748273,"ele":21.8},
+  "73787300": {"lat":40.7673377,"lon":-73.9764451,"ele":19.7},
+  "73787302": {"lat":40.7681606,"lon":-73.9758742,"ele":19.1},
+  "247220908": {"lat":40.7689885,"lon":-73.9753554,"ele":19},
+  "247220909": {"lat":40.7693771,"lon":-73.9750353,"ele":20.3},
+  "247220910": {"lat":40.7699174,"lon":-73.9740871,"ele":22.4},
+  "247221412": {"lat":40.7695997,"lon":-73.9720314,"ele":24.2},
+  "247221413": {"lat":40.7707311,"lon":-73.9709099,"ele":22.4},
+  "247221414": {"lat":40.7709495,"lon":-73.9707165,"ele":22.3},
+  "247221415": {"lat":40.7718654,"lon":-73.9692617,"ele":25.4},
+  "247221417": {"lat":40.773246,"lon":-73.9688801,"ele":21.7},
+  "247221419": {"lat":40.7743215,"lon":-73.9690263,"ele":18},
+  "247221420": {"lat":40.7751433,"lon":-73.9680195,"ele":18.1},
+  "247221422": {"lat":40.7754138,"lon":-73.9674646,"ele":19.7},
+  "247221424": {"lat":40.7761367,"lon":-73.9673163,"ele":23.3},
+  "247221425": {"lat":40.7762588,"lon":-73.9673157,"ele":24.2},
+  "247221428": {"lat":40.7779561,"lon":-73.9665925,"ele":32.2},
+  "247221429": {"lat":40.7786453,"lon":-73.9660744,"ele":30.8},
+  "247221628": {"lat":40.7787874,"lon":-73.9659058,"ele":30.4},
+  "247221629": {"lat":40.77927,"lon":-73.9653,"ele":29.4},
+  "247221630": {"lat":40.7798265,"lon":-73.9648506,"ele":29.9},
+  "247221963": {"lat":40.7708124,"lon":-73.9784708,"ele":21.1},
+  "247221965": {"lat":40.7697239,"lon":-73.9796435,"ele":21.9},
+  "247221966": {"lat":40.7691506,"lon":-73.9799575,"ele":22.1},
+  "247221967": {"lat":40.7682952,"lon":-73.9795148,"ele":21.7},
+  "247224174": {"lat":40.7719177,"lon":-73.9770455,"ele":24.6},
+  "247224177": {"lat":40.7742931,"lon":-73.9757032,"ele":24.5},
+  "247224239": {"lat":40.7753658,"lon":-73.9740352,"ele":19.1},
+  "247224240": {"lat":40.7751492,"lon":-73.974127,"ele":19.4},
+  "247224528": {"lat":40.7841367,"lon":-73.9674839,"ele":37.2},
+  "247224529": {"lat":40.7837431,"lon":-73.9678511,"ele":37.6},
+  "247224530": {"lat":40.7832997,"lon":-73.9684341,"ele":37.4},
+  "247224531": {"lat":40.7829116,"lon":-73.9691069,"ele":35.3},
+  "247224532": {"lat":40.782216,"lon":-73.9694553,"ele":31.9},
+  "247224533": {"lat":40.7815188,"lon":-73.9694003,"ele":30.4},
+  "247224534": {"lat":40.7806041,"lon":-73.9700783,"ele":25.5},
+  "247224535": {"lat":40.7794685,"lon":-73.9715962,"ele":25},
+  "247224536": {"lat":40.778733,"lon":-73.9723697,"ele":21.5},
+  "247224537": {"lat":40.7780648,"lon":-73.9735398,"ele":20.5},
+  "247224538": {"lat":40.7777246,"lon":-73.9739131,"ele":20.3},
+  "247224743": {"lat":40.7805435,"lon":-73.9644502,"ele":33.1},
+  "247224745": {"lat":40.7815099,"lon":-73.9615569,"ele":32.4},
+  "247224746": {"lat":40.7815288,"lon":-73.9612014,"ele":32.6},
+  "247224747": {"lat":40.7816021,"lon":-73.9609629,"ele":32.7},
+  "247224997": {"lat":40.7817209,"lon":-73.9607495,"ele":32.8},
+  "247224999": {"lat":40.789722,"lon":-73.9573402,"ele":26.8},
+  "247225000": {"lat":40.7898395,"lon":-73.9573017,"ele":26.2},
+  "247225001": {"lat":40.7901837,"lon":-73.9570973,"ele":24.2},
+  "247225002": {"lat":40.7908567,"lon":-73.9565787,"ele":22},
+  "247225005": {"lat":40.7922827,"lon":-73.955005,"ele":22.7},
+  "247225006": {"lat":40.7930802,"lon":-73.9550552,"ele":22.8},
+  "247225007": {"lat":40.7945122,"lon":-73.9546656,"ele":23.8},
+  "247225008": {"lat":40.7951113,"lon":-73.9537256,"ele":21.7},
+  "247225010": {"lat":40.7957389,"lon":-73.9533642,"ele":18.6},
+  "247225011": {"lat":40.7959101,"lon":-73.9535425,"ele":17.6},
+  "247225012": {"lat":40.7960013,"lon":-73.9538153,"ele":16.7},
+  "247225013": {"lat":40.7957841,"lon":-73.9546222,"ele":13.6},
+  "247225014": {"lat":40.795627,"lon":-73.9548562,"ele":12.6},
+  "247225015": {"lat":40.795757,"lon":-73.9556431,"ele":10.4},
+  "247225016": {"lat":40.7958419,"lon":-73.9556878,"ele":10.5},
+  "247225017": {"lat":40.79604,"lon":-73.9556917,"ele":10.8},
+  "247225018": {"lat":40.7970753,"lon":-73.9547208,"ele":8.4},
+  "247225027": {"lat":40.7977354,"lon":-73.9543428,"ele":7.8},
+  "247225029": {"lat":40.7979691,"lon":-73.9542931,"ele":8},
+  "247225030": {"lat":40.7982268,"lon":-73.9543097,"ele":8.4},
+  "247225032": {"lat":40.7986297,"lon":-73.9546892,"ele":9.4},
+  "247225033": {"lat":40.7988321,"lon":-73.9549623,"ele":9.9},
+  "247225034": {"lat":40.7990112,"lon":-73.955275,"ele":10.3},
+  "247225035": {"lat":40.7991594,"lon":-73.9555844,"ele":10.7},
+  "247225037": {"lat":40.7994039,"lon":-73.9566616,"ele":14},
+  "247225038": {"lat":40.7994237,"lon":-73.9569876,"ele":15.4},
+  "247225040": {"lat":40.7995632,"lon":-73.9576452,"ele":18.6},
+  "247225041": {"lat":40.7995652,"lon":-73.9577541,"ele":18.9},
+  "247225042": {"lat":40.7994926,"lon":-73.9580271,"ele":19.9},
+  "247225043": {"lat":40.7993649,"lon":-73.9582296,"ele":20.8},
+  "247225044": {"lat":40.7991754,"lon":-73.9584077,"ele":22},
+  "247225045": {"lat":40.7989644,"lon":-73.958508,"ele":23.3},
+  "247225047": {"lat":40.7985718,"lon":-73.9584637,"ele":25.6},
+  "247225048": {"lat":40.7983742,"lon":-73.9582666,"ele":26.7},
+  "247225049": {"lat":40.7982779,"lon":-73.9580483,"ele":27.7},
+  "247225050": {"lat":40.7981647,"lon":-73.9575617,"ele":29.6},
+  "247225051": {"lat":40.7980618,"lon":-73.9573133,"ele":30.7},
+  "247225052": {"lat":40.7978418,"lon":-73.9570943,"ele":32},
+  "247225053": {"lat":40.7976082,"lon":-73.9570289,"ele":33.2},
+  "247225054": {"lat":40.7974585,"lon":-73.9570487,"ele":33.6},
+  "247225055": {"lat":40.7971459,"lon":-73.9570102,"ele":32.3},
+  "247225056": {"lat":40.796922,"lon":-73.9568922,"ele":30.8},
+  "247225057": {"lat":40.7966806,"lon":-73.9568038,"ele":29.4},
+  "247225058": {"lat":40.7964647,"lon":-73.9568008,"ele":28.2},
+  "247225059": {"lat":40.7961123,"lon":-73.9569646,"ele":26.6},
+  "247225060": {"lat":40.7960523,"lon":-73.9570142,"ele":26.3},
+  "247225061": {"lat":40.7957133,"lon":-73.9574112,"ele":24.4},
+  "247225062": {"lat":40.7955224,"lon":-73.9577921,"ele":22.8},
+  "247225063": {"lat":40.795358,"lon":-73.9583837,"ele":20.6},
+  "247225064": {"lat":40.7952449,"lon":-73.9586953,"ele":19.6},
+  "247225065": {"lat":40.7950701,"lon":-73.9589439,"ele":18.7},
+  "247225066": {"lat":40.7949125,"lon":-73.9590803,"ele":18.5},
+  "247225068": {"lat":40.7942667,"lon":-73.9594859,"ele":19},
+  "247225069": {"lat":40.7941392,"lon":-73.9596983,"ele":19.8},
+  "247225070": {"lat":40.7938862,"lon":-73.9605715,"ele":22.2},
+  "247225071": {"lat":40.7938159,"lon":-73.9607685,"ele":22.3},
+  "247225990": {"lat":40.7932662,"lon":-73.9615897,"ele":23.9},
+  "247225991": {"lat":40.7928093,"lon":-73.9619315,"ele":26.3},
+  "247225992": {"lat":40.792079,"lon":-73.9623459,"ele":30.2},
+  "247226076": {"lat":40.7913956,"lon":-73.9627719,"ele":31},
+  "247226077": {"lat":40.7910751,"lon":-73.9631905,"ele":29.5},
+  "248709391": {"lat":40.774619,"lon":-73.975224,"ele":23.1},
+  "248709587": {"lat":40.7760426,"lon":-73.9755334,"ele":28.2},
+  "248709588": {"lat":40.7760582,"lon":-73.9754031,"ele":28},
+  "248709589": {"lat":40.7761284,"lon":-73.9752285,"ele":27.4},
+  "248709590": {"lat":40.7763146,"lon":-73.9750057,"ele":25.9},
+  "248709591": {"lat":40.7765,"lon":-73.9748356,"ele":24.6},
+  "248709592": {"lat":40.7767147,"lon":-73.9746719,"ele":23},
+  "248709593": {"lat":40.7769627,"lon":-73.9745049,"ele":21.3},
+  "248709594": {"lat":40.7772022,"lon":-73.9742777,"ele":20.3},
+  "248709595": {"lat":40.7772929,"lon":-73.9741224,"ele":20.2},
+  "356623349": {"lat":40.7847537,"lon":-73.9671253,"ele":36.2},
+  "356623350": {"lat":40.7852004,"lon":-73.9671591,"ele":34.3},
+  "356623352": {"lat":40.7867343,"lon":-73.9675154,"ele":30},
+  "356623353": {"lat":40.7875081,"lon":-73.9670843,"ele":33.1},
+  "373268478": {"lat":40.7724535,"lon":-73.9689208,"ele":24.7},
+  "422438779": {"lat":40.7695498,"lon":-73.9721871,"ele":24.3},
+  "432751368": {"lat":40.7791499,"lon":-73.9654294,"ele":29.9},
+  "432755908": {"lat":40.7959884,"lon":-73.9537406,"ele":16.9},
+  "432755909": {"lat":40.7955571,"lon":-73.9533073,"ele":19.3},
+  "432755910": {"lat":40.7958335,"lon":-73.9534446,"ele":18.1},
+  "432755911": {"lat":40.7953043,"lon":-73.9534045,"ele":20.5},
+  "432756990": {"lat":40.7972469,"lon":-73.9570392,"ele":32.9},
+  "432757027": {"lat":40.7940136,"lon":-73.9601081,"ele":21.2},
+  "432760382": {"lat":40.7927125,"lon":-73.9549942,"ele":22.7},
+  "480491182": {"lat":40.7807281,"lon":-73.9699024,"ele":26},
+  "480491548": {"lat":40.7813491,"lon":-73.9635759,"ele":32.6},
+  "480492539": {"lat":40.7747449,"lon":-73.9686348,"ele":17.9},
+  "480492646": {"lat":40.775008,"lon":-73.9682812,"ele":17.8},
+  "480492947": {"lat":40.7780983,"lon":-73.9664994,"ele":32.5},
+  "561949937": {"lat":40.7690097,"lon":-73.9799711,"ele":21.7},
+  "561949968": {"lat":40.7698827,"lon":-73.9742628,"ele":22.1},
+  "561949997": {"lat":40.7697017,"lon":-73.9730939,"ele":24.1},
+  "561950063": {"lat":40.771493,"lon":-73.9774634,"ele":24.8},
+  "561950065": {"lat":40.7715916,"lon":-73.9773467,"ele":24.9},
+  "561950077": {"lat":40.7718265,"lon":-73.9771163,"ele":24.5},
+  "561950429": {"lat":40.7714209,"lon":-73.9698691,"ele":24.2},
+  "561950457": {"lat":40.772286,"lon":-73.9690082,"ele":25.2},
+  "561950518": {"lat":40.7742303,"lon":-73.9690947,"ele":17.9},
+  "581365776": {"lat":40.7917276,"lon":-73.9555663,"ele":23},
+  "582992247": {"lat":40.7675347,"lon":-73.9762287,"ele":20},
+  "595703242": {"lat":40.7992792,"lon":-73.9559762,"ele":11.5},
+  "595703304": {"lat":40.7936822,"lon":-73.9610489,"ele":22.7},
+  "595703307": {"lat":40.7933921,"lon":-73.9614614,"ele":23.3},
+  "595703309": {"lat":40.7917284,"lon":-73.9625212,"ele":31.6},
+  "595703313": {"lat":40.7915917,"lon":-73.9626093,"ele":31.7},
+  "595703314": {"lat":40.7845286,"lon":-73.9672059,"ele":37.2},
+  "595703325": {"lat":40.7815989,"lon":-73.9627223,"ele":31.8},
+  "595703331": {"lat":40.7843761,"lon":-73.9672984,"ele":37.4},
+  "595703332": {"lat":40.7815442,"lon":-73.9629601,"ele":31.6},
+  "595703341": {"lat":40.7745261,"lon":-73.9754351,"ele":23.6},
+  "595703385": {"lat":40.7697952,"lon":-73.9744923,"ele":21.7},
+  "600524003": {"lat":40.7940446,"lon":-73.9548651,"ele":23.2},
+  "761849063": {"lat":40.7986744,"lon":-73.9585094,"ele":25},
+  "1071832228": {"lat":40.7871772,"lon":-73.9673198,"ele":31.3},
+  "1071832230": {"lat":40.7849251,"lon":-73.967111,"ele":35.5},
+  "1071832236": {"lat":40.7859464,"lon":-73.9674718,"ele":31.5},
+  "1071832237": {"lat":40.7830935,"lon":-73.9688362,"ele":36.3},
   "1203806181": {"lat":40.7885269,"lon":-73.9630079,"ele":36.7},
   "1203806185": {"lat":40.7820627,"lon":-73.9607966,"ele":35.8},
   "1203806192": {"lat":40.7889209,"lon":-73.9597519,"ele":36.1},
@@ -154,8 +2497,10 @@
   "1203806285": {"lat":40.7890236,"lon":-73.9619,"ele":34},
   "1203806286": {"lat":40.7840723,"lon":-73.96555,"ele":34},
   "1203806291": {"lat":40.7834478,"lon":-73.9637884,"ele":33.5},
+  "1203806294": {"lat":40.7943568,"lon":-73.959379,"ele":18.7},
   "1203806301": {"lat":40.7882731,"lon":-73.9571501,"ele":31.4},
   "1203806302": {"lat":40.7859918,"lon":-73.9578923,"ele":36.7},
+  "1203806304": {"lat":40.7908388,"lon":-73.9637159,"ele":29.5},
   "1203806314": {"lat":40.7884741,"lon":-73.9635819,"ele":36.1},
   "1203806321": {"lat":40.784494,"lon":-73.9589743,"ele":33.8},
   "1203806324": {"lat":40.7817874,"lon":-73.9622692,"ele":32.7},
@@ -172,7 +2517,9 @@
   "1203806355": {"lat":40.7891402,"lon":-73.960669,"ele":35.9},
   "1203806359": {"lat":40.785209,"lon":-73.9669161,"ele":36.8},
   "1203806366": {"lat":40.7820125,"lon":-73.9628252,"ele":32.1},
+  "1203806373": {"lat":40.7945777,"lon":-73.9592349,"ele":18.6},
   "1203806374": {"lat":40.7824337,"lon":-73.9632914,"ele":32.6},
+  "1203806378": {"lat":40.7947868,"lon":-73.9591455,"ele":18.6},
   "1203806385": {"lat":40.7823053,"lon":-73.9605805,"ele":36.6},
   "1203806387": {"lat":40.789193,"lon":-73.9613932,"ele":34.4},
   "1203806399": {"lat":40.789124,"lon":-73.9616561,"ele":34},
@@ -214,6 +2561,26 @@
   "1203806759": {"lat":40.7848165,"lon":-73.9666638,"ele":35.6},
   "1203806769": {"lat":40.7890306,"lon":-73.9590169,"ele":34.1},
   "1203806771": {"lat":40.7884985,"lon":-73.9633217,"ele":36.5},
+  "1203884134": {"lat":40.7995283,"lon":-73.9579411,"ele":19.5},
+  "1283225030": {"lat":40.7672267,"lon":-73.9774218,"ele":18.5},
+  "1283225243": {"lat":40.7677036,"lon":-73.976123,"ele":20.1},
+  "1283225249": {"lat":40.7674328,"lon":-73.9763283,"ele":19.9},
+  "1283225327": {"lat":40.7676439,"lon":-73.9785107,"ele":21.4},
+  "1382339043": {"lat":40.7811754,"lon":-73.9638869,"ele":33.5},
+  "1382339052": {"lat":40.7809107,"lon":-73.9641689,"ele":33.8},
+  "1382339065": {"lat":40.7813158,"lon":-73.9636468,"ele":32.9},
+  "1382339074": {"lat":40.7810518,"lon":-73.9640355,"ele":33.8},
+  "1382339088": {"lat":40.7812284,"lon":-73.9638119,"ele":33.3},
+  "1420631978": {"lat":40.7703969,"lon":-73.9789817,"ele":21.2},
+  "1420632727": {"lat":40.7689031,"lon":-73.9799488,"ele":21.5},
+  "1420632746": {"lat":40.769184,"lon":-73.9799478,"ele":22.1},
+  "1420632765": {"lat":40.7697266,"lon":-73.9746052,"ele":21.4},
+  "1490116221": {"lat":40.7737056,"lon":-73.9691398,"ele":19.5},
+  "1492283429": {"lat":40.7671935,"lon":-73.9768451,"ele":19.2},
+  "1492283430": {"lat":40.7671858,"lon":-73.977041,"ele":18.8},
+  "1740700811": {"lat":40.7809026,"lon":-73.9697162,"ele":26.9},
+  "1901016106": {"lat":40.7755616,"lon":-73.9673223,"ele":20.4},
+  "1901016116": {"lat":40.7816261,"lon":-73.9624733,"ele":31.9},
   "1901016119": {"lat":40.7818002,"lon":-73.9623261,"ele":32.6},
   "1901016132": {"lat":40.7819926,"lon":-73.9616775,"ele":37.1},
   "1901016136": {"lat":40.7820083,"lon":-73.9620564,"ele":37},
@@ -235,6 +2602,7 @@
   "1901016185": {"lat":40.7841223,"lon":-73.9650217,"ele":37.1},
   "1901016187": {"lat":40.784142,"lon":-73.9650877,"ele":37.1},
   "1901016189": {"lat":40.7841284,"lon":-73.9592475,"ele":33.9},
+  "1901016191": {"lat":40.7841356,"lon":-73.9589292,"ele":33.8},
   "1901016195": {"lat":40.784223,"lon":-73.9591763,"ele":33.7},
   "1901016199": {"lat":40.7843027,"lon":-73.9655332,"ele":37.2},
   "1901016210": {"lat":40.784587,"lon":-73.9660973,"ele":37.2},
@@ -291,11 +2659,158 @@
   "1901016400": {"lat":40.7889978,"lon":-73.9580436,"ele":37.1},
   "1901016426": {"lat":40.7891059,"lon":-73.9605726,"ele":36.2},
   "1901016428": {"lat":40.7891774,"lon":-73.9586202,"ele":33.2},
+  "2057103256": {"lat":40.7884123,"lon":-73.9659225,"ele":37.6},
+  "2057103277": {"lat":40.7912563,"lon":-73.9629173,"ele":30.3},
+  "2057103309": {"lat":40.7916716,"lon":-73.9625548,"ele":31.7},
+  "2057103325": {"lat":40.7924711,"lon":-73.9549642,"ele":22.7},
+  "2057103328": {"lat":40.7926105,"lon":-73.9620596,"ele":27.3},
+  "2057103330": {"lat":40.7929302,"lon":-73.9550465,"ele":22.7},
+  "2057103332": {"lat":40.7931061,"lon":-73.9617201,"ele":24.7},
+  "2057103336": {"lat":40.7931398,"lon":-73.9550527,"ele":22.8},
+  "2057103365": {"lat":40.7937776,"lon":-73.960859,"ele":22.5},
+  "2057103373": {"lat":40.794113,"lon":-73.959762,"ele":20.2},
+  "2057103384": {"lat":40.7942207,"lon":-73.9595519,"ele":19.3},
+  "2057103396": {"lat":40.7944725,"lon":-73.9592894,"ele":18.6},
+  "2057103397": {"lat":40.7949661,"lon":-73.9590433,"ele":18.5},
+  "2057103398": {"lat":40.7951194,"lon":-73.9588878,"ele":18.8},
+  "2057103400": {"lat":40.7951656,"lon":-73.9588276,"ele":19},
+  "2057103402": {"lat":40.795202,"lon":-73.9587721,"ele":19.2},
+  "2057103404": {"lat":40.7952828,"lon":-73.9586142,"ele":19.8},
+  "2057103412": {"lat":40.7953366,"lon":-73.9584601,"ele":20.4},
+  "2057103414": {"lat":40.7954255,"lon":-73.9581076,"ele":21.6},
+  "2057103416": {"lat":40.7954842,"lon":-73.9578981,"ele":22.4},
+  "2058919571": {"lat":40.7921732,"lon":-73.9550705,"ele":22.7},
+  "2058919617": {"lat":40.7946641,"lon":-73.9545238,"ele":23.7},
+  "2058919619": {"lat":40.7948759,"lon":-73.9542478,"ele":23.2},
+  "2058919631": {"lat":40.7952396,"lon":-73.9534661,"ele":20.9},
+  "2058919645": {"lat":40.7953423,"lon":-73.9533759,"ele":20.4},
+  "2058919646": {"lat":40.7955145,"lon":-73.9533105,"ele":19.6},
+  "2058919648": {"lat":40.7955478,"lon":-73.9551357,"ele":11.6},
+  "2058919650": {"lat":40.7955475,"lon":-73.9551988,"ele":11.4},
+  "2058919651": {"lat":40.7955763,"lon":-73.9549668,"ele":12.2},
+  "2058919652": {"lat":40.795568,"lon":-73.9553314,"ele":11},
+  "2058919655": {"lat":40.7956006,"lon":-73.9554335,"ele":10.7},
+  "2058919660": {"lat":40.795653,"lon":-73.9533189,"ele":18.9},
+  "2058919678": {"lat":40.7958744,"lon":-73.9544641,"ele":14.3},
+  "2058919690": {"lat":40.7959539,"lon":-73.9557036,"ele":10.6},
+  "2058919694": {"lat":40.7959854,"lon":-73.9541409,"ele":15.6},
+  "2058919695": {"lat":40.7959987,"lon":-73.954059,"ele":15.8},
+  "2058919700": {"lat":40.7959936,"lon":-73.9556997,"ele":10.7},
+  "2058919704": {"lat":40.7960893,"lon":-73.9556744,"ele":10.8},
+  "2058919710": {"lat":40.7962322,"lon":-73.9555653,"ele":10.8},
+  "2058919779": {"lat":40.7966666,"lon":-73.9550909,"ele":9.7},
+  "2058919797": {"lat":40.796801,"lon":-73.954949,"ele":9.2},
+  "2058919830": {"lat":40.7968798,"lon":-73.9548715,"ele":8.8},
+  "2058919883": {"lat":40.7971919,"lon":-73.9546388,"ele":8.1},
+  "2058919897": {"lat":40.7973145,"lon":-73.9545619,"ele":7.9},
+  "2058919909": {"lat":40.7974936,"lon":-73.9544527,"ele":7.7},
+  "2058919917": {"lat":40.7976942,"lon":-73.9543551,"ele":7.8},
+  "2058919920": {"lat":40.7977047,"lon":-73.9570406,"ele":32.8},
+  "2058919930": {"lat":40.7977534,"lon":-73.9570563,"ele":32.6},
+  "2058919950": {"lat":40.797797,"lon":-73.9570725,"ele":32.3},
+  "2058919962": {"lat":40.7979186,"lon":-73.9571486,"ele":31.7},
+  "2058919970": {"lat":40.7979508,"lon":-73.9571758,"ele":31.4},
+  "2058919981": {"lat":40.7980225,"lon":-73.9572581,"ele":31},
+  "2058919999": {"lat":40.7981166,"lon":-73.9574036,"ele":30.3},
+  "2058920003": {"lat":40.7981301,"lon":-73.9574403,"ele":30.1},
+  "2058920004": {"lat":40.7981017,"lon":-73.9542867,"ele":8.1},
+  "2058920008": {"lat":40.7981463,"lon":-73.9574902,"ele":29.9},
+  "2058920022": {"lat":40.798319,"lon":-73.9581654,"ele":27.1},
+  "2058920023": {"lat":40.7983455,"lon":-73.9582156,"ele":27},
+  "2058920024": {"lat":40.7984124,"lon":-73.9583187,"ele":26.4},
+  "2058920025": {"lat":40.7984454,"lon":-73.9583595,"ele":26.2},
+  "2058920026": {"lat":40.7984867,"lon":-73.9584019,"ele":26},
+  "2058920032": {"lat":40.7987644,"lon":-73.9585288,"ele":24.5},
+  "2058920033": {"lat":40.7988082,"lon":-73.9585317,"ele":24.3},
+  "2058920034": {"lat":40.798909,"lon":-73.9585221,"ele":23.6},
+  "2058920035": {"lat":40.7989169,"lon":-73.9551023,"ele":10.1},
+  "2058920037": {"lat":40.7990763,"lon":-73.9584658,"ele":22.6},
+  "2058920040": {"lat":40.7991216,"lon":-73.9554954,"ele":10.6},
+  "2058920041": {"lat":40.7991268,"lon":-73.9584368,"ele":22.3},
+  "2058920049": {"lat":40.7992783,"lon":-73.9583242,"ele":21.4},
+  "2058920053": {"lat":40.7993242,"lon":-73.9582766,"ele":21.1},
+  "2058920055": {"lat":40.7993554,"lon":-73.9563356,"ele":12.7},
+  "2058920060": {"lat":40.7994379,"lon":-73.9571219,"ele":16.1},
+  "2058920062": {"lat":40.7994058,"lon":-73.9581771,"ele":20.7},
+  "2058920063": {"lat":40.7994691,"lon":-73.9572757,"ele":16.9},
+  "2058920064": {"lat":40.7994642,"lon":-73.9580848,"ele":20.1},
+  "2058920065": {"lat":40.7995471,"lon":-73.9575407,"ele":18.2},
+  "2058920066": {"lat":40.79956,"lon":-73.9578044,"ele":19.1},
+  "2058920067": {"lat":40.7995658,"lon":-73.9577023,"ele":18.8},
   "2059119369": {"lat":40.7866246,"lon":-73.9577413,"ele":37.1},
   "2059119372": {"lat":40.7866278,"lon":-73.9574609,"ele":35},
   "2059119373": {"lat":40.7866949,"lon":-73.9577327,"ele":37.1},
   "2059119375": {"lat":40.7867637,"lon":-73.957731,"ele":37.1},
   "2059119377": {"lat":40.7867969,"lon":-73.9574063,"ele":34.6},
+  "2059119418": {"lat":40.7877328,"lon":-73.9570201,"ele":30},
+  "2059119476": {"lat":40.7883326,"lon":-73.9568416,"ele":28.6},
+  "2059119505": {"lat":40.7895217,"lon":-73.957374,"ele":27.6},
+  "2059119520": {"lat":40.7899121,"lon":-73.9572657,"ele":25.8},
+  "2059119543": {"lat":40.7905728,"lon":-73.9568223,"ele":22.5},
+  "2059119568": {"lat":40.791199,"lon":-73.9562204,"ele":23},
+  "2059119588": {"lat":40.7919,"lon":-73.9553513,"ele":22.9},
+  "2059119591": {"lat":40.7920457,"lon":-73.9551832,"ele":22.8},
+  "2059119623": {"lat":40.7983599,"lon":-73.954397,"ele":8.6},
+  "2059303808": {"lat":40.7705839,"lon":-73.9787604,"ele":21.1},
+  "2059303810": {"lat":40.7709764,"lon":-73.9782512,"ele":21.3},
+  "2059303812": {"lat":40.7716124,"lon":-73.9695237,"ele":25},
+  "2059303814": {"lat":40.7716649,"lon":-73.9694595,"ele":25},
+  "2059303815": {"lat":40.7717699,"lon":-73.969348,"ele":25.3},
+  "2059303816": {"lat":40.7719651,"lon":-73.96919,"ele":25.5},
+  "2059303818": {"lat":40.772614,"lon":-73.9688596,"ele":24.2},
+  "2059303819": {"lat":40.7726792,"lon":-73.9688388,"ele":24.1},
+  "2059303820": {"lat":40.7727433,"lon":-73.9688227,"ele":23.9},
+  "2059303823": {"lat":40.7728065,"lon":-73.9688102,"ele":23.6},
+  "2059303831": {"lat":40.7729517,"lon":-73.9687959,"ele":23},
+  "2059303834": {"lat":40.7730334,"lon":-73.9688021,"ele":22.6},
+  "2059303837": {"lat":40.7731022,"lon":-73.9688161,"ele":22.3},
+  "2059303854": {"lat":40.774587,"lon":-73.97531,"ele":23.3},
+  "2059303857": {"lat":40.774648,"lon":-73.9751299,"ele":22.8},
+  "2059303860": {"lat":40.7746696,"lon":-73.9750207,"ele":22.4},
+  "2059303872": {"lat":40.7747657,"lon":-73.9746015,"ele":21.2},
+  "2059303879": {"lat":40.7748407,"lon":-73.9744375,"ele":20.8},
+  "2059303889": {"lat":40.7748849,"lon":-73.974361,"ele":20.5},
+  "2059303900": {"lat":40.7750172,"lon":-73.9742135,"ele":19.9},
+  "2059303909": {"lat":40.7750797,"lon":-73.974168,"ele":19.8},
+  "2059303947": {"lat":40.7760486,"lon":-73.9754705,"ele":28.2},
+  "2059303948": {"lat":40.7760727,"lon":-73.9753358,"ele":27.9},
+  "2059303949": {"lat":40.7760879,"lon":-73.9752918,"ele":27.7},
+  "2059303950": {"lat":40.7761049,"lon":-73.9752624,"ele":27.6},
+  "2059303992": {"lat":40.7823375,"lon":-73.9694496,"ele":32.4},
+  "2059303993": {"lat":40.7823917,"lon":-73.9694396,"ele":32.7},
+  "2059304033": {"lat":40.7956141,"lon":-73.9575885,"ele":23.6},
+  "2059304034": {"lat":40.7956614,"lon":-73.9575015,"ele":23.9},
+  "2059304035": {"lat":40.7957722,"lon":-73.9573221,"ele":24.7},
+  "2059304050": {"lat":40.7958364,"lon":-73.9572406,"ele":25},
+  "2059304063": {"lat":40.7962338,"lon":-73.9568828,"ele":27.1},
+  "2059304070": {"lat":40.7963009,"lon":-73.956849,"ele":27.4},
+  "2059304071": {"lat":40.7963569,"lon":-73.9568267,"ele":27.7},
+  "2059304076": {"lat":40.7965162,"lon":-73.9567982,"ele":28.4},
+  "2059304082": {"lat":40.7965634,"lon":-73.9567951,"ele":28.7},
+  "2059304086": {"lat":40.7966204,"lon":-73.9567981,"ele":29},
+  "2216963564": {"lat":40.7683937,"lon":-73.9796132,"ele":21.4},
+  "2216963569": {"lat":40.7685554,"lon":-73.979749,"ele":21.1},
+  "2216963578": {"lat":40.7686358,"lon":-73.9798069,"ele":21.2},
+  "2216963613": {"lat":40.7695197,"lon":-73.9797907,"ele":21.8},
+  "2216963614": {"lat":40.7695308,"lon":-73.9725484,"ele":24.4},
+  "2216963616": {"lat":40.769561,"lon":-73.97273,"ele":24.4},
+  "2216963618": {"lat":40.7696393,"lon":-73.9729692,"ele":24.2},
+  "2216963620": {"lat":40.7698494,"lon":-73.9734047,"ele":23.6},
+  "2216963621": {"lat":40.7699303,"lon":-73.9738644,"ele":22.8},
+  "2216963622": {"lat":40.7699251,"lon":-73.9740122,"ele":22.5},
+  "2216963677": {"lat":40.7735153,"lon":-73.9690513,"ele":20.3},
+  "2216963707": {"lat":40.7738784,"lon":-73.9691638,"ele":18.6},
+  "2216963712": {"lat":40.7740236,"lon":-73.9691566,"ele":18.2},
+  "2216963717": {"lat":40.7741422,"lon":-73.9691331,"ele":17.9},
+  "2216963731": {"lat":40.7745372,"lon":-73.968826,"ele":18.2},
+  "2216963796": {"lat":40.7754812,"lon":-73.9673862,"ele":20},
+  "2216963813": {"lat":40.7756622,"lon":-73.9672786,"ele":20.8},
+  "2216963837": {"lat":40.7760883,"lon":-73.9673056,"ele":23},
+  "2216963847": {"lat":40.7762137,"lon":-73.967321,"ele":23.9},
+  "2216963889": {"lat":40.7784376,"lon":-73.9662648,"ele":31.7},
+  "2216963893": {"lat":40.7794998,"lon":-73.965085,"ele":29.3},
+  "2216963894": {"lat":40.7800215,"lon":-73.9647401,"ele":30.9},
+  "2216963895": {"lat":40.7802974,"lon":-73.964606,"ele":32.2},
   "2216999406": {"lat":40.7820163,"lon":-73.9614663,"ele":37.1},
   "2216999407": {"lat":40.7819894,"lon":-73.961865,"ele":37},
   "2216999411": {"lat":40.7820444,"lon":-73.9622218,"ele":37},
@@ -306,7 +2821,9 @@
   "2216999422": {"lat":40.7833869,"lon":-73.9634753,"ele":37.1},
   "2216999425": {"lat":40.7835628,"lon":-73.9636603,"ele":37.1},
   "2216999448": {"lat":40.7875256,"lon":-73.9574269,"ele":32.5},
+  "2216999449": {"lat":40.7876095,"lon":-73.95702,"ele":30.4},
   "2216999455": {"lat":40.7877526,"lon":-73.9664474,"ele":34.1},
+  "2216999460": {"lat":40.7879156,"lon":-73.9666836,"ele":35.9},
   "2216999488": {"lat":40.7883096,"lon":-73.9626596,"ele":37.2},
   "2216999491": {"lat":40.7883618,"lon":-73.9623829,"ele":37.1},
   "2216999492": {"lat":40.7883805,"lon":-73.9571209,"ele":31.3},
@@ -324,14 +2841,60 @@
   "2216999566": {"lat":40.7889703,"lon":-73.9609697,"ele":37.1},
   "2216999567": {"lat":40.7889983,"lon":-73.9582423,"ele":37.2},
   "2216999568": {"lat":40.789003,"lon":-73.9581615,"ele":37.1},
+  "3248816504": {"lat":40.7807726,"lon":-73.9698505,"ele":26.1},
+  "3248816517": {"lat":40.7800712,"lon":-73.9708897,"ele":26.6},
+  "3248816530": {"lat":40.7814629,"lon":-73.9694067,"ele":30},
   "3248816541": {"lat":40.7885182,"lon":-73.9646213,"ele":36},
   "3248816545": {"lat":40.7884653,"lon":-73.9636818,"ele":35.9},
+  "3248816643": {"lat":40.7783008,"lon":-73.9731289,"ele":20.7},
+  "3248816651": {"lat":40.7784772,"lon":-73.972817,"ele":20.8},
+  "3248816675": {"lat":40.7760672,"lon":-73.9753611,"ele":27.9},
+  "3248830964": {"lat":40.7819549,"lon":-73.9694289,"ele":31.2},
+  "3341828646": {"lat":40.7752997,"lon":-73.9676573,"ele":19.1},
+  "3377460307": {"lat":40.7959425,"lon":-73.9536042,"ele":17.4},
+  "3377460320": {"lat":40.7804557,"lon":-73.9703134,"ele":25.6},
+  "3377460323": {"lat":40.7738371,"lon":-73.976052,"ele":26.1},
+  "3377460331": {"lat":40.772723,"lon":-73.9766253,"ele":27.2},
+  "3377460350": {"lat":40.769875,"lon":-73.9795189,"ele":22},
+  "3377460351": {"lat":40.7701446,"lon":-73.9792529,"ele":21.8},
+  "3377460352": {"lat":40.7706569,"lon":-73.9786675,"ele":21.1},
+  "3377461230": {"lat":40.7708458,"lon":-73.9708229,"ele":22.3},
+  "3391966026": {"lat":40.7728705,"lon":-73.976569,"ele":27.5},
+  "3391966111": {"lat":40.7931989,"lon":-73.9550433,"ele":22.8},
+  "3616582586": {"lat":40.7876852,"lon":-73.9669207,"ele":34.2},
+  "3616582587": {"lat":40.7877372,"lon":-73.9668688,"ele":34.6},
+  "3887931460": {"lat":40.7675073,"lon":-73.9782272,"ele":20.8},
+  "3887931468": {"lat":40.7693518,"lon":-73.9798807,"ele":22},
+  "3887931471": {"lat":40.7675876,"lon":-73.9784021,"ele":21.2},
+  "3898029174": {"lat":40.7683576,"lon":-73.975756,"ele":18.4},
+  "3898029175": {"lat":40.7686366,"lon":-73.9755808,"ele":18.2},
+  "4254502087": {"lat":40.7778199,"lon":-73.966678,"ele":31.7},
+  "4254508563": {"lat":40.7773558,"lon":-73.9668927,"ele":30.2},
+  "4254509560": {"lat":40.7753471,"lon":-73.9675684,"ele":19.3},
+  "4254514506": {"lat":40.7758053,"lon":-73.9672534,"ele":21.6},
+  "4257949516": {"lat":40.774817,"lon":-73.9744816,"ele":20.9},
+  "4263273874": {"lat":40.7692022,"lon":-73.9751936,"ele":19.7},
+  "4263273985": {"lat":40.7698407,"lon":-73.9743877,"ele":21.9},
+  "4263273990": {"lat":40.7699097,"lon":-73.9736252,"ele":23.2},
+  "4263273991": {"lat":40.7699196,"lon":-73.9737062,"ele":23.1},
+  "4276626333": {"lat":40.7915301,"lon":-73.9626567,"ele":31.6},
+  "4276626601": {"lat":40.791779,"lon":-73.962493,"ele":31.5},
   "4290879168": {"lat":40.781732,"lon":-73.9617573,"ele":33.5},
   "4290879169": {"lat":40.7817543,"lon":-73.9620935,"ele":32.9},
   "4290879174": {"lat":40.7818422,"lon":-73.9612255,"ele":34.7},
   "4290879183": {"lat":40.7819839,"lon":-73.9609119,"ele":35.6},
   "4290879312": {"lat":40.7821649,"lon":-73.9606849,"ele":36.2},
+  "4302966022": {"lat":40.7956286,"lon":-73.9554929,"ele":10.6},
+  "4302966051": {"lat":40.7956568,"lon":-73.9555425,"ele":10.5},
+  "4302966091": {"lat":40.7956912,"lon":-73.9555871,"ele":10.4},
+  "4302966182": {"lat":40.7959116,"lon":-73.9557018,"ele":10.5},
   "4303264458": {"lat":40.7889574,"lon":-73.9620292,"ele":34.3},
+  "4304632511": {"lat":40.7767063,"lon":-73.967117,"ele":27},
+  "4304633089": {"lat":40.7815097,"lon":-73.9613803,"ele":32.5},
+  "4304633099": {"lat":40.781546,"lon":-73.9611312,"ele":32.6},
+  "4304633105": {"lat":40.7815304,"lon":-73.96176,"ele":32.2},
+  "4304633107": {"lat":40.7816043,"lon":-73.9622476,"ele":32},
+  "4304633122": {"lat":40.7816787,"lon":-73.9608072,"ele":32.7},
   "4304633128": {"lat":40.7819884,"lon":-73.9617644,"ele":37},
   "4304633129": {"lat":40.7819975,"lon":-73.9619602,"ele":37},
   "4304633130": {"lat":40.7820017,"lon":-73.9615686,"ele":37.2},
@@ -360,6 +2923,7 @@
   "4304633173": {"lat":40.7840512,"lon":-73.9647216,"ele":37.2},
   "4304633176": {"lat":40.7840828,"lon":-73.9648757,"ele":37.2},
   "4304633189": {"lat":40.7842331,"lon":-73.9653554,"ele":37.2},
+  "4304633191": {"lat":40.7843176,"lon":-73.9587975,"ele":33.8},
   "4304633194": {"lat":40.7843856,"lon":-73.9661376,"ele":34.3},
   "4304633195": {"lat":40.7844264,"lon":-73.9590272,"ele":33.7},
   "4304633196": {"lat":40.7844462,"lon":-73.9590117,"ele":33.8},
@@ -445,26 +3009,1074 @@
   "4304633323": {"lat":40.7892122,"lon":-73.957767,"ele":31.4},
   "4304633324": {"lat":40.7892367,"lon":-73.957884,"ele":31.6},
   "4304633325": {"lat":40.7892599,"lon":-73.9581809,"ele":32.1},
+  "4331118555": {"lat":40.7779362,"lon":-73.9737045,"ele":20.5},
+  "4331118557": {"lat":40.7755361,"lon":-73.9740005,"ele":18.9},
+  "4331118558": {"lat":40.7775721,"lon":-73.9740095,"ele":20.3},
+  "4331118559": {"lat":40.7752275,"lon":-73.9740857,"ele":19.3},
+  "4331118560": {"lat":40.7771082,"lon":-73.9741505,"ele":20.1},
+  "4331407422": {"lat":40.7928517,"lon":-73.9550321,"ele":22.7},
+  "4331407433": {"lat":40.7864039,"lon":-73.9572751,"ele":32.9},
+  "4331407459": {"lat":40.7896352,"lon":-73.9573607,"ele":27.2},
+  "4331407471": {"lat":40.7863029,"lon":-73.9573435,"ele":32.9},
+  "4332457584": {"lat":40.7944352,"lon":-73.9593132,"ele":18.6},
+  "4332457585": {"lat":40.7943982,"lon":-73.9593404,"ele":18.7},
+  "4332457586": {"lat":40.7935324,"lon":-73.9612872,"ele":22.9},
+  "4332457587": {"lat":40.7973486,"lon":-73.9570527,"ele":33.4},
+  "4332457989": {"lat":40.7968056,"lon":-73.9568351,"ele":30.1},
+  "4332457990": {"lat":40.7970306,"lon":-73.9569592,"ele":31.5},
+  "4332460241": {"lat":40.7989344,"lon":-73.9585156,"ele":23.5},
+  "4332481677": {"lat":40.7911558,"lon":-73.9630549,"ele":29.9},
+  "4332540824": {"lat":40.7838959,"lon":-73.9676994,"ele":37.3},
+  "4332540825": {"lat":40.7813246,"lon":-73.9694391,"ele":29.4},
+  "4332540826": {"lat":40.7810456,"lon":-73.9695943,"ele":27.7},
+  "4332540828": {"lat":40.7817478,"lon":-73.9694078,"ele":31.1},
+  "4332540829": {"lat":40.7849869,"lon":-73.967113,"ele":35.2},
+  "4332540830": {"lat":40.7863956,"lon":-73.9675544,"ele":30.2},
+  "4332540831": {"lat":40.7829668,"lon":-73.969039,"ele":35.6},
+  "4332540832": {"lat":40.7825173,"lon":-73.9694019,"ele":33.4},
+  "4332540834": {"lat":40.7861213,"lon":-73.9675219,"ele":31},
+  "4332540835": {"lat":40.7828044,"lon":-73.9692231,"ele":34.8},
+  "4332540837": {"lat":40.7846787,"lon":-73.9671463,"ele":36.6},
+  "4332540839": {"lat":40.782712,"lon":-73.9692982,"ele":34.5},
+  "4332540840": {"lat":40.7834341,"lon":-73.9682299,"ele":37.8},
+  "4332540841": {"lat":40.7869913,"lon":-73.9674243,"ele":30.6},
+  "4332540842": {"lat":40.7865667,"lon":-73.9675454,"ele":29.9},
+  "4332540843": {"lat":40.7816656,"lon":-73.9693995,"ele":30.9},
+  "4332547310": {"lat":40.7868176,"lon":-73.9674922,"ele":30.2},
+  "4332562523": {"lat":40.7796601,"lon":-73.9714044,"ele":25.8},
+  "4332562528": {"lat":40.7793598,"lon":-73.9716951,"ele":24.5},
+  "4332562531": {"lat":40.7776503,"lon":-73.9739662,"ele":20.3},
+  "4332562540": {"lat":40.7797072,"lon":-73.9713525,"ele":25.9},
+  "4332562555": {"lat":40.7721004,"lon":-73.976918,"ele":24.7},
+  "4332562558": {"lat":40.7725571,"lon":-73.976683,"ele":26.4},
+  "4332562561": {"lat":40.7791426,"lon":-73.9718929,"ele":23.6},
+  "4332562564": {"lat":40.7778612,"lon":-73.9737871,"ele":20.4},
+  "4332562575": {"lat":40.7725013,"lon":-73.9767019,"ele":26.2},
+  "4332562577": {"lat":40.7730736,"lon":-73.9764777,"ele":27.7},
+  "4332563030": {"lat":40.7717452,"lon":-73.9771871,"ele":24.6},
+  "4332563032": {"lat":40.7713706,"lon":-73.9776401,"ele":23.8},
+  "4332563033": {"lat":40.7723881,"lon":-73.9767538,"ele":25.7},
+  "4332676966": {"lat":40.767196,"lon":-73.9772155,"ele":18.5},
+  "4332677089": {"lat":40.7691023,"lon":-73.9799668,"ele":21.9},
+  "4332677091": {"lat":40.7673028,"lon":-73.9777121,"ele":19.1},
+  "4332677109": {"lat":40.7681596,"lon":-73.9793471,"ele":21.8},
+  "4332679976": {"lat":40.7682839,"lon":-73.9758036,"ele":18.6},
+  "4332679981": {"lat":40.7672841,"lon":-73.9765216,"ele":19.7},
+  "4332700775": {"lat":40.7699486,"lon":-73.9714209,"ele":23.4},
+  "4332700788": {"lat":40.7700117,"lon":-73.9713563,"ele":23.2},
+  "4332700892": {"lat":40.7711816,"lon":-73.970367,"ele":22.8},
+  "4332700906": {"lat":40.7702695,"lon":-73.9711648,"ele":22.9},
+  "4332700919": {"lat":40.7698664,"lon":-73.9715279,"ele":23.7},
+  "4332700922": {"lat":40.770153,"lon":-73.9712407,"ele":23.1},
+  "4332700926": {"lat":40.7697034,"lon":-73.9718046,"ele":24},
+  "5300342121": {"lat":40.7795649,"lon":-73.9715028,"ele":25.4},
+  "5300342122": {"lat":40.7788042,"lon":-73.9722666,"ele":21.8},
+  "5300342123": {"lat":40.7790559,"lon":-73.9719791,"ele":23.2},
+  "5300342125": {"lat":40.7788859,"lon":-73.9721633,"ele":22.2},
   "6292100848": {"lat":40.7882743,"lon":-73.9639945,"ele":37.1},
+  "6463087958": {"lat":40.778647,"lon":-73.9725126,"ele":21.1},
+  "6463087961": {"lat":40.7786911,"lon":-73.9724391,"ele":21.3},
   "6579409007": {"lat":40.7853006,"lon":-73.9669323,"ele":36.7},
   "6579409021": {"lat":40.7891129,"lon":-73.961683,"ele":34},
+  "6804416807": {"lat":40.7972026,"lon":-73.957027,"ele":32.7},
+  "6804416808": {"lat":40.7973004,"lon":-73.9570473,"ele":33.2},
+  "6804416810": {"lat":40.7987201,"lon":-73.9585211,"ele":24.8},
+  "6804416811": {"lat":40.7986461,"lon":-73.9584987,"ele":25.1},
+  "6804416812": {"lat":40.7986067,"lon":-73.9584824,"ele":25.4},
+  "6804416813": {"lat":40.7995334,"lon":-73.957496,"ele":18},
+  "6804416814": {"lat":40.7994879,"lon":-73.9573471,"ele":17.2},
+  "6804416815": {"lat":40.799429,"lon":-73.9570476,"ele":15.7},
+  "6804416816": {"lat":40.7994105,"lon":-73.9567662,"ele":14.5},
+  "6804416817": {"lat":40.799391,"lon":-73.9565594,"ele":13.6},
+  "6804416818": {"lat":40.7992265,"lon":-73.9557819,"ele":11},
+  "6804416819": {"lat":40.7991909,"lon":-73.9556745,"ele":10.8},
+  "7094731925": {"lat":40.7775771,"lon":-73.9668067,"ele":31},
+  "7094731926": {"lat":40.7814208,"lon":-73.963404,"ele":32.3},
+  "7094731945": {"lat":40.7811127,"lon":-73.9639664,"ele":33.7},
+  "7094731954": {"lat":40.7790384,"lon":-73.9655689,"ele":30.1},
+  "7094731959": {"lat":40.7757126,"lon":-73.9672651,"ele":21.1},
+  "7094731966": {"lat":40.7758431,"lon":-73.967256,"ele":21.9},
+  "7106318820": {"lat":40.7754922,"lon":-73.9740077,"ele":18.9},
+  "7106318823": {"lat":40.7781247,"lon":-73.9734424,"ele":20.5},
+  "7106318830": {"lat":40.7779999,"lon":-73.9736265,"ele":20.5},
+  "7106318840": {"lat":40.7770942,"lon":-73.9743963,"ele":20.6},
+  "7106435065": {"lat":40.7872287,"lon":-73.956971,"ele":31.6},
+  "7106435066": {"lat":40.786868,"lon":-73.9570164,"ele":32.5},
+  "7106435068": {"lat":40.7869901,"lon":-73.9569869,"ele":32.2},
+  "7106445670": {"lat":40.7892867,"lon":-73.9573456,"ele":27.9},
+  "7106445671": {"lat":40.7887404,"lon":-73.9569032,"ele":28.3},
+  "7106445672": {"lat":40.789332,"lon":-73.9573638,"ele":27.9},
+  "7106445673": {"lat":40.7889516,"lon":-73.9570309,"ele":28},
+  "7106580383": {"lat":40.7914624,"lon":-73.962714,"ele":31.3},
+  "7106818625": {"lat":40.7844488,"lon":-73.9672508,"ele":37.4},
   "7997766246": {"lat":40.7845504,"lon":-73.9664139,"ele":34.7},
+  "8873848834": {"lat":40.7744673,"lon":-73.9688914,"ele":18.2},
+  "9178914789": {"lat":40.7736954,"lon":-73.9761539,"ele":26.6},
+  "9178914790": {"lat":40.7735776,"lon":-73.9762226,"ele":27},
+  "9178914796": {"lat":40.772282,"lon":-73.9768072,"ele":25.2},
+  "9178914797": {"lat":40.7720148,"lon":-73.976973,"ele":24.7},
+  "9178914798": {"lat":40.7738022,"lon":-73.96916,"ele":19},
+  "9178914799": {"lat":40.7739476,"lon":-73.9691627,"ele":18.4},
+  "9178914800": {"lat":40.7740914,"lon":-73.9691464,"ele":18},
+  "9178914801": {"lat":40.7742783,"lon":-73.9690607,"ele":17.9},
+  "9178914802": {"lat":40.774815,"lon":-73.9685622,"ele":17.9},
+  "9178914803": {"lat":40.7748581,"lon":-73.9685108,"ele":17.8},
+  "9178914804": {"lat":40.7749501,"lon":-73.968378,"ele":17.7},
+  "9178914805": {"lat":40.775049,"lon":-73.9682112,"ele":17.8},
+  "9178914806": {"lat":40.7751015,"lon":-73.9681122,"ele":18},
+  "9178914807": {"lat":40.7752702,"lon":-73.9677168,"ele":18.9},
+  "9178914811": {"lat":40.7753828,"lon":-73.967506,"ele":19.5},
+  "9178914812": {"lat":40.7754493,"lon":-73.9674189,"ele":19.9},
+  "9178914813": {"lat":40.7755216,"lon":-73.9673505,"ele":20.2},
+  "9178914814": {"lat":40.7756097,"lon":-73.967296,"ele":20.7},
+  "9178914815": {"lat":40.7757607,"lon":-73.967257,"ele":21.4},
+  "9178914816": {"lat":40.7758949,"lon":-73.9672607,"ele":22.1},
+  "9178915133": {"lat":40.7731665,"lon":-73.9688406,"ele":22},
+  "9178915134": {"lat":40.7732876,"lon":-73.9689059,"ele":21.4},
+  "9178915135": {"lat":40.773565,"lon":-73.9690827,"ele":20},
+  "9178915136": {"lat":40.7736457,"lon":-73.9691222,"ele":19.7},
+  "9178915137": {"lat":40.7737465,"lon":-73.9691508,"ele":19.2},
+  "9178915160": {"lat":40.777201,"lon":-73.9741396,"ele":20.1},
+  "9178915161": {"lat":40.7770071,"lon":-73.9741555,"ele":20},
+  "9178915162": {"lat":40.7768164,"lon":-73.974142,"ele":19.7},
+  "9178915163": {"lat":40.7756978,"lon":-73.9739973,"ele":18.8},
+  "9178915164": {"lat":40.7756199,"lon":-73.9739978,"ele":18.8},
+  "9178915165": {"lat":40.7754442,"lon":-73.9740156,"ele":19},
+  "9178915166": {"lat":40.7752943,"lon":-73.9740584,"ele":19.1},
+  "9178915167": {"lat":40.7749229,"lon":-73.9743094,"ele":20.4},
+  "9178915168": {"lat":40.7747394,"lon":-73.9746917,"ele":21.4},
+  "9178915174": {"lat":40.7745554,"lon":-73.9753799,"ele":23.5},
+  "9178915175": {"lat":40.7744825,"lon":-73.9755007,"ele":23.7},
+  "9178915176": {"lat":40.7744413,"lon":-73.9755554,"ele":24},
+  "9178915177": {"lat":40.7743912,"lon":-73.9756123,"ele":24.2},
+  "9178942017": {"lat":40.7761738,"lon":-73.9673203,"ele":23.5},
+  "9178942018": {"lat":40.7763105,"lon":-73.9673019,"ele":24.4},
+  "9178942019": {"lat":40.7767807,"lon":-73.9670835,"ele":27.4},
+  "9178942020": {"lat":40.7768575,"lon":-73.9670548,"ele":27.8},
+  "9178942021": {"lat":40.7769404,"lon":-73.9670242,"ele":28.3},
+  "9178942022": {"lat":40.777274,"lon":-73.9669227,"ele":29.9},
+  "9178942024": {"lat":40.7777351,"lon":-73.9667294,"ele":31.5},
+  "9178942025": {"lat":40.7783673,"lon":-73.9663191,"ele":32.1},
+  "9178942026": {"lat":40.7785032,"lon":-73.9662093,"ele":31.4},
+  "9178942027": {"lat":40.7785759,"lon":-73.9661446,"ele":31.1},
+  "9178942028": {"lat":40.7787208,"lon":-73.9659877,"ele":30.5},
+  "9178942030": {"lat":40.7790954,"lon":-73.9654971,"ele":30.1},
+  "9178942031": {"lat":40.7792092,"lon":-73.9653637,"ele":29.7},
+  "9178942032": {"lat":40.7793471,"lon":-73.9652254,"ele":29.3},
+  "9178942033": {"lat":40.7795791,"lon":-73.9650206,"ele":29.4},
+  "9178942034": {"lat":40.779742,"lon":-73.9649025,"ele":29.7},
+  "9178942035": {"lat":40.7799251,"lon":-73.9647926,"ele":30.4},
+  "9178942037": {"lat":40.780375,"lon":-73.9645614,"ele":32.5},
+  "9178942038": {"lat":40.780462,"lon":-73.9645074,"ele":32.9},
+  "9178942039": {"lat":40.7806347,"lon":-73.964383,"ele":33.4},
+  "9178942040": {"lat":40.780809,"lon":-73.9642538,"ele":33.7},
+  "9178942041": {"lat":40.7809852,"lon":-73.9641025,"ele":33.8},
+  "9178942042": {"lat":40.7812734,"lon":-73.9637324,"ele":33.1},
+  "9178942043": {"lat":40.7813884,"lon":-73.963485,"ele":32.5},
+  "9178942044": {"lat":40.7814525,"lon":-73.9633075,"ele":32},
+  "9178942045": {"lat":40.7814869,"lon":-73.963186,"ele":31.7},
+  "9178942046": {"lat":40.7816142,"lon":-73.9626434,"ele":31.9},
+  "9178942047": {"lat":40.7816198,"lon":-73.9623809,"ele":31.9},
+  "9178942048": {"lat":40.7815201,"lon":-73.9616636,"ele":32.3},
+  "9178942049": {"lat":40.7815071,"lon":-73.9614631,"ele":32.4},
+  "9178942050": {"lat":40.7815712,"lon":-73.9610474,"ele":32.6},
+  "9178942051": {"lat":40.781766,"lon":-73.9606924,"ele":32.8},
+  "9178942052": {"lat":40.7818529,"lon":-73.9606117,"ele":32.8},
+  "9178942053": {"lat":40.7819025,"lon":-73.96057,"ele":32.8},
+  "9178942055": {"lat":40.7865637,"lon":-73.9571786,"ele":32.7},
+  "9178942056": {"lat":40.7871296,"lon":-73.9569704,"ele":31.9},
+  "9178942057": {"lat":40.7873736,"lon":-73.9569898,"ele":31.1},
+  "9178942058": {"lat":40.787662,"lon":-73.9570227,"ele":30.2},
+  "9178942059": {"lat":40.7877975,"lon":-73.9570114,"ele":29.8},
+  "9178942060": {"lat":40.7879784,"lon":-73.9569579,"ele":29.2},
+  "9178942061": {"lat":40.7881419,"lon":-73.956891,"ele":28.8},
+  "9178942062": {"lat":40.7882814,"lon":-73.9568509,"ele":28.6},
+  "9178942063": {"lat":40.788398,"lon":-73.9568383,"ele":28.6},
+  "9178942064": {"lat":40.7885283,"lon":-73.9568458,"ele":28.5},
+  "9178942065": {"lat":40.7886689,"lon":-73.9568782,"ele":28.3},
+  "9178942066": {"lat":40.7888155,"lon":-73.9569408,"ele":28.2},
+  "9178942067": {"lat":40.7895782,"lon":-73.9573679,"ele":27.4},
+  "9178942068": {"lat":40.7897765,"lon":-73.9573253,"ele":26.5},
+  "9178942069": {"lat":40.7899788,"lon":-73.9572291,"ele":25.4},
+  "9178942070": {"lat":40.7902877,"lon":-73.9570275,"ele":23.7},
+  "9178942071": {"lat":40.7907231,"lon":-73.9566988,"ele":22.1},
+  "9178942072": {"lat":40.7910138,"lon":-73.9564188,"ele":22.3},
+  "9178942073": {"lat":40.7914914,"lon":-73.9558645,"ele":23.3},
+  "9178942074": {"lat":40.7919802,"lon":-73.9552524,"ele":22.9},
+  "9178942075": {"lat":40.7921128,"lon":-73.955121,"ele":22.8},
+  "9178942076": {"lat":40.7922257,"lon":-73.9550339,"ele":22.7},
+  "9178942077": {"lat":40.7923439,"lon":-73.95498,"ele":22.7},
+  "9178942078": {"lat":40.7925321,"lon":-73.9549662,"ele":22.6},
+  "9178942079": {"lat":40.7928295,"lon":-73.955028,"ele":22.7},
+  "9178942080": {"lat":40.7932368,"lon":-73.9550372,"ele":22.8},
+  "9178942081": {"lat":40.7941833,"lon":-73.9548272,"ele":23.4},
+  "9178942082": {"lat":40.794384,"lon":-73.9547495,"ele":23.7},
+  "9178942083": {"lat":40.7944456,"lon":-73.9547125,"ele":23.7},
+  "9178942084": {"lat":40.7945879,"lon":-73.9546026,"ele":23.8},
+  "9178942085": {"lat":40.7947456,"lon":-73.9544317,"ele":23.5},
+  "9178942086": {"lat":40.7948136,"lon":-73.9543423,"ele":23.4},
+  "9178942087": {"lat":40.7950066,"lon":-73.9539987,"ele":22.4},
+  "9178942088": {"lat":40.7950685,"lon":-73.9538482,"ele":22},
+  "9178942089": {"lat":40.7951559,"lon":-73.9536092,"ele":21.4},
+  "9178942090": {"lat":40.7951997,"lon":-73.9535176,"ele":21.1},
+  "9178942091": {"lat":40.7952692,"lon":-73.9534338,"ele":20.6},
+  "9178942092": {"lat":40.7953841,"lon":-73.9533503,"ele":20.2},
+  "9178942093": {"lat":40.7954302,"lon":-73.9533294,"ele":20},
+  "9178942094": {"lat":40.7956003,"lon":-73.9533089,"ele":19.2},
+  "9178942095": {"lat":40.7956967,"lon":-73.9533388,"ele":18.7},
+  "9178942096": {"lat":40.7958736,"lon":-73.9534904,"ele":17.8},
+  "9178942097": {"lat":40.7959709,"lon":-73.9536774,"ele":17.1},
+  "9178942098": {"lat":40.7960066,"lon":-73.9539782,"ele":16.1},
+  "9178942099": {"lat":40.7959111,"lon":-73.9543904,"ele":14.6},
+  "9178942100": {"lat":40.7958388,"lon":-73.9545369,"ele":14},
+  "9178942101": {"lat":40.7955989,"lon":-73.9549104,"ele":12.4},
+  "9178942102": {"lat":40.7955523,"lon":-73.9550781,"ele":11.8},
+  "9178942103": {"lat":40.7955543,"lon":-73.9552655,"ele":11.2},
+  "9178942105": {"lat":40.7961804,"lon":-73.9556126,"ele":10.9},
+  "9178942106": {"lat":40.796282,"lon":-73.9555151,"ele":10.8},
+  "9178942107": {"lat":40.7967289,"lon":-73.9550235,"ele":9.5},
+  "9178942108": {"lat":40.7969712,"lon":-73.9547958,"ele":8.7},
+  "9178942109": {"lat":40.7974025,"lon":-73.9545033,"ele":7.8},
+  "9178942110": {"lat":40.7975791,"lon":-73.9544086,"ele":7.8},
+  "9178942115": {"lat":40.7980367,"lon":-73.9542879,"ele":8.1},
+  "9178942116": {"lat":40.7981909,"lon":-73.9542978,"ele":8.3},
+  "9178942117": {"lat":40.798275,"lon":-73.9543347,"ele":8.4},
+  "9178942118": {"lat":40.7984182,"lon":-73.9544475,"ele":8.8},
+  "9178942122": {"lat":40.7985249,"lon":-73.9545624,"ele":9.1},
+  "9178942123": {"lat":40.7987314,"lon":-73.9548123,"ele":9.6},
+  "9178942124": {"lat":40.7987778,"lon":-73.9548802,"ele":9.8},
+  "9178942125": {"lat":40.7990715,"lon":-73.9553909,"ele":10.5},
+  "9178942129": {"lat":40.7993059,"lon":-73.9560915,"ele":12},
+  "9906887515": {"lat":40.7747908,"lon":-73.9745352,"ele":21.1},
+  "9906929026": {"lat":40.7743444,"lon":-73.9756574,"ele":24.4},
+  "9906929027": {"lat":40.7739918,"lon":-73.975938,"ele":25.7},
+  "9906929028": {"lat":40.7737738,"lon":-73.9761005,"ele":26.4},
+  "9906929029": {"lat":40.7732385,"lon":-73.9763948,"ele":27.6},
+  "9906929030": {"lat":40.7734106,"lon":-73.9763091,"ele":27.4},
+  "9906929031": {"lat":40.7742462,"lon":-73.9757408,"ele":24.7},
+  "9906929032": {"lat":40.7724343,"lon":-73.9767328,"ele":25.9},
+  "9906929033": {"lat":40.7721982,"lon":-73.9768555,"ele":24.9},
+  "9906929034": {"lat":40.77167,"lon":-73.9772623,"ele":24.8},
+  "9906929035": {"lat":40.77143,"lon":-73.9775474,"ele":24.3},
+  "9906929036": {"lat":40.7710732,"lon":-73.9781104,"ele":21.5},
+  "9906929037": {"lat":40.7704807,"lon":-73.978882,"ele":21.1},
+  "9906929038": {"lat":40.7699871,"lon":-73.9794124,"ele":22},
+  "9906929039": {"lat":40.769622,"lon":-73.9797213,"ele":21.8},
+  "9906929040": {"lat":40.7694343,"lon":-73.9798395,"ele":21.9},
+  "9906929041": {"lat":40.7692679,"lon":-73.9799165,"ele":22.2},
+  "9906929042": {"lat":40.7690584,"lon":-73.97997,"ele":21.9},
+  "9906929043": {"lat":40.7689516,"lon":-73.9799629,"ele":21.7},
+  "9906929044": {"lat":40.768838,"lon":-73.9799226,"ele":21.4},
+  "9906929045": {"lat":40.7687147,"lon":-73.9798543,"ele":21.2},
+  "9906929046": {"lat":40.7684689,"lon":-73.9796833,"ele":21.2},
+  "9906929047": {"lat":40.7682208,"lon":-73.9794274,"ele":21.9},
+  "9906929048": {"lat":40.7678878,"lon":-73.9789424,"ele":22.1},
+  "9906929049": {"lat":40.7680768,"lon":-73.9792302,"ele":22},
+  "9906929055": {"lat":40.7677495,"lon":-73.9787075,"ele":21.7},
+  "9906929058": {"lat":40.767452,"lon":-73.978105,"ele":20.5},
+  "9906929059": {"lat":40.7673893,"lon":-73.9779556,"ele":20},
+  "9906929060": {"lat":40.767269,"lon":-73.9775952,"ele":18.8},
+  "9906929061": {"lat":40.7672448,"lon":-73.9775036,"ele":18.6},
+  "9906929062": {"lat":40.767208,"lon":-73.9773092,"ele":18.5},
+  "9906929063": {"lat":40.7671883,"lon":-73.9771226,"ele":18.7},
+  "9906929064": {"lat":40.767186,"lon":-73.9769647,"ele":19},
+  "9906929065": {"lat":40.7671889,"lon":-73.9768992,"ele":19.1},
+  "9906929081": {"lat":40.7676398,"lon":-73.9761576,"ele":20.1},
+  "9906929082": {"lat":40.7675909,"lon":-73.9761863,"ele":20.1},
+  "9906929083": {"lat":40.7674816,"lon":-73.9762768,"ele":20},
+  "9906929084": {"lat":40.7673881,"lon":-73.9763812,"ele":19.9},
+  "9906929085": {"lat":40.7672449,"lon":-73.976595,"ele":19.6},
+  "9906929086": {"lat":40.7672238,"lon":-73.9766457,"ele":19.5},
+  "9906929087": {"lat":40.7682353,"lon":-73.9758317,"ele":18.8},
+  "9906929088": {"lat":40.7680602,"lon":-73.9759336,"ele":19.4},
+  "9906929089": {"lat":40.7690618,"lon":-73.9753046,"ele":19.3},
+  "9906929090": {"lat":40.7691331,"lon":-73.9752508,"ele":19.5},
+  "9906929091": {"lat":40.7692826,"lon":-73.9751248,"ele":19.9},
+  "9906929092": {"lat":40.7694623,"lon":-73.9749436,"ele":20.7},
+  "9906929093": {"lat":40.7695504,"lon":-73.9748369,"ele":21.1},
+  "9906929094": {"lat":40.769629,"lon":-73.9747378,"ele":21.1},
+  "9906929095": {"lat":40.769678,"lon":-73.9746726,"ele":21.2},
+  "9906929096": {"lat":40.769761,"lon":-73.9745518,"ele":21.5},
+  "9906929097": {"lat":40.7698181,"lon":-73.9744413,"ele":21.8},
+  "9906929098": {"lat":40.7698612,"lon":-73.9743306,"ele":22},
+  "9906929099": {"lat":40.7698976,"lon":-73.9742006,"ele":22.2},
+  "9906929100": {"lat":40.7699095,"lon":-73.9741396,"ele":22.3},
+  "9906929101": {"lat":40.7699297,"lon":-73.9739381,"ele":22.7},
+  "9906929102": {"lat":40.769927,"lon":-73.9737828,"ele":22.9},
+  "9906929103": {"lat":40.7698949,"lon":-73.9735526,"ele":23.3},
+  "9906929104": {"lat":40.7698006,"lon":-73.9732869,"ele":23.8},
+  "9906929105": {"lat":40.7696171,"lon":-73.9729167,"ele":24.2},
+  "9906929106": {"lat":40.7695777,"lon":-73.9727976,"ele":24.4},
+  "9906929107": {"lat":40.7695456,"lon":-73.972664,"ele":24.3},
+  "9906929108": {"lat":40.7695356,"lon":-73.9726031,"ele":24.4},
+  "9906929109": {"lat":40.7695273,"lon":-73.9724988,"ele":24.4},
+  "9906929110": {"lat":40.7695269,"lon":-73.97241,"ele":24.4},
+  "9906929111": {"lat":40.7695301,"lon":-73.972328,"ele":24.3},
+  "9906929112": {"lat":40.769577,"lon":-73.972094,"ele":24.2},
+  "9906929113": {"lat":40.7696287,"lon":-73.9719635,"ele":24.2},
+  "9906929114": {"lat":40.7696606,"lon":-73.9718905,"ele":24.1},
+  "9906929115": {"lat":40.7697611,"lon":-73.971699,"ele":23.9},
+  "9906929116": {"lat":40.7698182,"lon":-73.9716006,"ele":23.8},
+  "9906929117": {"lat":40.7699063,"lon":-73.9714718,"ele":23.5},
+  "9906929118": {"lat":40.7700419,"lon":-73.9713282,"ele":23.3},
+  "9906929119": {"lat":40.7700812,"lon":-73.9712937,"ele":23.2},
+  "9906929120": {"lat":40.7702489,"lon":-73.9711768,"ele":23},
+  "9906929121": {"lat":40.7707903,"lon":-73.9708693,"ele":22.4},
+  "9906929122": {"lat":40.7708983,"lon":-73.9707722,"ele":22.3},
+  "9906929123": {"lat":40.771001,"lon":-73.9706543,"ele":22.3},
+  "9906929124": {"lat":40.7710518,"lon":-73.9705858,"ele":22.4},
+  "9906929125": {"lat":40.7711429,"lon":-73.9704433,"ele":22.7},
+  "9906929126": {"lat":40.7713179,"lon":-73.9700833,"ele":23.6},
+  "9906929127": {"lat":40.7715192,"lon":-73.9696667,"ele":24.8},
+  "9906929128": {"lat":40.7715658,"lon":-73.9695924,"ele":24.9},
+  "9906929129": {"lat":40.7717181,"lon":-73.9693979,"ele":25.2},
+  "9906929130": {"lat":40.7718178,"lon":-73.969302,"ele":25.3},
+  "9906929131": {"lat":40.7719209,"lon":-73.9692207,"ele":25.5},
+  "9906929132": {"lat":40.7720529,"lon":-73.9691398,"ele":25.5},
+  "9906929133": {"lat":40.7721237,"lon":-73.9690979,"ele":25.4},
+  "9906929134": {"lat":40.7725492,"lon":-73.9688837,"ele":24.5},
+  "9906929135": {"lat":40.7728591,"lon":-73.9688031,"ele":23.3},
+  "9906929136": {"lat":40.7729965,"lon":-73.9687976,"ele":22.8},
+  "9906929137": {"lat":40.7725013,"lon":-73.9689017,"ele":24.6},
+  "9908358280": {"lat":40.7736053,"lon":-73.9691035,"ele":19.9},
+  "9908358281": {"lat":40.7741883,"lon":-73.969115,"ele":17.9},
+  "9908358282": {"lat":40.7759614,"lon":-73.9672743,"ele":22.4},
+  "9908358283": {"lat":40.7763587,"lon":-73.9672817,"ele":24.8},
+  "9908358284": {"lat":40.7788642,"lon":-73.9658062,"ele":30.2},
+  "9908358285": {"lat":40.7794248,"lon":-73.9651502,"ele":29.2},
+  "9908358286": {"lat":40.7796525,"lon":-73.9649641,"ele":29.4},
+  "9908358287": {"lat":40.7815166,"lon":-73.9612878,"ele":32.5},
+  "9908358288": {"lat":40.781636,"lon":-73.9608873,"ele":32.7},
+  "9908358289": {"lat":40.7818084,"lon":-73.9606491,"ele":32.8},
+  "9908358290": {"lat":40.7864771,"lon":-73.9572307,"ele":32.8},
+  "9908358291": {"lat":40.7868192,"lon":-73.9570332,"ele":32.6},
+  "9908358292": {"lat":40.7875437,"lon":-73.9570138,"ele":30.6},
+  "9908358293": {"lat":40.787936,"lon":-73.956978,"ele":29.4},
+  "9908358294": {"lat":40.7900725,"lon":-73.9571687,"ele":24.8},
+  "9908358295": {"lat":40.7904111,"lon":-73.9569437,"ele":23.1},
+  "9908358296": {"lat":40.7913576,"lon":-73.9560319,"ele":23.5},
+  "9908358297": {"lat":40.7924059,"lon":-73.9549661,"ele":22.7},
+  "9908358298": {"lat":40.7926126,"lon":-73.9549785,"ele":22.7},
+  "9908358299": {"lat":40.7930103,"lon":-73.9550554,"ele":22.8},
+  "9908358300": {"lat":40.7933161,"lon":-73.955024,"ele":22.9},
+  "9908358301": {"lat":40.7938775,"lon":-73.9549053,"ele":23},
+  "9908358302": {"lat":40.7951782,"lon":-73.9535577,"ele":21.2},
+  "9908358303": {"lat":40.7954727,"lon":-73.9533176,"ele":19.8},
+  "9908358304": {"lat":40.7957898,"lon":-73.9534021,"ele":18.2},
+  "9908358305": {"lat":40.7960075,"lon":-73.9539043,"ele":16.3},
+  "9908358306": {"lat":40.795943,"lon":-73.9543088,"ele":15},
+  "9908358307": {"lat":40.7957252,"lon":-73.9547068,"ele":13.2},
+  "9908358308": {"lat":40.7955592,"lon":-73.9550261,"ele":12},
+  "9908358309": {"lat":40.7955832,"lon":-73.955385,"ele":10.9},
+  "9908358310": {"lat":40.7957199,"lon":-73.9556181,"ele":10.5},
+  "9908358312": {"lat":40.7961378,"lon":-73.9556457,"ele":10.9},
+  "9908358313": {"lat":40.7963364,"lon":-73.9554587,"ele":10.6},
+  "9908358314": {"lat":40.7979003,"lon":-73.9543045,"ele":8},
+  "9908358315": {"lat":40.7981571,"lon":-73.9542907,"ele":8.3},
+  "9908358316": {"lat":40.7983179,"lon":-73.9543624,"ele":8.5},
+  "9908383417": {"lat":40.7984751,"lon":-73.9545062,"ele":9},
+  "9908383418": {"lat":40.7986006,"lon":-73.9546501,"ele":9.3},
+  "9908383419": {"lat":40.7988799,"lon":-73.955039,"ele":9.9},
+  "9908383420": {"lat":40.7989634,"lon":-73.9551885,"ele":10.1},
+  "9908390658": {"lat":40.7915893,"lon":-73.9557458,"ele":23.3},
+  "9908390661": {"lat":40.7839495,"lon":-73.9590659,"ele":33.7},
+  "9908390666": {"lat":40.7805092,"lon":-73.9644743,"ele":33.1},
+  "9908390669": {"lat":40.7736378,"lon":-73.9691185,"ele":19.7},
+  "9908390670": {"lat":40.7875051,"lon":-73.9570089,"ele":30.6},
+  "9908455760": {"lat":40.7992529,"lon":-73.9558749,"ele":11.2},
+  "9908455764": {"lat":40.7993308,"lon":-73.9562093,"ele":12.3},
+  "9908455765": {"lat":40.7993738,"lon":-73.9564483,"ele":13.2},
+  "9908455766": {"lat":40.7994514,"lon":-73.957196,"ele":16.4},
+  "9908455767": {"lat":40.7995099,"lon":-73.9574237,"ele":17.6},
+  "9908455768": {"lat":40.7995566,"lon":-73.9575898,"ele":18.4},
+  "9908455769": {"lat":40.799551,"lon":-73.9578552,"ele":19.2},
+  "9908455770": {"lat":40.799514,"lon":-73.9579792,"ele":19.7},
+  "9908455774": {"lat":40.7995391,"lon":-73.9579016,"ele":19.4},
+  "9908455775": {"lat":40.7994366,"lon":-73.9581314,"ele":20.4},
+  "9908455776": {"lat":40.7992273,"lon":-73.9583684,"ele":21.7},
+  "9908455777": {"lat":40.7990161,"lon":-73.9584902,"ele":23},
+  "9908455778": {"lat":40.7988565,"lon":-73.9585292,"ele":24},
+  "9908455779": {"lat":40.7985323,"lon":-73.95844,"ele":25.8},
+  "9908455780": {"lat":40.7982948,"lon":-73.9581064,"ele":27.4},
+  "9908455781": {"lat":40.7982627,"lon":-73.9579848,"ele":27.9},
+  "9908455782": {"lat":40.7980919,"lon":-73.9573574,"ele":30.5},
+  "9908455783": {"lat":40.7979825,"lon":-73.9572087,"ele":31.3},
+  "9908455784": {"lat":40.7978776,"lon":-73.9571174,"ele":31.9},
+  "9908455785": {"lat":40.7976582,"lon":-73.9570319,"ele":33},
+  "9908455786": {"lat":40.7975652,"lon":-73.9570321,"ele":33.4},
+  "9908455787": {"lat":40.7974021,"lon":-73.9570524,"ele":33.5},
+  "9908455788": {"lat":40.79709,"lon":-73.9569902,"ele":31.9},
+  "9908455789": {"lat":40.7969773,"lon":-73.9569253,"ele":31.2},
+  "9908455790": {"lat":40.7968651,"lon":-73.9568599,"ele":30.5},
+  "9908455791": {"lat":40.7967427,"lon":-73.9568154,"ele":29.7},
+  "9908455792": {"lat":40.7964084,"lon":-73.9568122,"ele":28},
+  "9908455793": {"lat":40.7961688,"lon":-73.9569219,"ele":26.8},
+  "9908455794": {"lat":40.7959908,"lon":-73.9570749,"ele":25.9},
+  "9908455795": {"lat":40.7959044,"lon":-73.9571648,"ele":25.5},
+  "9908455796": {"lat":40.7955649,"lon":-73.957694,"ele":23.2},
+  "9908455797": {"lat":40.7954528,"lon":-73.9580033,"ele":22},
+  "9908455798": {"lat":40.7953098,"lon":-73.9585424,"ele":20.1},
+  "9908455799": {"lat":40.7950204,"lon":-73.9589964,"ele":18.6},
+  "9908455800": {"lat":40.7948518,"lon":-73.9591136,"ele":18.6},
+  "9908455801": {"lat":40.7945225,"lon":-73.9592622,"ele":18.6},
+  "9908455802": {"lat":40.7943051,"lon":-73.9594373,"ele":18.8},
+  "9908455803": {"lat":40.7941763,"lon":-73.959626,"ele":19.6},
+  "9908455804": {"lat":40.7940879,"lon":-73.9598442,"ele":20.4},
+  "9908455805": {"lat":40.7939141,"lon":-73.9604713,"ele":22},
+  "9908455806": {"lat":40.7938527,"lon":-73.9606712,"ele":22.3},
+  "9908455807": {"lat":40.7937289,"lon":-73.9609595,"ele":22.5},
+  "9908455808": {"lat":40.7928785,"lon":-73.961883,"ele":25.9},
+  "9908455809": {"lat":40.7936277,"lon":-73.9611412,"ele":22.7},
+  "9908455810": {"lat":40.793579,"lon":-73.9612193,"ele":22.9},
+  "9908455811": {"lat":40.7934626,"lon":-73.9613769,"ele":23.1},
+  "9908455812": {"lat":40.7933313,"lon":-73.961527,"ele":23.6},
+  "9908455813": {"lat":40.7931905,"lon":-73.9616548,"ele":24.3},
+  "9908460326": {"lat":40.7927076,"lon":-73.9619986,"ele":26.8},
+  "9908460327": {"lat":40.7924715,"lon":-73.9621407,"ele":28.1},
+  "9908460328": {"lat":40.7913242,"lon":-73.9628392,"ele":30.7},
+  "9908460329": {"lat":40.7912036,"lon":-73.9629874,"ele":30.1},
+  "9908460330": {"lat":40.7911145,"lon":-73.9631218,"ele":29.7},
+  "9908460331": {"lat":40.7910319,"lon":-73.9632786,"ele":29.5},
+  "9908460332": {"lat":40.7909912,"lon":-73.9633653,"ele":29.4},
+  "9908460333": {"lat":40.7909279,"lon":-73.9635218,"ele":29.4},
+  "9908460334": {"lat":40.7908931,"lon":-73.963605,"ele":29.5},
+  "9908460341": {"lat":40.7908041,"lon":-73.9637747,"ele":29.6},
+  "9908460342": {"lat":40.7905301,"lon":-73.9640625,"ele":29.6},
+  "9908460343": {"lat":40.7907049,"lon":-73.9639042,"ele":29.6},
+  "9908460344": {"lat":40.7904163,"lon":-73.9641358,"ele":29.7},
+  "9908460345": {"lat":40.7902916,"lon":-73.9641879,"ele":29.8},
+  "9908460346": {"lat":40.7901644,"lon":-73.9642172,"ele":30},
+  "9908460347": {"lat":40.7900304,"lon":-73.9642234,"ele":30.3},
+  "9908460348": {"lat":40.7899006,"lon":-73.96421,"ele":30.6},
+  "9908460349": {"lat":40.7896491,"lon":-73.9641757,"ele":31.1},
+  "9908460350": {"lat":40.7894342,"lon":-73.9641778,"ele":31.5},
+  "9908460351": {"lat":40.7893347,"lon":-73.9642063,"ele":31.7},
+  "9908460352": {"lat":40.7892279,"lon":-73.9642532,"ele":32},
+  "9908460353": {"lat":40.7890515,"lon":-73.9643849,"ele":32.6},
+  "9908460354": {"lat":40.7889482,"lon":-73.9645036,"ele":33.2},
+  "9908460355": {"lat":40.7888614,"lon":-73.9646404,"ele":33.7},
+  "9908460356": {"lat":40.7887962,"lon":-73.9647836,"ele":34.3},
+  "9908460357": {"lat":40.7884922,"lon":-73.9657255,"ele":37.3},
+  "9908460358": {"lat":40.7882931,"lon":-73.9661539,"ele":37.8},
+  "9908460359": {"lat":40.7881648,"lon":-73.9663603,"ele":37.5},
+  "9908460360": {"lat":40.788032,"lon":-73.9665423,"ele":36.7},
+  "9908460372": {"lat":40.7875941,"lon":-73.9670082,"ele":33.7},
+  "9908460373": {"lat":40.7874015,"lon":-73.967166,"ele":32.5},
+  "9908460374": {"lat":40.7872917,"lon":-73.9672444,"ele":31.9},
+  "9908460375": {"lat":40.7870762,"lon":-73.9673817,"ele":30.9},
+  "9908460376": {"lat":40.7869028,"lon":-73.9674614,"ele":30.4},
+  "9908460377": {"lat":40.7866453,"lon":-73.9675329,"ele":30},
+  "9908460378": {"lat":40.7864828,"lon":-73.9675538,"ele":30.1},
+  "9908460379": {"lat":40.7863059,"lon":-73.9675494,"ele":30.4},
+  "9908460380": {"lat":40.7860273,"lon":-73.9674984,"ele":31.3},
+  "9908460381": {"lat":40.7858538,"lon":-73.9674346,"ele":31.7},
+  "9908460382": {"lat":40.7851362,"lon":-73.9671387,"ele":34.6},
+  "9908460383": {"lat":40.7850623,"lon":-73.9671234,"ele":34.9},
+  "9908460384": {"lat":40.7848591,"lon":-73.9671124,"ele":35.8},
+  "9908460385": {"lat":40.7848055,"lon":-73.9671194,"ele":35.9},
+  "9908460386": {"lat":40.7845996,"lon":-73.9671732,"ele":36.9},
+  "9908460387": {"lat":40.7842903,"lon":-73.9673608,"ele":37.4},
+  "9908460388": {"lat":40.784011,"lon":-73.9675942,"ele":37.2},
+  "9908460389": {"lat":40.7838166,"lon":-73.9677759,"ele":37.4},
+  "9908460391": {"lat":40.7836495,"lon":-73.9679531,"ele":37.8},
+  "9908460392": {"lat":40.7835728,"lon":-73.9680462,"ele":37.8},
+  "9908460393": {"lat":40.7834915,"lon":-73.9681515,"ele":37.9},
+  "9908460394": {"lat":40.7833614,"lon":-73.9683376,"ele":37.6},
+  "9908460395": {"lat":40.7832471,"lon":-73.9685279,"ele":37.2},
+  "9908460396": {"lat":40.7831867,"lon":-73.968649,"ele":36.9},
+  "9908460397": {"lat":40.7830599,"lon":-73.9688981,"ele":36.1},
+  "9908460398": {"lat":40.7830195,"lon":-73.9689654,"ele":35.9},
+  "9908460399": {"lat":40.7828521,"lon":-73.9691737,"ele":35.1},
+  "9908460400": {"lat":40.7827556,"lon":-73.9692648,"ele":34.6},
+  "9908460401": {"lat":40.7826547,"lon":-73.9693317,"ele":34.2},
+  "9908460402": {"lat":40.7824559,"lon":-73.969423,"ele":33.1},
+  "9908460403": {"lat":40.7822826,"lon":-73.9694545,"ele":32.1},
+  "9908460404": {"lat":40.7821426,"lon":-73.9694492,"ele":31.6},
+  "9908460419": {"lat":40.7815905,"lon":-73.969396,"ele":30.6},
+  "9908460420": {"lat":40.7814024,"lon":-73.969418,"ele":29.8},
+  "9908460421": {"lat":40.7812537,"lon":-73.9694658,"ele":28.9},
+  "9908460422": {"lat":40.7811236,"lon":-73.9695377,"ele":28.2},
+  "9908460423": {"lat":40.7809713,"lon":-73.9696549,"ele":27.3},
+  "9908460424": {"lat":40.7806594,"lon":-73.9699943,"ele":25.7},
+  "9908460425": {"lat":40.7799405,"lon":-73.9710685,"ele":26.4},
+  "9908460426": {"lat":40.7797477,"lon":-73.971308,"ele":26},
+  "9908460427": {"lat":40.777791,"lon":-73.9738559,"ele":20.4},
+  "9908460428": {"lat":40.7775058,"lon":-73.9740422,"ele":20.2},
+  "9908460430": {"lat":40.7769158,"lon":-73.9741533,"ele":19.9},
+  "9908460431": {"lat":40.774965,"lon":-73.9742628,"ele":20.2},
+  "10765205990": {"lat":40.7886528,"lon":-73.9652298,"ele":36},
   "11023144239": {"lat":40.7888466,"lon":-73.9621884,"ele":34.6},
   "11023144240": {"lat":40.7889854,"lon":-73.9619746,"ele":34.2},
-  "12346955499": {"lat":40.784416,"lon":-73.9592853,"ele":37.1}
+  "11392826359": {"lat":40.7842334,"lon":-73.9674064,"ele":37.3},
+  "12175730078": {"lat":40.7703832,"lon":-73.9710953,"ele":22.7},
+  "12346955499": {"lat":40.784416,"lon":-73.9592853,"ele":37.1},
+  "12814803444": {"lat":40.7956776,"lon":-73.9547772,"ele":12.9},
+  "12815111026": {"lat":40.7957984,"lon":-73.955668,"ele":10.5},
+  "12815556374": {"lat":40.7957118,"lon":-73.9547267,"ele":13.1},
+  "12815556379": {"lat":40.7976539,"lon":-73.9543743,"ele":7.8},
+  "12815953310": {"lat":40.7750566,"lon":-73.9741848,"ele":19.8},
+  "12815989147": {"lat":40.7951205,"lon":-73.9537017,"ele":21.6},
+  "12817667483": {"lat":40.7988743,"lon":-73.9550301,"ele":10},
+  "12818282371": {"lat":40.7993472,"lon":-73.9562937,"ele":12.6}
  },
  "road_crossings": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T18:52:08Z",
-  "nodes": {}
+  "osm_base": "2026-12-03T19:59:31Z",
+  "nodes": {
+   "42423677": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 22946967,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "West Drive"
+      },
+      "arms": [
+       {"node":9906929054,"lat":40.7676524,"lon":-73.9786157}
+      ]
+     }
+    ]
+   },
+   "42424456": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 34956958,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "West 96th Street"
+      },
+      "arms": [
+       {"node":9908460340,"lat":40.7909184,"lon":-73.9636512}
+      ]
+     }
+    ]
+   },
+   "42424850": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 5669343,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "West 85th Street"
+      },
+      "arms": [
+       {"node":9908460418,"lat":40.7827118,"lon":-73.9693547}
+      ]
+     }
+    ]
+   },
+   "42433881": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "crossing:markings": "zebra",
+     "crossing:signals": "yes",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 46613709,
+      "tags": {
+       "highway": "unclassified",
+       "motor_vehicle": "private",
+       "name": "East Drive"
+      },
+      "arms": [
+       {"node":3391966039,"lat":40.7694518,"lon":-73.9724631}
+      ]
+     }
+    ]
+   },
+   "42433933": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 224424139,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "no",
+       "name": "East 90th Street"
+      },
+      "arms": [
+       {"node":3053662545,"lat":40.7841793,"lon":-73.9587957,"signal_m":8}
+      ]
+     }
+    ]
+   },
+   "42434038": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 648894330,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "no",
+       "name": "102nd Street Crossing"
+      },
+      "arms": [
+       {"node":3391966112,"lat":40.7943405,"lon":-73.9548548}
+      ]
+     },
+     {
+      "id": 1384217309,
+      "tags": {
+       "access": "private",
+       "highway": "service",
+       "motor_vehicle": "private",
+       "service": "driveway"
+      },
+      "arms": [
+       {"node":12815989138,"lat":40.7943033,"lon":-73.9547058}
+      ]
+     }
+    ]
+   },
+   "42442142": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 576438593,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Center Drive"
+      },
+      "arms": [
+       {"node":9906929080,"lat":40.7671571,"lon":-73.9767818}
+      ]
+     }
+    ]
+   },
+   "42442175": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 46613704,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":595703343,"lat":40.7747224,"lon":-73.9750427}
+      ]
+     },
+     {
+      "id": 1080868582,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":4332562568,"lat":40.7746954,"lon":-73.9746501}
+      ]
+     }
+    ]
+   },
+   "247221417": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1080868579,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":9906887497,"lat":40.7731558,"lon":-73.968789}
+      ]
+     },
+     {
+      "id": 1080868590,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":4332700903,"lat":40.7733525,"lon":-73.9690098}
+      ]
+     }
+    ]
+   },
+   "247225027": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 46613669,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Lenox Avenue Approach"
+      },
+      "arms": [
+       {"node":2058919964,"lat":40.7978783,"lon":-73.9542677}
+      ]
+     }
+    ]
+   },
+   "247225032": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 46613659,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Lenox Avenue Approach"
+      },
+      "arms": [
+       {"node":12815989214,"lat":40.798581,"lon":-73.9545885}
+      ]
+     }
+    ]
+   },
+   "247225034": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1081028161,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Adam Clayton Powell Jr. Boulevard"
+      },
+      "arms": [
+       {"node":2058920038,"lat":40.7990694,"lon":-73.9553158}
+      ]
+     }
+    ]
+   },
+   "248709587": {
+    "tags": {
+     "crossing": "unmarked",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 514350784,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":9906929024,"lat":40.7760319,"lon":-73.9755147}
+      ]
+     },
+     {
+      "id": 1081021589,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "West 72nd Street"
+      },
+      "arms": [
+       {"node":9906929025,"lat":40.7760591,"lon":-73.9755666}
+      ]
+     }
+    ]
+   },
+   "373268478": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 33080410,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":9178915124,"lat":40.7725551,"lon":-73.968828}
+      ]
+     }
+    ]
+   },
+   "561949997": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "crossing:markings": "zebra",
+     "crossing:signals": "yes",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 330748484,
+      "tags": {
+       "highway": "unclassified",
+       "motor_vehicle": "private"
+      },
+      "arms": [
+       {"node":4263273922,"lat":40.7696,"lon":-73.97306}
+      ]
+     }
+    ]
+   },
+   "595703242": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 5670822,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Adam Clayton Powell Jr. Boulevard"
+      },
+      "arms": [
+       {"node":2058920047,"lat":40.7992637,"lon":-73.9557434}
+      ]
+     }
+    ]
+   },
+   "595703304": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "crossing:markings": "zebra",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 46613684,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "West 100th Street"
+      },
+      "arms": [
+       {"node":9908460320,"lat":40.7936606,"lon":-73.9611666}
+      ]
+     }
+    ]
+   },
+   "595703307": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 46613685,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "West 100th Street"
+      },
+      "arms": [
+       {"node":9908455816,"lat":40.7934599,"lon":-73.961463}
+      ]
+     }
+    ]
+   },
+   "595703341": {
+    "tags": {
+     "crossing": "traffic_signals",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1080868584,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Terrace Drive"
+      },
+      "arms": [
+       {"node":9906929021,"lat":40.774642,"lon":-73.9754029}
+      ]
+     }
+    ]
+   },
+   "2216999460": {
+    "tags": {
+     "crossing": "marked",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 5670007,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "no",
+       "name": "West 90th Street"
+      },
+      "arms": [
+       {"node":1997760561,"lat":40.7879365,"lon":-73.966759}
+      ]
+     }
+    ]
+   },
+   "3377460320": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 330748455,
+      "tags": {
+       "access": "private",
+       "highway": "service"
+      },
+      "arms": [
+       {"node":4269952107,"lat":40.7804965,"lon":-73.9704875}
+      ]
+     }
+    ]
+   },
+   "3377460331": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 484412016,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Warner LeRoy Place"
+      },
+      "arms": [
+       {"node":247227453,"lat":40.7726613,"lon":-73.9767579}
+      ]
+     }
+    ]
+   },
+   "3616582587": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 356144509,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "no",
+       "name": "West 90th Street"
+      },
+      "arms": [
+       {"node":3616582588,"lat":40.7877782,"lon":-73.966866}
+      ]
+     }
+    ]
+   },
+   "4254502087": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 426140811,
+      "tags": {
+       "access": "no",
+       "highway": "service"
+      },
+      "arms": [
+       {"node":4331388781,"lat":40.7778432,"lon":-73.966753}
+      ]
+     }
+    ]
+   },
+   "4254508563": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 426140951,
+      "tags": {
+       "access": "no",
+       "highway": "service"
+      },
+      "arms": [
+       {"node":4331388748,"lat":40.7773625,"lon":-73.9669639}
+      ]
+     }
+    ]
+   },
+   "4254509560": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 426140962,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private"
+      },
+      "arms": [
+       {"node":3391966123,"lat":40.7754011,"lon":-73.9675887}
+      ]
+     }
+    ]
+   },
+   "4254514506": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 426140963,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private"
+      },
+      "arms": [
+       {"node":4331388778,"lat":40.7758028,"lon":-73.9673263}
+      ]
+     }
+    ]
+   },
+   "4332457585": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 5671015,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "no",
+       "name": "102nd Street Crossing"
+      },
+      "arms": [
+       {"node":4332457588,"lat":40.7943715,"lon":-73.9592941}
+      ]
+     }
+    ]
+   },
+   "4332563033": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 435331242,
+      "tags": {
+       "highway": "service",
+       "motor_vehicle": "private",
+       "name": "Warner LeRoy Place"
+      },
+      "arms": [
+       {"node":4332563031,"lat":40.7724937,"lon":-73.976799}
+      ]
+     }
+    ]
+   },
+   "9908390666": {
+    "tags": {
+     "crossing": "unmarked",
+     "crossing:markings": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 893417436,
+      "tags": {
+       "access": "no",
+       "highway": "unclassified"
+      },
+      "arms": [
+       {"node":9908390665,"lat":40.78048,"lon":-73.9644243}
+      ]
+     }
+    ]
+   }
+  }
  },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T18:56:12Z",
+  "osm_base": "2026-12-03T20:04:34Z",
   "ends": [
    {
     "lat": 40.784416,
@@ -611,6 +4223,64 @@
       ]
      }
     ]
+   },
+   {
+    "lat": 40.776457,
+    "lng": -73.974875,
+    "parking": [
+     {
+      "id": "way/775807997",
+      "lat": 40.7793321,
+      "lng": -73.9747921,
+      "m": 320,
+      "tags": {
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/388292605",
+      "lat": 40.7726628,
+      "lng": -73.9779227,
+      "m": 494,
+      "tags": {
+       "access": "no",
+       "amenity": "parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/1100736741",
+      "lat": 40.7807115,
+      "lng": -73.9779795,
+      "m": 540,
+      "tags": {
+       "access": "private",
+       "amenity": "parking"
+      }
+     },
+     {
+      "id": "way/269299066",
+      "lat": 40.7808811,
+      "lng": -73.9803855,
+      "m": 676,
+      "tags": {
+       "amenity": "parking",
+       "parking": "multi-storey"
+      }
+     },
+     {
+      "id": "node/2745482863",
+      "lat": 40.7808191,
+      "lng": -73.9805102,
+      "m": 679,
+      "tags": {
+       "amenity": "parking",
+       "name": "Champion Parking",
+       "parking": "multi-storey"
+      }
+     }
+    ],
+    "roads": []
    }
   ]
  }
