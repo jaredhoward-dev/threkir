@@ -12,6 +12,7 @@ import {
 	BACKTRACK_MAX,
 	MAX_LAPS,
 	PARKING_MAX_M,
+	atGradeCrossings,
 	backtrackShare,
 	courseEndPoints,
 	gateCourse,
@@ -116,7 +117,13 @@ test('a motorway or trunk crossing fails; a primary fails only without a signal;
 	assert.deepEqual(run({ highway: 'primary', name: 'Main Street' }, { highway: 'traffic_signals' }), []);
 	assert.deepEqual(run({ highway: 'secondary', name: 'Side Road' }), []);
 	assert.deepEqual(run({ highway: 'trunk', name: 'Route 5', bridge: 'yes' }), [], 'a road on a bridge is not at grade');
-	assert.deepEqual(run({ highway: 'pedestrian', name: 'Bus Mall', motor_vehicle: 'no', bus: 'yes' }), [], 'a pedestrian way open to motors is never a major road');
+	const busMall = { highway: 'pedestrian', name: 'Bus Mall', motor_vehicle: 'no', bus: 'yes' };
+	assert.deepEqual(run(busMall), [], 'a pedestrian way open to motors is never a major road');
+	assert.deepEqual(
+		atGradeCrossings(loopSeq, nodes, ways, crossingAt2(busMall).road_crossings.nodes),
+		[{ node: 2, name: 'Bus Mall', signal: false, highway: 'pedestrian' }],
+		'the gate does read it as a crossing, of the pedestrian class',
+	);
 });
 
 test('a crossing across a trail_review join is caught once, not hidden by the join', () => {
