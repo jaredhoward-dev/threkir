@@ -1,0 +1,101 @@
+{
+ "park": {
+  "slug": "yellowstone-canyon",
+  "name": "Yellowstone National Park: Canyon",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "yell",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/tripideas/day-hikes-in-the-canyon-area.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/tripideas/day-hikes-in-the-canyon-area.htm",
+   "https://www.nps.gov/thingstodo/yell-trail-ribbon-lake.htm",
+   "https://www.nps.gov/yell/planyourvisit/hiking.htm",
+   "https://www.nps.gov/yell/planyourvisit/safety.htm",
+   "https://www.nps.gov/yell/planyourvisit/fees.htm",
+   "https://www.nps.gov/yell/planyourvisit/parkroads.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27YELL%27&outFields=*&f=geojson",
+   "https://www.nps.gov/articles/hiking-in-bear-country.htm"
+  ],
+  "designated": [
+   103757824,
+   103758246
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "The entrance fee applies on foot too: $20 per person 16 or older arriving on foot or by bicycle, or $35 for 7 days per private vehicle, and each non-US resident 16 or older pays a $100 nonresident fee on top unless admitted with an annual or America the Beautiful pass (https://www.nps.gov/yell/planyourvisit/fees.htm, checked 2026-12-02).",
+   "The only park road open to regular vehicles all year is the North Entrance to the Northeast Entrance through Tower Junction; most other park roads close to cars from early November to late April, and the projected 2027 dates open Norris to Canyon Village from April 16 and Canyon Village to Bridge Bay from May 7, all to October 31 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02).",
+   "The park asks people to hike in groups of 3 or more (since 1970, 91% of people injured by bears in Yellowstone were alone or with one partner), to avoid dawn, dusk and night when grizzly bears are most active, to carry bear spray, and to stay at least 100 yards from bears and wolves and 25 yards from bison, elk and other animals; if a bear is near, walk, do not run (https://www.nps.gov/yell/planyourvisit/safety.htm, checked 2026-12-02).",
+   "The National Park Service's Hiking in Bear Country article says trail running in bear country is highly discouraged, because a runner can surprise a bear (https://www.nps.gov/articles/hiking-in-bear-country.htm, checked 2026-12-02).",
+   "The park's Ribbon Lake page says Clear Lake is a hydrothermal area and hikers must stay on the designated trail at all times (https://www.nps.gov/thingstodo/yell-trail-ribbon-lake.htm, checked 2026-12-02).",
+   "Norris to Canyon Village is projected open to cars from April 16 and Canyon Village to Bridge Bay from May 7, both to October 31, 2027 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "yellowstone-canyon-10k",
+   "name": "Yellowstone National Park, Canyon 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    103757824,
+    103758246
+   ],
+   "lead_in_via": [
+    1197929188,
+    13121727215,
+    1197929863,
+    1197901495,
+    1197941530,
+    1197912318,
+    1197905800
+   ],
+   "loop_via": [
+    1197905800,
+    1197894477,
+    1197891444,
+    1197902566,
+    1197932166,
+    1197910851,
+    1197892807,
+    1197905526,
+    1197889933,
+    1197936686,
+    1197926845,
+    1197893721,
+    1197922015,
+    1197947417,
+    1197954897,
+    1197897033,
+    1197892151,
+    1197892529,
+    1197899641,
+    1197929815,
+    1197889508,
+    1197905478,
+    1197931840,
+    3076011680,
+    1197938727,
+    1197903868,
+    1197934769,
+    1197921243,
+    1197905800
+   ],
+   "start_note": "Start and finish on the Wapiti Lake Trail, about 430 m east of where it begins by South Rim Drive. One 9.2 km lap, counterclockwise: east along the Wapiti Lake Trail, left onto the Clear Lake - Ribbon Lake Trail at about 4.3 km, back west to the Wapiti Lake Trail, and on to the finish. Trail at about 2,355-2,435 m, about 169 m of climb. Grizzly country: go in a group and carry bear spray, and stay on the trail near Clear Lake, a hot spring area.",
+   "route_guide": {
+    "getting_there": "Park at the small lot by the west end of the Wapiti Lake Trail on South Rim Drive, south of the Grand Canyon of the Yellowstone. Walk east along the Wapiti Lake Trail; the start line is on that trail about 430 m from where it begins, before the fork where the loop splits.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  }
+ ]
+}

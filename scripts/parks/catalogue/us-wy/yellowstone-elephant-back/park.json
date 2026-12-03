@@ -1,0 +1,94 @@
+{
+ "park": {
+  "slug": "yellowstone-elephant-back",
+  "name": "Yellowstone National Park: Elephant Back",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "yell",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/thingstodo/yell-trail-elephant-back-mountain.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/thingstodo/yell-trail-elephant-back-mountain.htm",
+   "https://www.nps.gov/yell/planyourvisit/hiking.htm",
+   "https://www.nps.gov/yell/planyourvisit/safety.htm",
+   "https://www.nps.gov/yell/planyourvisit/fees.htm",
+   "https://www.nps.gov/yell/planyourvisit/parkroads.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27YELL%27&outFields=*&f=geojson",
+   "https://www.nps.gov/articles/hiking-in-bear-country.htm"
+  ],
+  "designated": [
+   103758245
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "The entrance fee applies on foot too: $20 per person 16 or older arriving on foot or by bicycle, or $35 for 7 days per private vehicle, and each non-US resident 16 or older pays a $100 nonresident fee on top unless admitted with an annual or America the Beautiful pass (https://www.nps.gov/yell/planyourvisit/fees.htm, checked 2026-12-02).",
+   "The only park road open to regular vehicles all year is the North Entrance to the Northeast Entrance through Tower Junction; most other park roads close to cars from early November to late April, and the projected 2027 dates open Norris to Canyon Village from April 16 and Canyon Village to Bridge Bay from May 7, all to October 31 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02).",
+   "The park asks people to hike in groups of 3 or more (since 1970, 91% of people injured by bears in Yellowstone were alone or with one partner), to avoid dawn, dusk and night when grizzly bears are most active, to carry bear spray, and to stay at least 100 yards from bears and wolves and 25 yards from bison, elk and other animals; if a bear is near, walk, do not run (https://www.nps.gov/yell/planyourvisit/safety.htm, checked 2026-12-02).",
+   "The National Park Service's Hiking in Bear Country article says trail running in bear country is highly discouraged, because a runner can surprise a bear (https://www.nps.gov/articles/hiking-in-bear-country.htm, checked 2026-12-02).",
+   "The park's trail page says the Elephant Back Mountain Trail climbs 800 feet in 1.5 miles through dense lodgepole forest, splits into a loop after 0.8 mile, and starts from a pullout 1 mile south of Fishing Bridge Junction; it asks hikers to look for signs of grizzly bears (https://www.nps.gov/thingstodo/yell-trail-elephant-back-mountain.htm, checked 2026-12-02).",
+   "The road past the trailhead, Canyon Village to Bridge Bay, is projected open to cars from May 7 to October 31, 2027 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "yellowstone-elephant-back-5k",
+   "name": "Yellowstone National Park, Elephant Back 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    103758245
+   ],
+   "lead_in_via": [
+    1209144924,
+    1197961829,
+    1197922452,
+    1197915712,
+    1197921870,
+    1197895217,
+    1197893586,
+    1197935117,
+    1197898299,
+    1197901530
+   ],
+   "loop_via": [
+    1197901530,
+    1197929898,
+    1197956374,
+    1197910898,
+    1197902670,
+    1197908777,
+    1197926040,
+    1197932700,
+    1197950536,
+    1197903835,
+    1197900517,
+    1197928686,
+    1197889968,
+    1197895002,
+    1197912639,
+    1197942191,
+    1197896449,
+    1197923565,
+    1197955980,
+    1197890827,
+    1197947775,
+    1197901530
+   ],
+   "start_note": "Start and finish on the Elephant Back Mountain Trail, about 540 m up from where it begins. One lap: up the trail to the fork where it splits into a loop, once round the loop by the overlook of Yellowstone Lake, and back down to the finish. Trail through dense lodgepole forest at about 2,410-2,630 m, about 221 m of climb. Grizzly country: go in a group and carry bear spray.",
+   "route_guide": {
+    "getting_there": "Park at the pullout about 1 mile south of Fishing Bridge Junction, where the park's trail page puts the trailhead. Walk up the Elephant Back Mountain Trail; the start line is on the trail about 540 m from where it begins, before the fork where the loop splits.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}
