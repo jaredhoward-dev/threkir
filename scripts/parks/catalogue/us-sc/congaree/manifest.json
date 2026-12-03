@@ -11,13 +11,7 @@
     "website_url": "https://www.nps.gov/cong/planyourvisit/Trail-Information.htm"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "congaree-10k",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -37,7 +31,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-12-02",
+  "snapshot_fetched_at": "2026-12-03",
   "courses": [],
   "race_courses": [
     {
@@ -57,7 +51,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
-      "source_checked_at": "2026-12-02",
+      "source_checked_at": "2026-12-03",
       "geojson": "congaree-5k.geojson",
       "elevation_m": 7,
       "checkpoints": [
@@ -176,67 +170,67 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4952.4,
-      "lead_in_m": 70.9,
-      "start_line_from_lead_in_start_m": 23.3,
+      "lap_m": 4482.3,
+      "lead_in_m": 628.5,
+      "start_line_from_lead_in_start_m": 110.8,
       "start_finish": {
-        "lat": 33.829991,
-        "lng": -80.82451
+        "lat": 33.828586,
+        "lng": -80.821005
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
-      "source_checked_at": "2026-12-02",
+      "source_ref": "way/192541913,way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
+      "source_checked_at": "2026-12-03",
       "geojson": "congaree-10k.geojson",
-      "elevation_m": 20,
+      "elevation_m": 23,
       "checkpoints": [
         {
-          "lat": 33.83124,
-          "lng": -80.816544
+          "lat": 33.832543,
+          "lng": -80.820404
         },
         {
-          "lat": 33.822123,
-          "lng": -80.819733
+          "lat": 33.825468,
+          "lng": -80.818681
         },
         {
-          "lat": 33.829359,
-          "lng": -80.824908
+          "lat": 33.824741,
+          "lng": -80.825435
         },
         {
-          "lat": 33.832602,
-          "lng": -80.821234
+          "lat": 33.832775,
+          "lng": -80.822151
         },
         {
-          "lat": 33.826354,
-          "lng": -80.818395
+          "lat": 33.82703,
+          "lng": -80.81785
         },
         {
-          "lat": 33.823818,
-          "lng": -80.825409
+          "lat": 33.822986,
+          "lng": -80.825491
         }
       ],
       "start_gate": {
-        "lat": 33.829991,
-        "lng": -80.82451,
-        "bearing_deg": 154.5,
+        "lat": 33.828586,
+        "lng": -80.821005,
+        "bearing_deg": 55.6,
         "half_width_m": 15
       },
       "end_gate": {
-        "lat": 33.829991,
-        "lng": -80.82451,
-        "bearing_deg": 334.5,
+        "lat": 33.828586,
+        "lng": -80.821005,
+        "bearing_deg": 235.6,
         "half_width_m": 15
       },
-      "waypoint_count": 362,
+      "waypoint_count": 349,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Longleaf Trail just west of the visitor center, a few metres short of where it meets the top of the Boardwalk Trail.",
+        "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). Walk the Firefly Trail east from the visitor center to its end at the low boardwalk; the start line is on the low boardwalk (Boardwalk Loop) about 150 m south-west of there, about 230 m south-east of the lot.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "name": "Longleaf Trail"
+            "name": "Boardwalk Loop"
           },
           {
             "kind": "direction",
@@ -244,16 +238,28 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Firefly Trail",
+            "at_m": 146
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Longleaf Trail",
+            "at_m": 611
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "National Park Road",
-            "at_m": 242
+            "at_m": 806
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 415
+            "at_m": 978
           },
           {
             "kind": "checkpoint",
@@ -265,24 +271,19 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Bluff Trail",
-            "at_m": 1669
+            "at_m": 2232
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Boardwalk",
-            "at_m": 1713
-          },
-          {
-            "kind": "surface",
-            "surface": "boardwalk",
-            "at_m": 1713
+            "at_m": 2276
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Boardwalk Loop",
-            "at_m": 1810
+            "at_m": 2373
           },
           {
             "kind": "checkpoint",
@@ -299,17 +300,13 @@
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 4397
+            "at_m": 4960
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Firefly Trail",
-            "at_m": 4417
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 4672
+            "at_m": 4980
           },
           {
             "kind": "lap",
@@ -318,16 +315,15 @@
             "of": 2
           },
           {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Longleaf Trail",
-            "at_m": 5000
-          },
-          {
             "kind": "checkpoint",
             "at_m": 5714,
             "order": 4,
             "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 6758
           },
           {
             "kind": "checkpoint",
@@ -344,8 +340,13 @@
           {
             "kind": "junction",
             "turn": "right",
-            "name": "Longleaf Trail",
-            "at_m": 9952
+            "name": "Boardwalk Loop",
+            "at_m": 9854
+          },
+          {
+            "kind": "surface",
+            "surface": "boardwalk",
+            "at_m": 9854
           },
           {
             "kind": "finish",
@@ -354,12 +355,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line sits on the lap's own trail (7522975838-7522975839), so every lap crosses it; start on a way the lap does not walk"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "congaree-marathon",
@@ -378,7 +374,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731471,way/464731473,way/804283950,way/958544957,way/958544958,way/958548378,way/958548379,way/958548380,way/958548383,way/958548385,way/1040820823,way/1040820824,way/1040820829,way/1040820830,way/1040820831,way/1040820832,way/1042419636,way/1042419637,way/1042419638,way/1042419639,way/1042419640,way/1042419641,way/1245929978,way/1245929979,way/1245929980,way/1245929982,way/1245929983",
-      "source_checked_at": "2026-12-02",
+      "source_checked_at": "2026-12-03",
       "geojson": "congaree-marathon.geojson",
       "elevation_m": 19,
       "checkpoints": [
