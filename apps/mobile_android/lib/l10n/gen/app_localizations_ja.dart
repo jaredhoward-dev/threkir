@@ -21557,16 +21557,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String parksListButton(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'リスト · 公園$nか所',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get parksHowItWorks => '公園コースのしくみ';
 
   @override
@@ -21592,6 +21582,89 @@ class AppLocalizationsJa extends AppLocalizations {
   String parksMapMarkerLabel(String park, String count) {
     return '$park、$count';
   }
+
+  @override
+  String get parksPlaceNortheast => '北東部';
+
+  @override
+  String get parksPlaceMidwest => '中西部';
+
+  @override
+  String get parksPlaceSouth => '南部';
+
+  @override
+  String get parksPlaceWest => '西部';
+
+  @override
+  String get parksPlaceUs => 'アメリカ合衆国';
+
+  @override
+  String parksMapPlaceMore(String place, int n) {
+    return '$place +$n';
+  }
+
+  @override
+  String parksMapPlaceMoreSpoken(String place, int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$nか所');
+    return '$placeほか$_temp0';
+  }
+
+  @override
+  String parksMapPlaceGroupLabel(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$place、公園$nか所。拡大して表示',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksMapGroupListLabel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'ここに公園が$nか所あります。リストで表示',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInView(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '表示範囲に公園$nか所',
+      zero: '表示範囲に公園はありません',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetHere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'ここに公園$nか所',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get parksSheetAllInView => '表示範囲のすべての公園';
+
+  @override
+  String parksParkCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '公園$nか所',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get parksSheetFullList => '一覧表示';
 
   @override
   String get parksAboutPark => 'この公園について';

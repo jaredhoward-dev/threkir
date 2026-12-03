@@ -8,9 +8,11 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppSearchField,
         EmptyState,
+        ListRow,
         ListSkeleton,
         MapControlButton,
         MapFirstPage,
+        MapFirstSheet,
         PageHeader,
         PushedPage,
         SectionHeader;
@@ -101,9 +103,11 @@ Future<void> _pushPark(
     );
 
 /// Park courses (issue #1313, decisions § 2383), map first (decisions
-/// § 2612): every park as a pin on a map, a search on the map's top edge that
-/// filters the pins, Near me, and a "List · N parks" button (the parks in view) that opens
-/// them grouped by region on [ParksListScreen]. The intro is behind the top
+/// § 2612): every park as a pin on a map, grouped by place where they crowd
+/// (issue #1548), a search on the map's top edge that filters the pins, Near
+/// me, a half-open sheet of the parks in view ([parksViewSheetSlivers]), and
+/// Full list in the top bar, which opens them grouped by region on
+/// [ParksListScreen]. The intro is behind the top
 /// bar's How park courses work. Mobile mirror of web `/parks`. The catalogue
 /// is world-readable, so this works signed out; only the boards on
 /// [ParkCourseScreen] need an account.
@@ -153,6 +157,11 @@ class _ParksScreenState extends State<ParksScreen> {
   late String _query = widget.initialQuery;
 
   final _map = GlobalKey<ParksMapState>();
+  final _sheet = DraggableScrollableController();
+
+  /// The parks of a spot the reader tapped, which no zoom parts; the sheet
+  /// lists them until the map moves.
+  List<String>? _spot;
 
   /// The map's last settled view; null until it reports one, when every park
   /// shown counts as in view.
@@ -170,6 +179,7 @@ class _ParksScreenState extends State<ParksScreen> {
   void dispose() {
     _debounce?.cancel();
     _searchCtl.dispose();
+    _sheet.dispose();
     super.dispose();
   }
 
@@ -179,6 +189,8 @@ class _ParksScreenState extends State<ParksScreen> {
       if (mounted) setState(() => _query = value);
     });
   }
+
+  double _sheetCover() => _sheet.isAttached ? _sheet.pixels : 0;
 
   Future<void> _load() async {
     final api = widget.api;
@@ -256,6 +268,7 @@ class _ParksScreenState extends State<ParksScreen> {
             ParkMapPin(
               id: listing.park.id,
               name: listing.park.name,
+              regionCode: listing.park.regionCode,
               courseCount: _coursesRead == _CoursesRead.ok
                   ? (_coursesByPark[listing.park.id] ?? const []).length
                   : null,
@@ -344,11 +357,27 @@ class _ParksScreenState extends State<ParksScreen> {
     final pins = _pins(shown);
     final view = _view;
     final inView = view == null
-        ? shown.length
-        : countInView([for (final p in pins) p.point], view);
+        ? pins
+        : [
+            for (final p in pins)
+              if (pointInView(p.point, view)) p,
+          ];
+    final spotIds = _spot;
+    final spot = spotIds == null
+        ? null
+        : [
+            for (final p in pins)
+              if (spotIds.contains(p.id)) p,
+          ];
     return MapFirstPage(
       appBar: AppBar(
         actions: [
+          IconButton(
+            key: const Key('parks-full-list'),
+            tooltip: l10n.parksSheetFullList,
+            onPressed: _openList,
+            icon: const Icon(Icons.list),
+          ),
           InfoTipButton(
             key: const Key('parks-how-it-works'),
             label: l10n.parksHowItWorks,
@@ -405,7 +434,12 @@ class _ParksScreenState extends State<ParksScreen> {
         key: _map,
         pins: pins,
         onOpen: _openPark,
-        onView: (b) => setState(() => _view = b),
+        onView: (b) => setState(() {
+          _view = b;
+          _spot = null;
+        }),
+        onSpot: (ids) => setState(() => _spot = ids),
+        coveredBottom: _sheetCover,
       ),
       controls: [
         MapControlButton(
@@ -415,20 +449,21 @@ class _ParksScreenState extends State<ParksScreen> {
           onPressed: _locating ? null : _nearMe,
         ),
       ],
-      // The screen's one strong action: a dark pill in the text colour with
-      // surface ink, 48 dp tall (decisions § 2663).
-      footer: Center(
-        child: FilledButton.icon(
-          key: const Key('parks-list-button'),
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.onSurface,
-            foregroundColor: Theme.of(context).colorScheme.surface,
-            minimumSize: const Size(0, 48),
-            shape: const StadiumBorder(),
-          ),
-          onPressed: _openList,
-          icon: const Icon(Icons.list),
-          label: Text(l10n.parksListButton(inView)),
+      sheet: MapFirstSheet(
+        controller: _sheet,
+        initialSize: 0.4,
+        minSize: 0.2,
+        maxSize: 0.85,
+        slivers: parksViewSheetSlivers(
+          context,
+          inView: inView,
+          spot: spot,
+          onFit: (regionCode) => _map.currentState?.fitParks([
+            for (final p in pins)
+              if (p.regionCode == regionCode) p.point,
+          ]),
+          onOpenPark: _openPark,
+          onClearSpot: () => setState(() => _spot = null),
         ),
       ),
       attribution: MapAttribution(darkBasemap: currentBasemapIsDark(context)),
@@ -436,7 +471,114 @@ class _ParksScreenState extends State<ParksScreen> {
   }
 }
 
-/// The parks as a list, grouped by region: what the map's List button opens.
+/// The parks list sheet's content (issue #1548), the twin of web's
+/// `ParksSheet`: what the map shows, by place. With parks in several states
+/// it counts each state, and a state's row fits the map to it ([onFit]);
+/// inside one state it lists the parks, each opening its page; a spot the
+/// reader tapped ([spot], parks no zoom parts) lists that spot's parks. A
+/// drag up shows every row; the top bar's Full list opens the parks as cards,
+/// reachable at any text size however little of the sheet shows.
+List<Widget> parksViewSheetSlivers(
+  BuildContext context, {
+  required List<ParkMapPin> inView,
+  required List<ParkMapPin>? spot,
+  required ValueChanged<String> onFit,
+  required ValueChanged<String> onOpenPark,
+  required VoidCallback onClearSpot,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final theme = Theme.of(context);
+  final summary = summarisePlaces([for (final p in inView) p.regionCode]);
+  final summaryPlace = summary.place;
+  final where = spot != null || summaryPlace == null
+      ? null
+      : placeName(l10n, summaryPlace.level, summaryPlace.key);
+  List<ParkMapPin> byCourses(List<ParkMapPin> list) => [...list]
+    ..sort((a, b) {
+      final byCount = (b.courseCount ?? 0).compareTo(a.courseCount ?? 0);
+      return byCount != 0 ? byCount : a.name.compareTo(b.name);
+    });
+  final parkRows = spot != null
+      ? byCourses(spot)
+      : summary.regions.length == 1
+          ? byCourses(inView)
+          : const <ParkMapPin>[];
+  final rows = <Widget>[
+    if (parkRows.isNotEmpty)
+      for (final p in parkRows)
+        ListRow.nav(
+          key: ValueKey('parks-sheet-park-${p.id}'),
+          title: p.name,
+          subtitle: p.courseCount == null
+              ? null
+              : l10n.parksCourseCount(p.courseCount!),
+          onTap: () => onOpenPark(p.id),
+        )
+    else
+      for (final r in summary.regions)
+        ListRow.nav(
+          key: ValueKey('parks-sheet-region-${r.regionCode}'),
+          title: regionName(r.regionCode),
+          subtitle: l10n.parksParkCount(r.count),
+          onTap: () => onFit(r.regionCode),
+        ),
+  ];
+  return [
+    SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 8,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                spot != null
+                    ? l10n.parksSheetHere(spot.length)
+                    : l10n.parksSheetInView(inView.length),
+                key: const Key('parks-sheet-title'),
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (where != null)
+              Text(
+                where,
+                key: const Key('parks-sheet-place'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    if (spot != null)
+      SliverToBoxAdapter(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4),
+            child: TextButton.icon(
+              key: const Key('parks-sheet-all'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: onClearSpot,
+              icon: const Icon(Icons.arrow_back),
+              label: Text(l10n.parksSheetAllInView),
+            ),
+          ),
+        ),
+      ),
+    SliverList.separated(
+      itemCount: rows.length,
+      itemBuilder: (context, i) => rows[i],
+      separatorBuilder: (context, i) => const Divider(height: 1),
+    ),
+  ];
+}
+
+/// The parks as a list, grouped by region: what the top bar's Full list opens.
 /// Its search is the map's, so a search typed here filters the map's pins
 /// too once back.
 class ParksListScreen extends StatefulWidget {

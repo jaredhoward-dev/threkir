@@ -932,10 +932,10 @@ void main() {
           _app(ParksScreen(api: _ParksApi(), initialQuery: query)));
       await pumpUntil(
         tester,
-        () => find.byKey(const Key('parks-list-button')).evaluate().isNotEmpty,
+        () => find.byKey(const Key('parks-full-list')).evaluate().isNotEmpty,
         describe: 'the parks map',
       );
-      await tester.tap(find.byKey(const Key('parks-list-button')));
+      await tester.tap(find.byKey(const Key('parks-full-list')));
       await pumpUntil(
         tester,
         () => find
@@ -996,10 +996,10 @@ void main() {
       ));
       await pumpUntil(
         tester,
-        () => find.byKey(const Key('parks-list-button')).evaluate().isNotEmpty,
+        () => find.byKey(const Key('parks-full-list')).evaluate().isNotEmpty,
         describe: 'the parks map',
       );
-      await tester.tap(find.byKey(const Key('parks-list-button')));
+      await tester.tap(find.byKey(const Key('parks-full-list')));
       await pumpUntil(
         tester,
         () => find.byKey(const Key('parks-no-match')).evaluate().isNotEmpty,
