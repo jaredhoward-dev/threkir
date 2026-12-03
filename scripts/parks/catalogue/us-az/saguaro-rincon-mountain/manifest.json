@@ -11,13 +11,7 @@
     "website_url": "https://www.nps.gov/sagu/planyourvisit/maps.htm"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "saguaro-cactus-forest-10k",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -172,54 +166,42 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9993.4,
-      "lead_in_m": 96.4,
-      "start_line_from_lead_in_start_m": 93.1,
+      "lap_m": 9614.2,
+      "lead_in_m": 292.7,
+      "start_line_from_lead_in_start_m": 99.8,
       "start_finish": {
-        "lat": 32.209379,
-        "lng": -110.721972
+        "lat": 32.210261,
+        "lng": -110.72424
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/37637451,way/93759693,way/234434489,way/314357738,way/316531622,way/928843085,way/928844275,way/1195129392,way/1200476549,way/1324296398",
+      "source_ref": "way/37637451,way/93759693,way/234434489,way/314357738,way/316531622,way/928683374,way/928844275,way/1200476549",
       "source_checked_at": "2026-12-02",
       "geojson": "saguaro-cactus-forest-10k.geojson",
-      "elevation_m": 66,
+      "elevation_m": 68,
       "checkpoints": [
         {
-          "lat": 32.212821,
-          "lng": -110.709764
+          "lat": 32.210698,
+          "lng": -110.710527
         },
         {
-          "lat": 32.221159,
-          "lng": -110.719812
+          "lat": 32.220855,
+          "lng": -110.71731
         },
         {
-          "lat": 32.210842,
-          "lng": -110.730081
+          "lat": 32.220209,
+          "lng": -110.72252
         },
         {
-          "lat": 32.197854,
-          "lng": -110.723796
+          "lat": 32.208233,
+          "lng": -110.731197
         }
       ],
-      "start_gate": {
-        "lat": 32.209379,
-        "lng": -110.721972,
-        "bearing_deg": 70,
-        "half_width_m": 15
-      },
-      "end_gate": {
-        "lat": 32.209379,
-        "lng": -110.721972,
-        "bearing_deg": 301.8,
-        "half_width_m": 15
-      },
-      "waypoint_count": 365,
+      "waypoint_count": 361,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Mica View Trailhead lot at the end of the Mica View picnic area road, off the Cactus Forest Loop Drive (a one-way paved road shared with cyclists). Walk east on the Mica View Trail about 330 m, past the Javelina Wash Trail junction, to the start line where it ends at the next junction.",
+        "getting_there": "Park at the Mica View Trailhead lot at the end of the Mica View picnic area road, off the Cactus Forest Loop Drive (a one-way paved road shared with cyclists). Walk east on the Mica View Trail about 150 m to the start line, about 190 m before the Javelina Wash Trail junction.",
         "steps": [
           {
             "kind": "start",
@@ -235,19 +217,19 @@
             "kind": "junction",
             "turn": "left",
             "name": "Cactus Forest Trail",
-            "at_m": 3
+            "at_m": 255
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Cholla Trail",
-            "at_m": 484
+            "at_m": 736
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Loma Verde Trail",
-            "at_m": 1562
+            "at_m": 1814
           },
           {
             "kind": "checkpoint",
@@ -259,7 +241,7 @@
             "kind": "junction",
             "turn": "left",
             "name": "Pink Hill Trail",
-            "at_m": 2770
+            "at_m": 3022
           },
           {
             "kind": "checkpoint",
@@ -269,39 +251,21 @@
           },
           {
             "kind": "junction",
+            "turn": "right",
+            "name": "Javelina Wash Trail",
+            "at_m": 4080
+          },
+          {
+            "kind": "junction",
             "turn": "left",
             "name": "Shantz Trail",
-            "at_m": 4061
+            "at_m": 4930
           },
           {
             "kind": "checkpoint",
             "at_m": 6000,
             "order": 3,
             "of": 4
-          },
-          {
-            "kind": "junction",
-            "turn": "straight",
-            "way": "path",
-            "at_m": 6813
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Cactus Forest Drive",
-            "at_m": 6900
-          },
-          {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "Javelina Wash Trail",
-            "at_m": 6936
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Javelina East Wash Trail",
-            "at_m": 7310
           },
           {
             "kind": "checkpoint",
@@ -311,21 +275,39 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Cactus Forest Trail",
-            "at_m": 8314
+            "turn": "straight",
+            "name": "Javelina West Wash Trail",
+            "at_m": 8506
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Mica View Access Road",
+            "at_m": 8506
           },
           {
             "kind": "crossing",
             "crossing": "road",
             "name": "Cactus Forest Drive",
-            "at_m": 8798
+            "at_m": 8586
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Javelina Wash Trail",
+            "at_m": 8611
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cactus Forest Drive",
+            "at_m": 9054
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Mica View Trail",
-            "at_m": 9997
+            "at_m": 9807
           },
           {
             "kind": "finish",
@@ -334,12 +316,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line is 3.3 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "saguaro-cactus-forest-half",
