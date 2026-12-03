@@ -94,7 +94,7 @@
     "access_notes": [
       "The park is open 6 am to 11 pm daily (https://www.dallasparks.org/235/White-Rock-Lake, checked 2026-12-03).",
       "The White Rock Lake Trail is the city's 9.33-mile hike and bike trail, shared with cyclists; the city's trail etiquette asks trail users to keep right except when passing, pass on the left, and walk no more than two abreast (https://www.dallasparks.org/235/White-Rock-Lake and https://www.dallasparks.org/150/Etiquette-Emergency-System, checked 2026-12-03).",
-      "The loop leaves the trail for about 90 m on Emerald Isle Drive and 86 m on Sunset Inn Circle by Sunset Bay, both open to cars (OSM, checked 2026-12-03); run facing traffic there.",
+      "The loop leaves the trail for about 90 m on Emerald Isle Drive and 86 m on Sunset Inn Circle by Sunset Bay, both open to cars (OSM, checked 2026-12-03).",
       "Special event reservations and permits for White Rock Lake go through the Dallas Park and Recreation special event reservation office, 214-670-8890, Monday to Friday 8:15 am to 5 pm (https://www.dallasparks.org/Faq.aspx?QID=97, checked 2026-12-03)."
     ]
   },
@@ -106,7 +106,6 @@
       "direction": "counterclockwise",
       "surface": "road",
       "difficulty": "moderate",
-      "shared_use": "saturday_morning_group",
       "osm_ways": [
         178552402,
         179494990,
@@ -177,7 +176,7 @@
       "start_node": 12068690773,
       "start_note": "Once round White Rock Lake on the paved White Rock Lake Trail, with two short on-street stretches on Emerald Isle Drive and Sunset Inn Circle on the east shore.",
       "route_guide": {
-        "getting_there": "Park in the free surface lot on the west shore off West Lawther Drive, about 100 m south-east of the start. The start line is on the paved White Rock Lake Trail beside the lake, just north-west of the lot; run the loop counterclockwise, with the lake on your left.",
+        "getting_there": "Park in the free surface lot on the west shore off West Lawther Drive, about 100 m south-east of the start. The start line is on the paved White Rock Lake Trail beside the lake, just north-west of the lot; run the loop counterclockwise, with the lake on your left. On the east shore the loop leaves the trail for about 90 m on Emerald Isle Drive and 86 m on Sunset Inn Circle, both open to cars: run facing traffic there.",
         "ground_checked_at": null
       },
       "checkpoint_count": 4,

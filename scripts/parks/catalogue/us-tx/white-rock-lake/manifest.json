@@ -39,7 +39,6 @@
       "direction": "counterclockwise",
       "surface": "road",
       "difficulty": "moderate",
-      "shared_use": "saturday_morning_group",
       "geometry_source": "osm",
       "source_ref": "way/178552402,way/179494990,way/180430599,way/191947097,way/212583656,way/299398062,way/299398064,way/373275516,way/398073379,way/449161531,way/451675213,way/451675217,way/451675219,way/451675223,way/451675228,way/451675230,way/451675255,way/459188582,way/459188583,way/459188585,way/459188586,way/459188595,way/459188596,way/459209226,way/459209227,way/492447262,way/492447263,way/492838406,way/492838407,way/1225099432,way/1291165864,way/1291165867,way/1302875082,way/1302875083,way/1302875086,way/1302875090,way/1302875091,way/1302875092,way/1302887467,way/1302887469,way/1303123424,way/1303141568,way/1303141569,way/1303141570,way/1303141571,way/1303141572,way/1382768788,way/1382768789,way/1382768790,way/1382768791,way/1382768792,way/1382769665,way/1382777385,way/1382777386,way/1382777387,way/1382777388,way/1382779239,way/1382781867,way/1382781868,way/1382781869,way/1382781870,way/1434974211,way/1447747781,way/1495321425,way/1567210660",
       "source_checked_at": "2026-12-03",
@@ -71,7 +70,7 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the free surface lot on the west shore off West Lawther Drive, about 100 m south-east of the start. The start line is on the paved White Rock Lake Trail beside the lake, just north-west of the lot; run the loop counterclockwise, with the lake on your left.",
+        "getting_there": "Park in the free surface lot on the west shore off West Lawther Drive, about 100 m south-east of the start. The start line is on the paved White Rock Lake Trail beside the lake, just north-west of the lot; run the loop counterclockwise, with the lake on your left. On the east shore the loop leaves the trail for about 90 m on Emerald Isle Drive and 86 m on Sunset Inn Circle, both open to cars: run facing traffic there.",
         "steps": [
           {
             "kind": "start",
