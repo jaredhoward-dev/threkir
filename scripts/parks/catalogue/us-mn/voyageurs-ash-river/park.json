@@ -1,0 +1,152 @@
+{
+ "park": {
+  "slug": "voyageurs-ash-river",
+  "name": "Voyageurs National Park: Ash River",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "voya",
+  "region_code": "US-MN",
+  "country_code": "US",
+  "timezone": "America/Chicago",
+  "website_url": "https://www.nps.gov/thingstodo/hike-kab-ash-trail.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-03",
+  "source_urls": [
+   "https://www.nps.gov/thingstodo/hike-kab-ash-trail.htm",
+   "https://www.nps.gov/voya/planyourvisit/maps.htm",
+   "https://www.nps.gov/thingstodo/images/Kab-Ash-Trail-Map-Updated-2026.jpg",
+   "https://www.nps.gov/voya/planyourvisit/birdwatching.htm",
+   "https://www.nps.gov/voya/planyourvisit/fees.htm",
+   "https://www.nps.gov/voya/planyourvisit/conditions.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27VOYA%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   881194633,
+   881478849
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "Voyageurs National Park has no entrance fee (https://www.nps.gov/voya/planyourvisit/fees.htm, checked 2026-12-03).",
+   "The Kab-Ash Trail is open year round; NPS says it can be narrow and overgrown and may need strong wayfinding, especially in forest and swamp, that some sections are marked with rock cairns hikers should not depend on alone, and that hikers travel at their own risk; the birding page adds that compasses and good topographic maps are a must on the trail system (https://www.nps.gov/thingstodo/hike-kab-ash-trail.htm, https://www.nps.gov/voya/planyourvisit/birdwatching.htm, checked 2026-12-03).",
+   "Pets are not allowed on the Kab-Ash Trail; bring enough food, water, clothing, footwear and insect repellent for the season, and NPS suggests early spring and fall, when biting insects are fewer (https://www.nps.gov/thingstodo/hike-kab-ash-trail.htm, checked 2026-12-03).",
+   "The Kab-Ash Trail's winter use is snowshoeing, and it is not listed as groomed; the Salmi Road entrance in the Kabetogama community is closed, which does not touch these courses (https://www.nps.gov/thingstodo/hike-kab-ash-trail.htm, checked 2026-12-03).",
+   "The park's conditions page listed no trail or road closure at Ash River (https://www.nps.gov/voya/planyourvisit/conditions.htm, checked 2026-12-03).",
+   "Both walked ways are the Kab-Ash Hiking Trail, each within 25 m of the VOYA Kab-Ash Hiking Trail lines in the NPS Public Trails layer, which lists their use as Unknown; the NPS Kab-Ash map draws them as hiking-only trail with the loop east of Meadwood Road (https://www.nps.gov/thingstodo/images/Kab-Ash-Trail-Map-Updated-2026.jpg, https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27VOYA%27&outFields=*&f=geojson, checked 2026-12-03)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "voyageurs-ash-river-5k",
+   "name": "Voyageurs National Park, Ash River 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    881194633,
+    881478849
+   ],
+   "lead_in_via": [
+    8197907930,
+    8197907931,
+    9839977934,
+    9839977935,
+    8195794647,
+    8195794648,
+    8195794670,
+    8195794669
+   ],
+   "loop_via": [
+    8195794669,
+    8195794671,
+    8195794553,
+    8195794552,
+    8195794524,
+    8195794523,
+    8195794499,
+    8195794498,
+    8195794477,
+    8195794476,
+    8195794463,
+    8195794462,
+    8195794442,
+    8195794441,
+    8195794407,
+    8195794406,
+    8195794379,
+    8195794378,
+    8195794358,
+    8195794357,
+    8195794332,
+    8195794331,
+    8195794679,
+    8195701610,
+    8195794669
+   ],
+   "start_note": "Start and finish on the Kab-Ash Trail east of the Meadwood Road trailhead, about 360 m before the loop. One 4.28 km lap of the Kab-Ash loop east of Meadwood Road, through forest and wetland on a narrow, sometimes overgrown hiking trail; the stem to the loop is run both ways. Year round on foot; snowshoe trail in winter, not groomed.",
+   "route_guide": {
+    "getting_there": "Park at the Kab-Ash Trailhead lot on Meadwood Road, on the road to the Ash River Visitor Center. Take the Kab-Ash Trail east across Meadwood Road towards the loop; the start line is about 190 m along the trail from the trailhead. The trail is narrow and can be overgrown: carry a map. No pets on the trail.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "voyageurs-ash-river-10k",
+   "name": "Voyageurs National Park, Ash River 10 km (2 laps)",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    881194633,
+    881478849
+   ],
+   "lead_in_via": [
+    8197907930,
+    8197907931,
+    9839977934,
+    9839977935,
+    8195794647,
+    8195794648,
+    8195794670,
+    8195794669
+   ],
+   "loop_via": [
+    8195794669,
+    8195794671,
+    8195794553,
+    8195794552,
+    8195794524,
+    8195794523,
+    8195794499,
+    8195794498,
+    8195794477,
+    8195794476,
+    8195794463,
+    8195794462,
+    8195794442,
+    8195794441,
+    8195794407,
+    8195794406,
+    8195794379,
+    8195794378,
+    8195794358,
+    8195794357,
+    8195794332,
+    8195794331,
+    8195794679,
+    8195701610,
+    8195794669
+   ],
+   "start_note": "Start and finish on the Kab-Ash Trail west of the Meadwood Road trailhead, run east past the trailhead and up the stem to the loop. Two 4.28 km laps of the Kab-Ash loop east of Meadwood Road, then back down the stem; the stem is run both ways. Narrow, sometimes overgrown hiking trail; snowshoe trail in winter, not groomed.",
+   "route_guide": {
+    "getting_there": "Park at the Kab-Ash Trailhead lot on Meadwood Road, on the road to the Ash River Visitor Center. The start line is on the Kab-Ash Trail about 170 m west of the trailhead, on the side away from the loop; the course runs back east past the trailhead and across Meadwood Road. The trail is narrow and can be overgrown: carry a map. No pets on the trail.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

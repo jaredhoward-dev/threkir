@@ -1,0 +1,779 @@
+{
+  "park": {
+    "slug": "denali-entrance",
+    "name": "Denali National Park and Preserve: Entrance Area",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "dena",
+    "region_code": "US-AK",
+    "country_code": "US",
+    "timezone": "America/Anchorage",
+    "website_url": "https://www.nps.gov/dena/planyourvisit/dayhiking.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "denali-entrance-5k",
+      "name": "Denali National Park, Entrance Area 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4978.9,
+      "lead_in_m": 75.1,
+      "start_line_from_lead_in_start_m": 64.5,
+      "start_finish": {
+        "lat": 63.731401,
+        "lng": -148.920194
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/262782306,way/262975057,way/263393958,way/263393959,way/274893736,way/274893738,way/274893748,way/367207506,way/444582927,way/444582928,way/444582929,way/444582935,way/444582940,way/444582948,way/444582950,way/444582953,way/1080332428",
+      "source_checked_at": "2026-12-03",
+      "geojson": "denali-entrance-5k.geojson",
+      "elevation_m": 69,
+      "checkpoints": [
+        {
+          "lat": 63.736968,
+          "lng": -148.920127
+        },
+        {
+          "lat": 63.736955,
+          "lng": -148.903998
+        },
+        {
+          "lat": 63.732227,
+          "lng": -148.901817
+        },
+        {
+          "lat": 63.725894,
+          "lng": -148.913137
+        }
+      ],
+      "start_gate": {
+        "lat": 63.731401,
+        "lng": -148.920194,
+        "bearing_deg": 207.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 63.731401,
+        "lng": -148.920194,
+        "bearing_deg": 27.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 204,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Denali Visitor Center lots (Lots 1-3) and take the short Taiga Trail path from the west side of the lots into the woods; the start line is on that path, just before it meets the Taiga Trail. The visitor center lots are reached from the Park Road about 1.5 miles from the Parks Highway.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Taiga Loop",
+            "at_m": 11
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 469
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Horseshoe Lake Trail",
+            "at_m": 1353
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Denali Park Road",
+            "at_m": 1457
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1488
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2309
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 2648
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "McKinley Station Trail",
+            "at_m": 2701
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 2701
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 40,
+            "length_m": 1040,
+            "at_m": 3916
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4072
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "McKinley Station Trail",
+            "at_m": 4298
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Spruce Loop",
+            "at_m": 4520
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Taiga Loop",
+            "at_m": 4746
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Denali Park Road",
+            "at_m": 4855
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4989
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "denali-entrance-10k",
+      "name": "Denali National Park, Entrance Area 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9698,
+      "lead_in_m": 375.7,
+      "start_line_from_lead_in_start_m": 224.7,
+      "start_finish": {
+        "lat": 63.731147,
+        "lng": -148.92312
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/262782306,way/262975057,way/263379226,way/263381789,way/263393958,way/263393959,way/268230666,way/274893736,way/274893738,way/274893748,way/367018415,way/367018417,way/367207506,way/444582923,way/444582924,way/444582925,way/444582927,way/444582928,way/444582929,way/444582935,way/444582940,way/444582944,way/444582948,way/444582950,way/444582953,way/1080332428",
+      "source_checked_at": "2026-12-03",
+      "geojson": "denali-entrance-10k.geojson",
+      "elevation_m": 250,
+      "checkpoints": [
+        {
+          "lat": 63.741874,
+          "lng": -148.906576
+        },
+        {
+          "lat": 63.738761,
+          "lng": -148.911813
+        },
+        {
+          "lat": 63.731563,
+          "lng": -148.902521
+        },
+        {
+          "lat": 63.729077,
+          "lng": -148.921452
+        }
+      ],
+      "waypoint_count": 445,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Denali Visitor Center lots (Lots 1-3) and take the short Taiga Trail path from the west side of the lots into the woods; at the Taiga Trail turn left (west) and the start line is about 150 m along, before the Rock Creek Trail junction. The visitor center lots are reached from the Park Road about 1.5 miles from the Parks Highway.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Taiga Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 309
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Horseshoe Lake Trail",
+            "at_m": 1193
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1615
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Horseshoe Lake Trail",
+            "at_m": 1665
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1665
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2116
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 590,
+            "at_m": 2498
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 110,
+            "at_m": 3129
+          },
+          {
+            "kind": "climb",
+            "gain_m": 68,
+            "length_m": 840,
+            "at_m": 3349
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3610
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3841
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Denali Park Road",
+            "at_m": 4368
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4398
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 5220
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 5559
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "McKinley Station Trail",
+            "at_m": 5612
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 5612
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6983
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "McKinley Station Trail",
+            "at_m": 7209
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Spruce Loop",
+            "at_m": 7431
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Taiga Loop",
+            "at_m": 7657
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Denali Park Road",
+            "at_m": 7765
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Roadside Trail",
+            "at_m": 7790
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7790
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 59,
+            "length_m": 790,
+            "at_m": 8369
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Meadowview Trail",
+            "at_m": 8960
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rock Creek Trail",
+            "at_m": 9509
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Taiga Loop",
+            "at_m": 9849
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 9849
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "denali-entrance-half",
+      "name": "Denali National Park, Entrance Area half marathon (2 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 10256.4,
+      "lead_in_m": 375.7,
+      "start_line_from_lead_in_start_m": 83.3,
+      "start_finish": {
+        "lat": 63.731354,
+        "lng": -148.920437
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/262782306,way/262975057,way/263379226,way/263381789,way/263393958,way/263393959,way/263393961,way/268230666,way/274893736,way/274893738,way/274893748,way/367018415,way/367018417,way/444582923,way/444582924,way/444582925,way/444582927,way/444582928,way/444582929,way/444582930,way/444582935,way/444582940,way/444582944,way/444582948,way/444582950,way/1080332428",
+      "source_checked_at": "2026-12-03",
+      "geojson": "denali-entrance-half.geojson",
+      "elevation_m": 509,
+      "checkpoints": [
+        {
+          "lat": 63.742617,
+          "lng": -148.911476
+        },
+        {
+          "lat": 63.732358,
+          "lng": -148.901418
+        },
+        {
+          "lat": 63.726985,
+          "lng": -148.924048
+        },
+        {
+          "lat": 63.739256,
+          "lng": -148.908577
+        },
+        {
+          "lat": 63.736894,
+          "lng": -148.908848
+        },
+        {
+          "lat": 63.727163,
+          "lng": -148.916835
+        }
+      ],
+      "start_gate": {
+        "lat": 63.731354,
+        "lng": -148.920437,
+        "bearing_deg": 279,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 63.731354,
+        "lng": -148.920437,
+        "bearing_deg": 99,
+        "half_width_m": 15
+      },
+      "waypoint_count": 939,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Denali Visitor Center lots (Lots 1-3) and take the short Taiga Trail path from the west side of the lots into the woods; the start line is on the Taiga Trail a few metres west of where the path meets it. The visitor center lots are reached from the Park Road about 1.5 miles from the Parks Highway.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Taiga Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 450
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Horseshoe Lake Trail",
+            "at_m": 1334
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1757
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Horseshoe Lake Trail",
+            "at_m": 1806
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1806
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2257
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 590,
+            "at_m": 2639
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 110,
+            "at_m": 3271
+          },
+          {
+            "kind": "climb",
+            "gain_m": 68,
+            "length_m": 840,
+            "at_m": 3490
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3751
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3982
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Denali Park Road",
+            "at_m": 4510
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4540
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 5361
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 5700
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "McKinley Station Trail",
+            "at_m": 5753
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 5753
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 970,
+            "at_m": 6968
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Morino Loop",
+            "at_m": 7783
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Spruce Loop",
+            "at_m": 8095
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Taiga Loop",
+            "at_m": 8357
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Denali Park Road",
+            "at_m": 8465
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Roadside Trail",
+            "at_m": 8490
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8490
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 59,
+            "length_m": 790,
+            "at_m": 9069
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Meadowview Trail",
+            "at_m": 9660
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rock Creek Trail",
+            "at_m": 10209
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Taiga Loop",
+            "at_m": 10549
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 10549
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Taiga Loop",
+            "at_m": 20805
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 20805
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

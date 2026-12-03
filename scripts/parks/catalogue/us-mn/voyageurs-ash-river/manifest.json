@@ -1,0 +1,299 @@
+{
+  "park": {
+    "slug": "voyageurs-ash-river",
+    "name": "Voyageurs National Park: Ash River",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "voya",
+    "region_code": "US-MN",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.nps.gov/thingstodo/hike-kab-ash-trail.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "voyageurs-ash-river-5k",
+      "name": "Voyageurs National Park, Ash River 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4285.7,
+      "lead_in_m": 829.7,
+      "start_line_from_lead_in_start_m": 472.5,
+      "start_finish": {
+        "lat": 48.421291,
+        "lng": -92.844577
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/881194633,way/881478849",
+      "source_checked_at": "2026-12-03",
+      "geojson": "voyageurs-ash-river-5k.geojson",
+      "elevation_m": 125,
+      "checkpoints": [
+        {
+          "lat": 48.41468,
+          "lng": -92.843405
+        },
+        {
+          "lat": 48.41196,
+          "lng": -92.829655
+        },
+        {
+          "lat": 48.415687,
+          "lng": -92.832951
+        }
+      ],
+      "waypoint_count": 257,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Kab-Ash Trailhead lot on Meadwood Road, on the road to the Ash River Visitor Center. Take the Kab-Ash Trail east across Meadwood Road towards the loop; the start line is about 190 m along the trail from the trailhead. The trail is narrow and can be overgrown: carry a map. No pets on the trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Kab-Ash Hiking Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 560,
+            "at_m": 211
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 170,
+            "at_m": 822
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 50,
+            "length_m": 880,
+            "at_m": 1673
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 480,
+            "at_m": 2931
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "voyageurs-ash-river-10k",
+      "name": "Voyageurs National Park, Ash River 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4285.7,
+      "lead_in_m": 829.7,
+      "start_line_from_lead_in_start_m": 115.3,
+      "start_finish": {
+        "lat": 48.4211,
+        "lng": -92.846572
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/881194633,way/881478849",
+      "source_checked_at": "2026-12-03",
+      "geojson": "voyageurs-ash-river-10k.geojson",
+      "elevation_m": 232,
+      "checkpoints": [
+        {
+          "lat": 48.415988,
+          "lng": -92.843542
+        },
+        {
+          "lat": 48.41196,
+          "lng": -92.829655
+        },
+        {
+          "lat": 48.416214,
+          "lng": -92.835021
+        },
+        {
+          "lat": 48.415987,
+          "lng": -92.843542
+        },
+        {
+          "lat": 48.41196,
+          "lng": -92.829654
+        },
+        {
+          "lat": 48.416215,
+          "lng": -92.835021
+        }
+      ],
+      "waypoint_count": 518,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Kab-Ash Trailhead lot on Meadwood Road, on the road to the Ash River Visitor Center. The start line is on the Kab-Ash Trail about 170 m west of the trailhead, on the side away from the loop; the course runs back east past the trailhead and across Meadwood Road. The trail is narrow and can be overgrown: carry a map. No pets on the trail.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Kab-Ash Hiking Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Meadwood Road",
+            "at_m": 176
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 250,
+            "at_m": 265
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 560,
+            "at_m": 568
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 170,
+            "at_m": 1179
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 50,
+            "length_m": 880,
+            "at_m": 2030
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 480,
+            "at_m": 3288
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 410,
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Meadwood Road",
+            "at_m": 9824
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
