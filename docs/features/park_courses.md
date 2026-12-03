@@ -4,8 +4,8 @@ Standing time-trial courses in state and national parks, each with a yearly
 leaderboard. There is no organiser and no race day: a run that covers the course
 is timed against it. Virginia was the pilot; the US National Parks follow
 (issue #1542: Maine, Ohio, Indiana, West Virginia, Kentucky, North Carolina,
-Tennessee, South Carolina, Arkansas, Colorado, California, Arizona and
-Wyoming so far). Issue #1313;
+Tennessee, South Carolina, Arkansas, Colorado, California, Arizona, Utah,
+Nevada, Washington and Wyoming so far). Issue #1313;
 decisions § 2383.
 
 ## What ships today
