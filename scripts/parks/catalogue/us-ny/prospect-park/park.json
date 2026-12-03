@@ -156,56 +156,56 @@
           6641865956,
           6584737771
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where two asphalt park paths meet; one continuous path on the Alliance park map"
       },
       {
         "nodes": [
           740202338,
           10872145313
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where the Lullwater Trail meets one end of the Lullwater Bridge; one continuous trail on the Alliance park map"
       },
       {
         "nodes": [
           740202339,
           12141163164
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where the Lullwater Trail meets the other end of the Lullwater Bridge; one continuous trail on the Alliance park map"
       },
       {
         "nodes": [
           42510046,
           14145355884
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where a compacted park path meets a concrete one; one continuous path on the Alliance park map"
       },
       {
         "nodes": [
           1258976105,
           14145355879
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where a park path with no surface mapped meets a concrete one; one continuous path on the Alliance park map"
       },
       {
         "nodes": [
           2645335464,
           3783475593
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where a paved park path meets the East Drive at its pedestrian lane; the path reaches the drive on the Alliance park map"
       },
       {
         "nodes": [
           6584716545,
           12142437753
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where two asphalt park paths meet; one continuous path on the Alliance park map"
       },
       {
         "nodes": [
           13836157789,
           4317321780
         ],
-        "reason": "near-miss junction where two paved park paths meet; one continuous path on the Alliance park map"
+        "reason": "near-miss junction where a paved park path meets the East Drive at its pedestrian lane; the path reaches the drive on the Alliance park map"
       }
     ],
     "access_notes": [
@@ -468,7 +468,6 @@
         2645335504,
         6601519004,
         6601412866,
-        6601412867,
         6601412864,
         6621238799,
         6603865643,
@@ -608,9 +607,9 @@
         6593895178,
         6593895159
       ],
-      "start_note": "Start and finish on a short concrete path in the south-west of the park, about 70 m from the loop. One 9.9 km lap at 0 % backtracking that winds through the east and south of the park: the East Drive's pedestrian lane, Center Drive, the Midwood and Lullwater trails, the Peninsula Trail, the Lakeside paths and stretches of the bridle trail. Paved park paths with dirt, woodchip and gravel stretches. Picked by scout.mjs with the Park Drive ways added to its network; the Alliance's own 3.36-mile Park Drive loop is longer than any 5K or 10K lap the gate allows.",
+      "start_note": "Start and finish on a short concrete path in the south-west of the park, about 40 m from the loop. One 9.9 km lap at 0 % backtracking that winds through the east and south of the park: the East Drive's pedestrian lane, Center Drive, the Midwood and Lullwater trails, the Peninsula Trail, the Lakeside paths and stretches of the bridle trail. Paved park paths with dirt, woodchip and gravel stretches. Picked by scout.mjs with the Park Drive ways added to its network; the Alliance's own 3.36-mile Park Drive loop is longer than any 5K or 10K lap the gate allows.",
       "route_guide": {
-        "getting_there": "The start line is on a short concrete path off the paths by the Lake in the south-west of the park. The nearest car parks OSM maps are about 400 m to the south-west, off Prospect Park Southwest; follow the park paths in from there.",
+        "getting_there": "The start line is on a short concrete path off the paths by the Lake in the south-west of the park, about 100 m in from Prospect Park Southwest. The nearest car park OSM maps as open to the public is about 440 m west, off Prospect Avenue in Windsor Terrace, and OSM maps on-street parking along Prospect Avenue; walk east to Prospect Park Southwest and follow the park paths in. On the East Drive and Center Drive keep to the pedestrian lane: cyclists ride the centre lanes.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 12
