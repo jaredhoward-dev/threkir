@@ -11,13 +11,7 @@
     "website_url": "https://www.nps.gov/bibe/planyourvisit/mountain_hikes.htm"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "big-bend-chisos-basin-half",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -47,59 +41,47 @@
       "course_shape": "loop",
       "distance_m": 21097.5,
       "laps": 1,
-      "lap_m": 21077.7,
-      "lead_in_m": 429.9,
-      "start_line_from_lead_in_start_m": 419.9,
+      "lap_m": 18699.1,
+      "lead_in_m": 1226,
+      "start_line_from_lead_in_start_m": 26.8,
       "start_finish": {
-        "lat": 29.269255,
-        "lng": -103.303582
+        "lat": 29.273995,
+        "lng": -103.305239
       },
       "surface": "trail",
-      "seasonal_closures": [
-        {
-          "closed_from": "02-01",
-          "reopens_on": "06-01"
-        }
-      ],
       "geometry_source": "osm",
-      "source_ref": "way/161797457,way/161797458,way/161797459,way/161797464,way/161799321,way/166620796,way/166620798,way/185961433,way/258914509,way/258914510,way/387275081,way/681470520,way/681470524,way/955113735,way/1123302010,way/1123396354,way/1123570908,way/1123663069",
+      "source_ref": "way/161797457,way/161797458,way/161797459,way/161797464,way/161799321,way/166620796,way/166620798,way/185961433,way/387275081,way/681470520,way/681470524,way/955113735,way/1123302010,way/1123396354,way/1123570908,way/1123663069",
       "source_checked_at": "2026-12-03",
       "geojson": "big-bend-chisos-basin-half.geojson",
-      "elevation_m": 921,
+      "elevation_m": 908,
       "checkpoints": [
         {
-          "lat": 29.252285,
-          "lng": -103.301508
+          "lat": 29.255053,
+          "lng": -103.300583
         },
         {
-          "lat": 29.236384,
-          "lng": -103.294817
+          "lat": 29.239018,
+          "lng": -103.299003
         },
         {
-          "lat": 29.228694,
-          "lng": -103.30362
+          "lat": 29.23777,
+          "lng": -103.30162
         },
         {
-          "lat": 29.249884,
-          "lng": -103.309271
+          "lat": 29.253503,
+          "lng": -103.305919
         }
       ],
-      "end_gate": {
-        "lat": 29.269255,
-        "lng": -103.303582,
-        "bearing_deg": 356.6,
-        "half_width_m": 15
-      },
-      "waypoint_count": 1150,
+      "waypoint_count": 1260,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the Chisos Basin parking area and walk to the Chisos Basin Trailhead. Take the trail toward the Laguna Meadows and Pinnacles trails; the start line is about 400 m along, just before the trail splits. Carry at least a gallon of water: there is no reliable water on the trail.",
+        "getting_there": "Park in the Chisos Basin parking area and walk to the Chisos Basin Trailhead. Take the Window Trail down from the trailhead; the start line is on it about 760 m along. Carry at least a gallon of water: there is no reliable water on the trail.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "way": "path"
+            "name": "Window Trail"
           },
           {
             "kind": "direction",
@@ -108,48 +90,65 @@
           },
           {
             "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 758
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 758
+          },
+          {
+            "kind": "climb",
+            "gain_m": 79,
+            "length_m": 820,
+            "at_m": 1149
+          },
+          {
+            "kind": "junction",
             "turn": "straight",
             "name": "Laguna Meadows Trail",
-            "at_m": 10
+            "at_m": 1199
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Pinnacles Trail",
-            "at_m": 103
+            "at_m": 1292
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 103
+            "at_m": 1292
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 775
+            "at_m": 1965
           },
           {
             "kind": "climb",
             "gain_m": 130,
             "length_m": 1240,
-            "at_m": 905
+            "at_m": 2095
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 961
+            "at_m": 2150
           },
           {
             "kind": "climb",
             "gain_m": 15,
             "length_m": 230,
-            "at_m": 2247
+            "at_m": 3437
           },
           {
             "kind": "climb",
             "gain_m": 186,
             "length_m": 1610,
-            "at_m": 2528
+            "at_m": 3717
           },
           {
             "kind": "checkpoint",
@@ -161,54 +160,43 @@
             "kind": "climb",
             "gain_m": 120,
             "length_m": 490,
-            "at_m": 4223
+            "at_m": 5412
           },
           {
             "kind": "climb",
             "gain_m": 49,
             "length_m": 270,
-            "at_m": 4743
+            "at_m": 5932
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Boot Canyon Trail",
-            "at_m": 5003
+            "at_m": 6192
           },
           {
             "kind": "climb",
             "gain_m": 23,
             "length_m": 290,
-            "at_m": 6015
+            "at_m": 7205
           },
           {
             "kind": "climb",
-            "gain_m": 193,
-            "length_m": 2370,
-            "at_m": 6820
+            "gain_m": 55,
+            "length_m": 830,
+            "at_m": 8010
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Pinnacles Trail",
-            "at_m": 6878
+            "at_m": 8067
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Boot Canyon Trail",
-            "at_m": 6931
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "East Rim Trail",
-            "at_m": 7625
-          },
-          {
-            "kind": "surface",
-            "surface": "unpaved",
-            "at_m": 7625
+            "at_m": 8120
           },
           {
             "kind": "checkpoint",
@@ -218,32 +206,21 @@
           },
           {
             "kind": "climb",
-            "gain_m": 28,
-            "length_m": 280,
-            "at_m": 10272
+            "gain_m": 19,
+            "length_m": 260,
+            "at_m": 8918
           },
           {
             "kind": "climb",
-            "gain_m": 13,
-            "length_m": 250,
-            "at_m": 11095
+            "gain_m": 100,
+            "length_m": 1600,
+            "at_m": 9218
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "South Rim Trail",
-            "at_m": 11432
-          },
-          {
-            "kind": "surface",
-            "surface": "dirt",
-            "at_m": 11432
-          },
-          {
-            "kind": "climb",
-            "gain_m": 29,
-            "length_m": 480,
-            "at_m": 11527
+            "at_m": 10243
           },
           {
             "kind": "checkpoint",
@@ -255,19 +232,19 @@
             "kind": "junction",
             "turn": "left",
             "name": "Laguna Meadow Trail",
-            "at_m": 14689
+            "at_m": 13500
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Laguna Meadows Trail",
-            "at_m": 15670
+            "at_m": 14481
           },
           {
             "kind": "climb",
             "gain_m": 12,
             "length_m": 190,
-            "at_m": 16187
+            "at_m": 14998
           },
           {
             "kind": "checkpoint",
@@ -279,12 +256,23 @@
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 21088
+            "at_m": 19898
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 21088
+            "at_m": 19898
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Window Trail",
+            "at_m": 20339
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 20339
           },
           {
             "kind": "finish",
@@ -293,12 +281,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line is 9.9 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "big-bend-chisos-basin-marathon",

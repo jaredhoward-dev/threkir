@@ -2629,19 +2629,32 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:03:06Z",
+  "osm_base": "2026-12-03T23:06:51Z",
   "ends": [
    {
-    "lat": 29.269255,
-    "lng": -103.303582,
+    "lat": 29.273995,
+    "lng": -103.305239,
     "parking": [
      {
-      "id": "way/1256708817",
-      "lat": 29.2684556,
-      "lng": -103.3024531,
-      "m": 141,
+      "id": "way/161789918",
+      "lat": 29.2747211,
+      "lng": -103.3013318,
+      "m": 387,
       "tags": {
        "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/755597844",
+      "lat": 29.2771351,
+      "lng": -103.3030002,
+      "m": 411,
+      "tags": {
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Window Trailhead",
+       "parking": "surface"
       },
       "inside": []
      },
@@ -2649,20 +2662,10 @@
       "id": "way/1255468386",
       "lat": 29.2700697,
       "lng": -103.300547,
-      "m": 308,
+      "m": 631,
       "tags": {
        "amenity": "parking",
        "name": "Chisos Basin Parking"
-      },
-      "inside": []
-     },
-     {
-      "id": "way/1255468388",
-      "lat": 29.2696538,
-      "lng": -103.2999913,
-      "m": 351,
-      "tags": {
-       "amenity": "parking"
       },
       "inside": []
      }
