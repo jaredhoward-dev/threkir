@@ -177,26 +177,11 @@
         1424461655
       ],
       "lead_in_via": [
-        608520168,
-        608520167,
-        2310470908,
-        608520166,
-        608520165,
-        4396277933
+        4402917906,
+        6994297085,
+        4199539063
       ],
       "loop_via": [
-        4396277933,
-        4396277932,
-        4396286685,
-        13687517681,
-        13687517682,
-        4396277930,
-        4396289961,
-        4199539060,
-        4199539059,
-        1907818743,
-        4199539067,
-        4199539066,
         4199539063,
         1907818732,
         1907818742,
@@ -435,11 +420,23 @@
         608520163,
         608520164,
         2310470907,
-        4396277933
+        4396277933,
+        4396277932,
+        4396286685,
+        13687517681,
+        13687517682,
+        4396277930,
+        4396289961,
+        4199539060,
+        4199539059,
+        1907818743,
+        4199539067,
+        4199539066,
+        4199539063
       ],
-      "start_note": "One 4.97 km lap at 0 % backtracking through the south-west of the park: north on the Putnam Greenway, the John Kieran Nature Trail by Van Cortlandt Lake, the John Muir Trail and the cross-country paths of Vault Hill, back south past the Parade Ground. Start 76 m up a short lead-in path south of the Van Cortlandt House Museum.",
+      "start_note": "One 4.97 km lap at 0 % backtracking through the south-west of the park: north on the Putnam Greenway, the John Kieran Nature Trail by Van Cortlandt Lake, the John Muir Trail and the cross-country paths of Vault Hill, back south past the Parade Ground. Start on the Putnam Greenway near the golf clubhouse, 8.2 m up a 21.7 m lead-in, about 100 m north of the Golf House lot.",
       "route_guide": {
-        "getting_there": "Start on the asphalt path south of the Van Cortlandt House Museum, where it meets the path that runs east from Broadway at West 242nd Street. The nearest car park OSM maps without access limits is about 190 m north, beside the museum; walk south on the asphalt path to the start. The Alliance's Parade Ground map says parking there is by permit only, so check the signs; the 242 St subway station is about 250 m south-west. Cyclists share the Putnam Greenway. Cross Rockwood Drive with care each lap.",
+        "getting_there": "Park in the Golf House lot off Van Cortlandt Avenue West, beside the golf clubhouse (it closes at 7 pm), and walk about 100 m north to the Putnam Greenway; the start line is on the greenway just before it crosses a bridge. From the 242 St subway station (1 train) on Broadway, take the Van Cortlandt Park Greenway path east about 450 m to the same spot. Cyclists share both greenways. Cross Rockwood Drive with care each lap.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 8
@@ -517,26 +514,11 @@
         1493787592
       ],
       "lead_in_via": [
-        608520168,
-        608520167,
-        2310470908,
-        608520166,
-        608520165,
-        4396277933
+        4402917906,
+        6994297085,
+        4199539063
       ],
       "loop_via": [
-        4396277933,
-        4396277932,
-        4396286685,
-        13687517681,
-        13687517682,
-        4396277930,
-        4396289961,
-        4199539060,
-        4199539059,
-        1907818743,
-        4199539067,
-        4199539066,
         4199539063,
         1907818732,
         1907818742,
@@ -985,11 +967,23 @@
         608520163,
         608520164,
         2310470907,
-        4396277933
+        4396277933,
+        4396277932,
+        4396286685,
+        13687517681,
+        13687517682,
+        4396277930,
+        4396289961,
+        4199539060,
+        4199539059,
+        1907818743,
+        4199539067,
+        4199539066,
+        4199539063
       ],
       "start_note": "One 10.0 km lap at 0 % backtracking: the Putnam Greenway north, east into Croton Woods and the Old Croton Aqueduct Trail, back west on the John Muir Trail and through the Vault Hill cross-country paths. The gate finds no at-grade crossing of the parkways; the one road crossed at grade is Rockwood Drive, a park road. Same start as the 5K.",
       "route_guide": {
-        "getting_there": "Start on the asphalt path south of the Van Cortlandt House Museum, where it meets the path that runs east from Broadway at West 242nd Street. The nearest car park OSM maps without access limits is about 190 m north, beside the museum; walk south on the asphalt path to the start. The Alliance's Parade Ground map says parking there is by permit only, so check the signs; the 242 St subway station is about 250 m south-west. Cyclists share the Putnam Greenway. Cross Rockwood Drive with care each lap.",
+        "getting_there": "Park in the Golf House lot off Van Cortlandt Avenue West, beside the golf clubhouse (it closes at 7 pm), and walk about 100 m north to the Putnam Greenway; the start line is on the greenway just before it crosses a bridge. From the 242 St subway station (1 train) on Broadway, take the Van Cortlandt Park Greenway path east about 450 m to the same spot. Cyclists share both greenways. Cross Rockwood Drive with care each lap.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 8
@@ -1070,26 +1064,11 @@
         1493787588
       ],
       "lead_in_via": [
-        608520168,
-        608520167,
-        2310470908,
-        608520166,
-        608520165,
-        4396277933
+        4402917906,
+        6994297085,
+        4199539063
       ],
       "loop_via": [
-        4396277933,
-        4396277932,
-        4396286685,
-        13687517681,
-        13687517682,
-        4396277930,
-        4396289961,
-        4199539060,
-        4199539059,
-        1907818743,
-        4199539067,
-        4199539066,
         4199539063,
         1907818732,
         1907818742,
@@ -1592,11 +1571,23 @@
         608520163,
         608520164,
         2310470907,
-        4396277933
+        4396277933,
+        4396277932,
+        4396286685,
+        13687517681,
+        13687517682,
+        4396277930,
+        4396289961,
+        4199539060,
+        4199539059,
+        1907818743,
+        4199539067,
+        4199539066,
+        4199539063
       ],
       "start_note": "Two 10.55 km laps at 0 % backtracking over much of the 10K's ground (Putnam Greenway, Croton Woods and the Old Croton Aqueduct Trail, the John Muir Trail, Vault Hill). The gate finds no at-grade crossing of the parkways; the one road crossed at grade is Rockwood Drive. Same start as the 5K.",
       "route_guide": {
-        "getting_there": "Start on the asphalt path south of the Van Cortlandt House Museum, where it meets the path that runs east from Broadway at West 242nd Street. The nearest car park OSM maps without access limits is about 190 m north, beside the museum; walk south on the asphalt path to the start. The Alliance's Parade Ground map says parking there is by permit only, so check the signs; the 242 St subway station is about 250 m south-west. Cyclists share the Putnam Greenway. Cross Rockwood Drive with care each lap.",
+        "getting_there": "Park in the Golf House lot off Van Cortlandt Avenue West, beside the golf clubhouse (it closes at 7 pm), and walk about 100 m north to the Putnam Greenway; the start line is on the greenway just before it crosses a bridge. From the 242 St subway station (1 train) on Broadway, take the Van Cortlandt Park Greenway path east about 450 m to the same spot. Cyclists share both greenways. Cross Rockwood Drive with care each lap.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 8
