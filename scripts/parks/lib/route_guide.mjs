@@ -16,7 +16,7 @@
 // Pure and deterministic, like the rest of `lib/`; `build.mjs` writes the
 // result into `manifest.json` and `--check` compares it.
 
-import { haversineM, roadConnectorRuns } from './course_geometry.mjs';
+import { haversineM, pedestrianMotorAccess, roadConnectorRuns } from './course_geometry.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 import { fordCrossingsAlong } from './waterways.mjs';
 
@@ -174,6 +174,8 @@ export function surfaceClass(tags) {
 
 /**
  * How an unnamed way reads in a guide: a fire road, a park road, or a path.
+ * A `highway=pedestrian` way open to motor traffic (`pedestrianMotorAccess`)
+ * is a road; a car-free one is a path.
  *
  * @param {Record<string, string>} tags
  * @returns {'fire_road' | 'road' | 'path'}
@@ -181,6 +183,9 @@ export function surfaceClass(tags) {
 export function wayKind(tags) {
 	if (tags.highway === 'track') return 'fire_road';
 	if (tags.highway === 'service' || tags.highway === 'unclassified' || tags.highway === 'residential') {
+		return 'road';
+	}
+	if (pedestrianMotorAccess(tags) !== null) {
 		return 'road';
 	}
 	return 'path';

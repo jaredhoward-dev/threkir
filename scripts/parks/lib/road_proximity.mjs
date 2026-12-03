@@ -10,6 +10,8 @@
 // behind the start, `RUNOUT_M` along the direction of travel, flagged only when
 // that stretch reaches a roadway.
 
+import { PEDESTRIAN_MOTOR_KEYS, pedestrianMotorAccess } from './course_geometry.mjs';
+
 /** How far past a finish a runner slows down, and behind a start they wait. */
 export const RUNOUT_M = 30;
 
@@ -26,6 +28,48 @@ export const MOTOR_ROADS = Object.freeze([
 ]);
 
 /**
+ * The class a `highway=pedestrian` way open to motor traffic
+ * (`pedestrianMotorAccess`) counts as: a motor road below `service`, so a
+ * course crossing one is told so and an end beside one is checked, but never
+ * a class the gate's `major_road_crossing` bans or wants a signal at
+ * (decisions § 2812).
+ */
+export const PEDESTRIAN_MOTOR_CLASS = 'pedestrian';
+
+/** Every class a road can count as, most major first: `MOTOR_ROADS`, then `PEDESTRIAN_MOTOR_CLASS`. */
+export const ROAD_CLASSES = Object.freeze([...MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS]);
+
+/**
+ * The tags a fetch keeps on a pedestrian way so `motorRoadClass` can be
+ * decided again from the snapshot: the motor-access keys and `area`.
+ */
+export const PEDESTRIAN_ROAD_TAGS = Object.freeze([...PEDESTRIAN_MOTOR_KEYS, 'area']);
+
+/**
+ * The Overpass `highway` pattern for every way that may be a motor road:
+ * `MOTOR_ROADS` and their `_link` ramps, and `highway=pedestrian`, which
+ * `motorRoadClass` then keeps only when it is open to motors.
+ */
+export const ROAD_FETCH_PATTERN = `^((${MOTOR_ROADS.join('|')})(_link)?|${PEDESTRIAN_MOTOR_CLASS})$`;
+
+/**
+ * The road class a way counts as, from its tags, or null when it is no motor
+ * road: its `highway` (less a `_link` suffix) when that is one of
+ * `MOTOR_ROADS`, `PEDESTRIAN_MOTOR_CLASS` for a `highway=pedestrian` line open
+ * to motor traffic. A pedestrian area (`area=yes`) is a plaza whose outline
+ * is not a line anyone drives or runs out onto, so it is none.
+ *
+ * @param {Record<string, string>} tags
+ * @returns {string | null}
+ */
+export function motorRoadClass(tags) {
+	const highway = (tags.highway ?? '').replace(/_link$/, '');
+	if (MOTOR_ROADS.includes(highway)) return highway;
+	if (tags.highway === 'pedestrian' && tags.area !== 'yes' && pedestrianMotorAccess(tags) !== null) return PEDESTRIAN_MOTOR_CLASS;
+	return null;
+}
+
+/**
  * A runout stretch that comes this close to a road's centre line runs onto
  * the roadway. Not a wider band: a trail beside a highway sits 8-12 m from it
  * for kilometres (the Capital Trail and Route 5), and that is not the problem.
@@ -38,6 +82,9 @@ const rad = Math.PI / 180;
 /**
  * @typedef {{ lat: number, lng: number }} LatLng
  * @typedef {{ name: string | null, highway: string, line: LatLng[] }} Road
+ *   `highway` is the road's class as `motorRoadClass` reads it (a `_link`
+ *   suffix may stay): `PEDESTRIAN_MOTOR_CLASS` only for a pedestrian way
+ *   already found open to motors.
  */
 
 /**
@@ -103,7 +150,7 @@ export function nearestRoad(p, roads) {
 	/** @type {{ road: Road, m: number } | null} */
 	let best = null;
 	for (const road of roads) {
-		if (!MOTOR_ROADS.includes(road.highway.replace(/_link$/, ''))) continue;
+		if (!ROAD_CLASSES.includes(road.highway.replace(/_link$/, ''))) continue;
 		const m = distanceToLineM(p, road.line);
 		if (!best || m < best.m) best = { road, m };
 	}

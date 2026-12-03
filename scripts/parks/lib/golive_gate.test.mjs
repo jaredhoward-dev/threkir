@@ -116,6 +116,7 @@ test('a motorway or trunk crossing fails; a primary fails only without a signal;
 	assert.deepEqual(run({ highway: 'primary', name: 'Main Street' }, { highway: 'traffic_signals' }), []);
 	assert.deepEqual(run({ highway: 'secondary', name: 'Side Road' }), []);
 	assert.deepEqual(run({ highway: 'trunk', name: 'Route 5', bridge: 'yes' }), [], 'a road on a bridge is not at grade');
+	assert.deepEqual(run({ highway: 'pedestrian', name: 'Bus Mall', motor_vehicle: 'no', bus: 'yes' }), [], 'a pedestrian way open to motors is never a major road');
 });
 
 test('a crossing across a trail_review join is caught once, not hidden by the join', () => {
@@ -226,6 +227,13 @@ test('end runout: a start whose waiting area reaches a roadway fails', () => {
 	const f = gateCourse(input({ snapshot: snap }));
 	assert.ok(checks(f).includes('end_runout'));
 	assert.match(f.find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto Park Road/);
+});
+
+test('end runout: a start whose waiting area reaches a pedestrian way open to motors fails', () => {
+	const behind = { id: 8, name: null, highway: 'pedestrian', line: [{ lat: 0, lng: -0.001 }, { lat: 0, lng: -0.0001 }] };
+	const snap = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [behind] }] } };
+	const f = gateCourse(input({ snapshot: snap }));
+	assert.match(f.find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto an unnamed pedestrian road/);
 });
 
 test('a join wider than 10 m fails the park', () => {

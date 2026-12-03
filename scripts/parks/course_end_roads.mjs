@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { REVIEW_WITHIN_M, RUNOUT_M, endReport, osmBbox } from './lib/road_proximity.mjs';
+import { REVIEW_WITHIN_M, RUNOUT_M, endReport, motorRoadClass, osmBbox } from './lib/road_proximity.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 const OSM_API = 'https://api.openstreetmap.org/api/0.6';
@@ -39,7 +39,7 @@ async function roadsNear(p) {
 	const nodes = new Map();
 	for (const e of elements) if (e.type === 'node') nodes.set(e.id, { lat: e.lat, lng: e.lon });
 	return elements
-		.filter((e) => e.type === 'way' && e.tags?.highway)
+		.filter((e) => e.type === 'way' && e.tags?.highway && motorRoadClass(e.tags) !== null)
 		.map((e) => ({
 			name: e.tags.name ?? null,
 			highway: e.tags.highway,

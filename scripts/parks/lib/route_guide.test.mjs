@@ -85,6 +85,8 @@ test('wayKind reads a track as a fire road and a service way as a road', () => {
 	assert.equal(wayKind({ highway: 'service' }), 'road');
 	assert.equal(wayKind({ highway: 'footway' }), 'path');
 	assert.equal(wayKind({}), 'path');
+	assert.equal(wayKind({ highway: 'pedestrian' }), 'path', 'a car-free drive');
+	assert.equal(wayKind({ highway: 'pedestrian', motor_vehicle: 'delivery' }), 'road');
 });
 
 test('rotationOf and pointInRing', () => {
@@ -467,6 +469,13 @@ test('a road crossed at grade is a road crossing with its name and signal', () =
 		{ kind: 'crossing', crossing: 'road', at_m: 111 },
 	]);
 	assert.equal(routeGuideRefusal(g), null);
+});
+
+test('a pedestrian way open to motors crossed at grade is a road crossing; a car-free one is not', () => {
+	const g = linear({ roadCrossings: { ...roadThrough(3, { highway: 'pedestrian', name: 'Market Street', motor_vehicle: 'destination' }, {}) } });
+	assert.deepEqual(roadCrossingSteps(g), [{ kind: 'crossing', crossing: 'road', name: 'Market Street', at_m: 44 }]);
+	const free = linear({ roadCrossings: { ...roadThrough(3, { highway: 'pedestrian', name: 'Park Drive' }, {}) } });
+	assert.deepEqual(roadCrossingSteps(free), []);
 });
 
 test('a course with no road crossing data, or crossing no road, reads as it did before', () => {

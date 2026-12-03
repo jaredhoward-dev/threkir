@@ -3,7 +3,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { REVIEW_WITHIN_M, bearingDeg, distanceToLineM, endReport, nearestRoad, offsetPoint, osmBbox } from './road_proximity.mjs';
+import {
+	MOTOR_ROADS,
+	PEDESTRIAN_MOTOR_CLASS,
+	REVIEW_WITHIN_M,
+	ROAD_CLASSES,
+	bearingDeg,
+	distanceToLineM,
+	endReport,
+	motorRoadClass,
+	nearestRoad,
+	offsetPoint,
+	osmBbox,
+} from './road_proximity.mjs';
 
 const M = 1 / 111_195; // ~degrees of latitude per metre
 
@@ -31,6 +43,26 @@ test('nearestRoad skips trails and keeps motor roads, links included', () => {
 	];
 	assert.equal(nearestRoad(p, roads)?.road.name, 'Ramp');
 	assert.equal(nearestRoad(p, [roads[0]]), null);
+});
+
+test('motorRoadClass: motor roads by highway, a pedestrian way only when open to motors, and that class last', () => {
+	assert.equal(motorRoadClass({ highway: 'primary_link' }), 'primary');
+	assert.equal(motorRoadClass({ highway: 'footway' }), null);
+	assert.equal(motorRoadClass({ highway: 'pedestrian' }), null);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'private' }), null);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'yes' }), PEDESTRIAN_MOTOR_CLASS);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', psv: 'yes' }), PEDESTRIAN_MOTOR_CLASS);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'yes', area: 'yes' }), null);
+	assert.deepEqual(ROAD_CLASSES, [...MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS]);
+	assert.ok(!MOTOR_ROADS.includes(PEDESTRIAN_MOTOR_CLASS), 'a car-free pedestrian way never counts by its highway alone');
+});
+
+test('a finish whose runout reaches a pedestrian way open to motors is flagged', () => {
+	const ahead = end.lat + 10 * M;
+	const roads = [{ name: 'Bus Mall', highway: PEDESTRIAN_MOTOR_CLASS, line: [{ lat: ahead, lng: -100 * M }, { lat: ahead, lng: 100 * M }] }];
+	const r = endReport(trail, 'finish', roads);
+	assert.equal(r.review, true);
+	assert.equal(r.atRunout?.road.name, 'Bus Mall');
 });
 
 test('a finish whose runout reaches a road across its path is flagged', () => {

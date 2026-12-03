@@ -8,7 +8,7 @@
 // field from a checked primitive, so a malformed response stops the fetch
 // rather than landing in a reviewed file. The build then reads it offline.
 
-import { MOTOR_ROADS, distanceToLineM } from './road_proximity.mjs';
+import { PEDESTRIAN_ROAD_TAGS, distanceToLineM, motorRoadClass } from './road_proximity.mjs';
 import { haversineM } from './course_geometry.mjs';
 import { isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs';
 
@@ -33,6 +33,8 @@ export const PARKING_ACCESS_REFUSED = Object.freeze(['private', 'no', 'customers
 
 const PARKING_TAGS = Object.freeze(['amenity', 'access', 'name', 'fee', 'parking']);
 const ROAD_TAGS = Object.freeze(['highway', 'name']);
+/** What `motorRoadClass` reads; only `ROAD_TAGS` is written to the snapshot. */
+const ROAD_CLASS_TAGS = Object.freeze([...ROAD_TAGS, ...PEDESTRIAN_ROAD_TAGS]);
 
 /**
  * @typedef {{ lat: number, lng: number }} LatLng
@@ -43,11 +45,12 @@ const ROAD_TAGS = Object.freeze(['highway', 'name']);
 
 /**
  * The Overpass query for every end: car parks within `PARKING_SEARCH_M`
- * (their centre, `out center`) and motor roads within `ROAD_SEARCH_M` (their
- * geometry, `out geom`).
+ * (their centre, `out center`) and the ways within `ROAD_SEARCH_M` that may
+ * be motor roads (their geometry, `out geom`); `parseCourseEnds` keeps those
+ * `motorRoadClass` counts.
  *
  * @param {LatLng[]} ends
- * @param {string} roadPattern the `highway` regular expression for motor roads
+ * @param {string} roadPattern the `highway` regular expression for motor roads (`ROAD_FETCH_PATTERN`)
  */
 export function courseEndsQuery(ends, roadPattern) {
 	const around = (/** @type {number} */ r, /** @type {LatLng} */ p) => `(around:${r},${p.lat.toFixed(7)},${p.lng.toFixed(7)})`;
@@ -115,9 +118,13 @@ export function parseCourseEnds(body, ends) {
 			continue;
 		}
 		if (el.type !== 'way') throw new Error(`${what} is neither a car park nor a road`);
-		const tags = checkedTags(el.tags, ROAD_TAGS, what);
-		const highway = (tags.highway ?? '').replace(/_link$/, '');
-		if (!MOTOR_ROADS.includes(highway)) throw new Error(`${what} has highway ${JSON.stringify(tags.highway)}, not a motor road`);
+		const tags = checkedTags(el.tags, ROAD_CLASS_TAGS, what);
+		const roadClass = motorRoadClass(tags);
+		if (roadClass === null) {
+			// The query asks for every pedestrian way; a car-free one is no road.
+			if (tags.highway === 'pedestrian') continue;
+			throw new Error(`${what} has highway ${JSON.stringify(tags.highway)}, not a motor road`);
+		}
 		if (!Array.isArray(el.geometry) || el.geometry.length < 2) throw new Error(`${what} has no geometry`);
 		roads.push({
 			id: el.id,

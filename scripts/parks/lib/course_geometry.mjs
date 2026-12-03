@@ -214,6 +214,8 @@ export function footAccessWarning(tags) {
 const MOTOR_CLOSED = new Set(['no', 'private']);
 const MOTOR_ACCESS_KEYS = ['motorcar', 'motor_vehicle', 'vehicle', 'access'];
 const MOTOR_MODE_KEYS = ['bus', 'psv', 'taxi', 'hgv', 'goods', 'motorcycle', 'moped'];
+/** Every tag `pedestrianMotorAccess` reads besides `highway`. */
+export const PEDESTRIAN_MOTOR_KEYS = Object.freeze([...MOTOR_ACCESS_KEYS, ...MOTOR_MODE_KEYS]);
 
 /**
  * Why a `highway=pedestrian` way carries motor traffic, as the tag that says
@@ -221,10 +223,10 @@ const MOTOR_MODE_KEYS = ['bus', 'psv', 'taxi', 'hgv', 'goods', 'motorcycle', 'mo
  * for `highway=pedestrian` is no motor vehicles, which is how a car-free park
  * drive is mapped; but a pedestrian street that buses, deliveries or residents
  * drive on (`motor_vehicle=bus`, `destination`, `delivery`, `yes`) is a road a
- * runner shares with traffic, and none of the road checks (`MOTOR_ROADS`) see
- * it. The most specific of `motorcar` / `motor_vehicle` / `vehicle` / `access`
- * that is set decides, and any one motor mode (`bus`, `psv`, …) open on its
- * own counts too.
+ * runner shares with traffic, which `motorRoadClass` (`road_proximity.mjs`)
+ * counts as a motor road. The most specific of `motorcar` / `motor_vehicle` /
+ * `vehicle` / `access` that is set decides, and any one motor mode (`bus`,
+ * `psv`, …) open on its own counts too.
  *
  * @param {Record<string, string>} tags
  * @returns {string | null}

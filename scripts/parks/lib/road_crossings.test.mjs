@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { ROAD_FETCH_PATTERN } from './road_proximity.mjs';
 import {
-	ROAD_HIGHWAY_PATTERN,
 	ROAD_SIGNAL_NEAR_M,
 	crossableRoad,
 	crossingNeighbours,
@@ -38,8 +38,50 @@ test('crossableRoad takes motor roads cars use, and named service roads only', (
 	assert.equal(crossableRoad({ highway: 'primary', tunnel: 'yes' }), false);
 	assert.equal(crossableRoad({ highway: 'unclassified', motor_vehicle: 'no' }), false);
 	assert.equal(crossableRoad({ highway: 'unclassified', access: 'no' }), false);
-	assert.ok(new RegExp(ROAD_HIGHWAY_PATTERN).test('motorway_link'));
-	assert.ok(!new RegExp(ROAD_HIGHWAY_PATTERN).test('footway'));
+	assert.ok(new RegExp(ROAD_FETCH_PATTERN).test('motorway_link'));
+	assert.ok(new RegExp(ROAD_FETCH_PATTERN).test('pedestrian'));
+	assert.ok(!new RegExp(ROAD_FETCH_PATTERN).test('footway'));
+	assert.ok(!new RegExp(ROAD_FETCH_PATTERN).test('pedestrian_link'));
+});
+
+test('crossableRoad takes a pedestrian way open to motors, named or not, and never a car-free one', () => {
+	assert.equal(crossableRoad({ highway: 'pedestrian', motor_vehicle: 'destination' }), true);
+	assert.equal(crossableRoad({ highway: 'pedestrian', motor_vehicle: 'no', bus: 'yes' }), true, 'a bus street');
+	assert.equal(crossableRoad({ highway: 'pedestrian' }), false, "OSM's car-free default");
+	assert.equal(crossableRoad({ highway: 'pedestrian', motor_vehicle: 'private' }), false);
+	assert.equal(crossableRoad({ highway: 'pedestrian', motor_vehicle: 'yes', area: 'yes' }), false, 'a plaza');
+	assert.equal(crossableRoad({ highway: 'pedestrian', motor_vehicle: 'yes', bridge: 'yes' }), false);
+});
+
+test('a pedestrian way open to motors is crossed as the lowest road class, never a major one', () => {
+	const hit = roadCrossingAt({ tags: {}, roads: [road({ highway: 'pedestrian', motor_vehicle: 'delivery', name: 'Market Street' }, [north, south])] }, here, prev, next);
+	assert.deepEqual(hit, { name: 'Market Street', signal: false, highway: 'pedestrian' });
+	const both = roadCrossingAt(
+		{ tags: {}, roads: [road({ highway: 'pedestrian', access: 'yes' }, [north, south], 50), road({ highway: 'service', name: 'Lot Road' }, [north, south], 51)] },
+		here,
+		prev,
+		next,
+	);
+	assert.equal(both?.highway, 'service', 'the more major class wins');
+	assert.equal(roadCrossingAt({ tags: {}, roads: [road({ highway: 'pedestrian' }, [north, south])] }, here, prev, next), null, 'a car-free drive is no crossing');
+});
+
+test('parseRoadCrossings keeps a pedestrian way open to motors with its access tags, and drops a car-free one', () => {
+	const body = {
+		elements: [
+			{ type: 'node', id: 2, lat: 0, lon: 0.0005 },
+			{ type: 'node', id: 21, lat: 0.0003, lon: 0.0005 },
+			{ type: 'node', id: 22, lat: -0.0003, lon: 0.0005 },
+			{ type: 'way', id: 60, nodes: [21, 2, 22], tags: { highway: 'pedestrian', name: 'Bus Mall', motor_vehicle: 'no', bus: 'designated', surface: 'paving_stones' } },
+			{ type: 'way', id: 61, nodes: [21, 2, 22], tags: { highway: 'pedestrian', name: 'Park Drive', bicycle: 'designated' } },
+			{ type: 'way', id: 62, nodes: [21, 2, 22], tags: { highway: 'residential', name: 'Elm Street', bus: 'yes' } },
+		],
+	};
+	const parsed = parseRoadCrossings(body, [2]);
+	assert.deepEqual(parsed['2'].roads.map((r) => [r.id, r.tags]), [
+		[60, { bus: 'designated', highway: 'pedestrian', motor_vehicle: 'no', name: 'Bus Mall' }],
+		[62, { highway: 'residential', name: 'Elm Street' }],
+	], 'a motor road keeps only the tags it kept before');
 });
 
 test('signalAtNode reads the three ways OSM tags a signal on a crossing', () => {

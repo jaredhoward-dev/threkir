@@ -6,15 +6,30 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PARKING_KEPT, courseEndsQuery, parseCourseEnds, publicParking } from './course_ends.mjs';
-import { ROAD_HIGHWAY_PATTERN } from './road_crossings.mjs';
+import { ROAD_FETCH_PATTERN } from './road_proximity.mjs';
 
 const end = { lat: 37.5, lng: -77.5 };
 
 test('the query asks for car parks and motor roads around every end', () => {
-	const q = courseEndsQuery([end, { lat: 37.6, lng: -77.4 }], ROAD_HIGHWAY_PATTERN);
+	const q = courseEndsQuery([end, { lat: 37.6, lng: -77.4 }], ROAD_FETCH_PATTERN);
 	assert.match(q, /nwr\(around:1500,37\.5000000,-77\.5000000\)\[amenity=parking\];/);
-	assert.match(q, /way\(around:60,37\.6000000,-77\.4000000\)\[highway~"\^\(motorway\|/);
+	assert.match(q, /way\(around:60,37\.6000000,-77\.4000000\)\[highway~"\^\(\(motorway\|/);
 	assert.match(q, /out center tags;[\s\S]*out geom tags;/);
+	assert.match(q, /\|pedestrian\)\$"\]/, 'pedestrian ways too, for motorRoadClass to sort');
+});
+
+test('a pedestrian way open to motors is an end road; a car-free one or a plaza is skipped, not refused', () => {
+	const geometry = [{ lat: 37.5002, lon: -77.501 }, { lat: 37.5002, lon: -77.499 }];
+	const body = {
+		elements: [
+			{ type: 'way', id: 20, tags: { highway: 'pedestrian', name: 'Mall Drive', motor_vehicle: 'destination' }, geometry },
+			{ type: 'way', id: 21, tags: { highway: 'pedestrian', name: 'Park Drive', motor_vehicle: 'private' }, geometry },
+			{ type: 'way', id: 22, tags: { highway: 'pedestrian', area: 'yes', motor_vehicle: 'yes' }, geometry },
+		],
+	};
+	const [e] = parseCourseEnds(body, [end]);
+	assert.deepEqual(e.roads, [{ id: 20, name: 'Mall Drive', highway: 'pedestrian', line: geometry.map((g) => ({ lat: g.lat, lng: g.lon })) }]);
+	assert.throws(() => parseCourseEnds({ elements: [{ type: 'way', id: 23, tags: { highway: 'footway' }, geometry }] }, [end]), /not a motor road/);
 });
 
 test('car parks are kept nearest first with their distance; roads within 60 m with their line', () => {

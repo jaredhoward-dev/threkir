@@ -14,7 +14,8 @@
 //     point it has no data for (`lib/elevation_3dep.mjs`). US only; a park
 //     elsewhere needs another source before it can be built.
 //   - Overpass API (ODbL, © OpenStreetMap contributors): the motor roads
-//     through the course's nodes, written as `road_crossings` so the route
+//     (and `highway=pedestrian` ways open to motors) through the course's
+//     nodes, written as `road_crossings` so the route
 //     guide can name each road a course crosses at grade
 //     (`lib/road_crossings.mjs`). One request per park, to the first public
 //     instance that answers (`lib/overpass.mjs`; `PARKS_OVERPASS_URL`
@@ -50,7 +51,8 @@ import path from 'node:path';
 import { compactJson } from './lib/compact_json.mjs';
 import { parseWayFull } from './lib/osm_response.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
-import { ROAD_HIGHWAY_PATTERN, parseRoadCrossings } from './lib/road_crossings.mjs';
+import { parseRoadCrossings } from './lib/road_crossings.mjs';
+import { ROAD_FETCH_PATTERN } from './lib/road_proximity.mjs';
 import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
@@ -123,7 +125,7 @@ async function fetchRoadCrossings(nodeIds) {
 	const query = [
 		'[out:json][timeout:180];',
 		`node(id:${nodeIds.join(',')})->.course;`,
-		`way(bn.course)[highway~"${ROAD_HIGHWAY_PATTERN}"]->.roads;`,
+		`way(bn.course)[highway~"${ROAD_FETCH_PATTERN}"]->.roads;`,
 		'.roads out body;',
 		'node(w.roads);',
 		'out body;',
@@ -205,7 +207,7 @@ async function courseEndsOnly(dir) {
 		return line.map((/** @type {number[]} */ c) => ({ lat: c[1], lng: c[0] }));
 	});
 	const ends = courseEndPoints(lines);
-	const { body, provenance } = await overpass(courseEndsQuery(ends, ROAD_HIGHWAY_PATTERN));
+	const { body, provenance } = await overpass(courseEndsQuery(ends, ROAD_FETCH_PATTERN));
 	const snapshot = JSON.parse(text);
 	snapshot.course_ends = {
 		fetched_at: new Date().toISOString().slice(0, 10),
