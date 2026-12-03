@@ -182,9 +182,9 @@ undo it, and hands `docs/compliance/sub-processors.md` a transfer that needs SCC
    Location. Fill it as:
    - **Name** — the account holder's real name; it shows on issue activity.
    - **Organization** — `Threkir` (slug `threkir`).
-   - **Email** — a role alias on the domain, **`ops@threkir.com`**, forwarding to the
-     owner's real inbox. Create the alias in Migadu *before* signing up; Sentry sends a
-     verification mail straight away. Not a personal mailbox: the free plan is
+   - **Email** — the project's ops mailbox, **`ops@threkir.com`** (a real Migadu mailbox,
+     not forwarded anywhere; the domain's role addresses are aliases to it). Sentry sends a
+     verification mail straight away, so read it in webmail or a mail client. Not a personal mailbox: the free plan is
      single-seat, so this login *is* the org, with no second admin to recover through —
      a lost personal mailbox would take production monitoring with it, and a vendor
      account rooted in one doesn't transfer with the domain. `ops@` rather than
