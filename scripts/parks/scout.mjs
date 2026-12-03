@@ -23,8 +23,9 @@
 // --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
 // needing a wider one rates Drop), --budget <steps> (the loop search's step
 // budget per lap length, default CYCLE_SEARCH_BUDGET), --lead-in <m> (how far
-// up its lead-in a start sits, default LEAD_IN_M; 0 plans laps of the whole
-// distance with no lead-in).
+// up its lead-in a start sits, default LEAD_IN_M; under the gate's 10 m
+// LEAD_IN_MIN_M it warns, and 0 plans laps of the whole distance with no
+// lead-in, rated on backtracking alone, each start on its lap).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,7 @@ import { fetchOverpass } from './lib/overpass.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { JOIN_MAX_M } from './lib/course_geometry.mjs';
 import { NEAR_MISS_MAX_M, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
+import { LEAD_IN_MIN_M } from './lib/golive_gate.mjs';
 import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
@@ -82,6 +84,8 @@ async function main() {
 	const nearMissMaxM = numberOpt(opts, 'join-max', NEAR_MISS_MAX_M, (n) => Number.isFinite(n) && n >= 0, 'a distance in metres');
 	const budget = numberOpt(opts, 'budget', CYCLE_SEARCH_BUDGET, (n) => Number.isInteger(n) && n > 0, 'a positive whole number of steps');
 	const leadInM = numberOpt(opts, 'lead-in', LEAD_IN_M, (n) => Number.isFinite(n) && n >= 0, 'a distance in metres');
+	if (leadInM === 0) console.warn('--lead-in 0: laps of the whole distance with no lead-in, rated on backtracking alone. Each start lands on its lap, which the gate\'s lead_in check holds: give every pick a lead-in before building it.');
+	else if (leadInM < LEAD_IN_MIN_M) console.warn(`--lead-in ${leadInM}: under the gate's ${LEAD_IN_MIN_M} m lead_in floor, so a lap that fits its share exactly puts the start too near the lap and rates Drop.`);
 	if (nearMissMaxM > JOIN_MAX_M) console.warn(`Joining near misses up to ${nearMissMaxM} m: a pick that needs a join over the gate's ${JOIN_MAX_M} m rates Drop until the path is mapped.`);
 	let name = typeof opts.name === 'string' ? opts.name : null;
 	/** @type {string | undefined} */
@@ -153,7 +157,7 @@ async function main() {
 		const out = picks.map((p) => (p.lap ? { ...p, ...lapWays(net, p.lap) } : p));
 		console.log(JSON.stringify({ name, checks: net.checks, warnings: net.warnings, picks: out }, null, 1));
 	} else {
-		console.log(formatReport(name ?? 'Scouted area', net, picks));
+		console.log(formatReport(name ?? 'Scouted area', net, picks, leadInM));
 	}
 }
 
