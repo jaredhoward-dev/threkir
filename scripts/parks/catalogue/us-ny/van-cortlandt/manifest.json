@@ -1,0 +1,1292 @@
+{
+  "park": {
+    "slug": "van-cortlandt",
+    "name": "Van Cortlandt Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-NY",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://vancortlandt.org/",
+    "osm_boundary": "way/56384794"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "van-cortlandt-5k",
+      "name": "Van Cortlandt Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4973,
+      "lead_in_m": 76,
+      "start_line_from_lead_in_start_m": 62.6,
+      "start_finish": {
+        "lat": 40.890816,
+        "lng": -73.896217
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/5695838,way/44220302,way/105354597,way/105354620,way/105354674,way/105354698,way/132500956,way/180345273,way/180345276,way/180345278,way/188161562,way/188161563,way/225367713,way/225367718,way/225367722,way/419968838,way/419968840,way/419968841,way/419968842,way/421314429,way/426005030,way/441941269,way/441943040,way/441951763,way/441953033,way/600327603,way/737223564,way/737235936,way/737235939,way/737235940,way/737235942,way/746832824,way/746832829,way/746832831,way/746832832,way/747488141,way/864873860,way/932218767,way/932218768,way/932218769,way/1093940407,way/1106225384,way/1106225385,way/1149047855,way/1149047856,way/1355421789,way/1355421790,way/1424461655",
+      "source_checked_at": "2026-12-03",
+      "geojson": "van-cortlandt-5k.geojson",
+      "elevation_m": 48,
+      "checkpoints": [
+        {
+          "lat": 40.889939,
+          "lng": -73.892931
+        },
+        {
+          "lat": 40.893482,
+          "lng": -73.889167
+        },
+        {
+          "lat": 40.895196,
+          "lng": -73.891706
+        },
+        {
+          "lat": 40.899189,
+          "lng": -73.890377
+        },
+        {
+          "lat": 40.90219,
+          "lng": -73.891327
+        },
+        {
+          "lat": 40.899248,
+          "lng": -73.89396
+        },
+        {
+          "lat": 40.897574,
+          "lng": -73.896034
+        },
+        {
+          "lat": 40.892709,
+          "lng": -73.896321
+        }
+      ],
+      "start_gate": {
+        "lat": 40.890816,
+        "lng": -73.896217,
+        "bearing_deg": 242.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 157,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Start on the asphalt path south of the Van Cortlandt House Museum, where it meets the path that runs east from Broadway at West 242nd Street. The nearest car park OSM maps without access limits is about 190 m north, beside the museum; walk south on the asphalt path to the start. The Alliance's Parade Ground map says parking there is by permit only, so check the signs; the 242 St subway station is about 250 m south-west. Cyclists share the Putnam Greenway. Cross Rockwood Drive with care each lap.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "fire_road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 13
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 13
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 356
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 356
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 420
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 486
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 493
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 556,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Putnam Greenway",
+            "at_m": 570
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 975
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "John Kieran Nature Trail",
+            "at_m": 1169
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1169
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1244
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1422
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "John Muir Trail",
+            "at_m": 1473
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1473
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1538
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1632
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1704
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1765
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1816
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2356
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2501
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2501
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2778,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2863
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2863
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3019
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3019
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Rockwood Drive",
+            "at_m": 3059
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yonkers Branch",
+            "at_m": 3133
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3278
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3438
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3492
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3492
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3648
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "John Muir Trail",
+            "at_m": 3864
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3889,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4474
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4543
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4701
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4820
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "van-cortlandt-10k",
+      "name": "Van Cortlandt Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9997.9,
+      "lead_in_m": 76,
+      "start_line_from_lead_in_start_m": 75,
+      "start_finish": {
+        "lat": 40.890764,
+        "lng": -73.896349
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/5695838,way/44220302,way/75128446,way/105354597,way/105354620,way/105354674,way/105354698,way/132500956,way/180345273,way/180345276,way/180345278,way/188161562,way/188161563,way/225367713,way/225367718,way/225367722,way/349456464,way/419968838,way/419968840,way/419968841,way/419968842,way/421314429,way/426005030,way/426005035,way/441941269,way/441943040,way/441946744,way/441950759,way/441950820,way/441951763,way/441951764,way/441953033,way/442624353,way/600327601,way/600328618,way/600328619,way/729972679,way/729972680,way/730333624,way/737223562,way/737223563,way/737223564,way/737235936,way/737235940,way/737235941,way/746832824,way/746832825,way/746832829,way/746832831,way/746832832,way/747488141,way/875762408,way/875762409,way/875762410,way/875762411,way/875787869,way/1106225385,way/1149047855,way/1149047856,way/1335270331,way/1493787584,way/1493787588,way/1493787592",
+      "source_checked_at": "2026-12-03",
+      "geojson": "van-cortlandt-10k.geojson",
+      "elevation_m": 108,
+      "checkpoints": [
+        {
+          "lat": 40.893583,
+          "lng": -73.889103
+        },
+        {
+          "lat": 40.903229,
+          "lng": -73.885768
+        },
+        {
+          "lat": 40.902487,
+          "lng": -73.882031
+        },
+        {
+          "lat": 40.895937,
+          "lng": -73.881787
+        },
+        {
+          "lat": 40.899707,
+          "lng": -73.885909
+        },
+        {
+          "lat": 40.896986,
+          "lng": -73.891458
+        },
+        {
+          "lat": 40.903558,
+          "lng": -73.891912
+        },
+        {
+          "lat": 40.897639,
+          "lng": -73.895914
+        }
+      ],
+      "waypoint_count": 285,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Start on the asphalt path south of the Van Cortlandt House Museum, where it meets the path that runs east from Broadway at West 242nd Street. The nearest car park OSM maps without access limits is about 190 m north, beside the museum; walk south on the asphalt path to the start. The Alliance's Parade Ground map says parking there is by permit only, so check the signs; the 242 St subway station is about 250 m south-west. Cyclists share the Putnam Greenway. Cross Rockwood Drive with care each lap.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "fire_road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 1
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 344
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 344
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 407
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 474
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 480
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Putnam Greenway",
+            "at_m": 557
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 963
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2355
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2509
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2543
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2543
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Old Croton Aqueduct Trail",
+            "at_m": 2905
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3273
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4281
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Old Croton Aqueduct Trail",
+            "at_m": 4741
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4741
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5153
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5556,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5562
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6020
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 6029
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6402
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 510,
+            "at_m": 6402
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6453
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6624
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 6624
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6923
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 6923
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6983
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 590,
+            "at_m": 7010
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7016
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7360
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7360
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7646
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7699
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7778,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Rockwood Drive",
+            "at_m": 8071
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yonkers Branch",
+            "at_m": 8146
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8290
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 8450
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8505
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 8505
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 8660
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "John Muir Trail",
+            "at_m": 8877
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8889,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 9487
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9556
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9713
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9832
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "van-cortlandt-half",
+      "name": "Van Cortlandt Park, half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 10548.7,
+      "lead_in_m": 76,
+      "start_line_from_lead_in_start_m": 76,
+      "start_finish": {
+        "lat": 40.89076,
+        "lng": -73.896359
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/5695838,way/44220302,way/75128446,way/105354597,way/105354620,way/105354674,way/105354698,way/132500956,way/180345273,way/180345276,way/188161562,way/188161563,way/225367713,way/225367718,way/225367722,way/349456464,way/419968838,way/419968840,way/419968841,way/419968842,way/421314429,way/426005030,way/426005035,way/441941269,way/441943040,way/441946744,way/441950759,way/441950820,way/441951763,way/441951764,way/441953033,way/442624353,way/600327601,way/600328618,way/600328619,way/729972679,way/729972680,way/730333624,way/737223562,way/737223563,way/737223564,way/737235936,way/737235939,way/737235940,way/746832824,way/746832829,way/746832831,way/746832832,way/747488141,way/864873860,way/875762408,way/875762409,way/875762410,way/875762411,way/875787869,way/1093398473,way/1093940407,way/1093940408,way/1106225384,way/1106225385,way/1149047855,way/1149047856,way/1335270331,way/1424461655,way/1493787584,way/1493787588",
+      "source_checked_at": "2026-12-03",
+      "geojson": "van-cortlandt-half.geojson",
+      "elevation_m": 228,
+      "checkpoints": [
+        {
+          "lat": 40.89467,
+          "lng": -73.888507
+        },
+        {
+          "lat": 40.905519,
+          "lng": -73.885093
+        },
+        {
+          "lat": 40.901519,
+          "lng": -73.879236
+        },
+        {
+          "lat": 40.896218,
+          "lng": -73.883817
+        },
+        {
+          "lat": 40.897531,
+          "lng": -73.890307
+        },
+        {
+          "lat": 40.901644,
+          "lng": -73.890117
+        },
+        {
+          "lat": 40.897848,
+          "lng": -73.894194
+        },
+        {
+          "lat": 40.891565,
+          "lng": -73.8962
+        },
+        {
+          "lat": 40.890015,
+          "lng": -73.892362
+        },
+        {
+          "lat": 40.900067,
+          "lng": -73.886661
+        },
+        {
+          "lat": 40.903739,
+          "lng": -73.882376
+        },
+        {
+          "lat": 40.896592,
+          "lng": -73.881133
+        },
+        {
+          "lat": 40.899914,
+          "lng": -73.886135
+        },
+        {
+          "lat": 40.897098,
+          "lng": -73.891383
+        },
+        {
+          "lat": 40.902672,
+          "lng": -73.892086
+        },
+        {
+          "lat": 40.892968,
+          "lng": -73.890956
+        }
+      ],
+      "waypoint_count": 616,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Start on the asphalt path south of the Van Cortlandt House Museum, where it meets the path that runs east from Broadway at West 242nd Street. The nearest car park OSM maps without access limits is about 190 m north, beside the museum; walk south on the asphalt path to the start. The Alliance's Parade Ground map says parking there is by permit only, so check the signs; the 242 St subway station is about 250 m south-west. Cyclists share the Putnam Greenway. Cross Rockwood Drive with care each lap.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "fire_road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 0
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 0
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 343
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 343
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 406
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 473
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 479
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Putnam Greenway",
+            "at_m": 556
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 962
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1241,
+            "order": 1,
+            "of": 16
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2354
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2482,
+            "order": 2,
+            "of": 16
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2508
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2542
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2542
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Old Croton Aqueduct Trail",
+            "at_m": 2904
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3273
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3723,
+            "order": 3,
+            "of": 16
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4280
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Old Croton Aqueduct Trail",
+            "at_m": 4740
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4740
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4964,
+            "order": 4,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5152
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5561
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6019
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 6028
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6205,
+            "order": 5,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6520
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 540,
+            "at_m": 6520
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6592
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6654
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6696
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6769
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 6769
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7068
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 7068
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7128
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 600,
+            "at_m": 7155
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7273
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7273
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7446,
+            "order": 6,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7794
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7847
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8031
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 8053
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8209
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8209
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Rockwood Drive",
+            "at_m": 8248
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yonkers Branch",
+            "at_m": 8323
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8468
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 8628
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 8682
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 8682
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8687,
+            "order": 7,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "John Muir Trail",
+            "at_m": 8737
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9928,
+            "order": 8,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 10036
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 10105
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 10263
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 10382
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11169,
+            "order": 9,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12410,
+            "order": 10,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 13651,
+            "order": 11,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14892,
+            "order": 12,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16133,
+            "order": 13,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17374,
+            "order": 14,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18615,
+            "order": 15,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19856,
+            "order": 16,
+            "of": 16
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
