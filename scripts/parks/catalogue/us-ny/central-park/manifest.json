@@ -1,0 +1,204 @@
+{
+  "park": {
+    "slug": "central-park",
+    "name": "Central Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-NY",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.centralparknyc.org/activities/running",
+    "osm_boundary": "way/427818536"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [
+    {
+      "slug": "central-park-reservoir-track",
+      "name": "Central Park Reservoir Running Track",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "trail",
+      "difficulty": "easy",
+      "shared_use": "saturday_morning_group",
+      "geometry_source": "osm",
+      "source_ref": "way/179679714",
+      "source_checked_at": "2026-12-03",
+      "geojson": "central-park-reservoir-track.geojson",
+      "distance_m": 2539,
+      "elevation_m": 0,
+      "published_distance_m": 2543,
+      "published_deviation_pct": -0.1,
+      "published_source": "https://www.centralparknyc.org/activities/running",
+      "checkpoints": [
+        {
+          "lat": 40.788651,
+          "lng": -73.95748
+        },
+        {
+          "lat": 40.788316,
+          "lng": -73.962861
+        },
+        {
+          "lat": 40.785888,
+          "lng": -73.966593
+        },
+        {
+          "lat": 40.782721,
+          "lng": -73.963118
+        }
+      ],
+      "waypoint_count": 79,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Enter the park from Fifth Avenue at East 90th Street and take the path up to the Reservoir running track. The start is where that path meets the track. Run counterclockwise only, as the park asks.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Stephanie and Fred Shuman Reservoir Running Track"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 508,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1016,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1524,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2031,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 2539
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "central-park-bridle-path-reservoir-loop",
+      "name": "Central Park Bridle Path, Reservoir Loop",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "trail",
+      "difficulty": "easy",
+      "shared_use": "saturday_morning_group",
+      "geometry_source": "osm",
+      "source_ref": "way/857870235,way/857870249,way/1186912080,way/1186912081,way/1366010966,way/104336107",
+      "source_checked_at": "2026-12-03",
+      "geojson": "central-park-bridle-path-reservoir-loop.geojson",
+      "distance_m": 2695,
+      "elevation_m": 10,
+      "published_distance_m": 2672,
+      "published_deviation_pct": 0.9,
+      "published_source": "https://www.centralparknyc.org/activities/running",
+      "checkpoints": [
+        {
+          "lat": 40.785234,
+          "lng": -73.958442
+        },
+        {
+          "lat": 40.789237,
+          "lng": -73.958342
+        },
+        {
+          "lat": 40.788483,
+          "lng": -73.96435
+        },
+        {
+          "lat": 40.784895,
+          "lng": -73.966742
+        }
+      ],
+      "waypoint_count": 70,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The start is on the bridle path at the south end of the Reservoir, by the South Gate House, north of the 86th Street transverse. Watch for horses and leashed dogs.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 539,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1078,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1617,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2156,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 2695
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
