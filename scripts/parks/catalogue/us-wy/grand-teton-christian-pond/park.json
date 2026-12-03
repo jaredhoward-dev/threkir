@@ -1,0 +1,163 @@
+{
+ "park": {
+  "slug": "grand-teton-christian-pond",
+  "name": "Grand Teton National Park: Christian Pond",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "grte",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/grte/planyourvisit/maps.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/grte/planyourvisit/maps.htm",
+   "https://www.nps.gov/grte/planyourvisit/bearsafety.htm",
+   "https://www.nps.gov/grte/planyourvisit/roads.htm",
+   "https://www.nps.gov/grte/planyourvisit/fees.htm",
+   "https://www.nps.gov/grte/planyourvisit/permitsandreservations.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRTE%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   181013523,
+   206131892,
+   206131894,
+   206131895,
+   914447696,
+   914452615,
+   914454062,
+   914454363,
+   914472900,
+   1049987410
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "This is bear country: the park recommends carrying bear spray in all areas, kept within reach, warns that bears can easily outrun any human and that running away from a bear can provoke an attack, and asks hikers to go in groups when possible and to call out at regular intervals, especially on blind corners and in dense vegetation, rather than rely on bear bells (https://www.nps.gov/grte/planyourvisit/bearsafety.htm, checked 2026-12-02).",
+   "The entrance fee applies on foot too: $20 for 7 days per visitor aged 16 or over arriving on foot, by bicycle or on skis, and $35 for 7 days per private vehicle (https://www.nps.gov/grte/planyourvisit/fees.htm, checked 2026-12-02).",
+   "Teton Park Road is closed to cars from November 1 to April 30 between the Taggart Lake Trailhead and Signal Mountain Lodge, and the Moose-Wilson Road is closed to cars from November 1 until about mid-May depending on conditions; both stay open to skiing, snowshoeing and hiking, and the park plans construction across the park in 2027 (https://www.nps.gov/grte/planyourvisit/roads.htm, checked 2026-12-02).",
+   "An organised event, such as a race, needs a special event permit applied for by email at least thirty days ahead, with a $200 application fee, cost recovery, possibly a monitoring fee and liability insurance of at least $1,000,000 naming the United States as additionally insured; no road or trail is closed for an event and none is allowed in wilderness areas (https://www.nps.gov/grte/planyourvisit/permitsandreservations.htm, checked 2026-12-02).",
+   "Every walked way lies within 25 m of a GRTE line in the NPS Public Trails layer for at least 90% of its length; OSM ways the layer does not have were left out before scouting. The layer lists the Christian Pond, Lookout Rock cutoff, Oxbow Bend and Emma Matilda Loop trails as open to hikers and pack and saddle stock (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRTE%27&outFields=*&f=geojson, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "grand-teton-christian-pond-5k",
+   "name": "Grand Teton National Park, Christian Pond 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    206131894,
+    914447696,
+    914452615,
+    914454062,
+    914454363
+   ],
+   "lead_in_via": [
+    8494732943,
+    8494677093
+   ],
+   "loop_via": [
+    8494677093,
+    8494732941,
+    8494732919,
+    8494718149,
+    8494718148,
+    8494638838,
+    8494638839,
+    8494638857,
+    8494638876,
+    9651338116,
+    8494677119,
+    8494677120,
+    8494677132,
+    8494677146,
+    2161328439,
+    2161328652,
+    2161328360,
+    8494729631,
+    8494729630,
+    8494677111,
+    8494677093
+   ],
+   "start_note": "Start and finish a few metres up the Lookout Rock Cutoff Trail from where it leaves the loop. One 5 km lap: the Lookout Rock Cutoff, Emma Matilda Loop, Oxbow Bend and Christian Pond Loop trails, about 116 m of climb. Earth trails shared with stock.",
+   "route_guide": {
+    "getting_there": "Park at the roadside parking on North Park Road near Oxbow Bend, about 470 m from the start, and walk up the Oxbow Bend Trail to the Lookout Rock Cutoff Trail; the start line is a few metres up that trail from where it leaves the loop.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "grand-teton-christian-pond-10k",
+   "name": "Grand Teton National Park, Christian Pond 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    181013523,
+    206131892,
+    206131894,
+    206131895,
+    914447696,
+    914452615,
+    914454062,
+    914454363,
+    914472900,
+    1049987410
+   ],
+   "lead_in_via": [
+    465938982,
+    2161328341
+   ],
+   "loop_via": [
+    2161328341,
+    2161328098,
+    2161328535,
+    1914548531,
+    1914548363,
+    2161328074,
+    2161328622,
+    2161328525,
+    2161328199,
+    2161328582,
+    8494729631,
+    8494729630,
+    8494677111,
+    8494677093,
+    8494732941,
+    8494732919,
+    8494718149,
+    8494718148,
+    8494638838,
+    8494638839,
+    8494638857,
+    8494638876,
+    9651338116,
+    8494677119,
+    8494677120,
+    8494677132,
+    8494677146,
+    2161328439,
+    2161328433,
+    2161328060,
+    2161328258,
+    2161328534,
+    8494880734,
+    2161328476,
+    2161328341
+   ],
+   "start_note": "Start and finish on the Christian Pond Spur Trail below the Grand View Point Road trailhead. One 9.3 km lap on the Christian Pond Loop, Emma Matilda Loop, Lookout Rock Cutoff and Oxbow Bend trails after a 346 m lead-in, about 178 m of climb. Earth trails shared with stock.",
+   "route_guide": {
+    "getting_there": "Park at the unpaved trailhead lot on Grand View Point Road and walk down the Christian Pond Spur Trail; the start line is about 220 m down the trail.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}
