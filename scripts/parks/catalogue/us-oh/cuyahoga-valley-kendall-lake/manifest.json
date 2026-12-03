@@ -1,0 +1,800 @@
+{
+  "park": {
+    "slug": "cuyahoga-valley-kendall-lake",
+    "name": "Cuyahoga Valley National Park: Kendall Lake",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "cuva",
+    "region_code": "US-OH",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/cuva/planyourvisit/trail-maps.htm",
+    "osm_boundary": "relation/1286297"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "cuyahoga-valley-kendall-lake-5k",
+      "name": "Cuyahoga Valley National Park, Kendall Lake 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4985.9,
+      "lead_in_m": 54.7,
+      "start_line_from_lead_in_start_m": 47.6,
+      "start_finish": {
+        "lat": 41.215197,
+        "lng": -81.525448
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/281212394,way/399248511,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/593465410,way/594286597,way/779128861,way/779128862,way/982352422,way/982352424,way/1151052971,way/1151052972,way/1151052974,way/1151052975,way/1151061178,way/1151094317,way/1152477084",
+      "source_checked_at": "2026-12-02",
+      "geojson": "cuyahoga-valley-kendall-lake-5k.geojson",
+      "elevation_m": 99,
+      "checkpoints": [
+        {
+          "lat": 41.212761,
+          "lng": -81.514079
+        },
+        {
+          "lat": 41.208721,
+          "lng": -81.515305
+        },
+        {
+          "lat": 41.213038,
+          "lng": -81.526467
+        }
+      ],
+      "start_gate": {
+        "lat": 41.215197,
+        "lng": -81.525448,
+        "bearing_deg": 13,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 41.215197,
+        "lng": -81.525448,
+        "bearing_deg": 193,
+        "half_width_m": 15
+      },
+      "waypoint_count": 187,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Kendall Lake lot off Truxell Road (no fee). The start line is on the trail about 300 m south of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake / Cross Country Trail",
+            "at_m": 7
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 7
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 154
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 289
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Cross Country Trail",
+            "at_m": 377
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2756
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 420,
+            "at_m": 2776
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3322
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3765
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3994
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 90,
+            "at_m": 3994
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4086
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4223
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4223
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4386
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4386
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 150,
+            "at_m": 4421
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4572
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake Trail",
+            "at_m": 4653
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4703
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake / Cross Country Trail",
+            "at_m": 4948
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cross Country Trail",
+            "at_m": 4993
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "cuyahoga-valley-kendall-lake-10k",
+      "name": "Cuyahoga Valley National Park, Kendall Lake 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4985.9,
+      "lead_in_m": 54.7,
+      "start_line_from_lead_in_start_m": 40.6,
+      "start_finish": {
+        "lat": 41.215136,
+        "lng": -81.525467
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/281212394,way/399248511,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/593465410,way/594286597,way/779128861,way/779128862,way/982352422,way/982352424,way/1151052971,way/1151052972,way/1151052974,way/1151052975,way/1151061178,way/1151094317,way/1152477084",
+      "source_checked_at": "2026-12-02",
+      "geojson": "cuyahoga-valley-kendall-lake-10k.geojson",
+      "elevation_m": 197,
+      "checkpoints": [
+        {
+          "lat": 41.212088,
+          "lng": -81.512458
+        },
+        {
+          "lat": 41.209397,
+          "lng": -81.519038
+        },
+        {
+          "lat": 41.213632,
+          "lng": -81.527132
+        },
+        {
+          "lat": 41.215255,
+          "lng": -81.519455
+        },
+        {
+          "lat": 41.208469,
+          "lng": -81.511695
+        },
+        {
+          "lat": 41.21215,
+          "lng": -81.524812
+        }
+      ],
+      "start_gate": {
+        "lat": 41.215136,
+        "lng": -81.525467,
+        "bearing_deg": 13.1,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 41.215136,
+        "lng": -81.525467,
+        "bearing_deg": 193.1,
+        "half_width_m": 15
+      },
+      "waypoint_count": 367,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Kendall Lake lot off Truxell Road (no fee). The start line is on the trail about 300 m south of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake / Cross Country Trail",
+            "at_m": 14
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 14
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 161
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 296
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Cross Country Trail",
+            "at_m": 384
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2763
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 420,
+            "at_m": 2784
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3329
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3772
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4001
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 90,
+            "at_m": 4001
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4093
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4230
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4230
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4394
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4394
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 150,
+            "at_m": 4428
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4579
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake Trail",
+            "at_m": 4660
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4710
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake / Cross Country Trail",
+            "at_m": 4955
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cross Country Trail",
+            "at_m": 9986
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "cuyahoga-valley-kendall-lake-half",
+      "name": "Cuyahoga Valley National Park, Kendall Lake half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6995.2,
+      "lead_in_m": 99,
+      "start_line_from_lead_in_start_m": 43.1,
+      "start_finish": {
+        "lat": 41.216548,
+        "lng": -81.524208
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/281212394,way/399248511,way/539542352,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/593465410,way/594286597,way/779128861,way/779128862,way/982352421,way/982352422,way/982352424,way/1151052970,way/1151052971,way/1151052974,way/1151052975,way/1151052976,way/1151061178,way/1151094317,way/1151094318,way/1152477084",
+      "source_checked_at": "2026-12-02",
+      "geojson": "cuyahoga-valley-kendall-lake-half.geojson",
+      "elevation_m": 417,
+      "checkpoints": [
+        {
+          "lat": 41.208307,
+          "lng": -81.51351
+        },
+        {
+          "lat": 41.214479,
+          "lng": -81.52683
+        },
+        {
+          "lat": 41.215348,
+          "lng": -81.529522
+        },
+        {
+          "lat": 41.210488,
+          "lng": -81.510774
+        },
+        {
+          "lat": 41.214438,
+          "lng": -81.524592
+        },
+        {
+          "lat": 41.213354,
+          "lng": -81.530847
+        },
+        {
+          "lat": 41.213968,
+          "lng": -81.516541
+        },
+        {
+          "lat": 41.209712,
+          "lng": -81.52052
+        },
+        {
+          "lat": 41.209342,
+          "lng": -81.526069
+        }
+      ],
+      "waypoint_count": 742,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Kendall Lake lot off Truxell Road (no fee). The start line is on the trail about 150 m south of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 56
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lake / Cross Country Trail",
+            "at_m": 101
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cross Country Trail",
+            "at_m": 151
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2529
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 420,
+            "at_m": 2550
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3662
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3706
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4078
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4214
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4214
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4307
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 230,
+            "at_m": 4307
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4580
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 310,
+            "at_m": 4593
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 5693
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5971
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 200,
+            "at_m": 5971
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6338
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6428
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lake Trail",
+            "at_m": 6510
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6561
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake / Cross Country Trail",
+            "at_m": 6805
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6997
+          },
+          {
+            "kind": "lap",
+            "at_m": 7051,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7051
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14046,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 14046
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

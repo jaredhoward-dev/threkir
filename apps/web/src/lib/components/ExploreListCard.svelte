@@ -1,10 +1,13 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { nearViewport } from '#lib/util/near_viewport.ts';
 
 	// A row of the "on the map" list (decisions § 2611): the shape on the left,
 	// the whole name, the Official line and the stats on the right. A tap shows
-	// it on the map.
+	// it on the map. The list holds every segment or route in view, so the
+	// drawing waits until the card nears the viewport while its name and stats
+	// render at once (decisions § 2733, § 2756).
 	let {
 		name,
 		official = false,
@@ -22,10 +25,14 @@
 		onclick: () => void;
 		testid?: string;
 	} = $props();
+
+	let near = $state(false);
 </script>
 
 <button type="button" class="list-card" {onclick} data-testid={testid}>
-	<span class="thumb" aria-hidden="true">{@render thumbnail()}</span>
+	<span class="thumb" aria-hidden="true" use:nearViewport={() => (near = true)}>
+		{#if near}{@render thumbnail()}{/if}
+	</span>
 	<span class="body">
 		<span class="name">{name}</span>
 		{#if official}

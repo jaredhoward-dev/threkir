@@ -326,8 +326,8 @@ export function computeGlobalSegmentEffort(
  *
  * The batch shape is what makes catalogue scoring affordable. Scored
  * one-at-a-time, every segment paid two full-track haversine passes before
- * the check that rejects it, so the run-detail sweep over the 500-segment
- * catalogue (`GLOBAL_SEGMENT_SCORING_LIMIT`) was O(segments x trackPoints) —
+ * the check that rejects it, so the run-detail sweep over the whole
+ * catalogue (then up to 500 segments) was O(segments x trackPoints) —
  * seconds of blocked main thread on a long track, essentially all of it spent
  * measuring distances to segments on other continents. Here the track's
  * extent is measured once and each segment is rejected against it in constant

@@ -1,0 +1,95 @@
+{
+ "park": {
+  "slug": "hot-springs-west-mountain",
+  "name": "Hot Springs National Park: West Mountain",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "hosp",
+  "region_code": "US-AR",
+  "country_code": "US",
+  "timezone": "America/Chicago",
+  "website_url": "https://www.nps.gov/hosp/planyourvisit/west-mountain-trails.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/hosp/planyourvisit/trails.htm",
+   "https://www.nps.gov/hosp/planyourvisit/west-mountain-trails.htm",
+   "https://www.nps.gov/hosp/planyourvisit/images/West-Mountain-Trails-Map-Web-Resized.jpg",
+   "https://www.nps.gov/hosp/planyourvisit/fees.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27HOSP%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   250875468,
+   626283171,
+   626283172,
+   982296362
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "Every walked way (Canyon, Oak, West Mountain and Mountain Top trails) lies within 25 m of its line in the NPS Public Trails layer for HOSP, and the names match the park's West Mountain trail map (NPS Public Trails layer and nps.gov/hosp/planyourvisit/west-mountain-trails.htm, checked 2026-12-02).",
+   "No entrance fee (nps.gov/hosp/planyourvisit/fees.htm, checked 2026-12-02).",
+   "The loop crosses West Mountain Drive, a park road open to cars, at grade twice, with no signals (OSM and the park's West Mountain trail map, nps.gov/hosp/planyourvisit/images/West-Mountain-Trails-Map-Web-Resized.jpg, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "hot-springs-west-mountain-5k",
+   "name": "Hot Springs National Park, West Mountain 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    250875468,
+    626283171,
+    626283172,
+    982296362
+   ],
+   "lead_in_via": [
+    5912631493,
+    9084547270,
+    5912631498,
+    5912631500,
+    9084547217,
+    5912631501,
+    5912631502,
+    5912631503
+   ],
+   "loop_via": [
+    5912631503,
+    9084547271,
+    9084547290,
+    9084547307,
+    9084547310,
+    5912631488,
+    5912631482,
+    5912631474,
+    5912631468,
+    5912631467,
+    5912631456,
+    5912631569,
+    9084547254,
+    5912631522,
+    5912631528,
+    9084547259,
+    5912631534,
+    5912631537,
+    9084547220,
+    9084547264,
+    9084547266,
+    5912631559,
+    9084545812,
+    5912631503
+   ],
+   "start_note": "Start and finish on the Canyon Trail about 100 m up from its trailhead on Central Avenue, at the north end of Bathhouse Row. One loop of the Canyon, Oak, West Mountain and Mountain Top trails over West Mountain: steep, rocky climbs and descents. No entrance fee.",
+   "route_guide": {
+    "getting_there": "Park at the lot on Central Avenue at the north end of Bathhouse Row, by the Canyon trailhead. The start line is on the Canyon Trail about 100 m up from the trailhead.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

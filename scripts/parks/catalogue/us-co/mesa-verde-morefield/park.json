@@ -1,0 +1,183 @@
+{
+ "park": {
+  "slug": "mesa-verde-morefield",
+  "name": "Mesa Verde National Park: Morefield Canyon",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "meve",
+  "region_code": "US-CO",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/meve/planyourvisit/hiking.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/meve/planyourvisit/hiking.htm",
+   "https://www.nps.gov/meve/planyourvisit/fees.htm",
+   "https://www.nps.gov/meve/planyourvisit/hours.htm",
+   "https://www.nps.gov/meve/planyourvisit/conditions.htm",
+   "https://www.nps.gov/meve/planyourvisit/basicinfo.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27MEVE%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   1054544115,
+   1054544116,
+   174958995,
+   174959287
+  ],
+  "refused": {
+   "226284125": "Knife Edge Trail: the park reports serious rockfall on its last quarter and asks visitors not to enter the rockfall area (https://www.nps.gov/meve/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "1054544114": "Knife Edge to Prater Ridge connector: not in the NPS Public Trails layer for MEVE and not named on the park's hiking page; hiking off designated trails is illegal in the park."
+  },
+  "fords": [],
+  "access_notes": [
+   "Hiking off trail is illegal in Mesa Verde; hiking is allowed only on designated trails, and all of Mesa Verde is an ancestral home sacred to 27 tribes, so stay on the trail and leave cultural and natural resources where you find them (https://www.nps.gov/meve/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "The park lists the Prater Ridge Trail as strenuous, 7.8 mi round trip with 675 ft of climb, starting at Morefield Campground; it names a North Loop and a South Loop, and no smoking is allowed on trails because of wildfire risk (https://www.nps.gov/meve/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "The park is over 7,000 ft (2,134 m) up, windy and dry: drink plenty of fluids, acclimatise before hard exercise, and expect summer thunderstorms; snow is always possible in winter (https://www.nps.gov/meve/planyourvisit/hiking.htm, https://www.nps.gov/meve/planyourvisit/hours.htm, checked 2026-12-02).",
+   "Entrance fees are card only: $30 per private vehicle from May 1 to Oct. 31 and $20 from Nov. 1 to Apr. 30, $15 per person aged 16 or over on foot or bicycle, valid 7 days (https://www.nps.gov/meve/planyourvisit/fees.htm, checked 2026-12-02).",
+   "Morefield Campground is among the facilities closed in winter; the main park road is open all year, 24 hours a day, but winter weather can delay openings or close roads, so check the conditions page on the morning of a run (https://www.nps.gov/meve/planyourvisit/hours.htm, https://www.nps.gov/meve/planyourvisit/basicinfo.htm, https://www.nps.gov/meve/planyourvisit/conditions.htm, checked 2026-12-02).",
+   "Pets are not allowed on this trail; the park allows them only on the Nordenskiold Site No. 16, Badger House Community and Long House Loop trails (https://www.nps.gov/meve/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "Every walked way lies within 25 m of a MEVE line in the NPS Public Trails layer, which lists the Prater Ridge Trail as a hiker trail; ways the layer does not have were left out before scouting (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27MEVE%27&outFields=*&f=geojson, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "mesa-verde-morefield-5k",
+   "name": "Mesa Verde National Park, Morefield 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    1054544115,
+    1054544116,
+    174958995
+   ],
+   "lead_in_via": [
+    6604087566,
+    1855980277,
+    9690726978,
+    1855955865,
+    1855955867,
+    1855955575,
+    1855955782,
+    1855955800,
+    1855955507,
+    1855955529,
+    1855980314
+   ],
+   "loop_via": [
+    1855980314,
+    1855980398,
+    1855955547,
+    1855955543,
+    1855955447,
+    1855955443,
+    1855955828,
+    1855955824,
+    1855955855,
+    1855955822,
+    1855955764,
+    1855955762,
+    1855955645,
+    1855955643,
+    1855955677,
+    1855955670,
+    1855955873,
+    1855955871,
+    1855955715,
+    1855955872,
+    1855980314
+   ],
+   "start_note": "Start and finish on the Prater Ridge Trail about 1.0 km up from the Prater Ridge Trailhead at Morefield Campground. One 5 km lap: up the trail past the North Loop junction, across the Prater Ridge Cutoff, round the South Loop and back down. The 790 m between the start and the loop is run both ways (32% of the course). Hiker-only trail at about 2,440-2,510 m with 108 m of climb; no water on the trail and no pets.",
+   "route_guide": {
+    "getting_there": "Park at the Prater Ridge Trailhead lot in Morefield Campground and walk about 1.0 km up the Prater Ridge Trail; the start line is on the trail there, and the course comes back down the same way. Stay on the trail: hiking off trail is not allowed in the park.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "mesa-verde-morefield-10k",
+   "name": "Mesa Verde National Park, Morefield 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    1054544115,
+    1054544116,
+    174959287
+   ],
+   "lead_in_via": [
+    6604087566,
+    1855980277,
+    9690726978,
+    1855955865,
+    1855955867,
+    1855955575,
+    1855955782,
+    1855955800,
+    1855955507,
+    1855955529,
+    1855955804
+   ],
+   "loop_via": [
+    1855955804,
+    1855980323,
+    1855980388,
+    1855980305,
+    1855980316,
+    1855980309,
+    1855980335,
+    1855980346,
+    1855980284,
+    1855980266,
+    1855980302,
+    1855980437,
+    1855980439,
+    1855980295,
+    1855980365,
+    1855980375,
+    1855980344,
+    1855980327,
+    1855955567,
+    1855955825,
+    1855955545,
+    1855955445,
+    1855955587,
+    1855955556,
+    1855955579,
+    1855955489,
+    1855955476,
+    6604087516,
+    1855955560,
+    1855955547,
+    1855955444,
+    1855955447,
+    1855955832,
+    1855955828,
+    9690726974,
+    1855955855,
+    1855955773,
+    1855955764,
+    1855955645,
+    1855955643,
+    1855955677,
+    1855955670,
+    1855955873,
+    1855955871,
+    1855955715,
+    1855955872,
+    1855955804
+   ],
+   "start_note": "Start and finish on the Prater Ridge Trail about 0.8 km up from the Prater Ridge Trailhead at Morefield Campground. One 10 km lap: on up to the North Loop, round the North Loop and the South Loop on top of Prater Ridge, and back down the same trail. The 878 m between the start and the loop is run both ways (18% of the course). Hiker-only trail at about 2,440-2,570 m with 225 m of climb; no water on the trail and no pets.",
+   "route_guide": {
+    "getting_there": "Park at the Prater Ridge Trailhead lot in Morefield Campground and walk about 0.8 km up the Prater Ridge Trail; the start line is on the trail before the North Loop junction. Stay on the trail: hiking off trail is not allowed in the park.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

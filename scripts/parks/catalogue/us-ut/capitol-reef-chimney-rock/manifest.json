@@ -1,0 +1,137 @@
+{
+  "park": {
+    "slug": "capitol-reef-chimney-rock",
+    "name": "Capitol Reef National Park: Chimney Rock",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "care",
+    "region_code": "US-UT",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/care/planyourvisit/trailguide.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "capitol-reef-chimney-rock-5k",
+      "name": "Capitol Reef National Park, Chimney Rock 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4125.3,
+      "lead_in_m": 776.3,
+      "start_line_from_lead_in_start_m": 339,
+      "start_finish": {
+        "lat": 38.317868,
+        "lng": -111.301486
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/30685386,way/1002387265,way/1088575564",
+      "source_checked_at": "2026-12-03",
+      "geojson": "capitol-reef-chimney-rock-5k.geojson",
+      "elevation_m": 235,
+      "checkpoints": [
+        {
+          "lat": 38.313858,
+          "lng": -111.296699
+        },
+        {
+          "lat": 38.312888,
+          "lng": -111.28705
+        },
+        {
+          "lat": 38.31703,
+          "lng": -111.28981
+        }
+      ],
+      "start_gate": {
+        "lat": 38.317868,
+        "lng": -111.301486,
+        "bearing_deg": 82.7,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.317868,
+        "lng": -111.301486,
+        "bearing_deg": 262.7,
+        "half_width_m": 15
+      },
+      "waypoint_count": 377,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Chimney Rock trailhead lot beside Utah Highway 24. Walk up the Chimney Rock Loop Trail from the lot; the start line is about 340 m up the trail, before it splits into the loop. There is no water at the trailhead.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Chimney Rock Loop Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 503
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 57,
+            "length_m": 1150,
+            "at_m": 3218
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

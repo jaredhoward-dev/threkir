@@ -1,0 +1,516 @@
+{
+  "park": {
+    "slug": "mammoth-cave-maple-springs",
+    "name": "Mammoth Cave National Park: Maple Springs",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "maca",
+    "region_code": "US-KY",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.nps.gov/maca/planyourvisit/backcountry-trails.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "mammoth-cave-maple-springs-10k",
+      "name": "Mammoth Cave National Park, Maple Springs 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9932.5,
+      "lead_in_m": 45.3,
+      "start_line_from_lead_in_start_m": 11.6,
+      "start_finish": {
+        "lat": 37.204204,
+        "lng": -86.140647
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/294213042,way/294213043,way/1503199025,way/1503199028,way/1503199029",
+      "source_checked_at": "2026-12-02",
+      "geojson": "mammoth-cave-maple-springs-10k.geojson",
+      "elevation_m": 112,
+      "checkpoints": [
+        {
+          "lat": 37.199205,
+          "lng": -86.145978
+        },
+        {
+          "lat": 37.189403,
+          "lng": -86.15147
+        },
+        {
+          "lat": 37.202554,
+          "lng": -86.158539
+        }
+      ],
+      "start_gate": {
+        "lat": 37.204204,
+        "lng": -86.140647,
+        "bearing_deg": 145.1,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.204204,
+        "lng": -86.140647,
+        "bearing_deg": 325.1,
+        "half_width_m": 15
+      },
+      "waypoint_count": 389,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Maple Springs Trailhead lot by Maple Springs Campground, north of the Green River; it is reached by road from the north without the Green River Ferry. The start line is on the Sal Hollow Trail about 250 m west of the lot, past the Buffalo Creek Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sal Hollow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 260,
+            "at_m": 2381
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 900,
+            "at_m": 5598
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Turnhole Bend Trail",
+            "at_m": 5781
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Buffalo Creek Trail",
+            "at_m": 6810
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 6810
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 7426
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sal Hollow Trail",
+            "at_m": 9756
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 9756
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "mammoth-cave-maple-springs-half",
+      "name": "Mammoth Cave National Park, Maple Springs half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 21067.5,
+      "lead_in_m": 27.3,
+      "start_line_from_lead_in_start_m": 12.3,
+      "start_finish": {
+        "lat": 37.204105,
+        "lng": -86.140482
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/54202626,way/294213042,way/294213043,way/1152902918,way/1503199025,way/1503199029",
+      "source_checked_at": "2026-12-02",
+      "geojson": "mammoth-cave-maple-springs-half.geojson",
+      "elevation_m": 307,
+      "checkpoints": [
+        {
+          "lat": 37.187328,
+          "lng": -86.151899
+        },
+        {
+          "lat": 37.194463,
+          "lng": -86.186515
+        },
+        {
+          "lat": 37.205195,
+          "lng": -86.172468
+        }
+      ],
+      "waypoint_count": 561,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Maple Springs Trailhead lot by Maple Springs Campground, north of the Green River; it is reached by road from the north without the Green River Ferry. The start line is on the Sal Hollow Trail about 250 m west of the lot, past the Buffalo Creek Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sal Hollow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 260,
+            "at_m": 2362
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5274,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 230,
+            "at_m": 5579
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 250,
+            "at_m": 9726
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 850,
+            "at_m": 10099
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 430,
+            "at_m": 12353
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Buffalo Creek Trail",
+            "at_m": 13193
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 13193
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 14386
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 15579
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Dry Prong Trail",
+            "at_m": 15676
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15823,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Buffalo Creek Trail",
+            "at_m": 19145
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 19145
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sal Hollow Trail",
+            "at_m": 20872
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 20872
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "mammoth-cave-maple-springs-marathon",
+      "name": "Mammoth Cave National Park, Maple Springs marathon (2 laps)",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 2,
+      "lap_m": 21067.5,
+      "lead_in_m": 45.3,
+      "start_line_from_lead_in_start_m": 15.4,
+      "start_finish": {
+        "lat": 37.204176,
+        "lng": -86.140622
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/54202626,way/294213042,way/294213043,way/1152902918,way/1503199025,way/1503199029",
+      "source_checked_at": "2026-12-02",
+      "geojson": "mammoth-cave-maple-springs-marathon.geojson",
+      "elevation_m": 608,
+      "checkpoints": [
+        {
+          "lat": 37.190771,
+          "lng": -86.157779
+        },
+        {
+          "lat": 37.199171,
+          "lng": -86.179928
+        },
+        {
+          "lat": 37.207263,
+          "lng": -86.155905
+        },
+        {
+          "lat": 37.198619,
+          "lng": -86.14946
+        },
+        {
+          "lat": 37.189638,
+          "lng": -86.179261
+        },
+        {
+          "lat": 37.204032,
+          "lng": -86.167102
+        }
+      ],
+      "waypoint_count": 1124,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Maple Springs Trailhead lot by Maple Springs Campground, north of the Green River; it is reached by road from the north without the Green River Ferry. The start line is on the Sal Hollow Trail about 250 m west of the lot, past the Buffalo Creek Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sal Hollow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 260,
+            "at_m": 2377
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 230,
+            "at_m": 5594
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 250,
+            "at_m": 9741
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 850,
+            "at_m": 10113
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 430,
+            "at_m": 12367
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Buffalo Creek Trail",
+            "at_m": 13207
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 13207
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 14401
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 15594
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Dry Prong Trail",
+            "at_m": 15691
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Buffalo Creek Trail",
+            "at_m": 19160
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 19160
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sal Hollow Trail",
+            "at_m": 20887
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 20887
+          },
+          {
+            "kind": "lap",
+            "at_m": 21098,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 24111,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 30139,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 36167,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

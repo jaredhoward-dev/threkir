@@ -1,0 +1,227 @@
+{
+  "park": {
+    "slug": "redwood-prairie-creek",
+    "name": "Redwood National and State Parks: Prairie Creek",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "redw",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/redw/planyourvisit/hiking-trails-south.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "redwood-prairie-creek-5k",
+      "name": "Redwood National and State Parks, Prairie Creek 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4955.4,
+      "lead_in_m": 52.3,
+      "start_line_from_lead_in_start_m": 30,
+      "start_finish": {
+        "lat": 41.373426,
+        "lng": -124.013611
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/42730238,way/42730240,way/288250774,way/436333912,way/436333924,way/436333950,way/600902468,way/600902473,way/600902474,way/600902476,way/600902477,way/600943837,way/600943838,way/600943841,way/600943847,way/1008782142,way/1008782143,way/1008782144,way/1308509225,way/1308509226",
+      "source_checked_at": "2026-12-03",
+      "geojson": "redwood-prairie-creek-5k.geojson",
+      "elevation_m": 68,
+      "checkpoints": [
+        {
+          "lat": 41.381036,
+          "lng": -124.016231
+        },
+        {
+          "lat": 41.388357,
+          "lng": -124.015797
+        },
+        {
+          "lat": 41.380579,
+          "lng": -124.013289
+        }
+      ],
+      "start_gate": {
+        "lat": 41.373426,
+        "lng": -124.013611,
+        "bearing_deg": 339.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 41.373426,
+        "lng": -124.013611,
+        "bearing_deg": 159.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 280,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Big Tree Wayside lot on the Newton B. Drury Scenic Parkway. The start line is on the Foothill Trail, about 60 m from the lot. The course crosses the parkway twice, so watch for cars.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Foothill Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 14
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 30
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Karl Knapp Trail",
+            "at_m": 301
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Newton B Drury Scenic Parkway",
+            "at_m": 301
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 301
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 647
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1282
+          },
+          {
+            "kind": "climb",
+            "gain_m": 39,
+            "length_m": 750,
+            "at_m": 2117
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "South Fork Trail",
+            "at_m": 2124
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Newton B Drury Scenic Parkway",
+            "at_m": 2336
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Foothill Trail",
+            "at_m": 2601
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3369
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 230,
+            "at_m": 3390
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4266
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Circle Trail",
+            "at_m": 4707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4807
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Cathedral Trees Trail",
+            "at_m": 4897
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Foothill Trail",
+            "at_m": 4978
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

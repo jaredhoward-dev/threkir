@@ -1,0 +1,88 @@
+{
+ "park": {
+  "slug": "capitol-reef-old-wagon-trail",
+  "name": "Capitol Reef National Park: Old Wagon Trail",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "care",
+  "region_code": "US-UT",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/care/planyourvisit/trailguide.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/care/planyourvisit/trailguide.htm",
+   "https://www.nps.gov/care/planyourvisit/hiking.htm",
+   "https://www.nps.gov/care/planyourvisit/fees.htm",
+   "https://www.nps.gov/care/planyourvisit/pets.htm",
+   "https://www.nps.gov/care/planyourvisit/permitsandreservations.htm",
+   "https://www.nps.gov/care/planyourvisit/special-use-permits.htm",
+   "https://www.nps.gov/care/planyourvisit/conditions.htm",
+   "https://www.nps.gov/care/planyourvisit/scenicdrive.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27CARE%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   1206749980
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "The entrance fee is $20 per private vehicle and $10 per person arriving on foot or by bicycle (children under 16 free); no reservation or timed entry is needed (https://www.nps.gov/care/planyourvisit/fees.htm and https://www.nps.gov/care/planyourvisit/permitsandreservations.htm, checked 2026-12-02).",
+   "The park sits at about 1,676 m (5,500 ft); from May the heat can reach the high 90s F and pass 100 F (38 C), many trails have little or no shade, and there is no water at any trailhead, so NPS asks hikers to carry at least a gallon (about 4 litres) a person a day and to go early or late in summer (https://www.nps.gov/care/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "Summer thunderstorms can bring flash floods quickly; NPS says not to enter a narrow gorge or slot canyon when storms threaten (https://www.nps.gov/care/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "Pets are not allowed on this trail: in the park they are allowed only on the visitor center to campground trail, part of the Fremont River Trail, orchards, picnic areas, campgrounds and near roads and parking areas (https://www.nps.gov/care/planyourvisit/pets.htm, checked 2026-12-02).",
+   "An organised race or athletic event, or any organised group of more than 40 people, needs a special use permit from the park (https://www.nps.gov/care/planyourvisit/permitsandreservations.htm and https://www.nps.gov/care/planyourvisit/special-use-permits.htm, checked 2026-12-02).",
+   "NPS says parking at many trailheads fills by 9 am and stays busy until after 4 pm (https://www.nps.gov/care/planyourvisit/trailguide.htm, checked 2026-12-02).",
+   "NPS lists the Old Wagon Trail Loop as strenuous, 3.8 mi (6.1 km) round trip with 1,080 ft (329 m) of elevation change, through pinyon-juniper forest with views of the cliffs and the Henry Mountains (https://www.nps.gov/care/planyourvisit/trailguide.htm, checked 2026-12-02).",
+   "The trailhead is on the Scenic Drive, a paved road that can close for snow, ice, mud and flash floods; call 435-425-3791 for road conditions (https://www.nps.gov/care/planyourvisit/scenicdrive.htm and https://www.nps.gov/care/planyourvisit/conditions.htm, checked 2026-12-02).",
+   "The course walks only the Old Wagon Trail Loop way, which follows the NPS Public Trails layer's Old Wagon Trail Loop line within 5 m; one short unnamed path tagged informal that meets it is left out (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27CARE%27&outFields=*&f=geojson, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "capitol-reef-old-wagon-trail-5k",
+   "name": "Capitol Reef National Park, Old Wagon Trail 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    1206749980
+   ],
+   "lead_in_via": [
+    13539471442,
+    11182242109,
+    11182251142,
+    11182251110,
+    11182251075,
+    11182251042,
+    6853108199
+   ],
+   "loop_via": [
+    6853108199,
+    11182251349,
+    11182251476,
+    11182251436,
+    11182251408,
+    11182251377,
+    11182251364,
+    11182251170,
+    11458344498,
+    11458344499,
+    11182251221,
+    11182251269,
+    11182251314,
+    6853108199
+   ],
+   "start_note": "Start and finish on the Old Wagon Trail Loop about 430 m from its trailhead on the Scenic Drive. Run out to the loop and once round it clockwise, climbing through pinyon and juniper toward views of the cliffs and the Henry Mountains, then back down the same trail to the line. A hard climb, about 283 m of climb at 1,830-2,110 m above sea level; no water on the trail, so carry plenty in warm weather.",
+   "route_guide": {
+    "getting_there": "Drive the Scenic Drive (the park's entrance fee applies) to the Old Wagon Trail trailhead lot. Walk onto the Old Wagon Trail Loop; the start line is about 430 m along the trail, before the loop. The Scenic Drive can close for snow, ice, mud or flash floods.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

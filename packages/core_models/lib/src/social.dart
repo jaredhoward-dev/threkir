@@ -500,6 +500,55 @@ class ParkCourseSummary {
   }
 }
 
+/// One catalogue segment as Segments explore reads it
+/// (`fetchGlobalSegmentSummaries`): what its pin, card, list row and filters
+/// show, and its stored preview in place of its line, so the read stays small
+/// however many segments the catalogue holds (decisions § 2728). It is not a
+/// [GlobalSegmentRow], so the detail screen cannot be handed one; it reads its
+/// own segment by [id]. Mirrors the web `GlobalSegmentSummary` type.
+class GlobalSegmentSummary {
+  /// The `global_segments` columns the explore read selects, never
+  /// `waypoints`. Mirrors web `GLOBAL_SEGMENT_SUMMARY_COLUMNS`.
+  static const String select =
+      'id, name, surface, region, distance_m, elevation_m, preview';
+
+  final String id;
+  final String name;
+  final String surface;
+  final String? region;
+  final double distanceM;
+  final double? elevationM;
+
+  /// `global_segments.preview` as stored, `{line, box}`; the app reads it with
+  /// `parseCoursePreview`.
+  final Object? preview;
+
+  const GlobalSegmentSummary({
+    required this.id,
+    required this.name,
+    required this.surface,
+    this.region,
+    required this.distanceM,
+    this.elevationM,
+    this.preview,
+  });
+
+  static double? _numeric(Object? v) =>
+      v is num ? v.toDouble() : (v == null ? null : double.tryParse('$v'));
+
+  /// One row of [select]. PostgREST may send a numeric as a string.
+  factory GlobalSegmentSummary.fromRow(Map<String, dynamic> row) =>
+      GlobalSegmentSummary(
+        id: row['id'] as String,
+        name: row['name'] as String,
+        surface: row['surface'] as String,
+        region: row['region'] as String?,
+        distanceM: _numeric(row['distance_m']) ?? double.nan,
+        elevationM: _numeric(row['elevation_m']),
+        preview: row['preview'],
+      );
+}
+
 /// The fastest visible time on a park course in its park's current season
 /// (`park_course_records`). Mirrors the web `ParkCourseRecord` type.
 class ParkCourseRecord {

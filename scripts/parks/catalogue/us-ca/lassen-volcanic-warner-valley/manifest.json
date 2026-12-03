@@ -1,0 +1,287 @@
+{
+  "park": {
+    "slug": "lassen-volcanic-warner-valley",
+    "name": "Lassen Volcanic National Park: Warner Valley",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "lavo",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/lavo/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "lassen-volcanic-warner-valley-5k",
+      "name": "Lassen Volcanic National Park, Warner Valley 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4857.1,
+      "lead_in_m": 481.6,
+      "start_line_from_lead_in_start_m": 410.1,
+      "start_finish": {
+        "lat": 40.437237,
+        "lng": -121.397625
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/5051093,way/5051096,way/1336512480,way/5051102",
+      "source_checked_at": "2026-12-03",
+      "geojson": "lassen-volcanic-warner-valley-5k.geojson",
+      "elevation_m": 153,
+      "checkpoints": [
+        {
+          "lat": 40.429917,
+          "lng": -121.38858
+        },
+        {
+          "lat": 40.42252,
+          "lng": -121.379683
+        },
+        {
+          "lat": 40.429159,
+          "lng": -121.389718
+        }
+      ],
+      "waypoint_count": 250,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Warner Valley Trailhead parking area west of Warner Valley Campground, at the end of Warner Valley Road, where the Boiling Springs Lake trail starts. Follow the trail toward Boiling Springs Lake to the Pacific Crest Trail and keep south on it; the start line is about 72 m before the trail around the lake begins. Stay on the trail near the hot springs.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Pacific Crest Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Terminal Geyser Trail",
+            "at_m": 2485
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 910,
+            "at_m": 2485
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Boiling Springs Lake Trail",
+            "at_m": 4578
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pacific Crest Trail",
+            "at_m": 4929
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "lassen-volcanic-warner-valley-10k",
+      "name": "Lassen Volcanic National Park, Warner Valley 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4857.1,
+      "lead_in_m": 481.6,
+      "start_line_from_lead_in_start_m": 338.6,
+      "start_finish": {
+        "lat": 40.437487,
+        "lng": -121.398267
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/5051093,way/5051096,way/1336512480,way/5051102",
+      "source_checked_at": "2026-12-03",
+      "geojson": "lassen-volcanic-warner-valley-10k.geojson",
+      "elevation_m": 306,
+      "checkpoints": [
+        {
+          "lat": 40.42919,
+          "lng": -121.387826
+        },
+        {
+          "lat": 40.423521,
+          "lng": -121.382745
+        },
+        {
+          "lat": 40.43206,
+          "lng": -121.393057
+        },
+        {
+          "lat": 40.432691,
+          "lng": -121.39234
+        },
+        {
+          "lat": 40.424173,
+          "lng": -121.381071
+        },
+        {
+          "lat": 40.428276,
+          "lng": -121.389288
+        }
+      ],
+      "waypoint_count": 501,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Warner Valley Trailhead parking area west of Warner Valley Campground, at the end of Warner Valley Road, where the Boiling Springs Lake trail starts. Follow the trail toward Boiling Springs Lake to the Pacific Crest Trail and keep south on it; the start line is about 143 m before the trail around the lake begins. Stay on the trail near the hot springs.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Pacific Crest Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Terminal Geyser Trail",
+            "at_m": 2556
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 910,
+            "at_m": 2556
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Boiling Springs Lake Trail",
+            "at_m": 4650
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Pacific Crest Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "climb",
+            "gain_m": 94,
+            "length_m": 1540,
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Pacific Crest Trail",
+            "at_m": 9857
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

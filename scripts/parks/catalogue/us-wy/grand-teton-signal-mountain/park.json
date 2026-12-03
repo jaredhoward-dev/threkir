@@ -1,0 +1,83 @@
+{
+ "park": {
+  "slug": "grand-teton-signal-mountain",
+  "name": "Grand Teton National Park: Signal Mountain",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "grte",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/grte/planyourvisit/hike.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/grte/planyourvisit/hike.htm",
+   "https://www.nps.gov/grte/planyourvisit/bearsafety.htm",
+   "https://www.nps.gov/grte/planyourvisit/roads.htm",
+   "https://www.nps.gov/grte/planyourvisit/fees.htm",
+   "https://www.nps.gov/grte/planyourvisit/permitsandreservations.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRTE%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   914390403,
+   914390404
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "This is bear country: the park recommends carrying bear spray in all areas, kept within reach, warns that bears can easily outrun any human and that running away from a bear can provoke an attack, and asks hikers to go in groups when possible and to call out at regular intervals, especially on blind corners and in dense vegetation, rather than rely on bear bells (https://www.nps.gov/grte/planyourvisit/bearsafety.htm, checked 2026-12-02).",
+   "The entrance fee applies on foot too: $20 for 7 days per visitor aged 16 or over arriving on foot, by bicycle or on skis, and $35 for 7 days per private vehicle (https://www.nps.gov/grte/planyourvisit/fees.htm, checked 2026-12-02).",
+   "Teton Park Road is closed to cars from November 1 to April 30 between the Taggart Lake Trailhead and Signal Mountain Lodge, and the Moose-Wilson Road is closed to cars from November 1 until about mid-May depending on conditions; both stay open to skiing, snowshoeing and hiking, and the park plans construction across the park in 2027 (https://www.nps.gov/grte/planyourvisit/roads.htm, checked 2026-12-02).",
+   "An organised event, such as a race, needs a special event permit applied for by email at least thirty days ahead, with a $200 application fee, cost recovery, possibly a monitoring fee and liability insurance of at least $1,000,000 naming the United States as additionally insured; no road or trail is closed for an event and none is allowed in wilderness areas (https://www.nps.gov/grte/planyourvisit/permitsandreservations.htm, checked 2026-12-02).",
+   "Every walked way lies within 25 m of a GRTE line in the NPS Public Trails layer for at least 90% of its length; OSM ways the layer does not have were left out before scouting. The layer lists the Signal Mountain Trail as open to hikers and pack and saddle stock (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRTE%27&outFields=*&f=geojson, checked 2026-12-02).",
+   "The nearest parking open to the public is an unnamed lot beside Teton Park Road just north of Signal Mountain Lodge, about 430 m from the start; nobody has checked it on the ground, and the closer lodge lots are marked private (https://www.openstreetmap.org/way/510045276, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "grand-teton-signal-mountain-5k",
+   "name": "Grand Teton National Park, Signal Mountain 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    914390403,
+    914390404
+   ],
+   "lead_in_via": [
+    8494173374,
+    8494173368,
+    8494173362,
+    8494173356,
+    8494173350,
+    8494173346
+   ],
+   "loop_via": [
+    8494173346,
+    8494173345,
+    8494173331,
+    8494173314,
+    8494173298,
+    8494173281,
+    8494173261,
+    8494173253,
+    8494173163,
+    8494173180,
+    8494173206,
+    8494173231,
+    8494173245,
+    8494173346
+   ],
+   "start_note": "Start and finish on the Signal Mountain Trail about 330 m up from Signal Mountain Lodge. One 4.1 km lap round the lower loop of the trail, past the ponds, without the climb to the summit, about 116 m of climb. Earth trail shared with horses.",
+   "route_guide": {
+    "getting_there": "Park at the small parking area beside Teton Park Road just north of Signal Mountain Lodge, about 430 m from the start, and walk to the Signal Mountain Trail by the lodge; the start line is about 330 m up the trail.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

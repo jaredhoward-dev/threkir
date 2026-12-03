@@ -148,9 +148,7 @@ class _CatalogueBrowseApi extends _EffortsApi {
   _CatalogueBrowseApi({super.globalEfforts});
 
   @override
-  Future<List<GlobalSegmentRow>> fetchGlobalSegments({
-    int limit = kGlobalSegmentCatalogueLimit,
-  }) async =>
+  Future<List<GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
       const [];
 
   @override

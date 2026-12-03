@@ -1,0 +1,207 @@
+{
+  "park": {
+    "slug": "great-smoky-mountains-newfound-gap",
+    "name": "Great Smoky Mountains National Park: Newfound Gap",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "grsm",
+    "region_code": "US-NC",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/grsm/planyourvisit/kuwohi-nfg.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "great-smoky-mountains-newfound-gap-half",
+      "name": "Great Smoky Mountains National Park, Newfound Gap half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 16419,
+      "lead_in_m": 2429.4,
+      "start_line_from_lead_in_start_m": 90.2,
+      "start_finish": {
+        "lat": 35.610935,
+        "lng": -83.420705
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/167431985,way/167432212,way/167434371,way/359902628,way/359902629,way/1356499345,way/1443994302,way/1443994303",
+      "source_checked_at": "2026-12-03",
+      "geojson": "great-smoky-mountains-newfound-gap-half.geojson",
+      "elevation_m": 1175,
+      "checkpoints": [
+        {
+          "lat": 35.61561,
+          "lng": -83.389784
+        },
+        {
+          "lat": 35.610306,
+          "lng": -83.367407
+        },
+        {
+          "lat": 35.62881,
+          "lng": -83.35856
+        },
+        {
+          "lat": 35.629624,
+          "lng": -83.388878
+        }
+      ],
+      "waypoint_count": 853,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Newfound Gap car park on Newfound Gap Road (US 441), which closes in snow and ice (a Smokies parking tag is needed for any stop over 15 minutes). Cross the road with care at the marked crosswalk to the Appalachian Trail heading east; the start line is on that trail about 400 m along.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Appalachian Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 120,
+            "at_m": 776
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 60,
+            "at_m": 942
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 160,
+            "at_m": 1089
+          },
+          {
+            "kind": "climb",
+            "gain_m": 104,
+            "length_m": 830,
+            "at_m": 1271
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sweat Heifer Creek Trail",
+            "at_m": 2339
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8059
+          },
+          {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 540,
+            "at_m": 8059
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Grassy Branch Trail",
+            "at_m": 8126
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 576,
+            "length_m": 4900,
+            "at_m": 8718
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Dry Sluice Gap Trail",
+            "at_m": 12333
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Appalachian Trail",
+            "at_m": 14391
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 970,
+            "at_m": 14484
+          },
+          {
+            "kind": "climb",
+            "gain_m": 182,
+            "length_m": 1920,
+            "at_m": 15661
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 270,
+            "at_m": 18727
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

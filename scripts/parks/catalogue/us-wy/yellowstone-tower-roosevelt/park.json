@@ -1,0 +1,103 @@
+{
+ "park": {
+  "slug": "yellowstone-tower-roosevelt",
+  "name": "Yellowstone National Park: Tower-Roosevelt",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "yell",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/thingstodo/yell-trail-lost-lake.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/thingstodo/yell-trail-lost-lake.htm",
+   "https://www.nps.gov/thingstodo/yell-trail-garnet-hill.htm",
+   "https://www.nps.gov/yell/planyourvisit/hiking.htm",
+   "https://www.nps.gov/yell/planyourvisit/safety.htm",
+   "https://www.nps.gov/yell/planyourvisit/fees.htm",
+   "https://www.nps.gov/yell/planyourvisit/parkroads.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27YELL%27&outFields=*&f=geojson",
+   "https://www.nps.gov/articles/hiking-in-bear-country.htm"
+  ],
+  "designated": [
+   103758216,
+   103758247,
+   243104098,
+   243104104,
+   909102554,
+   909102555,
+   909102560,
+   909102561,
+   1078396011
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "The entrance fee applies on foot too: $20 per person 16 or older arriving on foot or by bicycle, or $35 for 7 days per private vehicle, and each non-US resident 16 or older pays a $100 nonresident fee on top unless admitted with an annual or America the Beautiful pass (https://www.nps.gov/yell/planyourvisit/fees.htm, checked 2026-12-02).",
+   "The only park road open to regular vehicles all year is the North Entrance to the Northeast Entrance through Tower Junction; most other park roads close to cars from early November to late April, and the projected 2027 dates open Norris to Canyon Village from April 16 and Canyon Village to Bridge Bay from May 7, all to October 31 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02).",
+   "The park asks people to hike in groups of 3 or more (since 1970, 91% of people injured by bears in Yellowstone were alone or with one partner), to avoid dawn, dusk and night when grizzly bears are most active, to carry bear spray, and to stay at least 100 yards from bears and wolves and 25 yards from bison, elk and other animals; if a bear is near, walk, do not run (https://www.nps.gov/yell/planyourvisit/safety.htm, checked 2026-12-02).",
+   "The National Park Service's Hiking in Bear Country article says trail running in bear country is highly discouraged, because a runner can surprise a bear (https://www.nps.gov/articles/hiking-in-bear-country.htm, checked 2026-12-02).",
+   "The park's trail page says the Lost Lake Trail starts behind Roosevelt Lodge, climbs 300 feet onto a bench, joins the Roosevelt horse trail to Lost Lake, crosses the Petrified Tree parking lot, loops behind the Tower Ranger Station and returns to the lodge; horse riders use it often, so move to the downhill side and stand still while horses pass, and bears and bison live here (https://www.nps.gov/thingstodo/yell-trail-lost-lake.htm, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "yellowstone-tower-roosevelt-5k",
+   "name": "Yellowstone National Park, Tower-Roosevelt 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    103758216,
+    103758247,
+    243104098,
+    243104104,
+    909102554,
+    909102555,
+    909102560,
+    909102561,
+    1078396011
+   ],
+   "lead_in_via": [
+    262696702,
+    10273287012,
+    262696701,
+    1197932346,
+    1197923256,
+    8440997988,
+    9886571767
+   ],
+   "loop_via": [
+    9886571767,
+    9886571787,
+    1197936836,
+    1197935422,
+    1197934128,
+    1197911945,
+    1197955808,
+    1197905573,
+    1197891802,
+    9886571750,
+    1197919777,
+    1197963984,
+    1197906556,
+    9886571751,
+    1197952672,
+    1197921105,
+    1197926157,
+    9886571767
+   ],
+   "start_note": "Start and finish on the Lost Lake Trail, about 55 m from where it begins behind Roosevelt Lodge. One 4.7 km lap of the Lost Lake loop, which the park describes as climbing onto a bench to Lost Lake, crossing the Petrified Tree parking lot and returning behind the Tower Ranger Station. Trail at about 1,925-2,100 m, about 217 m of climb. Horse riders use this trail: step to the downhill side and stand still while they pass. Bears and bison live here: go in a group and carry bear spray.",
+   "route_guide": {
+    "getting_there": "Park at the Roosevelt Lodge lot. The Lost Lake Trail starts behind the lodge, as the park's trail page says; the start line is on the trail about 55 m from where it begins.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

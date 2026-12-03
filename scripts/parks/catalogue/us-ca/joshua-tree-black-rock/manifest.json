@@ -1,0 +1,401 @@
+{
+  "park": {
+    "slug": "joshua-tree-black-rock",
+    "name": "Joshua Tree National Park: Black Rock Canyon",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "jotr",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/jotr/planyourvisit/black-rock-area-hiking.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "joshua-tree-black-rock-10k",
+      "name": "Joshua Tree National Park, Black Rock 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9703.8,
+      "lead_in_m": 1253.6,
+      "start_line_from_lead_in_start_m": 1105.5,
+      "start_finish": {
+        "lat": 34.06761,
+        "lng": -116.38775
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/249514461,way/328309633,way/328487257,way/328487261,way/328487267,way/328487274,way/1264691893",
+      "source_checked_at": "2026-12-03",
+      "geojson": "joshua-tree-black-rock-10k.geojson",
+      "elevation_m": 380,
+      "checkpoints": [
+        {
+          "lat": 34.055361,
+          "lng": -116.377079
+        },
+        {
+          "lat": 34.042564,
+          "lng": -116.363776
+        },
+        {
+          "lat": 34.05065,
+          "lng": -116.362698
+        },
+        {
+          "lat": 34.060538,
+          "lng": -116.372205
+        }
+      ],
+      "waypoint_count": 430,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Black Rock Backcountry Trailhead, or at the Black Rock Nature Center or the horse parking area as the park advises; parking is limited. From the trailhead, follow the California Riding and Hiking Trail about 440 m to the Black Rock Canyon Trail, then walk up the Black Rock Canyon Trail, a sandy wash, about 670 m to the start line, about 150 m before the Short Loop Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Black Rock Canyon Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Burnt Hill Trail",
+            "at_m": 342
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Eureka Peak Trail",
+            "at_m": 4778
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Canyon View Trail",
+            "at_m": 5894
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 230,
+            "at_m": 5894
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 220,
+            "at_m": 6322
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 90,
+            "at_m": 7378
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 220,
+            "at_m": 7892
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Short Loop Trail",
+            "at_m": 8230
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 220,
+            "at_m": 8230
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Black Rock Canyon Trail",
+            "at_m": 9852
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "joshua-tree-black-rock-half",
+      "name": "Joshua Tree National Park, Black Rock half marathon (2 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 9703.8,
+      "lead_in_m": 1253.6,
+      "start_line_from_lead_in_start_m": 408.6,
+      "start_finish": {
+        "lat": 34.073588,
+        "lng": -116.386676
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/249514461,way/328309633,way/328487257,way/328487261,way/328487267,way/328487274,way/1264691893",
+      "source_checked_at": "2026-12-03",
+      "geojson": "joshua-tree-black-rock-half.geojson",
+      "elevation_m": 782,
+      "checkpoints": [
+        {
+          "lat": 34.056583,
+          "lng": -116.38049
+        },
+        {
+          "lat": 34.042631,
+          "lng": -116.36382
+        },
+        {
+          "lat": 34.051563,
+          "lng": -116.364239
+        },
+        {
+          "lat": 34.061783,
+          "lng": -116.377433
+        },
+        {
+          "lat": 34.058543,
+          "lng": -116.382987
+        },
+        {
+          "lat": 34.044929,
+          "lng": -116.365825
+        },
+        {
+          "lat": 34.05058,
+          "lng": -116.362735
+        },
+        {
+          "lat": 34.061663,
+          "lng": -116.374122
+        }
+      ],
+      "waypoint_count": 879,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Black Rock Backcountry Trailhead, or at the Black Rock Nature Center or the horse parking area as the park advises; parking is limited. From the trailhead, follow the California Riding and Hiking Trail about 410 m to the start line, just before the Black Rock Canyon Trail junction.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "California Riding and Hiking Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Black Rock Canyon Trail",
+            "at_m": 34
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Burnt Hill Trail",
+            "at_m": 1038
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2344,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Eureka Peak Trail",
+            "at_m": 5475
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Canyon View Trail",
+            "at_m": 6591
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 230,
+            "at_m": 6591
+          },
+          {
+            "kind": "climb",
+            "gain_m": 23,
+            "length_m": 220,
+            "at_m": 7019
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7033,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 90,
+            "at_m": 8075
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 220,
+            "at_m": 8589
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Short Loop Trail",
+            "at_m": 8927
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 220,
+            "at_m": 8927
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Black Rock Canyon Trail",
+            "at_m": 10549
+          },
+          {
+            "kind": "climb",
+            "gain_m": 251,
+            "length_m": 4040,
+            "at_m": 10549
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11721,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16409,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Black Rock Canyon Trail",
+            "at_m": 20253
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "California Riding and Hiking Trail",
+            "at_m": 21064
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

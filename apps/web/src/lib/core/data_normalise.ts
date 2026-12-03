@@ -63,13 +63,6 @@ export function applyRunMetadataPatch(
 	return next;
 }
 
-/// Row cap on a whole-catalogue read: the DEFAULT of `fetchGlobalSegments`
-/// and `fetchGlobalSegmentsWithError`, so the `/segments` browse page and
-/// every other caller that omits the argument agree on what "the catalogue"
-/// means. Scoring no longer reads the whole catalogue: it asks for the
-/// segments near a track (`GLOBAL_SEGMENT_CANDIDATE_LIMIT`, decisions § 2392).
-export const GLOBAL_SEGMENT_SCORING_LIMIT = 500;
-
 /// Cap on the candidates one track is scored against (`global_segments_in_bbox`).
 /// A track meets a handful of segments; this only bounds a pathological
 /// catalogue. The same figure as CANDIDATE_LIMIT in the `segment-match` Edge

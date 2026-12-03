@@ -1,0 +1,99 @@
+{
+ "park": {
+  "slug": "great-smoky-mountains-cataloochee",
+  "name": "Great Smoky Mountains National Park: Cataloochee",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "grsm",
+  "region_code": "US-NC",
+  "country_code": "US",
+  "timezone": "America/New_York",
+  "website_url": "https://www.nps.gov/grsm/planyourvisit/maps.htm"
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "great-smoky-mountains-cataloochee-half",
+   "name": "Great Smoky Mountains National Park, Cataloochee half marathon (2 laps)",
+   "race_distance": "half",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    167431748,
+    167431795
+   ],
+   "lead_in_via": [
+    171501738,
+    1788183984,
+    1788174791,
+    1788165406,
+    1788154893,
+    1788150500
+   ],
+   "loop_via": [
+    1788150500,
+    1788150132,
+    1788146604,
+    1788154144,
+    1788154479,
+    1788150800,
+    1788144392,
+    1788135880,
+    1788128834,
+    1788124171,
+    1788121920,
+    1788119889,
+    1788118410,
+    1788117558,
+    1788117772,
+    1788116962,
+    1788116971,
+    1788117196,
+    1788116622,
+    1788116632,
+    1788116720,
+    1788118269,
+    1788119132,
+    1788121289,
+    1788125122,
+    1788129407,
+    1788136273,
+    1788142642,
+    1788150500
+   ],
+   "start_note": "Start and finish on the Caldwell Fork Trail a short way in from its trailhead on Cataloochee Road. A lead-in up the Caldwell Fork Trail to the Boogerman Trail junction, then two laps of the 9.5 km Boogerman Loop: the Boogerman Trail through old-growth forest and back down the Caldwell Fork Trail. Hiking and horse trail with steady climbs; horses share the Caldwell Fork Trail. The trail crosses streams; whether each crossing has a footlog or must be waded has not been confirmed, so expect wet feet after rain. Parking tag required.",
+   "route_guide": {
+    "getting_there": "Park at the small car park about 400 m north-east of the Caldwell Fork trailhead on Cataloochee Road (a Smokies parking tag is needed for any stop over 15 minutes) and walk to the trailhead; the start line is on the Caldwell Fork Trail a short way in.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ],
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/grsm/planyourvisit/maps.htm",
+   "https://www.nps.gov/grsm/planyourvisit/biking.htm",
+   "https://www.nps.gov/grsm/planyourvisit/horseriding.htm",
+   "https://www.nps.gov/grsm/planyourvisit/fees.htm",
+   "https://www.nps.gov/grsm/planyourvisit/special-event-permits.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRSM%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   167431748,
+   167431795
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "A parking tag is required for every vehicle parked in the park for longer than 15 minutes; tags are not location-specific, most trailheads have no tag machine, and America the Beautiful passes are not accepted in place of one (https://www.nps.gov/grsm/planyourvisit/fees.htm, checked 2026-12-02).",
+   "Bicycles are prohibited on every park trail except the Gatlinburg Trail, the Oconaluftee River Trail and the lower Deep Creek Trail, so none of this course is open to bikes (https://www.nps.gov/grsm/planyourvisit/biking.htm, checked 2026-12-02).",
+   "The Caldwell Fork Trail is a horse trail; give way to riders. OpenStreetMap tags the Boogerman Trail closed to horses (https://www.nps.gov/grsm/planyourvisit/horseriding.htm, checked 2026-12-02).",
+   "An organised race or group event in the park needs a special event permit, and NPS will not permit events conducted primarily for financial gain (https://www.nps.gov/grsm/planyourvisit/special-event-permits.htm, 36 CFR 2.50, checked 2026-12-02).",
+   "Every walked way lies within 25 m of a GRSM line in the NPS Public Trails layer for at least 80% of its nodes; OSM ways the layer does not have were left out before scouting. The layer gives no allowed uses for GRSM (TRLUSE Unknown), so uses come from the park pages above (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRSM%27&outFields=*&f=geojson, checked 2026-12-02).",
+   "The Caldwell Fork Trail fords Caldwell Fork and its tributaries; OpenStreetMap tags none of these crossings and no NPS page reached here says whether each has a footlog, so trail_review.fords is unreviewed rather than empty, and the start note warns runners to expect wet crossings (https://www.nps.gov/grsm/planyourvisit/maps.htm, checked 2026-12-02).",
+   "The car park the directions name (about 400 m north-east of the Caldwell Fork trailhead) is unnamed and carries no access tag in OpenStreetMap; it has not been confirmed on the ground as public parking (https://www.openstreetmap.org/node/2366425662, checked 2026-12-02)."
+  ]
+ }
+}

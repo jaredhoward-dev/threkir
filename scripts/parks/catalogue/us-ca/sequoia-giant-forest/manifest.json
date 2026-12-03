@@ -1,0 +1,1211 @@
+{
+  "park": {
+    "slug": "sequoia-giant-forest",
+    "name": "Sequoia National Park: Giant Forest",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "seki",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/seki/planyourvisit/gfdayhikesum.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "sequoia-giant-forest-5k",
+      "name": "Sequoia National Park, Giant Forest 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4961.2,
+      "lead_in_m": 75.2,
+      "start_line_from_lead_in_start_m": 55.8,
+      "start_finish": {
+        "lat": 36.553164,
+        "lng": -118.747968
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/60752782,way/137607604,way/239234939,way/487156307,way/505209743,way/715157007,way/715158768,way/876532313,way/876535279,way/1075953286,way/1075953287,way/1075953288,way/1413291203,way/1483952851,way/1483952852",
+      "source_checked_at": "2026-12-03",
+      "geojson": "sequoia-giant-forest-5k.geojson",
+      "elevation_m": 153,
+      "checkpoints": [
+        {
+          "lat": 36.551391,
+          "lng": -118.751947
+        },
+        {
+          "lat": 36.558857,
+          "lng": -118.750682
+        },
+        {
+          "lat": 36.554399,
+          "lng": -118.74645
+        }
+      ],
+      "start_gate": {
+        "lat": 36.553164,
+        "lng": -118.747968,
+        "bearing_deg": 137.7,
+        "half_width_m": 15
+      },
+      "waypoint_count": 251,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Crescent Meadow lot at the end of Crescent Meadow Road and take the High Sierra Trail south from the trailhead; the start line is on that trail a short way past the Sugar Pine Trail junction. On summer weekends and holidays the road is closed to private cars, so ride the free shuttle from the Giant Forest Museum.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "High Sierra Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bobcat Point Trail",
+            "at_m": 19
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 180,
+            "at_m": 414
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 690,
+            "at_m": 942
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sugar Pine Trail",
+            "at_m": 976
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sugar Pine to Crescent Meadow Cutoff",
+            "at_m": 1692
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "High Sierra Trail",
+            "at_m": 1802
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1827
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 1954
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1954
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Washington Tree Trail",
+            "at_m": 2741
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Tharp's Log Trail",
+            "at_m": 2792
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 3036
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3643
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3695
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 490,
+            "at_m": 3843
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "High Sierra Trail",
+            "at_m": 4335
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "sequoia-giant-forest-10k",
+      "name": "Sequoia National Park, Giant Forest 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4961.2,
+      "lead_in_m": 75.2,
+      "start_line_from_lead_in_start_m": 36.4,
+      "start_finish": {
+        "lat": 36.553308,
+        "lng": -118.748086
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/60752782,way/137607604,way/239234939,way/487156307,way/505209743,way/715157007,way/715158768,way/876532313,way/876535279,way/1075953286,way/1075953287,way/1075953288,way/1413291203,way/1483952851,way/1483952852",
+      "source_checked_at": "2026-12-03",
+      "geojson": "sequoia-giant-forest-10k.geojson",
+      "elevation_m": 304,
+      "checkpoints": [
+        {
+          "lat": 36.552199,
+          "lng": -118.750966
+        },
+        {
+          "lat": 36.559716,
+          "lng": -118.749571
+        },
+        {
+          "lat": 36.554812,
+          "lng": -118.742132
+        },
+        {
+          "lat": 36.550528,
+          "lng": -118.752476
+        },
+        {
+          "lat": 36.556534,
+          "lng": -118.748803
+        },
+        {
+          "lat": 36.555065,
+          "lng": -118.747124
+        }
+      ],
+      "waypoint_count": 501,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Crescent Meadow lot at the end of Crescent Meadow Road and take the High Sierra Trail south from the trailhead; the start line is on that trail a short way past the Sugar Pine Trail junction. On summer weekends and holidays the road is closed to private cars, so ride the free shuttle from the Giant Forest Museum.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "High Sierra Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bobcat Point Trail",
+            "at_m": 39
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 180,
+            "at_m": 433
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 690,
+            "at_m": 961
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sugar Pine Trail",
+            "at_m": 995
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sugar Pine to Crescent Meadow Cutoff",
+            "at_m": 1711
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "High Sierra Trail",
+            "at_m": 1821
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1846
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 1974
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1974
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Washington Tree Trail",
+            "at_m": 2760
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Tharp's Log Trail",
+            "at_m": 2811
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 3056
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3663
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3715
+          },
+          {
+            "kind": "climb",
+            "gain_m": 38,
+            "length_m": 490,
+            "at_m": 3862
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "High Sierra Trail",
+            "at_m": 4354
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bobcat Point Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 140,
+            "at_m": 5002
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 5956
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "sequoia-giant-forest-half",
+      "name": "Sequoia National Park, Giant Forest half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 21096.4,
+      "lead_in_m": 53.3,
+      "start_line_from_lead_in_start_m": 52.8,
+      "start_finish": {
+        "lat": 36.553184,
+        "lng": -118.747992
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/73532166,way/127727997,way/137607604,way/163157235,way/239234939,way/316033710,way/370628266,way/434311109,way/487156307,way/487180900,way/487180904,way/505209742,way/715157007,way/715158768,way/721797640,way/721797641,way/772000585,way/862216696,way/876535757,way/1075953286,way/1075953287,way/1075953288,way/1127839520,way/1127839521,way/1233648313,way/1233648314,way/1413291203,way/1483952851,way/1483952852",
+      "source_checked_at": "2026-12-03",
+      "geojson": "sequoia-giant-forest-half.geojson",
+      "elevation_m": 717,
+      "checkpoints": [
+        {
+          "lat": 36.56084,
+          "lng": -118.761114
+        },
+        {
+          "lat": 36.587368,
+          "lng": -118.750645
+        },
+        {
+          "lat": 36.587203,
+          "lng": -118.736632
+        },
+        {
+          "lat": 36.567437,
+          "lng": -118.744901
+        }
+      ],
+      "waypoint_count": 856,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Crescent Meadow lot at the end of Crescent Meadow Road and take the High Sierra Trail south from the trailhead; the start line is on that trail a short way past the Sugar Pine Trail junction. On summer weekends and holidays the road is closed to private cars, so ride the free shuttle from the Giant Forest Museum.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "High Sierra Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bobcat Point Trail",
+            "at_m": 22
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 180,
+            "at_m": 417
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 690,
+            "at_m": 945
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sugar Pine Trail",
+            "at_m": 979
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sugar Pine to Crescent Meadow Cutoff",
+            "at_m": 1695
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "High Sierra Trail",
+            "at_m": 1805
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1830
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 1958
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1958
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Huckleberry Trail",
+            "at_m": 2654
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 540,
+            "at_m": 3004
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alta Trail",
+            "at_m": 4517
+          },
+          {
+            "kind": "climb",
+            "gain_m": 116,
+            "length_m": 2000,
+            "at_m": 4517
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5547
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Congress Trail",
+            "at_m": 6466
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 6466
+          },
+          {
+            "kind": "climb",
+            "gain_m": 76,
+            "length_m": 770,
+            "at_m": 7300
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sherman Tree Trail",
+            "at_m": 7458
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7881
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wolverton Road",
+            "at_m": 8910
+          },
+          {
+            "kind": "climb",
+            "gain_m": 124,
+            "length_m": 1660,
+            "at_m": 9309
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lodgepole-Sherman Tree Trail",
+            "at_m": 9647
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 9647
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 10039
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lakes Trail",
+            "at_m": 10848
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 10907
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Long Meadow Loop Trail",
+            "at_m": 11461
+          },
+          {
+            "kind": "climb",
+            "gain_m": 124,
+            "length_m": 1510,
+            "at_m": 12171
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Long Meadow-Alta Cutoff",
+            "at_m": 13152
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Giant Forest-Alta Trail",
+            "at_m": 13692
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Congress Trail",
+            "at_m": 15268
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 15268
+          },
+          {
+            "kind": "climb",
+            "gain_m": 74,
+            "length_m": 960,
+            "at_m": 15422
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Trail of the Sequoias",
+            "at_m": 15661
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 530,
+            "at_m": 16447
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 19343
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Tharp's Log Trail",
+            "at_m": 19939
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 19939
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 20824
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 20824
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20867
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "High Sierra Trail",
+            "at_m": 21097
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "sequoia-giant-forest-marathon",
+      "name": "Sequoia National Park, Giant Forest marathon",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 1,
+      "lap_m": 42049.9,
+      "lead_in_m": 75.2,
+      "start_line_from_lead_in_start_m": 2.6,
+      "start_finish": {
+        "lat": 36.55358,
+        "lng": -118.748255
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/60752782,way/73532160,way/73532162,way/73532163,way/73532166,way/118956804,way/118956805,way/127727997,way/137607604,way/163157235,way/163157239,way/163224218,way/239234939,way/316033710,way/316033712,way/370628266,way/434311109,way/487156307,way/487180904,way/505209741,way/505209742,way/505209743,way/505209744,way/618110633,way/715157007,way/715158768,way/721797640,way/721797641,way/772000585,way/848195860,way/876532313,way/876535757,way/876536105,way/909107545,way/1075953286,way/1075953287,way/1075953288,way/1233648313,way/1233648314,way/1413291203,way/1483952850,way/1483952851,way/1483952852",
+      "source_checked_at": "2026-12-03",
+      "geojson": "sequoia-giant-forest-marathon.geojson",
+      "elevation_m": 1438,
+      "checkpoints": [
+        {
+          "lat": 36.570958,
+          "lng": -118.748844
+        },
+        {
+          "lat": 36.571257,
+          "lng": -118.747506
+        },
+        {
+          "lat": 36.592758,
+          "lng": -118.709489
+        },
+        {
+          "lat": 36.574669,
+          "lng": -118.737502
+        }
+      ],
+      "waypoint_count": 1892,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Crescent Meadow lot at the end of Crescent Meadow Road and take the High Sierra Trail south from the trailhead; the start line is on that trail a short way past the Sugar Pine Trail junction. On summer weekends and holidays the road is closed to private cars, so ride the free shuttle from the Giant Forest Museum.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "High Sierra Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bobcat Point Trail",
+            "at_m": 73
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 180,
+            "at_m": 467
+          },
+          {
+            "kind": "climb",
+            "gain_m": 45,
+            "length_m": 690,
+            "at_m": 995
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sugar Pine Trail",
+            "at_m": 1029
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sugar Pine to Crescent Meadow Cutoff",
+            "at_m": 1745
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "High Sierra Trail",
+            "at_m": 1855
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1880
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 2008
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2008
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Huckleberry Trail",
+            "at_m": 2704
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 540,
+            "at_m": 3054
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alta Trail",
+            "at_m": 4567
+          },
+          {
+            "kind": "climb",
+            "gain_m": 108,
+            "length_m": 1660,
+            "at_m": 4567
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5597
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Washington Tree Trail",
+            "at_m": 5741
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bear's Bathtub Trail",
+            "at_m": 6389
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 690,
+            "at_m": 7048
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alta Trail",
+            "at_m": 7086
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Congress Trail",
+            "at_m": 7780
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 7780
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 470,
+            "at_m": 7924
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Circle Meadow Loops",
+            "at_m": 8163
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 200,
+            "at_m": 8603
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9620
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Washington Tree Trail",
+            "at_m": 9763
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 9763
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Tharp's Log Trail",
+            "at_m": 10357
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 360,
+            "at_m": 10589
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Crescent Meadow Loop Trail",
+            "at_m": 12059
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12102
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 12154
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 390,
+            "at_m": 12301
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Log Meadow Loop",
+            "at_m": 12693
+          },
+          {
+            "kind": "climb",
+            "gain_m": 85,
+            "length_m": 1100,
+            "at_m": 12859
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 13429
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Trail of the Sequoias",
+            "at_m": 13655
+          },
+          {
+            "kind": "climb",
+            "gain_m": 93,
+            "length_m": 1820,
+            "at_m": 14203
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Congress Trail",
+            "at_m": 17338
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 17338
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 160,
+            "at_m": 18569
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sherman Tree Trail",
+            "at_m": 18749
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 18833
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 260,
+            "at_m": 18833
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sherman Tree Trail",
+            "at_m": 18891
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 630,
+            "at_m": 19145
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 19587
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wolverton Road",
+            "at_m": 20616
+          },
+          {
+            "kind": "climb",
+            "gain_m": 507,
+            "length_m": 6970,
+            "at_m": 21015
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lodgepole-Sherman Tree Trail",
+            "at_m": 21353
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 21353
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 21744
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lakes Trail",
+            "at_m": 22554
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Panther Gap Trail",
+            "at_m": 25265
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25317,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alta-Panther Gap Trail",
+            "at_m": 26817
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Giant Forest-Alta Trail",
+            "at_m": 30913
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Wolverton Cutoff Trail",
+            "at_m": 31819
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 270,
+            "at_m": 31819
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 470,
+            "at_m": 32337
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 33756,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 63,
+            "length_m": 850,
+            "at_m": 35055
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "High Sierra Trail",
+            "at_m": 37920
+          },
+          {
+            "kind": "climb",
+            "gain_m": 71,
+            "length_m": 1140,
+            "at_m": 38032
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

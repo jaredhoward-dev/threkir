@@ -568,8 +568,11 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   the readable line cut to at most 60 points with both ends kept, and the box
   round the whole line (decisions § 2706, issue #1534). It exists so
   `fetchAllParkCourses` (web and `api_client`) reads ~1/25 of the bytes the
-  whole lines came to (about 5 MB at 142 courses, ~50 MB at 1,500). A list
-  row is never handed to a course screen: those read the course whole.
+  whole lines came to (about 5 MB at 142 courses, ~50 MB at 1,500). Segments
+  explore reads it too (`fetchGlobalSegmentSummaries`, web and `api_client`,
+  decisions § 2728), for every segment's pin, map line and thumbnail. A list
+  row is never handed to a course or segment screen: those read the row
+  whole.
 - **Authoritative recompute:** `private.global_segment_preview(waypoints)`.
   Same-row, so there is no fan-out and nothing to increment.
 - **Maintained by:** `global_segments_set_preview` (BEFORE INSERT OR UPDATE on

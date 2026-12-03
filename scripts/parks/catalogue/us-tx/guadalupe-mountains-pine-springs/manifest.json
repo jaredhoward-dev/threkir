@@ -1,0 +1,554 @@
+{
+  "park": {
+    "slug": "guadalupe-mountains-pine-springs",
+    "name": "Guadalupe Mountains National Park: Pine Springs",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "gumo",
+    "region_code": "US-TX",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/gumo/planyourvisit/trails.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "guadalupe-mountains-pine-springs-10k",
+      "name": "Guadalupe Mountains National Park, Pine Springs 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9902.6,
+      "lead_in_m": 835.7,
+      "start_line_from_lead_in_start_m": 787,
+      "start_finish": {
+        "lat": 31.897838,
+        "lng": -104.821904
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/258127220,way/258215144,way/258129728,way/258128902,way/258129254,way/258215232,way/258215016,way/258209336",
+      "source_checked_at": "2026-12-03",
+      "geojson": "guadalupe-mountains-pine-springs-10k.geojson",
+      "elevation_m": 330,
+      "checkpoints": [
+        {
+          "lat": 31.902689,
+          "lng": -104.801359
+        },
+        {
+          "lat": 31.918586,
+          "lng": -104.80493
+        },
+        {
+          "lat": 31.910414,
+          "lng": -104.811162
+        }
+      ],
+      "waypoint_count": 478,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Pine Springs Trailhead lot near the Pine Springs Visitor Center. Walk onto the Tejas Trail at the trailhead and turn east onto the Foothills Trail; the start line is a little way along it, just before the Frijole Trail turns off to the left.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Foothills Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Smith Springs Trail",
+            "at_m": 3116
+          },
+          {
+            "kind": "road",
+            "length_m": 12,
+            "name": "Frijole Ranch Road",
+            "at_m": 3193
+          },
+          {
+            "kind": "climb",
+            "gain_m": 117,
+            "length_m": 1980,
+            "at_m": 3193
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3205
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3651
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 114,
+            "length_m": 1370,
+            "at_m": 6411
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Frijole Trail",
+            "at_m": 6587
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 55,
+            "length_m": 580,
+            "at_m": 7891
+          },
+          {
+            "kind": "climb",
+            "gain_m": 36,
+            "length_m": 820,
+            "at_m": 9870
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Foothills Trail",
+            "at_m": 9951
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "guadalupe-mountains-pine-springs-half",
+      "name": "Guadalupe Mountains National Park, Pine Springs half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 20908.4,
+      "lead_in_m": 261.4,
+      "start_line_from_lead_in_start_m": 166.9,
+      "start_finish": {
+        "lat": 31.897826,
+        "lng": -104.827928
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/258127220,way/258129728,way/258206500,way/258206501,way/258215016,way/258215144,way/258359249,way/258513665,way/258769452,way/258769453",
+      "source_checked_at": "2026-12-03",
+      "geojson": "guadalupe-mountains-pine-springs-half.geojson",
+      "elevation_m": 1009,
+      "checkpoints": [
+        {
+          "lat": 31.909712,
+          "lng": -104.8057
+        },
+        {
+          "lat": 31.918107,
+          "lng": -104.825063
+        },
+        {
+          "lat": 31.934593,
+          "lng": -104.844693
+        },
+        {
+          "lat": 31.910156,
+          "lng": -104.844042
+        }
+      ],
+      "waypoint_count": 838,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Pine Springs Trailhead lot near the Pine Springs Visitor Center. Walk to the Tejas Trail sign at the trailhead and follow the Tejas Trail a short way to the start line, just before the Foothills Trail turns off to the east.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Tejas Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Foothills Trail",
+            "at_m": 95
+          },
+          {
+            "kind": "climb",
+            "gain_m": 160,
+            "length_m": 2670,
+            "at_m": 2545
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Smith Springs Trail",
+            "at_m": 3736
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Frijole Trail",
+            "at_m": 4015
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 615,
+            "length_m": 3470,
+            "at_m": 5319
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bear Canyon Trail",
+            "at_m": 5910
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bowl Trail",
+            "at_m": 8687
+          },
+          {
+            "kind": "climb",
+            "gain_m": 55,
+            "length_m": 920,
+            "at_m": 9737
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Juniper Trail",
+            "at_m": 9932
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 140,
+            "at_m": 12556
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Tejas Trail",
+            "at_m": 13043
+          },
+          {
+            "kind": "climb",
+            "gain_m": 116,
+            "length_m": 930,
+            "at_m": 13043
+          },
+          {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 760,
+            "at_m": 14034
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "guadalupe-mountains-pine-springs-marathon",
+      "name": "Guadalupe Mountains National Park, Pine Springs marathon (2 laps)",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 2,
+      "lap_m": 20908.4,
+      "lead_in_m": 261.4,
+      "start_line_from_lead_in_start_m": 72.3,
+      "start_finish": {
+        "lat": 31.89735,
+        "lng": -104.82865
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/258127220,way/258129728,way/258206500,way/258206501,way/258215016,way/258215144,way/258359249,way/258513665,way/258769452,way/258769453",
+      "source_checked_at": "2026-12-03",
+      "geojson": "guadalupe-mountains-pine-springs-marathon.geojson",
+      "elevation_m": 2021,
+      "checkpoints": [
+        {
+          "lat": 31.911182,
+          "lng": -104.808171
+        },
+        {
+          "lat": 31.922704,
+          "lng": -104.827498
+        },
+        {
+          "lat": 31.927097,
+          "lng": -104.843513
+        },
+        {
+          "lat": 31.905751,
+          "lng": -104.841692
+        },
+        {
+          "lat": 31.897646,
+          "lng": -104.804058
+        },
+        {
+          "lat": 31.913374,
+          "lng": -104.822941
+        },
+        {
+          "lat": 31.928771,
+          "lng": -104.840579
+        },
+        {
+          "lat": 31.911722,
+          "lng": -104.843695
+        }
+      ],
+      "waypoint_count": 1671,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Pine Springs Trailhead lot near the Pine Springs Visitor Center. Walk to the Tejas Trail sign at the trailhead and follow the Tejas Trail a short way to the start line, just before the Foothills Trail turns off to the east.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Tejas Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Foothills Trail",
+            "at_m": 189
+          },
+          {
+            "kind": "climb",
+            "gain_m": 160,
+            "length_m": 2670,
+            "at_m": 2639
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Smith Springs Trail",
+            "at_m": 3831
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Frijole Trail",
+            "at_m": 4110
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4688,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 615,
+            "length_m": 3470,
+            "at_m": 5414
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bear Canyon Trail",
+            "at_m": 6004
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bowl Trail",
+            "at_m": 8781
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9377,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 55,
+            "length_m": 920,
+            "at_m": 9831
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Juniper Trail",
+            "at_m": 10027
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 140,
+            "at_m": 12651
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Tejas Trail",
+            "at_m": 13137
+          },
+          {
+            "kind": "climb",
+            "gain_m": 116,
+            "length_m": 930,
+            "at_m": 13137
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 760,
+            "at_m": 14128
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18753,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "lap",
+            "at_m": 21098,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Foothills Trail",
+            "at_m": 21098
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 23442,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 28130,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 32818,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37507,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

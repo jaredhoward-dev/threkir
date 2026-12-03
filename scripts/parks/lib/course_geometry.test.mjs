@@ -639,6 +639,9 @@ test('assertFootAccess lets foot_confirmed lift a bare cycleway refusal and noth
 test('assertTrailReview refuses a foot confirmation on an unreviewed way or without a reason', () => {
 	assert.throws(() => assertTrailReview(square, loopWays, reviewed({ foot_confirmed: { 99: 'shared use' } })), /foot_confirmed lists way 99, which is not designated/);
 	assert.throws(() => assertTrailReview(square, loopWays, reviewed({ foot_confirmed: { 10: ' ' } })), /needs the land manager's word/);
+	assert.throws(() => assertTrailReview(square, loopWays, reviewed({ access_notes: /** @type {any} */ ('one long string') })), /access_notes must be a list/);
+	assert.throws(() => assertTrailReview(square, loopWays, reviewed({ access_notes: ['fine (source, checked 2026-12-02)', ' '] })), /access_notes must be a list/);
+	assert.doesNotThrow(() => assertTrailReview(square, loopWays, reviewed({ access_notes: ['No fee (nps.gov, checked 2026-12-02).'] })));
 });
 
 test('assertViaEndsAtTrailEnd accepts a via ending on a dead end and refuses one the trail runs on past', () => {

@@ -230,6 +230,7 @@ test('the park catalogue lists are walked whole, and a short walk fails', () => 
 		['fetchParkCourses', 'PARK_COURSE_SLUG_ORDER', /\.from\(TABLES\.park_courses\)/],
 		['fetchParkCourseRecords', 'COURSE_ID_ORDER', /\.rpc\('park_course_records'/],
 		['fetchParkCourseMonthRunners', 'COURSE_ID_ORDER', /\.rpc\('park_course_month_runners'/],
+		['fetchGlobalSegmentSummaries', 'GLOBAL_SEGMENT_NAME_ORDER', /\.from\(TABLES\.global_segments\)/],
 	] as const) {
 		const fn = body(name);
 		assert.match(fn, new RegExp(`walkWholeCatalogue\\(${order}, `), `${name} must walk by cursor`);
@@ -258,6 +259,10 @@ test('the park lists read a light preview of each course, never its line', () =>
 	assert.doesNotMatch(select, /\*\s*,|^\s*\*|global_segments\(\*\)|waypoints/, 'no whole row, no line');
 	assert.doesNotMatch(select, /route_guide|checkpoints/, 'a course page reads its guide and checkpoints');
 	assert.match(fn, /parseCoursePreview\(segment\.preview\)/, 'the preview is parsed at the read');
+	// Embedding `parks!inner(*)` repeated each park's whole row once per course;
+	// the parks are read once by fetchParks and joined on the client
+	// (decisions § 2733).
+	assert.doesNotMatch(select, /\bparks\b/, 'the park row is not embedded in every course');
 
 	const web = resolve(import.meta.dirname, '..', '..');
 	const read = (...p: string[]) => stripComments(readFileSync(join(web, ...p), 'utf-8'));
@@ -268,9 +273,39 @@ test('the park lists read a light preview of each course, never its line', () =>
 	]) {
 		assert.doesNotMatch(read(...file), /\.waypoints\b/, `${file.join('/')} must read the preview, not a line`);
 	}
+	const races = read('routes', 'races', '+page.svelte');
+	assert.match(
+		races,
+		/Promise\.all\(\[fetchAllParkCourses\(\), fetchParks\(\)\]\)[\s\S]*?joinCourseParks\(rows, parks\)/,
+		'Races & courses reads the parks once beside the courses and joins them',
+	);
+	const parksIndex = read('routes', 'parks', '+page.svelte');
+	assert.match(parksIndex, /parks = await fetchParks\(\)/, '/parks lists the parks it read itself');
+	assert.doesNotMatch(parksIndex, /\bc\.park\b/, '/parks takes each park from its own parks read');
+
 	const coursePage = read('routes', 'parks', '[region]', '[park]', '[course]', '+page.svelte');
 	assert.match(coursePage, /await fetchParkCourses\(nextPark\.id\)/, 'the course page reads its own course');
 	assert.doesNotMatch(coursePage, /fetchAllParkCourses/, 'the course page never takes a list row');
+});
+
+test('Segments explore reads a preview of each segment, never its line, and no row cap', () => {
+	// Every park course is a catalogue segment. The explore read selected every
+	// column with `.limit(500)`, about 15 MB of lines at 500 segments, and
+	// dropped the alphabetical tail past 500 (decisions § 2728). It selects the
+	// stored preview and walks the whole catalogue in name order.
+	const fn = body('fetchGlobalSegmentSummaries');
+	assert.match(fn, /\.select\(GLOBAL_SEGMENT_SUMMARY_COLUMNS\)/);
+	assert.match(fn, /\.eq\('is_active', true\)/, 'only active segments are listed');
+	assert.match(fn, /parseCoursePreview\(row\.preview\)/, 'the preview is parsed at the read');
+	assert.doesNotMatch(fn, /\.limit\(\d|GLOBAL_SEGMENT_SCORING_LIMIT/, 'no fixed row cap');
+	const columns = source.match(/export const GLOBAL_SEGMENT_SUMMARY_COLUMNS = '([^']*)'/)?.[1];
+	assert.ok(columns, 'the summary columns are one literal');
+	assert.deepEqual(columns.split(', ').sort(), ['distance_m', 'elevation_m', 'id', 'name', 'preview', 'region', 'surface']);
+	assert.match(
+		source,
+		/const GLOBAL_SEGMENT_NAME_ORDER: readonly KeysetKey\[\] = \[[\s\S]*?'name'[\s\S]*?'id'/,
+		'name order, made total by id',
+	);
 });
 
 test('the NPS alert review queue is walked whole, and a short walk fails', () => {

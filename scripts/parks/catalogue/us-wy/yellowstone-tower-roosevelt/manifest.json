@@ -1,0 +1,147 @@
+{
+  "park": {
+    "slug": "yellowstone-tower-roosevelt",
+    "name": "Yellowstone National Park: Tower-Roosevelt",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "yell",
+    "region_code": "US-WY",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/thingstodo/yell-trail-lost-lake.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "yellowstone-tower-roosevelt-5k",
+      "name": "Yellowstone National Park, Tower-Roosevelt 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4697.4,
+      "lead_in_m": 207.4,
+      "start_line_from_lead_in_start_m": 56.1,
+      "start_finish": {
+        "lat": 44.912646,
+        "lng": -110.417145
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/103758216,way/103758247,way/243104098,way/243104104,way/909102554,way/909102555,way/909102560,way/909102561,way/1078396011",
+      "source_checked_at": "2026-12-03",
+      "geojson": "yellowstone-tower-roosevelt-5k.geojson",
+      "elevation_m": 217,
+      "checkpoints": [
+        {
+          "lat": 44.914412,
+          "lng": -110.426992
+        },
+        {
+          "lat": 44.912963,
+          "lng": -110.439876
+        },
+        {
+          "lat": 44.910938,
+          "lng": -110.427297
+        }
+      ],
+      "waypoint_count": 222,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Roosevelt Lodge lot. The Lost Lake Trail starts behind the lodge, as the park's trail page says; the start line is on the trail about 55 m from where it begins.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lost Lake Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 134
+          },
+          {
+            "kind": "climb",
+            "gain_m": 176,
+            "length_m": 1210,
+            "at_m": 532
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lost Lake",
+            "at_m": 4001
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4001
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lost Lake Trail",
+            "at_m": 4065
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4858
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

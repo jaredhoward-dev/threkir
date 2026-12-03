@@ -283,7 +283,7 @@ test('/segments cannot strand the browse page on a failed catalogue fetch', () =
 	// Reason: the same defect /segments/[id] shipped with. `loading` starts
 	// true and `segments` starts empty, so an unguarded rejection renders the
 	// empty-catalogue copy — telling a runner the catalogue is empty when the
-	// network is simply down. fetchGlobalSegmentsWithError exists precisely to
+	// network is simply down. fetchGlobalSegmentSummaries throws precisely to
 	// make that distinguishable; the page owes it a branch and a retry.
 	const source = read('src/routes/segments/+page.svelte');
 	const loader = source.match(/async function load[\s\S]*?\n\t\}/);
@@ -308,26 +308,23 @@ test('/segments distinguishes an empty catalogue from an empty filter result', (
 	assert.match(source, /segments\.browseNoMatches/, 'filtered-empty copy missing');
 });
 
-test('every catalogue read is bounded by the shared limit, never a literal', () => {
-	// Reason: `fetchGlobalSegmentsWithError` defaulted to 200 while the scoring
-	// sweep passed GLOBAL_SEGMENT_SCORING_LIMIT (500) explicitly. Two callers of
-	// one function therefore disagreed about what "the whole catalogue" means,
-	// and /segments — which takes the default — dropped the alphabetical tail of
-	// any catalogue past 200 rows with no error and no indication anything was
-	// missing. Pinning the DEFAULT (not just the call sites) is what closes it:
-	// a future caller that omits the argument gets the real bound.
-	const source = read('src/lib/core/data.ts');
-	for (const fn of ['fetchGlobalSegments', 'fetchGlobalSegmentsWithError']) {
-		const at = source.indexOf(`export async function ${fn}(`);
-		assert.ok(at >= 0, `${fn} missing — rename?`);
-		const signature = source.slice(at, source.indexOf('{', at));
-		assert.match(
-			signature,
-			/limit = GLOBAL_SEGMENT_SCORING_LIMIT/,
-			`${fn} must default to the shared catalogue bound`,
-		);
-		assert.doesNotMatch(signature, /limit = \d+/, `${fn} must not default to a literal`);
-	}
+test('/segments draws each segment from its preview and reads the catalogue whole', () => {
+	// Reason: the page read every active segment with its full line under a
+	// 500-row cap (decisions § 2728). Every park course is a catalogue segment,
+	// so at 500 that was ~15 MB per open, and past 500 the alphabetical tail
+	// vanished with no error. The page now reads the walked summary read and
+	// draws the stored preview; the detail page reads one segment's line.
+	const source = read('src/routes/segments/+page.svelte');
+	assert.match(source, /await fetchGlobalSegmentSummaries\(\)/, 'the page must read the whole, walked catalogue');
+	assert.doesNotMatch(source, /\.waypoints\b/, 'the page must draw the preview, never a line');
+	assert.doesNotMatch(source, /fetchGlobalSegmentsWithError|fetchGlobalSegments\(/, 'the capped full-line read is gone');
+	assert.match(source, /s\.preview\?\.line/, 'pins, lines and thumbnails come from the preview');
+	const data = read('src/lib/core/data.ts');
+	assert.doesNotMatch(
+		data,
+		/export async function fetchGlobalSegments(WithError)?\(/,
+		'a capped whole-catalogue read of full lines must not come back',
+	);
 });
 
 test('both segment surfaces report elevation in the reader’s preferred unit', () => {

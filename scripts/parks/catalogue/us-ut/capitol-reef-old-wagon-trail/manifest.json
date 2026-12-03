@@ -1,0 +1,120 @@
+{
+  "park": {
+    "slug": "capitol-reef-old-wagon-trail",
+    "name": "Capitol Reef National Park: Old Wagon Trail",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "care",
+    "region_code": "US-UT",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/care/planyourvisit/trailguide.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "capitol-reef-old-wagon-trail-5k",
+      "name": "Capitol Reef National Park, Old Wagon Trail 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 3127,
+      "lead_in_m": 1369.4,
+      "start_line_from_lead_in_start_m": 432.9,
+      "start_finish": {
+        "lat": 38.214821,
+        "lng": -111.2172
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/1206749980",
+      "source_checked_at": "2026-12-03",
+      "geojson": "capitol-reef-old-wagon-trail-5k.geojson",
+      "elevation_m": 283,
+      "checkpoints": [
+        {
+          "lat": 38.211581,
+          "lng": -111.228319
+        },
+        {
+          "lat": 38.215148,
+          "lng": -111.239614
+        },
+        {
+          "lat": 38.213556,
+          "lng": -111.230291
+        }
+      ],
+      "waypoint_count": 233,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Drive the Scenic Drive (the park's entrance fee applies) to the Old Wagon Trail trailhead lot. Walk onto the Old Wagon Trail Loop; the start line is about 430 m along the trail, before the loop. The Scenic Drive can close for snow, ice, mud or flash floods.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Old Wagon Trail Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 179,
+            "length_m": 1640,
+            "at_m": 918
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

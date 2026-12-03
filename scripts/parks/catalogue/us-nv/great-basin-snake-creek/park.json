@@ -1,0 +1,134 @@
+{
+ "park": {
+  "slug": "great-basin-snake-creek",
+  "name": "Great Basin National Park: Snake Creek",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "grba",
+  "region_code": "US-NV",
+  "country_code": "US",
+  "timezone": "America/Los_Angeles",
+  "website_url": "https://www.nps.gov/grba/planyourvisit/snake-creek-trails.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/grba/planyourvisit/hiking-information.htm",
+   "https://www.nps.gov/grba/planyourvisit/snake-creek-trails.htm",
+   "https://www.nps.gov/grba/planyourvisit/conditions.htm",
+   "https://www.nps.gov/grba/planyourvisit/maps.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRBA%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   1111682869
+  ],
+  "refused": {},
+  "fords": [],
+  "joins": [
+   {
+    "nodes": [
+     10170617775,
+     10170598337
+    ],
+    "reason": "The Serviceberry Trail is one OSM way whose two ends meet at Snake Creek Road; its first node stops about 8 m short of the road node where its last node ends, so the loop is closed across that gap (NPS Public Trails layer draws the Serviceberry Loop Trail as a closed loop)."
+   }
+  ],
+  "road_connectors": {
+   "902184282": "Snake Creek Road, the gravel road the Serviceberry Loop starts from: the course starts on the road beside the trail and runs about 45 m along it to where the loop leaves the road; the NPS Snake Creek page says the trails are reached by this road (https://www.nps.gov/grba/planyourvisit/snake-creek-trails.htm, checked 2026-12-02)."
+  },
+  "access_notes": [
+   "Snake Creek Road is a gravel and dirt road reached from Highway 487 by Garrison, Utah, or between Baker, Nevada, and Garrison; it closes in winter, as snow and ice prevail, and should be driven with care after heavy rain (https://www.nps.gov/grba/planyourvisit/snake-creek-trails.htm and https://www.nps.gov/grba/planyourvisit/conditions.htm, checked 2026-12-02).",
+   "Most park roads are typically open between Memorial Day and late October; Snake Creek Road was closed when checked (https://www.nps.gov/grba/planyourvisit/conditions.htm, checked 2026-12-02).",
+   "The park warns that most trails are at high elevation with steep climbs, that altitude sickness is a real danger, that rain, hail or snow storms can come at any time of year and that summer afternoons bring thunderstorms; bring plenty of water and salty snacks, as water is not available at the campgrounds, and sign the trail registers (https://www.nps.gov/grba/planyourvisit/hiking-information.htm and https://www.nps.gov/grba/planyourvisit/conditions.htm, checked 2026-12-02).",
+   "Pets are not allowed on park trails except the Lexington Arch Trail (https://www.nps.gov/grba/planyourvisit/hiking-information.htm, checked 2026-12-02).",
+   "The Serviceberry Trail follows the Serviceberry Loop Trail in the NPS Public Trails layer within 25 m along its whole length; the layer lists it for hikers and pack and saddle stock, so expect horses (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRBA%27&outFields=*&f=geojson, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "great-basin-snake-creek-5k",
+   "name": "Great Basin National Park, Snake Creek 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    902184282,
+    1111682869
+   ],
+   "lead_in_via": [
+    141297935,
+    11433168537,
+    10170598337
+   ],
+   "loop_via": [
+    10170598337,
+    10170617775,
+    10170598338,
+    10170598357,
+    10170598376,
+    10170598401,
+    10170617622,
+    10170617642,
+    10170617659,
+    10170617671,
+    10170617694,
+    10170617713,
+    10170617729,
+    10170617743,
+    10170617758,
+    10170617765,
+    10170598337
+   ],
+   "start_note": "Start and finish on Snake Creek Road at the Serviceberry Trail, by the small lot there. A few metres of the gravel road, then one counterclockwise lap of the 4.97 km Serviceberry Loop: a long climb and back down to the road. 2,450-2,675 m, about 228 m of climb. Snake Creek Road closes in winter.",
+   "route_guide": {
+    "getting_there": "Park at the small lot beside Snake Creek Road where the Serviceberry Trail leaves the road. The start line is on the road a few metres from the lot; run along the road to the trail and turn left onto it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
+  {
+   "slug": "great-basin-snake-creek-10k",
+   "name": "Great Basin National Park, Snake Creek 10 km (2 laps)",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    902184282,
+    1111682869
+   ],
+   "lead_in_via": [
+    141297935,
+    11433168537,
+    10170598337
+   ],
+   "loop_via": [
+    10170598337,
+    10170617775,
+    10170598338,
+    10170598357,
+    10170598376,
+    10170598401,
+    10170617622,
+    10170617642,
+    10170617659,
+    10170617671,
+    10170617694,
+    10170617713,
+    10170617729,
+    10170617743,
+    10170617758,
+    10170617765,
+    10170598337
+   ],
+   "start_note": "Start and finish on Snake Creek Road at the Serviceberry Trail, by the small lot there. Two counterclockwise laps of the 4.97 km Serviceberry Loop. 2,450-2,675 m, about 464 m of climb. Snake Creek Road closes in winter.",
+   "route_guide": {
+    "getting_there": "Park at the small lot beside Snake Creek Road where the Serviceberry Trail leaves the road. The start line is on the road a few metres from the lot; run along the road to the trail and turn left onto it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  }
+ ]
+}

@@ -68,7 +68,7 @@ const STATIC_DEMO_MOUNTS: Record<string, RegExp> = {
  */
 const CATALOGUE_MOUNTS: Record<string, RegExp> = {
 	'routes/segments/+page.svelte':
-		/import \{[^}]*\bfetchGlobalSegmentsWithError\b[^}]*\} from '#lib\/core\/data\.ts'/,
+		/import \{[^}]*\bfetchGlobalSegmentSummaries\b[^}]*\} from '#lib\/core\/data\.ts'/,
 };
 
 function svelteFiles(dir: string, out: string[] = []): string[] {

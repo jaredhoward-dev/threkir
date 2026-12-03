@@ -58,6 +58,7 @@ import {
 	walkedWays,
 } from './lib/course_geometry.mjs';
 import { SHARED_USES } from './lib/catalogue_payload.mjs';
+import { compactJson } from './lib/compact_json.mjs';
 import { GATE_CHECKS, GATE_VERSION, gateCourse, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
@@ -104,10 +105,15 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			`${path.join(dir, 'park.json')} declares a release, but the go-live gate derives it (decisions § 2600); remove it`,
 		);
 	}
-	const snapshot = JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8'));
-	assertWaterwaysCoverFords(dir, spec.trail_review, snapshot);
+	const snapshotPath = path.join(dir, 'snapshot.json');
+	const snapshot = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
 	/** @type {Map<string, string>} */
 	const outputs = new Map();
+	// Only fetch_snapshot.mjs changes what a snapshot holds; the build owns its
+	// layout, so a snapshot written before § 2738 is rewritten (same value) and
+	// `--check` refuses one that is not in it.
+	outputs.set(snapshotPath, compactJson(snapshot));
+	assertWaterwaysCoverFords(dir, spec.trail_review, snapshot);
 	const closures = seasonalClosuresByCourse(
 		spec.trail_review,
 		[...(spec.courses ?? []), ...(spec.race_courses ?? [])].map((/** @type {{ slug: string }} */ c) => c.slug),
@@ -216,7 +222,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 				})),
 			],
 		};
-		outputs.set(path.join(dir, `${course.slug}.geojson`), `${JSON.stringify(geojson, null, 1)}\n`);
+		outputs.set(path.join(dir, `${course.slug}.geojson`), compactJson(geojson));
 
 		courses.push({
 			slug: course.slug,
@@ -345,7 +351,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 				})),
 			],
 		};
-		outputs.set(path.join(dir, `${race.slug}.geojson`), `${JSON.stringify(geojson, null, 1)}\n`);
+		outputs.set(path.join(dir, `${race.slug}.geojson`), compactJson(geojson));
 
 		raceCourses.push({
 			slug: race.slug,
@@ -517,7 +523,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		],
 	};
 	return {
-		geojson: `${JSON.stringify(geojson, null, 1)}\n`,
+		geojson: compactJson(geojson),
 		entry: {
 			slug: race.slug,
 			name: race.name,

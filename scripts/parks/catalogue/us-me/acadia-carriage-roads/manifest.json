@@ -1,0 +1,869 @@
+{
+  "park": {
+    "slug": "acadia-carriage-roads",
+    "name": "Acadia National Park: Carriage Roads",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "acad",
+    "region_code": "US-ME",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/acad/planyourvisit/carriage-roads.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-02",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "acadia-carriage-roads-5k",
+      "name": "Acadia National Park, Carriage Roads 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4367.1,
+      "lead_in_m": 331.8,
+      "start_line_from_lead_in_start_m": 15.4,
+      "start_finish": {
+        "lat": 44.303566,
+        "lng": -68.228089
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/128573723,way/128573724,way/128573725,way/128573726,way/128573727,way/1410345914,way/1410345915,way/1410345916",
+      "source_checked_at": "2026-12-02",
+      "geojson": "acadia-carriage-roads-5k.geojson",
+      "elevation_m": 102,
+      "checkpoints": [
+        {
+          "lat": 44.307232,
+          "lng": -68.229552
+        },
+        {
+          "lat": 44.316177,
+          "lng": -68.230286
+        },
+        {
+          "lat": 44.308116,
+          "lng": -68.235976
+        }
+      ],
+      "waypoint_count": 145,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the car park OpenStreetMap maps about 480 m south of the start, below Day Mountain, and walk onto the carriage road; the start line is on the lead-in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Day Mountain Carriage Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 410,
+            "at_m": 633
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "ANP Carriage Trail",
+            "at_m": 3677
+          },
+          {
+            "kind": "climb",
+            "gain_m": 62,
+            "length_m": 1310,
+            "at_m": 3710
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Day Mountain Carriage Road",
+            "at_m": 3744
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "acadia-carriage-roads-10k",
+      "name": "Acadia National Park, Carriage Roads 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9968.2,
+      "lead_in_m": 589.4,
+      "start_line_from_lead_in_start_m": 573.5,
+      "start_finish": {
+        "lat": 44.376227,
+        "lng": -68.253335
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/11425905,way/11426114,way/11426953,way/11427378,way/203047019,way/353008089,way/353008093,way/756441658,way/1299083532,way/1299083533,way/1299083534,way/1432180962,way/1432180963",
+      "source_checked_at": "2026-12-02",
+      "geojson": "acadia-carriage-roads-10k.geojson",
+      "elevation_m": 99,
+      "checkpoints": [
+        {
+          "lat": 44.359421,
+          "lng": -68.258252
+        },
+        {
+          "lat": 44.352586,
+          "lng": -68.259849
+        },
+        {
+          "lat": 44.350231,
+          "lng": -68.24691
+        },
+        {
+          "lat": 44.366959,
+          "lng": -68.246096
+        }
+      ],
+      "start_gate": {
+        "lat": 44.376227,
+        "lng": -68.253335,
+        "bearing_deg": 101.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 44.376227,
+        "lng": -68.253335,
+        "bearing_deg": 281.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 215,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the park's Eagle Lake car park on Eagle Lake Road (Route 233), about 210 m from the start, and walk onto the carriage road; the start line is on the lead-in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Aunt Betty Pond Carriage Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Eagle Lake Carriage Road",
+            "at_m": 16
+          },
+          {
+            "kind": "climb",
+            "gain_m": 57,
+            "length_m": 1440,
+            "at_m": 1863
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2524
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3109
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3372
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3437
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3617
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Eagle Lake Carriage Road",
+            "at_m": 3659
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9209
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Aunt Betty Pond Carriage Road",
+            "at_m": 9984
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "acadia-carriage-roads-half",
+      "name": "Acadia National Park, Carriage Roads half marathon",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 1,
+      "lap_m": 20438.6,
+      "lead_in_m": 344.1,
+      "start_line_from_lead_in_start_m": 14.7,
+      "start_finish": {
+        "lat": 44.315716,
+        "lng": -68.253287
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/11424983,way/11425358,way/11425905,way/11426114,way/11426469,way/11426953,way/11427034,way/11427376,way/203046588,way/203047019,way/353008084,way/353008089,way/353008093,way/353008095,way/671596689,way/756441658,way/758860631,way/993303173,way/1135978139,way/1138144284,way/1297512906,way/1297512907,way/1299083532,way/1300995837,way/1432180947,way/1432180948,way/1432180950,way/1432180951,way/1432180952,way/1432180953,way/1432180954,way/1432180955,way/1432180956,way/1432180957,way/1432180958,way/1432180959,way/1432180960,way/1432180961",
+      "source_checked_at": "2026-12-02",
+      "geojson": "acadia-carriage-roads-half.geojson",
+      "elevation_m": 242,
+      "checkpoints": [
+        {
+          "lat": 44.320544,
+          "lng": -68.230018
+        },
+        {
+          "lat": 44.344136,
+          "lng": -68.239984
+        },
+        {
+          "lat": 44.368924,
+          "lng": -68.245886
+        },
+        {
+          "lat": 44.368066,
+          "lng": -68.25784
+        },
+        {
+          "lat": 44.364198,
+          "lng": -68.270252
+        },
+        {
+          "lat": 44.340322,
+          "lng": -68.262454
+        }
+      ],
+      "waypoint_count": 463,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the public car park about 450 m north of the start and walk south onto the carriage road; the start line is on the carriage road about 15 m from the end of the lead-in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Carriage Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Park Loop Road",
+            "at_m": 423
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 680,
+            "at_m": 709
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Park Loop Road",
+            "at_m": 6772
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Eagle Lake Carriage Road",
+            "at_m": 7281
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10031
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Aunt Betty Pond Carriage Road",
+            "at_m": 10806
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14261
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Aunt Betty Pond Connector",
+            "at_m": 14860
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15584
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16154
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16230
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16277
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16311
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16360
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16412
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Around-Mountain Carriage Road",
+            "at_m": 16729
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 16769
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Around-Mountain Carriage Road",
+            "at_m": 16837
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18062
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Carriage Trail",
+            "at_m": 20125
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20315
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Carriage Road",
+            "at_m": 20503
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "acadia-carriage-roads-marathon",
+      "name": "Acadia National Park, Carriage Roads marathon (2 laps)",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 2,
+      "lap_m": 20438.6,
+      "lead_in_m": 946.9,
+      "start_line_from_lead_in_start_m": 288,
+      "start_finish": {
+        "lat": 44.320446,
+        "lng": -68.26046
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/11425358,way/11425905,way/11426114,way/11426469,way/11426953,way/11427034,way/11427376,way/179353928,way/203046588,way/203047019,way/353008084,way/353008089,way/353008093,way/353008095,way/671596689,way/756441658,way/758860631,way/993303173,way/1135978139,way/1138144284,way/1297512906,way/1297512907,way/1299083532,way/1300995837,way/1432180947,way/1432180948,way/1432180950,way/1432180951,way/1432180952,way/1432180953,way/1432180954,way/1432180955,way/1432180956,way/1432180957,way/1432180958,way/1432180959,way/1432180960,way/1432180961",
+      "source_checked_at": "2026-12-02",
+      "geojson": "acadia-carriage-roads-marathon.geojson",
+      "elevation_m": 480,
+      "checkpoints": [
+        {
+          "lat": 44.31608,
+          "lng": -68.243275
+        },
+        {
+          "lat": 44.327312,
+          "lng": -68.236183
+        },
+        {
+          "lat": 44.347972,
+          "lng": -68.241447
+        },
+        {
+          "lat": 44.368164,
+          "lng": -68.246055
+        },
+        {
+          "lat": 44.372434,
+          "lng": -68.256237
+        },
+        {
+          "lat": 44.373246,
+          "lng": -68.271716
+        },
+        {
+          "lat": 44.354172,
+          "lng": -68.268184
+        },
+        {
+          "lat": 44.33366,
+          "lng": -68.260857
+        },
+        {
+          "lat": 44.320182,
+          "lng": -68.247584
+        },
+        {
+          "lat": 44.323755,
+          "lng": -68.231292
+        },
+        {
+          "lat": 44.342919,
+          "lng": -68.239892
+        },
+        {
+          "lat": 44.363111,
+          "lng": -68.244598
+        },
+        {
+          "lat": 44.376486,
+          "lng": -68.253514
+        },
+        {
+          "lat": 44.374328,
+          "lng": -68.266563
+        },
+        {
+          "lat": 44.358738,
+          "lng": -68.269544
+        },
+        {
+          "lat": 44.338657,
+          "lng": -68.26106
+        }
+      ],
+      "waypoint_count": 956,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the public car park about 530 m from the start (the same lot as the half marathon) and walk onto the carriage road; the start line is on the lead-in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Around-Mountain Carriage Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Carriage Trail",
+            "at_m": 659
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 849
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Carriage Road",
+            "at_m": 1037
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Park Loop Road",
+            "at_m": 1396
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 680,
+            "at_m": 1682
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2482,
+            "order": 1,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4964,
+            "order": 2,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7446,
+            "order": 3,
+            "of": 16
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Park Loop Road",
+            "at_m": 7744
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Eagle Lake Carriage Road",
+            "at_m": 8254
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9928,
+            "order": 4,
+            "of": 16
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11003
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Aunt Betty Pond Carriage Road",
+            "at_m": 11778
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12410,
+            "order": 5,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14892,
+            "order": 6,
+            "of": 16
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15233
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Aunt Betty Pond Connector",
+            "at_m": 15833
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16557
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17127
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17203
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17249
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17284
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17333
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17374,
+            "order": 7,
+            "of": 16
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17384
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Around-Mountain Carriage Road",
+            "at_m": 17702
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 17742
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Around-Mountain Carriage Road",
+            "at_m": 17810
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19034
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19856,
+            "order": 8,
+            "of": 16
+          },
+          {
+            "kind": "lap",
+            "at_m": 21098,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Carriage Trail",
+            "at_m": 21098
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 22339,
+            "order": 9,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 24821,
+            "order": 10,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 27303,
+            "order": 11,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 29785,
+            "order": 12,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 32267,
+            "order": 13,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 34749,
+            "order": 14,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 37231,
+            "order": 15,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 39713,
+            "order": 16,
+            "of": 16
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 590,
+            "at_m": 41516
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

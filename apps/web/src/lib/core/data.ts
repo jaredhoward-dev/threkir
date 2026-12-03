@@ -290,7 +290,6 @@ import {
 	normalisePlanWorkoutNotes,
 	shouldRescoreGlobalSegments,
 	stampGlobalSegmentsScored,
-	GLOBAL_SEGMENT_SCORING_LIMIT,
 	GLOBAL_SEGMENT_CANDIDATE_LIMIT,
 	GLOBAL_SEGMENT_CANDIDATE_PAD_M,
 } from './data_normalise';
@@ -11603,37 +11602,51 @@ export interface GlobalSegmentEffortWithSegment {
 	rank: number | null;
 }
 
-export async function fetchGlobalSegments(
-	limit = GLOBAL_SEGMENT_SCORING_LIMIT,
-): Promise<GlobalSegment[]> {
-	return (await fetchGlobalSegmentsWithError(limit)).segments;
+/// One catalogue segment as Segments explore reads it: what its pin, card,
+/// list row and filters show, and its stored preview in place of its line.
+/// The detail page reads its own segment whole (`fetchGlobalSegment`).
+export interface GlobalSegmentSummary
+	extends Pick<GlobalSegment, 'id' | 'name' | 'surface' | 'region' | 'distance_m' | 'elevation_m'> {
+	/** Null when the stored preview is missing or unreadable; such a segment has no pin. */
+	preview: CoursePreview | null;
 }
 
-/// Browse the catalogue. Region filtering is client-side (the curated v1
-/// catalogue is small); this fetch just pulls the active rows. Surfaces the
-/// error instead of swallowing to `[]` so the browse page can show a
-/// distinct error state rather than a false "empty catalogue".
-///
-/// The default IS the catalogue bound, not a convenience number. It read 200
-/// while the scoring sweep passed GLOBAL_SEGMENT_SCORING_LIMIT (500), so the
-/// two callers of one function disagreed about what "the whole catalogue"
-/// means and `/segments` dropped the alphabetical tail of any catalogue past
-/// 200 rows — silently, which is the same false-incomplete-result the error
-/// return above exists to prevent, one layer up.
-export async function fetchGlobalSegmentsWithError(
-	limit = GLOBAL_SEGMENT_SCORING_LIMIT,
-): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
-	const { data, error } = await supabase
-		.from(TABLES.global_segments)
-		.select('*')
-		.eq('is_active', true)
-		.order('name', { ascending: true })
-		.limit(limit);
-	if (error) {
-		console.error('fetchGlobalSegments failed', error);
-		return { segments: [], error: dbError(error) };
-	}
-	return { segments: (data ?? []).map(asGlobalSegment), error: null };
+/// The columns Segments explore reads: never `waypoints`.
+export const GLOBAL_SEGMENT_SUMMARY_COLUMNS = 'id, name, surface, region, distance_m, elevation_m, preview';
+
+/// Name order, the list's default; `id` makes it total.
+const GLOBAL_SEGMENT_NAME_ORDER: readonly KeysetKey[] = [
+	{ column: 'name', ascending: true, nullsFirst: false },
+	{ column: 'id', ascending: true, nullsFirst: false },
+];
+
+/// Every active catalogue segment for Segments explore (`/segments`), which
+/// draws, searches, filters and counts it on the client. Each row carries the
+/// segment's stored preview (at most 60 points, decisions § 2706), never its
+/// line: every park course is a catalogue segment, and reading each line
+/// whole came to about 15 MB at 500 segments. Walked by keyset like the park
+/// lists, so the set is whole however large the catalogue grows: the 500-row
+/// cap this replaced silently dropped the alphabetical tail (decisions
+/// § 2728). Throws on a failed read or a walk that ended short, so an outage
+/// never reads as an empty catalogue.
+export async function fetchGlobalSegmentSummaries(): Promise<GlobalSegmentSummary[]> {
+	const rows = await walkWholeCatalogue(GLOBAL_SEGMENT_NAME_ORDER, (after, limit) => {
+		let q = supabase.from(TABLES.global_segments).select(GLOBAL_SEGMENT_SUMMARY_COLUMNS).eq('is_active', true);
+		if (after) q = q.or(after);
+		for (const k of GLOBAL_SEGMENT_NAME_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	return rows.map((row) => ({
+		id: row.id,
+		name: row.name,
+		surface: row.surface,
+		region: row.region,
+		distance_m: row.distance_m,
+		elevation_m: row.elevation_m,
+		preview: parseCoursePreview(row.preview),
+	}));
 }
 
 export async function fetchGlobalSegment(id: string): Promise<GlobalSegment | null> {
@@ -11949,9 +11962,9 @@ export interface ParkCourse extends Omit<ParkCourseRow, 'checkpoints'> {
 
 const PARK_COLUMNS = '*, park_season, park_month';
 
-/// The park catalogue lists are read whole and then searched, ordered and
-/// counted on the client, so a read that stops short is a list that silently
-/// lost courses: PostgREST answers past `db.max-rows` (1000) with a 200 and no
+/// The park catalogue lists and Segments explore are read whole and then
+/// searched, ordered and counted on the client, so a read that stops short is
+/// a list that silently lost rows: PostgREST answers past `db.max-rows` (1000) with a 200 and no
 /// flag. Each one is walked by keyset cursor, and a walk that ended short fails
 /// rather than returning what it reached.
 async function walkWholeCatalogue<T extends object>(
@@ -11959,7 +11972,7 @@ async function walkWholeCatalogue<T extends object>(
 	fetchPage: (after: string | null, limit: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
 ): Promise<T[]> {
 	const walk = await walkKeyset(keys, fetchPage);
-	if (!walk.complete) throw dbError(walk.error ?? new Error('park catalogue walk ended short'));
+	if (!walk.complete) throw dbError(walk.error ?? new Error('catalogue walk ended short'));
 	return walk.rows;
 }
 
@@ -12056,23 +12069,28 @@ export async function fetchParkCourseMonthRunners(parkId: string): Promise<Map<s
 /// One listed park course as the park lists read it (`fetchAllParkCourses`):
 /// the facts a list row and a park card show, and the segment's stored preview
 /// in place of its whole line, so the read stays small however many courses
-/// the catalogue holds (decisions § 2706). A course page reads its own course.
+/// the catalogue holds (decisions § 2706). Its park is named by `park_id`
+/// alone: the parks are read once by `fetchParks` and joined on the client
+/// with `joinCourseParks`, rather than repeated in every course (decisions
+/// § 2733). A course page reads its own course.
 export interface ParkCourseSummary
 	extends Pick<ParkCourseRow, 'id' | 'park_id' | 'slug' | 'status' | 'laps' | 'course_shape'> {
 	segment: Pick<Database['public']['Tables']['global_segments']['Row'], 'id' | 'name' | 'distance_m'> & {
 		/** Null when the stored preview is missing or unreadable. */
 		preview: CoursePreview | null;
 	};
-	park: Database['public']['Tables']['parks']['Row'];
 }
 
-/// Every listed park course with its segment's name, distance and preview and
-/// its park, for the "Run any time" section of `/races` and the `/parks` index,
+/// Every listed park course with its segment's name, distance and preview,
+/// for the "Run any time" section of `/races` and the `/parks` index,
 /// which search, order and count it on the client. Never the line itself, nor
 /// the course's route guide or checkpoints: at 142 courses those came to about
 /// 5 MB, ~50 MB at 1,500 (decisions § 2706). Walked by keyset, so the set is
-/// whole past PostgREST's `db.max-rows`. A course whose park was pulled or
-/// whose segment was pulled is dropped (RLS hides them). Unordered: the page
+/// whole past PostgREST's `db.max-rows`. A course whose segment was pulled is
+/// dropped (RLS hides it); one whose park was pulled is dropped by
+/// `joinCourseParks`, since `fetchParks` does not return that park. Never the
+/// park row, which repeated each park once per course (decisions § 2733).
+/// Unordered: the page
 /// orders by `orderAnyTimeCourses`. Throws on a failed read or a walk that
 /// ended short.
 export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
@@ -12080,7 +12098,7 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 		let q = supabase
 			.from(TABLES.park_courses)
 			.select(
-				'id, park_id, slug, status, laps, course_shape, global_segments(id, name, distance_m, preview), parks!inner(*)',
+				'id, park_id, slug, status, laps, course_shape, global_segments(id, name, distance_m, preview)',
 			);
 		if (after) q = q.or(after);
 		for (const k of PARK_COURSE_ID_ORDER) {
@@ -12089,8 +12107,8 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 		return q.limit(limit);
 	});
 	return rows.flatMap((row) => {
-		const { parks: park, global_segments: segment, ...course } = row;
-		if (!park || !segment) return [];
+		const { global_segments: segment, ...course } = row;
+		if (!segment) return [];
 		return [
 			{
 				...course,
@@ -12100,7 +12118,6 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 					distance_m: segment.distance_m,
 					preview: parseCoursePreview(segment.preview),
 				},
-				park,
 			},
 		];
 	});
@@ -14672,7 +14689,7 @@ const EXERCISE_ORDER: readonly KeysetKey[] = [
 /// `exercises.id`, the browse affordance hides itself, and the picker's
 /// create-custom test is only as good as the list it scans. The same
 /// "unavailable is not empty" contract `fetchRunsWithError`,
-/// `browseClubsWithError` and `fetchGlobalSegmentsWithError` each carry; here
+/// `browseClubsWithError` and `fetchGlobalSegmentSummaries` each carry; here
 /// it is the only shape rather than a sibling, because there is one caller and
 /// a second, swallowing name would be a shim that reads safe.
 export async function fetchExerciseCatalogue(): Promise<{

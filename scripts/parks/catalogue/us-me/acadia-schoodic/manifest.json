@@ -1,0 +1,405 @@
+{
+  "park": {
+    "slug": "acadia-schoodic",
+    "name": "Acadia National Park: Schoodic Peninsula",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "acad",
+    "region_code": "US-ME",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/acad/planyourvisit/schoodic.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "acadia-schoodic-10k",
+      "name": "Acadia National Park, Schoodic 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9386.4,
+      "lead_in_m": 359.2,
+      "start_line_from_lead_in_start_m": 52.4,
+      "start_finish": {
+        "lat": 44.381052,
+        "lng": -68.05811
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/423640586,way/423640596,way/423640597,way/423640600,way/423640601,way/423640603,way/423640619,way/423640634,way/425789040,way/425789041,way/425789043",
+      "source_checked_at": "2026-12-03",
+      "geojson": "acadia-schoodic-10k.geojson",
+      "elevation_m": 175,
+      "checkpoints": [
+        {
+          "lat": 44.385574,
+          "lng": -68.067895
+        },
+        {
+          "lat": 44.372547,
+          "lng": -68.054939
+        },
+        {
+          "lat": 44.372462,
+          "lng": -68.050624
+        }
+      ],
+      "waypoint_count": 391,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the day-use car park at Schoodic Woods Campground, beside the ranger station, and walk about 600 m east through the campground to the Buck Cove Mountain Trail by the group campsites; the start line is on that trail about 60 m in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Buck Cove Mountain Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Birch Harbor Mountain Bike Path",
+            "at_m": 307
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lower Harbor Trail",
+            "at_m": 1635
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1635
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Frazer Creek Bike Path",
+            "at_m": 2064
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2064
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Farview Drive",
+            "at_m": 3256
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Wonsqueak Bike Path",
+            "at_m": 3452
+          },
+          {
+            "kind": "climb",
+            "gain_m": 48,
+            "length_m": 1340,
+            "at_m": 4139
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Birch Harbor Mountain Bike Path",
+            "at_m": 4496
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Buck Cove Mountain Trail",
+            "at_m": 5151
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Wonsqueak Bike Path",
+            "at_m": 6052
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Mountain Brook Bike Path",
+            "at_m": 6343
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Birch Harbor Mountain Bike Path",
+            "at_m": 7480
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 670,
+            "at_m": 8873
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Buck Cove Mountain Trail",
+            "at_m": 9693
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "acadia-schoodic-half",
+      "name": "Acadia National Park, Schoodic half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6836.9,
+      "lead_in_m": 359.2,
+      "start_line_from_lead_in_start_m": 65.8,
+      "start_finish": {
+        "lat": 44.381017,
+        "lng": -68.057948
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/423640586,way/423640596,way/423640600,way/423640619,way/423640634",
+      "source_checked_at": "2026-12-03",
+      "geojson": "acadia-schoodic-half.geojson",
+      "elevation_m": 335,
+      "checkpoints": [
+        {
+          "lat": 44.385332,
+          "lng": -68.067648
+        },
+        {
+          "lat": 44.371697,
+          "lng": -68.057802
+        },
+        {
+          "lat": 44.382867,
+          "lng": -68.051044
+        },
+        {
+          "lat": 44.388061,
+          "lng": -68.065181
+        },
+        {
+          "lat": 44.37402,
+          "lng": -68.062691
+        },
+        {
+          "lat": 44.379253,
+          "lng": -68.049326
+        },
+        {
+          "lat": 44.385648,
+          "lng": -68.061127
+        },
+        {
+          "lat": 44.377504,
+          "lng": -68.066233
+        },
+        {
+          "lat": 44.37499,
+          "lng": -68.04953
+        }
+      ],
+      "start_gate": {
+        "lat": 44.381017,
+        "lng": -68.057948,
+        "bearing_deg": 107.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 44.381017,
+        "lng": -68.057948,
+        "bearing_deg": 287.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 895,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the day-use car park at Schoodic Woods Campground, beside the ranger station, and walk about 600 m east through the campground to the Buck Cove Mountain Trail by the group campsites; the start line is on that trail about 60 m in.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Buck Cove Mountain Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Birch Harbor Mountain Bike Path",
+            "at_m": 293
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Frazer Creek Bike Path",
+            "at_m": 1890
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Farview Drive",
+            "at_m": 2831
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Wonsqueak Bike Path",
+            "at_m": 3028
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Birch Harbor Mountain Bike Path",
+            "at_m": 4071
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 670,
+            "at_m": 6310
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 7130,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13967,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Buck Cove Mountain Trail",
+            "at_m": 20804
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
