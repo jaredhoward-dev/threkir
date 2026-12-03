@@ -39,7 +39,6 @@
       "direction": "counterclockwise",
       "surface": "mixed",
       "difficulty": "easy",
-      "shared_use": "saturday_morning_group",
       "geometry_source": "osm",
       "source_ref": "way/40717211,way/40717212,way/40719662,way/42744406,way/73622761,way/73622765,way/129282765,way/172632297,way/172643188,way/590589558,way/986034647,way/1192687983,way/1212378667,way/1212378817,way/1280914353,way/1280914354,way/1282306967,way/1282306970,way/1282678672,way/1283672342,way/1292899351,way/1292899354,way/1308664104,way/1308664106,way/1308664107,way/1308664111,way/1308664112,way/1312888397,way/1312888398,way/1326417109,way/1327383735,way/1348629485,way/1348629506,way/1348629507,way/1364316000,way/1365031359,way/1365031362,way/1365031364,way/1365031367,way/1368778087,way/1368778088,way/1368778089,way/1368778090,way/1427788846,way/1447193679,way/1447214812,way/1449925708,way/1449925709,way/1449925710,way/1449925711,way/1451509439,way/1451509440,way/1451509442,way/1451509444,way/1451509445,way/1451509460,way/1452662054,way/1481459436,way/1481459437",
       "source_checked_at": "2026-12-03",
@@ -304,66 +303,65 @@
       "distance_m": 10000,
       "laps": 1,
       "lap_m": 9302,
-      "lead_in_m": 395.2,
-      "start_line_from_lead_in_start_m": 46.2,
+      "lead_in_m": 384.1,
+      "start_line_from_lead_in_start_m": 35.1,
       "start_finish": {
-        "lat": 38.635624,
-        "lng": -90.30109
+        "lat": 38.642466,
+        "lng": -90.28399
       },
       "surface": "mixed",
-      "shared_use": "saturday_morning_group",
       "geometry_source": "osm",
-      "source_ref": "way/40717211,way/40717212,way/40719662,way/42744406,way/73622761,way/73622765,way/129282765,way/129282772,way/172632297,way/172643188,way/220412658,way/590589558,way/986034647,way/1192687983,way/1212378667,way/1212378817,way/1280914353,way/1280914354,way/1282306967,way/1282306970,way/1282678672,way/1283672342,way/1292899351,way/1292899354,way/1308664104,way/1308664106,way/1308664107,way/1308664111,way/1308664112,way/1312888397,way/1312888398,way/1326417109,way/1327383735,way/1348629485,way/1348629506,way/1348629507,way/1364316000,way/1365031359,way/1365031362,way/1365031364,way/1365031367,way/1368778087,way/1368778088,way/1368778089,way/1368778090,way/1427788846,way/1447193679,way/1447214812,way/1449925708,way/1449925709,way/1449925710,way/1449925711,way/1451509439,way/1451509440,way/1451509442,way/1451509444,way/1451509445,way/1451509460,way/1452662054,way/1481459428,way/1481459436,way/1481459437,way/1481459439",
+      "source_ref": "way/40717211,way/40717212,way/40719662,way/42744406,way/73622761,way/73622765,way/129282765,way/172632297,way/172643188,way/590589558,way/986034647,way/1192687983,way/1212378667,way/1212378817,way/1280914353,way/1280914354,way/1282306967,way/1282306970,way/1282678672,way/1283672342,way/1292899351,way/1292899354,way/1308664104,way/1308664106,way/1308664107,way/1308664111,way/1308664112,way/1312888397,way/1312888398,way/1326417109,way/1327383735,way/1348629485,way/1348629506,way/1348629507,way/1364316000,way/1365031359,way/1365031362,way/1365031364,way/1365031367,way/1368778087,way/1368778088,way/1368778089,way/1368778090,way/1427788846,way/1447193679,way/1447214812,way/1449925708,way/1449925709,way/1449925710,way/1449925711,way/1451509439,way/1451509440,way/1451509442,way/1451509444,way/1451509445,way/1451509460,way/1452662054,way/1481459436,way/1481459437,way/40719801,way/1466283863,way/1466935608,way/1469833296,way/1466283861",
       "source_checked_at": "2026-12-03",
       "geojson": "forest-park-10k.geojson",
-      "elevation_m": 58,
+      "elevation_m": 52,
       "checkpoints": [
         {
-          "lat": 38.633358,
-          "lng": -90.298086
+          "lat": 38.646311,
+          "lng": -90.289833
         },
         {
-          "lat": 38.632736,
-          "lng": -90.288589
+          "lat": 38.647308,
+          "lng": -90.300197
         },
         {
-          "lat": 38.633219,
-          "lng": -90.279147
+          "lat": 38.639604,
+          "lng": -90.302941
         },
         {
-          "lat": 38.630551,
-          "lng": -90.271998
+          "lat": 38.634138,
+          "lng": -90.300644
         },
         {
-          "lat": 38.636581,
-          "lng": -90.270208
+          "lat": 38.632427,
+          "lng": -90.291576
         },
         {
-          "lat": 38.641804,
-          "lng": -90.27282
+          "lat": 38.632744,
+          "lng": -90.281845
         },
         {
-          "lat": 38.644221,
-          "lng": -90.281243
+          "lat": 38.63131,
+          "lng": -90.27379
         },
         {
-          "lat": 38.646377,
-          "lng": -90.290548
+          "lat": 38.634147,
+          "lng": -90.270449
         },
         {
-          "lat": 38.646965,
-          "lng": -90.300688
+          "lat": 38.640768,
+          "lng": -90.270051
         },
         {
-          "lat": 38.639045,
-          "lng": -90.303035
+          "lat": 38.644421,
+          "lng": -90.278313
         }
       ],
-      "waypoint_count": 343,
+      "waypoint_count": 340,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "The start line is on the paved multi-use path into Kennedy Forest, about 350 m in from where it leaves the Dual Recreational Path by Skinker Boulevard and about 80 m north of Government Drive. The nearest car park OSM maps with no access limit is a lot about 480 m east, off Government Drive in Kennedy Forest. The loop is the Heels Path, the gravel side of the Dual Path: keep right, and watch for cars at the park drive crossings.",
+        "getting_there": "Park in the free Visitor Center lots off Grand Drive. The start line is on the multi-use connector path along the lots' west side, about 110 m south of Grand Drive. Run north on it, across Grand Drive at the crosswalk (no signal) and past the Visitor Center to the Heels Path on Lindell Boulevard, and come back the same way after the lap. The loop is the Heels Path, the gravel side of the Dual Path: keep right, and watch for cars at the park drive crossings.",
         "steps": [
           {
             "kind": "start",
@@ -376,27 +374,35 @@
             "rotation": "counterclockwise"
           },
           {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 80
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grand Drive",
+            "at_m": 107
           },
           {
             "kind": "junction",
-            "turn": "straight",
+            "turn": "left",
             "name": "Heels Path",
-            "at_m": 326
+            "at_m": 349
           },
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Wells Drive",
-            "at_m": 359
+            "name": "DeBaliviere Avenue",
+            "signal": true,
+            "at_m": 510
           },
           {
             "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 834
+            "crossing": "road",
+            "name": "DeBaliviere Avenue",
+            "signal": true,
+            "at_m": 584
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 609
           },
           {
             "kind": "checkpoint",
@@ -405,15 +411,9 @@
             "of": 10
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Tamm Avenue",
-            "at_m": 1326
-          },
-          {
             "kind": "surface",
-            "surface": "gravel",
-            "at_m": 1357
+            "surface": "paved",
+            "at_m": 1735
           },
           {
             "kind": "checkpoint",
@@ -422,33 +422,11 @@
             "of": 10
           },
           {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "Heels & Wheels Path",
-            "at_m": 1942
-          },
-          {
-            "kind": "surface",
-            "surface": "paved",
-            "at_m": 1942
-          },
-          {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "Heels Path",
-            "at_m": 2145
-          },
-          {
             "kind": "crossing",
             "crossing": "road",
-            "name": "McKinley Drive",
-            "at_m": 2599
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Clayton Avenue",
-            "at_m": 2614
+            "name": "Lagoon Drive",
+            "signal": true,
+            "at_m": 1993
           },
           {
             "kind": "checkpoint",
@@ -457,9 +435,10 @@
             "of": 10
           },
           {
-            "kind": "surface",
-            "surface": "gravel",
-            "at_m": 3449
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wells Drive",
+            "at_m": 3360
           },
           {
             "kind": "checkpoint",
@@ -468,21 +447,20 @@
             "of": 10
           },
           {
-            "kind": "surface",
-            "surface": "paved",
-            "at_m": 4006
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3835
           },
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Clayton Avenue",
-            "at_m": 4038
+            "name": "Tamm Avenue",
+            "at_m": 4327
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Temporary Pedestrian & Cyclist Path",
-            "at_m": 4041
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4358
           },
           {
             "kind": "checkpoint",
@@ -492,25 +470,20 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Heels Path",
-            "at_m": 4863
+            "turn": "straight",
+            "name": "Heels & Wheels Path",
+            "at_m": 4943
           },
           {
             "kind": "surface",
-            "surface": "gravel",
-            "at_m": 4865
+            "surface": "paved",
+            "at_m": 4943
           },
           {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 5131
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Grand Drive",
-            "at_m": 5364
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Heels Path",
+            "at_m": 5146
           },
           {
             "kind": "checkpoint",
@@ -521,14 +494,14 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Union Boulevard",
-            "at_m": 5810
+            "name": "McKinley Drive",
+            "at_m": 5600
           },
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Cricket Drive",
-            "at_m": 6291
+            "name": "Clayton Avenue",
+            "at_m": 5615
           },
           {
             "kind": "checkpoint",
@@ -538,27 +511,25 @@
           },
           {
             "kind": "surface",
-            "surface": "paved",
-            "at_m": 6547
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "DeBaliviere Avenue",
-            "signal": true,
-            "at_m": 6811
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "DeBaliviere Avenue",
-            "signal": true,
-            "at_m": 6885
+            "surface": "gravel",
+            "at_m": 6450
           },
           {
             "kind": "surface",
-            "surface": "gravel",
-            "at_m": 6910
+            "surface": "paved",
+            "at_m": 7008
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Clayton Avenue",
+            "at_m": 7039
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Temporary Pedestrian & Cyclist Path",
+            "at_m": 7042
           },
           {
             "kind": "checkpoint",
@@ -567,9 +538,20 @@
             "of": 10
           },
           {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Heels Path",
+            "at_m": 7864
+          },
+          {
             "kind": "surface",
-            "surface": "paved",
-            "at_m": 8036
+            "surface": "gravel",
+            "at_m": 7866
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8132
           },
           {
             "kind": "checkpoint",
@@ -580,9 +562,14 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Lagoon Drive",
-            "signal": true,
-            "at_m": 8294
+            "name": "Grand Drive",
+            "at_m": 8365
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Union Boulevard",
+            "at_m": 8811
           },
           {
             "kind": "checkpoint",
@@ -591,16 +578,27 @@
             "of": 10
           },
           {
-            "kind": "junction",
-            "turn": "straight",
-            "way": "path",
-            "at_m": 9651
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cricket Drive",
+            "at_m": 9292
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9549
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 9920
+            "at_m": 9651
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grand Drive",
+            "at_m": 9893
           },
           {
             "kind": "finish",
