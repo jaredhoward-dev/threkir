@@ -1,0 +1,510 @@
+{
+  "park": {
+    "slug": "grand-canyon-south-rim",
+    "name": "Grand Canyon National Park: South Rim",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "grca",
+    "region_code": "US-AZ",
+    "country_code": "US",
+    "timezone": "America/Phoenix",
+    "website_url": "https://www.nps.gov/grca/planyourvisit/day-hiking.htm"
+  },
+  "release": {
+    "status": "staged",
+    "reason": "Go-live gate failed: grand-canyon-south-rim-10k: major_road_crossing; grand-canyon-south-rim-half: major_road_crossing. Details in the manifest gate_failures."
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "grand-canyon-south-rim-10k",
+      "name": "Grand Canyon National Park, South Rim 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9703.6,
+      "lead_in_m": 351.1,
+      "start_line_from_lead_in_start_m": 202.9,
+      "start_finish": {
+        "lat": 36.05637,
+        "lng": -112.111176
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/110981725,way/111528878,way/120454980,way/120454986,way/120454989,way/126469457,way/126469460,way/164571862,way/164571863,way/171152087,way/171152094,way/208964444,way/208966662,way/297256690,way/496971385,way/496971391,way/566409730,way/566409731,way/639373429,way/700069498,way/1214450930,way/1214450931,way/1214450932,way/1361845568,way/1361845573,way/1361845586,way/1417067631,way/1418162742,way/1418162744,way/1548558980,way/1548558983,way/700069497",
+      "source_checked_at": "2026-12-03",
+      "geojson": "grand-canyon-south-rim-10k.geojson",
+      "elevation_m": 98,
+      "checkpoints": [
+        {
+          "lat": 36.063842,
+          "lng": -112.112591
+        },
+        {
+          "lat": 36.061376,
+          "lng": -112.108106
+        },
+        {
+          "lat": 36.051273,
+          "lng": -112.098803
+        },
+        {
+          "lat": 36.049095,
+          "lng": -112.085891
+        },
+        {
+          "lat": 36.048349,
+          "lng": -112.102912
+        }
+      ],
+      "waypoint_count": 360,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Grand Canyon Visitor Center, or in the lots just west of it toward Market Plaza. The start line is on the paved Greenway path a short walk west of the visitor center, where the path heads toward Market Plaza.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Greenway"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "South Entrance Road",
+            "at_m": 293
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Grand Canyon Visitor Center Loop",
+            "at_m": 485
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 621
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 764
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 805
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rim Trail",
+            "at_m": 1001
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1140
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Rim Trail",
+            "at_m": 1188
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 2233
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3266
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rim Trail",
+            "at_m": 3324
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3434
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3579
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Greenway",
+            "at_m": 4211
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arizona National Scenic trail",
+            "at_m": 6628
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Rim Drive",
+            "at_m": 7019
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "fire_road",
+            "at_m": 7470
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8333,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "South Entrance Road",
+            "at_m": 8883
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Greenway",
+            "at_m": 9021
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses East Rim Drive (primary) at grade with no traffic signal"
+        },
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses South Entrance Road (primary) at grade with no traffic signal"
+        }
+      ]
+    },
+    {
+      "slug": "grand-canyon-south-rim-half",
+      "name": "Grand Canyon National Park, South Rim half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 7012.4,
+      "lead_in_m": 351.1,
+      "start_line_from_lead_in_start_m": 321,
+      "start_finish": {
+        "lat": 36.056265,
+        "lng": -112.109874
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/110981725,way/111528878,way/120454986,way/120454989,way/126469457,way/126469460,way/171152094,way/208964444,way/208966662,way/566409730,way/566409731,way/639373429,way/700069498,way/1361845568,way/1417067631,way/1418162742,way/1418162744,way/1548558980,way/1548558983,way/700069497",
+      "source_checked_at": "2026-12-03",
+      "geojson": "grand-canyon-south-rim-half.geojson",
+      "elevation_m": 210,
+      "checkpoints": [
+        {
+          "lat": 36.054808,
+          "lng": -112.102425
+        },
+        {
+          "lat": 36.04768,
+          "lng": -112.090146
+        },
+        {
+          "lat": 36.0469,
+          "lng": -112.095865
+        },
+        {
+          "lat": 36.05213,
+          "lng": -112.108334
+        },
+        {
+          "lat": 36.058369,
+          "lng": -112.103858
+        },
+        {
+          "lat": 36.048484,
+          "lng": -112.095091
+        },
+        {
+          "lat": 36.046746,
+          "lng": -112.090093
+        },
+        {
+          "lat": 36.049519,
+          "lng": -112.107664
+        },
+        {
+          "lat": 36.059234,
+          "lng": -112.108101
+        },
+        {
+          "lat": 36.051261,
+          "lng": -112.098657
+        },
+        {
+          "lat": 36.049238,
+          "lng": -112.0856
+        },
+        {
+          "lat": 36.048154,
+          "lng": -112.102121
+        }
+      ],
+      "waypoint_count": 630,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Grand Canyon Visitor Center, or in the lots just west of it toward Market Plaza. The start line is on the paved Greenway path a short walk west of the visitor center, where the path heads toward Market Plaza.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Greenway"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "South Entrance Road",
+            "at_m": 175
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Grand Canyon Visitor Center Loop",
+            "at_m": 367
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 503
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 646
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 687
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Greenway",
+            "at_m": 1402
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1623,
+            "order": 1,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3246,
+            "order": 2,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Arizona National Scenic trail",
+            "at_m": 3819
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Rim Drive",
+            "at_m": 4210
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "fire_road",
+            "at_m": 4661
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4869,
+            "order": 3,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "South Entrance Road",
+            "at_m": 6074
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Greenway",
+            "at_m": 6212
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6492,
+            "order": 4,
+            "of": 12
+          },
+          {
+            "kind": "lap",
+            "at_m": 7043,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8114,
+            "order": 5,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9737,
+            "order": 6,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11360,
+            "order": 7,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12983,
+            "order": 8,
+            "of": 12
+          },
+          {
+            "kind": "lap",
+            "at_m": 14055,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14606,
+            "order": 9,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16229,
+            "order": 10,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17852,
+            "order": 11,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19475,
+            "order": 12,
+            "of": 12
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses East Rim Drive (primary) at grade with no traffic signal 3 times"
+        },
+        {
+          "check": "major_road_crossing",
+          "detail": "crosses South Entrance Road (primary) at grade with no traffic signal 3 times"
+        }
+      ]
+    }
+  ]
+}
