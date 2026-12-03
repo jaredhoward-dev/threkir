@@ -12,10 +12,24 @@
     "osm_boundary": "relation/5548542"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "shenandoah-loft-mountain-5k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      },
+      {
+        "course": "shenandoah-loft-mountain-10k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      },
+      {
+        "course": "shenandoah-loft-mountain-marathon",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -23,6 +37,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -183,7 +198,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (13007472417-13007472416), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "shenandoah-loft-mountain-10k",
@@ -364,7 +384,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (13007472417-13007472416), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "shenandoah-loft-mountain-half",
@@ -937,7 +962,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (2901787649-2902085753), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     }
   ]
 }

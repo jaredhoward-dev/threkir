@@ -11,10 +11,11 @@
     "osm_boundary": "relation/65053"
   },
   "release": {
-    "status": "live"
+    "status": "staged",
+    "reason": "Go-live gate failed: franklin-park-5k: lead_in; franklin-park-10k: lead_in. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +23,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -299,7 +301,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 2.5 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "franklin-park-10k",
@@ -659,7 +666,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 5.0 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     }
   ]
 }

@@ -11,10 +11,20 @@
     "osm_boundary": "relation/17179320"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "shenandoah-river-5k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      },
+      {
+        "course": "shenandoah-river-10k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +32,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -154,7 +165,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 1.2 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "shenandoah-river-10k",
@@ -313,7 +329,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 2.4 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "shenandoah-river-half",

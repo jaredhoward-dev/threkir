@@ -11,10 +11,16 @@
     "osm_boundary": "way/481330911"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "poor-farm-half",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +28,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -142,6 +149,11 @@
             "of": 3
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 1292
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
@@ -198,6 +210,11 @@
             "at_m": 3750,
             "order": 3,
             "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 4096
           },
           {
             "kind": "junction",
@@ -347,6 +364,11 @@
             "at_m": 996
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 1366
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1429,
             "order": 1,
@@ -403,6 +425,11 @@
             "turn": "left",
             "way": "path",
             "at_m": 3265
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 4169
           },
           {
             "kind": "checkpoint",
@@ -616,6 +643,11 @@
             "at_m": 914
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 1068
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1319,
             "order": 1,
@@ -744,6 +776,11 @@
             "turn": "right",
             "way": "path",
             "at_m": 4253
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 4605
           },
           {
             "kind": "junction",
@@ -914,7 +951,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (5593459837-5593459836), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     }
   ]
 }

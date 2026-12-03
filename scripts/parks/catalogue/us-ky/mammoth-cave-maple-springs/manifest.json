@@ -11,10 +11,11 @@
     "website_url": "https://www.nps.gov/maca/planyourvisit/backcountry-trails.htm"
   },
   "release": {
-    "status": "live"
+    "status": "staged",
+    "reason": "Go-live gate failed: mammoth-cave-maple-springs-10k: lead_in; mammoth-cave-maple-springs-half: lead_in; mammoth-cave-maple-springs-marathon: lead_in. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +23,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -164,7 +166,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (2977744399-2977744405), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "mammoth-cave-maple-springs-half",
@@ -319,7 +326,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (2977744405-2977744411), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "mammoth-cave-maple-springs-marathon",
@@ -510,7 +522,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (2977744399-2977744405), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     }
   ]
 }

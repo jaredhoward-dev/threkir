@@ -538,6 +538,14 @@
    }
   }
  },
+ "join_roads": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T21:49:45Z",
+  "joins": ["10170598337-10170617775"],
+  "roads": []
+ },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",

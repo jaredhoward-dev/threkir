@@ -11,10 +11,16 @@
     "website_url": "https://www.nps.gov/seki/planyourvisit/gfdayhikesum.htm"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "sequoia-giant-forest-half",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +28,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -760,7 +767,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 0.6 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "sequoia-giant-forest-marathon",
