@@ -215,6 +215,9 @@ test('parking: a start needs a public car park within 800 m; a point-to-point fi
 	const priv = { ...parking, tags: { amenity: 'parking', access: 'private' } };
 	assert.deepEqual(checks(gateCourse(input({ snapshot: snap([priv]) }))), ['parking'], 'a private lot is no lot');
 	assert.deepEqual(gateCourse(input({ snapshot: snap([priv, parking]) })), []);
+	const staff = { ...parking, inside: [{ id: 'relation/9', tag: 'tourism=zoo', name: 'Zoo' }] };
+	assert.deepEqual(checks(gateCourse(input({ snapshot: snap([staff]) }))), ['parking'], 'a lot inside a zoo is the zoo\'s');
+	assert.deepEqual(gateCourse(input({ snapshot: snap([staff, { ...parking, m: 700, inside: [] }]) })), []);
 
 	const p2p = [1, 2, 3];
 	const p2pLine = p2p.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: nodes[/** @type {1} */ (id)].lon }));

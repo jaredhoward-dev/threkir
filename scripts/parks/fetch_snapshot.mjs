@@ -35,10 +35,10 @@
 //   node scripts/parks/fetch_snapshot.mjs --road-crossings-only scripts/parks/catalogue/us-va/pocahontas
 //
 // `--course-ends-only` fetches `course_ends` (`lib/course_ends.mjs`) alone: the
-// car parks and motor roads around every start and finish of the BUILT
-// manifest, which the go-live gate reads. Build the park first, then run it,
-// then build again; a course end that moves more than a few metres needs a
-// fresh fetch, or the gate stages the park:
+// car parks (with the grounds each lies inside) and motor roads around every
+// start and finish of the BUILT manifest, which the go-live gate reads. Build
+// the park first, then run it, then build again; a course end that moves more
+// than a few metres needs a fresh fetch, or the gate stages the park:
 //   node scripts/parks/fetch_snapshot.mjs --course-ends-only scripts/parks/catalogue/us-va/pocahontas
 //
 // `--waterways-only` fetches `waterways` alone, leaving the ways, nodes and

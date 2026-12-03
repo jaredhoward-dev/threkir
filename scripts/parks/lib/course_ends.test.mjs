@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PARKING_KEPT, courseEndsQuery, parseCourseEnds, publicParking } from './course_ends.mjs';
+import { PARKING_KEPT, courseEndsQuery, enclosingTag, insideRings, parseCourseEnds, publicParking } from './course_ends.mjs';
 import { ROAD_FETCH_PATTERN } from './road_proximity.mjs';
 
 const end = { lat: 37.5, lng: -77.5 };
@@ -16,6 +16,97 @@ test('the query asks for car parks and motor roads around every end', () => {
 	assert.match(q, /way\(around:60,37\.6000000,-77\.4000000\)\[highway~"\^\(\(motorway\|/);
 	assert.match(q, /out center tags;[\s\S]*out geom tags;/);
 	assert.match(q, /\|pedestrian\)\$"\]/, 'pedestrian ways too, for motorRoadClass to sort');
+	assert.match(q, /wr\(around:1500,37\.5000000,-77\.5000000\)\[amenity~"\^\(school\|college\|university\|kindergarten\|hospital\|clinic\|prison\|place_of_worship\)\$"\]\[!highway\];/);
+	assert.match(q, /wr\(around:1500,37\.6000000,-77\.4000000\)\[tourism~"\^\(zoo\|theme_park\)\$"\]\[!highway\];/);
+	assert.match(q, /\[landuse~"\^\(military\|industrial\|residential\|retail\|commercial\)\$"\]\[!highway\];/);
+	assert.match(q, /\[access~"\^\(private\|no\|customers\|delivery\|employees\)\$"\]\[!highway\]\[!barrier\]\[amenity!=parking\];/);
+	assert.match(q, /out center tags;[\s\S]*out geom;[\s\S]*out geom tags;/, 'grounds with their members (`out geom`, not `out geom tags`, which drops them)');
+});
+
+/** A closed square way, `d` degrees a side, centred on `c`. */
+const square = (/** @type {{ lat: number, lon: number }} */ c, /** @type {number} */ d) => [
+	{ lat: c.lat - d, lon: c.lon - d },
+	{ lat: c.lat - d, lon: c.lon + d },
+	{ lat: c.lat + d, lon: c.lon + d },
+	{ lat: c.lat + d, lon: c.lon - d },
+	{ lat: c.lat - d, lon: c.lon - d },
+];
+
+test('a car park inside grounds that serve their own (a zoo, a school) records them and is not public unless tagged open', () => {
+	const zoo = { lat: 37.504, lon: -77.5 };
+	const body = {
+		elements: [
+			{ type: 'way', id: 1, center: { lat: 37.504, lon: -77.5 }, tags: { amenity: 'parking' } },
+			{ type: 'way', id: 2, center: { lat: 37.5042, lon: -77.5 }, tags: { amenity: 'parking', access: 'yes', name: 'Zoo North Lot' } },
+			{ type: 'node', id: 3, lat: 37.51, lon: -77.5, tags: { amenity: 'parking' } },
+			{ type: 'relation', id: 10, tags: { tourism: 'zoo', name: 'City Zoo', type: 'multipolygon' }, members: [{ type: 'way', ref: 100, role: 'outer', geometry: square(zoo, 0.001) }] },
+			{ type: 'way', id: 11, tags: { amenity: 'school', name: 'Hill School' }, geometry: square({ lat: 37.53, lon: -77.5 }, 0.001) },
+		],
+	};
+	const [e] = parseCourseEnds(body, [end]);
+	assert.deepEqual(
+		e.parking.map((p) => [p.id, p.inside, publicParking(p)]),
+		[
+			['way/1', [{ id: 'relation/10', tag: 'tourism=zoo', name: 'City Zoo' }], false],
+			['way/2', [{ id: 'relation/10', tag: 'tourism=zoo', name: 'City Zoo' }], true],
+			['node/3', [], true],
+		],
+		'the untagged staff lot is refused, the access=yes visitor lot and the lot outside both grounds are public',
+	);
+});
+
+test('grounds that hold the course end too are its setting, not an enclave', () => {
+	const body = {
+		elements: [
+			{ type: 'way', id: 1, center: { lat: 37.502, lon: -77.5 }, tags: { amenity: 'parking' } },
+			{ type: 'way', id: 20, tags: { landuse: 'residential' }, geometry: square({ lat: 37.501, lon: -77.5 }, 0.003) },
+		],
+	};
+	const [e] = parseCourseEnds(body, [end]);
+	assert.deepEqual(e.parking[0].inside, []);
+	assert.equal(publicParking(e.parking[0]), true);
+});
+
+test('only closed ways and multipolygons are grounds; a multipolygon hole is outside', () => {
+	const outer = square({ lat: 37.505, lon: -77.5 }, 0.003);
+	const hole = square({ lat: 37.505, lon: -77.5 }, 0.001);
+	const body = {
+		elements: [
+			{ type: 'node', id: 1, lat: 37.505, lon: -77.5, tags: { amenity: 'parking' } },
+			{ type: 'node', id: 2, lat: 37.5075, lon: -77.5, tags: { amenity: 'parking' } },
+			{ type: 'relation', id: 30, tags: { landuse: 'industrial', type: 'multipolygon' }, members: [
+				{ type: 'way', ref: 1, role: 'outer', geometry: outer.slice(0, 3) },
+				{ type: 'way', ref: 2, role: 'outer', geometry: outer.slice(2) },
+				{ type: 'way', ref: 3, role: 'inner', geometry: hole },
+			] },
+			{ type: 'way', id: 31, tags: { landuse: 'military' }, geometry: outer.slice(0, 4) },
+		],
+	};
+	const [e] = parseCourseEnds(body, [end]);
+	assert.deepEqual(e.parking.map((p) => [p.id, p.inside.map((a) => a.id)]), [['node/1', []], ['node/2', ['relation/30']]], 'node 1 sits in the hole; the open way 31 is no area');
+	assert.equal(insideRings({ lat: 37.505, lng: -77.5 }, [outer.map((g) => ({ lat: g.lat, lng: g.lon }))]), true);
+});
+
+test('what makes an element grounds: a refusing access first, never a road, a barrier or a car park', () => {
+	assert.equal(enclosingTag({ amenity: 'university' }), 'amenity=university');
+	assert.equal(enclosingTag({ landuse: 'retail', access: 'customers' }), 'access=customers');
+	assert.equal(enclosingTag({ leisure: 'golf_course', access: 'private' }), 'access=private');
+	assert.equal(enclosingTag({ highway: 'service', access: 'private' }), null, 'a private road stays a road');
+	assert.equal(enclosingTag({ barrier: 'fence', access: 'private' }), null);
+	assert.equal(enclosingTag({ landuse: 'residential', barrier: 'fence' }), 'landuse=residential', 'a fenced landuse drawn as one way');
+	assert.equal(enclosingTag({ amenity: 'parking', access: 'private' }), null);
+	assert.equal(enclosingTag({ leisure: 'park', access: 'yes' }), null);
+	assert.equal(enclosingTag({ landuse: 'grass' }), null);
+});
+
+test('a car park fetched before the grounds were is judged by its access alone', () => {
+	const old = { id: 'way/1', lat: 0, lng: 0, m: 10, tags: { amenity: 'parking' } };
+	assert.equal(publicParking(old), true);
+	assert.equal(publicParking({ ...old, tags: { amenity: 'parking', access: 'private' } }), false);
+	const inside = [{ id: 'way/9', tag: 'amenity=school', name: null }];
+	assert.equal(publicParking({ ...old, inside }), false);
+	assert.equal(publicParking({ ...old, inside, tags: { amenity: 'parking', access: 'permissive' } }), true);
+	assert.equal(publicParking({ ...old, inside, tags: { amenity: 'parking', access: 'permit' } }), false, 'a permit lot inside a school is the school\'s');
 });
 
 test('a pedestrian way open to motors is an end road; a car-free one or a plaza is skipped, not refused', () => {
