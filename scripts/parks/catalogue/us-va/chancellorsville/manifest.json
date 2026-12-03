@@ -12,13 +12,7 @@
     "osm_boundary": "relation/6762823"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "chancellorsville-5k",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -48,8 +42,8 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4987.8,
-      "lead_in_m": 39.5,
+      "lap_m": 4632.2,
+      "lead_in_m": 217.3,
       "start_line_from_lead_in_start_m": 33.4,
       "start_finish": {
         "lat": 38.308449,
@@ -170,12 +164,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line is 6.1 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "chancellorsville-10k",

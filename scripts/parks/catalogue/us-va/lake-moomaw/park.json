@@ -57,8 +57,6 @@
     1282267006
    ],
    "loop_via": [
-    11899388031,
-    11899370438,
     11899415178,
     11899415179,
     11899415192,
@@ -72,11 +70,19 @@
     11899388012,
     11899388018,
     11899388029,
-    11899388031
+    11899388031,
+    11899370438,
+    11899370439,
+    11899370440,
+    11899370441,
+    11899370442,
+    11899370443,
+    11899370444,
+    11899415178
    ],
-   "start_note": "Start and finish on the Fee Booth Spur Trail, about 240 m below its junction with the Bolar Loop Trail. One lap: up the spur to the Bolar Loop junction and back down, round the Sugar Hollow and Bolar Loop trails above Lake Moomaw's north shore, then down the spur to the finish. Wooded, native-surface mountain trail with about 150 m of climb, shared with bikes.",
+   "start_note": "Start and finish on the Fee Booth Spur Trail, about 240 m below its junction with the Sugar Hollow Trail. One lap: up the spur to the Sugar Hollow Trail, round the Sugar Hollow and Bolar Loop trails above Lake Moomaw's north shore, then down the whole spur from the Bolar Loop junction to the finish. Wooded, native-surface mountain trail with about 150 m of climb, shared with bikes.",
    "route_guide": {
-    "getting_there": "Bolar Mountain Recreation Area is at the north end of Lake Moomaw, off Route 600 (Bolars Draft Road) by Twin Ridge Drive. The nearest car parks are the beach-area lots, which serve the summer day-use area, 695-785 m from the start line in a straight line. Outside the summer season, call the Forest Service's ranger district office on 540-839-2521 before driving. The start line is on the Fee Booth Spur Trail, 785 m up from Moomaw Road and 240 m below the Bolar Loop junction.",
+    "getting_there": "Bolar Mountain Recreation Area is at the north end of Lake Moomaw, off Route 600 (Bolars Draft Road) by Twin Ridge Drive. The nearest car parks are the beach-area lots, which serve the summer day-use area, 710-840 m from the start line in a straight line. Outside the summer season, call the Forest Service's ranger district office on 540-839-2521 before driving. The start line is on the Fee Booth Spur Trail, 380 m up from Moomaw Road and 240 m below the Sugar Hollow Trail junction.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 3,
@@ -94,15 +100,7 @@
     11899370447,
     11899370446,
     11899370445,
-    11899415178,
-    11899370444,
-    11899370443,
-    11899370442,
-    11899370441,
-    11899370440,
-    11899370439,
-    11899370438,
-    11899388031
+    11899415178
    ]
   }
  ]

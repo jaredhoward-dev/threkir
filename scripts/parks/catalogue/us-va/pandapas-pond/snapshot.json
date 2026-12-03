@@ -2598,7 +2598,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:04:06Z",
+  "osm_base": "2026-12-03T23:12:54Z",
   "ends": [
    {
     "lat": 37.28165,
@@ -2642,49 +2642,8 @@
     "roads": []
    },
    {
-    "lat": 37.281591,
-    "lng": -80.466269,
-    "parking": [
-     {
-      "id": "way/889928935",
-      "lat": 37.2829863,
-      "lng": -80.4693815,
-      "m": 316,
-      "tags": {
-       "amenity": "parking"
-      },
-      "inside": []
-     },
-     {
-      "id": "way/32523621",
-      "lat": 37.2850061,
-      "lng": -80.4607501,
-      "m": 619,
-      "tags": {
-       "amenity": "parking",
-       "fee": "no",
-       "parking": "surface"
-      },
-      "inside": []
-     },
-     {
-      "id": "node/2405469892",
-      "lat": 37.2850525,
-      "lng": -80.4607388,
-      "m": 623,
-      "tags": {
-       "amenity": "parking",
-       "name": "Pandapas Pond Upper Lot Parking",
-       "parking": "surface"
-      },
-      "inside": []
-     }
-    ],
-    "roads": []
-   },
-   {
-    "lat": 37.281685,
-    "lng": -80.466475,
+    "lat": 37.281584,
+    "lng": -80.466553,
     "parking": [
      {
       "id": "way/889928935",
@@ -2700,7 +2659,7 @@
       "id": "way/32523621",
       "lat": 37.2850061,
       "lng": -80.4607501,
-      "m": 627,
+      "m": 639,
       "tags": {
        "amenity": "parking",
        "fee": "no",
@@ -2712,7 +2671,48 @@
       "id": "node/2405469892",
       "lat": 37.2850525,
       "lng": -80.4607388,
-      "m": 631,
+      "m": 643,
+      "tags": {
+       "amenity": "parking",
+       "name": "Pandapas Pond Upper Lot Parking",
+       "parking": "surface"
+      },
+      "inside": []
+     }
+    ],
+    "roads": []
+   },
+   {
+    "lat": 37.281548,
+    "lng": -80.466027,
+    "parking": [
+     {
+      "id": "way/889928935",
+      "lat": 37.2829863,
+      "lng": -80.4693815,
+      "m": 337,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/32523621",
+      "lat": 37.2850061,
+      "lng": -80.4607501,
+      "m": 605,
+      "tags": {
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "node/2405469892",
+      "lat": 37.2850525,
+      "lng": -80.4607388,
+      "m": 609,
       "tags": {
        "amenity": "parking",
        "name": "Pandapas Pond Upper Lot Parking",

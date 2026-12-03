@@ -11,13 +11,7 @@
     "osm_boundary": "relation/14479903"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "occoneechee-10k",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -218,50 +212,38 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9981.6,
+      "lap_m": 9725.9,
       "lead_in_m": 379.7,
-      "start_line_from_lead_in_start_m": 370.5,
+      "start_line_from_lead_in_start_m": 242.6,
       "start_finish": {
-        "lat": 36.617113,
-        "lng": -78.501943
+        "lat": 36.617436,
+        "lng": -78.503318
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1378152505,way/20359776,way/254430350,way/1378123392,way/1378152502",
       "source_checked_at": "2026-11-30",
       "geojson": "occoneechee-10k.geojson",
-      "elevation_m": 64,
+      "elevation_m": 73,
       "checkpoints": [
         {
-          "lat": 36.609978,
-          "lng": -78.489765
+          "lat": 36.610062,
+          "lng": -78.481971
         },
         {
-          "lat": 36.610701,
-          "lng": -78.494584
+          "lat": 36.611428,
+          "lng": -78.495575
         },
         {
-          "lat": 36.615641,
-          "lng": -78.500391
+          "lat": 36.616334,
+          "lng": -78.500913
         }
       ],
-      "start_gate": {
-        "lat": 36.617113,
-        "lng": -78.501943,
-        "bearing_deg": 106.8,
-        "half_width_m": 15
-      },
-      "end_gate": {
-        "lat": 36.617113,
-        "lng": -78.501943,
-        "bearing_deg": 286.8,
-        "half_width_m": 15
-      },
-      "waypoint_count": 395,
+      "waypoint_count": 376,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "The nearest mapped car park is about 600 m north-west of the start line, about 200 m west of where the Panhandle Multi-use Trail begins. Walk east on the Panhandle Multi-use Trail; the start line is on it, about 370 m in.",
+        "getting_there": "The nearest mapped car park is about 470 m north-west of the start line, about 200 m west of where the Panhandle Multi-use Trail begins. Walk east on the Panhandle Multi-use Trail; the start line is on it, about 240 m in.",
         "steps": [
           {
             "kind": "start",
@@ -274,8 +256,10 @@
             "rotation": "clockwise"
           },
           {
-            "kind": "turnaround",
-            "at_m": 521
+            "kind": "junction",
+            "turn": "left",
+            "name": "Panhandle Multi-use Trail Loop",
+            "at_m": 2200
           },
           {
             "kind": "checkpoint",
@@ -285,21 +269,19 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Panhandle Multi-use Trail Loop",
-            "at_m": 3097
+            "turn": "straight",
+            "name": "Panhandle Multi-use Trail",
+            "at_m": 2853
           },
           {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Panhandle Multi-use Trail",
-            "at_m": 3749
+            "kind": "turnaround",
+            "at_m": 3238
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Panhandle Multi-use Trail Loop",
-            "at_m": 4685
+            "at_m": 4557
           },
           {
             "kind": "checkpoint",
@@ -317,7 +299,7 @@
             "kind": "junction",
             "turn": "left",
             "name": "Panhandle Multi-use Trail",
-            "at_m": 9991
+            "at_m": 9863
           },
           {
             "kind": "finish",
@@ -326,12 +308,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line sits on the lap's own trail (216425388-12760270639), so every lap crosses it; start on a way the lap does not walk"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "occoneechee-marathon",

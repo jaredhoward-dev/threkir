@@ -11,17 +11,7 @@
     "osm_boundary": "relation/17179320"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "shenandoah-river-5k",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      },
-      {
-        "course": "shenandoah-river-10k",
-        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -51,44 +41,38 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4997.6,
+      "lap_m": 4764.8,
       "lead_in_m": 383.3,
-      "start_line_from_lead_in_start_m": 382.1,
+      "start_line_from_lead_in_start_m": 265.7,
       "start_finish": {
-        "lat": 38.841696,
-        "lng": -78.32573
+        "lat": 38.840721,
+        "lng": -78.32622
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/163212785,way/163218511,way/163223941,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563",
+      "source_ref": "way/163212785,way/163218511,way/163223941,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563,way/163223958,way/163212436",
       "source_checked_at": "2026-11-29",
       "geojson": "shenandoah-river-5k.geojson",
-      "elevation_m": 83,
+      "elevation_m": 74,
       "checkpoints": [
         {
-          "lat": 38.852134,
-          "lng": -78.327048
+          "lat": 38.851253,
+          "lng": -78.32773
         },
         {
-          "lat": 38.84847,
-          "lng": -78.324253
+          "lat": 38.850408,
+          "lng": -78.321992
         },
         {
-          "lat": 38.843484,
-          "lng": -78.324005
+          "lat": 38.844891,
+          "lng": -78.321277
         }
       ],
-      "end_gate": {
-        "lat": 38.841696,
-        "lng": -78.32573,
-        "bearing_deg": 241.8,
-        "half_width_m": 15
-      },
-      "waypoint_count": 234,
+      "waypoint_count": 189,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the boat launch parking at the south-west end of the park. Walk onto the River Trail; the start line is on it, a few hundred metres from the lot.",
+        "getting_there": "Park at the boat launch parking at the south-west end of the park. Walk onto the River Trail and follow it east onto Culler's Trail; the start line is on Culler's Trail, about 300 m from the lot.",
         "steps": [
           {
             "kind": "start",
@@ -107,15 +91,27 @@
             "of": 3
           },
           {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 920,
+            "at_m": 1262
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Big Oak Trail",
-            "at_m": 1570
+            "at_m": 1686
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1570
+            "at_m": 1686
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Tulip Poplar Trail",
+            "at_m": 2036
           },
           {
             "kind": "checkpoint",
@@ -125,15 +121,9 @@
           },
           {
             "kind": "junction",
-            "turn": "right",
-            "name": "Redtail Ridge Trail",
-            "at_m": 2661
-          },
-          {
-            "kind": "climb",
-            "gain_m": 21,
-            "length_m": 610,
-            "at_m": 3359
+            "turn": "left",
+            "name": "Big Oak Trail",
+            "at_m": 3300
           },
           {
             "kind": "checkpoint",
@@ -143,20 +133,26 @@
           },
           {
             "kind": "junction",
-            "turn": "right",
+            "turn": "straight",
+            "name": "Redtail Ridge Trail",
+            "at_m": 4132
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
             "name": "Shale Barrens Trail",
-            "at_m": 4294
+            "at_m": 4178
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Culler's Trail",
-            "at_m": 4999
+            "at_m": 4882
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 4999
+            "at_m": 4882
           },
           {
             "kind": "finish",
@@ -165,12 +161,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line is 1.2 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "shenandoah-river-10k",
@@ -179,50 +170,50 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4997.6,
+      "lap_m": 4764.8,
       "lead_in_m": 383.3,
-      "start_line_from_lead_in_start_m": 380.9,
+      "start_line_from_lead_in_start_m": 148.2,
       "start_finish": {
-        "lat": 38.841686,
-        "lng": -78.325734
+        "lat": 38.839937,
+        "lng": -78.326963
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/163212785,way/163218511,way/163223941,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563",
+      "source_ref": "way/163212785,way/163218511,way/163223941,way/435851278,way/699282424,way/699282425,way/699282426,way/1264631563,way/163223958,way/163212436",
       "source_checked_at": "2026-11-29",
       "geojson": "shenandoah-river-10k.geojson",
-      "elevation_m": 165,
+      "elevation_m": 152,
       "checkpoints": [
         {
-          "lat": 38.852467,
-          "lng": -78.325166
+          "lat": 38.851752,
+          "lng": -78.327455
         },
         {
-          "lat": 38.848448,
-          "lng": -78.325211
+          "lat": 38.849336,
+          "lng": -78.321404
         },
         {
-          "lat": 38.841968,
-          "lng": -78.322139
+          "lat": 38.842055,
+          "lng": -78.321966
         },
         {
           "lat": 38.847725,
           "lng": -78.326832
         },
         {
-          "lat": 38.849399,
-          "lng": -78.32619
+          "lat": 38.851398,
+          "lng": -78.324426
         },
         {
-          "lat": 38.844654,
-          "lng": -78.324024
+          "lat": 38.845255,
+          "lng": -78.320751
         }
       ],
-      "waypoint_count": 471,
+      "waypoint_count": 385,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the boat launch parking at the south-west end of the park. Walk onto the River Trail; the start line is on it, a few hundred metres from the lot.",
+        "getting_there": "Park at the boat launch parking at the south-west end of the park. Walk onto the River Trail and follow it east onto Culler's Trail; the start line is on Culler's Trail, about 250 m from the lot.",
         "steps": [
           {
             "kind": "start",
@@ -235,6 +226,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 920,
+            "at_m": 1380
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1429,
             "order": 1,
@@ -244,18 +241,18 @@
             "kind": "junction",
             "turn": "right",
             "name": "Big Oak Trail",
-            "at_m": 1571
+            "at_m": 1804
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1571
+            "at_m": 1804
           },
           {
             "kind": "junction",
-            "turn": "right",
-            "name": "Redtail Ridge Trail",
-            "at_m": 2662
+            "turn": "left",
+            "name": "Tulip Poplar Trail",
+            "at_m": 2154
           },
           {
             "kind": "checkpoint",
@@ -264,10 +261,16 @@
             "of": 6
           },
           {
-            "kind": "climb",
-            "gain_m": 21,
-            "length_m": 610,
-            "at_m": 3360
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Oak Trail",
+            "at_m": 3417
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Redtail Ridge Trail",
+            "at_m": 4249
           },
           {
             "kind": "checkpoint",
@@ -277,7 +280,7 @@
           },
           {
             "kind": "junction",
-            "turn": "right",
+            "turn": "straight",
             "name": "Shale Barrens Trail",
             "at_m": 4295
           },
@@ -320,7 +323,12 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Culler's Trail",
-            "at_m": 9998
+            "at_m": 9765
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 9765
           },
           {
             "kind": "finish",
@@ -329,12 +337,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "lead_in",
-          "detail": "the start line is 2.4 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "shenandoah-river-half",
