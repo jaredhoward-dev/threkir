@@ -1,0 +1,1539 @@
+{
+ "fetched_at": "2026-12-03",
+ "sources": {
+  "geometry": "OpenStreetMap API 0.6, © OpenStreetMap contributors, ODbL 1.0",
+  "elevation": "USGS 3D Elevation Program, 3DEPElevation ImageServer getSamples (public domain)"
+ },
+ "ways": {
+  "27650353": {
+   "id": 27650353,
+   "version": 19,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "stroller": "yes",
+    "surface": "concrete",
+    "wheelchair": "designated"
+   },
+   "nodes": [300787541,6358886605,300787542,429959089,1408899426,429959090,429959091,8984147466,429959092,8984147467,301301716]
+  },
+  "28117980": {
+   "id": 28117980,
+   "version": 38,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [430881357,13902029089,13902029088,340454042,340454043,13902029078,13804115533,13902029084,340454046,340454047,8989181454,340454049,340454051,340454053,340454055,340454059,340454062,340454066,2157575047,340454068,2157575046,340454071,2616645476,2260707224,340454072,340454074,3599677523,2260707242,340454077,340454078,340454080,340454081,13828814773]
+  },
+  "127243901": {
+   "id": 127243901,
+   "version": 14,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "wood"
+   },
+   "nodes": [1408833728,3599700058]
+  },
+  "127249123": {
+   "id": 127249123,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "2",
+    "maxspeed": "10 mph",
+    "motor_vehicle": "no",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "smoothness": "excellent",
+    "surface": "concrete:plates"
+   },
+   "nodes": [1408899541,1444816910,300787536]
+  },
+  "128012150": {
+   "id": 128012150,
+   "version": 16,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "bridge:name": "Roberta Crenshaw Pedestrian Walkway",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Roberta Crenshaw Pedestrian Walkway",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [13902029068,13902029066]
+  },
+  "131234489": {
+   "id": 131234489,
+   "version": 5,
+   "tags": {
+    "covered": "yes",
+    "dog": "leashed",
+    "highway": "footway",
+    "name": "Pfluger Pedestrian Bridge",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [1444816895,1444816892]
+  },
+  "131234491": {
+   "id": 131234491,
+   "version": 12,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "motor_vehicle": "no",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "smoothness": "excellent",
+    "surface": "concrete"
+   },
+   "nodes": [1444816909,8561340143,8561340142,1444816917,1444816922,1408899326,437375445,1408899433,11831477380,1408899497,1408899530,300787531,1408899319,8561340151,1408899536,8561340152,300787532]
+  },
+  "169516800": {
+   "id": 169516800,
+   "version": 14,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete:plates"
+   },
+   "nodes": [1806803956,1806803957,1806803955,1806803954,1806803953,1806803951,1444816890,13846763296]
+  },
+  "186321560": {
+   "id": 186321560,
+   "version": 13,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [336669609,11208919137]
+  },
+  "194714571": {
+   "id": 194714571,
+   "version": 13,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [3599700058,301302147]
+  },
+  "196352166": {
+   "id": 196352166,
+   "version": 21,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "stroller": "yes",
+    "surface": "fine_gravel",
+    "wheelchair": "designated",
+    "width": "3.6"
+   },
+   "nodes": [2066930668,8083090482,301301713,8083090481,301301715,301301716,301301717,301301718,1969958291,1969958298,1969958288,1969958326,1969958328,1969958332,1969958331,1969958329,13804115550,2657113119,13804115547,1969958309,1969958302,8988202685,1969958311,1969958297,1969958300,1969958295,1969958294,8988202654,1969958290,8988202653,1969958322,8988202652,1969958333,8988202651,8988202665,1969958304,8988202666,8988202650,1969958325]
+  },
+  "206109237": {
+   "id": 206109237,
+   "version": 14,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [1408899369,12843258576,311766024,12843258575,344219419,12843258577,12843258578,344219420]
+  },
+  "206109238": {
+   "id": 206109238,
+   "version": 14,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [1806803956,12841090484,311766023,5864382621,1408899369]
+  },
+  "206109239": {
+   "id": 206109239,
+   "version": 17,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [344219420,12843258579,8997446646,2157575077,2157575075,2161648404,2157575074,11831567465,11831567466,2161648421]
+  },
+  "206109257": {
+   "id": 206109257,
+   "version": 13,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete:plates"
+   },
+   "nodes": [2161101887,340454096,2161101806,2157575095,2161101811,8988202862,340454099,7875985596,2161101805,2157575098,2157575094]
+  },
+  "206109258": {
+   "id": 206109258,
+   "version": 12,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [11419110375,2157575103,2157575096,2157575092,2157575093,2157575091,11208919138]
+  },
+  "206160749": {
+   "id": 206160749,
+   "version": 9,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [340454744,2161648413]
+  },
+  "206160750": {
+   "id": 206160750,
+   "version": 11,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [2157575070,13885205494,2157575066,340454743,340454744]
+  },
+  "206160754": {
+   "id": 206160754,
+   "version": 10,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [2157575073,2161648483]
+  },
+  "206160755": {
+   "id": 206160755,
+   "version": 20,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [8991672907,8991672909,8991672908,340454756,2157575058,340454757,340454758,2616632119,2157575068,2616632110,2157575082,340454759,8991672904,340454760,8991672903,340454761,340454762,2157575053,340454763,2157575050,340454764,2157575049,340454765,340454766,8991649392,340454767,13913708194,340454768,340454769,340454770,3956742396,1969961429]
+  },
+  "206160756": {
+   "id": 206160756,
+   "version": 14,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [2161648483,11419196901,436633135,436633136,311766028,13913708166,2157575071,13885205671,11419196892,2161648476]
+  },
+  "206160760": {
+   "id": 206160760,
+   "version": 9,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "bridge": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [2161648476,2157575070]
+  },
+  "238575801": {
+   "id": 238575801,
+   "version": 18,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "covered": "no",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "2",
+    "maxspeed": "10 mph",
+    "motor_vehicle": "no",
+    "name": "Pfluger Pedestrian Bridge",
+    "oneway": "no",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "smoothness": "excellent",
+    "stroller": "yes",
+    "surface": "concrete:plates",
+    "wheelchair": "designated"
+   },
+   "nodes": [300787536,13846763251,13846763249,13846763250,13846763248,300787538,300787539,11831463264,13846763255,13846852867,13846763254,13846852866,11831463263,13846852865,13846763238,13846763237,13846763239,13846852868,13846763236,300787540,8989193243,1408899504,1408899547,300787541]
+  },
+  "255961710": {
+   "id": 255961710,
+   "version": 11,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [301301732,1408833728]
+  },
+  "922194707": {
+   "id": 922194707,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "covered": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "motor_vehicle": "no",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "smoothness": "excellent",
+    "surface": "concrete"
+   },
+   "nodes": [1444816902,8561340146,13846758876,1444816884,13846758878,8561340144,13846758871,1444816909]
+  },
+  "971501453": {
+   "id": 971501453,
+   "version": 8,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [2161648413,13885205473,8991673130,8991673131,340454745,8991673129,8991673128,340454746,2157575063,2161101814,340454747,340454748,2161101812,340454749,2161101813,340454751,340454752,8991672914,340454753,8991672913,2157575090,340454754]
+  },
+  "971501454": {
+   "id": 971501454,
+   "version": 7,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [340454754,8991672912,8295238508,4065394682,8295238509,8991672907]
+  },
+  "1209882495": {
+   "id": 1209882495,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [11208919137,13804115540,301301732]
+  },
+  "1209882496": {
+   "id": 1209882496,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [11208919138,301302147]
+  },
+  "1231262169": {
+   "id": 1231262169,
+   "version": 4,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "paved"
+   },
+   "nodes": [2157575094,11419110375]
+  },
+  "1274242596": {
+   "id": 1274242596,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "covered": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "smoothness": "excellent",
+    "surface": "concrete"
+   },
+   "nodes": [8561340158,1444816913,8561340157,1444816912,1444816904,8561340156,1444816924,8561340155,1444816887,8561340154,1444816923,1444816882,8561340153,1444816906,1444816902]
+  },
+  "1274257957": {
+   "id": 1274257957,
+   "version": 3,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [2161648421,2157575073]
+  },
+  "1423351484": {
+   "id": 1423351484,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel",
+    "width": "3.6"
+   },
+   "nodes": [1969958306,12640040545,12640040543,336669609]
+  },
+  "1423351485": {
+   "id": 1423351485,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "check_date": "2026-05-06",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel",
+    "width": "3.6"
+   },
+   "nodes": [1969958325,8988202681,1969958307,1969958334,1969958320,1969958327,1969958330,1969958306]
+  },
+  "1513672085": {
+   "id": 1513672085,
+   "version": 1,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "fine_gravel"
+   },
+   "nodes": [13828814772,340454086,340454089,385591590,2157575040,340454091,2157575102,340454093,2157575099,340454094,2157575101,2161101887]
+  },
+  "1513672086": {
+   "id": 1513672086,
+   "version": 1,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Ann & Roy Butler Hike and Bike Trail",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [13828814773,340454084,13828814759,13828814772]
+  },
+  "1516623060": {
+   "id": 1516623060,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "covered": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete:plates"
+   },
+   "nodes": [1806803949,1444816900,8561340158]
+  },
+  "1516623075": {
+   "id": 1516623075,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete:plates"
+   },
+   "nodes": [1806803950,1806803949]
+  },
+  "1516623076": {
+   "id": 1516623076,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "covered": "yes",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "maxspeed": "10 mph",
+    "name": "Pfluger Pedestrian Bridge",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete:plates"
+   },
+   "nodes": [13846763296,13846763297,1806803950]
+  },
+  "1525219435": {
+   "id": 1525219435,
+   "version": 1,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Roberta Crenshaw Pedestrian Walkway",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [13902029066,430881357]
+  },
+  "1525219436": {
+   "id": 1525219436,
+   "version": 1,
+   "tags": {
+    "access": "yes",
+    "bicycle": "designated",
+    "dog": "leashed",
+    "electric_bicycle": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "maxspeed": "10 mph",
+    "mofa": "no",
+    "motor_vehicle": "no",
+    "name": "Roberta Crenshaw Pedestrian Walkway",
+    "segregated": "no",
+    "small_electric_vehicle": "no",
+    "surface": "concrete"
+   },
+   "nodes": [1969961429,13902029069,13902029068]
+  }
+ },
+ "nodes": {
+  "300787531": {"lat":30.2662319,"lon":-97.755423,"ele":134.2},
+  "300787532": {"lat":30.2662704,"lon":-97.7553177,"ele":134.5},
+  "300787536": {"lat":30.2659871,"lon":-97.7553697,"ele":130.5},
+  "300787538": {"lat":30.2658833,"lon":-97.7554654,"ele":130.5},
+  "300787539": {"lat":30.2657495,"lon":-97.7556575,"ele":130.5},
+  "300787540": {"lat":30.2651138,"lon":-97.7561615,"ele":130.5},
+  "300787541": {"lat":30.2645911,"lon":-97.7563427,"ele":136.2},
+  "300787542": {"lat":30.264504,"lon":-97.7563221,"ele":137.1},
+  "301301713": {"lat":30.2641558,"lon":-97.755122,"ele":133.3},
+  "301301715": {"lat":30.2643379,"lon":-97.7554385,"ele":133.3},
+  "301301716": {"lat":30.2644343,"lon":-97.7558848,"ele":135},
+  "301301717": {"lat":30.2645923,"lon":-97.7561994,"ele":134},
+  "301301718": {"lat":30.2647728,"lon":-97.7565324,"ele":133},
+  "301301732": {"lat":30.2652831,"lon":-97.7640953,"ele":137},
+  "301302147": {"lat":30.2657191,"lon":-97.7643565,"ele":135},
+  "311766023": {"lat":30.2665511,"lon":-97.7566682,"ele":131.9},
+  "311766024": {"lat":30.2667272,"lon":-97.7569611,"ele":132.6},
+  "311766028": {"lat":30.2684761,"lon":-97.7606343,"ele":133},
+  "336669609": {"lat":30.2657503,"lon":-97.7631566,"ele":136},
+  "340454042": {"lat":30.2728993,"lon":-97.772127,"ele":138.1},
+  "340454043": {"lat":30.2727793,"lon":-97.7720378,"ele":137.8},
+  "340454046": {"lat":30.2725442,"lon":-97.771941,"ele":137.7},
+  "340454047": {"lat":30.2722856,"lon":-97.7718817,"ele":139.1},
+  "340454049": {"lat":30.272135,"lon":-97.7717769,"ele":139.4},
+  "340454051": {"lat":30.2718874,"lon":-97.7714156,"ele":139.3},
+  "340454053": {"lat":30.2715484,"lon":-97.7708563,"ele":138.5},
+  "340454055": {"lat":30.2712943,"lon":-97.7704758,"ele":137.7},
+  "340454059": {"lat":30.2710398,"lon":-97.7701087,"ele":137.9},
+  "340454062": {"lat":30.2708437,"lon":-97.7699144,"ele":137.7},
+  "340454066": {"lat":30.2705955,"lon":-97.7696731,"ele":137.5},
+  "340454068": {"lat":30.2701764,"lon":-97.7690867,"ele":137.6},
+  "340454071": {"lat":30.2697936,"lon":-97.768366,"ele":139.7},
+  "340454072": {"lat":30.2696221,"lon":-97.7678027,"ele":139.7},
+  "340454074": {"lat":30.2694907,"lon":-97.7674944,"ele":140.1},
+  "340454077": {"lat":30.269395,"lon":-97.7672751,"ele":140.6},
+  "340454078": {"lat":30.269305,"lon":-97.7670221,"ele":140.6},
+  "340454080": {"lat":30.2692963,"lon":-97.7668178,"ele":139.2},
+  "340454081": {"lat":30.2692284,"lon":-97.7665877,"ele":137.6},
+  "340454084": {"lat":30.2691195,"lon":-97.7663691,"ele":136.9},
+  "340454086": {"lat":30.268889,"lon":-97.7660164,"ele":139.2},
+  "340454089": {"lat":30.2686996,"lon":-97.7655825,"ele":138.7},
+  "340454091": {"lat":30.2682326,"lon":-97.7640032,"ele":137.4},
+  "340454093": {"lat":30.2679902,"lon":-97.7633704,"ele":137.4},
+  "340454094": {"lat":30.2676811,"lon":-97.7625953,"ele":137.4},
+  "340454096": {"lat":30.2673786,"lon":-97.7621151,"ele":136.6},
+  "340454099": {"lat":30.2671046,"lon":-97.7619288,"ele":134.1},
+  "340454743": {"lat":30.2691907,"lon":-97.7621784,"ele":132.6},
+  "340454744": {"lat":30.2692246,"lon":-97.7622977,"ele":132.3},
+  "340454745": {"lat":30.2691894,"lon":-97.7625025,"ele":132},
+  "340454746": {"lat":30.2691862,"lon":-97.762809,"ele":132.1},
+  "340454747": {"lat":30.2693925,"lon":-97.7633461,"ele":132.5},
+  "340454748": {"lat":30.269466,"lon":-97.7635972,"ele":132.7},
+  "340454749": {"lat":30.2695465,"lon":-97.7639584,"ele":132.5},
+  "340454751": {"lat":30.2697318,"lon":-97.7644047,"ele":133},
+  "340454752": {"lat":30.2697911,"lon":-97.7647308,"ele":132.7},
+  "340454753": {"lat":30.2699694,"lon":-97.7651648,"ele":132.8},
+  "340454754": {"lat":30.2701436,"lon":-97.7656688,"ele":133.1},
+  "340454756": {"lat":30.2706436,"lon":-97.7663874,"ele":131.9},
+  "340454757": {"lat":30.2710267,"lon":-97.7671183,"ele":131.5},
+  "340454758": {"lat":30.2711551,"lon":-97.767383,"ele":131.7},
+  "340454759": {"lat":30.2715853,"lon":-97.7679858,"ele":131.5},
+  "340454760": {"lat":30.2718857,"lon":-97.768613,"ele":131.6},
+  "340454761": {"lat":30.2720936,"lon":-97.7689255,"ele":131.6},
+  "340454762": {"lat":30.2722,"lon":-97.7690729,"ele":131.4},
+  "340454763": {"lat":30.2725145,"lon":-97.7694575,"ele":131.7},
+  "340454764": {"lat":30.2726992,"lon":-97.7693279,"ele":132.2},
+  "340454765": {"lat":30.2731981,"lon":-97.7691659,"ele":132},
+  "340454766": {"lat":30.2736354,"lon":-97.7690543,"ele":132.5},
+  "340454767": {"lat":30.2737718,"lon":-97.7691213,"ele":132.7},
+  "340454768": {"lat":30.2740277,"lon":-97.7695007,"ele":133.3},
+  "340454769": {"lat":30.2744293,"lon":-97.7700439,"ele":135.1},
+  "340454770": {"lat":30.2746761,"lon":-97.7703613,"ele":135.9},
+  "344219419": {"lat":30.2669492,"lon":-97.7573265,"ele":133.7},
+  "344219420": {"lat":30.2670546,"lon":-97.7577159,"ele":132.1},
+  "385591590": {"lat":30.2684831,"lon":-97.7648505,"ele":138.2},
+  "429959089": {"lat":30.2644367,"lon":-97.7562662,"ele":136.9},
+  "429959090": {"lat":30.264376,"lon":-97.7561182,"ele":136.4},
+  "429959091": {"lat":30.2643718,"lon":-97.7560049,"ele":135.9},
+  "429959092": {"lat":30.2643892,"lon":-97.7559036,"ele":135.5},
+  "430881357": {"lat":30.2732283,"lon":-97.7723494,"ele":137.9},
+  "436633135": {"lat":30.268114,"lon":-97.7599771,"ele":133.6},
+  "436633136": {"lat":30.2682755,"lon":-97.7602715,"ele":133.3},
+  "437375445": {"lat":30.2661166,"lon":-97.7554374,"ele":132.4},
+  "1408833728": {"lat":30.2653547,"lon":-97.764136,"ele":131.7},
+  "1408899319": {"lat":30.2662445,"lon":-97.7554057,"ele":134.3},
+  "1408899326": {"lat":30.2660901,"lon":-97.7554241,"ele":131.8},
+  "1408899369": {"lat":30.2666628,"lon":-97.7568742,"ele":132.1},
+  "1408899426": {"lat":30.2643946,"lon":-97.7562021,"ele":136.7},
+  "1408899433": {"lat":30.2661376,"lon":-97.7554462,"ele":132.6},
+  "1408899497": {"lat":30.2661839,"lon":-97.755445,"ele":133.8},
+  "1408899504": {"lat":30.2649171,"lon":-97.7562346,"ele":130.5},
+  "1408899530": {"lat":30.2662097,"lon":-97.7554377,"ele":134.3},
+  "1408899536": {"lat":30.266263,"lon":-97.7553655,"ele":134.3},
+  "1408899541": {"lat":30.2660679,"lon":-97.7555319,"ele":130.5},
+  "1408899547": {"lat":30.2647343,"lon":-97.7563034,"ele":130.5},
+  "1444816882": {"lat":30.2661792,"lon":-97.7551993,"ele":134.8},
+  "1444816884": {"lat":30.2660804,"lon":-97.7552387,"ele":132.9},
+  "1444816887": {"lat":30.2662383,"lon":-97.7552362,"ele":134.7},
+  "1444816890": {"lat":30.2662417,"lon":-97.7555622,"ele":134.4},
+  "1444816892": {"lat":30.2660868,"lon":-97.7554114,"ele":132.1},
+  "1444816895": {"lat":30.266071,"lon":-97.7554236,"ele":130.7},
+  "1444816900": {"lat":30.2662281,"lon":-97.7554219,"ele":134.2},
+  "1444816902": {"lat":30.2661165,"lon":-97.7552117,"ele":133.2},
+  "1444816904": {"lat":30.2662666,"lon":-97.7553221,"ele":134.4},
+  "1444816906": {"lat":30.2661427,"lon":-97.7552026,"ele":134.1},
+  "1444816909": {"lat":30.2660501,"lon":-97.7553072,"ele":132},
+  "1444816910": {"lat":30.2660138,"lon":-97.7554246,"ele":130.5},
+  "1444816912": {"lat":30.2662641,"lon":-97.755347,"ele":134.4},
+  "1444816913": {"lat":30.2662494,"lon":-97.7553878,"ele":134.3},
+  "1444816917": {"lat":30.2660573,"lon":-97.7553718,"ele":131.6},
+  "1444816922": {"lat":30.2660709,"lon":-97.7554038,"ele":131.3},
+  "1444816923": {"lat":30.2662028,"lon":-97.755208,"ele":134.8},
+  "1444816924": {"lat":30.2662567,"lon":-97.7552678,"ele":134.6},
+  "1806803949": {"lat":30.2662202,"lon":-97.7554481,"ele":134.8},
+  "1806803950": {"lat":30.2662209,"lon":-97.755453,"ele":134.8},
+  "1806803951": {"lat":30.2662544,"lon":-97.7556077,"ele":134.1},
+  "1806803953": {"lat":30.2662733,"lon":-97.7556628,"ele":133.8},
+  "1806803954": {"lat":30.2663124,"lon":-97.7557585,"ele":133.2},
+  "1806803955": {"lat":30.2663258,"lon":-97.7558169,"ele":133},
+  "1806803956": {"lat":30.2663464,"lon":-97.7560978,"ele":131.9},
+  "1806803957": {"lat":30.2663429,"lon":-97.7559443,"ele":132.5},
+  "1969958288": {"lat":30.26517,"lon":-97.7574348,"ele":132.7},
+  "1969958290": {"lat":30.2665223,"lon":-97.7605239,"ele":137.3},
+  "1969958291": {"lat":30.2649262,"lon":-97.7568036,"ele":131.5},
+  "1969958294": {"lat":30.2664329,"lon":-97.7602553,"ele":137},
+  "1969958295": {"lat":30.2662982,"lon":-97.7599721,"ele":136.6},
+  "1969958297": {"lat":30.2661864,"lon":-97.7596736,"ele":135.4},
+  "1969958298": {"lat":30.2650467,"lon":-97.7570826,"ele":131.3},
+  "1969958300": {"lat":30.2662189,"lon":-97.7597863,"ele":136},
+  "1969958302": {"lat":30.2660451,"lon":-97.7591621,"ele":132.6},
+  "1969958304": {"lat":30.2667106,"lon":-97.7609699,"ele":136.5},
+  "1969958306": {"lat":30.2658992,"lon":-97.7628467,"ele":136},
+  "1969958307": {"lat":30.2665508,"lon":-97.7614606,"ele":136.4},
+  "1969958309": {"lat":30.265927,"lon":-97.7589682,"ele":133},
+  "1969958311": {"lat":30.266161,"lon":-97.7595261,"ele":134.1},
+  "1969958320": {"lat":30.2663463,"lon":-97.7619401,"ele":135.8},
+  "1969958322": {"lat":30.2665918,"lon":-97.7606688,"ele":137.6},
+  "1969958325": {"lat":30.2666972,"lon":-97.7611239,"ele":136.1},
+  "1969958326": {"lat":30.265253,"lon":-97.7575875,"ele":133.3},
+  "1969958327": {"lat":30.2661394,"lon":-97.762357,"ele":136},
+  "1969958328": {"lat":30.2653386,"lon":-97.757725,"ele":132.6},
+  "1969958329": {"lat":30.2657625,"lon":-97.7586436,"ele":132.2},
+  "1969958330": {"lat":30.2659529,"lon":-97.7627064,"ele":136.1},
+  "1969958331": {"lat":30.2656003,"lon":-97.7582708,"ele":132.1},
+  "1969958332": {"lat":30.2654527,"lon":-97.7579712,"ele":132.1},
+  "1969958333": {"lat":30.2666942,"lon":-97.76082,"ele":137},
+  "1969958334": {"lat":30.266472,"lon":-97.7616539,"ele":136.3},
+  "1969961429": {"lat":30.2750964,"lon":-97.7709792,"ele":137.4},
+  "2066930668": {"lat":30.2639332,"lon":-97.7550348,"ele":134.2},
+  "2157575040": {"lat":30.2683422,"lon":-97.7644064,"ele":138.3},
+  "2157575046": {"lat":30.2699097,"lon":-97.768571,"ele":138.6},
+  "2157575047": {"lat":30.2703803,"lon":-97.7693947,"ele":137.7},
+  "2157575049": {"lat":30.2728437,"lon":-97.7692668,"ele":131.8},
+  "2157575050": {"lat":30.2725707,"lon":-97.7694323,"ele":131.9},
+  "2157575053": {"lat":30.272305,"lon":-97.7692938,"ele":131.6},
+  "2157575058": {"lat":30.2709038,"lon":-97.7668229,"ele":131.9},
+  "2157575063": {"lat":30.2692455,"lon":-97.7630363,"ele":132.1},
+  "2157575066": {"lat":30.2691265,"lon":-97.7620555,"ele":133},
+  "2157575068": {"lat":30.2712835,"lon":-97.7675664,"ele":131.9},
+  "2157575070": {"lat":30.2690086,"lon":-97.76177,"ele":132.4},
+  "2157575071": {"lat":30.2687957,"lon":-97.7613046,"ele":132.9},
+  "2157575073": {"lat":30.2679812,"lon":-97.7595299,"ele":132.7},
+  "2157575074": {"lat":30.2677727,"lon":-97.7591958,"ele":133.6},
+  "2157575075": {"lat":30.2675873,"lon":-97.758842,"ele":133.6},
+  "2157575077": {"lat":30.267389,"lon":-97.7585104,"ele":132.4},
+  "2157575082": {"lat":30.2714627,"lon":-97.7677339,"ele":131.9},
+  "2157575090": {"lat":30.2700528,"lon":-97.7654752,"ele":132.9},
+  "2157575091": {"lat":30.2659911,"lon":-97.7638872,"ele":133.8},
+  "2157575092": {"lat":30.2662795,"lon":-97.7633564,"ele":133},
+  "2157575093": {"lat":30.2661192,"lon":-97.7637084,"ele":133.5},
+  "2157575094": {"lat":30.2668692,"lon":-97.7622509,"ele":131.5},
+  "2157575095": {"lat":30.2672314,"lon":-97.7619543,"ele":135.2},
+  "2157575096": {"lat":30.2664333,"lon":-97.7630288,"ele":132.4},
+  "2157575098": {"lat":30.2669991,"lon":-97.7620493,"ele":132.5},
+  "2157575099": {"lat":30.2678005,"lon":-97.7628952,"ele":137.9},
+  "2157575101": {"lat":30.2676161,"lon":-97.7624397,"ele":137.2},
+  "2157575102": {"lat":30.2681336,"lon":-97.7637253,"ele":136.9},
+  "2157575103": {"lat":30.2666378,"lon":-97.7626425,"ele":132.1},
+  "2161101805": {"lat":30.2670503,"lon":-97.7619828,"ele":133.4},
+  "2161101806": {"lat":30.2672895,"lon":-97.7620092,"ele":135.9},
+  "2161101811": {"lat":30.2671749,"lon":-97.7619079,"ele":134.6},
+  "2161101812": {"lat":30.2695016,"lon":-97.7637707,"ele":132.5},
+  "2161101813": {"lat":30.2696528,"lon":-97.7641873,"ele":132.7},
+  "2161101814": {"lat":30.2693135,"lon":-97.7631774,"ele":132.2},
+  "2161101887": {"lat":30.2674968,"lon":-97.7622734,"ele":136.9},
+  "2161648404": {"lat":30.2676294,"lon":-97.7589239,"ele":133.5},
+  "2161648413": {"lat":30.2692213,"lon":-97.7623946,"ele":132.2},
+  "2161648421": {"lat":30.2679717,"lon":-97.7595011,"ele":132.6},
+  "2161648476": {"lat":30.2689806,"lon":-97.7616803,"ele":132.5},
+  "2161648483": {"lat":30.2680225,"lon":-97.7596573,"ele":132.1},
+  "2260707224": {"lat":30.269694,"lon":-97.7680965,"ele":139.8},
+  "2260707242": {"lat":30.2694442,"lon":-97.7673894,"ele":140.5},
+  "2616632110": {"lat":30.2713508,"lon":-97.7676293,"ele":132},
+  "2616632119": {"lat":30.2711966,"lon":-97.7674422,"ele":131.8},
+  "2616645476": {"lat":30.2697369,"lon":-97.7682507,"ele":139.9},
+  "2657113119": {"lat":30.2658889,"lon":-97.758893,"ele":133.1},
+  "3599677523": {"lat":30.2694625,"lon":-97.7674307,"ele":140.6},
+  "3599700058": {"lat":30.2656472,"lon":-97.7643126,"ele":132},
+  "3956742396": {"lat":30.2749959,"lon":-97.7708284,"ele":137.2},
+  "4065394682": {"lat":30.270334,"lon":-97.7659471,"ele":130.8},
+  "5864382621": {"lat":30.2666447,"lon":-97.7568459,"ele":131.9},
+  "6358886605": {"lat":30.2645552,"lon":-97.7563402,"ele":137.1},
+  "7875985596": {"lat":30.2670865,"lon":-97.7619468,"ele":133.8},
+  "8083090481": {"lat":30.2642608,"lon":-97.7552512,"ele":133},
+  "8083090482": {"lat":30.2640636,"lon":-97.7550514,"ele":133.5},
+  "8295238508": {"lat":30.2703136,"lon":-97.7659088,"ele":131},
+  "8295238509": {"lat":30.2703605,"lon":-97.7659955,"ele":131.4},
+  "8561340142": {"lat":30.2660511,"lon":-97.7553442,"ele":131.8},
+  "8561340143": {"lat":30.2660497,"lon":-97.7553218,"ele":132.1},
+  "8561340144": {"lat":30.2660616,"lon":-97.7552612,"ele":132.6},
+  "8561340146": {"lat":30.2660985,"lon":-97.755221,"ele":133},
+  "8561340151": {"lat":30.2662548,"lon":-97.7553857,"ele":134.4},
+  "8561340152": {"lat":30.2662699,"lon":-97.7553402,"ele":134.4},
+  "8561340153": {"lat":30.2661605,"lon":-97.7551992,"ele":134.7},
+  "8561340154": {"lat":30.266224,"lon":-97.7552233,"ele":134.7},
+  "8561340155": {"lat":30.2662483,"lon":-97.7552493,"ele":134.7},
+  "8561340156": {"lat":30.2662623,"lon":-97.755287,"ele":134.5},
+  "8561340157": {"lat":30.2662568,"lon":-97.7553714,"ele":134.3},
+  "8561340158": {"lat":30.2662389,"lon":-97.7554071,"ele":134.3},
+  "8984147466": {"lat":30.2643777,"lon":-97.7559465,"ele":135.7},
+  "8984147467": {"lat":30.2644113,"lon":-97.7558933,"ele":135.2},
+  "8988202650": {"lat":30.2667123,"lon":-97.7610396,"ele":136.3},
+  "8988202651": {"lat":30.2667081,"lon":-97.7608749,"ele":136.8},
+  "8988202652": {"lat":30.2666532,"lon":-97.7607554,"ele":137.3},
+  "8988202653": {"lat":30.266557,"lon":-97.7605963,"ele":137.5},
+  "8988202654": {"lat":30.266479,"lon":-97.7603785,"ele":137.1},
+  "8988202665": {"lat":30.2667097,"lon":-97.7609345,"ele":136.6},
+  "8988202666": {"lat":30.2667121,"lon":-97.7610316,"ele":136.3},
+  "8988202681": {"lat":30.2666472,"lon":-97.7612619,"ele":135.9},
+  "8988202685": {"lat":30.2661169,"lon":-97.7593319,"ele":132.9},
+  "8988202862": {"lat":30.2671389,"lon":-97.7619133,"ele":134.3},
+  "8989181454": {"lat":30.2721834,"lon":-97.7718293,"ele":139.5},
+  "8989193243": {"lat":30.2650283,"lon":-97.7561957,"ele":130.5},
+  "8991649392": {"lat":30.2737173,"lon":-97.7690622,"ele":132.6},
+  "8991672903": {"lat":30.2719566,"lon":-97.7687601,"ele":131.5},
+  "8991672904": {"lat":30.2718498,"lon":-97.7684805,"ele":131.6},
+  "8991672907": {"lat":30.2704257,"lon":-97.7661472,"ele":132.2},
+  "8991672908": {"lat":30.2705542,"lon":-97.7662683,"ele":132.1},
+  "8991672909": {"lat":30.2704925,"lon":-97.7662032,"ele":132.2},
+  "8991672912": {"lat":30.2702288,"lon":-97.7657761,"ele":132.2},
+  "8991672913": {"lat":30.2699973,"lon":-97.7653052,"ele":132.8},
+  "8991672914": {"lat":30.2698621,"lon":-97.7649646,"ele":132.6},
+  "8991673128": {"lat":30.2691655,"lon":-97.7626935,"ele":132.1},
+  "8991673129": {"lat":30.2691776,"lon":-97.7625837,"ele":132.1},
+  "8991673130": {"lat":30.2692187,"lon":-97.7624225,"ele":132.1},
+  "8991673131": {"lat":30.2692011,"lon":-97.7624554,"ele":132},
+  "8997446646": {"lat":30.267223,"lon":-97.7581465,"ele":131.7},
+  "11208919137": {"lat":30.2653229,"lon":-97.7640154,"ele":136.8},
+  "11208919138": {"lat":30.2657548,"lon":-97.764295,"ele":135},
+  "11419110375": {"lat":30.2666513,"lon":-97.7626197,"ele":132},
+  "11419196892": {"lat":30.2688946,"lon":-97.761485,"ele":132.8},
+  "11419196901": {"lat":30.2680791,"lon":-97.7598472,"ele":133.2},
+  "11831463263": {"lat":30.2654509,"lon":-97.7558664,"ele":130.5},
+  "11831463264": {"lat":30.2656649,"lon":-97.7557168,"ele":130.5},
+  "11831477380": {"lat":30.2661617,"lon":-97.7554478,"ele":133.2},
+  "11831567465": {"lat":30.2678511,"lon":-97.7592992,"ele":133.6},
+  "11831567466": {"lat":30.2679044,"lon":-97.7593801,"ele":133.4},
+  "12640040543": {"lat":30.2657902,"lon":-97.7630735,"ele":135.9},
+  "12640040545": {"lat":30.2658176,"lon":-97.7630203,"ele":135.9},
+  "12841090484": {"lat":30.2664025,"lon":-97.7562199,"ele":131.8},
+  "12843258575": {"lat":30.2669346,"lon":-97.7572964,"ele":133.7},
+  "12843258576": {"lat":30.2666993,"lon":-97.7569195,"ele":132.4},
+  "12843258577": {"lat":30.2670244,"lon":-97.7575459,"ele":132.8},
+  "12843258578": {"lat":30.2670553,"lon":-97.7576624,"ele":132.3},
+  "12843258579": {"lat":30.2671063,"lon":-97.7578358,"ele":132},
+  "13804115533": {"lat":30.272655,"lon":-97.7719803,"ele":137.7},
+  "13804115540": {"lat":30.2653,"lon":-97.7640613,"ele":137},
+  "13804115547": {"lat":30.2659135,"lon":-97.7589416,"ele":133.1},
+  "13804115550": {"lat":30.2658596,"lon":-97.7588352,"ele":133.1},
+  "13828814759": {"lat":30.2691161,"lon":-97.7663639,"ele":136.9},
+  "13828814772": {"lat":30.2691061,"lon":-97.7663486,"ele":136.9},
+  "13828814773": {"lat":30.269124,"lon":-97.7663781,"ele":136.8},
+  "13846758871": {"lat":30.2660548,"lon":-97.7552799,"ele":132.1},
+  "13846758876": {"lat":30.26609,"lon":-97.7552298,"ele":133},
+  "13846758878": {"lat":30.2660709,"lon":-97.7552492,"ele":132.7},
+  "13846763236": {"lat":30.2652963,"lon":-97.7560194,"ele":130.5},
+  "13846763237": {"lat":30.2653713,"lon":-97.7559444,"ele":130.5},
+  "13846763238": {"lat":30.2654132,"lon":-97.7559027,"ele":130.5},
+  "13846763239": {"lat":30.2653355,"lon":-97.7559832,"ele":130.5},
+  "13846763248": {"lat":30.2659423,"lon":-97.7553818,"ele":130.5},
+  "13846763249": {"lat":30.2659671,"lon":-97.7553682,"ele":130.5},
+  "13846763250": {"lat":30.2659547,"lon":-97.7553728,"ele":130.5},
+  "13846763251": {"lat":30.2659775,"lon":-97.7553673,"ele":130.5},
+  "13846763254": {"lat":30.2655576,"lon":-97.7557887,"ele":130.5},
+  "13846763255": {"lat":30.2656125,"lon":-97.7557509,"ele":130.5},
+  "13846763296": {"lat":30.2662311,"lon":-97.7555139,"ele":134.6},
+  "13846763297": {"lat":30.2662234,"lon":-97.7554681,"ele":134.8},
+  "13846852865": {"lat":30.2654319,"lon":-97.7558837,"ele":130.5},
+  "13846852866": {"lat":30.2655026,"lon":-97.7558284,"ele":130.5},
+  "13846852867": {"lat":30.265585,"lon":-97.7557688,"ele":130.5},
+  "13846852868": {"lat":30.2653173,"lon":-97.7560016,"ele":130.5},
+  "13885205473": {"lat":30.2692206,"lon":-97.7624067,"ele":132.1},
+  "13885205494": {"lat":30.2690231,"lon":-97.7618102,"ele":132.4},
+  "13885205671": {"lat":30.2688558,"lon":-97.7614361,"ele":132.9},
+  "13902029066": {"lat":30.273262,"lon":-97.7723203,"ele":136.7},
+  "13902029068": {"lat":30.2749155,"lon":-97.7711112,"ele":135.1},
+  "13902029069": {"lat":30.2750244,"lon":-97.7710318,"ele":137.1},
+  "13902029078": {"lat":30.2726679,"lon":-97.7719862,"ele":137.8},
+  "13902029084": {"lat":30.272582,"lon":-97.7719544,"ele":137.7},
+  "13902029088": {"lat":30.2731906,"lon":-97.7723334,"ele":137.9},
+  "13902029089": {"lat":30.2732093,"lon":-97.7723448,"ele":137.9},
+  "13913708166": {"lat":30.2684822,"lon":-97.7606471,"ele":133.1},
+  "13913708194": {"lat":30.2739846,"lon":-97.7694368,"ele":133.2}
+ },
+ "road_crossings": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T18:57:12Z",
+  "nodes": {
+   "4065394682": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 206160761,
+      "tags": {
+       "access": "yes",
+       "highway": "service",
+       "service": "slipway"
+      },
+      "arms": [
+       {"node":8991672911,"lat":30.2703703,"lon":-97.7659231},
+       {"node":454767629,"lat":30.2702409,"lon":-97.7660063}
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "course_ends": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T19:05:23Z",
+  "ends": [
+   {
+    "lat": 30.264419,
+    "lng": -97.755814,
+    "parking": [
+     {
+      "id": "way/206156490",
+      "lat": 30.2642051,
+      "lng": -97.7555509,
+      "m": 35,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Pfluger Bridge Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/255962137",
+      "lat": 30.2632581,
+      "lng": -97.7566054,
+      "m": 150,
+      "tags": {
+       "access": "customers",
+       "amenity": "parking",
+       "fee": "yes",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/224057339",
+      "lat": 30.263295,
+      "lng": -97.7542483,
+      "m": 196,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Doug Sahm Hill Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/965406277",
+      "lat": 30.2669811,
+      "lng": -97.7544261,
+      "m": 315,
+      "tags": {
+       "amenity": "parking",
+       "parking": "lane"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 15394400,
+      "name": "Lee Barton Drive",
+      "highway": "residential",
+      "line": [
+       {"lat":30.2642608,"lng":-97.756099},
+       {"lat":30.2641902,"lng":-97.7561405}
+      ]
+     },
+     {
+      "id": 206156492,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":30.2641221,"lng":-97.7553595},
+       {"lat":30.2641291,"lng":-97.755371},
+       {"lat":30.2641537,"lng":-97.7554176},
+       {"lat":30.2642549,"lng":-97.7556759}
+      ]
+     },
+     {
+      "id": 206156683,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2637967,"lng":-97.7549685},
+       {"lat":30.263953,"lng":-97.755326},
+       {"lat":30.2641956,"lng":-97.7559128}
+      ]
+     },
+     {
+      "id": 422095331,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2642608,"lng":-97.756099},
+       {"lat":30.2643097,"lng":-97.7562554},
+       {"lat":30.2645079,"lng":-97.7569471},
+       {"lat":30.2645262,"lng":-97.7570109},
+       {"lat":30.2645009,"lng":-97.7571295}
+      ]
+     },
+     {
+      "id": 422095332,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2641902,"lng":-97.7561405},
+       {"lat":30.2641557,"lng":-97.7560566},
+       {"lat":30.2641251,"lng":-97.7559851},
+       {"lat":30.2641066,"lng":-97.7559416},
+       {"lat":30.2639722,"lng":-97.755683},
+       {"lat":30.2639169,"lng":-97.7555695},
+       {"lat":30.2637226,"lng":-97.7551345},
+       {"lat":30.2636868,"lng":-97.7550372}
+      ]
+     },
+     {
+      "id": 619375210,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2643233,"lng":-97.7565805},
+       {"lat":30.2642238,"lng":-97.7562446},
+       {"lat":30.2641902,"lng":-97.7561405}
+      ]
+     },
+     {
+      "id": 968893578,
+      "name": "Lee Barton Drive",
+      "highway": "residential",
+      "line": [
+       {"lat":30.2641,"lng":-97.7561924},
+       {"lat":30.2641253,"lng":-97.7561764},
+       {"lat":30.2641902,"lng":-97.7561405}
+      ]
+     },
+     {
+      "id": 968893580,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2641956,"lng":-97.7559128},
+       {"lat":30.2642055,"lng":-97.7559379},
+       {"lat":30.26423,"lng":-97.756},
+       {"lat":30.2642608,"lng":-97.756099}
+      ]
+     },
+     {
+      "id": 969633347,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":30.2642549,"lng":-97.7556759},
+       {"lat":30.264262,"lng":-97.7556937},
+       {"lat":30.2642708,"lng":-97.7557268},
+       {"lat":30.2642708,"lng":-97.7557602},
+       {"lat":30.2642527,"lng":-97.7558063},
+       {"lat":30.2641956,"lng":-97.7559128}
+      ]
+     },
+     {
+      "id": 969633348,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":30.263953,"lng":-97.755326},
+       {"lat":30.2640383,"lng":-97.7553246},
+       {"lat":30.2640784,"lng":-97.7553248},
+       {"lat":30.2641041,"lng":-97.7553382},
+       {"lat":30.2641221,"lng":-97.7553595}
+      ]
+     },
+     {
+      "id": 1059042649,
+      "name": "Lee Barton Drive",
+      "highway": "residential",
+      "line": [
+       {"lat":30.2635217,"lng":-97.7565116},
+       {"lat":30.2635924,"lng":-97.7564789},
+       {"lat":30.2636521,"lng":-97.7564545},
+       {"lat":30.2637105,"lng":-97.7564237},
+       {"lat":30.2641,"lng":-97.7561924}
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 30.264404,
+    "lng": -97.755742,
+    "parking": [
+     {
+      "id": "way/206156490",
+      "lat": 30.2642051,
+      "lng": -97.7555509,
+      "m": 29,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Pfluger Bridge Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/255962137",
+      "lat": 30.2632581,
+      "lng": -97.7566054,
+      "m": 152,
+      "tags": {
+       "access": "customers",
+       "amenity": "parking",
+       "fee": "yes",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/224057339",
+      "lat": 30.263295,
+      "lng": -97.7542483,
+      "m": 189,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Doug Sahm Hill Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/1356964068",
+      "lat": 30.2654839,
+      "lng": -97.7527342,
+      "m": 313,
+      "tags": {
+       "access": "unknown",
+       "amenity": "parking",
+       "parking": "surface"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 15394400,
+      "name": "Lee Barton Drive",
+      "highway": "residential",
+      "line": [
+       {"lat":30.2642608,"lng":-97.756099},
+       {"lat":30.2641902,"lng":-97.7561405}
+      ]
+     },
+     {
+      "id": 206156492,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":30.2641221,"lng":-97.7553595},
+       {"lat":30.2641291,"lng":-97.755371},
+       {"lat":30.2641537,"lng":-97.7554176},
+       {"lat":30.2642549,"lng":-97.7556759}
+      ]
+     },
+     {
+      "id": 206156683,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2637967,"lng":-97.7549685},
+       {"lat":30.263953,"lng":-97.755326},
+       {"lat":30.2641956,"lng":-97.7559128}
+      ]
+     },
+     {
+      "id": 422095331,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2642608,"lng":-97.756099},
+       {"lat":30.2643097,"lng":-97.7562554},
+       {"lat":30.2645079,"lng":-97.7569471},
+       {"lat":30.2645262,"lng":-97.7570109},
+       {"lat":30.2645009,"lng":-97.7571295}
+      ]
+     },
+     {
+      "id": 422095332,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2641902,"lng":-97.7561405},
+       {"lat":30.2641557,"lng":-97.7560566},
+       {"lat":30.2641251,"lng":-97.7559851},
+       {"lat":30.2641066,"lng":-97.7559416},
+       {"lat":30.2639722,"lng":-97.755683},
+       {"lat":30.2639169,"lng":-97.7555695},
+       {"lat":30.2637226,"lng":-97.7551345},
+       {"lat":30.2636868,"lng":-97.7550372}
+      ]
+     },
+     {
+      "id": 619375210,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2643233,"lng":-97.7565805},
+       {"lat":30.2642238,"lng":-97.7562446},
+       {"lat":30.2641902,"lng":-97.7561405}
+      ]
+     },
+     {
+      "id": 968893578,
+      "name": "Lee Barton Drive",
+      "highway": "residential",
+      "line": [
+       {"lat":30.2641,"lng":-97.7561924},
+       {"lat":30.2641253,"lng":-97.7561764},
+       {"lat":30.2641902,"lng":-97.7561405}
+      ]
+     },
+     {
+      "id": 968893580,
+      "name": "West Riverside Drive",
+      "highway": "tertiary",
+      "line": [
+       {"lat":30.2641956,"lng":-97.7559128},
+       {"lat":30.2642055,"lng":-97.7559379},
+       {"lat":30.26423,"lng":-97.756},
+       {"lat":30.2642608,"lng":-97.756099}
+      ]
+     },
+     {
+      "id": 969633347,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":30.2642549,"lng":-97.7556759},
+       {"lat":30.264262,"lng":-97.7556937},
+       {"lat":30.2642708,"lng":-97.7557268},
+       {"lat":30.2642708,"lng":-97.7557602},
+       {"lat":30.2642527,"lng":-97.7558063},
+       {"lat":30.2641956,"lng":-97.7559128}
+      ]
+     },
+     {
+      "id": 969633348,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":30.263953,"lng":-97.755326},
+       {"lat":30.2640383,"lng":-97.7553246},
+       {"lat":30.2640784,"lng":-97.7553248},
+       {"lat":30.2641041,"lng":-97.7553382},
+       {"lat":30.2641221,"lng":-97.7553595}
+      ]
+     },
+     {
+      "id": 1059042649,
+      "name": "Lee Barton Drive",
+      "highway": "residential",
+      "line": [
+       {"lat":30.2635217,"lng":-97.7565116},
+       {"lat":30.2635924,"lng":-97.7564789},
+       {"lat":30.2636521,"lng":-97.7564545},
+       {"lat":30.2637105,"lng":-97.7564237},
+       {"lat":30.2641,"lng":-97.7561924}
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
