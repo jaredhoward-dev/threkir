@@ -640,9 +640,15 @@ export function formatReport(name, net, picks) {
 	}
 	const pickedWays = new Set(picks.flatMap((p) => (p.lap ? lapWays(net, p.lap).osmWays : [])));
 	const warned = net.warnings.filter((w) => pickedWays.has(w.wayId));
-	if (warned.length > 0) {
+	const motor = warned.filter((w) => w.motor);
+	if (motor.length > 0) {
+		lines.push('', 'Pedestrian ways open to motor traffic (the build refuses each as designated):', '');
+		for (const w of motor) lines.push(`- way ${w.wayId}: ${w.reason}`);
+	}
+	const foot = warned.filter((w) => !w.motor);
+	if (foot.length > 0) {
 		lines.push('', 'Foot access to confirm on the land manager\'s map:', '');
-		for (const w of warned) lines.push(`- way ${w.wayId}: ${w.reason}`);
+		for (const w of foot) lines.push(`- way ${w.wayId}: ${w.reason}`);
 	}
 	return lines.join('\n');
 }

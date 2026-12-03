@@ -173,6 +173,18 @@ test('formatReport prints the table row, the ways of each pick and the checks it
 	assert.match(report, /\*\*marathon\*\*: no loop fits in up to 3 laps/);
 });
 
+test('formatReport lists a picked pedestrian way open to motor traffic apart from foot access to confirm', () => {
+	const g = graph();
+	g.ring(1, 0, 0, 1250, 250, { highway: 'pedestrian', motor_vehicle: 'bus' });
+	const net = buildNetwork(g);
+	const report = formatReport('Test Park', net, [planDistance(net, '5k')]);
+	assert.match(
+		report,
+		/Pedestrian ways open to motor traffic \(the build refuses each as designated\):\n\n- way 1: highway=pedestrian open to motor traffic \(motor_vehicle=bus\): a trail_review\.road_connectors entry, or refuse it/,
+	);
+	assert.doesNotMatch(report, /Foot access to confirm/);
+});
+
 test("a lap's loop_via pins trace back to its walk with the build's own tracer", () => {
 	// One ring with a long tail (a spur turning mid-way), and two rings on a stem.
 	const spurNet = graph();

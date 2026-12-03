@@ -211,6 +211,32 @@ export function footAccessWarning(tags) {
 	return reasons.length > 0 ? reasons.join(', ') : null;
 }
 
+const MOTOR_CLOSED = new Set(['no', 'private']);
+const MOTOR_ACCESS_KEYS = ['motorcar', 'motor_vehicle', 'vehicle', 'access'];
+const MOTOR_MODE_KEYS = ['bus', 'psv', 'taxi', 'hgv', 'goods', 'motorcycle', 'moped'];
+
+/**
+ * Why a `highway=pedestrian` way carries motor traffic, as the tag that says
+ * so, or null when it does not (or is not a pedestrian way). OSM's default
+ * for `highway=pedestrian` is no motor vehicles, which is how a car-free park
+ * drive is mapped; but a pedestrian street that buses, deliveries or residents
+ * drive on (`motor_vehicle=bus`, `destination`, `delivery`, `yes`) is a road a
+ * runner shares with traffic, and none of the road checks (`MOTOR_ROADS`) see
+ * it. The most specific of `motorcar` / `motor_vehicle` / `vehicle` / `access`
+ * that is set decides, and any one motor mode (`bus`, `psv`, …) open on its
+ * own counts too.
+ *
+ * @param {Record<string, string>} tags
+ * @returns {string | null}
+ */
+export function pedestrianMotorAccess(tags) {
+	if (tags.highway !== 'pedestrian') return null;
+	const key = MOTOR_ACCESS_KEYS.find((k) => tags[k] !== undefined);
+	if (key !== undefined && !MOTOR_CLOSED.has(tags[key])) return `${key}=${tags[key]}`;
+	const mode = MOTOR_MODE_KEYS.find((k) => tags[k] !== undefined && !MOTOR_CLOSED.has(tags[k]));
+	return mode === undefined ? null : `${mode}=${tags[mode]}`;
+}
+
 /**
  * The warnings for a traced course: one line per walked way that
  * `footAccessWarning` flags, unless the park's `trail_review.foot_confirmed`
@@ -348,6 +374,9 @@ export function assertTrailReview(sequence, ways, review) {
 		const reason = review.refused[String(way.id)];
 		if (reason !== undefined) problems.push(`way ${way.id} was refused on review (${reason})`);
 		else if (!designated.has(way.id) && !connectors.has(way.id)) problems.push(`way ${way.id} has not been checked against the land manager's trail map`);
+		else if (designated.has(way.id) && pedestrianMotorAccess(way.tags ?? {}) !== null) {
+			problems.push(`way ${way.id} is a highway=pedestrian open to motor traffic (${pedestrianMotorAccess(way.tags ?? {})}); list it in trail_review.road_connectors, not designated, or refuse it`);
+		}
 		else if (way.tags?.ford === 'yes' && !fords.has(way.id)) problems.push(`way ${way.id} is tagged ford=yes but trail_review does not list it as a ford`);
 	}
 	if (problems.length > 0) {

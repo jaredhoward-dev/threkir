@@ -25,14 +25,45 @@ test('classifyWay keeps trail, keeps sidewalks for links only, and drops what th
 });
 
 test('classifyWay keeps a car-free pedestrian way as trail, with the same foot-access refusals, and skips a plaza drawn as an area', () => {
-	// Central Park's drive: highway=pedestrian, motor_vehicle=private, bicycle=designated.
-	assert.deepEqual(classifyWay({ highway: 'pedestrian', motor_vehicle: 'private', bicycle: 'designated', foot: 'designated' }), { use: 'trail' });
+	// Central Park's drives: highway=pedestrian, motor_vehicle=private (or no), bicycle=designated, no foot tag.
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', motor_vehicle: 'private', hgv: 'no', bicycle: 'designated' }), {
+		use: 'trail',
+		warning: 'bicycle=designated with no foot tag',
+	});
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', motor_vehicle: 'no' }), { use: 'trail' });
 	assert.deepEqual(classifyWay({ highway: 'pedestrian' }), { use: 'trail' });
 	assert.deepEqual(classifyWay({ highway: 'pedestrian', bicycle: 'designated' }), { use: 'trail', warning: 'bicycle=designated with no foot tag' });
 	assert.equal(classifyWay({ highway: 'pedestrian', access: 'private' }).use, 'skip');
 	assert.equal(classifyWay({ highway: 'pedestrian', foot: 'no' }).use, 'skip');
 	assert.equal(classifyWay({ highway: 'pedestrian', informal: 'yes' }).use, 'skip');
 	assert.deepEqual(classifyWay({ highway: 'pedestrian', area: 'yes' }), { use: 'skip', reason: 'highway=pedestrian, area=yes' });
+});
+
+test('classifyWay notes a pedestrian way open to motor traffic: it must be a road connector, or refused', () => {
+	for (const [tags, tag] of [
+		[{ motor_vehicle: 'yes' }, 'motor_vehicle=yes'],
+		[{ motor_vehicle: 'destination' }, 'motor_vehicle=destination'],
+		[{ motor_vehicle: 'bus' }, 'motor_vehicle=bus'],
+		[{ motorcar: 'delivery', motor_vehicle: 'no' }, 'motorcar=delivery'],
+		[{ access: 'permissive' }, 'access=permissive'],
+		[{ motor_vehicle: 'no', bus: 'yes' }, 'bus=yes'],
+	]) {
+		const c = classifyWay({ highway: 'pedestrian', ...tags });
+		assert.equal(c.use, 'trail');
+		assert.equal(c.motor, `highway=pedestrian open to motor traffic (${tag}): a trail_review.road_connectors entry, or refuse it`);
+	}
+	assert.equal(classifyWay({ highway: 'pedestrian', access: 'yes', motor_vehicle: 'private' }).motor, undefined, 'the most specific key decides');
+	assert.equal(classifyWay({ highway: 'footway', motor_vehicle: 'yes' }).motor, undefined, 'only a pedestrian way');
+	const net = buildNetwork({
+		ways: [
+			{ id: 1, nodes: [1, 2, 3], tags: { highway: 'pedestrian', motor_vehicle: 'bus' } },
+			{ id: 2, nodes: [3, 4, 1], tags: { highway: 'footway' } },
+		],
+		nodes: { 1: { lat: 0, lon: 0 }, 2: { lat: 0, lon: 0.001 }, 3: { lat: 0.001, lon: 0.001 }, 4: { lat: 0.001, lon: 0 } },
+	});
+	assert.deepEqual(net.warnings, [
+		{ wayId: 1, reason: 'highway=pedestrian open to motor traffic (motor_vehicle=bus): a trail_review.road_connectors entry, or refuse it', motor: true },
+	]);
 });
 
 test('a pedestrian way joins the trail network at a shared node', () => {

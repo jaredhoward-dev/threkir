@@ -22,7 +22,7 @@
 //
 // Unit tests: scout_network.test.mjs.
 
-import { JOIN_MAX_M, footAccessRefusal, footAccessWarning, haversineM } from './course_geometry.mjs';
+import { JOIN_MAX_M, footAccessRefusal, footAccessWarning, haversineM, pedestrianMotorAccess } from './course_geometry.mjs';
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
 export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
@@ -41,7 +41,7 @@ export const LINK_MAX_M = 400;
  *   edges: Edge[],
  *   adj: Map<number, number[]>,
  *   checks: CheckItem[],
- *   warnings: Array<{ wayId: number, reason: string }>,
+ *   warnings: Array<{ wayId: number, reason: string, motor?: boolean }>,
  *   trailM: number,
  * }} Network
  */
@@ -97,10 +97,12 @@ export function parseOverpass(body) {
 
 /**
  * How the scout uses a way: as `trail`, as a sidewalk `link` candidate, or not
- * at all (`skip`, with the reason).
+ * at all (`skip`, with the reason). A `highway=pedestrian` way open to motor
+ * traffic stays trail with a `motor` note: the build refuses it as
+ * `trail_review.designated`, so it must be a road connector or refused.
  *
  * @param {Record<string, string>} tags
- * @returns {{ use: 'trail' | 'link' | 'skip', reason?: string, warning?: string }}
+ * @returns {{ use: 'trail' | 'link' | 'skip', reason?: string, warning?: string, motor?: string }}
  */
 export function classifyWay(tags) {
 	if (!SCOUT_HIGHWAYS.includes(tags.highway)) return { use: 'skip', reason: `highway=${tags.highway ?? '(none)'}` };
@@ -109,7 +111,12 @@ export function classifyWay(tags) {
 	if (refusal !== null && refusal !== 'highway=cycleway') return { use: 'skip', reason: refusal };
 	if (tags.highway === 'footway' && (tags.footway === 'sidewalk' || tags.footway === 'crossing')) return { use: 'link' };
 	const warning = refusal ?? footAccessWarning(tags);
-	return warning === null ? { use: 'trail' } : { use: 'trail', warning };
+	const motor = pedestrianMotorAccess(tags);
+	return {
+		use: 'trail',
+		...(warning === null ? {} : { warning }),
+		...(motor === null ? {} : { motor: `highway=pedestrian open to motor traffic (${motor}): a trail_review.road_connectors entry, or refuse it` }),
+	};
 }
 
 /**
@@ -190,7 +197,7 @@ export function buildNetwork({ ways, nodes, excludeWayIds = [], nearMissMaxM = N
 	const trail = new Map();
 	/** @type {Map<number, Array<{ to: number, m: number, wayId: number }>>} */
 	const sidewalk = new Map();
-	/** @type {Array<{ wayId: number, reason: string }>} */
+	/** @type {Array<{ wayId: number, reason: string, motor?: boolean }>} */
 	const warnings = [];
 	let trailM = 0;
 	for (const way of ways) {
@@ -198,6 +205,7 @@ export function buildNetwork({ ways, nodes, excludeWayIds = [], nearMissMaxM = N
 		const c = classifyWay(way.tags ?? {});
 		if (c.use === 'skip') continue;
 		if (c.warning) warnings.push({ wayId: way.id, reason: c.warning });
+		if (c.motor) warnings.push({ wayId: way.id, reason: c.motor, motor: true });
 		for (let i = 1; i < way.nodes.length; i++) {
 			const [a, b] = [way.nodes[i - 1], way.nodes[i]];
 			if (a === b || !hasNode(a) || !hasNode(b)) continue;
