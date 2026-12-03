@@ -1,0 +1,514 @@
+{
+  "park": {
+    "slug": "mesa-verde-wetherill",
+    "name": "Mesa Verde National Park: Wetherill Mesa",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "meve",
+    "region_code": "US-CO",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/meve/planyourvisit/wetherill-mesa.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "mesa-verde-wetherill-5k",
+      "name": "Mesa Verde National Park, Wetherill Mesa 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4992.1,
+      "lead_in_m": 881.8,
+      "start_line_from_lead_in_start_m": 877.8,
+      "start_finish": {
+        "lat": 37.189547,
+        "lng": -108.534413
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/98499915,way/98506509,way/681038455,way/982375247,way/982375248,way/982375249,way/982375251,way/982375252,way/982375253,way/982375254,way/982375713,way/982375714",
+      "source_checked_at": "2026-12-03",
+      "geojson": "mesa-verde-wetherill-5k.geojson",
+      "elevation_m": 48,
+      "checkpoints": [
+        {
+          "lat": 37.179919,
+          "lng": -108.531666
+        },
+        {
+          "lat": 37.17713,
+          "lng": -108.526989
+        },
+        {
+          "lat": 37.187341,
+          "lng": -108.529229
+        }
+      ],
+      "start_gate": {
+        "lat": 37.189547,
+        "lng": -108.534413,
+        "bearing_deg": 227.8,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.189547,
+        "lng": -108.534413,
+        "bearing_deg": 25.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 226,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Wetherill Mesa parking area by the kiosk and walk about 0.9 km south on the paved Long House Loop path; the start line is where that path meets the loop. Wetherill Mesa is open only from late spring to autumn, and everyone must leave by 4:00 pm.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Long House Loop Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Badger House Community Trail",
+            "at_m": 4014
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4014
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4996
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4996
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "mesa-verde-wetherill-10k",
+      "name": "Mesa Verde National Park, Wetherill Mesa 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4992.1,
+      "lead_in_m": 881.8,
+      "start_line_from_lead_in_start_m": 873.9,
+      "start_finish": {
+        "lat": 37.189579,
+        "lng": -108.534421
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/98499915,way/98506509,way/681038455,way/982375247,way/982375248,way/982375249,way/982375251,way/982375252,way/982375253,way/982375254,way/982375713,way/982375714",
+      "source_checked_at": "2026-12-03",
+      "geojson": "mesa-verde-wetherill-10k.geojson",
+      "elevation_m": 97,
+      "checkpoints": [
+        {
+          "lat": 37.179516,
+          "lng": -108.530115
+        },
+        {
+          "lat": 37.18018,
+          "lng": -108.527705
+        },
+        {
+          "lat": 37.188174,
+          "lng": -108.5306
+        },
+        {
+          "lat": 37.183693,
+          "lng": -108.534375
+        },
+        {
+          "lat": 37.175187,
+          "lng": -108.529467
+        },
+        {
+          "lat": 37.186053,
+          "lng": -108.530146
+        }
+      ],
+      "start_gate": {
+        "lat": 37.189579,
+        "lng": -108.534421,
+        "bearing_deg": 182.7,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.189579,
+        "lng": -108.534421,
+        "bearing_deg": 0.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 455,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Wetherill Mesa parking area by the kiosk and walk about 0.9 km south on the paved Long House Loop path; the start line is where that path meets the loop. Wetherill Mesa is open only from late spring to autumn, and everyone must leave by 4:00 pm.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Long House Loop Trail",
+            "at_m": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Badger House Community Trail",
+            "at_m": 4018
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4018
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Long House Loop Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9992
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "mesa-verde-wetherill-half",
+      "name": "Mesa Verde National Park, Wetherill Mesa half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6990.7,
+      "lead_in_m": 150,
+      "start_line_from_lead_in_start_m": 87.4,
+      "start_finish": {
+        "lat": 37.19522,
+        "lng": -108.536837
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/17097872,way/17099274,way/98499915,way/98505775,way/98506509,way/98624272,way/98624602,way/681038455,way/730036156,way/982375247,way/982375248,way/982375249,way/982375252,way/982375255,way/982375713",
+      "source_checked_at": "2026-12-03",
+      "geojson": "mesa-verde-wetherill-half.geojson",
+      "elevation_m": 233,
+      "checkpoints": [
+        {
+          "lat": 37.182949,
+          "lng": -108.529682
+        },
+        {
+          "lat": 37.180592,
+          "lng": -108.53302
+        },
+        {
+          "lat": 37.190118,
+          "lng": -108.538471
+        },
+        {
+          "lat": 37.188449,
+          "lng": -108.528977
+        },
+        {
+          "lat": 37.177706,
+          "lng": -108.528693
+        },
+        {
+          "lat": 37.189052,
+          "lng": -108.535563
+        },
+        {
+          "lat": 37.189577,
+          "lng": -108.53442
+        },
+        {
+          "lat": 37.176521,
+          "lng": -108.526923
+        },
+        {
+          "lat": 37.187028,
+          "lng": -108.533256
+        }
+      ],
+      "start_gate": {
+        "lat": 37.19522,
+        "lng": -108.536837,
+        "bearing_deg": 114.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.19522,
+        "lng": -108.536837,
+        "bearing_deg": 294.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 947,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Wetherill Mesa parking area by the kiosk; the start line is on the Long House Loop path about 90 m from the kiosk, towards the loop. Wetherill Mesa is open only from late spring to autumn, the last car enters at 2:00 pm and everyone must leave by 4:00 pm, so start early.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Long House Loop Trail",
+            "at_m": 790
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Badger House Community Trail",
+            "at_m": 5045
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 5045
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Long House Loop Trail",
+            "at_m": 5554
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 5554
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 790,
+            "at_m": 5972
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 7053,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7053
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14044,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 21035
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
