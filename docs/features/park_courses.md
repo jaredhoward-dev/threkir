@@ -1114,28 +1114,53 @@ platforms:
   catalogue parks carry no centroid; the `park_map` parity pair,
   `parkMarkerPoint`, `fixtures/park_map_cases.json`), and a park with
   neither has no pin but stays in the list. Where pins would overlap at the
-  current zoom (a box the chip's size at the reader's text size, 176 x 68 px at the default, read where each chip sits once slid in from the edges, § 2663), one **N
-  parks** chip (the count in a primary disc, the word, a zoom-in glyph)
-  stands for the crowd and zooms in on it, at most to zoom 14,
-  from which every park gets its own pin (`groupOverlapping`, same pair;
-  parks with more courses are placed first so they keep their pill). The
-  first cut drew every pill at every zoom, and a regional view of Virginia
-  stacked them into an unreadable pile. Every chip is filled opaque with
-  the surface colour, so the map's labels never read through it (issue
-  #1485). The search filters the pins and
-  the list together (same `parkSearchMatches` rule; on mobile it sits on the
-  map's top edge in the solid header, because a floating field covered Near
-  me and the List button at 2x text on a 320 dp phone). **Near me** centres
-  the map on a browse fix (web `navigator.geolocation`, mobile
-  `locateForBrowse`; no new permission flow). A bottom-centre **List · N
-  parks** button (a dark pill of the marker family, § 2663) (ICU plural; N is the parks inside the map's current view,
-  `countInView`) opens the grouped-by-region list: web `/parks?view=list`, so
-  the browser's back returns to the map, and its own Map button; mobile
-  `ParksListScreen`, a pushed page sharing the map's search. The basemap
-  credit MapTiler and OpenStreetMap require stays clear of the button: on
-  web, below 64rem, MapLibre's bottom control corners sit above the List
-  button by its measured height; on mobile the credit is the last row under
-  `MapFirstPage`'s footer (issue #1484). The intro is
+  current zoom (a box the chip's size at the reader's text size, 176 x 68 px at the default, read where each chip sits once slid in from the edges, § 2663), the parks
+  **group by place, not by pixels** (`groupByPlace`, same pair; issue #1548,
+  decisions § 2806): country (the part of `region_code` before its dash),
+  then, for the US only, the four US Census Bureau regions (Northeast,
+  Midwest, South with DC, West with Alaska and Hawaii), then the state, then
+  inside one state the parks whose chips overlap (`groupOverlapping`, most
+  courses first). From the countries down, a marker splits into its
+  children only when their markers overlap neither one another nor any
+  other marker; children that overlap only some siblings merge into the
+  first ("Virginia +1"), which then stays whole, and a state whose parks
+  all overlap stays the state. Each group's chip (the count in a primary
+  disc, the place name, or "parks" for an area inside one state, and a
+  zoom-in glyph) sits on its **lead park**, the one with the most courses
+  (ties by name, then id), never on an average of its members: the first
+  cut placed each crowd at its mean point and, zoomed out at large text,
+  put "84 parks" in southern Illinois, where there are none. A tap on a
+  group **fits exactly its parks** (`fitView`: their box inside the map,
+  padded so the chips clear the edges, the search and the sheet), always at
+  least one zoom step closer and at most zoom 14, from which every park
+  gets its own pin, so the group always splits; parks on one spot, which no
+  zoom parts, list in the sheet instead (their chip shows a list glyph).
+  The first cut of all drew every pill at every zoom, and a regional view
+  of Virginia stacked them into an unreadable pile. Every chip is filled
+  opaque with the surface colour, so the map's labels never read through it
+  (issue #1485). The search filters the pins, the sheet and the list
+  together (same `parkSearchMatches` rule; on mobile it sits on the map's
+  top edge in the solid header, because a floating field covered Near me
+  at 2x text on a 320 dp phone). **Near me** centres the map on a browse
+  fix (web `navigator.geolocation`, mobile `locateForBrowse`; no new
+  permission flow). A half-open **list sheet** over the map's foot
+  (issue #1548) replaces the old List · N parks pill: "N parks in view"
+  (ICU plural, "No parks in view" at none) and the place they all share
+  (`summarisePlaces`: a state, else a census region, else a country); with
+  parks in several states a row per state with its count, most first, whose
+  tap fits the map to that state's parks; inside one state the parks
+  themselves (name and course count), each opening its page; it follows
+  the map view, and a one-spot tap lists that spot's parks until the map
+  moves or All parks in view. The cards list opens from **Full list** (web:
+  the sheet's button, or a drag up on its grip, `/parks?view=list`, so the
+  browser's back returns to the map, and its own Map button; from 64rem the
+  sheet heads the list beside the map; mobile: the sheet is a draggable
+  `MapFirstSheet` whose drag up shows every row, and Full list sits in the
+  top bar, reachable at any text size, pushing `ParksListScreen`, which
+  shares the map's search). The basemap credit MapTiler and OpenStreetMap
+  require stays clear of the sheet: on web, below 64rem, MapLibre's bottom
+  control corners sit above the sheet by its measured height; on mobile the
+  credit rides the sheet's top edge in `MapFirstPage` (issue #1484). The intro is
   behind **How park courses work** (web `InfoTip` beside the title, mobile
   `InfoTipButton` in the top bar, both linking the help guide). From 64rem
   the web list sits beside the map and both show. The map waits for cookie
@@ -1437,8 +1462,9 @@ over the surface, `AppSemanticColors.success` ink); it is at most 168 dp wide
 at 1.0x text and grows with the text size only up to the map's width less
 8 dp each side, so at 2x the name gives way first and the chip never leaves
 the screen; the tag shrinks only once the name is gone. A crowd is one chip
-with the count in a primary disc, "parks" (`parksMapGroupNoun`) and a
-zoom-in glyph; #1482's tap-to-zoom is unchanged. Each chip slides sideways
+with the count in a primary disc, the place it stands for (a state, a census
+region, a country, or "parks", `parksMapGroupNoun`, for an area inside one
+state) and a zoom-in glyph, on its lead park (issue #1548). Each chip slides sideways
 to stay 8 dp inside the map's edges while its stem and dot stay on the
 point, never more than half the chip less a third of its height (16 dp on
 the 48 dp chip; `parkChipShift`, the twin of web's `chipEdgeShift`), so a
@@ -1449,13 +1475,12 @@ where the chips are drawn (each slid as the widest chip would be), in a box
 the widest chip plus 8 dp wide and as tall as the chip really lays out
 (`parkChipHeight`: the 48 dp floor until a line of its 14 dp text outgrows
 it, as the web's box follows its 2.5rem content) plus the stem and dot, and
-repeats until no two chips overlap, so the clamp can never push two
-separate chips together. There is no selected look: a park opens
+feeds those slid points to `groupByPlace`, whose markers all sit on real
+parks, so no regrouping pass is needed. There is no selected look: a park opens
 as a full page, so an inverted chip would only flash through the
 transition. A pressed chip scales to 0.97 and a keyboard-focused one wears
-a 2 dp surface gap and 2 dp primary ring. The List button is the one dark
-pill (text-colour fill, surface ink, 48 dp; `park_courses_screen_test.dart`
-checks both themes). `park_course_map_test.dart` pins the ellipsis at
+a 2 dp surface gap and 2 dp primary ring. The list sheet replaced the dark
+List pill (issue #1548). `park_course_map_test.dart` pins the ellipsis at
 168 dp, "1 course", the group chip, no overflow at 1.0x and 2.0x on a 360 dp
 screen, the clamp and its cap, the stem inset growing with the chip, the
 grouping box's height matching the laid-out chip at 1x, 2x and 3.5x, the
@@ -2130,18 +2155,28 @@ These gate going live, not the code:
 
 - Map first (decisions § 2612): the `park_map` pair's shared table
   `fixtures/park_map_cases.json` (`parks/park_map.test.ts` ↔
-  `test/park_map_test.dart`, 16 each: centroid, course-box fallback, an
+  `test/park_map_test.dart`, 63 each: centroid, course-box fallback, an
   unusable centroid, skipped points, no point; edges and the antimeridian for
   the view count; apart, overlapping, touching, order and no-snowball for
-  `groupOverlapping`); `park_courses_screen_test.dart` pins the "2 parks"
-  pill and its zoom-in; `parks/park_course_colours.test.ts` holds the web course
+  `groupOverlapping`; place grouping (regions only for the US, partial
+  merges as "+N", a state kept whole beside another state's marker, the
+  lead's tie-break, every marker on a member and outranking the rest), the
+  census regions, the sheet's place summary, `fitView`'s cameras and four
+  taps replayed end to end: the tapped group's fit is strictly closer and
+  splits it, reaches zoom 14, or, on one spot, has no fit);
+  `park_courses_screen_test.dart` pins the state pill and its zoom-in, the
+  sheet's state rows and their fit, and the one-spot list; `parks/park_course_colours.test.ts` holds the web course
   colours to app.css's `--kind-*` marks; `parks/map_marker_clamp.test.ts`
   the edge clamp and `components/parks/parks_map_overlays.test.ts` the
   opaque chips and the one-line name (§ 2663). Playwright
-  `parks/parks-map-first.spec.ts` at 390 px: the index is a map, List opens
-  `?view=list` and back returns to the map, a pin names its park and course
-  count and opens it with a "2 courses" tag, two crowded parks share a "2
-  parks" chip that zooms in until each has its own pin, a long park name
+  `parks/parks-map-first.spec.ts` at 390 px: the index is a map with its
+  list sheet, Full list (or a drag up on the grip) opens `?view=list` and
+  back returns to the map, a pin names its park and course count and opens
+  it with a "2 courses" tag, two crowded parks share one "Virginia" chip
+  that zooms in until each has its own pin, the sheet's state rows fit the
+  map to a state and follow it, a zoomed-out "South" marker fits exactly its
+  parks until they part (both landing above the sheet), parks on one spot
+  list in the sheet, a long park name
   ellipsizes and its chip stays inside the viewport with its point dragged
   near the right edge (§ 2663), a park opens on its map with the whole long name on
   its card, a card previews with Board (and no See the route without an
