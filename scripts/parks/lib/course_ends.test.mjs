@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PARKING_KEPT, courseEndsQuery, enclosingTag, insideRings, parseCourseEnds, publicParking } from './course_ends.mjs';
+import { PARKING_KEPT, courseEndsQuery, enclosingTag, endRoadCounts, insideRings, parseCourseEnds, publicParking } from './course_ends.mjs';
 import { ROAD_FETCH_PATTERN } from './road_proximity.mjs';
 
 const end = { lat: 37.5, lng: -77.5 };
@@ -125,8 +125,38 @@ test('a pedestrian way open to motors is an end road; a car-free one or a plaza 
 		],
 	};
 	const [e] = parseCourseEnds(body, [end]);
-	assert.deepEqual(e.roads, [{ id: 20, name: 'Mall Drive', highway: 'pedestrian', line: geometry.map((g) => ({ lat: g.lat, lng: g.lon })) }]);
+	assert.deepEqual(e.roads, [
+		{ id: 20, name: 'Mall Drive', highway: 'pedestrian', access: { motor_vehicle: 'destination' }, line: geometry.map((g) => ({ lat: g.lat, lng: g.lon })) },
+	]);
 	assert.throws(() => parseCourseEnds({ elements: [{ type: 'way', id: 23, tags: { highway: 'footway' }, geometry }] }, [end]), /not a motor road/);
+});
+
+test('a road closed to motors is no end road; a private drive is, and each keeps the access tags endRoadCounts reads', () => {
+	const geometry = [{ lat: 37.5002, lon: -77.501 }, { lat: 37.5002, lon: -77.499 }];
+	const body = {
+		elements: [
+			{ type: 'way', id: 30, tags: { highway: 'service', name: 'Percy Warner Loop', motor_vehicle: 'no', surface: 'asphalt' }, geometry },
+			{ type: 'way', id: 31, tags: { highway: 'service', service: 'driveway', access: 'private' }, geometry },
+			{ type: 'way', id: 32, tags: { highway: 'residential', access: 'no', motor_vehicle: 'yes' }, geometry },
+			{ type: 'way', id: 33, tags: { highway: 'tertiary', name: 'Old Hickory Boulevard' }, geometry },
+		],
+	};
+	const [e] = parseCourseEnds(body, [end]);
+	assert.deepEqual(
+		e.roads.map((r) => [r.id, r.access]),
+		[[31, { access: 'private' }], [32, { access: 'no', motor_vehicle: 'yes' }], [33, undefined]],
+		'the car-free loop is dropped; the most specific key decides, so motor_vehicle=yes keeps way 32',
+	);
+	assert.deepEqual(e.roads.map(endRoadCounts), [true, true, true]);
+});
+
+test('endRoadCounts decides a stored road by its access tags, and counts one fetched without them', () => {
+	const line = [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 }];
+	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', access: { motor_vehicle: 'no' }, line }), false);
+	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', access: { motor_vehicle: 'private' }, line }), true);
+	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', line }), true, 'no access tags: counted, as before');
+	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'pedestrian', line }), true, 'a pedestrian road kept before its tags were');
+	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'pedestrian', access: { motor_vehicle: 'no' }, line }), false);
 });
 
 test('car parks are kept nearest first with their distance; roads within 60 m with their line', () => {

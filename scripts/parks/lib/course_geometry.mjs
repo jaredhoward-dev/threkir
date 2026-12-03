@@ -212,10 +212,32 @@ export function footAccessWarning(tags) {
 }
 
 const MOTOR_CLOSED = new Set(['no', 'private']);
-const MOTOR_ACCESS_KEYS = ['motorcar', 'motor_vehicle', 'vehicle', 'access'];
+/** The general motor-access keys, most specific first. */
+export const MOTOR_ACCESS_KEYS = Object.freeze(['motorcar', 'motor_vehicle', 'vehicle', 'access']);
 const MOTOR_MODE_KEYS = ['bus', 'psv', 'taxi', 'hgv', 'goods', 'motorcycle', 'moped'];
-/** Every tag `pedestrianMotorAccess` reads besides `highway`. */
-export const PEDESTRIAN_MOTOR_KEYS = Object.freeze([...MOTOR_ACCESS_KEYS, ...MOTOR_MODE_KEYS]);
+/** Every tag `pedestrianMotorAccess` and `motorTrafficBarred` read besides `highway`. */
+export const MOTOR_ACCESS_TAGS = Object.freeze([...MOTOR_ACCESS_KEYS, ...MOTOR_MODE_KEYS]);
+
+/** Road classes a runner should not run out onto. Footways, paths, cycleways and tracks are trails. */
+export const MOTOR_ROADS = Object.freeze([
+	'motorway',
+	'trunk',
+	'primary',
+	'secondary',
+	'tertiary',
+	'unclassified',
+	'residential',
+	'service',
+]);
+
+/**
+ * The class a `highway=pedestrian` way open to motor traffic
+ * (`pedestrianMotorAccess`) counts as: a motor road below `service`, so a
+ * course crossing one is told so and an end beside one is checked, but never
+ * a class the gate's `major_road_crossing` bans or wants a signal at
+ * (decisions § 2812).
+ */
+export const PEDESTRIAN_MOTOR_CLASS = 'pedestrian';
 
 /**
  * Why a `highway=pedestrian` way carries motor traffic, as the tag that says
@@ -223,10 +245,10 @@ export const PEDESTRIAN_MOTOR_KEYS = Object.freeze([...MOTOR_ACCESS_KEYS, ...MOT
  * for `highway=pedestrian` is no motor vehicles, which is how a car-free park
  * drive is mapped; but a pedestrian street that buses, deliveries or residents
  * drive on (`motor_vehicle=bus`, `destination`, `delivery`, `yes`) is a road a
- * runner shares with traffic, which `motorRoadClass` (`road_proximity.mjs`)
- * counts as a motor road. The most specific of `motorcar` / `motor_vehicle` /
- * `vehicle` / `access` that is set decides, and any one motor mode (`bus`,
- * `psv`, …) open on its own counts too.
+ * runner shares with traffic, which `motorRoadClass` counts as a motor road.
+ * The most specific of `motorcar` / `motor_vehicle` / `vehicle` / `access`
+ * that is set decides, and any one motor mode (`bus`, `psv`, …) open on its
+ * own counts too.
  *
  * @param {Record<string, string>} tags
  * @returns {string | null}
@@ -237,6 +259,43 @@ export function pedestrianMotorAccess(tags) {
 	if (key !== undefined && !MOTOR_CLOSED.has(tags[key])) return `${key}=${tags[key]}`;
 	const mode = MOTOR_MODE_KEYS.find((k) => tags[k] !== undefined && !MOTOR_CLOSED.has(tags[k]));
 	return mode === undefined ? null : `${mode}=${tags[mode]}`;
+}
+
+/**
+ * Whether a way's tags bar every motor vehicle: the most specific of
+ * `motorcar` / `motor_vehicle` / `vehicle` / `access` that is set (the order
+ * `pedestrianMotorAccess` reads) is `no`, and no motor mode (`bus`, `psv`, …)
+ * is open on its own. `private` does not bar them: a driveway has cars on it.
+ * A way with none of these tags is not barred, so a road whose access tags
+ * were never fetched still counts (decisions § 2826; Percy Warner's paved
+ * loops are `highway=service` closed to motor vehicles, § 2821).
+ *
+ * @param {Record<string, string>} tags
+ */
+export function motorTrafficBarred(tags) {
+	const key = MOTOR_ACCESS_KEYS.find((k) => tags[k] !== undefined);
+	if (key === undefined || tags[key] !== 'no') return false;
+	return !MOTOR_MODE_KEYS.some((k) => tags[k] !== undefined && !MOTOR_CLOSED.has(tags[k]));
+}
+
+/**
+ * The road class a way counts as, from its tags, or null when it is no motor
+ * road: its `highway` (less a `_link` suffix) when that is one of
+ * `MOTOR_ROADS` and `motorTrafficBarred` does not close it, and
+ * `PEDESTRIAN_MOTOR_CLASS` for a `highway=pedestrian` line open to motor
+ * traffic. A pedestrian area (`area=yes`) is a plaza whose outline is not a
+ * line anyone drives or runs out onto, so it is none. Every reader of roads
+ * (crossings, joins, course ends, the route guide, the scout and the trail
+ * review) decides through this one rule.
+ *
+ * @param {Record<string, string>} tags
+ * @returns {string | null}
+ */
+export function motorRoadClass(tags) {
+	const highway = (tags.highway ?? '').replace(/_link$/, '');
+	if (MOTOR_ROADS.includes(highway)) return motorTrafficBarred(tags) ? null : highway;
+	if (tags.highway === 'pedestrian' && tags.area !== 'yes' && pedestrianMotorAccess(tags) !== null) return PEDESTRIAN_MOTOR_CLASS;
+	return null;
 }
 
 /**
@@ -330,6 +389,16 @@ export function assertFootAccess(sequence, ways, footConfirmed = {}) {
  */
 
 /**
+ * How a motor road's tags read in a trail-review refusal.
+ *
+ * @param {Record<string, string>} tags
+ */
+function motorRoadDescription(tags) {
+	const pedestrian = pedestrianMotorAccess(tags);
+	return pedestrian === null ? `a highway=${tags.highway} open to motor traffic` : `a highway=pedestrian open to motor traffic (${pedestrian})`;
+}
+
+/**
  * Refuse a traced course that walks a way a person has not checked against
  * the land manager's own trail map, or one they checked and refused. OSM tags
  * alone cannot say a path is a designated trail (a day-use walkway or a
@@ -376,8 +445,8 @@ export function assertTrailReview(sequence, ways, review) {
 		const reason = review.refused[String(way.id)];
 		if (reason !== undefined) problems.push(`way ${way.id} was refused on review (${reason})`);
 		else if (!designated.has(way.id) && !connectors.has(way.id)) problems.push(`way ${way.id} has not been checked against the land manager's trail map`);
-		else if (designated.has(way.id) && pedestrianMotorAccess(way.tags ?? {}) !== null) {
-			problems.push(`way ${way.id} is a highway=pedestrian open to motor traffic (${pedestrianMotorAccess(way.tags ?? {})}); list it in trail_review.road_connectors, not designated, or refuse it`);
+		else if (designated.has(way.id) && motorRoadClass(way.tags ?? {}) !== null) {
+			problems.push(`way ${way.id} is ${motorRoadDescription(way.tags ?? {})}; list it in trail_review.road_connectors, not designated, or refuse it`);
 		}
 		else if (way.tags?.ford === 'yes' && !fords.has(way.id)) problems.push(`way ${way.id} is tagged ford=yes but trail_review does not list it as a ford`);
 	}

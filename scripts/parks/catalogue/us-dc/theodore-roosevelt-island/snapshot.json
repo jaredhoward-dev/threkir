@@ -701,7 +701,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:01:05Z",
+  "osm_base": "2026-12-03T23:12:54Z",
   "ends": [
    {
     "lat": 38.898156,
@@ -804,6 +804,9 @@
       "id": 121980255,
       "name": "Custis Memorial Parkway",
       "highway": "motorway",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8967311,"lng":-77.0680242},
        {"lat":38.8970241,"lng":-77.0681937},
@@ -825,6 +828,9 @@
       "id": 397317001,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.9005937,"lng":-77.0704538},
        {"lat":38.9005495,"lng":-77.0703269},
@@ -865,6 +871,9 @@
       "id": 397317002,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8972011,"lng":-77.0677278},
        {"lat":38.8974017,"lng":-77.0678027},
@@ -879,6 +888,9 @@
       "id": 397317004,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8984634,"lng":-77.0680984},
        {"lat":38.8986758,"lng":-77.068147},
@@ -969,6 +981,9 @@
       "id": 397317001,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.9005937,"lng":-77.0704538},
        {"lat":38.9005495,"lng":-77.0703269},
@@ -1009,6 +1024,9 @@
       "id": 397317002,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8972011,"lng":-77.0677278},
        {"lat":38.8974017,"lng":-77.0678027},
@@ -1023,6 +1041,9 @@
       "id": 397317004,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8984634,"lng":-77.0680984},
        {"lat":38.8986758,"lng":-77.068147},

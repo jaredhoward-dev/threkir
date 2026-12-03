@@ -49,13 +49,15 @@
       126517233,
       126517239,
       1250660043,
-      1250660045,
       1250660048,
       1456148907,
       1456148910,
       1480469218,
       1480469219
     ],
+    "road_connectors": {
+      "1250660045": "The trail through the Abingdon trailhead car park, tagged in OSM as a parking aisle (highway=service, service=parking_aisle) with no motor-access tag, so shared with cars. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03)."
+    },
     "refused": {},
     "foot_confirmed": {
       "126517195": "Town of Abingdon and USFS: the Virginia Creeper Trail is a shared-use trail for walkers, runners, cyclists and horses from its Abingdon trailhead; OSM tags this stretch highway=cycleway without a foot tag",

@@ -128,6 +128,7 @@ test('the committed stage loads every park the go-live gate passed as the commit
 	assert.equal(stage.id, 'park-catalogue');
 	const live = committedParks().filter((p) => p.status === 'live');
 	assert.ok(live.some((p) => p.slug === 'pocahontas'), 'Pocahontas, already loaded, still passes the gate');
+	assert.deepEqual(live.find((p) => p.slug === 'pocahontas')?.held, ['swift-creek-half', 'swift-creek-marathon', 'swift-creek-50k'], 'held on road_connector since § 2826 counts its TIGER service roads as open to cars');
 	assert.match(stage.note, new RegExp(`^${live.length} park\\(s\\): `));
 	assert.equal(stage.sql.match(/from private\.load_park_catalogue\(/g)?.length, live.length);
 	for (const park of live) {
@@ -153,7 +154,7 @@ test('the committed stage loads every park the go-live gate passed as the commit
 	}
 	assert.ok(stage.sql.includes("private.resolve_club_publisher('threkir', '42cb8259-8e1e-475e-8c56-321254794da1'::uuid)"));
 	assert.ok(!stage.sql.includes('442e4798'), 'no owner id is committed or emitted');
-	for (const slug of ['beaver-lake-trail', 'swift-creek-5k', 'swift-creek-10k', 'swift-creek-half', 'swift-creek-marathon', 'swift-creek-50k']) {
+	for (const slug of ['beaver-lake-trail', 'swift-creek-5k', 'swift-creek-10k']) {
 		assert.ok(stage.sql.includes(`"slug":"${slug}"`), slug);
 	}
 });

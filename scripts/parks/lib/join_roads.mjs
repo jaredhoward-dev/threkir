@@ -15,7 +15,7 @@
 // Both halves are pure: `parseJoinRoads` rebuilds the response from checked
 // primitives, like `road_crossings.mjs`; `joinRoadCrossings` decides.
 
-import { motorRoadClass, PEDESTRIAN_ROAD_TAGS } from './road_proximity.mjs';
+import { motorRoadClass, ROAD_ACCESS_TAGS } from './road_proximity.mjs';
 import { crossableRoad } from './road_crossings.mjs';
 import { isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs';
 
@@ -23,7 +23,7 @@ import { isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs
 export const JOIN_ROAD_SEARCH_PAD_M = 5;
 
 /** Road tags kept: the class, whether it is on a bridge or in a tunnel, and what `motorRoadClass` reads. */
-const KEEP_TAGS = Object.freeze([...new Set(['highway', 'name', 'service', 'bridge', 'tunnel', 'layer', ...PEDESTRIAN_ROAD_TAGS])]);
+const KEEP_TAGS = Object.freeze([...new Set(['highway', 'name', 'service', 'bridge', 'tunnel', 'layer', ...ROAD_ACCESS_TAGS])]);
 
 /**
  * @typedef {{ lat: number, lon: number }} LatLon
@@ -132,9 +132,9 @@ function segmentsMeet(p1, p2, q1, q2) {
 export function joinRoadCrossings(a, b, roads) {
 	const out = [];
 	for (const road of roads) {
-		// The crossing read's own test, as across a join: it honours a road
-		// closed to motors (`access=no`, `motor_vehicle=no`) and counts an
-		// unnamed drive.
+		// The crossing read's own test, as across a join: a road
+		// `motorRoadClass` finds closed to motors is none, and an unnamed
+		// drive counts.
 		if (!crossableRoad(road.tags, { overJoin: true })) continue;
 		const highway = /** @type {string} */ (motorRoadClass(road.tags));
 		const pts = road.geometry.map(([lat, lon]) => ({ lat, lon }));

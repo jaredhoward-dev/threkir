@@ -390,6 +390,12 @@
             "at_m": 13495
           },
           {
+            "kind": "road",
+            "length_m": 105,
+            "name": "Virginia Creeper Trail",
+            "at_m": 13696
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "Alvarado Road",
@@ -474,6 +480,12 @@
             "gain_m": 18,
             "length_m": 60,
             "at_m": 27649
+          },
+          {
+            "kind": "road",
+            "length_m": 105,
+            "name": "Virginia Creeper Trail",
+            "at_m": 28394
           },
           {
             "kind": "crossing",
@@ -748,6 +760,12 @@
             "at_m": 13565
           },
           {
+            "kind": "road",
+            "length_m": 105,
+            "name": "Virginia Creeper Trail",
+            "at_m": 13766
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "Alvarado Road",
@@ -909,6 +927,12 @@
             "gain_m": 18,
             "length_m": 60,
             "at_m": 35384
+          },
+          {
+            "kind": "road",
+            "length_m": 105,
+            "name": "Virginia Creeper Trail",
+            "at_m": 36129
           },
           {
             "kind": "crossing",

@@ -3038,7 +3038,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:00:01Z",
+  "osm_base": "2026-12-03T23:27:18Z",
   "ends": [
    {
     "lat": 38.739576,
@@ -3082,6 +3082,11 @@
       "id": 20391538,
       "name": "Skyline Drive",
       "highway": "secondary",
+      "access": {
+       "goods": "no",
+       "hgv": "no",
+       "motor_vehicle": "yes"
+      },
       "line": [
        {"lat":38.7385322,"lng":-78.3080015},
        {"lat":38.7386134,"lng":-78.3078706},

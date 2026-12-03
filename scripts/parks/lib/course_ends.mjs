@@ -9,7 +9,7 @@
 // field from a checked primitive, so a malformed response stops the fetch
 // rather than landing in a reviewed file. The build then reads it offline.
 
-import { PEDESTRIAN_ROAD_TAGS, distanceToLineM, motorRoadClass } from './road_proximity.mjs';
+import { ROAD_ACCESS_TAGS, ROAD_FETCH_PATTERN, distanceToLineM, motorRoadClass } from './road_proximity.mjs';
 import { haversineM } from './course_geometry.mjs';
 import { isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs';
 
@@ -69,14 +69,17 @@ export const AREA_ACCESS_REFUSED = PARKING_ACCESS_REFUSED;
 const PARKING_TAGS = Object.freeze(['amenity', 'access', 'name', 'fee', 'parking']);
 const ROAD_TAGS = Object.freeze(['highway', 'name']);
 const AREA_TAGS = Object.freeze([...Object.keys(ENCLOSING_AREA_TAGS), 'access', 'barrier', 'highway', 'name', 'type']);
-/** What `motorRoadClass` reads; only `ROAD_TAGS` is written to the snapshot. */
-const ROAD_CLASS_TAGS = Object.freeze([...ROAD_TAGS, ...PEDESTRIAN_ROAD_TAGS]);
+/** What `motorRoadClass` reads; `ROAD_TAGS` are the road's own fields, the rest its `access` in the snapshot. */
+const ROAD_CLASS_TAGS = Object.freeze([...ROAD_TAGS, ...ROAD_ACCESS_TAGS]);
 
 /**
  * @typedef {{ lat: number, lng: number }} LatLng
  * @typedef {{ id: string, tag: string, name: string | null }} EnclosingArea
  * @typedef {{ id: string, lat: number, lng: number, m: number, tags: Record<string, string>, inside?: EnclosingArea[] }} Parking
- * @typedef {{ id: number, name: string | null, highway: string, line: LatLng[] }} EndRoad
+ * @typedef {{ id: number, name: string | null, highway: string, access?: Record<string, string>, line: LatLng[] }} EndRoad
+ *   `access` holds the `ROAD_ACCESS_TAGS` the road carries, so `endRoadCounts`
+ *   decides it again from the snapshot; a road fetched before it was kept has
+ *   none and counts.
  * @typedef {{ lat: number, lng: number, parking: Parking[], roads: EndRoad[] }} CourseEnd
  */
 
@@ -185,17 +188,19 @@ export function parseCourseEnds(body, ends) {
 		}
 		if (el.type !== 'way') throw new Error(`${what} is neither a car park nor a road`);
 		const tags = checkedTags(el.tags, ROAD_CLASS_TAGS, what);
-		const roadClass = motorRoadClass(tags);
-		if (roadClass === null) {
-			// The query asks for every pedestrian way; a car-free one is no road.
-			if (tags.highway === 'pedestrian') continue;
+		if (!new RegExp(ROAD_FETCH_PATTERN).test(tags.highway ?? '')) {
 			throw new Error(`${what} has highway ${JSON.stringify(tags.highway)}, not a motor road`);
 		}
+		// The query asks for every pedestrian way and every road whatever its
+		// access; one closed to motors (a car-free park drive) is no road.
+		if (motorRoadClass(tags) === null) continue;
 		if (!Array.isArray(el.geometry) || el.geometry.length < 2) throw new Error(`${what} has no geometry`);
+		const access = Object.fromEntries(Object.entries(tags).filter(([k]) => ROAD_ACCESS_TAGS.includes(k)));
 		roads.push({
 			id: el.id,
 			name: tags.name ?? null,
 			highway: /** @type {string} */ (tags.highway),
+			...(Object.keys(access).length > 0 ? { access } : {}),
 			line: el.geometry.map((/** @type {unknown} */ g, /** @type {number} */ i) => point(g, `${what} point ${i}`)),
 		});
 	}
@@ -304,4 +309,18 @@ export function publicParking(p) {
 	if (PARKING_ACCESS_REFUSED.includes(access)) return false;
 	if ((p.inside?.length ?? 0) > 0 && !PARKING_ACCESS_OPEN.includes(access) && p.tags.fee !== 'yes') return false;
 	return true;
+}
+
+/**
+ * Whether a fetched course-end road still counts as a motor road, by
+ * `motorRoadClass` over its class and the access tags the fetch kept. A road
+ * without `access` counts, as it did: the parse kept only roads
+ * `motorRoadClass` counted, and a pedestrian way kept before its tags were
+ * would read as car-free without them.
+ *
+ * @param {EndRoad} road
+ */
+export function endRoadCounts(road) {
+	if (road.access === undefined) return true;
+	return motorRoadClass({ ...road.access, highway: road.highway }) !== null;
 }

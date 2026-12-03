@@ -2519,7 +2519,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:09:06Z",
+  "osm_base": "2026-12-03T23:31:28Z",
   "ends": [
    {
     "lat": 37.306752,
@@ -2626,6 +2626,9 @@
       "id": 19967880,
       "name": null,
       "highway": "service",
+      "access": {
+       "motor_vehicle": "private"
+      },
       "line": [
        {"lat":37.3186937,"lng":-78.3295056},
        {"lat":37.318906,"lng":-78.329816},
@@ -3117,6 +3120,9 @@
       "id": 1132498087,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":37.3235281,"lng":-78.3375219},
        {"lat":37.3234908,"lng":-78.3375098},
@@ -3138,6 +3144,9 @@
       "id": 1132498088,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":37.3234417,"lng":-78.3372107},
        {"lat":37.3235281,"lng":-78.3375219},
@@ -3277,6 +3286,9 @@
       "id": 20404890,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":37.2236719,"lng":-78.2405751},
        {"lat":37.2237205,"lng":-78.2406271},
@@ -3324,6 +3336,9 @@
       "id": 20404915,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":37.223949,"lng":-78.242005},
        {"lat":37.224017,"lng":-78.242017},
@@ -3369,6 +3384,9 @@
       "id": 20414770,
       "name": "Prince Edward Highway",
       "highway": "trunk",
+      "access": {
+       "hgv": "designated"
+      },
       "line": [
        {"lat":37.316053,"lng":-78.47355},
        {"lat":37.3158633,"lng":-78.4748257},
@@ -3624,6 +3642,9 @@
       "id": 20414775,
       "name": "Prince Edward Highway",
       "highway": "trunk",
+      "access": {
+       "hgv": "designated"
+      },
       "line": [
        {"lat":37.270573,"lng":-78.670866},
        {"lat":37.269973,"lng":-78.668973},

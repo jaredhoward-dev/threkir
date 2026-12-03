@@ -4076,7 +4076,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:02:06Z",
+  "osm_base": "2026-12-03T23:22:17Z",
   "ends": [
    {
     "lat": 40.784416,
@@ -4131,20 +4131,7 @@
       "inside": []
      }
     ],
-    "roads": [
-     {
-      "id": 224424139,
-      "name": "East 90th Street",
-      "highway": "service",
-      "line": [
-       {"lat":40.7842128,"lng":-73.9588732},
-       {"lat":40.7841793,"lng":-73.9587957},
-       {"lat":40.7841556,"lng":-73.9587388},
-       {"lat":40.7841303,"lng":-73.958678},
-       {"lat":40.7840871,"lng":-73.9585567}
-      ]
-     }
-    ]
+    "roads": []
    },
    {
     "lat": 40.781787,
@@ -4191,6 +4178,9 @@
       "id": 5671690,
       "name": "86th Street Transverse",
       "highway": "secondary",
+      "access": {
+       "hgv": "destination"
+      },
       "line": [
        {"lat":40.7813573,"lng":-73.9624476},
        {"lat":40.7813051,"lng":-73.9624368},
@@ -4203,6 +4193,9 @@
       "id": 992605605,
       "name": "86th Street Transverse",
       "highway": "secondary",
+      "access": {
+       "hgv": "destination"
+      },
       "line": [
        {"lat":40.7814954,"lng":-73.9626819},
        {"lat":40.7816986,"lng":-73.9629964}
@@ -4212,6 +4205,10 @@
       "id": 1080863338,
       "name": "86th Street Transverse",
       "highway": "secondary",
+      "access": {
+       "hgv": "destination",
+       "motor_vehicle": "yes"
+      },
       "line": [
        {"lat":40.7812573,"lng":-73.9621039},
        {"lat":40.7812947,"lng":-73.9622116},
@@ -4224,6 +4221,9 @@
       "id": 1306411980,
       "name": "86th Street Transverse",
       "highway": "secondary",
+      "access": {
+       "hgv": "destination"
+      },
       "line": [
        {"lat":40.7813573,"lng":-73.9624476},
        {"lat":40.7814954,"lng":-73.9626819}

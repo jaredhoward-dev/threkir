@@ -3663,7 +3663,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:05:06Z",
+  "osm_base": "2026-12-03T23:30:23Z",
   "ends": [
    {
     "lat": 36.88438,
@@ -3744,29 +3744,6 @@
        {"lat":36.88398,"lng":-80.856618},
        {"lat":36.884019,"lng":-80.856553},
        {"lat":36.884046,"lng":-80.856478}
-      ]
-     },
-     {
-      "id": 20555437,
-      "name": null,
-      "highway": "service",
-      "line": [
-       {"lat":36.884046,"lng":-80.856478},
-       {"lat":36.88406,"lng":-80.856507},
-       {"lat":36.884088,"lng":-80.856542},
-       {"lat":36.884151,"lng":-80.856598},
-       {"lat":36.884209,"lng":-80.85663},
-       {"lat":36.884272,"lng":-80.856645},
-       {"lat":36.884843,"lng":-80.856657},
-       {"lat":36.884881,"lng":-80.856673},
-       {"lat":36.884912,"lng":-80.856704},
-       {"lat":36.884932,"lng":-80.856747},
-       {"lat":36.884939,"lng":-80.856789},
-       {"lat":36.884925,"lng":-80.856912},
-       {"lat":36.884894,"lng":-80.857198},
-       {"lat":36.884884,"lng":-80.857431},
-       {"lat":36.884889,"lng":-80.857463},
-       {"lat":36.884896,"lng":-80.857484}
       ]
      },
      {
@@ -4327,6 +4304,9 @@
       "id": 20539920,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":36.851341,"lng":-80.91972},
        {"lat":36.851291,"lng":-80.919809},
@@ -4366,6 +4346,9 @@
       "id": 20551277,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":36.85283,"lng":-80.920068},
        {"lat":36.852755,"lng":-80.920033},
@@ -4387,6 +4370,9 @@
       "id": 20559741,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":36.8507617,"lng":-80.9205832},
        {"lat":36.85075,"lng":-80.920355},
@@ -4431,6 +4417,9 @@
       "id": 613773051,
       "name": "East Main Street",
       "highway": "primary",
+      "access": {
+       "hgv": "designated"
+      },
       "line": [
        {"lat":37.040902,"lng":-80.739229},
        {"lat":37.041045,"lng":-80.739431},
@@ -4618,6 +4607,9 @@
       "id": 20443727,
       "name": "East Main Street",
       "highway": "primary",
+      "access": {
+       "hgv": "designated"
+      },
       "line": [
        {"lat":37.0425133,"lng":-80.7442535},
        {"lat":37.042547,"lng":-80.744589},
