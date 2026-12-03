@@ -21,6 +21,7 @@
    "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27CONG%27&outFields=*&f=geojson"
   ],
   "designated": [
+   192541913,
    192541915,
    192541916,
    192542160,
@@ -67,7 +68,8 @@
    "Permits: the Compendium lists special events as needing a permit from the superintendent (36 CFR 1.6, 2.50), and groups of more than 25 need a permit for a public assembly (36 CFR 2.51); an organised race should ask the park first (nps.gov/cong/learn/management/compendium.htm, checked 2026-12-02).",
    "Every walked way follows a CONG line in the NPS Public Trails layer within 25 m (Elevated Boardwalk, Lower Boardwalk, Bluff, Bluff Extension, Dog Trail, Picnic Trail, Longleaf Trail, Weston Lake Loop and Oakridge, all Non-Motorized), except the east end of OSM way 1245929982 (Boardwalk Loop, tagged bridge=boardwalk), where the layer has an 80 m gap in the Lower Boardwalk beside the Weston Lake Loop junction; the NPS Park Trail Guide (2025) draws the Boardwalk Trail there as one continuous 2.6 mile loop (checked 2026-12-02).",
    "Left out before scouting: the Sims Trail, which the NPS Public Trails layer marks Decommissioned although the trail pages still list it; OSM ways that follow no CONG line (unnamed tracks and paths, and parts of the Kingsnake Trail OSM draws away from the NPS line); and the Kingsnake Trail, where NPS reports Bridge K out over a slough (nps.gov/cong/planyourvisit/Trail-Information.htm and the NPS Public Trails layer, checked 2026-12-02).",
-   "Pets must be on a leash of six feet or less (NPS Park Trail Guide 2025, nps.gov/cong/planyourvisit/upload/CONG-Trails-2025.pdf, checked 2026-12-02)."
+   "Pets must be on a leash of six feet or less (NPS Park Trail Guide 2025, nps.gov/cong/planyourvisit/upload/CONG-Trails-2025.pdf, checked 2026-12-02).",
+   "OSM way 192541913 (Boardwalk Loop, the low boardwalk south-west from the Firefly Trail end), which only the 10K lead-in walks, follows the Lower Boardwalk line (Existing, Non-Motorized, wood) of the NPS Public Trails layer within 10 m at every node (checked 2026-12-03); it floods with the rest of the low boardwalk."
   ]
  },
  "courses": [],
@@ -97,14 +99,14 @@
     1245929983
    ],
    "lead_in_via": [
-    7522975837,
-    7522975838,
-    7522975839,
-    8869073613,
-    7522975840,
-    7522979836
+    8869117715,
+    8869117712,
+    7522965865,
+    8869141466
    ],
    "loop_via": [
+    8869141466,
+    8869141465,
     7522979836,
     7522975840,
     7522975839,
@@ -130,17 +132,11 @@
     4598123307,
     7522979836,
     2030935008,
-    8869141466,
-    7522965865,
-    8869117712,
-    8869117711,
-    8869141466,
-    8869141465,
-    7522979836
+    8869141466
    ],
-   "start_note": "One lap of a 4.95 km Harry Hampton loop: west on the Longleaf Trail across National Park Road, the Bluff Trail loop through the upland pines, then the whole Boardwalk Trail loop (elevated and low boardwalk) through the old-growth bottomland forest and a short out-and-back on the Firefly Trail. Flat; about half the lap is boardwalk, the rest packed earth with some mud and roots. Hiking only, no bikes. No entrance fee. The low boardwalk floods about ten times a year: check conditions first.",
+   "start_note": "Start and finish on the Firefly Trail east of the visitor center. Out along the Firefly Trail to the visitor center, one lap of a 4.5 km Harry Hampton loop (west on the Longleaf Trail across National Park Road, the Bluff Trail loop through the upland pines, then the whole Boardwalk Trail loop, elevated and low boardwalk, through the old-growth bottomland forest), and back along the Firefly Trail to the finish. Flat; about half the loop is boardwalk, the rest packed earth with some mud and roots. Hiking only, no bikes. No entrance fee. The low boardwalk floods about ten times a year: check conditions first.",
    "route_guide": {
-    "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Longleaf Trail just west of the visitor center, a few metres short of where it meets the top of the Boardwalk Trail.",
+    "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Firefly Trail about 170 m east-southeast of the lot, about 260 m out along the trail from its junction by the visitor center.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 3
@@ -153,6 +149,7 @@
    "laps": 2,
    "surface": "trail",
    "osm_ways": [
+    192541913,
     192541915,
     192541916,
     192542160,
@@ -170,14 +167,15 @@
     1245929983
    ],
    "lead_in_via": [
-    7522975837,
-    7522975838,
-    7522975839,
-    8869073613,
-    7522975840,
-    7522979836
+    2030935013,
+    8869117715,
+    8869117712,
+    7522965865,
+    8869141466
    ],
    "loop_via": [
+    8869141466,
+    8869141465,
     7522979836,
     7522975840,
     7522975839,
@@ -203,17 +201,11 @@
     4598123307,
     7522979836,
     2030935008,
-    8869141466,
-    7522965865,
-    8869117712,
-    8869117711,
-    8869141466,
-    8869141465,
-    7522979836
+    8869141466
    ],
-   "start_note": "Two laps of a 4.95 km Harry Hampton loop: west on the Longleaf Trail across National Park Road, the Bluff Trail loop through the upland pines, then the whole Boardwalk Trail loop (elevated and low boardwalk) through the old-growth bottomland forest and a short out-and-back on the Firefly Trail. Flat; about half the lap is boardwalk, the rest packed earth with some mud and roots. Hiking only, no bikes. No entrance fee. The low boardwalk floods about ten times a year: check conditions first.",
+   "start_note": "Start and finish on the low boardwalk south-east of the visitor center. Along the low boardwalk and the Firefly Trail to the visitor center, two laps of a 4.5 km Harry Hampton loop (west on the Longleaf Trail across National Park Road, the Bluff Trail loop through the upland pines, then the whole Boardwalk Trail loop, elevated and low boardwalk, through the old-growth bottomland forest), and back the same way to the finish. Flat; about half the loop is boardwalk, the rest packed earth with some mud and roots. Hiking only, no bikes. No entrance fee. The low boardwalk floods about ten times a year: check conditions first.",
    "route_guide": {
-    "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). The start line is on the Longleaf Trail just west of the visitor center, a few metres short of where it meets the top of the Boardwalk Trail.",
+    "getting_there": "Park at the Harry Hampton Visitor Center lot at the end of National Park Road (no fee). Walk the Firefly Trail east from the visitor center to its end at the low boardwalk; the start line is on the low boardwalk (Boardwalk Loop) about 150 m south-west of there, about 230 m south-east of the lot.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 3
