@@ -346,11 +346,7 @@
         1562235067
       ],
       "lead_in_via": [
-        2645350507,
-        2645350357,
-        6587166249,
-        2645350551,
-        2645350330,
+        249208830,
         6593895159
       ],
       "loop_via": [
@@ -609,7 +605,7 @@
       ],
       "start_note": "Start and finish on a short concrete path in the south-west of the park, about 40 m from the loop. One 9.9 km lap at 0 % backtracking that winds through the east and south of the park: the East Drive's pedestrian lane, Center Drive, the Midwood and Lullwater trails, the Peninsula Trail, the Lakeside paths and stretches of the bridle trail. Paved park paths with dirt, woodchip and gravel stretches. Picked by scout.mjs with the Park Drive ways added to its network; the Alliance's own 3.36-mile Park Drive loop is longer than any 5K or 10K lap the gate allows.",
       "route_guide": {
-        "getting_there": "The start line is on a short concrete path off the paths by the Lake in the south-west of the park, about 100 m in from Prospect Park Southwest. The nearest car park OSM maps as open to the public is about 440 m west, off Prospect Avenue in Windsor Terrace, and OSM maps on-street parking along Prospect Avenue; walk east to Prospect Park Southwest and follow the park paths in. On the East Drive and Center Drive keep to the pedestrian lane: cyclists ride the centre lanes.",
+        "getting_there": "The start line is on a short concrete path off the paths by the Lake in the south-west of the park, about 80 m in from Prospect Park Southwest. The nearest car park OSM maps as open to the public is about 440 m west, off Prospect Avenue in Windsor Terrace, and OSM maps on-street parking along Prospect Avenue; walk east to Prospect Park Southwest and follow the park paths in. On the East Drive and Center Drive keep to the pedestrian lane: cyclists ride the centre lanes.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 12
