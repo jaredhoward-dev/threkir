@@ -668,12 +668,6 @@
             "at_m": 3090
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Harvey-Jones Lane",
-            "at_m": 3708
-          },
-          {
             "kind": "checkpoint",
             "at_m": 5000,
             "order": 2,
@@ -816,12 +810,6 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Harvey-Jones Lane",
-            "at_m": 46292
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
             "name": "Five Forks Road",
             "at_m": 46910
           },
@@ -951,12 +939,6 @@
             "crossing": "road",
             "name": "Five Forks Road",
             "at_m": 3090
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Harvey-Jones Lane",
-            "at_m": 3708
           },
           {
             "kind": "checkpoint",
@@ -1237,12 +1219,6 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Harvey-Jones Lane",
-            "at_m": 76760
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
             "name": "Five Forks Road",
             "at_m": 77377
           },
@@ -1393,12 +1369,6 @@
             "crossing": "road",
             "name": "Five Forks Road",
             "at_m": 3090
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Harvey-Jones Lane",
-            "at_m": 3708
           },
           {
             "kind": "checkpoint",
@@ -1745,12 +1715,6 @@
             "crossing": "road",
             "name": "Sulphur Spring Road",
             "at_m": 93634
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Harvey-Jones Lane",
-            "at_m": 96292
           },
           {
             "kind": "crossing",

@@ -131,18 +131,6 @@
             "at_m": 1898
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Sierra Circle",
-            "at_m": 1908
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Sierra Circle",
-            "at_m": 2009
-          },
-          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
@@ -221,18 +209,6 @@
             "at_m": 3750,
             "order": 3,
             "of": 3
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Tecoya Road",
-            "at_m": 3822
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Village Drive",
-            "at_m": 3970
           },
           {
             "kind": "junction",
@@ -350,22 +326,10 @@
             "at_m": 1959
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Sierra Circle",
-            "at_m": 1969
-          },
-          {
             "kind": "checkpoint",
             "at_m": 2000,
             "order": 1,
             "of": 4
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Sierra Circle",
-            "at_m": 2070
           },
           {
             "kind": "junction",
@@ -501,18 +465,6 @@
             "crossing": "road",
             "name": "Village Drive",
             "at_m": 8539
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Tecoya Road",
-            "at_m": 8761
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Village Drive",
-            "at_m": 8909
           },
           {
             "kind": "junction",

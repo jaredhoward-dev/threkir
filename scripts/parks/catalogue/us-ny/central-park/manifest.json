@@ -279,12 +279,6 @@
           },
           {
             "kind": "crossing",
-            "crossing": "road",
-            "name": "Terrace Drive",
-            "at_m": 435
-          },
-          {
-            "kind": "crossing",
             "crossing": "bridge",
             "at_m": 986
           },
@@ -331,12 +325,6 @@
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 2237
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Terrace Drive",
-            "at_m": 2678
           },
           {
             "kind": "crossing",

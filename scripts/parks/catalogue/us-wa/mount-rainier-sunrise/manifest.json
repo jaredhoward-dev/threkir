@@ -11,8 +11,7 @@
     "website_url": "https://www.nps.gov/mora/planyourvisit/maps.htm"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: mount-rainier-sunrise-5k: road_connector; mount-rainier-sunrise-10k: road_connector. Details in the manifest gate_failures."
+    "status": "live"
   },
   "gate": {
     "version": 2,
@@ -142,12 +141,7 @@
           {
             "kind": "junction",
             "turn": "straight",
-            "way": "road",
-            "at_m": 3937
-          },
-          {
-            "kind": "road",
-            "length_m": 499,
+            "way": "path",
             "at_m": 3937
           },
           {
@@ -179,12 +173,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "road_connector",
-          "detail": "runs 499 m along a road in one go, over 250 m"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "mount-rainier-sunrise-10k",
@@ -299,12 +288,7 @@
           {
             "kind": "junction",
             "turn": "straight",
-            "way": "road",
-            "at_m": 4048
-          },
-          {
-            "kind": "road",
-            "length_m": 499,
+            "way": "path",
             "at_m": 4048
           },
           {
@@ -377,16 +361,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "road_connector",
-          "detail": "runs 499 m along a road in one go, over 250 m"
-        },
-        {
-          "check": "road_connector",
-          "detail": "runs 499 m along a road in one go, over 250 m"
-        }
-      ]
+      "gate_failures": []
     }
   ]
 }

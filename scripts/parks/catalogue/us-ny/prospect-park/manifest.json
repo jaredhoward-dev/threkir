@@ -397,13 +397,6 @@
             "at_m": 4635
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Wellhouse Drive",
-            "signal": true,
-            "at_m": 4652
-          },
-          {
             "kind": "surface",
             "surface": "gravel",
             "at_m": 4655

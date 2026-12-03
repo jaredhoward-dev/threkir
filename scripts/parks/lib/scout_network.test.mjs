@@ -83,10 +83,30 @@ test('classifyWay walks a road closed to motors as trail, and skips one open to 
 	assert.deepEqual(classifyWay({ highway: 'service', motor_vehicle: 'no', surface: 'asphalt' }), { use: 'trail' });
 	assert.deepEqual(classifyWay({ highway: 'residential', vehicle: 'no' }), { use: 'trail' });
 	assert.deepEqual(classifyWay({ highway: 'service' }), { use: 'skip', reason: 'highway=service' });
-	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'private' }).use, 'skip', 'a private drive has cars');
+	assert.deepEqual(classifyWay({ highway: 'service', motor_vehicle: 'private' }), { use: 'trail' }, 'authorised vehicles only, as on a car-free park drive');
+	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'private', bus: 'yes' }).use, 'skip', 'a bus open on its own');
 	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'no', psv: 'yes' }).use, 'skip', 'a bus road');
 	assert.equal(classifyWay({ highway: 'service', access: 'no' }).use, 'skip', 'access=no without foot=yes is closed on foot too');
 	assert.deepEqual(classifyWay({ highway: 'service', access: 'no', foot: 'yes' }), { use: 'trail' });
+});
+
+test('a car-free service road joins the trail network; one open to cars does not', () => {
+	const nodes = { 1: { lat: 0, lon: 0 }, 2: { lat: 0, lon: 0.001 }, 3: { lat: 0.001, lon: 0.001 }, 4: { lat: 0.001, lon: 0 } };
+	const loop = (/** @type {Record<string, string>} */ tags) =>
+		buildNetwork({
+			ways: [
+				{ id: 1, nodes: [1, 2, 3], tags },
+				{ id: 2, nodes: [3, 4, 1], tags: { highway: 'footway' } },
+			],
+			nodes,
+		});
+	for (const tags of [
+		{ highway: 'service', name: 'Percy Warner Loop', motor_vehicle: 'no', surface: 'asphalt' },
+		{ highway: 'service', motor_vehicle: 'private' },
+	]) {
+		assert.deepEqual(loop(tags).edges.flatMap((e) => e.wayIds).sort(), [1, 2], JSON.stringify(tags));
+	}
+	assert.deepEqual(loop({ highway: 'service', name: 'Lot Road' }).edges.flatMap((e) => e.wayIds), [2]);
 });
 
 test('overpassQuery scopes to a boundary or a radius, and refuses anything else', () => {

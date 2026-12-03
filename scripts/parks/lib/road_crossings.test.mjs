@@ -38,6 +38,11 @@ test('crossableRoad takes motor roads cars use, and named service roads only', (
 	assert.equal(crossableRoad({ highway: 'primary', tunnel: 'yes' }), false);
 	assert.equal(crossableRoad({ highway: 'unclassified', motor_vehicle: 'no' }), false);
 	assert.equal(crossableRoad({ highway: 'unclassified', access: 'no' }), false);
+	assert.equal(crossableRoad({ highway: 'unclassified', access: 'no', motor_vehicle: 'yes' }), true, 'motor_vehicle outranks access');
+	assert.equal(crossableRoad({ highway: 'unclassified', motor_vehicle: 'no', psv: 'yes' }), true, 'buses and taxis open on their own');
+	assert.equal(crossableRoad({ highway: 'unclassified', motor_vehicle: 'no', psv: 'no' }), false);
+	assert.equal(crossableRoad({ highway: 'service', name: 'Ranger Drive', motor_vehicle: 'private' }), false, 'authorised vehicles only (decisions § 2826)');
+	assert.equal(crossableRoad({ highway: 'service', name: 'Ranger Drive', access: 'private', psv: 'yes' }), true);
 	// Across a trail_review join an unnamed drive or parking aisle counts too (decisions § 2817).
 	assert.equal(crossableRoad({ highway: 'service' }, { overJoin: true }), true);
 	assert.equal(crossableRoad({ highway: 'service', service: 'parking_aisle' }, { overJoin: true }), true);
@@ -89,7 +94,7 @@ test('parseRoadCrossings keeps a pedestrian way open to motors with its access t
 	], 'every motor road keeps the access tags motorRoadClass reads, and drops the rest');
 });
 
-test('parseRoadCrossings drops a road closed to motors and keeps a private drive', () => {
+test('parseRoadCrossings drops a road closed to motors, private included, and keeps one a motor mode opens', () => {
 	const body = {
 		elements: [
 			{ type: 'node', id: 2, lat: 0, lon: 0.0005 },
@@ -101,7 +106,7 @@ test('parseRoadCrossings drops a road closed to motors and keeps a private drive
 		],
 	};
 	const parsed = parseRoadCrossings(body, [2]);
-	assert.deepEqual(parsed['2'].roads.map((r) => r.id), [71, 72], 'a bus open on its own keeps a motor_vehicle=no road');
+	assert.deepEqual(parsed['2'].roads.map((r) => r.id), [72], 'a private drive is dropped; a bus open on its own keeps a motor_vehicle=no road');
 });
 
 test('signalAtNode reads the three ways OSM tags a signal on a crossing', () => {

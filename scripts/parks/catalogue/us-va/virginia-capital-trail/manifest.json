@@ -462,12 +462,6 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 6561
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
             "name": "Turkey Island Road",
             "at_m": 6826
           },
@@ -532,12 +526,6 @@
             "crossing": "road",
             "name": "Turkey Island Road",
             "at_m": 14271
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 14536
           },
           {
             "kind": "crossing",
@@ -716,12 +704,6 @@
             "crossing": "road",
             "name": "Curles Neck Road",
             "at_m": 4965
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 6561
           },
           {
             "kind": "crossing",
@@ -935,12 +917,6 @@
             "kind": "crossing",
             "crossing": "road",
             "name": "Curles Neck Road",
-            "at_m": 35634
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Curles Neck Road",
             "at_m": 37230
           },
           {
@@ -1139,12 +1115,6 @@
             "at_m": 6028,
             "order": 2,
             "of": 6
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 6561
           },
           {
             "kind": "crossing",
@@ -1591,12 +1561,6 @@
             "crossing": "road",
             "name": "Curles Neck Road",
             "at_m": 22874
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 24470
           },
           {
             "kind": "crossing",
@@ -2065,12 +2029,6 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 24470
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
             "name": "Turkey Island Road",
             "at_m": 24735
           },
@@ -2482,12 +2440,6 @@
           },
           {
             "kind": "crossing",
-            "crossing": "road",
-            "name": "Blue Crab Way",
-            "at_m": 30609
-          },
-          {
-            "kind": "crossing",
             "crossing": "bridge",
             "at_m": 30728
           },
@@ -2514,12 +2466,6 @@
             "crossing": "road",
             "name": "Two Rivers Road",
             "at_m": 35712
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Governor's Landing Road",
-            "at_m": 36672
           },
           {
             "kind": "crossing",
@@ -2947,12 +2893,6 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "Curles Neck Road",
-            "at_m": 22870
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
             "name": "Turkey Island Road",
             "at_m": 23135
           },
@@ -3207,12 +3147,6 @@
           },
           {
             "kind": "crossing",
-            "crossing": "road",
-            "name": "Blue Crab Way",
-            "at_m": 68921
-          },
-          {
-            "kind": "crossing",
             "crossing": "bridge",
             "at_m": 69041
           },
@@ -3239,12 +3173,6 @@
             "crossing": "road",
             "name": "Two Rivers Road",
             "at_m": 74024
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Governor's Landing Road",
-            "at_m": 74985
           },
           {
             "kind": "crossing",

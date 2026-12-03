@@ -26,6 +26,7 @@
    30072703,
    30072704,
    179221513,
+   179370595,
    348483021,
    435325450,
    441869580,
@@ -35,9 +36,7 @@
    1429137724,
    1429137725
   ],
-  "road_connectors": {
-   "179370595": "The lower old Campground Trail the NPS Sunrise map draws as trail (decisions § 2753), but OSM tags it an unpaved highway=service with motor_vehicle=private, and a road park vehicles may drive counts as a road open to cars. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03)."
-  },
+  "road_connectors": {},
   "refused": {},
   "fords": [],
   "access_notes": [

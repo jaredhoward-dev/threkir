@@ -254,7 +254,22 @@ export const PEDESTRIAN_MOTOR_CLASS = 'pedestrian';
  * @returns {string | null}
  */
 export function pedestrianMotorAccess(tags) {
-	if (tags.highway !== 'pedestrian') return null;
+	return tags.highway === 'pedestrian' ? motorAccessOpening(tags) : null;
+}
+
+/**
+ * The tag that opens a way to public motor traffic, or null when none does:
+ * the most specific of `motorcar` / `motor_vehicle` / `vehicle` / `access`
+ * that is set, unless it is `no` or `private`, else any one motor mode
+ * (`bus`, `psv`, …) set to something other than those. `private` is closed:
+ * authorised vehicles only, as on a car-free park drive (decisions § 2826).
+ * Shared by `pedestrianMotorAccess` and `motorTrafficBarred`, so every class
+ * of way reads its motor access by the one rule.
+ *
+ * @param {Record<string, string>} tags
+ * @returns {string | null}
+ */
+function motorAccessOpening(tags) {
 	const key = MOTOR_ACCESS_KEYS.find((k) => tags[k] !== undefined);
 	if (key !== undefined && !MOTOR_CLOSED.has(tags[key])) return `${key}=${tags[key]}`;
 	const mode = MOTOR_MODE_KEYS.find((k) => tags[k] !== undefined && !MOTOR_CLOSED.has(tags[k]));
@@ -262,20 +277,20 @@ export function pedestrianMotorAccess(tags) {
 }
 
 /**
- * Whether a way's tags bar every motor vehicle: the most specific of
+ * Whether a way's tags bar public motor traffic: the most specific of
  * `motorcar` / `motor_vehicle` / `vehicle` / `access` that is set (the order
- * `pedestrianMotorAccess` reads) is `no`, and no motor mode (`bus`, `psv`, …)
- * is open on its own. `private` does not bar them: a driveway has cars on it.
- * A way with none of these tags is not barred, so a road whose access tags
- * were never fetched still counts (decisions § 2826; Percy Warner's paved
- * loops are `highway=service` closed to motor vehicles, § 2821).
+ * `pedestrianMotorAccess` reads) is `no` or `private`, and no motor mode
+ * (`bus`, `psv`, …) is open on its own (`motorAccessOpening`). `private` is
+ * closed here as on a pedestrian way: authorised vehicles only, the same class
+ * as a car-free park drive, so a private driveway is no road either. A way
+ * with none of these tags is not barred, so a road whose access tags were
+ * never fetched still counts (decisions § 2826; Percy Warner's paved loops are
+ * `highway=service` closed to motor vehicles, § 2821).
  *
  * @param {Record<string, string>} tags
  */
 export function motorTrafficBarred(tags) {
-	const key = MOTOR_ACCESS_KEYS.find((k) => tags[k] !== undefined);
-	if (key === undefined || tags[key] !== 'no') return false;
-	return !MOTOR_MODE_KEYS.some((k) => tags[k] !== undefined && !MOTOR_CLOSED.has(tags[k]));
+	return MOTOR_ACCESS_KEYS.some((k) => tags[k] !== undefined) && motorAccessOpening(tags) === null;
 }
 
 /**

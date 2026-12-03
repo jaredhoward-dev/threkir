@@ -131,7 +131,7 @@ test('a pedestrian way open to motors is an end road; a car-free one or a plaza 
 	assert.throws(() => parseCourseEnds({ elements: [{ type: 'way', id: 23, tags: { highway: 'footway' }, geometry }] }, [end]), /not a motor road/);
 });
 
-test('a road closed to motors is no end road; a private drive is, and each keeps the access tags endRoadCounts reads', () => {
+test('a road closed to motors is no end road, private included; each kept road keeps the access tags endRoadCounts reads', () => {
 	const geometry = [{ lat: 37.5002, lon: -77.501 }, { lat: 37.5002, lon: -77.499 }];
 	const body = {
 		elements: [
@@ -144,16 +144,16 @@ test('a road closed to motors is no end road; a private drive is, and each keeps
 	const [e] = parseCourseEnds(body, [end]);
 	assert.deepEqual(
 		e.roads.map((r) => [r.id, r.access]),
-		[[31, { access: 'private' }], [32, { access: 'no', motor_vehicle: 'yes' }], [33, undefined]],
-		'the car-free loop is dropped; the most specific key decides, so motor_vehicle=yes keeps way 32',
+		[[32, { access: 'no', motor_vehicle: 'yes' }], [33, undefined]],
+		'the car-free loop and the private driveway are dropped; the most specific key decides, so motor_vehicle=yes keeps way 32',
 	);
-	assert.deepEqual(e.roads.map(endRoadCounts), [true, true, true]);
+	assert.deepEqual(e.roads.map(endRoadCounts), [true, true]);
 });
 
 test('endRoadCounts decides a stored road by its access tags, and counts one fetched without them', () => {
 	const line = [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.001 }];
 	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', access: { motor_vehicle: 'no' }, line }), false);
-	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', access: { motor_vehicle: 'private' }, line }), true);
+	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', access: { motor_vehicle: 'private' }, line }), false, 'authorised vehicles only');
 	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'service', line }), true, 'no access tags: counted, as before');
 	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'pedestrian', line }), true, 'a pedestrian road kept before its tags were');
 	assert.equal(endRoadCounts({ id: 1, name: null, highway: 'pedestrian', access: { motor_vehicle: 'no' }, line }), false);

@@ -340,12 +340,6 @@
           },
           {
             "kind": "crossing",
-            "crossing": "road",
-            "name": "Jenny Lake Exum Road",
-            "at_m": 19872
-          },
-          {
-            "kind": "crossing",
             "crossing": "bridge",
             "at_m": 20170
           },

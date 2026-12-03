@@ -531,8 +531,8 @@ test('assertTrailReview refuses a designated pedestrian way open to motor traffi
 	}
 });
 
-test('assertTrailReview refuses a designated motor road open to motors, private included, and takes a car-free one as designated', () => {
-	for (const tags of [{ highway: 'service' }, { highway: 'service', motor_vehicle: 'private' }, { highway: 'residential', access: 'no', motor_vehicle: 'yes' }]) {
+test('assertTrailReview refuses a designated motor road open to motors, and takes a car-free or private one as designated', () => {
+	for (const tags of [{ highway: 'service' }, { highway: 'service', motor_vehicle: 'private', psv: 'yes' }, { highway: 'residential', access: 'no', motor_vehicle: 'yes' }]) {
 		const ways = loopWays.map((w) => (w.id === 11 ? { ...w, tags } : w));
 		assert.throws(
 			() => assertTrailReview(square, ways, reviewed()),
@@ -542,7 +542,8 @@ test('assertTrailReview refuses a designated motor road open to motors, private 
 		assert.deepEqual(assertTrailReview(square, ways, reviewed({ designated: [10, 12], road_connectors: { 11: 'park road' } })), []);
 	}
 	// Percy Warner's paved loops: highway=service closed to motor vehicles (decisions § 2821).
-	for (const tags of [{ highway: 'service', motor_vehicle: 'no' }, { highway: 'service', access: 'no', foot: 'yes' }]) {
+	// A private road is closed to public motor traffic, as a pedestrian way's is (decisions § 2826).
+	for (const tags of [{ highway: 'service', motor_vehicle: 'no' }, { highway: 'service', access: 'no', foot: 'yes' }, { highway: 'service', motor_vehicle: 'private' }]) {
 		const ways = loopWays.map((w) => (w.id === 11 ? { ...w, tags } : w));
 		assert.deepEqual(assertTrailReview(square, ways, reviewed()), [], JSON.stringify(tags));
 	}

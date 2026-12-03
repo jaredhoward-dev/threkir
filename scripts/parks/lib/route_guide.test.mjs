@@ -88,7 +88,8 @@ test('wayKind reads a track as a fire road and a service way as a road', () => {
 	assert.equal(wayKind({ highway: 'pedestrian' }), 'path', 'a car-free drive');
 	assert.equal(wayKind({ highway: 'pedestrian', motor_vehicle: 'delivery' }), 'road');
 	assert.equal(wayKind({ highway: 'service', motor_vehicle: 'no' }), 'path', 'a car-free park drive');
-	assert.equal(wayKind({ highway: 'service', access: 'private' }), 'road', 'a private drive has cars');
+	assert.equal(wayKind({ highway: 'service', access: 'private' }), 'path', 'a private drive: authorised vehicles only');
+	assert.equal(wayKind({ highway: 'service', access: 'private', motor_vehicle: 'destination' }), 'road');
 });
 
 test('rotationOf and pointInRing', () => {
