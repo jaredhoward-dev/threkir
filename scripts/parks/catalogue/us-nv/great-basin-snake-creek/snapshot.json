@@ -542,7 +542,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:09:18Z",
+  "osm_base": "2026-12-03T22:10:05Z",
   "ends": [
    {
     "lat": 38.925064,
@@ -556,7 +556,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1232544706",
@@ -568,7 +569,8 @@
        "amenity": "parking",
        "name": "Snake Creek Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -585,7 +587,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1232544706",
@@ -597,7 +600,8 @@
        "amenity": "parking",
        "name": "Snake Creek Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

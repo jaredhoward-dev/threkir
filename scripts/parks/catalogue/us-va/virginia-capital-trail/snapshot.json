@@ -9164,8 +9164,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:05:06Z",
   "ends": [
    {
     "lat": 37.435446,
@@ -9180,7 +9182,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9233,7 +9236,8 @@
       "tags": {
        "access": "yes",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9316,7 +9320,8 @@
        "fee": "no",
        "name": "Great Shiplock Park",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/225586234",
@@ -9327,7 +9332,8 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/225586233",
@@ -9338,7 +9344,31 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/389993688",
+      "lat": 37.5291005,
+      "lng": -77.4218301,
+      "m": 291,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/225586231",
+      "lat": 37.5294924,
+      "lng": -77.4248914,
+      "m": 472,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9676,7 +9706,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/562195634",
@@ -9686,7 +9717,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/562205100",
@@ -9698,7 +9730,21 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/562195630",
+      "lat": 37.3414194,
+      "lng": -77.0725619,
+      "m": 334,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9844,7 +9890,8 @@
       "tags": {
        "access": "yes",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9943,7 +9990,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363665233",
@@ -9954,7 +10002,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363665241",
@@ -9965,7 +10014,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -10095,7 +10145,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1370731106",
@@ -10105,7 +10156,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1370731105",
@@ -10115,7 +10167,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -10185,7 +10238,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/741241139",
@@ -10194,7 +10248,8 @@
       "m": 242,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363665233",
@@ -10205,7 +10260,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

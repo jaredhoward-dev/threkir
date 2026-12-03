@@ -2182,10 +2182,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-01",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-01T22:31:01Z",
+  "osm_base": "2026-12-03T22:06:03Z",
   "ends": [
    {
     "lat": 36.708299,
@@ -2201,7 +2201,8 @@
        "amenity": "parking",
        "name": "Virginia Creeper Trail Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/605300791",
@@ -2213,7 +2214,8 @@
        "amenity": "parking",
        "name": "Virginia Creeper Trail Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1525648066",
@@ -2223,7 +2225,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -2269,42 +2272,45 @@
     ]
    },
    {
-    "lat": 36.70887,
-    "lng": -81.971169,
+    "lat": 36.7088,
+    "lng": -81.9711,
     "parking": [
      {
       "id": "way/605300791",
       "lat": 36.7093312,
       "lng": -81.9715949,
-      "m": 64,
+      "m": 74,
       "tags": {
        "access": "yes",
        "amenity": "parking",
        "name": "Virginia Creeper Trail Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/994895087",
       "lat": 36.7085319,
       "lng": -81.9702367,
-      "m": 91,
+      "m": 83,
       "tags": {
        "access": "yes",
        "amenity": "parking",
        "name": "Virginia Creeper Trail Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1525648066",
       "lat": 36.7061376,
       "lng": -81.974871,
-      "m": 449,
+      "m": 448,
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

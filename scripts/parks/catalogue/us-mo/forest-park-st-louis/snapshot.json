@@ -2217,7 +2217,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T20:37:47Z",
+  "osm_base": "2026-12-03T22:01:05Z",
   "ends": [
    {
     "lat": 38.644918,
@@ -2234,7 +2234,8 @@
        "fee": "no",
        "name": "History Museum Parking East Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/102759644",
@@ -2247,7 +2248,8 @@
        "fee": "no",
        "name": "History Museum Parking West Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "relation/18288300",
@@ -2260,7 +2262,8 @@
        "fee": "no",
        "name": "Visitor Center East and West Lots",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2280,7 +2283,8 @@
        "fee": "no",
        "name": "Visitor Center East and West Lots",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1202675782",
@@ -2292,7 +2296,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "relation/20743817",
@@ -2301,7 +2306,8 @@
       "m": 291,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

@@ -1653,7 +1653,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T05:02:29Z",
+  "osm_base": "2026-12-03T22:03:06Z",
   "ends": [
    {
     "lat": 31.897838,
@@ -1668,7 +1668,8 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/259289674",
@@ -1678,7 +1679,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Pine Springs Visitor Center Parking Lot"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/151435957",
@@ -1687,7 +1689,8 @@
       "m": 592,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/258127160",
@@ -1700,7 +1703,8 @@
        "fee": "no",
        "name": "Pinery Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1716,7 +1720,8 @@
       "m": 163,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/436016846",
@@ -1727,7 +1732,8 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/259289674",
@@ -1737,7 +1743,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Pine Springs Visitor Center Parking Lot"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/258127160",
@@ -1750,7 +1757,8 @@
        "fee": "no",
        "name": "Pinery Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1766,7 +1774,8 @@
       "m": 129,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/259289674",
@@ -1776,7 +1785,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Pine Springs Visitor Center Parking Lot"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/436016846",
@@ -1787,7 +1797,8 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/258127160",
@@ -1800,7 +1811,8 @@
        "fee": "no",
        "name": "Pinery Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

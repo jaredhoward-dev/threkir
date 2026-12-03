@@ -773,8 +773,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:01:05Z",
   "ends": [
    {
     "lat": 37.520244,
@@ -787,7 +789,8 @@
       "m": 285,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/298693159",
@@ -797,7 +800,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "multi-storey"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/517040263",
+        "tag": "amenity=hospital",
+        "name": "Chippenham Hospital"
+       }
+      ]
      },
      {
       "id": "way/1015746343",
@@ -807,7 +817,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "relation/15348931",
+        "tag": "amenity=school",
+        "name": "Crestwood Elementary School"
+       }
+      ]
      }
     ],
     "roads": []
@@ -823,7 +840,8 @@
       "m": 102,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/298693159",
@@ -833,7 +851,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "multi-storey"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/517040263",
+        "tag": "amenity=hospital",
+        "name": "Chippenham Hospital"
+       }
+      ]
      },
      {
       "id": "way/1027717302",
@@ -843,7 +868,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/46852955",
+        "tag": "landuse=retail",
+        "name": "Parkway Shopping Center"
+       }
+      ]
      }
     ],
     "roads": [

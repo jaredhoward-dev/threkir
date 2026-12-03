@@ -2629,7 +2629,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:57:35Z",
+  "osm_base": "2026-12-03T22:03:06Z",
   "ends": [
    {
     "lat": 29.269255,
@@ -2642,7 +2642,8 @@
       "m": 141,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1255468386",
@@ -2652,7 +2653,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Chisos Basin Parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1255468388",
@@ -2661,7 +2663,46 @@
       "m": 351,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
+     }
+    ],
+    "roads": []
+   },
+   {
+    "lat": 29.269344,
+    "lng": -103.303581,
+    "parking": [
+     {
+      "id": "way/1256708817",
+      "lat": 29.2684556,
+      "lng": -103.3024531,
+      "m": 147,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1255468386",
+      "lat": 29.2700697,
+      "lng": -103.300547,
+      "m": 305,
+      "tags": {
+       "amenity": "parking",
+       "name": "Chisos Basin Parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1255468388",
+      "lat": 29.2696538,
+      "lng": -103.2999913,
+      "m": 350,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": []

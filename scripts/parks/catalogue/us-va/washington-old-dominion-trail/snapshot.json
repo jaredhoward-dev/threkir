@@ -4963,8 +4963,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T21:58:56Z",
   "ends": [
    {
     "lat": 39.04327,
@@ -4978,7 +4980,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Washington & Old Dominion Railroad Regional Park"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1394835321",
@@ -4987,7 +4990,14 @@
       "m": 214,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/218432017",
+        "tag": "landuse=retail",
+        "name": "Old Town Center"
+       }
+      ]
      },
      {
       "id": "way/1394835320",
@@ -4996,7 +5006,43 @@
       "m": 243,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/1151078403",
+        "tag": "landuse=retail",
+        "name": null
+       }
+      ]
+     },
+     {
+      "id": "way/1394835322",
+      "lat": 39.0449462,
+      "lng": -77.4883798,
+      "m": 264,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/664745895",
+      "lat": 39.0464791,
+      "lng": -77.4854047,
+      "m": 364,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": [
+       {
+        "id": "way/572697238",
+        "tag": "landuse=retail",
+        "name": "Old Ashburn Square"
+       }
+      ]
      }
     ],
     "roads": [
@@ -5041,7 +5087,8 @@
       "tags": {
        "amenity": "parking",
        "name": "W&OD Trail Parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/317843818",
@@ -5051,7 +5098,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/518946286",
+        "tag": "landuse=retail",
+        "name": null
+       }
+      ]
      },
      {
       "id": "way/186175622",
@@ -5061,7 +5115,18 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/48237141",
+      "lat": 39.0126383,
+      "lng": -77.4311287,
+      "m": 876,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5094,7 +5159,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "multi-storey"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1316257897",
@@ -5104,7 +5170,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1316257887",
@@ -5116,7 +5183,20 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/79086343",
+      "lat": 38.9556432,
+      "lng": -77.3513313,
+      "m": 201,
+      "tags": {
+       "amenity": "parking",
+       "name": "W&OD Trail Parking",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -5133,7 +5213,14 @@
       "tags": {
        "access": "customers",
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "relation/1999911",
+        "tag": "landuse=retail",
+        "name": null
+       }
+      ]
      },
      {
       "id": "way/584786573",
@@ -5144,7 +5231,14 @@
        "access": "customers",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "relation/1999911",
+        "tag": "landuse=retail",
+        "name": null
+       }
+      ]
      },
      {
       "id": "way/642052184",
@@ -5155,7 +5249,29 @@
        "amenity": "parking",
        "name": "Community Center",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/584774291",
+      "lat": 38.9018207,
+      "lng": -77.2631448,
+      "m": 187,
+      "tags": {
+       "access": "permissive",
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/567203886",
+      "lat": 38.8997672,
+      "lng": -77.2606485,
+      "m": 192,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5320,7 +5436,14 @@
       "m": 33,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/114500201",
+        "tag": "amenity=school",
+        "name": "Loudoun County High School"
+       }
+      ]
      },
      {
       "id": "way/224780075",
@@ -5329,7 +5452,14 @@
       "m": 124,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/218176532",
+        "tag": "landuse=residential",
+        "name": null
+       }
+      ]
      },
      {
       "id": "relation/12951818",
@@ -5338,7 +5468,44 @@
       "m": 140,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/114500201",
+        "tag": "amenity=school",
+        "name": "Loudoun County High School"
+       }
+      ]
+     },
+     {
+      "id": "way/217371358",
+      "lat": 39.1129924,
+      "lng": -77.579112,
+      "m": 141,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/133677133",
+      "lat": 39.1154985,
+      "lng": -77.5809467,
+      "m": 383,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/224922607",
+      "lat": 39.1068617,
+      "lng": -77.5823903,
+      "m": 610,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5395,7 +5562,8 @@
       "m": 341,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/48160953",
@@ -5404,7 +5572,14 @@
       "m": 686,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/48297756",
+        "tag": "landuse=retail",
+        "name": "Sterling Park Shopping Mall"
+       }
+      ]
      },
      {
       "id": "way/48160978",
@@ -5413,7 +5588,34 @@
       "m": 701,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/48297756",
+        "tag": "landuse=retail",
+        "name": "Sterling Park Shopping Mall"
+       }
+      ]
+     },
+     {
+      "id": "way/52095422",
+      "lat": 38.9943091,
+      "lng": -77.422759,
+      "m": 950,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/52095420",
+      "lat": 38.9949732,
+      "lng": -77.422703,
+      "m": 975,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5500,7 +5702,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/730645868",
@@ -5512,7 +5715,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/730645867",
@@ -5524,7 +5728,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5586,7 +5791,8 @@
       "m": 79,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/70451967",
@@ -5595,7 +5801,8 @@
       "m": 91,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/70451997",
@@ -5605,7 +5812,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "multi-storey"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5736,7 +5944,8 @@
        "amenity": "parking",
        "name": "Clarks Crossing W&OD Trail Access",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/494503379",
@@ -5746,7 +5955,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/494503374",
@@ -5756,7 +5966,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

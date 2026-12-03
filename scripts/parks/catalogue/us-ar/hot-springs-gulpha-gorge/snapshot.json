@@ -1647,10 +1647,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T22:20:35Z",
+  "osm_base": "2026-12-03T21:58:56Z",
   "ends": [
    {
     "lat": 34.524305,
@@ -1665,7 +1665,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1213973646",
@@ -1674,7 +1675,8 @@
       "m": 933,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1409885364",
@@ -1685,7 +1687,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1703,7 +1706,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1213973646",
@@ -1712,7 +1716,8 @@
       "m": 1015,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1409885364",
@@ -1723,7 +1728,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1741,7 +1747,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1076712287",
@@ -1750,7 +1757,8 @@
       "m": 1083,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1213973646",
@@ -1759,7 +1767,8 @@
       "m": 1457,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

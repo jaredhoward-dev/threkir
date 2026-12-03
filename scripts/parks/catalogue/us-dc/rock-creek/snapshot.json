@@ -2909,7 +2909,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T19:06:26Z",
+  "osm_base": "2026-12-03T22:00:01Z",
   "ends": [
    {
     "lat": 38.977397,
@@ -2926,7 +2926,8 @@
        "fee": "no",
        "name": "Rock Creek Park Picnic Grove 10 Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/59249582",
@@ -2937,7 +2938,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/59249583",
@@ -2946,7 +2948,8 @@
       "m": 662,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2966,7 +2969,8 @@
        "fee": "no",
        "name": "Rock Creek Park Picnic Grove 10 Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/59249582",
@@ -2977,7 +2981,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/48107818",
@@ -2986,7 +2991,24 @@
       "m": 719,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/1391495076",
+        "tag": "amenity=school",
+        "name": "Lowell School"
+       }
+      ]
+     },
+     {
+      "id": "way/59249583",
+      "lat": 38.9716983,
+      "lng": -77.0412143,
+      "m": 787,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": []

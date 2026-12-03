@@ -5989,8 +5989,10 @@
   "ways": []
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:08:03Z",
   "ends": [
    {
     "lat": 37.516415,
@@ -6003,7 +6005,8 @@
       "m": 203,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6012,7 +6015,8 @@
       "m": 286,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/76739243",
@@ -6024,7 +6028,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6101,7 +6106,8 @@
       "m": 278,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6110,7 +6116,8 @@
       "m": 361,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/76739243",
@@ -6122,7 +6129,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6208,7 +6216,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1504069325",
@@ -6219,7 +6228,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1042250301",
@@ -6228,7 +6238,8 @@
       "m": 1452,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -6246,7 +6257,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1504069325",
@@ -6257,7 +6269,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1042250301",
@@ -6266,7 +6279,8 @@
       "m": 1431,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6322,7 +6336,8 @@
       "m": 323,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6331,7 +6346,8 @@
       "m": 404,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/76739243",
@@ -6343,7 +6359,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6411,7 +6428,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1064628316",
@@ -6420,7 +6438,8 @@
       "m": 387,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6429,7 +6448,8 @@
       "m": 456,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

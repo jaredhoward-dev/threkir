@@ -803,7 +803,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T00:04:02Z",
+  "osm_base": "2026-12-03T22:04:06Z",
   "ends": [
    {
     "lat": 37.730291,
@@ -819,7 +819,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/24601910",
@@ -829,7 +830,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Valley Trailhead Parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/388369863",
@@ -841,7 +843,8 @@
        "amenity": "parking",
        "name": "Half Dome Village Registration Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

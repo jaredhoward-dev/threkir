@@ -1433,7 +1433,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T00:04:02Z",
+  "osm_base": "2026-12-03T22:11:05Z",
   "ends": [
    {
     "lat": 35.75317,
@@ -1447,7 +1447,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Group Campground Parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1185162542",
@@ -1456,7 +1457,8 @@
       "m": 247,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "relation/15575270",
@@ -1469,7 +1471,8 @@
        "fee": "no",
        "name": "Cosby Hiker Parking B",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

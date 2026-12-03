@@ -4637,8 +4637,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-30",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:13:07Z",
   "ends": [
    {
     "lat": 38.250864,
@@ -4652,7 +4654,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/366562208",
@@ -4663,7 +4666,8 @@
        "amenity": "parking",
        "name": "Amphitheater Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/366564507",
@@ -4676,7 +4680,18 @@
        "fee": "no",
        "name": "Loft Mountain Campground Overflow Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1112412185",
+      "lat": 38.246718,
+      "lng": -78.6681728,
+      "m": 470,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -4874,7 +4889,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/366562208",
@@ -4885,7 +4901,8 @@
        "amenity": "parking",
        "name": "Amphitheater Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/366564507",
@@ -4898,7 +4915,18 @@
        "fee": "no",
        "name": "Loft Mountain Campground Overflow Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1112412185",
+      "lat": 38.246718,
+      "lng": -78.6681728,
+      "m": 456,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5097,7 +5125,8 @@
        "amenity": "parking",
        "name": "Browns Gap parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -5116,7 +5145,8 @@
        "amenity": "parking",
        "name": "Blackrock Summit Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1112412208",
@@ -5127,7 +5157,8 @@
        "amenity": "parking",
        "name": "Jones Run parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

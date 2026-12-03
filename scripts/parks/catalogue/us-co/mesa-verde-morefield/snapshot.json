@@ -541,7 +541,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:53:25Z",
+  "osm_base": "2026-12-03T22:04:06Z",
   "ends": [
    {
     "lat": 37.301388,
@@ -555,7 +555,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/210106615",
@@ -564,7 +565,8 @@
       "m": 815,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/174958994",
@@ -575,7 +577,8 @@
        "amenity": "parking",
        "name": "Prater Ridge Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -592,7 +595,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/210106615",
@@ -601,7 +605,8 @@
       "m": 758,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/174958994",
@@ -612,7 +617,8 @@
        "amenity": "parking",
        "name": "Prater Ridge Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

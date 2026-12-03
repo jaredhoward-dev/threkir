@@ -3493,8 +3493,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-29",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:01:05Z",
   "ends": [
    {
     "lat": 38.585665,
@@ -3509,7 +3511,8 @@
        "amenity": "parking",
        "name": "Parking Area E",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/266762118",
@@ -3520,7 +3523,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/353065290",
@@ -3531,7 +3535,8 @@
        "amenity": "parking",
        "name": "Parking Area D",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -3549,7 +3554,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/456254559",
@@ -3560,7 +3566,8 @@
        "amenity": "parking",
        "name": "Parking Area E",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/353065290",
@@ -3571,7 +3578,8 @@
        "amenity": "parking",
        "name": "Parking Area D",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -3589,7 +3597,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/456254559",
@@ -3600,7 +3609,8 @@
        "amenity": "parking",
        "name": "Parking Area E",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/353065290",
@@ -3611,7 +3621,8 @@
        "amenity": "parking",
        "name": "Parking Area D",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

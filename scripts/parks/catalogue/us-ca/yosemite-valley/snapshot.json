@@ -4143,10 +4143,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T23:31:39Z",
+  "osm_base": "2026-12-03T22:04:06Z",
   "ends": [
    {
     "lat": 37.744338,
@@ -4162,7 +4162,14 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/484951748",
+        "tag": "landuse=retail",
+        "name": "Yosemite Valley Lodge"
+       }
+      ]
      },
      {
       "id": "way/147100769",
@@ -4173,7 +4180,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/13235966602",
@@ -4183,7 +4191,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Sentinel Bridge Parking & Lookout"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/162802481",
@@ -4193,7 +4202,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -4212,7 +4222,14 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/484951748",
+        "tag": "landuse=retail",
+        "name": "Yosemite Valley Lodge"
+       }
+      ]
      },
      {
       "id": "node/13235966602",
@@ -4222,7 +4239,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Sentinel Bridge Parking & Lookout"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/147100769",
@@ -4233,18 +4251,19 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
-      "id": "way/457823339",
-      "lat": 37.7432822,
-      "lng": -119.5980536,
-      "m": 542,
+      "id": "way/162802481",
+      "lat": 37.7413877,
+      "lng": -119.5915158,
+      "m": 549,
       "tags": {
-       "access": "destination",
        "amenity": "parking",
-       "parking": "street_side"
-      }
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -4287,7 +4306,8 @@
        "fee": "no",
        "name": "Four Mile Trail Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/538528252",
@@ -4299,7 +4319,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/164083485",
@@ -4312,7 +4333,8 @@
        "fee": "no",
        "name": "Swinging Bridge Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -4332,7 +4354,8 @@
        "fee": "no",
        "name": "Four Mile Trail Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/538528252",
@@ -4344,7 +4367,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/164083485",
@@ -4357,7 +4381,8 @@
        "fee": "no",
        "name": "Swinging Bridge Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

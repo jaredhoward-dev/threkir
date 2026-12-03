@@ -374,10 +374,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T22:26:42Z",
+  "osm_base": "2026-12-03T21:58:56Z",
   "ends": [
    {
     "lat": 34.517231,
@@ -391,7 +391,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/1223281025",
+        "tag": "landuse=retail",
+        "name": null
+       }
+      ]
      },
      {
       "id": "way/1028763909",
@@ -401,7 +408,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "lane"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1028763908",
@@ -411,7 +419,19 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "node/5999161834",
+      "lat": 34.5140669,
+      "lng": -93.056742,
+      "m": 370,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": [

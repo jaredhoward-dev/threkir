@@ -1169,7 +1169,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T19:05:23Z",
+  "osm_base": "2026-12-03T22:03:06Z",
   "ends": [
    {
     "lat": 30.264419,
@@ -1186,7 +1186,8 @@
        "fee": "no",
        "name": "Pfluger Bridge Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/255962137",
@@ -1198,7 +1199,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/224057339",
@@ -1211,7 +1213,8 @@
        "fee": "no",
        "name": "Doug Sahm Hill Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/965406277",
@@ -1221,7 +1224,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "lane"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -1367,7 +1371,8 @@
        "fee": "no",
        "name": "Pfluger Bridge Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/255962137",
@@ -1379,7 +1384,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/224057339",
@@ -1392,7 +1398,8 @@
        "fee": "no",
        "name": "Doug Sahm Hill Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1356964068",
@@ -1403,7 +1410,8 @@
        "access": "unknown",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

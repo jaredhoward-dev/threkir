@@ -1746,8 +1746,8 @@
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
-  "overpass_endpoint": "https://overpass.private.coffee/api/interpreter",
-  "osm_base": "2026-07-24T11:04:51Z",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:11:05Z",
   "ends": [
    {
     "lat": 43.635304,
@@ -1761,7 +1761,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

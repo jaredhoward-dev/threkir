@@ -2032,8 +2032,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-29",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T21:58:56Z",
   "ends": [
    {
     "lat": 38.841696,
@@ -2047,7 +2049,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Boat launch parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/163217813",
@@ -2056,7 +2059,8 @@
       "m": 489,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2073,7 +2077,8 @@
       "tags": {
        "amenity": "parking",
        "name": "Boat launch parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/163217813",
@@ -2082,7 +2087,8 @@
       "m": 488,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2100,7 +2106,8 @@
        "amenity": "parking",
        "name": "Horse Trailer Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1264915886",
@@ -2110,7 +2117,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1248301035",
@@ -2119,7 +2127,8 @@
       "m": 1053,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

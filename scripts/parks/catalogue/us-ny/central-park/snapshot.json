@@ -4076,7 +4076,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T20:04:34Z",
+  "osm_base": "2026-12-03T22:02:06Z",
   "ends": [
    {
     "lat": 40.784416,
@@ -4090,7 +4090,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2689474984",
@@ -4102,7 +4103,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "garage"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/7041713701",
@@ -4114,7 +4116,8 @@
        "amenity": "parking",
        "name": "Quik Park",
        "parking": "underground"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/663357435",
@@ -4124,7 +4127,8 @@
       "tags": {
        "access": "yes",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -4154,7 +4158,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/663357435",
@@ -4164,7 +4169,8 @@
       "tags": {
        "access": "yes",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2689474984",
@@ -4176,7 +4182,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "garage"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -4235,7 +4242,8 @@
       "m": 320,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/388292605",
@@ -4246,7 +4254,8 @@
        "access": "no",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1100736741",
@@ -4256,7 +4265,14 @@
       "tags": {
        "access": "private",
        "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/1544042458",
+        "tag": "amenity=school",
+        "name": "William J. O'Shea Campus"
+       }
+      ]
      },
      {
       "id": "way/269299066",
@@ -4266,7 +4282,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "multi-storey"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2745482863",
@@ -4277,7 +4294,8 @@
        "amenity": "parking",
        "name": "Champion Parking",
        "parking": "multi-storey"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

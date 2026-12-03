@@ -2516,8 +2516,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T22:09:06Z",
   "ends": [
    {
     "lat": 37.306752,
@@ -2533,7 +2535,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1315242529",
@@ -2545,7 +2548,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1315242535",
@@ -2557,7 +2561,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -2612,7 +2617,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -3156,7 +3162,8 @@
        "fee": "yes",
        "name": "Prospect",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -3261,7 +3268,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -3352,7 +3360,8 @@
        "fee": "yes",
        "name": "Elam",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -3838,7 +3847,14 @@
        "fee": "yes",
        "name": "High Bridge Trail - Pamplin",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "relation/2727016",
+        "tag": "landuse=residential",
+        "name": null
+       }
+      ]
      }
     ],
     "roads": [

@@ -1232,7 +1232,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:20:32Z",
+  "osm_base": "2026-12-03T22:09:06Z",
   "ends": [
    {
     "lat": 44.708968,
@@ -1245,7 +1245,8 @@
       "m": 428,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1412422986",
@@ -1258,7 +1259,8 @@
        "fee": "no",
        "name": "Uncle Tom's Parking Area",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/4410977630",
@@ -1270,7 +1272,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

@@ -770,7 +770,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:53:25Z",
+  "osm_base": "2026-12-03T22:11:05Z",
   "ends": [
    {
     "lat": 43.762889,
@@ -786,7 +786,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "layby"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/36126182",
@@ -799,7 +800,8 @@
        "fee": "no",
        "name": "Door/Window Viewpoint",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/11228426138",
@@ -808,7 +810,8 @@
       "m": 1092,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -824,7 +827,8 @@
       "m": 651,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/9634157790",
@@ -836,7 +840,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "layby"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/36126182",
@@ -849,7 +854,8 @@
        "fee": "no",
        "name": "Door/Window Viewpoint",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
