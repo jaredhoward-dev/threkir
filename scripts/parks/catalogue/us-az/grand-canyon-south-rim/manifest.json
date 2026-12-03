@@ -80,7 +80,7 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Grand Canyon Visitor Center, or in the lots just west of it toward Market Plaza. The start line is on the paved Greenway path a short walk west of the visitor center, where the path heads toward Market Plaza.",
+        "getting_there": "Park at the Grand Canyon Visitor Center, as the park asks. The start line is on the paved Greenway path a short walk west of the visitor center.",
         "steps": [
           {
             "kind": "start",
@@ -326,7 +326,7 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Grand Canyon Visitor Center, or in the lots just west of it toward Market Plaza. The start line is on the paved Greenway path a short walk west of the visitor center, where the path heads toward Market Plaza.",
+        "getting_there": "Park at the Grand Canyon Visitor Center, as the park asks. The start line is on the paved Greenway path a short walk west of the visitor center.",
         "steps": [
           {
             "kind": "start",

@@ -38,7 +38,7 @@
    "An organised race or athletic event, or any organised group of more than 40 people, needs a special use permit from the park (https://www.nps.gov/care/planyourvisit/permitsandreservations.htm and https://www.nps.gov/care/planyourvisit/special-use-permits.htm, checked 2026-12-02).",
    "NPS says parking at many trailheads fills by 9 am and stays busy until after 4 pm (https://www.nps.gov/care/planyourvisit/trailguide.htm, checked 2026-12-02).",
    "NPS lists the Chimney Rock Loop as strenuous, 3.6 mi (5.9 km) round trip with 590 ft (180 m) of elevation change, with views of the Waterpocket Fold cliffs (https://www.nps.gov/care/planyourvisit/trailguide.htm, checked 2026-12-02).",
-   "The trailhead is on Utah Highway 24; the course stays on the trail north of the highway and never crosses it (https://www.nps.gov/care/planyourvisit/hiking.htm, checked 2026-12-02).",
+   "The park's trailheads sit along Utah Highway 24 and the Scenic Drive (https://www.nps.gov/care/planyourvisit/hiking.htm, checked 2026-12-02).",
    "The NPS Public Trails layer for CARE draws only about 0.7 km of the Chimney Rock Loop near the trailhead, so the named Chimney Rock Loop Trail ways were added from OpenStreetMap because the park's trail guide names the loop and its length (4.1 km loop plus the 0.8 km trail from the trailhead each way, about 5.7 km, against the park's 5.9 km) (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27CARE%27&outFields=*&f=geojson, checked 2026-12-02)."
   ]
  },
@@ -89,7 +89,7 @@
    ],
    "start_note": "Start and finish on the Chimney Rock Loop Trail about 340 m up from the trailhead on Utah Highway 24, before the loop. Run up to the loop and once round it counterclockwise over a small bridge, with views of the Waterpocket Fold cliffs, past the side trail to Chimney Rock Canyon, then back down the same trail to the line. About 235 m of climb at 1,855-2,035 m above sea level; no shade and no water, so carry plenty in warm weather. The course never crosses the highway.",
    "route_guide": {
-    "getting_there": "Park at the Chimney Rock trailhead lot beside Utah Highway 24, west of the visitor center. Walk up the Chimney Rock Loop Trail from the lot; the start line is about 340 m up the trail, before it splits into the loop. There is no water at the trailhead.",
+    "getting_there": "Park at the Chimney Rock trailhead lot beside Utah Highway 24. Walk up the Chimney Rock Loop Trail from the lot; the start line is about 340 m up the trail, before it splits into the loop. There is no water at the trailhead.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 3
