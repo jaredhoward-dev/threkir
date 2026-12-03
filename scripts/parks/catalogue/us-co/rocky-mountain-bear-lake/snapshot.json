@@ -6607,8 +6607,8 @@
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
-  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:06:03Z",
+  "overpass_endpoint": "https://overpass.private.coffee/api/interpreter",
+  "osm_base": "2026-05-31T22:37:44Z",
   "ends": [
    {
     "lat": 40.310557,
@@ -6656,14 +6656,14 @@
     "roads": []
    },
    {
-    "lat": 40.309393,
-    "lng": -105.651216,
+    "lat": 40.313041,
+    "lng": -105.646608,
     "parking": [
      {
       "id": "relation/2302432",
       "lat": 40.3118221,
       "lng": -105.6441826,
-      "m": 655,
+      "m": 246,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -6676,7 +6676,41 @@
       "id": "way/90524870",
       "lat": 40.3108468,
       "lng": -105.6399514,
-      "m": 969,
+      "m": 615,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Glacier Gorge Junction",
+       "parking": "surface"
+      },
+      "inside": []
+     }
+    ],
+    "roads": []
+   },
+   {
+    "lat": 40.312321,
+    "lng": -105.64643,
+    "parking": [
+     {
+      "id": "relation/2302432",
+      "lat": 40.3118221,
+      "lng": -105.6441826,
+      "m": 198,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/90524870",
+      "lat": 40.3108468,
+      "lng": -105.6399514,
+      "m": 573,
       "tags": {
        "access": "yes",
        "amenity": "parking",
