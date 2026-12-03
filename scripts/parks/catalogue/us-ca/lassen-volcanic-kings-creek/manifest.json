@@ -1,0 +1,173 @@
+{
+  "park": {
+    "slug": "lassen-volcanic-kings-creek",
+    "name": "Lassen Volcanic National Park: Kings Creek",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "lavo",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/lavo/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "lassen-volcanic-kings-creek-5k",
+      "name": "Lassen Volcanic National Park, Kings Creek 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4825.1,
+      "lead_in_m": 728.6,
+      "start_line_from_lead_in_start_m": 641.2,
+      "start_finish": {
+        "lat": 40.458929,
+        "lng": -121.452602
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/37406475,way/37406477,way/524799802,way/620291192,way/954400795,way/954400796,way/954400798",
+      "source_checked_at": "2026-12-03",
+      "geojson": "lassen-volcanic-kings-creek-5k.geojson",
+      "elevation_m": 213,
+      "checkpoints": [
+        {
+          "lat": 40.453028,
+          "lng": -121.441561
+        },
+        {
+          "lat": 40.452585,
+          "lng": -121.43091
+        },
+        {
+          "lat": 40.457729,
+          "lng": -121.442009
+        }
+      ],
+      "waypoint_count": 200,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Kings Creek trailhead on the park highway, about 12 miles from the Southwest Entrance; spaces are few and often full from mid-morning, so come early. Walk east on the trail toward Kings Creek Falls; the start line is about 640 m along, a little before the Sifford Lakes Trail turns off to the right.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Kings Creek Horse Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sifford Lakes Trail",
+            "at_m": 87
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 181
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bench Lake Trail",
+            "at_m": 2442
+          },
+          {
+            "kind": "climb",
+            "gain_m": 60,
+            "length_m": 500,
+            "at_m": 2442
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 210,
+            "at_m": 3031
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 119,
+            "length_m": 840,
+            "at_m": 3974
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Kings Creek Horse Trail",
+            "at_m": 3995
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Kings Creek Trail",
+            "at_m": 4322
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Kings Creek Horse Trail",
+            "at_m": 4674
+          },
+          {
+            "kind": "climb",
+            "gain_m": 28,
+            "length_m": 670,
+            "at_m": 4972
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
