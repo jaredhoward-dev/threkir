@@ -34745,7 +34745,8 @@ Built. Both courses run the same loop, the west end of the trail: south over the
 - There is 0 % backtracking per lap. The route guide has no road crossing and no road stretch, only bridges.
 - Every way is a named Butler Trail, Pfluger bridge or Crenshaw walkway way, tagged `foot=designated`. One Pfluger bridge footway has no foot tag. All of these are drawn as the trail on The Trail Conservancy's All Access map.
 - Two near-miss junctions at the south end of the Pfluger bridge, 1.3 m and 6.4 m, are `trail_review.joins`.
-- Both courses carry `shared_use: saturday_morning_group`, because organised group runs use the trail on Saturday mornings.
+- Both courses carry `shared_use: saturday_morning_group`: the ATX Runners group lists a weekly Saturday long run of 4, 7 or 10 miles on the trail around the lake from the zero mile marker off West Riverside Drive (https://www.meetup.com/atx-runners/events/rgmmpryjccbpc/, checked 2026-12-03).
+- `getting_there` names the free Pfluger Bridge Parking lot off West Riverside Drive (way/206156490, `access=yes`, `fee=no`), about 30 m from the start, not the Lou Neff parking about 1.4 km west.
 
 Gate: both courses pass every check, and the park is `live`.
 
