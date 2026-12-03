@@ -1,0 +1,263 @@
+{
+  "park": {
+    "slug": "wind-cave-sanctuary",
+    "name": "Wind Cave National Park: Sanctuary, Centennial and Highland Creek",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "wica",
+    "region_code": "US-SD",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/wica/planyourvisit/hiking.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "wind-cave-sanctuary-marathon",
+      "name": "Wind Cave National Park, Sanctuary and Highland Creek marathon (2 laps)",
+      "race_distance": "marathon",
+      "course_shape": "loop",
+      "distance_m": 42195,
+      "laps": 2,
+      "lap_m": 18472.2,
+      "lead_in_m": 2800.2,
+      "start_line_from_lead_in_start_m": 174.9,
+      "start_finish": {
+        "lat": 43.635304,
+        "lng": -103.472476
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/9853257,way/9853260,way/336023252,way/1079657937,way/1079657938,way/1371362601,way/1371362602,way/1371362603,way/1371362604,way/1371362605,way/1371362606,way/1371362613,way/1371362614,way/1371362621,way/1371362623,way/1371362624,way/1371362625,way/1371362626,way/1371362627,way/1371362628,way/1371362629,way/1371362630,way/1371362631,way/1371362632,way/1371362633,way/1371362634,way/1371362635,way/1371362636,way/1371362637,way/1371362638,way/1371769974,way/1371769975",
+      "source_checked_at": "2026-12-03",
+      "geojson": "wind-cave-sanctuary-marathon.geojson",
+      "elevation_m": 864,
+      "checkpoints": [
+        {
+          "lat": 43.589381,
+          "lng": -103.460052
+        },
+        {
+          "lat": 43.582929,
+          "lng": -103.482949
+        },
+        {
+          "lat": 43.597895,
+          "lng": -103.442519
+        },
+        {
+          "lat": 43.59264,
+          "lng": -103.461483
+        },
+        {
+          "lat": 43.57983,
+          "lng": -103.484217
+        },
+        {
+          "lat": 43.594589,
+          "lng": -103.441313
+        }
+      ],
+      "waypoint_count": 1205,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Sanctuary trailhead on SD Highway 87, about 1 mile north of the Rankin Ridge turnoff, and walk about 1 km east on the Sanctuary Trail to the start line. The nearest mapped lot is a paved pullout on SD 87 about 600 m north-east of the start, with no trail between. Carry a map: cell service is very limited.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sanctuary Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Centennial Trail #89",
+            "at_m": 2625
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 560,
+            "at_m": 4232
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6705
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 330,
+            "at_m": 7253
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Highland Creek Trail",
+            "at_m": 7430
+          },
+          {
+            "kind": "climb",
+            "gain_m": 92,
+            "length_m": 1890,
+            "at_m": 7630
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lookout Point Trail",
+            "at_m": 8363
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 420,
+            "at_m": 11435
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Centennial Trail #89",
+            "at_m": 11856
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12544
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 14392
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Highland Creek Trail",
+            "at_m": 15115
+          },
+          {
+            "kind": "climb",
+            "gain_m": 107,
+            "length_m": 1380,
+            "at_m": 15727
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 800,
+            "at_m": 17387
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 51,
+            "length_m": 1430,
+            "at_m": 18811
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sanctuary Trail",
+            "at_m": 18844
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 280,
+            "at_m": 20344
+          },
+          {
+            "kind": "lap",
+            "at_m": 21098,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Centennial Trail #89",
+            "at_m": 21098
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 24111,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 30139,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 36167,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 39,
+            "length_m": 970,
+            "at_m": 40261
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
