@@ -862,21 +862,20 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:10:05Z",
+  "osm_base": "2026-12-03T23:03:50Z",
   "ends": [
    {
-    "lat": 41.215197,
-    "lng": -81.525448,
+    "lat": 41.213814,
+    "lng": -81.526501,
     "parking": [
      {
-      "id": "relation/15554323",
-      "lat": 41.2178536,
-      "lng": -81.5247807,
-      "m": 301,
+      "id": "way/1151099736",
+      "lat": 41.211441,
+      "lng": -81.5298613,
+      "m": 386,
       "tags": {
-       "access": "yes",
        "amenity": "parking",
-       "fee": "no",
+       "name": "Crow Foot Gully",
        "parking": "surface"
       },
       "inside": []
@@ -885,7 +884,7 @@
       "id": "way/406599913",
       "lat": 41.2134564,
       "lng": -81.5312802,
-      "m": 525,
+      "m": 402,
       "tags": {
        "amenity": "parking",
        "name": "Pine Hollow",
@@ -894,13 +893,14 @@
       "inside": []
      },
      {
-      "id": "way/1151099736",
-      "lat": 41.211441,
-      "lng": -81.5298613,
-      "m": 557,
+      "id": "relation/15554323",
+      "lat": 41.2178536,
+      "lng": -81.5247807,
+      "m": 472,
       "tags": {
+       "access": "yes",
        "amenity": "parking",
-       "name": "Crow Foot Gully",
+       "fee": "no",
        "parking": "surface"
       },
       "inside": []
