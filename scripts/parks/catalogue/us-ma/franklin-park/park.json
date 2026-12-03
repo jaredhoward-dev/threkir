@@ -63,10 +63,10 @@
     "refused": {},
     "fords": [],
     "access_notes": [
-      "Every walked way follows a path the Franklin Park Coalition park map (https://events.brighamandwomens.org/site/DocServer/Franklin_Park_Map.pdf?docID=141) draws: the paved Loop path that rings the golf course (the map calls it the Loop Walking Path, almost 2.5 miles), the paved paths by Valley Gates and Schoolmaster Hill, and the unpaved paths of the Wilderness; none is marked closed to walkers (checked 2026-12-03).",
+      "Every walked way follows a path the Franklin Park Coalition park map (https://events.brighamandwomens.org/site/DocServer/Franklin_Park_Map.pdf?docID=141) draws: the paved Loop path that rings the golf course (the map calls it the Loop Walking Path, almost 2.5 miles), the paved paths by Valley Gates and Schoolmaster Hill, and the unpaved paths of the Wilderness; none is marked closed to walkers. The map carries the Coalition's name and no printed date; its PDF was created on 25 November 2008 and last modified on 8 April 2013, and no copy on the Coalition's own site was found, so this copy on a hospital events server is the one cited (checked 2026-12-03).",
       "The golf course's own cart paths (OSM golf=cartpath) and every path inside the Franklin Park Zoo were left out of scouting: the City of Boston park page (https://www.boston.gov/parks/franklin-park) lists the William J. Devine Golf Course and the zoo as separate facilities, and the Coalition map keeps its Loop path outside the course (checked 2026-12-03).",
       "The City of Boston park map (https://www.boston.gov/parks/franklin-park) marks about 2.6 miles of the park's drives as a limited-access road for pedestrians and service vehicles; the course uses the part named Franklin Park Service Road in the south of the park, so runners may meet a park service vehicle there (checked 2026-12-03).",
-      "The Franklin Park Coalition map's legend marks the paved paths with a bicycle, so cyclists share them (https://events.brighamandwomens.org/site/DocServer/Franklin_Park_Map.pdf?docID=141), and the City of Boston park page says the park has a renowned cross-country course and hosts the Mayor's Cup cross-country meet each autumn (https://www.boston.gov/parks/franklin-park); both checked 2026-12-03.",
+      "The Franklin Park Coalition map's legend marks the paved paths with a bicycle, so cyclists share them (https://events.brighamandwomens.org/site/DocServer/Franklin_Park_Map.pdf?docID=141), and the City of Boston park page says the park has a renowned cross-country course (https://www.boston.gov/parks/franklin-park); both checked 2026-12-03.",
       "Boston Parks and Recreation listed a free Saturday 8 am walking group at the golf clubhouse for 19 September to 17 October 2026 with no route given (https://www.boston.gov/index%2ephp/node/16045056, checked 2026-12-03); no weekly Saturday-morning running group on these paths was found, so no shared_use is set."
     ]
   },
@@ -215,7 +215,7 @@
       ],
       "start_note": "One 4,995 m lap, clockwise from Valley Gates: across Circuit Drive, the paved Loop path round the golf course (Jewish War Veterans Drive side, the clubhouse, the south side by Scarboro Pond on Franklin Park Service Road, the west side), then the unpaved Wilderness paths back to Valley Gates. Start 2.5 m before the loop on a 50.2 m lead-in.",
       "route_guide": {
-        "getting_there": "Park in the Valley Gates lot off Circuit Drive, on the north side of the drive by the Valley Gates, and walk about 80 m west on the park path to the start line, just before the path meets the paved path along Circuit Drive. Each lap crosses Circuit Drive, an open road with no signal, about 190 m in: look both ways. Cyclists share the paved Loop path, and the Wilderness paths later in the lap are rough and unpaved.",
+        "getting_there": "Park in the Valley Gates lot off Circuit Drive, on the north side of the drive by the Valley Gates, and walk about 80 m west on the park path to the start line, just before it meets the paved path along Circuit Drive. Each lap crosses Circuit Drive, an open road with no signal, about 190 m in: look both ways. Cyclists share the paved Loop path, park service vehicles may use the Service Road south of the golf course, and the Wilderness paths are rough and unpaved.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 8
@@ -363,7 +363,7 @@
       ],
       "start_note": "Two laps of the 5K's 4,995 m loop, same start, 5 m before the loop on the 50.2 m lead-in.",
       "route_guide": {
-        "getting_there": "Park in the Valley Gates lot off Circuit Drive, on the north side of the drive by the Valley Gates, and walk about 80 m west on the park path to the start line, just before the path meets the paved path along Circuit Drive. Each lap crosses Circuit Drive, an open road with no signal, about 190 m in: look both ways. Cyclists share the paved Loop path, and the Wilderness paths later in the lap are rough and unpaved.",
+        "getting_there": "Park in the Valley Gates lot off Circuit Drive, on the north side of the drive by the Valley Gates, and walk about 80 m west on the park path to the start line, just before it meets the paved path along Circuit Drive. Each lap crosses Circuit Drive, an open road with no signal, about 190 m in: look both ways. Cyclists share the paved Loop path, park service vehicles may use the Service Road south of the golf course, and the Wilderness paths are rough and unpaved.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 8
