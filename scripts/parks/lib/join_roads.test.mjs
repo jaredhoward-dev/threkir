@@ -51,13 +51,18 @@ test('a drive across the join step crosses it, whatever its class or name', () =
 	assert.equal(joinRoadCrossings(a, b, [openPedestrian])[0]?.highway, 'pedestrian');
 });
 
-test('no crossing: a road beside the step, on a bridge, not a motor road, or through an end node', () => {
+test('no crossing: a road beside the step, on a bridge, not a motor road, closed to motors, or through an end node', () => {
 	const beside = road({ highway: 'service' }, [[40.4302, a.lon], [40.4302, b.lon]]);
 	assert.deepEqual(joinRoadCrossings(a, b, [beside]), []);
 	const bridge = road({ highway: 'service', bridge: 'yes' }, [[40.4299, midLon], [40.4301, midLon]]);
 	assert.deepEqual(joinRoadCrossings(a, b, [bridge]), []);
 	const carFree = road({ highway: 'pedestrian' }, [[40.4299, midLon], [40.4301, midLon]]);
 	assert.deepEqual(joinRoadCrossings(a, b, [carFree]), []);
+	// Closed to motors, as the crossing read (crossableRoad) treats it.
+	for (const closed of [{ access: 'no' }, { motor_vehicle: 'no' }, { motorcar: 'no' }]) {
+		const r = road({ highway: 'service', ...closed }, [[40.4299, midLon], [40.4301, midLon]]);
+		assert.deepEqual(joinRoadCrossings(a, b, [r]), [], JSON.stringify(closed));
+	}
 	// The crossing read at that node reads it (roadCrossingAt with overJoin).
 	const throughEnd = road({ highway: 'service' }, [[40.4299, a.lon], [a.lat, a.lon], [40.4301, a.lon]]);
 	assert.deepEqual(joinRoadCrossings(a, b, [throughEnd]), []);

@@ -16,6 +16,7 @@
 // primitives, like `road_crossings.mjs`; `joinRoadCrossings` decides.
 
 import { motorRoadClass, PEDESTRIAN_ROAD_TAGS } from './road_proximity.mjs';
+import { crossableRoad } from './road_crossings.mjs';
 import { isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs';
 
 /** How far beyond the join's half-gap the fetch looks for a road, so a road through either end node is in the answer too. */
@@ -91,9 +92,6 @@ export function parseJoinRoads(body) {
 	return [...out.values()].sort((x, y) => x.id - y.id);
 }
 
-/** @param {string | undefined} v */
-const isOn = (v) => v !== undefined && v !== 'no';
-
 /**
  * Whether segment p1-p2 meets segment q1-q2, on a local flat plane in metres
  * around p1 (a join is metres long, so the plane is exact enough). Touching
@@ -119,8 +117,8 @@ function segmentsMeet(p1, p2, q1, q2) {
 }
 
 /**
- * The motor roads (`motorRoadClass`, any class, named or not, not on a bridge
- * or in a tunnel) that run across a join's step between its two nodes. Such a
+ * The motor roads (`crossableRoad` as across a join: any class, named or not,
+ * open to motors, not on a bridge or in a tunnel) that run across a join's step between its two nodes. Such a
  * road touches no course node, so it is absent from `road_crossings`: no
  * route guide step or `major_road_crossing` could read it, nor its signal. A
  * road through a join's end node is the crossing read's (`roadCrossingAt`
@@ -134,8 +132,11 @@ function segmentsMeet(p1, p2, q1, q2) {
 export function joinRoadCrossings(a, b, roads) {
 	const out = [];
 	for (const road of roads) {
-		const highway = motorRoadClass(road.tags);
-		if (highway === null || isOn(road.tags.bridge) || isOn(road.tags.tunnel)) continue;
+		// The crossing read's own test, as across a join: it honours a road
+		// closed to motors (`access=no`, `motor_vehicle=no`) and counts an
+		// unnamed drive.
+		if (!crossableRoad(road.tags, { overJoin: true })) continue;
+		const highway = /** @type {string} */ (motorRoadClass(road.tags));
 		const pts = road.geometry.map(([lat, lon]) => ({ lat, lon }));
 		if (pts.some((q) => samePoint(q, a) || samePoint(q, b))) continue;
 		for (let i = 1; i < pts.length; i++) {
