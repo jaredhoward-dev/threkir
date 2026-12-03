@@ -34,6 +34,107 @@
   "courses": [],
   "race_courses": [
     {
+      "slug": "umstead-5k",
+      "name": "William B. Umstead State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4541,
+      "lead_in_m": 297.6,
+      "start_line_from_lead_in_start_m": 68.1,
+      "start_finish": {
+        "lat": 35.86304,
+        "lng": -78.750404
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/149307425,way/1387416550,way/1387416554,way/1387416555",
+      "source_checked_at": "2026-12-03",
+      "geojson": "umstead-5k.geojson",
+      "elevation_m": 99,
+      "checkpoints": [
+        {
+          "lat": 35.855462,
+          "lng": -78.752253
+        },
+        {
+          "lat": 35.856629,
+          "lng": -78.743322
+        },
+        {
+          "lat": 35.862184,
+          "lng": -78.741685
+        }
+      ],
+      "start_gate": {
+        "lat": 35.86304,
+        "lng": -78.750404,
+        "bearing_deg": 264.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 35.86304,
+        "lng": -78.750404,
+        "bearing_deg": 84.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 250,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot at the end of Sycamore Road, in from the Crabtree Creek entrance (8801 Glenwood Ave., Raleigh). Walk east on the multiuse trail toward Graylyn about 400 m to the Sycamore Trail (blue triangles, hiking only), turn right and follow it south about 600 m to the start line, about 230 m before the trail splits into its loop. Go once round the loop and come back the same way. The loop crosses the gravel Graylyn multiuse trail twice: watch for bikes and horses. Gates open at 8 a.m.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sycamore Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 250,
+            "at_m": 2234
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 290,
+            "at_m": 4321
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
       "slug": "umstead-10k",
       "name": "William B. Umstead State Park, 10 km",
       "race_distance": "10k",
