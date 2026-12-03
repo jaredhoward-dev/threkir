@@ -1,0 +1,132 @@
+{
+ "park": {
+  "slug": "yellowstone-fairy-falls",
+  "name": "Yellowstone National Park: Fairy Falls",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "yell",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/thingstodo/yell-trail-fairy-falls.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/thingstodo/yell-trail-fairy-falls.htm",
+   "https://www.nps.gov/thingstodo/yell-trail-sentinel-meadows.htm",
+   "https://www.nps.gov/tripideas/day-hikes-in-the-old-faithful-area.htm",
+   "https://www.nps.gov/yell/planyourvisit/hiking.htm",
+   "https://www.nps.gov/yell/planyourvisit/safety.htm",
+   "https://www.nps.gov/yell/planyourvisit/fees.htm",
+   "https://www.nps.gov/yell/planyourvisit/parkroads.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27YELL%27&outFields=*&f=geojson",
+   "https://www.nps.gov/articles/hiking-in-bear-country.htm"
+  ],
+  "designated": [
+   15780053,
+   23681453,
+   23696193,
+   27749879,
+   103758779,
+   103758997,
+   631529178,
+   631529179,
+   631529182,
+   631529183,
+   631529184,
+   631529185,
+   631529186,
+   631529187,
+   631529188,
+   1302946515,
+   1565281297
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "The entrance fee applies on foot too: $20 per person 16 or older arriving on foot or by bicycle, or $35 for 7 days per private vehicle, and each non-US resident 16 or older pays a $100 nonresident fee on top unless admitted with an annual or America the Beautiful pass (https://www.nps.gov/yell/planyourvisit/fees.htm, checked 2026-12-02).",
+   "The only park road open to regular vehicles all year is the North Entrance to the Northeast Entrance through Tower Junction; most other park roads close to cars from early November to late April, and the projected 2027 dates open Norris to Canyon Village from April 16 and Canyon Village to Bridge Bay from May 7, all to October 31 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02).",
+   "The park asks people to hike in groups of 3 or more (since 1970, 91% of people injured by bears in Yellowstone were alone or with one partner), to avoid dawn, dusk and night when grizzly bears are most active, to carry bear spray, and to stay at least 100 yards from bears and wolves and 25 yards from bison, elk and other animals; if a bear is near, walk, do not run (https://www.nps.gov/yell/planyourvisit/safety.htm, checked 2026-12-02).",
+   "The National Park Service's Hiking in Bear Country article says trail running in bear country is highly discouraged, because a runner can surprise a bear (https://www.nps.gov/articles/hiking-in-bear-country.htm, checked 2026-12-02).",
+   "The park's Fairy Falls page says there are two trailheads, the end of Fountain Flat Drive and the Fairy Falls Parking Lot 1 mile south of Midway Geyser Basin, that parking is very limited, and asks hikers to carry water and be aware of wildlife (https://www.nps.gov/thingstodo/yell-trail-fairy-falls.htm, checked 2026-12-02).",
+   "The park's Sentinel Meadows page says hiking off-trail in the hydrothermal areas is not permitted (https://www.nps.gov/thingstodo/yell-trail-sentinel-meadows.htm, checked 2026-12-02).",
+   "West Entrance to Madison and Madison to Old Faithful are projected open to cars from April 16 to October 31, 2027 (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "yellowstone-fairy-falls-10k",
+   "name": "Yellowstone National Park, Fairy Falls 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    15780053,
+    23681453,
+    23696193,
+    27749879,
+    103758779,
+    103758997,
+    631529178,
+    631529179,
+    631529182,
+    631529183,
+    631529184,
+    631529185,
+    631529186,
+    631529187,
+    631529188,
+    1302946515,
+    1565281297
+   ],
+   "lead_in_via": [
+    256427895,
+    3076186904,
+    256427893,
+    2355599890,
+    256585213,
+    256427751,
+    256586238
+   ],
+   "loop_via": [
+    256586238,
+    256427750,
+    256427749,
+    256427747,
+    4057933414,
+    4057933473,
+    264953288,
+    264953287,
+    1197906885,
+    1197954741,
+    1197944086,
+    1197898128,
+    1197952594,
+    1197897734,
+    1197918443,
+    1197933704,
+    1197954056,
+    261794774,
+    4057932967,
+    9537263640,
+    256587338,
+    256586286,
+    256586275,
+    256587251,
+    256586266,
+    5963777721,
+    256586245,
+    256586238
+   ],
+   "start_note": "Start and finish on the gravel Fairy Falls Trail, about 260 m north of its south end near the Fairy Falls Parking Lot. One 9.2 km lap, counterclockwise: north on the gravel trail, left onto the Imperial Meadows Trail at about 2.9 km, and back along the Fairy Falls Trail to the finish. Nearly flat at about 2,200-2,225 m, about 30 m of climb. Stay on the trail near the hot springs, carry water, and go in a group with bear spray.",
+   "route_guide": {
+    "getting_there": "Park at the Fairy Falls Parking Lot, 1 mile south of Midway Geyser Basin, where the park's trail page puts one of the two trailheads; parking is very limited. Walk north on the gravel Fairy Falls Trail; the start line is on it about 260 m from its south end, before the junction where the loop splits.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  }
+ ]
+}
