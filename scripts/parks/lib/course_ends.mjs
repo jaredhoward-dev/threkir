@@ -36,7 +36,9 @@ export const PARKING_ACCESS_OPEN = Object.freeze(['yes', 'permissive']);
 /**
  * Grounds whose car parks serve the place, not the public: a car park whose
  * centre lies inside one of these areas (and the course end does not) is not
- * counted public unless it is itself tagged `access=yes` or `permissive`. An
+ * counted public unless it is itself tagged `access=yes` or `permissive`, or
+ * charges a fee (`fee=yes`: a pay lot is run for whoever pays, as a zoo's or a
+ * hospital's visitor garage is). An
  * untagged lot is the common case (OSM's car parks are mostly imported or
  * traced from imagery), so the lot's own tags cannot tell a school's or a
  * zoo's staff lot from a trailhead one; the grounds it sits in can (decisions
@@ -48,7 +50,9 @@ export const PARKING_ACCESS_OPEN = Object.freeze(['yes', 'permissive']);
  *     congregation.
  *   - `tourism`: a zoo or theme park: staff or paying-visitor lots.
  *   - `landuse`: military, industrial (employee lots), residential (residents'
- *     lots and garages), retail and commercial (customers and tenants).
+ *     lots and garages) and retail (customers). Not `commercial`: a downtown
+ *     office district is where a city's paid public garages stand (Rosslyn's,
+ *     across the bridge from Theodore Roosevelt Island).
  * Grounds tagged with a refusing `access` (`AREA_ACCESS_REFUSED`) count too,
  * whatever else they are. A course end inside the same area is the setting
  * rather than an enclave (a campus trail, a park drawn inside a coarse
@@ -57,7 +61,7 @@ export const PARKING_ACCESS_OPEN = Object.freeze(['yes', 'permissive']);
 export const ENCLOSING_AREA_TAGS = Object.freeze({
 	amenity: Object.freeze(['school', 'college', 'university', 'kindergarten', 'hospital', 'clinic', 'prison', 'place_of_worship']),
 	tourism: Object.freeze(['zoo', 'theme_park']),
-	landuse: Object.freeze(['military', 'industrial', 'residential', 'retail', 'commercial']),
+	landuse: Object.freeze(['military', 'industrial', 'residential', 'retail']),
 });
 /** Area `access` values that close the grounds to the public. */
 export const AREA_ACCESS_REFUSED = PARKING_ACCESS_REFUSED;
@@ -284,7 +288,7 @@ export function insideRings(p, rings) {
 /**
  * Whether the public may park at a car park: not by a refusing OSM `access`,
  * and not inside grounds that serve their own (`ENCLOSING_AREA_TAGS`) unless
- * the lot itself says `access=yes` or `permissive`. A car park fetched before
+ * the lot itself says `access=yes` or `permissive`, or `fee=yes`. A car park fetched before
  * the grounds were (no `inside` at all) is judged by its `access` alone, as it
  * was then; `fetch_snapshot.mjs --course-ends-only` brings it up to date.
  *
@@ -293,6 +297,6 @@ export function insideRings(p, rings) {
 export function publicParking(p) {
 	const access = p.tags.access ?? '';
 	if (PARKING_ACCESS_REFUSED.includes(access)) return false;
-	if ((p.inside?.length ?? 0) > 0 && !PARKING_ACCESS_OPEN.includes(access)) return false;
+	if ((p.inside?.length ?? 0) > 0 && !PARKING_ACCESS_OPEN.includes(access) && p.tags.fee !== 'yes') return false;
 	return true;
 }

@@ -18,7 +18,7 @@ test('the query asks for car parks and motor roads around every end', () => {
 	assert.match(q, /\|pedestrian\)\$"\]/, 'pedestrian ways too, for motorRoadClass to sort');
 	assert.match(q, /wr\(around:1500,37\.5000000,-77\.5000000\)\[amenity~"\^\(school\|college\|university\|kindergarten\|hospital\|clinic\|prison\|place_of_worship\)\$"\]\[!highway\];/);
 	assert.match(q, /wr\(around:1500,37\.6000000,-77\.4000000\)\[tourism~"\^\(zoo\|theme_park\)\$"\]\[!highway\];/);
-	assert.match(q, /\[landuse~"\^\(military\|industrial\|residential\|retail\|commercial\)\$"\]\[!highway\];/);
+	assert.match(q, /\[landuse~"\^\(military\|industrial\|residential\|retail\)\$"\]\[!highway\];/);
 	assert.match(q, /\[access~"\^\(private\|no\|customers\|delivery\|employees\)\$"\]\[!highway\]\[!barrier\]\[amenity!=parking\];/);
 	assert.match(q, /out center tags;[\s\S]*out geom;[\s\S]*out geom tags;/, 'grounds with their members (`out geom`, not `out geom tags`, which drops them)');
 });
@@ -97,6 +97,7 @@ test('what makes an element grounds: a refusing access first, never a road, a ba
 	assert.equal(enclosingTag({ amenity: 'parking', access: 'private' }), null);
 	assert.equal(enclosingTag({ leisure: 'park', access: 'yes' }), null);
 	assert.equal(enclosingTag({ landuse: 'grass' }), null);
+	assert.equal(enclosingTag({ landuse: 'commercial' }), null, 'where a city\'s paid public garages stand');
 });
 
 test('a car park fetched before the grounds were is judged by its access alone', () => {
@@ -107,6 +108,8 @@ test('a car park fetched before the grounds were is judged by its access alone',
 	assert.equal(publicParking({ ...old, inside }), false);
 	assert.equal(publicParking({ ...old, inside, tags: { amenity: 'parking', access: 'permissive' } }), true);
 	assert.equal(publicParking({ ...old, inside, tags: { amenity: 'parking', access: 'permit' } }), false, 'a permit lot inside a school is the school\'s');
+	assert.equal(publicParking({ ...old, inside, tags: { amenity: 'parking', fee: 'yes' } }), true, 'a pay lot is run for whoever pays');
+	assert.equal(publicParking({ ...old, inside, tags: { amenity: 'parking', fee: 'yes', access: 'private' } }), false);
 });
 
 test('a pedestrian way open to motors is an end road; a car-free one or a plaza is skipped, not refused', () => {
