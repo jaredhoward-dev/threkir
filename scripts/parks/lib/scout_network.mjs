@@ -14,11 +14,14 @@
 //     used only as a link of `LINK_MAX_M` or less between two trail nodes that
 //     the trail itself joins only the long way round, or not at all.
 //   - Near-miss junctions: a trail dead end within `NEAR_MISS_MAX_M` of
-//     another trail node is joined.
+//     another trail node is joined. That is the gate's `JOIN_MAX_M`, so by
+//     default every join the scout makes can be a `trail_review.joins` entry.
 //
 // Every join and sidewalk link is a "check this" item: each is a likely OSM
-// fix, and a join wider than the gate's `JOIN_MAX_M` cannot go live as a
-// `trail_review.joins` entry, so it needs the path mapped.
+// fix. A caller may search wider (`nearMissMaxM`, `scout.mjs --join-max`) to
+// see what mapping a gap would open up; a join wider than `JOIN_MAX_M` cannot
+// go live, so it needs the path mapped, and `scout_routes.mjs` rates a lap
+// that needs one Drop.
 //
 // Unit tests: scout_network.test.mjs.
 
@@ -26,8 +29,13 @@ import { JOIN_MAX_M, footAccessRefusal, footAccessWarning, haversineM, pedestria
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
 export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
-/** How far apart a trail dead end and another trail node may be for the scout to join them (#1430). */
-export const NEAR_MISS_MAX_M = 15;
+/**
+ * How far apart a trail dead end and another trail node may be for the scout
+ * to join them by default: the gate's join limit, since a wider join can never
+ * be a `trail_review.joins` entry (#1546: Frick, Franklin, Wissahickon and Van
+ * Cortlandt picks leaned on 10.2-14.8 m joins under the old 15 m).
+ */
+export const NEAR_MISS_MAX_M = JOIN_MAX_M;
 /** The longest sidewalk run the scout uses as a link between trail pieces (#1430). */
 export const LINK_MAX_M = 400;
 

@@ -127,11 +127,14 @@ test('a T junction splits the network at its junction node', () => {
 	assert.equal(net.adj.get(2)?.length, 3);
 });
 
-test('near-miss dead ends are joined up to 15 m, flagged over the gate join limit, and left alone beyond', () => {
-	for (const [gap, joined, overGate] of [
-		[8, true, false],
-		[12, true, true],
-		[NEAR_MISS_MAX_M + 3, false, false],
+test("near-miss dead ends are joined up to the gate's join limit by default, and flagged when a wider search joins one over it", () => {
+	assert.equal(NEAR_MISS_MAX_M, JOIN_MAX_M);
+	for (const [gap, nearMissMaxM, joined, overGate] of [
+		[8, undefined, true, false],
+		[JOIN_MAX_M, undefined, true, false],
+		[12, undefined, false, false],
+		[12, 15, true, true],
+		[18, 15, false, false],
 	]) {
 		const g = graph();
 		g.node(1, 0, 0);
@@ -140,8 +143,8 @@ test('near-miss dead ends are joined up to 15 m, flagged over the gate join limi
 		g.node(4, 200, 0);
 		g.way([1, 2]);
 		g.way([3, 4]);
-		const net = buildNetwork(g);
-		assert.equal(net.checks.length, joined ? 1 : 0, `gap ${gap}`);
+		const net = buildNetwork({ ...g, ...(nearMissMaxM === undefined ? {} : { nearMissMaxM }) });
+		assert.equal(net.checks.length, joined ? 1 : 0, `gap ${gap}, search ${nearMissMaxM}`);
 		if (joined) {
 			const [c] = net.checks;
 			assert.equal(c.kind, 'join');
