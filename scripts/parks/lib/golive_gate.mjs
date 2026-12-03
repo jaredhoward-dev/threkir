@@ -20,9 +20,10 @@ import { publicParking } from './course_ends.mjs';
 import { MAX_STAGED_REASON_LENGTH } from './catalogue_release.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 import { endReport } from './road_proximity.mjs';
+import { joinKey, joinRoadCrossings } from './join_roads.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
-export const GATE_VERSION = 1;
+export const GATE_VERSION = 2;
 
 /** Road classes a course may never cross at grade, with or without a signal (their `_link` ramps too). */
 export const MAJOR_ROAD_CLASSES = Object.freeze(['motorway', 'trunk']);
@@ -42,6 +43,16 @@ export const LONG_DISTANCES = Object.freeze(['marathon', '50k', '50mi', '100k'])
 export const PARKING_MAX_M = 800;
 /** A fetched `course_ends` entry describes a course end only when it was fetched within this distance of it. */
 export const END_MATCH_M = 10;
+/**
+ * The least lead-in a lapped race course runs before the shared start/finish
+ * line, and after it at the finish (decisions § 2817). The same bound as
+ * `JOIN_MAX_M`, a phone's GPS error: a start nearer the loop than that is on
+ * the loop as far as a recorded run can tell. The run lead-in is
+ * (distance - laps x lap) / 2, so it moves only by half what a refetch moves
+ * the laps; a course this far clear cannot be flipped to the build's "start
+ * past the lead-in" refusal by a node moving a few metres.
+ */
+export const LEAD_IN_MIN_M = 10;
 
 export const GATE_CHECKS = Object.freeze([
 	'source_data',
@@ -50,6 +61,7 @@ export const GATE_CHECKS = Object.freeze([
 	'road_connector',
 	'road_share',
 	'join_gap',
+	'lead_in',
 	'backtrack',
 	'laps',
 	'parking',
@@ -69,6 +81,7 @@ export const GATE_CHECKS = Object.freeze([
  *   lapM: number | null,
  *   sequence: number[],
  *   lapSequence: number[] | null,
+ *   leadIn?: { sequence: number[], runM: number } | null,
  *   nodes: Record<string, SnapshotNode>,
  *   ways: SnapshotWay[],
  *   line: LatLng[],
@@ -155,7 +168,7 @@ export function atGradeCrossings(sequence, nodes, ways, crossingNodes) {
 		const entry = crossingNodes[String(sequence[i])];
 		if (!entry || (graded(edgeWay(i)) && graded(edgeWay(i + 1)))) continue;
 		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => edgeWay(k + 1)?.join === true);
-		const hit = roadCrossingAt(entry, at(i), at(prev), at(next));
+		const hit = roadCrossingAt(entry, at(i), at(prev), at(next), { overJoin: prev !== i - 1 || next !== i + 1 });
 		if (!hit) continue;
 		// Both ends of a join on one road are one crossing of it.
 		const last = out[out.length - 1];
@@ -244,6 +257,19 @@ export function gateCourse(input) {
 		}
 	}
 
+	if (input.leadIn) {
+		const lap = input.lapSequence ?? [];
+		const lapEdges = new Set();
+		for (let i = 1; i < lap.length; i++) lapEdges.add(edgeKeyOf(lap[i - 1], lap[i]));
+		const on = startEdge(input.leadIn.sequence, input.leadIn.runM, nodes);
+		if (on && lapEdges.has(edgeKeyOf(on[0], on[1]))) {
+			fail('lead_in', `the start line sits on the lap's own trail (${on[0]}-${on[1]}), so every lap crosses it; start on a way the lap does not walk`);
+		}
+		if (input.leadIn.runM < LEAD_IN_MIN_M) {
+			fail('lead_in', `the start line is ${input.leadIn.runM.toFixed(1)} m up the lead-in, under ${LEAD_IN_MIN_M} m; pick a lap at least ${LEAD_IN_MIN_M} m x 2 / laps shorter`);
+		}
+	}
+
 	if (input.raceDistance !== null && input.laps !== null) {
 		const max = MAX_LAPS[/** @type {keyof typeof MAX_LAPS} */ (input.raceDistance)];
 		if (max === undefined) fail('laps', `no lap limit is set for ${input.raceDistance}`);
@@ -292,15 +318,63 @@ export function gateCourse(input) {
 
 /**
  * Failures that belong to the park rather than one course: every
- * `trail_review.joins` entry must be within `JOIN_MAX_M`.
+ * `trail_review.joins` entry must be within `JOIN_MAX_M`, and no motor road
+ * may run across its step between its nodes (`joinRoadCrossings`, decisions
+ * § 2817). Fail-closed: a park with
+ * joins whose snapshot has no `join_roads` fetched for each of them stages
+ * on `source_data`.
  *
  * @param {Array<{ nodes: number[], gapM: number }>} joins from `joinWays`
+ * @param {Record<string, SnapshotNode>} [nodes]
+ * @param {{ joins?: string[], roads?: import('./join_roads.mjs').JoinRoad[] } | undefined} [joinRoads] the snapshot's `join_roads`
  * @returns {GateFailure[]}
  */
-export function gateParkJoins(joins) {
-	return joins
+export function gateParkJoins(joins, nodes = {}, joinRoads = undefined) {
+	/** @type {GateFailure[]} */
+	const out = joins
 		.filter((j) => j.gapM > JOIN_MAX_M)
 		.map((j) => ({ check: 'join_gap', detail: `join ${j.nodes.join('-')} spans ${j.gapM.toFixed(1)} m, over ${JOIN_MAX_M} m` }));
+	if (joins.length === 0) return out;
+	const fetched = new Set(Array.isArray(joinRoads?.joins) ? joinRoads.joins : []);
+	const roads = Array.isArray(joinRoads?.roads) ? joinRoads.roads : null;
+	for (const j of joins) {
+		if (roads === null || !fetched.has(joinKey(j.nodes))) {
+			out.push({ check: 'source_data', detail: `no join_roads fetched for join ${j.nodes.join('-')}; run fetch_snapshot.mjs --join-roads-only` });
+			continue;
+		}
+		const [a, b] = j.nodes.map((id) => nodes[String(id)]);
+		for (const r of joinRoadCrossings(a, b, roads)) {
+			out.push({
+				check: 'join_gap',
+				detail: `join ${j.nodes.join('-')} crosses ${r.name ?? `an unnamed ${r.highway} road`} (way ${r.id}) between its nodes; map the trail's crossing in OSM instead`,
+			});
+		}
+	}
+	return out;
+}
+
+/**
+ * The lead-in edge the start line sits on, `runM` back from where the lead-in
+ * meets the loop, or null when the lead-in is shorter than that.
+ *
+ * @param {number[]} leadIn from the start area to the loop
+ * @param {number} runM
+ * @param {Record<string, SnapshotNode>} nodes
+ * @returns {[number, number] | null}
+ */
+function startEdge(leadIn, runM, nodes) {
+	let m = 0;
+	for (let i = leadIn.length - 1; i > 0; i--) {
+		const [a, b] = [nodes[String(leadIn[i])], nodes[String(leadIn[i - 1])]];
+		m += haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
+		if (m >= runM) return [leadIn[i - 1], leadIn[i]];
+	}
+	return null;
+}
+
+/** @param {number} a @param {number} b */
+function edgeKeyOf(a, b) {
+	return a < b ? `${a}-${b}` : `${b}-${a}`;
 }
 
 /**

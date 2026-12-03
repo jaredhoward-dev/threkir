@@ -11,10 +11,20 @@
     "website_url": "https://www.nps.gov/cong/planyourvisit/Trail-Information.htm"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "congaree-5k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      },
+      {
+        "course": "congaree-10k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +32,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -176,7 +187,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (8869073613-7522975840), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "congaree-10k",
@@ -363,7 +379,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (7522975838-7522975839), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "congaree-marathon",

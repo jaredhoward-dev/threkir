@@ -12,10 +12,11 @@
     "osm_boundary": "relation/4610875"
   },
   "release": {
-    "status": "live"
+    "status": "staged",
+    "reason": "Go-live gate failed: rock-creek-park-5k: lead_in; rock-creek-park-10k: lead_in; rock-creek-park-half: lead_in. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -23,6 +24,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -294,7 +296,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (298747788-2785861589), so every lap crosses it; start on a way the lap does not walk"
+        },
+        {
+          "check": "lead_in",
+          "detail": "the start line is 2.2 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "rock-creek-park-10k",
@@ -632,7 +643,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (246582017-246582018), so every lap crosses it; start on a way the lap does not walk"
+        },
+        {
+          "check": "lead_in",
+          "detail": "the start line is 0.0 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "rock-creek-park-half",
@@ -1045,7 +1065,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (6405090754-246582018), so every lap crosses it; start on a way the lap does not walk"
+        },
+        {
+          "check": "lead_in",
+          "detail": "the start line is 0.1 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     }
   ]
 }

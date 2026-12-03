@@ -55,11 +55,16 @@ const NODE_TAGS = Object.freeze(['highway', 'crossing', 'crossing:signals', 'cro
 const isOn = (v) => v !== undefined && v !== 'no';
 
 /**
- * Whether a road's tags make it one a runner is told they cross.
+ * Whether a road's tags make it one a runner is told they cross. `overJoin`
+ * is a crossing the course reaches across a `trail_review` join: there the
+ * runner leaves the trail and steps over the road where OSM maps no path, so
+ * an unnamed service road (a lot drive, a parking aisle) is announced too
+ * (decisions § 2817, Frick Park's join over the Lower Frick lot drive).
  *
  * @param {Record<string, string>} tags
+ * @param {{ overJoin?: boolean }} [options]
  */
-export function crossableRoad(tags) {
+export function crossableRoad(tags, { overJoin = false } = {}) {
 	const highway = motorRoadClass(tags);
 	if (highway === null) return false;
 	if (isOn(tags.bridge) || isOn(tags.tunnel) || tags.area === 'yes') return false;
@@ -67,7 +72,7 @@ export function crossableRoad(tags) {
 	// tag a plain `motor_vehicle=no` below would wrongly read as closed.
 	if (highway === PEDESTRIAN_MOTOR_CLASS) return true;
 	if (tags.access === 'no' || tags.motor_vehicle === 'no' || tags.motorcar === 'no') return false;
-	if (highway === 'service') {
+	if (highway === 'service' && !overJoin) {
 		if (!tags.name?.trim()) return false;
 		if (tags.service && UNANNOUNCED_SERVICE.includes(tags.service)) return false;
 	}
@@ -241,9 +246,10 @@ const classRank = (highway) => ROAD_CLASSES.indexOf(highway.replace(/_link$/, ''
  * @param {{ lat: number, lon: number }} here
  * @param {{ id: number, lat: number, lon: number }} prev
  * @param {{ id: number, lat: number, lon: number }} next
+ * @param {{ overJoin?: boolean }} [options] `prev` or `next` lies across a join (`crossableRoad`)
  * @returns {{ name: string | null, signal: boolean, highway: string } | null}
  */
-export function roadCrossingAt(entry, here, prev, next) {
+export function roadCrossingAt(entry, here, prev, next, { overJoin = false } = {}) {
 	if (!entry) return null;
 	const inB = bearing(here, prev);
 	const outB = bearing(here, next);
@@ -251,7 +257,7 @@ export function roadCrossingAt(entry, here, prev, next) {
 	const groups = new Map();
 	const sides = new Set();
 	for (const road of entry.roads) {
-		if (!crossableRoad(road.tags)) continue;
+		if (!crossableRoad(road.tags, { overJoin })) continue;
 		// The course runs along this road here: it turns onto or off it, or follows it through.
 		if (road.arms.some((a) => a.node === prev.id || a.node === next.id)) continue;
 		const name = road.tags.name?.trim() || null;

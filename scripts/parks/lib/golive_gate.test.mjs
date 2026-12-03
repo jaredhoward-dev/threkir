@@ -10,6 +10,7 @@ import test from 'node:test';
 
 import {
 	BACKTRACK_MAX,
+	LEAD_IN_MIN_M,
 	MAX_LAPS,
 	PARKING_MAX_M,
 	atGradeCrossings,
@@ -244,8 +245,44 @@ test('end runout: a start whose waiting area reaches a pedestrian way open to mo
 });
 
 test('a join wider than 10 m fails the park', () => {
-	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 2.9 }]), []);
-	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 15 }]).map((f) => f.detail), ['join 1-2 spans 15.0 m, over 10 m']);
+	const fetched = { joins: ['1-2'], roads: [] };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 2.9 }], nodes, fetched), []);
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 15 }], nodes, fetched).map((f) => f.detail), ['join 1-2 spans 15.0 m, over 10 m']);
+});
+
+test('a join a motor road runs across fails the park, named or not; one with no join_roads fetched stages on source_data', () => {
+	// Nodes 1 and 2 are ~111 m apart on the equator; a drive runs north-south across the middle.
+	const drive = { id: 624402327, tags: { highway: 'service' }, geometry: /** @type {Array<[number, number]>} */ ([[-0.0001, D / 2], [0.0001, D / 2]]) };
+	const f = gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [drive] });
+	assert.deepEqual(f, [{ check: 'join_gap', detail: 'join 1-2 crosses an unnamed service road (way 624402327) between its nodes; map the trail\'s crossing in OSM instead' }]);
+	const bridge = { ...drive, tags: { highway: 'service', bridge: 'yes' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [bridge] }), [], 'a bridge passes over it');
+	const footway = { ...drive, tags: { highway: 'footway' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [footway] }), [], 'not a motor road');
+	assert.deepEqual(checks(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, undefined)), ['source_data']);
+	assert.deepEqual(checks(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['2-3'], roads: [] })), ['source_data'], 'fetched for another join');
+	assert.deepEqual(gateParkJoins([], nodes, undefined), [], 'a park with no joins needs no join_roads');
+});
+
+test('lead_in: a start on the lap\'s own trail, or under LEAD_IN_MIN_M up the lead-in, fails', () => {
+	// Lead-in 5 -> 1, lap 1-2-3-4-1.
+	const race = { raceDistance: '5k', laps: 1, lapM: 444, lapSequence: loopSeq };
+	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [5, 1], runM: 50 } }))), []);
+	const short = gateCourse(input({ ...race, leadIn: { sequence: [5, 1], runM: LEAD_IN_MIN_M - 0.1 } }));
+	assert.deepEqual(checks(short), ['lead_in']);
+	assert.match(short[0].detail, /start line is 9\.9 m up the lead-in, under 10 m/);
+	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [5, 1], runM: LEAD_IN_MIN_M } }))), [], 'the bound itself passes');
+	// Frick Park's first pick: the lead-in was the loop's own closing edge.
+	const onLap = gateCourse(input({ ...race, leadIn: { sequence: [4, 1], runM: 50 } }));
+	assert.deepEqual(checks(onLap), ['lead_in']);
+	assert.match(onLap[0].detail, /start line sits on the lap's own trail \(4-1\)/);
+	// A lead-in whose far end the lap also walks (a lollipop lap re-running
+	// part of the stem) is fine while the start line itself is off the lap:
+	// lead-in 2 -> 1 -> 5, whose 2-1 edge the lap walks: 50 m up the 111 m
+	// 5-1 edge passes, 150 m up lands on 2-1 and fails.
+	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [2, 1, 5], runM: 50 } }))), []);
+	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [2, 1, 5], runM: 150 } }))), ['lead_in']);
+	assert.deepEqual(checks(gateCourse(input({ leadIn: null }))), [], 'a trail course has no lead-in');
 });
 
 test('the release: live when all pass, live with held courses when some fail, staged when none pass or the park fails', () => {

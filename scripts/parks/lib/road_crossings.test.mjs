@@ -38,6 +38,11 @@ test('crossableRoad takes motor roads cars use, and named service roads only', (
 	assert.equal(crossableRoad({ highway: 'primary', tunnel: 'yes' }), false);
 	assert.equal(crossableRoad({ highway: 'unclassified', motor_vehicle: 'no' }), false);
 	assert.equal(crossableRoad({ highway: 'unclassified', access: 'no' }), false);
+	// Across a trail_review join an unnamed drive or parking aisle counts too (decisions § 2817).
+	assert.equal(crossableRoad({ highway: 'service' }, { overJoin: true }), true);
+	assert.equal(crossableRoad({ highway: 'service', service: 'parking_aisle' }, { overJoin: true }), true);
+	assert.equal(crossableRoad({ highway: 'service', bridge: 'yes' }, { overJoin: true }), false);
+	assert.equal(crossableRoad({ highway: 'service', motor_vehicle: 'no' }, { overJoin: true }), false);
 	assert.ok(new RegExp(ROAD_FETCH_PATTERN).test('motorway_link'));
 	assert.ok(new RegExp(ROAD_FETCH_PATTERN).test('pedestrian'));
 	assert.ok(!new RegExp(ROAD_FETCH_PATTERN).test('footway'));

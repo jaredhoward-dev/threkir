@@ -297,6 +297,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			lapM,
 			sequence,
 			lapSequence: loop,
+			leadIn: { sequence: leadIn, runM: leadInM - trimEachEndM },
 			nodes: snapshot.nodes,
 			ways,
 			line: waypoints,
@@ -382,7 +383,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		});
 	}
 
-	const parkFailures = gateParkJoins(joins);
+	const parkFailures = gateParkJoins(joins, snapshot.nodes, snapshot.join_roads);
 	const manifest = {
 		park: spec.park,
 		release: releaseFromGate(parkFailures, gated),

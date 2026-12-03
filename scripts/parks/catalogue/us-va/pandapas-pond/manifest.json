@@ -10,10 +10,20 @@
     "website_url": "https://www.fs.usda.gov/r08/gwj/recreation/pandapas-pond-day-use-area"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "pandapas-pond-10k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      },
+      {
+        "course": "pandapas-pond-half",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -21,6 +31,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -363,7 +374,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 0.4 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
+        }
+      ]
     },
     {
       "slug": "pandapas-pond-half",
@@ -707,7 +723,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line sits on the lap's own trail (4731316047-365637301), so every lap crosses it; start on a way the lap does not walk"
+        }
+      ]
     },
     {
       "slug": "pandapas-pond-marathon",
