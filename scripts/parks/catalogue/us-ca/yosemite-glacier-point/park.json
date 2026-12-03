@@ -47,7 +47,7 @@
    "Entrance fee: $35 per private vehicle for seven days, or $20 per person aged 16 and over entering on foot or by bicycle; non-residents pay an additional $100 per person (https://www.nps.gov/yose/planyourvisit/fees.htm, checked 2026-12-02).",
    "Yosemite announced it will not use a timed entrance reservation system in 2026 (https://www.nps.gov/yose/planyourvisit/reservations.htm, checked 2026-12-02); the rule is set season by season.",
    "Organised events need an NPS Special Use Permit (https://www.nps.gov/yose/planyourvisit/permits.htm, checked 2026-12-02).",
-   "Seven walked ways (OSM 30097162, 80231027, 335698596, 435186009, 855563757, 1509319583 and 1509319584, on the Taft Point, Sentinel Dome and Panorama trails) carry an OSM source tag naming the Strava heatmap: that is OpenStreetMap data under the ODbL, mapped under Strava's permission to OpenStreetMap, and each line follows the NPS Public Trails layer (checked 2026-12-02)."
+   "Seven walked ways (OSM 30097162, 80231027, 335698596, 435186009, 855563757, 1509319583 and 1509319584, on the Taft Point, Sentinel Dome and Panorama trails) carry an OSM source tag naming the Strava heatmap: that is OpenStreetMap data under the ODbL, mapped under Strava's permission to OpenStreetMap, and each line follows the NPS Public Trails layer (https://www.openstreetmap.org/copyright, checked 2026-12-02)."
   ]
  },
  "courses": [],
@@ -123,7 +123,7 @@
     3428068037,
     331511257
    ],
-   "start_note": "From the paved Glacier Point overlook path, about 1.9 km out along the Pohono Trail to the rim junction north of Sentinel Dome, then three laps of the 5.76 km loop west on the Pohono Trail past the Fissures to the Taft Point trail, back by the Sentinel Dome/Taft Point trailhead and north on the Sentinel Dome Trail, and the same 1.9 km back to Glacier Point. Hiker-only trails at about 2,190-2,440 m with about 845 m of climb in all (3DEP elevations); the lead-in crosses Glacier Point Road (not signalled) once each way, and the laps never touch a road. Glacier Point Road is closed to cars in winter; summer parking can overflow to the Badger Pass shuttle. Entrance fee applies.",
+   "start_note": "From the paved Glacier Point overlook path, about 1.9 km out along the Pohono Trail to the rim junction north of Sentinel Dome, then three laps of the 5.76 km loop west on the Pohono Trail past the Fissures to the Taft Point trail, back by the Sentinel Dome/Taft Point trailhead and north on the Sentinel Dome Trail, and the same 1.9 km back to Glacier Point. Hiker-only trails at about 2,190-2,440 m with about 845 m of climb in all; the lead-in crosses Glacier Point Road (not signalled) once each way, and the laps never touch a road. Glacier Point Road is closed to cars in winter; summer parking can overflow to the Badger Pass shuttle. Entrance fee applies.",
    "route_guide": {
     "getting_there": "Park in the Glacier Point parking lot and walk to the paved path towards the overlook; the start line is on that path near the overlook. When the lot is full in summer, rangers direct cars to Badger Pass and the free shuttle to Glacier Point.",
     "ground_checked_at": null

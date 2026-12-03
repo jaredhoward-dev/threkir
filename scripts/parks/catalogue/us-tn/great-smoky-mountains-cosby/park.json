@@ -126,7 +126,7 @@
     1788272047,
     1788272004
    ],
-   "start_note": "Start and finish near Cosby Campground. A 0.8 km lead-in on the Cosby Nature Trail and the Low Gap Trail, then one 19.4 km mountain loop: up the Low Gap Trail to the Appalachian Trail at Low Gap, west along the Appalachian Trail on the state-line ridge, and down the Snake Den Ridge Trail to the campground. About 1,260 m of climb (702-1,764 m) on steep, rocky hiking trail; for experienced mountain runners. Parking tag required.",
+   "start_note": "Start and finish near Cosby Campground. A 0.8 km lead-in on the Cosby Nature Trail and the Low Gap Trail, then one 19.4 km mountain loop: up the Low Gap Trail to the Appalachian Trail at Low Gap, west along the Appalachian Trail on the state-line ridge, and down the Snake Den Ridge Trail to the campground. About 1,230 m of climb on steep, rocky hiking trail; for experienced mountain runners. The trail crosses streams; whether each crossing has a footlog or must be waded has not been confirmed, so expect wet feet after rain. Parking tag required.",
    "route_guide": {
     "getting_there": "Park in Cosby Hiker Parking B at Cosby Campground (a Smokies parking tag is needed for any stop over 15 minutes) and walk up through the campground to the Cosby Nature Trail; the start line is on that trail just before it meets the Low Gap Trail.",
     "ground_checked_at": null
@@ -158,7 +158,8 @@
    "A parking tag is required for every vehicle parked in the park for longer than 15 minutes; tags are not location-specific, most trailheads have no tag machine, and America the Beautiful passes are not accepted in place of one (https://www.nps.gov/grsm/planyourvisit/fees.htm, checked 2026-12-02).",
    "Bicycles are prohibited on every park trail except the Gatlinburg Trail, the Oconaluftee River Trail and the lower Deep Creek Trail, so none of this course is open to bikes (https://www.nps.gov/grsm/planyourvisit/biking.htm, checked 2026-12-02).",
    "An organised race or group event in the park needs a special event permit, and NPS will not permit events conducted primarily for financial gain (https://www.nps.gov/grsm/planyourvisit/special-event-permits.htm, 36 CFR 2.50, checked 2026-12-02).",
-   "Every walked way lies within 25 m of a GRSM line in the NPS Public Trails layer for at least 80% of its nodes; OSM ways the layer does not have were left out before scouting. The layer gives no allowed uses for GRSM (TRLUSE Unknown), so uses come from the park pages above (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRSM%27&outFields=*&f=geojson, checked 2026-12-02)."
+   "Every walked way lies within 25 m of a GRSM line in the NPS Public Trails layer for at least 80% of its nodes; OSM ways the layer does not have were left out before scouting. The layer gives no allowed uses for GRSM (TRLUSE Unknown), so uses come from the park pages above (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRSM%27&outFields=*&f=geojson, checked 2026-12-02).",
+   "The Low Gap and Snake Den Ridge trails cross Cosby Creek and its tributaries; OpenStreetMap tags none of these crossings and no NPS page reached here says whether each has a footlog, so trail_review.fords is unreviewed rather than empty, and the start note warns runners to expect wet crossings (https://www.nps.gov/grsm/planyourvisit/maps.htm, checked 2026-12-02)."
   ]
  }
 }
