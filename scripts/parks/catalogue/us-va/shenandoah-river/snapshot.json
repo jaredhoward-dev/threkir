@@ -2035,17 +2035,17 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T21:58:56Z",
+  "osm_base": "2026-12-03T23:05:49Z",
   "ends": [
    {
-    "lat": 38.841696,
-    "lng": -78.32573,
+    "lat": 38.840721,
+    "lng": -78.32622,
     "parking": [
      {
       "id": "way/435644084",
       "lat": 38.8407432,
       "lng": -78.3297045,
-      "m": 360,
+      "m": 302,
       "tags": {
        "amenity": "parking",
        "name": "Boat launch parking"
@@ -2056,7 +2056,7 @@
       "id": "way/163217813",
       "lat": 38.8385454,
       "lng": -78.3296771,
-      "m": 489,
+      "m": 385,
       "tags": {
        "amenity": "parking"
       },
@@ -2066,14 +2066,14 @@
     "roads": []
    },
    {
-    "lat": 38.841686,
-    "lng": -78.325734,
+    "lat": 38.839937,
+    "lng": -78.326963,
     "parking": [
      {
       "id": "way/435644084",
       "lat": 38.8407432,
       "lng": -78.3297045,
-      "m": 360,
+      "m": 254,
       "tags": {
        "amenity": "parking",
        "name": "Boat launch parking"
@@ -2084,7 +2084,7 @@
       "id": "way/163217813",
       "lat": 38.8385454,
       "lng": -78.3296771,
-      "m": 488,
+      "m": 281,
       "tags": {
        "amenity": "parking"
       },
