@@ -79,10 +79,25 @@ test('a pedestrian way joins the trail network at a shared node', () => {
 	assert.deepEqual(net.checks, []);
 });
 
+test('classifyWay walks a road closed to motors as trail, and skips one open to them', () => {
+	assert.deepEqual(classifyWay({ highway: 'service', motor_vehicle: 'no', surface: 'asphalt' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'residential', vehicle: 'no' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'service' }), { use: 'skip', reason: 'highway=service' });
+	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'private' }).use, 'skip', 'a private drive has cars');
+	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'no', psv: 'yes' }).use, 'skip', 'a bus road');
+	assert.equal(classifyWay({ highway: 'service', access: 'no' }).use, 'skip', 'access=no without foot=yes is closed on foot too');
+	assert.deepEqual(classifyWay({ highway: 'service', access: 'no', foot: 'yes' }), { use: 'trail' });
+});
+
 test('overpassQuery scopes to a boundary or a radius, and refuses anything else', () => {
 	const byBoundary = overpassQuery({ boundary: 'relation/11623997' });
 	assert.match(byBoundary, /rel\(11623997\);\nmap_to_area->\.park;/);
 	assert.match(byBoundary, /way\(area\.park\)\[highway~"\^\(footway\|path\|track\|cycleway\|bridleway\|pedestrian\)\$"\];/);
+	assert.match(
+		byBoundary,
+		/way\(area\.park\)\[highway~"\^\(motorway\|trunk\|primary\|secondary\|tertiary\|unclassified\|residential\|service\)\$"\]\[~"\^\(motorcar\|motor_vehicle\|vehicle\|access\)\$"~"\^no\$"\];/,
+		'roads with a motor-access key set to no, for classifyWay to decide',
+	);
 	assert.match(overpassQuery({ boundary: 'way/42' }), /^\[out:json\]\[timeout:120\];\nway\(42\);/);
 	assert.match(overpassQuery({ around: { lat: 37.5, lng: -77.5, radiusM: 1500.4 } }), /way\(around:1500,37\.5,-77\.5\)/);
 	assert.throws(() => overpassQuery({ boundary: 'node/1' }), /relation\/<id> or way\/<id>/);

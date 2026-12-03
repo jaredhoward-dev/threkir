@@ -85,8 +85,23 @@ test('parseRoadCrossings keeps a pedestrian way open to motors with its access t
 	const parsed = parseRoadCrossings(body, [2]);
 	assert.deepEqual(parsed['2'].roads.map((r) => [r.id, r.tags]), [
 		[60, { bus: 'designated', highway: 'pedestrian', motor_vehicle: 'no', name: 'Bus Mall' }],
-		[62, { highway: 'residential', name: 'Elm Street' }],
-	], 'a motor road keeps only the tags it kept before');
+		[62, { bus: 'yes', highway: 'residential', name: 'Elm Street' }],
+	], 'every motor road keeps the access tags motorRoadClass reads, and drops the rest');
+});
+
+test('parseRoadCrossings drops a road closed to motors and keeps a private drive', () => {
+	const body = {
+		elements: [
+			{ type: 'node', id: 2, lat: 0, lon: 0.0005 },
+			{ type: 'node', id: 21, lat: 0.0003, lon: 0.0005 },
+			{ type: 'node', id: 22, lat: -0.0003, lon: 0.0005 },
+			{ type: 'way', id: 70, nodes: [21, 2, 22], tags: { highway: 'service', name: 'Percy Warner Loop', motor_vehicle: 'no' } },
+			{ type: 'way', id: 71, nodes: [21, 2, 22], tags: { highway: 'service', name: 'Ranger Drive', access: 'private' } },
+			{ type: 'way', id: 72, nodes: [21, 2, 22], tags: { highway: 'service', name: 'Bus Lane', motor_vehicle: 'no', psv: 'yes' } },
+		],
+	};
+	const parsed = parseRoadCrossings(body, [2]);
+	assert.deepEqual(parsed['2'].roads.map((r) => r.id), [71, 72], 'a bus open on its own keeps a motor_vehicle=no road');
 });
 
 test('signalAtNode reads the three ways OSM tags a signal on a crossing', () => {

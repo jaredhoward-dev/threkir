@@ -25,7 +25,7 @@
 //
 // Unit tests: scout_network.test.mjs.
 
-import { JOIN_MAX_M, footAccessRefusal, footAccessWarning, haversineM, pedestrianMotorAccess } from './course_geometry.mjs';
+import { JOIN_MAX_M, MOTOR_ACCESS_KEYS, MOTOR_ROADS, footAccessRefusal, footAccessWarning, haversineM, motorRoadClass, pedestrianMotorAccess } from './course_geometry.mjs';
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
 export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
@@ -78,7 +78,18 @@ export function overpassQuery(where) {
 	} else {
 		throw new Error('scout needs a boundary or a point and radius');
 	}
-	return [...head, `way${scope}[highway~"^(${SCOUT_HIGHWAYS.join('|')})$"];`, 'out body;', '>;', 'out skel qt;'].join('\n');
+	return [
+		...head,
+		'(',
+		`  way${scope}[highway~"^(${SCOUT_HIGHWAYS.join('|')})$"];`,
+		// Roads with any motor-access key set to `no`; `classifyWay` keeps
+		// the ones `motorRoadClass` finds closed to motors as trail.
+		`  way${scope}[highway~"^(${MOTOR_ROADS.join('|')})$"][~"^(${MOTOR_ACCESS_KEYS.join('|')})$"~"^no$"];`,
+		');',
+		'out body;',
+		'>;',
+		'out skel qt;',
+	].join('\n');
 }
 
 /**
@@ -105,7 +116,9 @@ export function parseOverpass(body) {
 
 /**
  * How the scout uses a way: as `trail`, as a sidewalk `link` candidate, or not
- * at all (`skip`, with the reason). A `highway=pedestrian` way open to motor
+ * at all (`skip`, with the reason). A road `motorRoadClass` finds closed to
+ * motors (Percy Warner's car-free paved loops, `highway=service` with
+ * `motor_vehicle=no`, decisions § 2826) is trail; one open to them is skipped. A `highway=pedestrian` way open to motor
  * traffic stays trail with a `motor` note: the build refuses it as
  * `trail_review.designated`, so it must be a road connector or refused.
  *
@@ -113,7 +126,8 @@ export function parseOverpass(body) {
  * @returns {{ use: 'trail' | 'link' | 'skip', reason?: string, warning?: string, motor?: string }}
  */
 export function classifyWay(tags) {
-	if (!SCOUT_HIGHWAYS.includes(tags.highway)) return { use: 'skip', reason: `highway=${tags.highway ?? '(none)'}` };
+	const carFreeRoad = MOTOR_ROADS.includes(tags.highway) && motorRoadClass(tags) === null;
+	if (!SCOUT_HIGHWAYS.includes(tags.highway) && !carFreeRoad) return { use: 'skip', reason: `highway=${tags.highway ?? '(none)'}` };
 	if (tags.highway === 'pedestrian' && tags.area === 'yes') return { use: 'skip', reason: 'highway=pedestrian, area=yes' };
 	const refusal = footAccessRefusal(tags);
 	if (refusal !== null && refusal !== 'highway=cycleway') return { use: 'skip', reason: refusal };

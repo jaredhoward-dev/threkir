@@ -247,6 +247,16 @@ test('end runout: a start whose waiting area reaches a pedestrian way open to mo
 	assert.match(f.find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto an unnamed pedestrian road/);
 });
 
+test('end runout: a road the fetch kept as closed to motors is not run out onto; one kept without access tags still is', () => {
+	const line = [{ lat: 0, lng: -0.001 }, { lat: 0, lng: -0.0001 }];
+	const closed = { id: 9, name: 'Percy Warner Loop', highway: 'service', access: { motor_vehicle: 'no' }, line };
+	const snapClosed = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [closed] }] } };
+	assert.equal(gateCourse(input({ snapshot: snapClosed })).find((x) => x.check === 'end_runout'), undefined);
+	const { access: _access, ...untagged } = closed;
+	const snapOld = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [untagged] }] } };
+	assert.match(gateCourse(input({ snapshot: snapOld })).find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto Percy Warner Loop/);
+});
+
 test('a join wider than 10 m fails the park', () => {
 	const fetched = { joins: ['1-2'], roads: [] };
 	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 2.9 }], nodes, fetched), []);
@@ -262,6 +272,10 @@ test('a join a motor road runs across fails the park, named or not; one with no 
 	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [bridge] }), [], 'a bridge passes over it');
 	const footway = { ...drive, tags: { highway: 'footway' } };
 	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [footway] }), [], 'not a motor road');
+	const carFree = { ...drive, tags: { highway: 'service', motor_vehicle: 'no' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [carFree] }), [], 'closed to motors');
+	const privateDrive = { ...drive, tags: { highway: 'service', access: 'private' } };
+	assert.equal(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [privateDrive] }).length, 1, 'a private drive has cars');
 	assert.deepEqual(checks(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, undefined)), ['source_data']);
 	assert.deepEqual(checks(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['2-3'], roads: [] })), ['source_data'], 'fetched for another join');
 	assert.deepEqual(gateParkJoins([], nodes, undefined), [], 'a park with no joins needs no join_roads');

@@ -24,7 +24,7 @@
 // that ends at the trail, or one the course turns onto or off, is no crossing
 // (a stretch run along a road is a `road` step, which is a different thing).
 
-import { PEDESTRIAN_MOTOR_CLASS, PEDESTRIAN_ROAD_TAGS, ROAD_CLASSES, motorRoadClass } from './road_proximity.mjs';
+import { ROAD_ACCESS_TAGS, ROAD_CLASSES, motorRoadClass } from './road_proximity.mjs';
 import { haversineM } from './course_geometry.mjs';
 import { MAX_TAG_LENGTH, isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs';
 
@@ -36,12 +36,11 @@ export const SIGNAL_SEARCH_M = 20;
 export const UNANNOUNCED_SERVICE = Object.freeze(['driveway', 'parking_aisle', 'drive-through', 'alley', 'emergency_access']);
 
 /**
- * Road tags the snapshot keeps; everything else is dropped at the fetch. A
- * pedestrian way keeps `PEDESTRIAN_ROAD_TAGS` too, so `motorRoadClass` reads
- * the same from the snapshot as it did from the response.
+ * Road tags the snapshot keeps; everything else is dropped at the fetch. Every
+ * road keeps `ROAD_ACCESS_TAGS`, so `motorRoadClass` reads the same from the
+ * snapshot as it did from the response.
  */
-const ROAD_TAGS = Object.freeze(['highway', 'name', 'service', 'bridge', 'tunnel', 'access', 'motor_vehicle', 'motorcar', 'area']);
-const PEDESTRIAN_TAGS = Object.freeze([...new Set([...ROAD_TAGS, ...PEDESTRIAN_ROAD_TAGS])]);
+const ROAD_TAGS = Object.freeze([...new Set(['highway', 'name', 'service', 'bridge', 'tunnel', ...ROAD_ACCESS_TAGS])]);
 /** Node tags the snapshot keeps: what says whether the crossing has a signal or markings. */
 const NODE_TAGS = Object.freeze(['highway', 'crossing', 'crossing:signals', 'crossing:markings']);
 
@@ -68,10 +67,6 @@ export function crossableRoad(tags, { overJoin = false } = {}) {
 	const highway = motorRoadClass(tags);
 	if (highway === null) return false;
 	if (isOn(tags.bridge) || isOn(tags.tunnel) || tags.area === 'yes') return false;
-	// `motorRoadClass` already found it open to motors, by a bus or delivery
-	// tag a plain `motor_vehicle=no` below would wrongly read as closed.
-	if (highway === PEDESTRIAN_MOTOR_CLASS) return true;
-	if (tags.access === 'no' || tags.motor_vehicle === 'no' || tags.motorcar === 'no') return false;
 	if (highway === 'service' && !overJoin) {
 		if (!tags.name?.trim()) return false;
 		if (tags.service && UNANNOUNCED_SERVICE.includes(tags.service)) return false;
@@ -136,8 +131,7 @@ export function parseRoadCrossings(body, courseNodeIds) {
 			if (!Array.isArray(el.nodes) || el.nodes.length < 2 || !el.nodes.every(isPositiveInteger)) {
 				throw new Error(`way ${el.id}: its node list is not two or more positive integers`);
 			}
-			const all = checkedTags(el.tags, PEDESTRIAN_TAGS, `way ${el.id}`);
-			const tags = all.highway === 'pedestrian' ? all : Object.fromEntries(Object.entries(all).filter(([k]) => ROAD_TAGS.includes(k)));
+			const tags = checkedTags(el.tags, ROAD_TAGS, `way ${el.id}`);
 			if (motorRoadClass(tags) === null) continue;
 			ways.push({ id: el.id, nodes: [...el.nodes], tags });
 		} else {

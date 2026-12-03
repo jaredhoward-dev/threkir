@@ -16,6 +16,7 @@ import {
 	offsetPoint,
 	osmBbox,
 } from './road_proximity.mjs';
+import { motorTrafficBarred } from './course_geometry.mjs';
 
 const M = 1 / 111_195; // ~degrees of latitude per metre
 
@@ -55,6 +56,21 @@ test('motorRoadClass: motor roads by highway, a pedestrian way only when open to
 	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'yes', area: 'yes' }), null);
 	assert.deepEqual(ROAD_CLASSES, [...MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS]);
 	assert.ok(!MOTOR_ROADS.includes(PEDESTRIAN_MOTOR_CLASS), 'a car-free pedestrian way never counts by its highway alone');
+});
+
+test('motorRoadClass: a road whose most specific motor-access key is no is none; private, an open mode or no tags still count', () => {
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no' }), null, "Percy Warner's car-free loops");
+	assert.equal(motorRoadClass({ highway: 'service_link', access: 'no' }), null);
+	assert.equal(motorRoadClass({ highway: 'residential', vehicle: 'no' }), null);
+	assert.equal(motorRoadClass({ highway: 'service', motorcar: 'no', motor_vehicle: 'yes' }), null, 'motorcar is the most specific');
+	assert.equal(motorRoadClass({ highway: 'service', access: 'no', motor_vehicle: 'yes' }), 'service', 'motor_vehicle outranks access');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no', motorcar: 'destination' }), 'service');
+	assert.equal(motorRoadClass({ highway: 'service', access: 'private' }), 'service', 'a driveway has cars');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'private' }), 'service');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no', bus: 'yes' }), 'service', 'a bus road');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no', bus: 'no' }), null);
+	assert.equal(motorRoadClass({ highway: 'service' }), 'service', 'no access tags: counted');
+	assert.equal(motorTrafficBarred({ highway: 'pedestrian' }), false, 'untagged is not barred; the pedestrian default is pedestrianMotorAccess');
 });
 
 test('a finish whose runout reaches a pedestrian way open to motors is flagged', () => {

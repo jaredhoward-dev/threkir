@@ -16,7 +16,7 @@
 // what the committed parks measure.
 
 import { JOIN_MAX_M, ROAD_CONNECTOR_MAX_M, footAccessRefusal, haversineM, roadConnectorRuns, toPoints, walkedWays } from './course_geometry.mjs';
-import { publicParking } from './course_ends.mjs';
+import { endRoadCounts, publicParking } from './course_ends.mjs';
 import { MAX_STAGED_REASON_LENGTH } from './catalogue_release.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 import { distanceToLineM, endReport } from './road_proximity.mjs';
@@ -313,7 +313,7 @@ export function gateCourse(input) {
 			// the course, not traffic: Swift Creek's longer courses start on the
 			// boat-ramp lot's access road. Only a road the course does not use
 			// can be run out onto.
-			const report = endReport(line, which, end.roads.filter((r) => !walkedIds.has(r.id)));
+			const report = endReport(line, which, end.roads.filter((r) => !walkedIds.has(r.id) && endRoadCounts(r)));
 			if (report.review && report.atRunout) {
 				fail('end_runout', `the ${which} runs out onto ${report.atRunout.road.name ?? `an unnamed ${report.atRunout.road.highway} road`}`);
 			}
