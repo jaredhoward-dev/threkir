@@ -22,11 +22,14 @@
   ],
   "designated": [
    258127220,
+   258129254,
    258129728,
    258206500,
    258206501,
+   258209336,
    258215016,
    258215144,
+   258215232,
    258359249,
    258513665,
    258769452,
@@ -37,6 +40,8 @@
   "access_notes": [
    "Every walked way lies within 25 m of a Tejas, Foothills, Frijole, Smith Spring, Bear Canyon, Bowl or Juniper Trail line in the NPS Public Trails layer for GUMO; OSM ways that follow no NPS line were left out before scouting (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GUMO%27&outFields=*&f=geojson, checked 2026-12-02).",
    "The Bowl is a 3.6 mile loop through the high country, joined to the Tejas Trail by the Juniper Trail; the Frijole Trail (2.6 miles, about 532 ft of climb) and the Foothills Trail (1.9 miles, about 351 ft) link Pine Springs and Frijole Ranch (https://www.nps.gov/gumo/planyourvisit/trails.htm, checked 2026-12-02).",
+   "The Smith Spring Trail is a 2.3 mile loop from Frijole Ranch past Manzanita Spring and Frijole Spring to Smith Spring, with little climb; the 10 km course closes it with about 12 m of the Frijole Ranch Road by the ranch house, where the two trail ends meet the road (https://www.nps.gov/gumo/planyourvisit/trails.htm, checked 2026-12-02).",
+   "The Smith Spring Trail's first stretch from Frijole Ranch is mapped as paved and the rest as dirt, and the Frijole Ranch Road at the ranch house is a service road (https://www.openstreetmap.org/way/258129254, https://www.openstreetmap.org/way/258129728 and https://www.openstreetmap.org/way/258128902, checked 2026-12-02).",
    "The Bear Canyon Trail is among the steepest in the park, gaining about 2,000 ft in under two miles in full midday sun, and rangers advise going up it rather than down, so every course climbs Bear Canyon and comes down the Tejas Trail (https://www.nps.gov/gumo/planyourvisit/trails.htm, checked 2026-12-02).",
    "The NPS Public Trails layer lists the Tejas, Foothills and Frijole trails as open to hikers and pack and saddle stock, so expect horses on those trails (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GUMO%27&outFields=*&f=geojson, checked 2026-12-02).",
    "There is no water on these trails: NPS asks hikers to always carry plenty of water, about one gallon per person per day, to avoid midday activity in the June to August heat, and warns of heavy thunderstorms and flash flooding from May to September (https://www.nps.gov/gumo/planyourvisit/weather.htm, checked 2026-12-02).",
@@ -44,10 +49,88 @@
    "Entrance fee: a standard pass costs $10 per person aged 16 or over, valid 1 to 7 days, paid at the Pine Springs Visitor Center or at the self-pay station at any trailhead (https://www.nps.gov/gumo/planyourvisit/fees.htm, checked 2026-12-02).",
    "Day-hiking groups of more than twenty people need a special use permit, and leaving the trail needs a permit (https://www.nps.gov/gumo/planyourvisit/hiking.htm, checked 2026-12-02).",
    "Check the park alerts before setting out: the alerts list did not load when checked, so no closure on these trails could be confirmed either way (https://www.nps.gov/gumo/planyourvisit/conditions.htm, checked 2026-12-02)."
-  ]
+  ],
+  "road_connectors": {
+   "258128902": "The Smith Spring Trail is a 2.3 mile loop from Frijole Ranch (https://www.nps.gov/gumo/planyourvisit/trails.htm, checked 2026-12-02); its two ends meet the Frijole Ranch Road about 12 m apart by the ranch house, so the course walks that short stretch of the ranch road to close the loop."
+  }
  },
  "courses": [],
  "race_courses": [
+  {
+   "slug": "guadalupe-mountains-pine-springs-10k",
+   "name": "Guadalupe Mountains National Park, Pine Springs 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    258127220,
+    258215144,
+    258129728,
+    258128902,
+    258129254,
+    258215232,
+    258215016,
+    258209336
+   ],
+   "lead_in_via": [
+    1641719083,
+    2635300213,
+    2635300218,
+    2635300223,
+    2635300228,
+    9184267941,
+    9963899367,
+    2635300233,
+    2635300234,
+    2636022633,
+    2636022684,
+    2636022686
+   ],
+   "loop_via": [
+    2636022686,
+    2636042017,
+    2636042034,
+    2636042046,
+    2636042059,
+    2636042080,
+    2635317438,
+    2636042096,
+    2636042111,
+    2636042136,
+    2636042147,
+    2635317211,
+    2635317204,
+    150406932,
+    2635314204,
+    2636042698,
+    5893812151,
+    2636042715,
+    5893812169,
+    2636042759,
+    2636042785,
+    2636042804,
+    2636042828,
+    2635317234,
+    2636040532,
+    2636040498,
+    2636040476,
+    2636040442,
+    2636040408,
+    2636022884,
+    2636022882,
+    2636022826,
+    2636022757,
+    2636022720,
+    2636022686
+   ],
+   "start_note": "Start and finish on the Foothills Trail east of the Pine Springs Trailhead, about 900 m along the trail from the lot. One loop: the Foothills Trail through juniper grassland to Frijole Ranch, a few steps along the ranch road, the Smith Spring Trail (paved for the first stretch) past Manzanita Spring to the shady Smith Spring, then back west on the Frijole Trail along the foot of the mountains. About 330 m of climb on dirt and rock, shared with horses on the Foothills and Frijole trails. No water on the course; entrance fee; strong winds and heat.",
+   "route_guide": {
+    "getting_there": "Park at the Pine Springs Trailhead lot beside the Pine Springs Campground, a short drive from the Pine Springs Visitor Center off US 62/180. Walk onto the Tejas Trail at the trailhead and turn east onto the Foothills Trail; the start line is a little way along it, just before the Frijole Trail turns off to the left.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 3
+  },
   {
    "slug": "guadalupe-mountains-pine-springs-half",
    "name": "Guadalupe Mountains National Park, Pine Springs half marathon",

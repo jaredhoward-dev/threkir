@@ -34,6 +34,141 @@
   "courses": [],
   "race_courses": [
     {
+      "slug": "guadalupe-mountains-pine-springs-10k",
+      "name": "Guadalupe Mountains National Park, Pine Springs 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9902.6,
+      "lead_in_m": 835.7,
+      "start_line_from_lead_in_start_m": 787,
+      "start_finish": {
+        "lat": 31.897838,
+        "lng": -104.821904
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/258127220,way/258215144,way/258129728,way/258128902,way/258129254,way/258215232,way/258215016,way/258209336",
+      "source_checked_at": "2026-12-03",
+      "geojson": "guadalupe-mountains-pine-springs-10k.geojson",
+      "elevation_m": 330,
+      "checkpoints": [
+        {
+          "lat": 31.902689,
+          "lng": -104.801359
+        },
+        {
+          "lat": 31.918586,
+          "lng": -104.80493
+        },
+        {
+          "lat": 31.910414,
+          "lng": -104.811162
+        }
+      ],
+      "waypoint_count": 478,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Pine Springs Trailhead lot beside the Pine Springs Campground, a short drive from the Pine Springs Visitor Center off US 62/180. Walk onto the Tejas Trail at the trailhead and turn east onto the Foothills Trail; the start line is a little way along it, just before the Frijole Trail turns off to the left.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Foothills Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Smith Springs Trail",
+            "at_m": 3116
+          },
+          {
+            "kind": "road",
+            "length_m": 12,
+            "name": "Frijole Ranch Road",
+            "at_m": 3193
+          },
+          {
+            "kind": "climb",
+            "gain_m": 117,
+            "length_m": 1980,
+            "at_m": 3193
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3205
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3651
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 114,
+            "length_m": 1370,
+            "at_m": 6411
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Frijole Trail",
+            "at_m": 6587
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 55,
+            "length_m": 580,
+            "at_m": 7891
+          },
+          {
+            "kind": "climb",
+            "gain_m": 36,
+            "length_m": 820,
+            "at_m": 9870
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Foothills Trail",
+            "at_m": 9951
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
       "slug": "guadalupe-mountains-pine-springs-half",
       "name": "Guadalupe Mountains National Park, Pine Springs half marathon",
       "race_distance": "half",
