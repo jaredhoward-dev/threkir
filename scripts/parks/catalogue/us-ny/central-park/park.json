@@ -33,8 +33,7 @@
       "The Reservoir running track is one-way: the Central Park Conservancy's running map (October 2025) asks runners to run only counterclockwise, and says dogs, strollers and bikes are not allowed on the track at any time (checked 2026-12-03).",
       "The bridle path is a dirt path shared with horses and with walkers, and dogs must be on a leash there; the Conservancy's running map marks it no bicyclists (checked 2026-12-03).",
       "A group of more than 20 runners needs a permit from NYC Parks, and large parts of the park close to all visitors on the New York City Marathon's race day (Conservancy running guide, https://www.centralparknyc.org/activities/running, checked 2026-12-03).",
-      "The park drives that circle the park are car-free and one-way counterclockwise, shared by runners, walkers, cyclists and authorized vehicles, with a runners' and walkers' lane on the left; the 66th, 79th, 86th and 96th Street transverse roads carry cars (Conservancy rules page, https://www.centralparknyc.org/rules, checked 2026-12-03). No course here uses the drives.",
-      "Organised group runs meet in the park on Saturday mornings and use the bridle path and the drives, so both courses are marked shared use."
+      "The park drives that circle the park are car-free and one-way counterclockwise, shared by runners, walkers, cyclists and authorized vehicles, with a runners' and walkers' lane on the left; the 66th, 79th, 86th and 96th Street transverse roads carry cars (Conservancy rules page, https://www.centralparknyc.org/rules, checked 2026-12-03). No course here uses the drives."
     ]
   },
   "courses": [
@@ -45,7 +44,6 @@
       "direction": "counterclockwise",
       "surface": "trail",
       "difficulty": "easy",
-      "shared_use": "saturday_morning_group",
       "osm_ways": [
         179679714
       ],
@@ -69,7 +67,6 @@
       "direction": "counterclockwise",
       "surface": "trail",
       "difficulty": "easy",
-      "shared_use": "saturday_morning_group",
       "osm_ways": [
         857870235,
         857870249,
