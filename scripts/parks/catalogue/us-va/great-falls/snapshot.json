@@ -1018,7 +1018,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:09:06Z",
+  "osm_base": "2026-12-03T23:31:28Z",
   "ends": [
    {
     "lat": 38.996992,
@@ -1091,6 +1091,10 @@
       "id": 266737421,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private",
+       "motor_vehicle": "private"
+      },
       "line": [
        {"lat":38.996723,"lng":-77.25495},
        {"lat":38.9966924,"lng":-77.2550118},
@@ -1240,6 +1244,10 @@
       "id": 266737421,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private",
+       "motor_vehicle": "private"
+      },
       "line": [
        {"lat":38.996723,"lng":-77.25495},
        {"lat":38.9966924,"lng":-77.2550118},

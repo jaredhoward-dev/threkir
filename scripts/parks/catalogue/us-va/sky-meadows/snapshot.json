@@ -2304,7 +2304,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:05:06Z",
+  "osm_base": "2026-12-03T23:27:18Z",
   "ends": [
    {
     "lat": 38.988934,

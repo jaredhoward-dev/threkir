@@ -1130,7 +1130,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:08:03Z",
+  "osm_base": "2026-12-03T23:22:17Z",
   "ends": [
    {
     "lat": 43.626439,
@@ -1173,6 +1173,9 @@
       "id": 171849794,
       "name": "LSR Preserve Road",
       "highway": "service",
+      "access": {
+       "access": "yes"
+      },
       "line": [
        {"lat":43.627188,"lng":-110.7733013},
        {"lat":43.6271065,"lng":-110.7733825},
@@ -1241,6 +1244,9 @@
       "id": 315956045,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":43.6247525,"lng":-110.7755509},
        {"lat":43.6248931,"lng":-110.7754712},

@@ -776,7 +776,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:01:05Z",
+  "osm_base": "2026-12-03T23:28:21Z",
   "ends": [
    {
     "lat": 37.520244,
@@ -895,6 +895,9 @@
       "id": 204551051,
       "name": "Boulder Creek Drive",
       "highway": "residential",
+      "access": {
+       "access": "private"
+      },
       "line": [
        {"lat":37.5162921,"lng":-77.5258872},
        {"lat":37.5162887,"lng":-77.5259605},
@@ -926,6 +929,9 @@
       "id": 307640414,
       "name": null,
       "highway": "service",
+      "access": {
+       "motor_vehicle": "yes"
+      },
       "line": [
        {"lat":37.5179948,"lng":-77.5277959},
        {"lat":37.5179815,"lng":-77.5277504},
