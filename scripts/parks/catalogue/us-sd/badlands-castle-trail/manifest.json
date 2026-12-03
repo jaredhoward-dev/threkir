@@ -1,0 +1,349 @@
+{
+  "park": {
+    "slug": "badlands-castle-trail",
+    "name": "Badlands National Park: Castle Trail and Medicine Root Loop",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "badl",
+    "region_code": "US-SD",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/badl/planyourvisit/hiking-in-badlands.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "badlands-castle-trail-10k",
+      "name": "Badlands National Park, Castle Trail 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 6225.2,
+      "lead_in_m": 2305.3,
+      "start_line_from_lead_in_start_m": 417.9,
+      "start_finish": {
+        "lat": 43.762889,
+        "lng": -101.931927
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/180830484,way/180832878,way/509363114,way/180832876",
+      "source_checked_at": "2026-12-03",
+      "geojson": "badlands-castle-trail-10k.geojson",
+      "elevation_m": 40,
+      "checkpoints": [
+        {
+          "lat": 43.768662,
+          "lng": -101.950839
+        },
+        {
+          "lat": 43.76447,
+          "lng": -101.972902
+        },
+        {
+          "lat": 43.76178,
+          "lng": -101.949841
+        }
+      ],
+      "waypoint_count": 462,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Door and Window parking lot on the Badlands Loop Road (SD Highway 240). Cross the highway at the marked crosswalk to the start of the Castle Trail, then walk west along the trail about 420 m to the start line.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Castle Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1770
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Old Northeast Road",
+            "at_m": 1809
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Medicine Root Trail",
+            "at_m": 1887
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Castle Trail",
+            "at_m": 5281
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Old Northeast Road",
+            "at_m": 8191
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8199
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "badlands-castle-trail-half",
+      "name": "Badlands National Park, Castle Trail half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6225.2,
+      "lead_in_m": 2305.3,
+      "start_line_from_lead_in_start_m": 1094.3,
+      "start_finish": {
+        "lat": 43.766782,
+        "lng": -101.936577
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/180830484,way/180832878,way/509363114,way/180832876",
+      "source_checked_at": "2026-12-03",
+      "geojson": "badlands-castle-trail-half.geojson",
+      "elevation_m": 74,
+      "checkpoints": [
+        {
+          "lat": 43.770369,
+          "lng": -101.953199
+        },
+        {
+          "lat": 43.765346,
+          "lng": -101.972515
+        },
+        {
+          "lat": 43.761805,
+          "lng": -101.955201
+        },
+        {
+          "lat": 43.771253,
+          "lng": -101.953579
+        },
+        {
+          "lat": 43.76447,
+          "lng": -101.972902
+        },
+        {
+          "lat": 43.761499,
+          "lng": -101.954114
+        },
+        {
+          "lat": 43.77198,
+          "lng": -101.954334
+        },
+        {
+          "lat": 43.7636,
+          "lng": -101.972668
+        },
+        {
+          "lat": 43.761264,
+          "lng": -101.952945
+        }
+      ],
+      "start_gate": {
+        "lat": 43.766782,
+        "lng": -101.936577,
+        "bearing_deg": 306.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 43.766782,
+        "lng": -101.936577,
+        "bearing_deg": 126.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 933,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the pull-off on Old Northeast Road beside the Castle Trail, and walk east along the Castle Trail about 1.1 km to the start line. Or park at the Door and Window parking lot, cross the Badlands Loop Road (SD Highway 240) at the marked crosswalk and walk west along the Castle Trail about 1.1 km.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Castle Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1094
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Old Northeast Road",
+            "at_m": 1133
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Medicine Root Trail",
+            "at_m": 1211
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Castle Trail",
+            "at_m": 4605
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 7436,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Medicine Root Trail",
+            "at_m": 7436
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 13661,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Old Northeast Road",
+            "at_m": 19965
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19973
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
