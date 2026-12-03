@@ -7,7 +7,7 @@ is timed against it. Virginia was the pilot; the US National Parks follow
 Tennessee, South Carolina, Arkansas, Colorado, California, Arizona, Utah,
 Nevada, Washington, Wyoming, Texas, North Dakota, South Dakota, Minnesota,
 Hawaii and Alaska so far), then the running parks of the big US cities
-(issue #1546: New York, Washington DC, Texas, Pennsylvania and Missouri so far). Issue #1313;
+(issue #1546: New York, Washington DC, Texas, Pennsylvania, Missouri, Massachusetts and North Carolina so far). Issue #1313;
 decisions § 2383.
 
 ## What ships today
@@ -142,6 +142,10 @@ decisions § 2383.
 | **Van Cortlandt Park: 5 km, 10 km and half marathon (2 laps)** (NYC Parks, Bronx, NY; issue #1546): built from OSM under `scripts/parks/catalogue/us-ny/van-cortlandt/` from one start on the Putnam Greenway by the Golf House lot; no parkway is crossed at grade; no marathon without a padding spur (§ 2808) | **Live** once a backend release loads it: every course passes the go-live gate |
 | **Wissahickon Valley Park: 5 km, 10 km and half marathon (2 laps)** (Philadelphia Parks & Recreation, PA; issue #1546): built from OSM under `scripts/parks/catalogue/us-pa/wissahickon/` on Forbidden Drive and the ridge trails, ways kept only where they match the city's trails layer; no marathon without a padding spur (§ 2809) | **Live** once a backend release loads it: every course passes the go-live gate |
 | **Forest Park, St. Louis: Dual Path loop and 10 km** (City of St. Louis / Forest Park Forever, MO; issue #1546): the 9.3 km soft-surface Heels Path loop as a park course and a one-lap 10K on it from the Visitor Center lots, under `scripts/parks/catalogue/us-mo/forest-park-st-louis/`, round the Glade construction detour; no 5K, half or marathon (§ 2810) | **Live** once a backend release loads it: every course passes the go-live gate |
+| **Franklin Park: 5 km and 10 km (2 laps)** (City of Boston, MA; issue #1546): built from OSM under `scripts/parks/catalogue/us-ma/franklin-park/` on the paved Loop path round the golf course and the Wilderness paths, from the Valley Gates lot; golf and zoo paths left out; no half or marathon within the backtrack cap (§ 2813) | **Live** once a backend release loads it: every course passes the go-live gate |
+| **Middlesex Fells Reservation: 5 km, 10 km and half marathon (3 laps)** (Mass DCR, MA; issue #1546): built from OSM under `scripts/parks/catalogue/us-ma/middlesex-fells/` from the Sheepfold lot, on ways matched to DCR's roads-and-trails layer; no marathon within the backtrack cap (§ 2814) | **Live** once a backend release loads it: every course passes the go-live gate |
+| **Frick Park: 5 km, 10 km and half marathon (2 laps)** (Pittsburgh Parks, PA; issue #1546): built from OSM under `scripts/parks/catalogue/us-pa/frick-park/` from the Lower Frick lot, on ways matched to the city's trails layer, past the Nine Mile Run Trail bridge works; Schenley Park gets no course (§ 2815) | **Live** once a backend release loads it: every course passes the go-live gate |
+| **William B. Umstead State Park: Company Mill 10 km and half marathon (3 laps)** (NC State Parks, NC; issue #1546): built from OSM under `scripts/parks/catalogue/us-nc/umstead/` on the hiking-only Company Mill Trail loop from the Reedy Creek lot; no 5K or marathon (§ 2816) | **Live** once a backend release loads it: every course passes the go-live gate |
 
 ## Model
 
