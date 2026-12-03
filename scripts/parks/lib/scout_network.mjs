@@ -2,9 +2,12 @@
 // § "How the routes were found"): a park's OSM foot network as a junction
 // graph the route search (`scout_routes.mjs`) walks.
 //
-//   - Trail ways: footway, path, track, cycleway and bridleway, minus any way
-//     the build's own foot-access rule refuses (`footAccessRefusal`), so the
-//     scout never proposes a way the go-live gate would stage. A bare
+//   - Trail ways: footway, path, track, cycleway, bridleway and pedestrian (a
+//     car-free park drive or a pedestrian street; a plaza drawn as an area,
+//     `area=yes`, is an outline, not a line anyone walks, so it is skipped),
+//     minus any way the build's own foot-access rule refuses
+//     (`footAccessRefusal`), so the scout never proposes a way the go-live
+//     gate would stage. A bare
 //     `highway=cycleway` is the one refusal the build lets a park lift
 //     (`trail_review.foot_confirmed`), so it is kept, and reported as a check.
 //   - Sidewalks (`footway=sidewalk|crossing`) are not trail. A run of them is
@@ -22,7 +25,7 @@
 import { JOIN_MAX_M, footAccessRefusal, footAccessWarning, haversineM } from './course_geometry.mjs';
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
-export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway']);
+export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
 /** How far apart a trail dead end and another trail node may be for the scout to join them (#1430). */
 export const NEAR_MISS_MAX_M = 15;
 /** The longest sidewalk run the scout uses as a link between trail pieces (#1430). */
@@ -101,6 +104,7 @@ export function parseOverpass(body) {
  */
 export function classifyWay(tags) {
 	if (!SCOUT_HIGHWAYS.includes(tags.highway)) return { use: 'skip', reason: `highway=${tags.highway ?? '(none)'}` };
+	if (tags.highway === 'pedestrian' && tags.area === 'yes') return { use: 'skip', reason: 'highway=pedestrian, area=yes' };
 	const refusal = footAccessRefusal(tags);
 	if (refusal !== null && refusal !== 'highway=cycleway') return { use: 'skip', reason: refusal };
 	if (tags.highway === 'footway' && (tags.footway === 'sidewalk' || tags.footway === 'crossing')) return { use: 'link' };

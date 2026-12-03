@@ -24,10 +24,34 @@ test('classifyWay keeps trail, keeps sidewalks for links only, and drops what th
 	assert.deepEqual(classifyWay({ highway: 'path', bicycle: 'designated' }), { use: 'trail', warning: 'bicycle=designated with no foot tag' });
 });
 
+test('classifyWay keeps a car-free pedestrian way as trail, with the same foot-access refusals, and skips a plaza drawn as an area', () => {
+	// Central Park's drive: highway=pedestrian, motor_vehicle=private, bicycle=designated.
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', motor_vehicle: 'private', bicycle: 'designated', foot: 'designated' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'pedestrian' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', bicycle: 'designated' }), { use: 'trail', warning: 'bicycle=designated with no foot tag' });
+	assert.equal(classifyWay({ highway: 'pedestrian', access: 'private' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'pedestrian', foot: 'no' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'pedestrian', informal: 'yes' }).use, 'skip');
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', area: 'yes' }), { use: 'skip', reason: 'highway=pedestrian, area=yes' });
+});
+
+test('a pedestrian way joins the trail network at a shared node', () => {
+	const net = buildNetwork({
+		ways: [
+			{ id: 1, nodes: [1, 2, 3], tags: { highway: 'pedestrian' } },
+			{ id: 2, nodes: [3, 4, 1], tags: { highway: 'footway' } },
+			{ id: 3, nodes: [2, 4], tags: { highway: 'pedestrian', area: 'yes' } },
+		],
+		nodes: { 1: { lat: 0, lon: 0 }, 2: { lat: 0, lon: 0.001 }, 3: { lat: 0.001, lon: 0.001 }, 4: { lat: 0.001, lon: 0 } },
+	});
+	assert.deepEqual(net.edges.flatMap((e) => e.wayIds).sort(), [1, 2]);
+	assert.deepEqual(net.checks, []);
+});
+
 test('overpassQuery scopes to a boundary or a radius, and refuses anything else', () => {
 	const byBoundary = overpassQuery({ boundary: 'relation/11623997' });
 	assert.match(byBoundary, /rel\(11623997\);\nmap_to_area->\.park;/);
-	assert.match(byBoundary, /way\(area\.park\)\[highway~"\^\(footway\|path\|track\|cycleway\|bridleway\)\$"\];/);
+	assert.match(byBoundary, /way\(area\.park\)\[highway~"\^\(footway\|path\|track\|cycleway\|bridleway\|pedestrian\)\$"\];/);
 	assert.match(overpassQuery({ boundary: 'way/42' }), /^\[out:json\]\[timeout:120\];\nway\(42\);/);
 	assert.match(overpassQuery({ around: { lat: 37.5, lng: -77.5, radiusM: 1500.4 } }), /way\(around:1500,37\.5,-77\.5\)/);
 	assert.throws(() => overpassQuery({ boundary: 'node/1' }), /relation\/<id> or way\/<id>/);
