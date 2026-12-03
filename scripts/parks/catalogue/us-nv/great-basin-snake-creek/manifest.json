@@ -1,0 +1,327 @@
+{
+  "park": {
+    "slug": "great-basin-snake-creek",
+    "name": "Great Basin National Park: Snake Creek",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "grba",
+    "region_code": "US-NV",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/grba/planyourvisit/snake-creek-trails.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "great-basin-snake-creek-5k",
+      "name": "Great Basin National Park, Snake Creek 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4967.7,
+      "lead_in_m": 45.1,
+      "start_line_from_lead_in_start_m": 28.9,
+      "start_finish": {
+        "lat": 38.925064,
+        "lng": -114.246576
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            10170617775,
+            10170598337
+          ],
+          "gap_m": 7.6
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/902184282,way/1111682869",
+      "source_checked_at": "2026-12-03",
+      "geojson": "great-basin-snake-creek-5k.geojson",
+      "elevation_m": 228,
+      "checkpoints": [
+        {
+          "lat": 38.929988,
+          "lng": -114.244571
+        },
+        {
+          "lat": 38.93561,
+          "lng": -114.247867
+        },
+        {
+          "lat": 38.93306,
+          "lng": -114.252446
+        }
+      ],
+      "start_gate": {
+        "lat": 38.925064,
+        "lng": -114.246576,
+        "bearing_deg": 110.1,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.925064,
+        "lng": -114.246576,
+        "bearing_deg": 290.1,
+        "half_width_m": 15
+      },
+      "waypoint_count": 199,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the small lot beside Snake Creek Road where the Serviceberry Trail leaves the road. The start line is on the road a few metres from the lot; run along the road to the trail and turn left onto it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Snake Creek Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Serviceberry Trail",
+            "at_m": 16
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 16
+          },
+          {
+            "kind": "climb",
+            "gain_m": 180,
+            "length_m": 1680,
+            "at_m": 354
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 42,
+            "length_m": 410,
+            "at_m": 2559
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Snake Creek Road",
+            "at_m": 4984
+          },
+          {
+            "kind": "road",
+            "length_m": 45,
+            "name": "Snake Creek Road",
+            "at_m": 4984
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "great-basin-snake-creek-10k",
+      "name": "Great Basin National Park, Snake Creek 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4967.7,
+      "lead_in_m": 45.1,
+      "start_line_from_lead_in_start_m": 12.8,
+      "start_finish": {
+        "lat": 38.925113,
+        "lng": -114.246751
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            10170617775,
+            10170598337
+          ],
+          "gap_m": 7.6
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/902184282,way/1111682869",
+      "source_checked_at": "2026-12-03",
+      "geojson": "great-basin-snake-creek-10k.geojson",
+      "elevation_m": 464,
+      "checkpoints": [
+        {
+          "lat": 38.930408,
+          "lng": -114.244775
+        },
+        {
+          "lat": 38.93673,
+          "lng": -114.249251
+        },
+        {
+          "lat": 38.929264,
+          "lng": -114.251289
+        },
+        {
+          "lat": 38.927317,
+          "lng": -114.241371
+        },
+        {
+          "lat": 38.933181,
+          "lng": -114.245823
+        },
+        {
+          "lat": 38.933442,
+          "lng": -114.251949
+        }
+      ],
+      "waypoint_count": 397,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the small lot beside Snake Creek Road where the Serviceberry Trail leaves the road. The start line is on the road a few metres from the lot; run along the road to the trail and turn left onto it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Snake Creek Road"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Serviceberry Trail",
+            "at_m": 32
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 32
+          },
+          {
+            "kind": "climb",
+            "gain_m": 180,
+            "length_m": 1680,
+            "at_m": 370
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 42,
+            "length_m": 410,
+            "at_m": 2575
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Snake Creek Road",
+            "at_m": 9968
+          },
+          {
+            "kind": "road",
+            "length_m": 45,
+            "name": "Snake Creek Road",
+            "at_m": 9968
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
