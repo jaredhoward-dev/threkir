@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +21,96 @@ ParkMapPoint? _point(Object? p) {
   if (p == null) return null;
   final m = p as Map<String, dynamic>;
   return (lat: (m['lat'] as num).toDouble(), lng: (m['lng'] as num).toDouble());
+}
+
+({double width, double height}) _box(Object? raw) {
+  final b = raw as Map<String, dynamic>;
+  return (
+    width: (b['width'] as num).toDouble(),
+    height: (b['height'] as num).toDouble(),
+  );
+}
+
+PlacePark _placePark(Map<String, dynamic> p, ParkScreenPoint at) => (
+  id: p['id'] as String,
+  name: p['name'] as String,
+  regionCode: p['regionCode'] as String,
+  courses: p['courses'] as int?,
+  at: at,
+);
+
+ParkScreenPoint _screen(Object? raw) {
+  final m = raw as Map<String, dynamic>;
+  return (x: (m['x'] as num).toDouble(), y: (m['y'] as num).toDouble());
+}
+
+Map<String, Object?> _groupJson(PlaceGroup g) => {
+  'level': g.level.name,
+  'key': g.key,
+  'members': g.members,
+  'more': g.more,
+};
+
+typedef _Camera = ({ParkMapPoint center, double zoom});
+
+FitFrame _frame(double minZoom) {
+  final f = _fixture['fitFrame'] as Map<String, dynamic>;
+  final p = f['padding'] as Map<String, dynamic>;
+  return (
+    width: (f['width'] as num).toDouble(),
+    height: (f['height'] as num).toDouble(),
+    padding: (
+      top: (p['top'] as num).toDouble(),
+      right: (p['right'] as num).toDouble(),
+      bottom: (p['bottom'] as num).toDouble(),
+      left: (p['left'] as num).toDouble(),
+    ),
+    tileSize: (f['tileSize'] as num).toDouble(),
+    minZoom: minZoom,
+    maxZoom: (f['maxZoom'] as num).toDouble(),
+  );
+}
+
+_Camera? _camera(Object? raw) {
+  if (raw == null) return null;
+  final m = raw as Map<String, dynamic>;
+  return (center: _point(m['center'])!, zoom: (m['zoom'] as num).toDouble());
+}
+
+void _expectCamera(_Camera? got, _Camera? want) {
+  if (want == null) {
+    expect(got, isNull);
+    return;
+  }
+  expect(got, isNotNull);
+  expect((got!.zoom - want.zoom).abs(), lessThan(1e-9));
+  expect((got.center.lat - want.center.lat).abs(), lessThan(1e-9));
+  expect((got.center.lng - want.center.lng).abs(), lessThan(1e-9));
+}
+
+/// Web Mercator, as both maps draw it: a point's pixel on a map of the fit
+/// frame's size whose centre is the camera's.
+ParkScreenPoint _screenAt(ParkMapPoint point, _Camera camera) {
+  final frame = _frame(0);
+  final world = frame.tileSize * math.pow(2, camera.zoom);
+  double x(double lng) => (lng + 180) / 360;
+  double y(double lat) {
+    final phi = lat * math.pi / 180;
+    return (1 - math.log(math.tan(math.pi / 4 + phi / 2)) / math.pi) / 2;
+  }
+
+  return (
+    x: (x(point.lng) - x(camera.center.lng)) * world + frame.width / 2,
+    y: (y(point.lat) - y(camera.center.lat)) * world + frame.height / 2,
+  );
+}
+
+bool _before(PlacePark a, PlacePark b) {
+  final ca = a.courses ?? 0;
+  final cb = b.courses ?? 0;
+  if (ca != cb) return ca > cb;
+  if (a.name != b.name) return a.name.compareTo(b.name) < 0;
+  return a.id.compareTo(b.id) < 0;
 }
 
 void main() {
@@ -107,6 +198,127 @@ void main() {
         coursePreviewExtent(got),
         [for (final p in c['extent'] as List) _point(p)!],
       );
+    });
+  }
+
+  for (final c in (_fixture['placeCases'] as List).cast<Map<String, dynamic>>()) {
+    test('place: ${c['name']}', () {
+      final box = _box(_fixture['placeBox']);
+      final parks = [
+        for (final p in (c['parks'] as List).cast<Map<String, dynamic>>())
+          _placePark(p, _screen(p['at'])),
+      ];
+      final got = groupByPlace(parks, width: box.width, height: box.height);
+      expect([for (final g in got) _groupJson(g)], c['groups']);
+      expect(
+        [for (final g in got) ...g.members]..sort(),
+        [for (var i = 0; i < parks.length; i++) i],
+      );
+      for (final g in got) {
+        final members = [for (final i in g.members) parks[i]];
+        // The marker sits on its lead, the park listed first, which outranks the rest.
+        for (final m in members.skip(1)) {
+          expect(_before(members.first, m), isTrue,
+              reason: '${members.first.id} leads ${m.id}');
+        }
+        final codes = [for (final m in members) m.regionCode];
+        if (g.level == PlaceLevel.park) expect(members.length, 1);
+        if (g.level == PlaceLevel.country && g.more == 0) {
+          expect(codes.every((r) => countryOf(r) == g.key), isTrue);
+        }
+        if (g.level == PlaceLevel.censusRegion) {
+          expect(codes.every((r) => countryOf(r) == 'US'), isTrue,
+              reason: 'census regions are for the US only');
+          if (g.more == 0) {
+            expect(codes.every((r) => usCensusRegion(r) == g.key), isTrue);
+          }
+        }
+        if (g.level == PlaceLevel.region && g.more == 0) {
+          expect(codes.every((r) => r == g.key), isTrue);
+        }
+        if (g.level == PlaceLevel.area) {
+          expect(codes.every((r) => r == codes.first), isTrue);
+        }
+      }
+    });
+  }
+
+  for (final c in (_fixture['censusCases'] as List).cast<Map<String, dynamic>>()) {
+    test('census region: ${c['regionCode']}', () {
+      expect(usCensusRegion(c['regionCode'] as String), c['region']);
+    });
+  }
+
+  for (final c in (_fixture['summaryCases'] as List).cast<Map<String, dynamic>>()) {
+    test('summary: ${c['name']}', () {
+      final got = summarisePlaces((c['regionCodes'] as List).cast<String>());
+      final place = got.place;
+      expect(
+        place == null ? null : {'level': place.level.name, 'key': place.key},
+        c['place'],
+      );
+      expect(
+        [
+          for (final r in got.regions)
+            {'regionCode': r.regionCode, 'count': r.count},
+        ],
+        c['regions'],
+      );
+    });
+  }
+
+  for (final c in (_fixture['fitCases'] as List).cast<Map<String, dynamic>>()) {
+    test('fit: ${c['name']}', () {
+      _expectCamera(
+        fitView(
+          [for (final p in c['points'] as List) _point(p)!],
+          _frame((c['minZoom'] as num).toDouble()),
+        ),
+        _camera(c['camera']),
+      );
+    });
+  }
+
+  for (final c in (_fixture['tapCases'] as List).cast<Map<String, dynamic>>()) {
+    test('tap: ${c['name']}', () {
+      final box = _box(_fixture['tapBox']);
+      final raw = (c['parks'] as List).cast<Map<String, dynamic>>();
+      final points = [for (final p in raw) _point(p['point'])!];
+      List<PlaceGroup> placed(_Camera camera) => groupByPlace(
+            [
+              for (var i = 0; i < raw.length; i++)
+                _placePark(raw[i], _screenAt(points[i], camera)),
+            ],
+            width: box.width,
+            height: box.height,
+          );
+      final camera = _camera(c['camera'])!;
+      final maxZoom = _frame(0).maxZoom;
+      final tapped = placed(camera)
+          .where((g) => raw[g.members.first]['id'] == c['tap'])
+          .firstOrNull;
+      expect(tapped != null && tapped.members.length > 1, isTrue,
+          reason: 'the tapped marker stands for several parks');
+      final next = fitView(
+        [for (final i in tapped!.members) points[i]],
+        _frame(math.min(camera.zoom + 1, maxZoom)),
+      );
+      if (c['after'] == 'list') {
+        expect(next, isNull);
+        return;
+      }
+      expect(next, isNotNull);
+      expect(next!.zoom, greaterThan(camera.zoom),
+          reason: 'the tap always comes closer');
+      expect(next.zoom >= camera.zoom + 1 || next.zoom == maxZoom, isTrue);
+      expect(next.zoom, lessThanOrEqualTo(maxZoom));
+      if (c['after'] == 'maxZoom') {
+        expect(next.zoom, maxZoom);
+        return;
+      }
+      final whole = placed(next)
+          .any((g) => tapped.members.every((i) => g.members.contains(i)));
+      expect(whole, isFalse, reason: 'the tapped group splits');
     });
   }
 }

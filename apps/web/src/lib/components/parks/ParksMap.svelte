@@ -4,12 +4,15 @@
 	// dot on the park's point (design B, decisions § 2663). The markers are
 	// real links in the DOM, so a keyboard, a screen reader and a crawler
 	// reach every park the map shows whole. Where chips would overlap at the
-	// current zoom, one "N parks" marker stands for the crowd and zooms in on
-	// it (groupOverlapping); parks with more courses are placed first, so they
-	// keep their own chip. A chip near the map's edge slides in to stay whole
-	// while its dot stays on the point (chipEdgeShift). The camera frames the
-	// parks shown until the reader moves the map; every settled view reports
-	// its bounds so the page can count the parks in it.
+	// current zoom, the parks group by place (groupByPlace, issue #1548): a
+	// country, a US census region, a state, or nearby parks inside one state,
+	// each marker on its lead park (most courses) and never on an average
+	// point. A group's tap fits exactly its parks, at least one zoom step
+	// closer (fitView), or, for parks on one spot, lists them in the sheet. A
+	// chip near the map's edge slides in to stay whole while its dot stays on
+	// the point (chipEdgeShift). The camera frames the parks shown until the
+	// reader moves the map; every settled view reports its bounds so the page
+	// can count the parks in it.
 	import { onDestroy, untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
@@ -18,7 +21,8 @@
 	import { mapStyleUrlFromEnv as mapStyleUrl } from '#lib/routes/map-style.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
-	import { groupOverlapping, type LatLng, type MapBounds } from '#lib/parks/park_map.ts';
+	import { fitView, groupByPlace, type FitFrame, type LatLng, type MapBounds, type PlaceGroup } from '#lib/parks/park_map.ts';
+	import { placeName } from '#lib/parks/place_names.svelte.ts';
 	import { chipEdgeShift, clampedCentres, markerBox, stemInset } from '#lib/parks/map_marker_clamp.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -28,11 +32,16 @@
 	/** From this zoom up every park gets its own pill: a crowd's button zooms
 	 *  to here at most, so it always parts. */
 	const UNGROUP_ZOOM = 14;
+	/** The closest a list row's fit to a state's parks comes. */
+	const ROW_FIT_MAX_ZOOM = 12;
+	/** MapLibre's world is 512 px wide at zoom 0. */
+	const TILE_SIZE = 512;
 
 	export interface ParkPin {
 		id: string;
 		href: string;
 		name: string;
+		regionCode: string;
 		/** Null until the courses are read, or when that read failed. */
 		count: number | null;
 		point: LatLng;
@@ -42,11 +51,24 @@
 		parks: ParkPin[];
 		label: string;
 		onview?: (bounds: MapBounds) => void;
+		/** A tap on a group of parks on one spot, which no zoom parts. */
+		onspot?: (ids: string[]) => void;
+		/** How far the page's own controls (the search, the list sheet) cover
+		 *  the map's top and bottom edges right now. */
+		cover?: () => { top: number; bottom: number };
 		consented?: boolean;
 		testid?: string;
 	}
 
-	let { parks, label, onview, consented = $bindable(untrack(() => hasAcceptedConsent())), testid }: Props = $props();
+	let {
+		parks,
+		label,
+		onview,
+		onspot,
+		cover,
+		consented = $bindable(untrack(() => hasAcceptedConsent())),
+		testid,
+	}: Props = $props();
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 	const reducedMotion =
@@ -98,33 +120,92 @@
 		return a;
 	}
 
-	function groupButton(members: ParkPin[]): HTMLButtonElement {
+	function rootFontPx(): number {
+		return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+	}
+
+	/** The map as `fitView` frames it: room for a marker's chip above its
+	 *  point and half a chip each side, inside whatever covers the map. */
+	function fitFrame(minZoom: number, maxZoom: number): FitFrame | null {
+		if (!map) return null;
+		const el = map.getContainer();
+		const box = markerBox(rootFontPx());
+		const covered = cover?.() ?? { top: 0, bottom: 0 };
+		const side = box.chipWidth / 2 + EDGE_MARGIN;
+		return {
+			width: el.clientWidth,
+			height: el.clientHeight,
+			padding: {
+				top: covered.top + box.height + EDGE_MARGIN,
+				right: side,
+				bottom: covered.bottom + 2 * EDGE_MARGIN,
+				left: side,
+			},
+			tileSize: TILE_SIZE,
+			minZoom,
+			maxZoom,
+		};
+	}
+
+	function show(camera: { center: LatLng; zoom: number }) {
+		if (!map) return;
+		readerMoved = true;
+		map.easeTo({
+			center: [camera.center.lng, camera.center.lat],
+			zoom: camera.zoom,
+			duration: reducedMotion ? 0 : 600,
+		});
+	}
+
+	/** A group's tap: exactly its parks, at least one zoom step closer. */
+	function groupCamera(members: ParkPin[]) {
+		if (!map) return null;
+		const frame = fitFrame(Math.min(map.getZoom() + 1, UNGROUP_ZOOM), UNGROUP_ZOOM);
+		return frame
+			? fitView(
+					members.map((p) => p.point),
+					frame,
+				)
+			: null;
+	}
+
+	function groupButton(members: ParkPin[], group: PlaceGroup): HTMLButtonElement {
+		const n = members.length;
 		const b = document.createElement('button');
 		b.type = 'button';
 		b.className = 'park-marker park-group';
 		b.dataset.testid = 'parks-map-group';
-		b.setAttribute('aria-label', m('parks.mapGroupLabel', { n: members.length }));
+		b.dataset.level = group.level;
+		const place = placeName(group.level, group.key);
+		// Parks on one spot cannot part by zooming, so their tap lists them.
+		const spot = groupCamera(members) === null;
+		const spoken = place && group.more > 0 ? m('parks.mapPlaceMoreSpoken', { place, n: group.more }) : place;
+		b.setAttribute(
+			'aria-label',
+			spot
+				? m('parks.mapGroupListLabel', { n })
+				: spoken
+					? m('parks.mapPlaceGroupLabel', { n, place: spoken })
+					: m('parks.mapGroupLabel', { n }),
+		);
 		const chip = span('park-marker-chip park-group-chip');
-		const glyph = span('material-symbols park-group-zoom', 'zoom_in');
+		const glyph = span('material-symbols park-group-zoom', spot ? 'list' : 'zoom_in');
 		glyph.setAttribute('aria-hidden', 'true');
 		chip.append(
-			span('park-group-count', String(members.length)),
-			span('park-group-noun', m('parks.mapGroupNoun', { n: members.length })),
+			span('park-group-count', String(n)),
+			place
+				? span(
+						'park-group-noun park-group-place',
+						group.more > 0 ? m('parks.mapPlaceMore', { place, n: group.more }) : place,
+					)
+				: span('park-group-noun', m('parks.mapGroupNoun', { n })),
 			glyph,
 		);
 		b.append(chip, ...foot('park-marker-dot-group'));
 		b.addEventListener('click', () => {
-			if (!map) return;
-			readerMoved = true;
-			const lngs = members.map((p) => p.point.lng);
-			const lats = members.map((p) => p.point.lat);
-			map.fitBounds(
-				[
-					[Math.min(...lngs), Math.min(...lats)],
-					[Math.max(...lngs), Math.max(...lats)],
-				],
-				{ padding: 72, maxZoom: UNGROUP_ZOOM, duration: reducedMotion ? 0 : 600 },
-			);
+			const camera = groupCamera(members);
+			if (camera) show(camera);
+			else onspot?.(members.map((p) => p.id));
 		});
 		return b;
 	}
@@ -166,29 +247,28 @@
 		chipWidths = [];
 		chipHeights = [];
 		if (!map) return;
-		const ordered = [...parks].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
 		// Grouped on where the chips will be once slid in from the edges, with
 		// boxes sized from the reader's text size (decisions § 2663).
-		const box = markerBox(parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
-		const groups =
+		const box = markerBox(rootFontPx());
+		const centres = clampedCentres(
+			parks.map((p) => map!.project([p.point.lng, p.point.lat])),
+			box.chipWidth,
+			map.getContainer().clientWidth,
+			EDGE_MARGIN,
+			stemInset(box.chipHeight),
+		);
+		const groups: PlaceGroup[] =
 			map.getZoom() >= UNGROUP_ZOOM
-				? ordered.map((_, i) => [i])
-				: groupOverlapping(
-						clampedCentres(
-							ordered.map((p) => map!.project([p.point.lng, p.point.lat])),
-							box.chipWidth,
-							map.getContainer().clientWidth,
-							EDGE_MARGIN,
-							stemInset(box.chipHeight),
-						),
+				? parks.map((_, i) => ({ level: 'park', key: null, members: [i], more: 0 }))
+				: groupByPlace(
+						parks.map((p, i) => ({ id: p.id, name: p.name, regionCode: p.regionCode, courses: p.count, at: centres[i] })),
 						box,
 					);
 		for (const g of groups) {
-			const members = g.map((i) => ordered[i]);
-			const element = members.length === 1 ? pill(members[0]) : groupButton(members);
-			const lng = members.reduce((sum, p) => sum + p.point.lng, 0) / members.length;
-			const lat = members.reduce((sum, p) => sum + p.point.lat, 0) / members.length;
-			markers.push(new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(map));
+			const members = g.members.map((i) => parks[i]);
+			const lead = members[0];
+			const element = members.length === 1 ? pill(lead) : groupButton(members, g);
+			markers.push(new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([lead.point.lng, lead.point.lat]).addTo(map));
 		}
 		relayoutChips();
 		// The first measure can run before the icon font has loaded, when the
@@ -214,12 +294,21 @@
 			n = Math.max(n, p.point.lat);
 		}
 		const pad = Math.max(24, Math.min(80, Math.round(Math.min(box.clientWidth, box.clientHeight) / 6)));
+		const covered = cover?.() ?? { top: 0, bottom: 0 };
+		// On a short map the covers give way first, so the parks still fit.
+		const room = Math.max(0, box.clientHeight - 2 * pad - 48);
+		const extra = covered.top + covered.bottom;
+		const k = extra > room ? room / extra : 1;
 		map.fitBounds(
 			[
 				[w, s],
 				[e, n],
 			],
-			{ padding: pad, maxZoom: 12, duration: animate && !reducedMotion ? 600 : 0 },
+			{
+				padding: { top: pad + covered.top * k, bottom: pad + covered.bottom * k, left: pad, right: pad },
+				maxZoom: 12,
+				duration: animate && !reducedMotion ? 600 : 0,
+			},
 		);
 	}
 
@@ -227,6 +316,14 @@
 		if (!map || !onview) return;
 		const b = map.getBounds();
 		onview({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
+	}
+
+	/** Fits the map to some parks (a list row's state); one spot is centred. */
+	export function fitParks(points: LatLng[]) {
+		if (!map || points.length === 0) return;
+		const frame = fitFrame(0, ROW_FIT_MAX_ZOOM);
+		const camera = frame ? fitView(points, frame) : null;
+		show(camera ?? { center: points[0], zoom: Math.max(map.getZoom(), ROW_FIT_MAX_ZOOM - 2) });
 	}
 
 	/** Centres the map on a place the reader asked for (Near me). */

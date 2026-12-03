@@ -1,5 +1,5 @@
 {
- "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. Points compare to 1e-9 degrees.",
+ "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. placeCases group parks by place (groupByPlace, screen pixels in a placeBox) into markers whose members index the parks given, lead first; censusCases map a region_code to its US census region; summaryCases say what the list sheet names for the parks in a view (summarisePlaces); fitCases give the camera fitView picks in fitFrame; tapCases replay a tap on a group marker end to end: group at the camera (tapBox, Web Mercator at fitFrame's size and tileSize, chips centred on their points), fit the tapped group's parks with minZoom one step closer (capped at maxZoom), then group again; after says whether it then splits, reaches maxZoom (where every park is drawn alone) or has no fit and opens a list (issue #1548). Points and zooms compare to 1e-9.",
  "markerCases": [
   {
    "name": "a park with a centroid sits on it, whatever its courses",
@@ -165,6 +165,322 @@
    "raw": [[37.0, -77.0], [37.1, -77.1]],
    "preview": null,
    "extent": []
+  }
+ ],
+ "placeBox": { "width": 100, "height": 40 },
+ "placeCases": [
+  {
+   "name": "parks far apart in three census regions each get their own marker",
+   "parks": [
+    { "id": "me", "name": "Acadia", "regionCode": "US-ME", "courses": 1, "at": { "x": 1000, "y": 0 } },
+    { "id": "va", "name": "Pocahontas", "regionCode": "US-VA", "courses": 5, "at": { "x": 0, "y": 0 } },
+    { "id": "ca", "name": "Yosemite", "regionCode": "US-CA", "courses": 3, "at": { "x": 500, "y": 0 } }
+   ],
+   "groups": [
+    { "level": "park", "key": null, "members": [1], "more": 0 },
+    { "level": "park", "key": null, "members": [2], "more": 0 },
+    { "level": "park", "key": null, "members": [0], "more": 0 }
+   ]
+  },
+  {
+   "name": "census regions whose markers overlap merge into the first, named with a count of the rest",
+   "parks": [
+    { "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 5, "at": { "x": 0, "y": 0 } },
+    { "id": "b", "name": "Swift Creek", "regionCode": "US-VA", "courses": 2, "at": { "x": 300, "y": 0 } },
+    { "id": "c", "name": "Starved Rock", "regionCode": "US-IL", "courses": 1, "at": { "x": 50, "y": 10 } },
+    { "id": "w1", "name": "Yosemite", "regionCode": "US-CA", "courses": 4, "at": { "x": 600, "y": 0 } },
+    { "id": "w2", "name": "Olympic", "regionCode": "US-WA", "courses": 1, "at": { "x": 900, "y": 0 } }
+   ],
+   "groups": [
+    { "level": "censusRegion", "key": "south", "members": [0, 1, 2], "more": 1 },
+    { "level": "park", "key": null, "members": [3], "more": 0 },
+    { "level": "park", "key": null, "members": [4], "more": 0 }
+   ]
+  },
+  {
+   "name": "when every census region overlaps, the country stays one marker",
+   "parks": [
+    { "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 5, "at": { "x": 0, "y": 0 } },
+    { "id": "b", "name": "Swift Creek", "regionCode": "US-VA", "courses": 2, "at": { "x": 300, "y": 0 } },
+    { "id": "c", "name": "Starved Rock", "regionCode": "US-IL", "courses": 1, "at": { "x": 50, "y": 10 } }
+   ],
+   "groups": [{ "level": "country", "key": "US", "members": [0, 1, 2], "more": 0 }]
+  },
+  {
+   "name": "outside the US a country splits straight into its regions",
+   "parks": [
+    { "id": "x1", "name": "High Park", "regionCode": "CA-ON", "courses": 3, "at": { "x": 0, "y": 0 } },
+    { "id": "x2", "name": "Rouge", "regionCode": "CA-ON", "courses": 1, "at": { "x": 20, "y": 5 } },
+    { "id": "y", "name": "Mont-Royal", "regionCode": "CA-QC", "courses": 1, "at": { "x": 400, "y": 0 } },
+    { "id": "z", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 300 } }
+   ],
+   "groups": [
+    { "level": "region", "key": "CA-ON", "members": [0, 1], "more": 0 },
+    { "level": "park", "key": null, "members": [2], "more": 0 },
+    { "level": "park", "key": null, "members": [3], "more": 0 }
+   ]
+  },
+  {
+   "name": "inside one state nearby parks merge into an area, most courses first",
+   "parks": [
+    { "id": "p", "name": "Pocahontas", "regionCode": "US-VA", "courses": 4, "at": { "x": 0, "y": 0 } },
+    { "id": "q", "name": "Dutch Gap", "regionCode": "US-VA", "courses": 1, "at": { "x": 30, "y": 10 } },
+    { "id": "r", "name": "Shenandoah", "regionCode": "US-VA", "courses": 2, "at": { "x": 300, "y": 0 } }
+   ],
+   "groups": [
+    { "level": "area", "key": null, "members": [0, 1], "more": 0 },
+    { "level": "park", "key": null, "members": [2], "more": 0 }
+   ]
+  },
+  {
+   "name": "a state stays whole while its areas would overlap another state's marker",
+   "parks": [
+    { "id": "v1", "name": "Pocahontas", "regionCode": "US-VA", "courses": 5, "at": { "x": 0, "y": 0 } },
+    { "id": "v2", "name": "Swift Creek", "regionCode": "US-VA", "courses": 1, "at": { "x": 150, "y": 0 } },
+    { "id": "n1", "name": "Umstead", "regionCode": "US-NC", "courses": 3, "at": { "x": 200, "y": 0 } },
+    { "id": "n2", "name": "Eno River", "regionCode": "US-NC", "courses": 1, "at": { "x": 400, "y": 0 } }
+   ],
+   "groups": [
+    { "level": "region", "key": "US-VA", "members": [0, 1], "more": 0 },
+    { "level": "park", "key": null, "members": [2], "more": 0 },
+    { "level": "park", "key": null, "members": [3], "more": 0 }
+   ]
+  },
+  {
+   "name": "a state whose parks all overlap stays the state",
+   "parks": [
+    { "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } },
+    { "id": "b", "name": "Dutch Gap", "regionCode": "US-VA", "courses": 1, "at": { "x": 10, "y": 10 } }
+   ],
+   "groups": [{ "level": "region", "key": "US-VA", "members": [0, 1], "more": 0 }]
+  },
+  {
+   "name": "the lead ties on courses by name, then by id, and a park with no count counts none",
+   "parks": [
+    { "id": "b", "name": "Alpha", "regionCode": "US-VA", "courses": 2, "at": { "x": 5, "y": 0 } },
+    { "id": "c", "name": "Aardvark", "regionCode": "US-VA", "courses": null, "at": { "x": 0, "y": 5 } },
+    { "id": "a", "name": "Alpha", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } }
+   ],
+   "groups": [{ "level": "region", "key": "US-VA", "members": [2, 0, 1], "more": 0 }]
+  },
+  {
+   "name": "a group of one is the park itself",
+   "parks": [{ "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } }],
+   "groups": [{ "level": "park", "key": null, "members": [0], "more": 0 }]
+  },
+  { "name": "no parks, no markers", "parks": [], "groups": [] }
+ ],
+ "censusCases": [
+  { "regionCode": "US-VA", "region": "south" },
+  { "regionCode": "US-DC", "region": "south" },
+  { "regionCode": "US-TX", "region": "south" },
+  { "regionCode": "US-ME", "region": "northeast" },
+  { "regionCode": "US-PA", "region": "northeast" },
+  { "regionCode": "US-IL", "region": "midwest" },
+  { "regionCode": "US-ND", "region": "midwest" },
+  { "regionCode": "US-CA", "region": "west" },
+  { "regionCode": "US-AK", "region": "west" },
+  { "regionCode": "US-HI", "region": "west" },
+  { "regionCode": "US-PR", "region": null },
+  { "regionCode": "CA-ON", "region": null },
+  { "regionCode": "US", "region": null }
+ ],
+ "summaryCases": [
+  {
+   "name": "parks in one state name the state",
+   "regionCodes": ["US-VA", "US-VA"],
+   "place": { "level": "region", "key": "US-VA" },
+   "regions": [{ "regionCode": "US-VA", "count": 2 }]
+  },
+  {
+   "name": "parks across one census region name the region, states most parks first",
+   "regionCodes": ["US-NC", "US-VA", "US-VA"],
+   "place": { "level": "censusRegion", "key": "south" },
+   "regions": [{ "regionCode": "US-VA", "count": 2 }, { "regionCode": "US-NC", "count": 1 }]
+  },
+  {
+   "name": "parks across US census regions name the country, ties in code order",
+   "regionCodes": ["US-VA", "US-CA"],
+   "place": { "level": "country", "key": "US" },
+   "regions": [{ "regionCode": "US-CA", "count": 1 }, { "regionCode": "US-VA", "count": 1 }]
+  },
+  {
+   "name": "DC counts with the South",
+   "regionCodes": ["US-DC", "US-VA"],
+   "place": { "level": "censusRegion", "key": "south" },
+   "regions": [{ "regionCode": "US-DC", "count": 1 }, { "regionCode": "US-VA", "count": 1 }]
+  },
+  {
+   "name": "outside the US there is no census region, so the country is named",
+   "regionCodes": ["CA-QC", "CA-ON"],
+   "place": { "level": "country", "key": "CA" },
+   "regions": [{ "regionCode": "CA-ON", "count": 1 }, { "regionCode": "CA-QC", "count": 1 }]
+  },
+  {
+   "name": "parks across countries share no place",
+   "regionCodes": ["CA-ON", "US-VA"],
+   "place": null,
+   "regions": [{ "regionCode": "CA-ON", "count": 1 }, { "regionCode": "US-VA", "count": 1 }]
+  },
+  { "name": "no parks in view, no place and no rows", "regionCodes": [], "place": null, "regions": [] }
+ ],
+ "fitFrame": {
+  "width": 390,
+  "height": 640,
+  "padding": { "top": 90, "right": 96, "bottom": 260, "left": 96 },
+  "tileSize": 512,
+  "maxZoom": 14
+ },
+ "fitCases": [
+  {
+   "name": "two parks fill the padded room, the taller span setting the zoom",
+   "points": [{ "lat": 37.37, "lng": -77.57 }, { "lat": 38.53, "lng": -78.43 }],
+   "minZoom": 0,
+   "camera": { "center": { "lat": 37.61150128427025, "lng": -78 }, "zoom": 7.114852734539724 }
+  },
+  {
+   "name": "two parks on one parallel fill its width",
+   "points": [{ "lat": 37.37, "lng": -77.57 }, { "lat": 37.37, "lng": -76.57 }],
+   "minZoom": 0,
+   "camera": { "center": { "lat": 37.028052018308586, "lng": -77.06999999999998 }, "zoom": 7.12120971640929 }
+  },
+  {
+   "name": "parks a few metres apart stop at the max zoom",
+   "points": [{ "lat": 37.37, "lng": -77.57 }, { "lat": 37.3701, "lng": -77.5701 }],
+   "minZoom": 5,
+   "camera": { "center": { "lat": 37.3671509172168, "lng": -77.57005000000001 }, "zoom": 14 }
+  },
+  {
+   "name": "parks too spread to fit still come to the min zoom",
+   "points": [{ "lat": 37.37, "lng": -77.57 }, { "lat": 44.3, "lng": -68.2 }, { "lat": 37.8, "lng": -119.5 }],
+   "minZoom": 7,
+   "camera": { "center": { "lat": 40.57202468659259, "lng": -93.85000000000001 }, "zoom": 7 }
+  },
+  {
+   "name": "parks on one point have no fit",
+   "points": [{ "lat": 37.37, "lng": -77.57 }, { "lat": 37.37, "lng": -77.57 }],
+   "minZoom": 5,
+   "camera": null
+  },
+  { "name": "no parks have no fit", "points": [], "minZoom": 5, "camera": null }
+ ],
+ "tapBox": { "width": 176, "height": 68 },
+ "tapCases": [
+  {
+   "name": "a tap on the country marker comes closer and splits it",
+   "tap": "poc",
+   "after": "split",
+   "camera": { "center": { "lat": 39, "lng": -96 }, "zoom": 1 },
+   "parks": [
+    {
+     "id": "poc",
+     "name": "Pocahontas",
+     "regionCode": "US-VA",
+     "courses": 5,
+     "point": { "lat": 37.37, "lng": -77.57 }
+    },
+    {
+     "id": "she",
+     "name": "Shenandoah",
+     "regionCode": "US-VA",
+     "courses": 3,
+     "point": { "lat": 38.53, "lng": -78.43 }
+    },
+    {
+     "id": "yos",
+     "name": "Yosemite",
+     "regionCode": "US-CA",
+     "courses": 4,
+     "point": { "lat": 37.8, "lng": -119.5 }
+    },
+    {
+     "id": "aca",
+     "name": "Acadia",
+     "regionCode": "US-ME",
+     "courses": 1,
+     "point": { "lat": 44.3, "lng": -68.2 }
+    },
+    {
+     "id": "sta",
+     "name": "Starved Rock",
+     "regionCode": "US-IL",
+     "courses": 2,
+     "point": { "lat": 41.32, "lng": -88.99 }
+    }
+   ]
+  },
+  {
+   "name": "a tap on an area inside a state comes closer and splits it",
+   "tap": "poc",
+   "after": "split",
+   "camera": { "center": { "lat": 37.38, "lng": -77.58 }, "zoom": 9 },
+   "parks": [
+    {
+     "id": "poc",
+     "name": "Pocahontas",
+     "regionCode": "US-VA",
+     "courses": 5,
+     "point": { "lat": 37.37, "lng": -77.57 }
+    },
+    {
+     "id": "swi",
+     "name": "Swift Creek",
+     "regionCode": "US-VA",
+     "courses": 2,
+     "point": { "lat": 37.4, "lng": -77.6 }
+    },
+    {
+     "id": "she",
+     "name": "Shenandoah",
+     "regionCode": "US-VA",
+     "courses": 3,
+     "point": { "lat": 38.53, "lng": -78.43 }
+    }
+   ]
+  },
+  {
+   "name": "one step from the max zoom, a tap lands on the max zoom, where every park is drawn alone",
+   "tap": "poc",
+   "after": "maxZoom",
+   "camera": { "center": { "lat": 37.37, "lng": -77.57 }, "zoom": 13.5 },
+   "parks": [
+    {
+     "id": "poc",
+     "name": "Pocahontas",
+     "regionCode": "US-VA",
+     "courses": 5,
+     "point": { "lat": 37.37, "lng": -77.57 }
+    },
+    {
+     "id": "swi",
+     "name": "Swift Creek",
+     "regionCode": "US-VA",
+     "courses": 2,
+     "point": { "lat": 37.3702, "lng": -77.5703 }
+    }
+   ]
+  },
+  {
+   "name": "parks on one point cannot part by zooming, so the tap opens their list",
+   "tap": "poc",
+   "after": "list",
+   "camera": { "center": { "lat": 37.37, "lng": -77.57 }, "zoom": 10 },
+   "parks": [
+    {
+     "id": "poc",
+     "name": "Pocahontas",
+     "regionCode": "US-VA",
+     "courses": 5,
+     "point": { "lat": 37.37, "lng": -77.57 }
+    },
+    {
+     "id": "swi",
+     "name": "Swift Creek",
+     "regionCode": "US-VA",
+     "courses": 2,
+     "point": { "lat": 37.37, "lng": -77.57 }
+    }
+   ]
   }
  ]
 }

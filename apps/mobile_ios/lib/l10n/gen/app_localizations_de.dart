@@ -23159,17 +23159,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String parksListButton(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'Liste · $n Parks',
-      one: 'Liste · $n Park',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get parksHowItWorks => 'So funktionieren Parkstrecken';
 
   @override
@@ -23201,6 +23190,99 @@ class AppLocalizationsDe extends AppLocalizations {
   String parksMapMarkerLabel(String park, String count) {
     return '$park, $count';
   }
+
+  @override
+  String get parksPlaceNortheast => 'Nordosten';
+
+  @override
+  String get parksPlaceMidwest => 'Mittlerer Westen';
+
+  @override
+  String get parksPlaceSouth => 'Süden';
+
+  @override
+  String get parksPlaceWest => 'Westen';
+
+  @override
+  String get parksPlaceUs => 'Vereinigte Staaten';
+
+  @override
+  String parksMapPlaceMore(String place, int n) {
+    return '$place +$n';
+  }
+
+  @override
+  String parksMapPlaceMoreSpoken(String place, int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n weitere Orte',
+      one: '$n weiterer Ort',
+    );
+    return '$place und $_temp0';
+  }
+
+  @override
+  String parksMapPlaceGroupLabel(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Parks in $place. Zum Anzeigen hineinzoomen',
+      one: '$n Park in $place. Zum Anzeigen hineinzoomen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksMapGroupListLabel(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Parks hier. In der Liste anzeigen',
+      one: '$n Park hier. In der Liste anzeigen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInView(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Parks im Kartenausschnitt',
+      one: '$n Park im Kartenausschnitt',
+      zero: 'Keine Parks im Kartenausschnitt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetHere(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Parks hier',
+      one: '$n Park hier',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get parksSheetAllInView => 'Alle Parks im Kartenausschnitt';
+
+  @override
+  String parksParkCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Parks',
+      one: '$n Park',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get parksSheetFullList => 'Ganze Liste';
 
   @override
   String get parksAboutPark => 'Über diesen Park';
