@@ -267,25 +267,86 @@ test('a join a motor road runs across fails the park, named or not; one with no 
 	assert.deepEqual(gateParkJoins([], nodes, undefined), [], 'a park with no joins needs no join_roads');
 });
 
-test('lead_in: a start on the lap\'s own trail, or under LEAD_IN_MIN_M up the lead-in, fails', () => {
-	// Lead-in 5 -> 1, lap 1-2-3-4-1.
-	const race = { raceDistance: '5k', laps: 1, lapM: 444, lapSequence: loopSeq };
-	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [5, 1], runM: 50 } }))), []);
-	const short = gateCourse(input({ ...race, leadIn: { sequence: [5, 1], runM: LEAD_IN_MIN_M - 0.1 } }));
-	assert.deepEqual(checks(short), ['lead_in']);
+/**
+ * A lapped race's gate input with its start line `runM` back along `leadIn`
+ * from the junction, and a course_ends entry fetched there.
+ *
+ * @param {number[]} leadIn from the start area to the lap's junction
+ * @param {number} runM
+ * @param {number[]} lap
+ * @param {Record<string, { lat: number, lon: number }>} [nds]
+ * @param {import('./course_geometry.mjs').SnapshotWay[]} [wys]
+ */
+function lapped(leadIn, runM, lap, nds = nodes, wys = ways) {
+	const R = 6371008.8;
+	const rad = Math.PI / 180;
+	let left = runM;
+	let start = null;
+	for (let i = leadIn.length - 1; i > 0 && start === null; i--) {
+		const [a, b] = [nds[String(leadIn[i])], nds[String(leadIn[i - 1])]];
+		const edgeM = Math.hypot((b.lat - a.lat) * R * rad, (b.lon - a.lon) * R * rad * Math.cos(a.lat * rad));
+		if (left <= edgeM) start = { lat: a.lat + ((b.lat - a.lat) * left) / edgeM, lng: a.lon + ((b.lon - a.lon) * left) / edgeM };
+		else left -= edgeM;
+	}
+	if (start === null) throw new Error('runM is past the lead-in');
+	const lapLine = lap.map((id) => ({ lat: nds[String(id)].lat, lng: nds[String(id)].lon }));
+	return input({
+		raceDistance: '5k',
+		laps: 1,
+		lapM: 444,
+		sequence: [...leadIn, ...lap.slice(1), ...leadIn.slice(0, -1).reverse()],
+		lapSequence: lap,
+		leadIn: { sequence: leadIn, runM },
+		nodes: nds,
+		ways: wys,
+		line: [start, ...lapLine, start],
+		snapshot: { road_crossings: { nodes: {} }, course_ends: { ends: [{ ...start, parking: [parking], roads: [] }] } },
+	});
+}
+
+test('lead_in: a start on the lap\'s own trail, under LEAD_IN_MIN_M up the lead-in, or within it of the lap, fails', () => {
+	// A real lollipop: stem 5 -> 1, lap 1-2-3-4-1 from the stem's junction node.
+	assert.deepEqual(checks(gateCourse(lapped([5, 1], 50, loopSeq))), []);
+	const short = gateCourse(lapped([5, 1], LEAD_IN_MIN_M - 0.1, loopSeq));
+	assert.deepEqual(checks(short), ['lead_in'], 'one lead_in failure, not one per rule');
 	assert.match(short[0].detail, /start line is 9\.9 m up the lead-in, under 10 m/);
-	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [5, 1], runM: LEAD_IN_MIN_M } }))), [], 'the bound itself passes');
+	assert.deepEqual(checks(gateCourse(lapped([5, 1], LEAD_IN_MIN_M + 0.01, loopSeq))), [], 'just past the bound passes');
 	// Frick Park's first pick: the lead-in was the loop's own closing edge.
-	const onLap = gateCourse(input({ ...race, leadIn: { sequence: [4, 1], runM: 50 } }));
+	const onLap = gateCourse(lapped([4, 1], 50, loopSeq));
 	assert.deepEqual(checks(onLap), ['lead_in']);
 	assert.match(onLap[0].detail, /start line sits on the lap's own trail \(4-1\)/);
-	// A lead-in whose far end the lap also walks (a lollipop lap re-running
-	// part of the stem) is fine while the start line itself is off the lap:
-	// lead-in 2 -> 1 -> 5, whose 2-1 edge the lap walks: 50 m up the 111 m
-	// 5-1 edge passes, 150 m up lands on 2-1 and fails.
-	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [2, 1, 5], runM: 50 } }))), []);
-	assert.deepEqual(checks(gateCourse(input({ ...race, leadIn: { sequence: [2, 1, 5], runM: 150 } }))), ['lead_in']);
+	// A lead-in whose far end the lap also walks: stem 5 -> 1 then 1 -> 2
+	// along the lap, which leaves and rejoins at its junction node 2. 150 m
+	// back from 2 is 39 m down the 5-1 stem and passes; 50 m back lands on
+	// the shared 1-2 edge and fails.
+	const shared = [2, 3, 4, 1, 2];
+	assert.deepEqual(checks(gateCourse(lapped([5, 1, 2], 150, shared))), []);
+	assert.match(gateCourse(lapped([5, 1, 2], 50, shared))[0].detail, /sits on the lap's own trail \(1-2\)/);
 	assert.deepEqual(checks(gateCourse(input({ leadIn: null }))), [], 'a trail course has no lead-in');
+});
+
+test('lead_in: a lap that bends back past the start fails on its distance from the lap, not along the lead-in', () => {
+	// The stem 5 -> 1 puts the start 50 m up the lead-in, but the lap
+	// 1-2-6-1 comes back down to node 6, 4.4 m east of the start line.
+	const bentNodes = { ...nodes, 6: { lat: -0.00045, lon: 0.00004 } };
+	const bentWays = [{ id: 12, nodes: [1, 2, 6, 1], tags: trail }, { id: 13, nodes: [5, 1], tags: trail }];
+	const f = gateCourse(lapped([5, 1], 50, [1, 2, 6, 1], bentNodes, bentWays));
+	assert.deepEqual(checks(f), ['lead_in']);
+	assert.match(f[0].detail, /start line is \d\.\d m from the lap, under 10 m/);
+	const clear = { ...nodes, 6: { lat: -0.00045, lon: 0.0002 } };
+	assert.deepEqual(checks(gateCourse(lapped([5, 1], 50, [1, 2, 6, 1], clear, bentWays))), [], 'the same lap 22 m east passes');
+});
+
+test('lead_in: out-and-back and point-to-point races are exempt', () => {
+	const leadIn = { sequence: [4, 1], runM: 1 };
+	const oab = [1, 2, 1];
+	const oabLine = oab.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: nodes[/** @type {1} */ (id)].lon }));
+	assert.deepEqual(gateCourse(input({ shape: 'out_and_back', sequence: oab, line: oabLine, lapSequence: loopSeq, leadIn })), []);
+	const p2p = [1, 2, 3];
+	const p2pLine = p2p.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: nodes[/** @type {1} */ (id)].lon }));
+	const ends = [...cleanSnapshot.course_ends.ends, { lat: D, lng: D, parking: [parking], roads: [] }];
+	const f = gateCourse(input({ shape: 'point_to_point', sequence: p2p, line: p2pLine, leadIn, snapshot: { ...cleanSnapshot, course_ends: { ends } } }));
+	assert.deepEqual(checks(f), []);
 });
 
 test('the release: live when all pass, live with held courses when some fail, staged when none pass or the park fails', () => {

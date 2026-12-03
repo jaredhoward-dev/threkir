@@ -11,7 +11,13 @@
     "osm_boundary": "relation/64823"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "middlesex-fells-10k",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
     "version": 2,
@@ -785,7 +791,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 9.4 m from the lap, under 10 m, so a recorded run cannot tell it from the lap; start where no part of the lap passes within 10 m"
+        }
+      ]
     },
     {
       "slug": "middlesex-fells-half",

@@ -11,7 +11,8 @@
     "osm_boundary": "relation/9760157"
   },
   "release": {
-    "status": "live"
+    "status": "staged",
+    "reason": "Go-live gate failed: prospect-park-10k: lead_in. Details in the manifest gate_failures."
   },
   "gate": {
     "version": 2,
@@ -664,7 +665,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 6.3 m from the lap, under 10 m, so a recorded run cannot tell it from the lap; start where no part of the lap passes within 10 m"
+        }
+      ]
     }
   ]
 }

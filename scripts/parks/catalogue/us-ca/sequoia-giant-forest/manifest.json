@@ -16,6 +16,10 @@
       {
         "course": "sequoia-giant-forest-half",
         "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
+      },
+      {
+        "course": "sequoia-giant-forest-marathon",
+        "reason": "Go-live gate failed: lead_in. Details in the manifest gate_failures."
       }
     ]
   },
@@ -1217,7 +1221,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "lead_in",
+          "detail": "the start line is 2.6 m from the lap, under 10 m, so a recorded run cannot tell it from the lap; start where no part of the lap passes within 10 m"
+        }
+      ]
     }
   ]
 }

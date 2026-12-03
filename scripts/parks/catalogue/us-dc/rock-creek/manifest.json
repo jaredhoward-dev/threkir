@@ -300,10 +300,6 @@
         {
           "check": "lead_in",
           "detail": "the start line sits on the lap's own trail (298747788-2785861589), so every lap crosses it; start on a way the lap does not walk"
-        },
-        {
-          "check": "lead_in",
-          "detail": "the start line is 2.2 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
         }
       ]
     },
@@ -647,10 +643,6 @@
         {
           "check": "lead_in",
           "detail": "the start line sits on the lap's own trail (246582017-246582018), so every lap crosses it; start on a way the lap does not walk"
-        },
-        {
-          "check": "lead_in",
-          "detail": "the start line is 0.0 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
         }
       ]
     },
@@ -1069,10 +1061,6 @@
         {
           "check": "lead_in",
           "detail": "the start line sits on the lap's own trail (6405090754-246582018), so every lap crosses it; start on a way the lap does not walk"
-        },
-        {
-          "check": "lead_in",
-          "detail": "the start line is 0.1 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
         }
       ]
     }

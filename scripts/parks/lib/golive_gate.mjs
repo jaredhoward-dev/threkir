@@ -19,7 +19,7 @@ import { JOIN_MAX_M, ROAD_CONNECTOR_MAX_M, footAccessRefusal, haversineM, roadCo
 import { publicParking } from './course_ends.mjs';
 import { MAX_STAGED_REASON_LENGTH } from './catalogue_release.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
-import { endReport } from './road_proximity.mjs';
+import { distanceToLineM, endReport } from './road_proximity.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
@@ -257,16 +257,22 @@ export function gateCourse(input) {
 		}
 	}
 
-	if (input.leadIn) {
+	// Only a lapped loop race has a lead-in: an out-and-back or a
+	// point-to-point starts at its own end, which nothing else passes.
+	if (input.shape === 'loop' && input.leadIn) {
 		const lap = input.lapSequence ?? [];
 		const lapEdges = new Set();
 		for (let i = 1; i < lap.length; i++) lapEdges.add(edgeKeyOf(lap[i - 1], lap[i]));
 		const on = startEdge(input.leadIn.sequence, input.leadIn.runM, nodes);
+		// Measured along the lead-in, the run can be long while a lap that
+		// bends back past the start still passes within GPS error of it.
+		const offM = lap.length > 1 ? distanceToLineM(input.line[0], toPoints(lap, nodes)) : Infinity;
 		if (on && lapEdges.has(edgeKeyOf(on[0], on[1]))) {
 			fail('lead_in', `the start line sits on the lap's own trail (${on[0]}-${on[1]}), so every lap crosses it; start on a way the lap does not walk`);
-		}
-		if (input.leadIn.runM < LEAD_IN_MIN_M) {
+		} else if (input.leadIn.runM < LEAD_IN_MIN_M) {
 			fail('lead_in', `the start line is ${input.leadIn.runM.toFixed(1)} m up the lead-in, under ${LEAD_IN_MIN_M} m; pick a lap at least ${LEAD_IN_MIN_M} m x 2 / laps shorter`);
+		} else if (offM < LEAD_IN_MIN_M) {
+			fail('lead_in', `the start line is ${offM.toFixed(1)} m from the lap, under ${LEAD_IN_MIN_M} m, so a recorded run cannot tell it from the lap; start where no part of the lap passes within ${LEAD_IN_MIN_M} m`);
 		}
 	}
 

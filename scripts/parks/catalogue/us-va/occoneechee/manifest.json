@@ -330,10 +330,6 @@
         {
           "check": "lead_in",
           "detail": "the start line sits on the lap's own trail (216425388-12760270639), so every lap crosses it; start on a way the lap does not walk"
-        },
-        {
-          "check": "lead_in",
-          "detail": "the start line is 9.2 m up the lead-in, under 10 m; pick a lap at least 10 m x 2 / laps shorter"
         }
       ]
     },
