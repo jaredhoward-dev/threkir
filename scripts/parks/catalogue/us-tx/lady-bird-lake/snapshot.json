@@ -1224,193 +1224,8 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T22:03:06Z",
+  "osm_base": "2026-12-03T23:36:36Z",
   "ends": [
-   {
-    "lat": 30.264419,
-    "lng": -97.755814,
-    "parking": [
-     {
-      "id": "way/206156490",
-      "lat": 30.2642051,
-      "lng": -97.7555509,
-      "m": 35,
-      "tags": {
-       "access": "yes",
-       "amenity": "parking",
-       "fee": "no",
-       "name": "Pfluger Bridge Parking",
-       "parking": "surface"
-      },
-      "inside": []
-     },
-     {
-      "id": "way/255962137",
-      "lat": 30.2632581,
-      "lng": -97.7566054,
-      "m": 150,
-      "tags": {
-       "access": "customers",
-       "amenity": "parking",
-       "fee": "yes",
-       "parking": "surface"
-      },
-      "inside": []
-     },
-     {
-      "id": "way/224057339",
-      "lat": 30.263295,
-      "lng": -97.7542483,
-      "m": 196,
-      "tags": {
-       "access": "yes",
-       "amenity": "parking",
-       "fee": "no",
-       "name": "Doug Sahm Hill Parking",
-       "parking": "surface"
-      },
-      "inside": []
-     },
-     {
-      "id": "way/965406277",
-      "lat": 30.2669811,
-      "lng": -97.7544261,
-      "m": 315,
-      "tags": {
-       "amenity": "parking",
-       "parking": "lane"
-      },
-      "inside": []
-     }
-    ],
-    "roads": [
-     {
-      "id": 15394400,
-      "name": "Lee Barton Drive",
-      "highway": "residential",
-      "line": [
-       {"lat":30.2642608,"lng":-97.756099},
-       {"lat":30.2641902,"lng":-97.7561405}
-      ]
-     },
-     {
-      "id": 206156492,
-      "name": null,
-      "highway": "service",
-      "line": [
-       {"lat":30.2641221,"lng":-97.7553595},
-       {"lat":30.2641291,"lng":-97.755371},
-       {"lat":30.2641537,"lng":-97.7554176},
-       {"lat":30.2642549,"lng":-97.7556759}
-      ]
-     },
-     {
-      "id": 206156683,
-      "name": "West Riverside Drive",
-      "highway": "tertiary",
-      "line": [
-       {"lat":30.2637967,"lng":-97.7549685},
-       {"lat":30.263953,"lng":-97.755326},
-       {"lat":30.2641956,"lng":-97.7559128}
-      ]
-     },
-     {
-      "id": 422095331,
-      "name": "West Riverside Drive",
-      "highway": "tertiary",
-      "line": [
-       {"lat":30.2642608,"lng":-97.756099},
-       {"lat":30.2643097,"lng":-97.7562554},
-       {"lat":30.2645079,"lng":-97.7569471},
-       {"lat":30.2645262,"lng":-97.7570109},
-       {"lat":30.2645009,"lng":-97.7571295}
-      ]
-     },
-     {
-      "id": 422095332,
-      "name": "West Riverside Drive",
-      "highway": "tertiary",
-      "line": [
-       {"lat":30.2641902,"lng":-97.7561405},
-       {"lat":30.2641557,"lng":-97.7560566},
-       {"lat":30.2641251,"lng":-97.7559851},
-       {"lat":30.2641066,"lng":-97.7559416},
-       {"lat":30.2639722,"lng":-97.755683},
-       {"lat":30.2639169,"lng":-97.7555695},
-       {"lat":30.2637226,"lng":-97.7551345},
-       {"lat":30.2636868,"lng":-97.7550372}
-      ]
-     },
-     {
-      "id": 619375210,
-      "name": "West Riverside Drive",
-      "highway": "tertiary",
-      "line": [
-       {"lat":30.2643233,"lng":-97.7565805},
-       {"lat":30.2642238,"lng":-97.7562446},
-       {"lat":30.2641902,"lng":-97.7561405}
-      ]
-     },
-     {
-      "id": 968893578,
-      "name": "Lee Barton Drive",
-      "highway": "residential",
-      "line": [
-       {"lat":30.2641,"lng":-97.7561924},
-       {"lat":30.2641253,"lng":-97.7561764},
-       {"lat":30.2641902,"lng":-97.7561405}
-      ]
-     },
-     {
-      "id": 968893580,
-      "name": "West Riverside Drive",
-      "highway": "tertiary",
-      "line": [
-       {"lat":30.2641956,"lng":-97.7559128},
-       {"lat":30.2642055,"lng":-97.7559379},
-       {"lat":30.26423,"lng":-97.756},
-       {"lat":30.2642608,"lng":-97.756099}
-      ]
-     },
-     {
-      "id": 969633347,
-      "name": null,
-      "highway": "service",
-      "line": [
-       {"lat":30.2642549,"lng":-97.7556759},
-       {"lat":30.264262,"lng":-97.7556937},
-       {"lat":30.2642708,"lng":-97.7557268},
-       {"lat":30.2642708,"lng":-97.7557602},
-       {"lat":30.2642527,"lng":-97.7558063},
-       {"lat":30.2641956,"lng":-97.7559128}
-      ]
-     },
-     {
-      "id": 969633348,
-      "name": null,
-      "highway": "service",
-      "line": [
-       {"lat":30.263953,"lng":-97.755326},
-       {"lat":30.2640383,"lng":-97.7553246},
-       {"lat":30.2640784,"lng":-97.7553248},
-       {"lat":30.2641041,"lng":-97.7553382},
-       {"lat":30.2641221,"lng":-97.7553595}
-      ]
-     },
-     {
-      "id": 1059042649,
-      "name": "Lee Barton Drive",
-      "highway": "residential",
-      "line": [
-       {"lat":30.2635217,"lng":-97.7565116},
-       {"lat":30.2635924,"lng":-97.7564789},
-       {"lat":30.2636521,"lng":-97.7564545},
-       {"lat":30.2637105,"lng":-97.7564237},
-       {"lat":30.2641,"lng":-97.7561924}
-      ]
-     }
-    ]
-   },
    {
     "lat": 30.264404,
     "lng": -97.755742,
@@ -1494,6 +1309,9 @@
       "id": 206156683,
       "name": "West Riverside Drive",
       "highway": "tertiary",
+      "access": {
+       "access": "yes"
+      },
       "line": [
        {"lat":30.2637967,"lng":-97.7549685},
        {"lat":30.263953,"lng":-97.755326},
@@ -1551,6 +1369,9 @@
       "id": 968893580,
       "name": "West Riverside Drive",
       "highway": "tertiary",
+      "access": {
+       "access": "yes"
+      },
       "line": [
        {"lat":30.2641956,"lng":-97.7559128},
        {"lat":30.2642055,"lng":-97.7559379},
