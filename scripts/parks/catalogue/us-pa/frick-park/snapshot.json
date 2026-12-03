@@ -2766,17 +2766,17 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T21:06:21Z",
+  "osm_base": "2026-12-03T21:25:23Z",
   "ends": [
    {
-    "lat": 40.430608,
-    "lng": -79.900614,
+    "lat": 40.430122,
+    "lng": -79.900752,
     "parking": [
      {
       "id": "way/280301661",
       "lat": 40.4302165,
       "lng": -79.9006092,
-      "m": 44,
+      "m": 16,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -2789,7 +2789,7 @@
       "id": "way/340023993",
       "lat": 40.4273785,
       "lng": -79.9057255,
-      "m": 562,
+      "m": 520,
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
@@ -2799,99 +2799,7 @@
       "id": "way/340226872",
       "lat": 40.4274529,
       "lng": -79.9060708,
-      "m": 580,
-      "tags": {
-       "amenity": "parking",
-       "parking": "surface"
-      }
-     }
-    ],
-    "roads": [
-     {
-      "id": 308537539,
-      "name": null,
-      "highway": "unclassified",
-      "line": [
-       {"lat":40.4308811,"lng":-79.9001968},
-       {"lat":40.4308456,"lng":-79.9002695},
-       {"lat":40.4307905,"lng":-79.900343}
-      ]
-     },
-     {
-      "id": 308537540,
-      "name": null,
-      "highway": "service",
-      "line": [
-       {"lat":40.4296575,"lng":-79.9008223},
-       {"lat":40.4302887,"lng":-79.9005127},
-       {"lat":40.4306274,"lng":-79.900398},
-       {"lat":40.4307529,"lng":-79.9003595}
-      ]
-     },
-     {
-      "id": 308537541,
-      "name": null,
-      "highway": "unclassified",
-      "line": [
-       {"lat":40.4309229,"lng":-79.9001428},
-       {"lat":40.4308811,"lng":-79.9001968}
-      ]
-     },
-     {
-      "id": 338909713,
-      "name": null,
-      "highway": "unclassified",
-      "line": [
-       {"lat":40.4312354,"lng":-79.9000774},
-       {"lat":40.4311231,"lng":-79.9001144},
-       {"lat":40.4310671,"lng":-79.9001171},
-       {"lat":40.4309954,"lng":-79.9001218},
-       {"lat":40.4309229,"lng":-79.9001428}
-      ]
-     },
-     {
-      "id": 451811419,
-      "name": null,
-      "highway": "service",
-      "line": [
-       {"lat":40.4307905,"lng":-79.900343},
-       {"lat":40.4307802,"lng":-79.9003433}
-      ]
-     }
-    ]
-   },
-   {
-    "lat": 40.429712,
-    "lng": -79.900953,
-    "parking": [
-     {
-      "id": "way/280301661",
-      "lat": 40.4302165,
-      "lng": -79.9006092,
-      "m": 63,
-      "tags": {
-       "access": "yes",
-       "amenity": "parking",
-       "fee": "no",
-       "name": "Lower Frick Parking",
-       "parking": "surface"
-      }
-     },
-     {
-      "id": "way/340023993",
-      "lat": 40.4273785,
-      "lng": -79.9057255,
-      "m": 480,
-      "tags": {
-       "amenity": "parking",
-       "parking": "street_side"
-      }
-     },
-     {
-      "id": "way/340226872",
-      "lat": 40.4274529,
-      "lng": -79.9060708,
-      "m": 501,
+      "m": 539,
       "tags": {
        "amenity": "parking",
        "parking": "surface"
@@ -2944,6 +2852,129 @@
        {"lat":40.4295877,"lng":-79.9009491},
        {"lat":40.4295667,"lng":-79.9009593},
        {"lat":40.4295443,"lng":-79.9009594}
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 40.430166,
+    "lng": -79.901251,
+    "parking": [
+     {
+      "id": "way/280301661",
+      "lat": 40.4302165,
+      "lng": -79.9006092,
+      "m": 55,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Lower Frick Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/340023993",
+      "lat": 40.4273785,
+      "lng": -79.9057255,
+      "m": 489,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      }
+     },
+     {
+      "id": "way/340226872",
+      "lat": 40.4274529,
+      "lng": -79.9060708,
+      "m": 507,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 308537540,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":40.4296575,"lng":-79.9008223},
+       {"lat":40.4302887,"lng":-79.9005127},
+       {"lat":40.4306274,"lng":-79.900398},
+       {"lat":40.4307529,"lng":-79.9003595}
+      ]
+     }
+    ]
+   },
+   {
+    "lat": 40.430412,
+    "lng": -79.900668,
+    "parking": [
+     {
+      "id": "way/280301661",
+      "lat": 40.4302165,
+      "lng": -79.9006092,
+      "m": 22,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Lower Frick Parking",
+       "parking": "surface"
+      }
+     },
+     {
+      "id": "way/340023993",
+      "lat": 40.4273785,
+      "lng": -79.9057255,
+      "m": 545,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      }
+     },
+     {
+      "id": "way/340226872",
+      "lat": 40.4274529,
+      "lng": -79.9060708,
+      "m": 563,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      }
+     }
+    ],
+    "roads": [
+     {
+      "id": 308537539,
+      "name": null,
+      "highway": "unclassified",
+      "line": [
+       {"lat":40.4308811,"lng":-79.9001968},
+       {"lat":40.4308456,"lng":-79.9002695},
+       {"lat":40.4307905,"lng":-79.900343}
+      ]
+     },
+     {
+      "id": 308537540,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":40.4296575,"lng":-79.9008223},
+       {"lat":40.4302887,"lng":-79.9005127},
+       {"lat":40.4306274,"lng":-79.900398},
+       {"lat":40.4307529,"lng":-79.9003595}
+      ]
+     },
+     {
+      "id": 451811419,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":40.4307905,"lng":-79.900343},
+       {"lat":40.4307802,"lng":-79.9003433}
       ]
      }
     ]

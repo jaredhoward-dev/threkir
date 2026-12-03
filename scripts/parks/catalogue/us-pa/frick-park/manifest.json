@@ -40,58 +40,67 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 5000,
-      "lead_in_m": 38.7,
-      "start_line_from_lead_in_start_m": 38.7,
+      "lap_m": 4950.3,
+      "lead_in_m": 80.3,
+      "start_line_from_lead_in_start_m": 55.5,
       "start_finish": {
-        "lat": 40.430608,
-        "lng": -79.900614
+        "lat": 40.430122,
+        "lng": -79.900752
       },
       "surface": "trail",
-      "geometry_source": "osm",
-      "source_ref": "way/33262157,way/42390279,way/59338332,way/59381729,way/59570583,way/59570601,way/308537543,way/338909710,way/340732977,way/340732979,way/342659441,way/342659442,way/342659444,way/342659445,way/342659446,way/342659447,way/351935188,way/351935190,way/351935320,way/351935381,way/351935791,way/351936247,way/351936552,way/351938914,way/351958562,way/360648956,way/362635726,way/369786138,way/390854104,way/451811413,way/451811414,way/1364118683,way/1364118687,way/1368781495,way/1368781496,way/1368781497,way/1368824753,way/1368824754,way/1369134304,way/1369134305,way/1421298358",
-      "source_checked_at": "2026-12-03",
-      "geojson": "frick-park-5k.geojson",
-      "elevation_m": 140,
-      "checkpoints": [
+      "joins": [
         {
-          "lat": 40.43343,
-          "lng": -79.902654
-        },
-        {
-          "lat": 40.433172,
-          "lng": -79.900716
-        },
-        {
-          "lat": 40.429424,
-          "lng": -79.900228
-        },
-        {
-          "lat": 40.427184,
-          "lng": -79.896076
-        },
-        {
-          "lat": 40.427532,
-          "lng": -79.899271
-        },
-        {
-          "lat": 40.426365,
-          "lng": -79.90389
-        },
-        {
-          "lat": 40.429183,
-          "lng": -79.906073
-        },
-        {
-          "lat": 40.43073,
-          "lng": -79.903497
+          "nodes": [
+            2844434041,
+            3460702660
+          ],
+          "gap_m": 9.4
         }
       ],
-      "waypoint_count": 255,
+      "geometry_source": "osm",
+      "source_ref": "way/33262157,way/42390279,way/59338332,way/59381722,way/59570601,way/338909710,way/340732977,way/340732979,way/342659441,way/342659442,way/342659444,way/342659445,way/342659446,way/342659447,way/351935188,way/351935190,way/351935320,way/351935381,way/351935791,way/351936247,way/351938693,way/351938914,way/351958562,way/360648956,way/362635726,way/390854104,way/451811413,way/451811414,way/1304681177,way/1304681178,way/1364118677,way/1364118678,way/1364118681,way/1364118683,way/1368781495,way/1368781496,way/1368781497,way/1368824753,way/1368824754,way/1421298358",
+      "source_checked_at": "2026-12-03",
+      "geojson": "frick-park-5k.geojson",
+      "elevation_m": 94,
+      "checkpoints": [
+        {
+          "lat": 40.430485,
+          "lng": -79.903642
+        },
+        {
+          "lat": 40.43045,
+          "lng": -79.904795
+        },
+        {
+          "lat": 40.433805,
+          "lng": -79.90309
+        },
+        {
+          "lat": 40.433006,
+          "lng": -79.900098
+        },
+        {
+          "lat": 40.428978,
+          "lng": -79.900409
+        },
+        {
+          "lat": 40.427043,
+          "lng": -79.895462
+        },
+        {
+          "lat": 40.427677,
+          "lng": -79.899863
+        },
+        {
+          "lat": 40.426612,
+          "lng": -79.904085
+        }
+      ],
+      "waypoint_count": 251,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the free Lower Frick Parking lot beside the soccer field, at the end of the park road in from Lancaster Avenue, which OSM maps open to the public. The start line is on the Tranquil Trail about 40 m north of the lot. The trails are shared with mountain bikers, some coming fast downhill; keep right. At 1.4 km the course crosses the park road: watch for cars. Unlit trails close at sunset.",
+        "getting_there": "Park in the free Lower Frick Parking lot beside the soccer field, at the end of the park road in from Lancaster Avenue, which OSM maps open to the public. The start line is on the Tranquil Trail about 15 m from the lot. The trails are shared with mountain bikers, some coming fast downhill; keep right. At 2.4 km the course crosses the park road: watch for cars. Near the end it crosses the lot's drive between the Firelane and Tranquil trails. Unlit trails close at sunset.",
         "steps": [
           {
             "kind": "start",
@@ -104,27 +113,38 @@
             "rotation": "clockwise"
           },
           {
-            "kind": "climb",
-            "gain_m": 50,
-            "length_m": 570,
-            "at_m": 0
-          },
-          {
             "kind": "junction",
-            "turn": "left",
-            "name": "Downward Dog Trail",
-            "at_m": 242
+            "turn": "right",
+            "name": "Parking Lot Connector",
+            "at_m": 25
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 242
+            "at_m": 25
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 50
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rollercoaster Trail",
+            "at_m": 258
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 330,
+            "at_m": 335
           },
           {
             "kind": "junction",
             "turn": "right",
-            "name": "Rollercoaster Trail",
-            "at_m": 448
+            "name": "Lower Concrete Block Trail",
+            "at_m": 446
           },
           {
             "kind": "checkpoint",
@@ -133,21 +153,33 @@
             "of": 8
           },
           {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "IMBA Trail",
-            "at_m": 612
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 160,
+            "at_m": 782
           },
           {
             "kind": "junction",
             "turn": "right",
-            "name": "Falls Ravine Trail",
-            "at_m": 793
+            "name": "Downhill Drop",
+            "at_m": 887
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Upper Concrete Block",
+            "at_m": 943
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lower Riverview Trail",
+            "at_m": 1003
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 793
+            "at_m": 1003
           },
           {
             "kind": "checkpoint",
@@ -157,42 +189,20 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 1221
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 1231
-          },
-          {
-            "kind": "climb",
-            "gain_m": 12,
-            "length_m": 130,
-            "at_m": 1237
-          },
-          {
-            "kind": "junction",
             "turn": "right",
-            "name": "Braddock Trail",
-            "at_m": 1287
-          },
-          {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "Dinky Bridge Trail",
-            "at_m": 1364
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "at_m": 1364
+            "name": "Downward Dog Trail",
+            "at_m": 1427
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1364
+            "at_m": 1427
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rollercoaster Trail",
+            "at_m": 1503
           },
           {
             "kind": "checkpoint",
@@ -201,20 +211,21 @@
             "of": 8
           },
           {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 1675
+            "kind": "junction",
+            "turn": "straight",
+            "name": "IMBA Trail",
+            "at_m": 1668
           },
           {
             "kind": "junction",
-            "turn": "straight",
-            "name": "Braddock Trail",
-            "at_m": 2059
+            "turn": "right",
+            "name": "Falls Ravine Trail",
+            "at_m": 1848
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 2059
+            "at_m": 1848
           },
           {
             "kind": "checkpoint",
@@ -224,9 +235,47 @@
           },
           {
             "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2276
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2286
+          },
+          {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 130,
+            "at_m": 2292
+          },
+          {
+            "kind": "junction",
             "turn": "right",
-            "name": "Nine Mile Run Trail",
-            "at_m": 2359
+            "name": "Braddock Trail",
+            "at_m": 2343
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Dinky Bridge Trail",
+            "at_m": 2419
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 2419
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2419
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2731
           },
           {
             "kind": "checkpoint",
@@ -236,20 +285,14 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Nine Mile Run Boardwalk Trail",
-            "at_m": 3171
+            "turn": "straight",
+            "name": "Braddock Trail",
+            "at_m": 3114
           },
           {
             "kind": "surface",
-            "surface": "dirt",
-            "at_m": 3171
-          },
-          {
-            "kind": "climb",
-            "gain_m": 73,
-            "length_m": 800,
-            "at_m": 3271
+            "surface": "gravel",
+            "at_m": 3114
           },
           {
             "kind": "checkpoint",
@@ -259,32 +302,20 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
             "name": "Nine Mile Run Trail",
-            "at_m": 3415
+            "at_m": 3414
           },
           {
             "kind": "junction",
-            "turn": "right",
-            "name": "Deer Creek Trail",
-            "at_m": 3525
+            "turn": "straight",
+            "name": "Nine Mile Run Boardwalk Trail",
+            "at_m": 3843
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Iron Gate Trail",
-            "at_m": 3661
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 3683
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Downhill Drop",
-            "at_m": 3728
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3843
           },
           {
             "kind": "checkpoint",
@@ -293,27 +324,20 @@
             "of": 8
           },
           {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Upper Concrete Block",
-            "at_m": 4066
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3932
           },
           {
             "kind": "junction",
-            "turn": "straight",
-            "name": "Lower Riverview Trail",
-            "at_m": 4126
+            "turn": "right",
+            "name": "Nine Mile Run Trail",
+            "at_m": 4388
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 4126
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Fire Lane Ext. Trail",
-            "at_m": 4392
+            "at_m": 4388
           },
           {
             "kind": "checkpoint",
@@ -323,36 +347,15 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Rollercoaster Trail",
-            "at_m": 4498
-          },
-          {
-            "kind": "surface",
-            "surface": "dirt",
-            "at_m": 4498
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Parking Lot Connector",
-            "at_m": 4687
+            "turn": "straight",
+            "name": "Firelane Trail",
+            "at_m": 4780
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Tranquil Trail",
-            "at_m": 4889
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 4889
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 4954
+            "at_m": 4937
           },
           {
             "kind": "finish",
@@ -370,12 +373,12 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9999,
-      "lead_in_m": 38.7,
-      "start_line_from_lead_in_start_m": 38.2,
+      "lap_m": 9907.3,
+      "lead_in_m": 64.3,
+      "start_line_from_lead_in_start_m": 17.9,
       "start_finish": {
-        "lat": 40.430604,
-        "lng": -79.900615
+        "lat": 40.430166,
+        "lng": -79.901251
       },
       "surface": "trail",
       "fords": [
@@ -391,70 +394,82 @@
         }
       ],
       "geometry_source": "osm",
-      "source_ref": "way/42390279,way/42390281,way/59338332,way/59338333,way/59381722,way/59381727,way/59381729,way/59521437,way/59521463,way/59521476,way/59570583,way/60114652,way/68838337,way/308537542,way/308537543,way/312713498,way/312713499,way/312713500,way/312713501,way/335702352,way/338576116,way/338712739,way/338909710,way/338909711,way/342659439,way/342659441,way/342667733,way/342667734,way/351930275,way/351930323,way/351930457,way/351930767,way/351933030,way/351933755,way/351933981,way/351935188,way/351935320,way/351935381,way/351936552,way/351937499,way/351938693,way/351956999,way/362636191,way/390854104,way/423251275,way/443851891,way/451801389,way/451801390,way/451801391,way/451811413,way/451811414,way/700747731,way/700773477,way/700773478,way/802568877,way/941634973,way/941634974,way/1025596000,way/1304681177,way/1304681178,way/1314647324,way/1338749021,way/1364118677,way/1364118678,way/1364118679,way/1364118681,way/1364118682,way/1364118685,way/1364118687,way/1368824753",
+      "source_ref": "way/42390279,way/42390281,way/59338332,way/59338333,way/59381722,way/59381727,way/59381729,way/59521437,way/59521463,way/59521476,way/59570583,way/308537542,way/308537543,way/335702352,way/338576116,way/338712739,way/338909710,way/342659439,way/342659441,way/342659444,way/342659445,way/342659446,way/342667733,way/342667734,way/351930275,way/351930323,way/351930457,way/351930767,way/351933030,way/351933755,way/351933981,way/351935188,way/351935320,way/351935381,way/351936552,way/351937499,way/351938693,way/351956999,way/362636191,way/390854104,way/423251275,way/443851891,way/451801389,way/451801390,way/451801391,way/451811413,way/451811414,way/700747731,way/700773477,way/700773478,way/802568877,way/941634973,way/941634974,way/1025596000,way/1304681177,way/1304681178,way/1338749021,way/1364118677,way/1364118678,way/1364118679,way/1364118681,way/1364118682,way/1364118687,way/1368824753",
       "source_checked_at": "2026-12-03",
       "geojson": "frick-park-10k.geojson",
-      "elevation_m": 225,
+      "elevation_m": 231,
       "checkpoints": [
         {
-          "lat": 40.43675,
-          "lng": -79.89861
+          "lat": 40.436105,
+          "lng": -79.898902
         },
         {
-          "lat": 40.437651,
-          "lng": -79.905254
+          "lat": 40.437705,
+          "lng": -79.904705
         },
         {
-          "lat": 40.435882,
-          "lng": -79.902899
+          "lat": 40.436166,
+          "lng": -79.90292
         },
         {
-          "lat": 40.433923,
-          "lng": -79.906317
+          "lat": 40.434181,
+          "lng": -79.906741
         },
         {
-          "lat": 40.430437,
-          "lng": -79.905382
+          "lat": 40.430442,
+          "lng": -79.904808
         },
         {
-          "lat": 40.431366,
-          "lng": -79.906242
+          "lat": 40.431695,
+          "lng": -79.905882
         },
         {
-          "lat": 40.430164,
-          "lng": -79.902125
+          "lat": 40.43022,
+          "lng": -79.902701
         },
         {
-          "lat": 40.426518,
-          "lng": -79.904409
+          "lat": 40.426443,
+          "lng": -79.904968
         },
         {
-          "lat": 40.426275,
-          "lng": -79.900743
+          "lat": 40.426166,
+          "lng": -79.900292
         },
         {
-          "lat": 40.426676,
-          "lng": -79.899622
+          "lat": 40.426859,
+          "lng": -79.899798
         },
         {
-          "lat": 40.426741,
-          "lng": -79.89594
+          "lat": 40.426531,
+          "lng": -79.895634
         },
         {
-          "lat": 40.428513,
-          "lng": -79.900808
+          "lat": 40.428728,
+          "lng": -79.900539
         }
       ],
+      "start_gate": {
+        "lat": 40.430166,
+        "lng": -79.901251,
+        "bearing_deg": 145.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 40.430166,
+        "lng": -79.901251,
+        "bearing_deg": 325.4,
+        "half_width_m": 15
+      },
       "waypoint_count": 533,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the free Lower Frick Parking lot beside the soccer field, at the end of the park road in from Lancaster Avenue, which OSM maps open to the public. The start line is on the Tranquil Trail about 40 m north of the lot. The trails are shared with mountain bikers, some coming fast downhill; keep right. The course fords a stream on the 276 Trail, and near the end crosses the lot's drive between the Firelane and Tranquil trails. Unlit trails close at sunset.",
+        "getting_there": "Park in the free Lower Frick Parking lot beside the soccer field, at the end of the park road in from Lancaster Avenue, which OSM maps open to the public. The start line is on the Parking Lot Connector about 55 m west of the lot. The trails are shared with mountain bikers, some coming fast downhill; keep right. The course fords a stream on the 276 Trail, and near the end crosses the lot's drive between the Firelane and Tranquil trails. Unlit trails close at sunset.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "name": "Tranquil Trail"
+            "way": "path"
           },
           {
             "kind": "direction",
@@ -462,37 +477,36 @@
             "rotation": "counterclockwise"
           },
           {
-            "kind": "climb",
-            "gain_m": 100,
-            "length_m": 2050,
-            "at_m": 1
-          },
-          {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 246
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 628
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 665
+            "at_m": 16
           },
           {
             "kind": "junction",
             "turn": "left",
-            "name": "Biddle Trail",
-            "at_m": 722
+            "name": "Tranquil Trail",
+            "at_m": 46
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 46
+          },
+          {
+            "kind": "climb",
+            "gain_m": 100,
+            "length_m": 2050,
+            "at_m": 46
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 758
+            "at_m": 80
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 372
           },
           {
             "kind": "checkpoint",
@@ -502,9 +516,15 @@
           },
           {
             "kind": "junction",
+            "turn": "left",
+            "name": "Biddle Trail",
+            "at_m": 849
+          },
+          {
+            "kind": "junction",
             "turn": "straight",
             "name": "North Clayton Trail",
-            "at_m": 1129
+            "at_m": 1179
           },
           {
             "kind": "checkpoint",
@@ -516,30 +536,30 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1749
+            "at_m": 1800
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1749
+            "at_m": 1800
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Clayton Hill Trail",
-            "at_m": 1842
+            "at_m": 1892
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Clayton Hill Loop Trail",
-            "at_m": 2021
+            "at_m": 2071
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Meadow Trail",
-            "at_m": 2137
+            "at_m": 2187
           },
           {
             "kind": "checkpoint",
@@ -551,41 +571,41 @@
             "kind": "junction",
             "turn": "straight",
             "name": "South Clayton Trail",
-            "at_m": 2359
+            "at_m": 2409
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Nature Trail",
-            "at_m": 2545
+            "at_m": 2596
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 2545
+            "at_m": 2596
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2777
+            "at_m": 2827
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lower Riverview Trail",
-            "at_m": 2921
+            "at_m": 2972
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2921
+            "at_m": 2972
           },
           {
             "kind": "climb",
             "gain_m": 13,
             "length_m": 380,
-            "at_m": 2930
+            "at_m": 2980
           },
           {
             "kind": "checkpoint",
@@ -597,7 +617,7 @@
             "kind": "climb",
             "gain_m": 49,
             "length_m": 860,
-            "at_m": 3636
+            "at_m": 3687
           },
           {
             "kind": "checkpoint",
@@ -609,30 +629,30 @@
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 3976
+            "at_m": 4026
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Trough Trail",
-            "at_m": 4019
+            "at_m": 4069
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 4019
+            "at_m": 4069
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Downward Dog Trail",
-            "at_m": 4287
+            "at_m": 4337
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Dog Poop Loop",
-            "at_m": 4408
+            "at_m": 4458
           },
           {
             "kind": "checkpoint",
@@ -644,30 +664,30 @@
             "kind": "junction",
             "turn": "left",
             "name": "Downhill Drop",
-            "at_m": 4709
+            "at_m": 4760
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Concrete Block Connector",
-            "at_m": 4865
+            "at_m": 4915
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lower Concrete Block Trail",
-            "at_m": 4960
+            "at_m": 5010
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Fire Lane Ext. Trail",
-            "at_m": 5295
+            "at_m": 5346
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 5295
+            "at_m": 5346
           },
           {
             "kind": "checkpoint",
@@ -679,25 +699,25 @@
             "kind": "junction",
             "turn": "right",
             "name": "Firelane Trail",
-            "at_m": 5658
+            "at_m": 5708
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Deer Creek Trail",
-            "at_m": 5881
+            "at_m": 5931
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Nine Mile Run Trail",
-            "at_m": 6016
+            "at_m": 6067
           },
           {
             "kind": "climb",
             "gain_m": 31,
             "length_m": 820,
-            "at_m": 6047
+            "at_m": 6098
           },
           {
             "kind": "checkpoint",
@@ -709,23 +729,23 @@
             "kind": "junction",
             "turn": "right",
             "name": "Nine Mile Run Boardwalk Trail",
-            "at_m": 6322
+            "at_m": 6372
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 6322
+            "at_m": 6372
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "276 Trail",
-            "at_m": 6383
+            "at_m": 6434
           },
           {
             "kind": "crossing",
             "crossing": "ford",
-            "at_m": 6383
+            "at_m": 6434
           },
           {
             "kind": "checkpoint",
@@ -737,7 +757,7 @@
             "kind": "climb",
             "gain_m": 19,
             "length_m": 340,
-            "at_m": 7567
+            "at_m": 7617
           },
           {
             "kind": "checkpoint",
@@ -755,35 +775,29 @@
             "kind": "junction",
             "turn": "right",
             "name": "Nine Mile Run Trail",
-            "at_m": 8494
+            "at_m": 8545
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 8496
+            "at_m": 8547
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Braddock Trail",
-            "at_m": 8574
+            "at_m": 8625
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Dinky Bridge Trail",
-            "at_m": 8874
+            "at_m": 8924
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 8874
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Old Dinky Bridge Trail",
-            "at_m": 9189
+            "at_m": 8924
           },
           {
             "kind": "checkpoint",
@@ -794,57 +808,69 @@
           {
             "kind": "junction",
             "turn": "left",
+            "name": "Old Dinky Bridge Trail",
+            "at_m": 9239
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
             "name": "Nine Mile Run Trail",
-            "at_m": 9258
+            "at_m": 9308
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 9258
+            "at_m": 9308
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Nine Mile Run Boardwalk Trail",
-            "at_m": 9423
+            "at_m": 9473
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 9423
+            "at_m": 9473
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 9512
+            "at_m": 9563
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Nine Mile Run Trail",
-            "at_m": 9616
+            "at_m": 9666
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 9616
+            "at_m": 9666
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Firelane Trail",
-            "at_m": 9708
+            "at_m": 9759
           },
           {
             "kind": "junction",
             "turn": "straight",
-            "name": "Tranquil Trail",
-            "at_m": 9881
+            "way": "path",
+            "at_m": 9915
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Parking Lot Connector",
+            "at_m": 9979
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 9953
+            "at_m": 9979
           },
           {
             "kind": "finish",
@@ -862,12 +888,12 @@
       "course_shape": "loop",
       "distance_m": 21097.5,
       "laps": 2,
-      "lap_m": 10547.6,
-      "lead_in_m": 2.9,
-      "start_line_from_lead_in_start_m": 1.8,
+      "lap_m": 10490.8,
+      "lead_in_m": 80.3,
+      "start_line_from_lead_in_start_m": 22.4,
       "start_finish": {
-        "lat": 40.429712,
-        "lng": -79.900953
+        "lat": 40.430412,
+        "lng": -79.900668
       },
       "surface": "trail",
       "fords": [
@@ -883,124 +909,118 @@
         }
       ],
       "geometry_source": "osm",
-      "source_ref": "way/33262157,way/42390279,way/42390281,way/59338332,way/59381722,way/59381727,way/59381729,way/59521437,way/59521463,way/59521476,way/59570583,way/60114652,way/68838337,way/312713498,way/312713499,way/312713500,way/312713501,way/335702352,way/338576116,way/338712739,way/338909711,way/340732979,way/342659439,way/342659441,way/342659444,way/342659445,way/342659446,way/342659447,way/342667733,way/342667734,way/351930275,way/351930323,way/351930457,way/351930767,way/351933030,way/351933755,way/351933981,way/351935188,way/351935189,way/351935320,way/351935381,way/351936314,way/351936552,way/351937499,way/351938693,way/351956999,way/351958562,way/362636191,way/390854104,way/423251275,way/443851891,way/451801389,way/451801390,way/451801391,way/451811414,way/458890535,way/700747731,way/700773477,way/700773478,way/802568877,way/941634973,way/941634974,way/1025596000,way/1314647324,way/1338749021,way/1364118678,way/1364118679,way/1364118682,way/1364118683,way/1364118685,way/1364118687,way/1368824753",
+      "source_ref": "way/33262157,way/42390279,way/42390281,way/59338332,way/59381722,way/59381727,way/59381729,way/59521437,way/59521463,way/59521476,way/59570583,way/60114652,way/68838337,way/312713498,way/312713499,way/312713500,way/312713501,way/335702352,way/338576116,way/338712739,way/338909710,way/340732979,way/342659439,way/342659441,way/342659444,way/342659445,way/342659446,way/342659447,way/342667733,way/342667734,way/351930275,way/351930323,way/351930457,way/351930767,way/351933030,way/351933755,way/351933981,way/351935188,way/351935189,way/351935320,way/351935381,way/351937499,way/351938693,way/351956999,way/351958562,way/362636191,way/390854104,way/423251275,way/443851891,way/451801389,way/451801390,way/451801391,way/451811413,way/451811414,way/458890535,way/700747731,way/700773477,way/700773478,way/802568877,way/941634973,way/941634974,way/1025596000,way/1314647324,way/1338749021,way/1364118678,way/1364118679,way/1364118682,way/1364118687,way/1368824753",
       "source_checked_at": "2026-12-03",
       "geojson": "frick-park-half.geojson",
-      "elevation_m": 553,
+      "elevation_m": 556,
       "checkpoints": [
         {
-          "lat": 40.434164,
-          "lng": -79.902436
+          "lat": 40.434356,
+          "lng": -79.90275
         },
         {
-          "lat": 40.437161,
-          "lng": -79.899608
+          "lat": 40.436878,
+          "lng": -79.899459
         },
         {
-          "lat": 40.436819,
-          "lng": -79.906721
+          "lat": 40.436975,
+          "lng": -79.906733
         },
         {
-          "lat": 40.435874,
-          "lng": -79.905432
+          "lat": 40.43604,
+          "lng": -79.905179
         },
         {
-          "lat": 40.433031,
-          "lng": -79.90273
+          "lat": 40.433283,
+          "lng": -79.902959
         },
         {
-          "lat": 40.432502,
-          "lng": -79.903524
+          "lat": 40.432214,
+          "lng": -79.903653
         },
         {
-          "lat": 40.430224,
-          "lng": -79.904535
+          "lat": 40.430149,
+          "lng": -79.90492
         },
         {
-          "lat": 40.426911,
-          "lng": -79.905737
+          "lat": 40.427189,
+          "lng": -79.905574
         },
         {
-          "lat": 40.426023,
-          "lng": -79.903279
+          "lat": 40.425994,
+          "lng": -79.903347
         },
         {
-          "lat": 40.426621,
-          "lng": -79.901921
+          "lat": 40.426672,
+          "lng": -79.901882
         },
         {
-          "lat": 40.426447,
-          "lng": -79.896471
+          "lat": 40.426456,
+          "lng": -79.896394
         },
         {
-          "lat": 40.428518,
-          "lng": -79.899322
+          "lat": 40.428548,
+          "lng": -79.899389
         },
         {
-          "lat": 40.433044,
-          "lng": -79.902399
+          "lat": 40.433231,
+          "lng": -79.902505
         },
         {
-          "lat": 40.434477,
-          "lng": -79.899209
+          "lat": 40.43468,
+          "lng": -79.899181
         },
         {
-          "lat": 40.438695,
-          "lng": -79.90299
+          "lat": 40.4386,
+          "lng": -79.903227
         },
         {
-          "lat": 40.436832,
-          "lng": -79.902981
+          "lat": 40.436773,
+          "lng": -79.902739
         },
         {
-          "lat": 40.434297,
-          "lng": -79.907122
+          "lat": 40.434233,
+          "lng": -79.90687
         },
         {
-          "lat": 40.43043,
-          "lng": -79.905254
+          "lat": 40.430429,
+          "lng": -79.905521
         },
         {
-          "lat": 40.431072,
-          "lng": -79.906877
+          "lat": 40.430949,
+          "lng": -79.907091
         },
         {
-          "lat": 40.429004,
-          "lng": -79.902159
+          "lat": 40.42885,
+          "lng": -79.902334
         },
         {
-          "lat": 40.427099,
-          "lng": -79.902524
+          "lat": 40.427355,
+          "lng": -79.901854
         },
         {
-          "lat": 40.426253,
-          "lng": -79.901556
+          "lat": 40.426487,
+          "lng": -79.90124
         },
         {
-          "lat": 40.426327,
-          "lng": -79.900194
+          "lat": 40.426299,
+          "lng": -79.899492
         },
         {
-          "lat": 40.426927,
-          "lng": -79.897949
+          "lat": 40.427121,
+          "lng": -79.898649
         }
       ],
-      "end_gate": {
-        "lat": 40.429712,
-        "lng": -79.900953,
-        "bearing_deg": 357.6,
-        "half_width_m": 15
-      },
-      "waypoint_count": 1125,
+      "waypoint_count": 1116,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the free Lower Frick Parking lot beside the soccer field, at the end of the park road in from Lancaster Avenue, which OSM maps open to the public. The start line is on a path about 60 m south-south-west of the lot, just past the lot's drive. The trails are shared with mountain bikers, some coming fast downhill; keep right. Each lap fords a stream on the 276 Trail and ends by crossing the lot's drive. Unlit trails close at sunset.",
+        "getting_there": "Park in the free Lower Frick Parking lot beside the soccer field, at the end of the park road in from Lancaster Avenue, which OSM maps open to the public. The start line is on the Tranquil Trail about 20 m north of the lot. The trails are shared with mountain bikers, some coming fast downhill; keep right. Each lap fords a stream on the 276 Trail and ends by crossing the lot's drive. Unlit trails close at sunset.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "way": "path"
+            "name": "Tranquil Trail"
           },
           {
             "kind": "direction",
@@ -1008,43 +1028,48 @@
             "rotation": "counterclockwise"
           },
           {
-            "kind": "surface",
-            "surface": "dirt",
-            "at_m": 24
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16
           },
           {
             "kind": "junction",
-            "turn": "straight",
+            "turn": "right",
             "name": "Parking Lot Connector",
-            "at_m": 49
+            "at_m": 58
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 58
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 49
+            "at_m": 83
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Rollercoaster Trail",
-            "at_m": 257
+            "at_m": 291
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "IMBA Trail",
-            "at_m": 528
+            "at_m": 562
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Falls Ravine Trail",
-            "at_m": 708
+            "at_m": 742
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 708
+            "at_m": 742
           },
           {
             "kind": "checkpoint",
@@ -1056,35 +1081,35 @@
             "kind": "junction",
             "turn": "left",
             "name": "Tranquil Trail",
-            "at_m": 1084
+            "at_m": 1118
           },
           {
             "kind": "climb",
             "gain_m": 94,
             "length_m": 1720,
-            "at_m": 1139
+            "at_m": 1173
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 1436
+            "at_m": 1470
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 1472
+            "at_m": 1507
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Biddle Trail",
-            "at_m": 1529
+            "at_m": 1564
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 1565
+            "at_m": 1599
           },
           {
             "kind": "checkpoint",
@@ -1096,7 +1121,7 @@
             "kind": "junction",
             "turn": "straight",
             "name": "North Clayton Trail",
-            "at_m": 1936
+            "at_m": 1970
           },
           {
             "kind": "checkpoint",
@@ -1108,47 +1133,36 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2557
+            "at_m": 2591
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 2557
+            "at_m": 2591
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Clayton Hill Trail",
-            "at_m": 2649
+            "at_m": 2683
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Clayton Hill Loop Trail",
-            "at_m": 2828
+            "at_m": 2862
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Meadow Trail",
-            "at_m": 2944
+            "at_m": 2978
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "South Clayton Trail",
-            "at_m": 3166
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Nature Trail",
-            "at_m": 3353
-          },
-          {
-            "kind": "surface",
-            "surface": "gravel",
-            "at_m": 3353
+            "at_m": 3200
           },
           {
             "kind": "checkpoint",
@@ -1159,29 +1173,40 @@
           {
             "kind": "junction",
             "turn": "left",
+            "name": "Nature Trail",
+            "at_m": 3387
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3387
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
             "way": "path",
-            "at_m": 3584
+            "at_m": 3618
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lower Riverview Trail",
-            "at_m": 3729
+            "at_m": 3763
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 3729
+            "at_m": 3763
           },
           {
             "kind": "climb",
             "gain_m": 13,
             "length_m": 380,
-            "at_m": 3737
+            "at_m": 3771
           },
           {
             "kind": "checkpoint",
-            "at_m": 4219,
+            "at_m": 4220,
             "order": 5,
             "of": 24
           },
@@ -1189,24 +1214,24 @@
             "kind": "climb",
             "gain_m": 49,
             "length_m": 860,
-            "at_m": 4444
+            "at_m": 4478
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 4783
+            "at_m": 4817
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Trough Trail",
-            "at_m": 4826
+            "at_m": 4860
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 4826
+            "at_m": 4860
           },
           {
             "kind": "checkpoint",
@@ -1218,31 +1243,31 @@
             "kind": "junction",
             "turn": "left",
             "name": "Downward Dog Trail",
-            "at_m": 5094
+            "at_m": 5128
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Dog Poop Loop",
-            "at_m": 5215
+            "at_m": 5249
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Downhill Drop",
-            "at_m": 5517
+            "at_m": 5551
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Concrete Block Connector",
-            "at_m": 5672
+            "at_m": 5706
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lower Concrete Block Trail",
-            "at_m": 5767
+            "at_m": 5801
           },
           {
             "kind": "checkpoint",
@@ -1254,24 +1279,24 @@
             "kind": "junction",
             "turn": "right",
             "name": "Fire Lane Ext. Trail",
-            "at_m": 6102
+            "at_m": 6137
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 6102
+            "at_m": 6137
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Firelane Trail",
-            "at_m": 6465
+            "at_m": 6499
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Deer Creek Trail",
-            "at_m": 6688
+            "at_m": 6722
           },
           {
             "kind": "checkpoint",
@@ -1283,41 +1308,29 @@
             "kind": "junction",
             "turn": "left",
             "name": "Nine Mile Run Trail",
-            "at_m": 6824
+            "at_m": 6858
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Nine Mile Run Boardwalk Trail",
-            "at_m": 7081
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Nine Mile Run Trail",
-            "at_m": 7147
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Nine Mile Run Boardwalk Trail",
-            "at_m": 7284
+            "at_m": 7277
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 7293
+            "at_m": 7286
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "276 Trail",
-            "at_m": 7385
+            "at_m": 7378
           },
           {
             "kind": "crossing",
             "crossing": "ford",
-            "at_m": 7385
+            "at_m": 7378
           },
           {
             "kind": "checkpoint",
@@ -1335,7 +1348,7 @@
             "kind": "climb",
             "gain_m": 19,
             "length_m": 340,
-            "at_m": 8568
+            "at_m": 8562
           },
           {
             "kind": "checkpoint",
@@ -1347,30 +1360,30 @@
             "kind": "climb",
             "gain_m": 25,
             "length_m": 660,
-            "at_m": 9477
+            "at_m": 9470
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Nine Mile Run Trail",
-            "at_m": 9495
+            "at_m": 9489
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 9498
+            "at_m": 9491
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Dinky Bridge Trail",
-            "at_m": 9806
+            "at_m": 9800
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Braddock Trail",
-            "at_m": 9938
+            "at_m": 9931
           },
           {
             "kind": "checkpoint",
@@ -1382,37 +1395,48 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 10201
+            "at_m": 10195
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Old Dinky Bridge Trail",
-            "at_m": 10251
+            "at_m": 10244
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Firelane Trail",
-            "at_m": 10339
+            "at_m": 10333
           },
           {
             "kind": "climb",
             "gain_m": 55,
-            "length_m": 700,
-            "at_m": 10339
+            "length_m": 680,
+            "at_m": 10333
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 10533
+            "at_m": 10510
           },
           {
             "kind": "lap",
             "at_m": 10549,
             "lap": 2,
             "of": 2
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 10549
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Parking Lot Connector",
+            "at_m": 10574
           },
           {
             "kind": "checkpoint",
@@ -1428,7 +1452,7 @@
           },
           {
             "kind": "checkpoint",
-            "at_m": 12658,
+            "at_m": 12659,
             "order": 15,
             "of": 24
           },
@@ -1488,13 +1512,18 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "straight",
             "name": "Tranquil Trail",
-            "at_m": 21081
+            "at_m": 21001
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21073
           },
           {
             "kind": "finish",
-            "at_m": 21097
+            "at_m": 21098
           }
         ]
       },
