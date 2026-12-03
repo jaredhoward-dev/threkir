@@ -34883,7 +34883,7 @@ Golden Gate Park, San Francisco (issue #1546, agency `other`, SF Recreation and 
 - car-free drives: 63 `highway=pedestrian` ways (6.9 km);
 - motor roads, in ways: 157 service, 60 tertiary, 33 primary, 24 unclassified, 23 trunk (Crossover Drive and Park Presidio Bypass Drive) and 12 secondary.
 
-The car-free drives are tagged `highway=pedestrian`, which `scout.mjs` did not walk when this lane ran (§ 2807 adds them in the same round, and the lane's scratch retag is equivalent). They are the JFK Promenade (`motor_vehicle=bus` or `no`, `bicycle=designated`, `foot=yes`, about 2.5 km), Middle Drive West's car-free stretch, Overlook Drive, Bernice Rodgers Way and the car-free part of Martin Luther King Junior Drive. As for Prospect Park (§ 2802), the 61 of those ways not tagged `motor_vehicle=private` were retagged as footway in a scratch copy only.
+The car-free drives are tagged `highway=pedestrian`, which `scout.mjs` did not walk when this lane ran (§ 2807 adds them in the same round; the lane's scratch retag also took in the JFK Promenade ways tagged `motor_vehicle=bus`, which the scout now flags and the build refuses as designated, so a rescout would only shrink the network further). They are the JFK Promenade (`motor_vehicle=bus` or `no`, `bicycle=designated`, `foot=yes`, about 2.5 km), Middle Drive West's car-free stretch, Overlook Drive, Bernice Rodgers Way and the car-free part of Martin Luther King Junior Drive. As for Prospect Park (§ 2802), the 61 of those ways not tagged `motor_vehicle=private` were retagged as footway in a scratch copy only.
 
 Three scouts were run, all offline with `--from`:
 
