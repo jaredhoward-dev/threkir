@@ -1,0 +1,258 @@
+{
+  "park": {
+    "slug": "white-rock-lake",
+    "name": "White Rock Lake Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-TX",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.dallasparks.org/235/White-Rock-Lake",
+    "osm_boundary": "way/460905359"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [
+    {
+      "slug": "white-rock-lake-loop",
+      "name": "White Rock Lake Loop",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "road",
+      "difficulty": "moderate",
+      "shared_use": "saturday_morning_group",
+      "geometry_source": "osm",
+      "source_ref": "way/178552402,way/179494990,way/180430599,way/191947097,way/212583656,way/299398062,way/299398064,way/373275516,way/398073379,way/449161531,way/451675213,way/451675217,way/451675219,way/451675223,way/451675228,way/451675230,way/451675255,way/459188582,way/459188583,way/459188585,way/459188586,way/459188595,way/459188596,way/459209226,way/459209227,way/492447262,way/492447263,way/492838406,way/492838407,way/1225099432,way/1291165864,way/1291165867,way/1302875082,way/1302875083,way/1302875086,way/1302875090,way/1302875091,way/1302875092,way/1302887467,way/1302887469,way/1303123424,way/1303141568,way/1303141569,way/1303141570,way/1303141571,way/1303141572,way/1382768788,way/1382768789,way/1382768790,way/1382768791,way/1382768792,way/1382769665,way/1382777385,way/1382777386,way/1382777387,way/1382777388,way/1382779239,way/1382781867,way/1382781868,way/1382781869,way/1382781870,way/1434974211,way/1447747781,way/1495321425,way/1567210660",
+      "source_checked_at": "2026-12-03",
+      "geojson": "white-rock-lake-loop.geojson",
+      "distance_m": 14923,
+      "elevation_m": 39,
+      "published_distance_m": 15015,
+      "published_deviation_pct": -0.6,
+      "published_source": "https://www.dallasparks.org/235/White-Rock-Lake",
+      "checkpoints": [
+        {
+          "lat": 32.82238,
+          "lng": -96.720639
+        },
+        {
+          "lat": 32.8388,
+          "lng": -96.706967
+        },
+        {
+          "lat": 32.850811,
+          "lng": -96.718392
+        },
+        {
+          "lat": 32.838935,
+          "lng": -96.728568
+        }
+      ],
+      "waypoint_count": 442,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free surface lot on the west shore off West Lawther Drive, about 100 m south-east of the start. The start line is on the paved White Rock Lake Trail beside the lake, just north-west of the lot; run the loop counterclockwise, with the lake on your left.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "White Rock Lake Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "White Rock Road",
+            "at_m": 186
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1304
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1536
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2488
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2985,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Emerald Isle Drive",
+            "at_m": 4719
+          },
+          {
+            "kind": "road",
+            "length_m": 89,
+            "name": "Emerald Isle Drive",
+            "at_m": 4729
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Rock Lake Trail",
+            "at_m": 4818
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sunset Inn Circle",
+            "at_m": 4999
+          },
+          {
+            "kind": "road",
+            "length_m": 86,
+            "name": "Sunset Inn Circle",
+            "at_m": 4999
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "White Rock Trail",
+            "at_m": 5084
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "White Rock Lake Trail",
+            "at_m": 5295
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5295
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Poppy Drive",
+            "at_m": 5551
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5834
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5969,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Tiffany Way",
+            "at_m": 6137
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Northcliff Drive",
+            "at_m": 7415
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8954,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Lawther Drive",
+            "at_m": 9317
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9417
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10287
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10573
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11355
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11939,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13481
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13907
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Boathouse Circle",
+            "at_m": 14636
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14685
+          },
+          {
+            "kind": "finish",
+            "at_m": 14923
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
