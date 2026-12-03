@@ -16,10 +16,13 @@ test('the query asks for car parks and motor roads around every end', () => {
 	assert.match(q, /way\(around:60,37\.6000000,-77\.4000000\)\[highway~"\^\(\(motorway\|/);
 	assert.match(q, /out center tags;[\s\S]*out geom tags;/);
 	assert.match(q, /\|pedestrian\)\$"\]/, 'pedestrian ways too, for motorRoadClass to sort');
-	assert.match(q, /wr\(around:1500,37\.5000000,-77\.5000000\)\[amenity~"\^\(school\|college\|university\|kindergarten\|hospital\|clinic\|prison\|place_of_worship\)\$"\]\[!highway\];/);
-	assert.match(q, /wr\(around:1500,37\.6000000,-77\.4000000\)\[tourism~"\^\(zoo\|theme_park\)\$"\]\[!highway\];/);
-	assert.match(q, /\[landuse~"\^\(military\|industrial\|residential\|retail\)\$"\]\[!highway\];/);
+	assert.match(q, /wr\(around:1500,37\.5000000,-77\.5000000\)\[amenity~"\^\(school\|college\|university\|kindergarten\|hospital\|clinic\|prison\|place_of_worship\)\$"\]\[!highway\]\[amenity!=parking\];/);
+	assert.match(q, /wr\(around:1500,37\.6000000,-77\.4000000\)\[tourism~"\^\(zoo\|theme_park\)\$"\]\[!highway\]\[amenity!=parking\];/);
+	assert.match(q, /\[landuse~"\^\(military\|industrial\|residential\|retail\)\$"\]\[!highway\]\[amenity!=parking\];/);
 	assert.match(q, /\[access~"\^\(private\|no\|customers\|delivery\|employees\)\$"\]\[!highway\]\[!barrier\]\[amenity!=parking\];/);
+	const grounds = q.split('\n').filter((l) => l.startsWith('  wr('));
+	assert.equal(grounds.length, 2 * 4);
+	for (const l of grounds) assert.match(l, /\[amenity!=parking\];$/, `a car park tagged as grounds too must not come back without its centre: ${l}`);
 	assert.match(q, /out center tags;[\s\S]*out geom;[\s\S]*out geom tags;/, 'grounds with their members (`out geom`, not `out geom tags`, which drops them)');
 });
 

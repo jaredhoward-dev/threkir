@@ -80,11 +80,16 @@ const ROAD_CLASS_TAGS = Object.freeze([...ROAD_TAGS, ...PEDESTRIAN_ROAD_TAGS]);
  * @typedef {{ lat: number, lng: number, parking: Parking[], roads: EndRoad[] }} CourseEnd
  */
 
-/** The Overpass filters, one per statement, for the grounds `ENCLOSING_AREA_TAGS` and `AREA_ACCESS_REFUSED` name. */
+/**
+ * The Overpass filters, one per statement, for the grounds `ENCLOSING_AREA_TAGS`
+ * and `AREA_ACCESS_REFUSED` name. Each leaves car parks out: a lot tagged
+ * `landuse=residential` or `retail` too would otherwise come back a second
+ * time from the grounds' `out geom`, with no centre to place it by.
+ */
 function areaFilters() {
 	const alt = (/** @type {readonly string[]} */ vs) => `"^(${vs.join('|')})$"`;
 	return [
-		...Object.entries(ENCLOSING_AREA_TAGS).map(([k, vs]) => `[${k}~${alt(vs)}][!highway]`),
+		...Object.entries(ENCLOSING_AREA_TAGS).map(([k, vs]) => `[${k}~${alt(vs)}][!highway][amenity!=parking]`),
 		`[access~${alt(AREA_ACCESS_REFUSED)}][!highway][!barrier][amenity!=parking]`,
 	];
 }
