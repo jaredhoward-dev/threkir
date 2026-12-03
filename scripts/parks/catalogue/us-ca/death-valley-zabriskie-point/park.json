@@ -1,0 +1,129 @@
+{
+ "park": {
+  "slug": "death-valley-zabriskie-point",
+  "name": "Death Valley National Park: Zabriskie Point",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "deva",
+  "region_code": "US-CA",
+  "country_code": "US",
+  "timezone": "America/Los_Angeles",
+  "website_url": "https://www.nps.gov/deva/planyourvisit/golden-canyon.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-02",
+  "source_urls": [
+   "https://www.nps.gov/deva/planyourvisit/golden-canyon.htm",
+   "https://www.nps.gov/deva/planyourvisit/hiking.htm",
+   "https://www.nps.gov/thingstodo/running-in-death-valley.htm",
+   "https://www.nps.gov/deva/planyourvisit/safety.htm",
+   "https://www.nps.gov/deva/faqs.htm",
+   "https://www.nps.gov/deva/planyourvisit/weather.htm",
+   "https://www.nps.gov/deva/planyourvisit/fees.htm",
+   "https://www.nps.gov/deva/planyourvisit/conditions.htm",
+   "https://www.nps.gov/deva/learn/management/rules-and-regulations.htm",
+   "https://www.nps.gov/deva/learn/management/special-use-permits-sup.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27DEVA%27&outFields=*&f=geojson"
+  ],
+  "designated": [
+   28735259,
+   143110841,
+   205729249,
+   206058289,
+   1219447859,
+   10377504,
+   1255887460
+  ],
+  "refused": {},
+  "fords": [],
+  "road_connectors": {
+   "684686351": "Golden Canyon Parking aisle: OSM ends the Gower Gulch Trail and the Golden Canyon Trail on this aisle of the Golden Canyon trailhead lot 18 m apart, and the NPS Golden-Canyon-Gower-Gulch loop runs from one to the other through the lot (https://www.nps.gov/deva/planyourvisit/golden-canyon.htm, checked 2026-12-02); the course follows the aisle for about 22 m, in its one-way direction"
+  },
+  "access_notes": [
+   "The Badlands Loop, Gower Gulch Trail and Zabriskie Point path ways lie within 25 m of the Golden Canyon to Zabriskie, Gower Gulch, Gower Badlands Loop and Zabriskie Point lines in the NPS Public Trails layer for DEVA (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27DEVA%27&outFields=*&f=geojson, checked 2026-12-02).",
+   "The NPS layer draws the Golden Canyon line short of the canyon's upper end and draws the lower Gower Gulch as a separate connector a little off the mapped path, so the Golden Canyon Trail (way 10377504) and the lower Gower Gulch Trail (way 1255887460) are taken from the park's Golden Canyon page, which names the Golden Canyon, Gower Gulch and Badlands routes and their loops (https://www.nps.gov/deva/planyourvisit/golden-canyon.htm, checked 2026-12-02).",
+   "NPS lists the Gower Gulch to Golden Canyon loop among its suggested running routes, and says: 'Summer is extreme in Death Valley, the hottest place on earth, and we do not recommend running in the summer' and 'We do NOT recommend running at the lower elevations in the hotter months' (https://www.nps.gov/thingstodo/running-in-death-valley.htm, checked 2026-12-02). This whole course is at low elevation.",
+   "NPS says the best time to hike is November through March, that summer heat at low elevations can be dangerous and spring and autumn can be too hot for most people (https://www.nps.gov/deva/planyourvisit/hiking.htm, checked 2026-12-02); average highs at Furnace Creek are 100 F (38 C) or more from May through September (https://www.nps.gov/deva/planyourvisit/weather.htm, checked 2026-12-02). Run this course only on cool days from November to March, and never when it is hot.",
+   "NPS says 'DO NOT hike in the valley/lower elevations when it is hot!', to drink at least a gallon of water a day, and that drinking water is available at Furnace Creek, Stovepipe Wells and Panamint Springs (https://www.nps.gov/deva/planyourvisit/safety.htm, checked 2026-12-02); summer hiking 'is not recommended except in the early morning hours and in the mountains' (https://www.nps.gov/deva/faqs.htm, checked 2026-12-02). There is no water on the course.",
+   "Golden Canyon and Gower Gulch are canyons and washes where flash floods come fast: NPS says not to hike in canyons during a rainstorm or when rain is likely, and to climb to higher ground if caught in a flood (https://www.nps.gov/deva/planyourvisit/safety.htm, checked 2026-12-02).",
+   "The Gower Gulch route has tight narrows and 4 ft (1.2 m) ledges to scramble down, and a 25 ft (7.6 m) dry fall near the canyon mouth that the trail goes around on its north side; on the Badlands Loop the route is easy to lose, so watch for the small signs at each junction (https://www.nps.gov/deva/planyourvisit/golden-canyon.htm, checked 2026-12-02).",
+   "On 2026-12-02 NPS reported that flash flooding on December 1 had closed parts of SR-190 and nearly all other roads in the park, all unpaved roads, and the Furnace Creek campgrounds; check the park's alerts before setting out (https://www.nps.gov/deva/planyourvisit/conditions.htm, checked 2026-12-02).",
+   "Entrance fee: $30 per private vehicle or $15 per person on foot or bike, valid 7 days; the park takes no cash and needs no entry reservation (https://www.nps.gov/deva/planyourvisit/fees.htm, checked 2026-12-02).",
+   "Pets are not allowed on trails, and bicycles are not allowed on any trail (https://www.nps.gov/deva/learn/management/rules-and-regulations.htm, checked 2026-12-02).",
+   "Running events need a Special Use Permit applied for at least 120 days ahead, with a $300 application fee, and the park's Heat Safety policy limits event length and location in summer (https://www.nps.gov/deva/learn/management/special-use-permits-sup.htm, checked 2026-12-02)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "death-valley-zabriskie-point-10k",
+   "name": "Death Valley National Park, Zabriskie Point 10 km",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    143110841,
+    28735259,
+    206058289,
+    205729249,
+    1255887460,
+    684686351,
+    10377504,
+    1219447859
+   ],
+   "lead_in_via": [
+    358804431,
+    1566186648,
+    6413015735,
+    3537063423,
+    3537063403,
+    2160571908
+   ],
+   "loop_via": [
+    2160571908,
+    5296648686,
+    5296648680,
+    2160571927,
+    2160571930,
+    2157035425,
+    2157035420,
+    2157035442,
+    3348676593,
+    2157035430,
+    2157035407,
+    2157035390,
+    2157035373,
+    5296648647,
+    5296648646,
+    2157035391,
+    5296648637,
+    2157035467,
+    6415344895,
+    6415344886,
+    6415344949,
+    6959658377,
+    88348692,
+    88348710,
+    88348719,
+    88348740,
+    2157035542,
+    3348673078,
+    2157035530,
+    2157035518,
+    3348673064,
+    2157035486,
+    315951547,
+    3348673033,
+    315951916,
+    2160571908
+   ],
+   "start_note": "Start and finish on the paved Zabriskie Point path, about 145 m from the Zabriskie Point lot on CA-190 and about 100 m above where the Badlands Loop leaves the path. Down the Badlands Loop, down Gower Gulch to the Golden Canyon trailhead lot (22 m on the lot's aisle), up Golden Canyon, then east on the Gower Gulch Trail and back up the Badlands Loop: the park's Golden Canyon, Gower Gulch and Badlands circuit without the Red Cathedral spur. Dirt and gravel washes, narrows and 4 ft ledges, a dry fall passed on its north side, about 322 m of climb. No water on the course. NPS does not recommend running here in the hot months: run it only on cool days from November to March, and stay out of the canyons when rain is likely (flash floods).",
+   "route_guide": {
+    "getting_there": "Park at the Zabriskie Point lot on CA-190, 3.5 miles east of Badwater Road. Take the paved path from the lot toward the overlook; the Badlands Loop trail leaves it near the lot, and the start line is about 100 m beyond that junction, on the paved path. NPS does not recommend running here in the hot months: come only on a cool day from November to March, carry water, and do not go into the canyons when rain is likely.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  }
+ ]
+}
