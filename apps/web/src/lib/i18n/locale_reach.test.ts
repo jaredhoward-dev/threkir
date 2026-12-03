@@ -466,7 +466,7 @@ const TU_PROCLITIC = /(?<![a-zà-ÿ-])te(?![a-zà-ÿ])/giu;
 const TU_PRETERITE = /(?<![a-zà-ÿ])[a-zà-ÿ]{3,}(?:aste|este|iste)(?![a-zà-ÿ])/giu;
 const NOT_A_PRETERITE = new Set([
 	"arraste", "desgaste", "deste", "este", "existe", "leste", "neste",
-	"oeste", "registe",
+	"nordeste", "oeste", "registe",
 	// `-sistir` verbs: the third-person present ends in `-siste`, and the Learn
 	// guides' running prose is where they turn up ("a maior parte desiste").
 	"assiste", "consiste", "desiste", "insiste", "persiste", "resiste", "subsiste",
