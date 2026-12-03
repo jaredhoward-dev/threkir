@@ -3,7 +3,7 @@
 //
 // MapTiler and OpenStreetMap both require "(c) MapTiler (c) OpenStreetMap
 // contributors" visible whenever their map is. On a phone the /parks List
-// button floated over MapLibre's bottom-right corner, where the credit sits,
+// button (now the list sheet) floated over MapLibre's bottom-right corner, where the credit sits,
 // and a park page's course preview, which floats over the foot of the screen,
 // covered the lower part of its map, credit included (issue #1484). The "N
 // parks" pill was filled with a 10-14% alpha tint, so the map's labels read
@@ -31,17 +31,19 @@ function ruleBody(css: string, selector: string, from = 0): string {
 	return css.slice(open + 1, close);
 }
 
-test('/parks lifts the map corners above the List button by its measured height', () => {
+test('/parks lifts the map corners above the list sheet by its measured height', () => {
 	const page = read('routes/parks/+page.svelte');
-	assert.match(page, /bind:offsetHeight=\{listButtonHeight\}/, 'the List button height is measured');
-	assert.match(page, /style:--list-button-height="\{listButtonHeight\}px"/, 'and handed to the map pane');
+	assert.match(page, /bind:height=\{sheetHeight\}/, 'the sheet height is measured');
+	assert.match(page, /style:--sheet-cover="\{sheetHeight\}px"/, 'and handed to the map pane');
 	const phone = ruleBody(page, '.map-pane :global(.maplibregl-ctrl-bottom-right)');
-	assert.match(phone, /bottom:\s*calc\(var\(--space-md\) \+ var\(--list-button-height, 0px\) \+ var\(--space-xs\)\)/);
-	// The List button stands --space-md off the foot, so the corners must clear that plus its height.
-	assert.match(ruleBody(page, '.list-button {'), /bottom:\s*var\(--space-md\)/);
+	assert.match(phone, /bottom:\s*calc\(var\(--sheet-cover, 0px\) \+ var\(--space-xs\)\)/);
+	// The sheet stands on the map's foot, so the corners must clear its whole height.
+	assert.match(ruleBody(page, '.sheet-slot {'), /align-self:\s*end;/);
+	const sheet = read('lib/components/parks/ParksSheet.svelte');
+	assert.match(sheet, /bind:offsetHeight=\{height\}/, 'the sheet reports its own height');
 	// The selector list names both bottom corners: a credit moved to the left must not slip under it.
 	assert.match(page, /\.map-pane :global\(\.maplibregl-ctrl-bottom-left\),\s*\n\s*\.map-pane :global\(\.maplibregl-ctrl-bottom-right\) \{\n\s*bottom: calc/);
-	// From 64rem there is no List button, so the corners return to the foot.
+	// From 64rem the sheet sits beside the map, so the corners return to the foot.
 	const wide = page.slice(page.indexOf('@media (min-width: 64rem)'));
 	assert.match(ruleBody(wide, '.map-pane :global(.maplibregl-ctrl-bottom-right)'), /bottom:\s*0;/);
 });
@@ -84,8 +86,10 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	// it: markerBox in map_marker_clamp.test.ts).
 	assert.match(ruleBody(map, ':global(.park-marker-chip) {'), /min-height:\s*var\(--tap-target-min\);/);
 	assert.doesNotMatch(ruleBody(map, ':global(.park-marker-chip) {'), /(^|[^-])height:/);
-	assert.match(map, /markerBox\(parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the grouping box is read from the root font size');
-	assert.match(map, /groupOverlapping\(\s*clampedCentres\(/, 'grouping reads the slid-in chips');
+	assert.match(map, /parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the root font size is read');
+	assert.match(map, /markerBox\(rootFontPx\(\)\)/, 'the grouping box is read from the root font size');
+	assert.match(map, /const centres = clampedCentres\(/, 'grouping reads the slid-in chips');
+	assert.match(map, /at: centres\[i\]/, 'each park is grouped where its chip is drawn');
 	// The stem inset follows the chip's height, measured or (for grouping)
 	// the box's, never a fixed 16 px (decisions § 2663).
 	assert.match(map, /stemInset\(chipHeights\[i\] \?\? 0\)/, 'the clamp reads each chip\'s measured height');
@@ -97,16 +101,10 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.match(name, /min-width:\s*0;/);
 });
 
-test('the List button is the inverse of the surface: body ink fill, surface ink, the tap-target height', () => {
-	// Design B (decisions § 2663): the map's one strong action, dark on the
-	// light map and light on the dark one, so both are token pairs that flip
-	// with the theme, never a fixed colour.
-	const page = read('routes/parks/+page.svelte');
-	const button = ruleBody(page, '.list-button {');
-	assert.match(button, /background:\s*var\(--color-text\);/);
-	assert.match(button, /color:\s*var\(--color-surface\);/);
-	assert.match(button, /min-height:\s*var\(--tap-target-min\);/);
-	assert.match(button, /border-radius:\s*var\(--radius-pill\);/);
-	assert.doesNotMatch(button, /#[0-9A-Fa-f]{3,8}\b/, 'no fixed hex');
-	assert.match(ruleBody(page, '.list-button:hover {'), /var\(--color-text\)/);
+test('the list sheet is filled opaque with the surface colour', () => {
+	// It lies over the map's foot on a phone (issue #1548), so the map's labels
+	// must not read through it, as with the chips (issue #1485).
+	const sheet = read('lib/components/parks/ParksSheet.svelte');
+	assert.match(ruleBody(sheet, '.parks-sheet {'), /background:\s*var\(--color-surface\);/);
+	assert.doesNotMatch(ruleBody(sheet, '.parks-sheet {'), /#[0-9A-Fa-f]{3,8}\b/, 'no fixed hex');
 });

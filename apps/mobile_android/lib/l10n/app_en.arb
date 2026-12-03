@@ -29546,15 +29546,6 @@
       }
     }
   },
-  "parksListButton": "{n, plural, one {List · {n} park} other {List · {n} parks}}",
-  "@parksListButton": {
-    "description": "Park courses map (decisions § 2612): the button under the parks map that opens them as a list; n is how many parks the map shows. Web key parks.listButton.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "parksHowItWorks": "How park courses work",
   "@parksHowItWorks": {
     "description": "Park courses map (decisions § 2612): the info button in the top bar and the title of the sheet holding the intro. Web key parks.howItWorks."
@@ -29592,6 +29583,106 @@
         "type": "String"
       }
     }
+  },
+  "parksPlaceNortheast": "Northeast",
+  "@parksPlaceNortheast": {
+    "description": "Parks map (issue #1548): the US Census Bureau region Northeast, named on a group marker and over the list sheet. Web key parks.place.northeast."
+  },
+  "parksPlaceMidwest": "Midwest",
+  "@parksPlaceMidwest": {
+    "description": "Parks map (issue #1548): the US Census Bureau region Midwest, named on a group marker and over the list sheet. Web key parks.place.midwest."
+  },
+  "parksPlaceSouth": "South",
+  "@parksPlaceSouth": {
+    "description": "Parks map (issue #1548): the US Census Bureau region South (it includes DC), named on a group marker and over the list sheet. Web key parks.place.south."
+  },
+  "parksPlaceWest": "West",
+  "@parksPlaceWest": {
+    "description": "Parks map (issue #1548): the US Census Bureau region West (it includes Alaska and Hawaii), named on a group marker and over the list sheet. Web key parks.place.west."
+  },
+  "parksPlaceUs": "United States",
+  "@parksPlaceUs": {
+    "description": "Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US."
+  },
+  "parksMapPlaceMore": "{place} +{n}",
+  "@parksMapPlaceMore": {
+    "description": "Parks map (issue #1548): a group marker for a place whose marker overlapped n neighbouring places of the same kind and took them in, e.g. \"Virginia +1\". place is the first place's name. Web key parks.mapPlaceMore.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "parksMapPlaceMoreSpoken": "{place} and {n, plural, one {{n} more place} other {{n} more places}}",
+  "@parksMapPlaceMoreSpoken": {
+    "description": "Parks map (issue #1548): the screen-reader form of parksMapPlaceMore, e.g. \"Virginia and 1 more place\". Web key parks.mapPlaceMoreSpoken.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "parksMapPlaceGroupLabel": "{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}",
+  "@parksMapPlaceGroupLabel": {
+    "description": "Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "parksMapGroupListLabel": "{n, plural, one {{n} park here. Show it in the list} other {{n} parks here. Show them in the list}}",
+  "@parksMapGroupListLabel": {
+    "description": "Screen-reader name of a parks map marker standing for n parks on one spot, which zooming cannot part; tapping it lists them in the sheet under the map. Web key parks.mapGroupListLabel.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "parksSheetInView": "{n, plural, =0 {No parks in view} one {{n} park in view} other {{n} parks in view}}",
+  "@parksSheetInView": {
+    "description": "Parks map list sheet (issue #1548): its heading, how many parks the map shows now. Web key parks.sheetInView.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "parksSheetHere": "{n, plural, one {{n} park here} other {{n} parks here}}",
+  "@parksSheetHere": {
+    "description": "Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "parksSheetAllInView": "All parks in view",
+  "@parksSheetAllInView": {
+    "description": "Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView."
+  },
+  "parksParkCount": "{n, plural, one {{n} park} other {{n} parks}}",
+  "@parksParkCount": {
+    "description": "Parks map list sheet (issue #1548): how many parks a state row stands for. Web key parks.parkCount.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "parksSheetFullList": "Full list",
+  "@parksSheetFullList": {
+    "description": "Parks map list sheet (issue #1548): the button that opens every park the search finds as a full list of cards. Web key parks.sheetFullList."
   },
   "parksAboutPark": "About this park",
   "@parksAboutPark": {

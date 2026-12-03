@@ -10,17 +10,20 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { fetchAllParkCourses, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
 	import { groupParksByRegion, regionName, regionSlug } from '#lib/parks/park_courses.ts';
-	import { countInView, coursePreviewExtent, parkMarkerPoint, type MapBounds } from '#lib/parks/park_map.ts';
+	import { coursePreviewExtent, parkMarkerPoint, pointInView, type MapBounds } from '#lib/parks/park_map.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
+	import ParksSheet from '#lib/components/parks/ParksSheet.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { parkSearchMatches, parkSearchTerms } from '#lib/parks/any_time_courses.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 
-	// Map first (decisions § 2612): every park on a map, with the grouped list
-	// one tap away under `?view=list`, so the browser's back returns to the
-	// map. From 64rem the list sits beside the map and both show at once. The
-	// list is in the page in either view, so every park link is in the DOM.
+	// Map first (decisions § 2612): every park on a map, with a sheet over its
+	// foot naming the parks in view by place (issue #1548), and the full list
+	// of cards one drag or tap away under `?view=list`, so the browser's back
+	// returns to the map. From 64rem the sheet and the list sit beside the map
+	// and all show at once. The list is in the page in either view, so every
+	// park link is in the DOM.
 
 	let parks = $state<Park[]>([]);
 	let loading = $state(true);
@@ -95,6 +98,7 @@
 				id: p.id,
 				href: `/parks/${regionSlug(p.region_code)}/${p.slug}`,
 				name: p.name,
+				regionCode: p.region_code,
 				count: coursesState === 'ok' ? own.length : null,
 				point,
 			});
@@ -106,20 +110,45 @@
 	// every park shown counts as in view.
 	let view = $state<MapBounds | null>(null);
 	let mapShown = $state(hasAcceptedConsent());
-	const inView = $derived(
-		mapShown && view
-			? countInView(
-					pins.map((p) => p.point),
-					view,
-				)
-			: shownParks.length,
-	);
+	const inView = $derived(mapShown && view ? pins.filter((p) => pointInView(p.point, view!)) : pins);
+
+	// The parks of a spot the reader tapped, which no zoom parts; the sheet
+	// lists them until the map moves.
+	let spotIds = $state<string[] | null>(null);
+	const spot = $derived(spotIds ? pins.filter((p) => spotIds!.includes(p.id)) : null);
 
 	const listOpen = $derived(page.url.searchParams.get('view') === 'list');
 	let listHeading = $state<HTMLElement | null>(null);
-	// The List button's height, so the map's bottom controls and its credit
-	// sit above it rather than under it (0 when it is hidden on a wide screen).
-	let listButtonHeight = $state(0);
+	// The sheet's height, so the map's bottom controls and its credit sit
+	// above it rather than under it (from 64rem the sheet is beside the map,
+	// and the corners return to its foot).
+	let sheetHeight = $state(0);
+	let mapPane = $state<HTMLElement | null>(null);
+	let searchBox = $state<HTMLElement | null>(null);
+	let sheetBox = $state<HTMLElement | null>(null);
+
+	/** How far the search (above) and the sheet (below) cover the map now:
+	 *  over it on a phone, beside it from 64rem. */
+	function mapCover(): { top: number; bottom: number } {
+		const pane = mapPane?.getBoundingClientRect();
+		if (!pane) return { top: 0, bottom: 0 };
+		const over = (el: HTMLElement | null) => {
+			const r = el?.getBoundingClientRect();
+			return r && r.height > 0 && r.bottom > pane.top && r.top < pane.bottom && r.right > pane.left && r.left < pane.right
+				? r
+				: null;
+		};
+		const top = over(searchBox);
+		const bottom = over(sheetBox);
+		return {
+			top: top ? Math.max(0, top.bottom - pane.top) : 0,
+			bottom: bottom ? Math.max(0, pane.bottom - bottom.top) : 0,
+		};
+	}
+
+	function fitRegion(regionCode: string) {
+		mapRef?.fitParks(pins.filter((p) => p.regionCode === regionCode).map((p) => p.point));
+	}
 
 	function withView(list: boolean): string {
 		const params = new URLSearchParams(page.url.search);
@@ -238,7 +267,7 @@
 		</EmptyState>
 	{:else}
 		<div class="parks-body" class:list-open={listOpen}>
-			<div class="parks-search">
+			<div class="parks-search" bind:this={searchBox}>
 				<AppSearchField bind:value={query} label={m('parks.searchPlaceholder')} testid="parks-search" />
 				{#if geoError}<p class="geo-error" role="status" data-testid="parks-geo-error">{geoError}</p>{/if}
 				{#if coursesState === 'failed'}
@@ -251,12 +280,17 @@
 				{/if}
 			</div>
 
-			<section class="map-pane" aria-label={m('parks.mapLabel')} style:--list-button-height="{listButtonHeight}px">
+			<section class="map-pane" aria-label={m('parks.mapLabel')} style:--sheet-cover="{sheetHeight}px" bind:this={mapPane}>
 				<ParksMap
 					bind:this={mapRef}
 					parks={pins}
 					label={m('parks.mapLabel')}
-					onview={(b) => (view = b)}
+					onview={(b) => {
+						view = b;
+						spotIds = null;
+					}}
+					onspot={(ids) => (spotIds = ids)}
+					cover={mapCover}
 					bind:consented={mapShown}
 					testid="parks-map"
 				/>
@@ -266,17 +300,19 @@
 						{m('races.nearMe')}
 					</button>
 				{/if}
-				<button
-					type="button"
-					class="btn list-button"
-					onclick={() => void openList()}
-					bind:offsetHeight={listButtonHeight}
-					data-testid="parks-list-button"
-				>
-					<span class="material-symbols" aria-hidden="true">list</span>
-					{m('parks.listButton', { n: inView })}
-				</button>
 			</section>
+
+			<div class="sheet-slot" bind:this={sheetBox}>
+				<ParksSheet
+					{inView}
+					{spot}
+					rows={mapShown}
+					onfit={fitRegion}
+					onclearspot={() => (spotIds = null)}
+					onfulllist={() => void openList()}
+					bind:height={sheetHeight}
+				/>
+			</div>
 
 			<section class="list-pane" aria-labelledby="parks-list-title" data-testid="parks-list">
 				<div class="list-head">
@@ -371,42 +407,23 @@
 		gap: var(--space-xs);
 		min-height: var(--tap-target-min);
 	}
-	.list-button {
-		position: absolute;
-		bottom: var(--space-md);
-		inset-inline: var(--space-md);
-		width: fit-content;
-		margin-inline: auto;
-		/* Over MapLibre's control corners (z-index 2) in case they ever meet;
-		   the corners are lifted clear of it below. The Explore map's list pill
-		   sits at the same height (ExploreShell). */
-		z-index: 5;
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-sm);
-		min-height: var(--tap-target-min);
-		padding-inline: var(--space-md) 1.125rem;
-		border-radius: var(--radius-pill);
-		/* The map's one strong action, and of the marker family (decisions
-		   § 2663): the body ink as the fill, the surface as the ink, so it
-		   reads in both themes and leaves the accent to the markers. */
-		background: var(--color-text);
-		color: var(--color-surface);
-		font-weight: 700;
-		box-shadow: var(--shadow-lg);
-	}
-	.list-button:hover {
-		background: color-mix(in srgb, var(--color-text) 88%, var(--color-surface));
+	/* The list sheet lies over the map's foot on a phone, under the
+	   map's own rounded border. */
+	.sheet-slot {
+		grid-area: map;
+		align-self: end;
+		z-index: 3;
+		min-width: 0;
 	}
 	/* MapLibre's bottom corners hold the zoom buttons and the basemap credit
 	   ("MapLibre | (c) MapTiler (c) OpenStreetMap contributors"), which a
 	   narrow map opens expanded across its foot. MapTiler and OpenStreetMap
-	   both require that credit on screen, so on a phone, where the List
-	   button floats over the map's foot, the corners sit above the button
-	   (issue #1484). */
+	   both require that credit on screen, so on a phone, where the sheet
+	   lies over the map's foot, the corners sit above the sheet (issue
+	   #1484). */
 	.map-pane :global(.maplibregl-ctrl-bottom-left),
 	.map-pane :global(.maplibregl-ctrl-bottom-right) {
-		bottom: calc(var(--space-md) + var(--list-button-height, 0px) + var(--space-xs));
+		bottom: calc(var(--sheet-cover, 0px) + var(--space-xs));
 	}
 	.list-pane {
 		display: none;
@@ -432,7 +449,8 @@
 		grid-area: search;
 		margin: 0 0 var(--space-sm);
 	}
-	.parks-body.list-open .map-pane {
+	.parks-body.list-open .map-pane,
+	.parks-body.list-open .sheet-slot {
 		display: none;
 	}
 	.parks-body.list-open .list-pane {
@@ -445,8 +463,9 @@
 			grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 			grid-template-areas:
 				'map search'
+				'map sheet'
 				'map list';
-			grid-template-rows: auto 1fr;
+			grid-template-rows: auto auto 1fr;
 			column-gap: var(--space-lg);
 			align-items: start;
 		}
@@ -468,7 +487,12 @@
 			display: block;
 			grid-area: list;
 		}
-		.list-button,
+		.sheet-slot,
+		.parks-body.list-open .sheet-slot {
+			display: block;
+			grid-area: sheet;
+			align-self: start;
+		}
 		.list-head {
 			display: none;
 		}

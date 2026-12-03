@@ -3,8 +3,9 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter_map/flutter_map.dart' show MarkerLayer;
+import 'package:flutter_map/flutter_map.dart' show FlutterMap, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/course_jump.dart';
@@ -206,10 +207,12 @@ void main() {
       int courses,
       double lng, {
       double lat = 37.4,
+      String region = 'US-VA',
     }) =>
         ParkMapPin(
           id: id,
           name: name,
+          regionCode: region,
           courseCount: courses,
           point: (lat: lat, lng: lng),
         );
@@ -220,6 +223,7 @@ void main() {
       WidgetTester tester,
       List<ParkMapPin> pins, {
       double textScale = 1,
+      ValueChanged<List<String>>? onSpot,
     }) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
@@ -234,7 +238,12 @@ void main() {
           child: inner!,
         ),
         home: Scaffold(
-          body: ParksMap(key: mapKey, pins: pins, onOpen: (_) {}),
+          body: ParksMap(
+            key: mapKey,
+            pins: pins,
+            onOpen: (_) {},
+            onSpot: onSpot,
+          ),
         ),
       ));
       await _settle(tester);
@@ -275,8 +284,9 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('crowded parks share a group chip: the count in its disc, '
-        'then "parks", named for a screen reader', (tester) async {
+    testWidgets('crowded parks of one state share a group chip: the count '
+        'in its disc, then the state, named for a screen reader',
+        (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpParks(tester, [
         pin('n1', 'North Park', 2, -78.4),
@@ -285,11 +295,96 @@ void main() {
       expect(chip('n1'), findsNothing);
       expect(find.byKey(const ValueKey('parks-map-group-n2')), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
-      expect(find.text('parks'), findsOneWidget);
+      expect(find.text('Virginia'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('2 parks here. Zoom in to see them'),
+        find.bySemanticsLabel('2 parks in Virginia. Zoom in to see them'),
         findsOneWidget,
       );
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    /// The screen point of the marker dot under [marker].
+    Offset dotOf(WidgetTester tester, Finder marker) => tester.getCenter(
+          find.descendant(
+            of: find.ancestor(of: marker, matching: find.byType(Column)).first,
+            matching: find.byWidgetPredicate((w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).shape == BoxShape.circle),
+          ),
+        );
+
+    testWidgets('zoomed out, a census region stands on its lead park, and '
+        'its tap fits exactly its parks, closer, until they part',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpParks(tester, [
+        pin('v', 'Pocahontas', 3, -78.4),
+        pin('n', 'Umstead', 1, -78.6, lat: 35.8, region: 'US-NC'),
+        pin('w', 'Yosemite', 2, -119.5, lat: 37.8, region: 'US-CA'),
+      ]);
+      // Framed across the country, Virginia's and North Carolina's chips
+      // meet: one marker for the South, on Pocahontas (the most courses),
+      // not between the two; Yosemite keeps its own.
+      final south = find.byKey(const ValueKey('parks-map-group-v'));
+      expect(south, findsOneWidget);
+      expect(find.text('South'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2 parks in South. Zoom in to see them'),
+        findsOneWidget,
+      );
+      expect(chip('w'), findsOneWidget);
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      final before = map.mapController!.camera;
+      // The dot's centre stands half its 10 dp above the point it marks.
+      final lead = before.latLngToScreenOffset(const LatLng(37.4, -78.4)) -
+          const Offset(0, 5);
+      final mean = before.latLngToScreenOffset(const LatLng(36.6, -78.5)) -
+          const Offset(0, 5);
+      expect((dotOf(tester, south) - lead).distance, lessThan(1));
+      expect((dotOf(tester, south) - mean).distance, greaterThan(5));
+      await tester.tap(south);
+      await _settle(tester);
+      final after = map.mapController!.camera;
+      expect(after.zoom, greaterThanOrEqualTo(before.zoom + 1));
+      expect(south, findsNothing);
+      expect(chip('v'), findsOneWidget);
+      expect(chip('n'), findsOneWidget);
+      // Both parks are in the map, clear of its edges.
+      for (final id in ['v', 'n']) {
+        final d = dotOf(tester, chip(id));
+        expect(d.dx, inInclusiveRange(0, 360), reason: id);
+        expect(d.dy, inInclusiveRange(0, 640), reason: id);
+      }
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('parks on one spot, which no zoom parts, are handed to the '
+        'page to list rather than zoomed', (tester) async {
+      final semantics = tester.ensureSemantics();
+      List<String>? listed;
+      await pumpParks(
+        tester,
+        [
+          pin('a', 'East Park', 2, -78.4),
+          pin('b', 'West Park', 1, -78.4),
+        ],
+        onSpot: (ids) => listed = ids,
+      );
+      final group = find.byKey(const ValueKey('parks-map-group-a'));
+      expect(group, findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2 parks here. Show them in the list'),
+        findsOneWidget,
+      );
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      final zoom = map.mapController!.camera.zoom;
+      await tester.tap(group);
+      await _settle(tester);
+      expect(listed, ['a', 'b']);
+      expect(map.mapController!.camera.zoom, zoom);
       semantics.dispose();
       await _unmount(tester);
     });

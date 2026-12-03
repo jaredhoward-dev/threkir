@@ -13,8 +13,17 @@ import '../course_jump.dart';
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
-import '../park_courses.dart' show CourseCheckpoint, checkpointMarks;
-import '../park_map.dart' show ParkMapBounds, ParkMapPoint, groupOverlapping;
+import '../park_courses.dart'
+    show CourseCheckpoint, checkpointMarks, regionName;
+import '../park_map.dart'
+    show
+        FitFrame,
+        ParkMapBounds,
+        ParkMapPoint,
+        PlaceGroup,
+        PlaceLevel,
+        fitView,
+        groupByPlace;
 import '../run_stats.dart' show haversineMetres;
 import 'live_run_map.dart'
     show
@@ -980,11 +989,12 @@ class _BoxSwatchPainter extends CustomPainter {
 }
 
 /// One park on the parks map (decisions § 2612): where `parkMarkerPoint`
-/// puts it, its name and how many courses it has.
+/// puts it, its name, its `region_code` and how many courses it has.
 @immutable
 class ParkMapPin {
   final String id;
   final String name;
+  final String regionCode;
 
   /// Null until the courses are read, or when that read failed: the chip
   /// then shows no count rather than "0 courses".
@@ -994,25 +1004,36 @@ class ParkMapPin {
   const ParkMapPin({
     required this.id,
     required this.name,
+    required this.regionCode,
     required this.courseCount,
     required this.point,
   });
 }
 
 /// Every park on one map: a chip per park with its name and a "{n} courses"
-/// tag over a dot on the spot, which opens the park (decisions § 2663).
-/// Frames the pins until the reader moves the map, and reports every settled
-/// view so the page can count the parks in it.
+/// tag over a dot on the spot, which opens the park (decisions § 2663), and
+/// where chips would overlap, one marker per place ([groupByPlace], issue
+/// #1548). Frames the pins until the reader moves the map, and reports every
+/// settled view so the page can count the parks in it.
 class ParksMap extends StatefulWidget {
   final List<ParkMapPin> pins;
   final ValueChanged<String> onOpen;
   final ValueChanged<ParkMapBounds>? onView;
+
+  /// A tap on a group of parks on one spot, which no zoom parts.
+  final ValueChanged<List<String>>? onSpot;
+
+  /// How much of the map's foot the page covers right now (its list sheet),
+  /// so a fit keeps the parks above it.
+  final double Function()? coveredBottom;
 
   const ParksMap({
     super.key,
     required this.pins,
     required this.onOpen,
     this.onView,
+    this.onSpot,
+    this.coveredBottom,
   });
 
   @override
@@ -1028,8 +1049,67 @@ class ParksMapState extends State<ParksMap> {
   void showPlace(ParkMapPoint point) {
     if (!_ready) return;
     _readerMoved = true;
-    _map.move(LatLng(point.lat, point.lng), 9);
+    _centre(point, 9);
     _report();
+  }
+
+  /// Fits the map to some parks (a list row's state); one spot is centred.
+  void fitParks(List<ParkMapPoint> points) {
+    if (!_ready || points.isEmpty) return;
+    _readerMoved = true;
+    final camera = fitView(points, _fitFrame(0, _kParkRowFitMaxZoom));
+    if (camera == null) {
+      _centre(points.first, math.max(_map.camera.zoom, _kParkRowFitMaxZoom - 2));
+    } else {
+      _map.move(LatLng(camera.center.lat, camera.center.lng), camera.zoom);
+    }
+    _report();
+  }
+
+  double _coveredBottom() => widget.coveredBottom?.call() ?? 0;
+
+  /// Moves [point] to the middle of the map left above the sheet, at [zoom].
+  void _centre(ParkMapPoint point, double zoom) {
+    final at = _map.camera.withPosition(
+      center: LatLng(point.lat, point.lng),
+      zoom: zoom,
+    );
+    _map.move(
+      at.screenOffsetToLatLng(
+        Offset(at.size.width / 2, at.size.height / 2 + _coveredBottom() / 2),
+      ),
+      zoom,
+    );
+  }
+
+  /// The map as [fitView] frames it: room for a marker's chip above its
+  /// point and half a chip each side, above whatever covers its foot.
+  FitFrame _fitFrame(double minZoom, double maxZoom) {
+    final size = _map.camera.size;
+    final scaler = MediaQuery.textScalerOf(context);
+    final chipMax = math.max(
+      0.0,
+      math.min(
+        scaler.scale(kParkChipMaxWidth),
+        size.width - 2 * kParkChipEdgeInset,
+      ),
+    );
+    final chipHeight =
+        parkChipHeight(Theme.of(context).textTheme.labelLarge, scaler);
+    final side = chipMax / 2 + kParkChipEdgeInset;
+    return (
+      width: size.width,
+      height: size.height,
+      padding: (
+        top: chipHeight + _kParkStemHeight + _kParkDotSize + kParkChipEdgeInset,
+        right: side,
+        bottom: _coveredBottom() + 2 * kParkChipEdgeInset,
+        left: side,
+      ),
+      tileSize: 256,
+      minZoom: minZoom,
+      maxZoom: maxZoom,
+    );
   }
 
   @override
@@ -1059,13 +1139,13 @@ class ParksMapState extends State<ParksMap> {
     final pins = widget.pins;
     if (pins.isEmpty) return;
     if (pins.length == 1) {
-      _map.move(LatLng(pins.first.point.lat, pins.first.point.lng), 10);
+      _centre(pins.first.point, 10);
       return;
     }
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: [for (final p in pins) LatLng(p.point.lat, p.point.lng)],
-        padding: const EdgeInsets.all(56),
+        padding: EdgeInsets.fromLTRB(56, 56, 56, 56 + _coveredBottom()),
         maxZoom: 12,
       ),
     );
@@ -1083,17 +1163,24 @@ class ParksMapState extends State<ParksMap> {
     });
   }
 
-  /// Zooms to the parks of one crowded group until their chips part.
+  /// A group's tap: exactly its parks, at least one zoom step closer
+  /// ([fitView]), so the group splits; parks on one spot, which no zoom
+  /// parts, go to [ParksMap.onSpot] to be listed instead.
   void _openGroup(List<ParkMapPin> group) {
     if (!_ready) return;
-    _readerMoved = true;
-    _map.fitCamera(
-      CameraFit.coordinates(
-        coordinates: [for (final p in group) LatLng(p.point.lat, p.point.lng)],
-        padding: const EdgeInsets.all(72),
-        maxZoom: _kParkPinsUngroupZoom,
+    final camera = fitView(
+      [for (final p in group) p.point],
+      _fitFrame(
+        math.min(_map.camera.zoom + 1, _kParkPinsUngroupZoom),
+        _kParkPinsUngroupZoom,
       ),
     );
+    if (camera == null) {
+      widget.onSpot?.call([for (final p in group) p.id]);
+      return;
+    }
+    _readerMoved = true;
+    _map.move(LatLng(camera.center.lat, camera.center.lng), camera.zoom);
     _report();
   }
 
@@ -1147,6 +1234,9 @@ class ParksMapState extends State<ParksMap> {
 /// From this zoom up every park gets its own chip, even two on one spot: a
 /// crowded group's tap zooms to here at most, so it always parts.
 const double _kParkPinsUngroupZoom = 14;
+
+/// The closest a list row's fit to a state's parks comes.
+const double _kParkRowFitMaxZoom = 12;
 
 /// The parks map's markers (issue #1508, decisions § 2663, design B "one chip
 /// family"): a 48 dp pill chip over an 8 dp stem and a 10 dp dot on the exact
@@ -1246,11 +1336,11 @@ bool parkPinNearView(Offset offset, Size size) =>
     offset.dy <= 2 * size.height;
 
 /// The parks' markers at the map's current zoom: a chip per park where it has
-/// room, and where chips would overlap, one "N parks" chip for the crowd that
-/// zooms in on it ([groupOverlapping], issue #1482, decisions § 2614). Parks
-/// with more courses are placed first, so they keep their own chip. Rebuilds
-/// with the camera, so only the parks near the view are grouped
-/// ([parkPinNearView]).
+/// room, and where chips would overlap, one chip per place (a country, a US
+/// census region, a state, or nearby parks inside one state) that zooms in
+/// on it ([groupByPlace], issue #1548). Each sits on its lead park, the one
+/// with the most courses, never on an average of its parks. Rebuilds with the
+/// camera, so only the parks near the view are grouped ([parkPinNearView]).
 class _ParkPinsLayer extends StatelessWidget {
   final List<ParkMapPin> pins;
   final ValueChanged<String> onOpen;
@@ -1288,29 +1378,41 @@ class _ParkPinsLayer extends StatelessWidget {
       chipMax,
       2 * (chipMax - parkChipStemInset(chipHeight)),
     );
-    final ordered = [
+    final near = <(ParkMapPin, Offset)>[
       for (final p in pins)
-        if (parkPinNearView(
-          camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng)),
-          camera.size,
-        ))
-          p,
-    ]..sort((a, b) {
-        final byCount = (b.courseCount ?? 0).compareTo(a.courseCount ?? 0);
-        return byCount != 0 ? byCount : a.name.compareTo(b.name);
-      });
-    final groups = camera.zoom >= _kParkPinsUngroupZoom
+        if (camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng))
+            case final at when parkPinNearView(at, camera.size))
+          (p, at),
+    ];
+    final ordered = [for (final (p, _) in near) p];
+    // Grouped on where the chips are drawn once slid in from the edges,
+    // each taken at the widest a chip may be (decisions § 2663).
+    final List<PlaceGroup> groups = camera.zoom >= _kParkPinsUngroupZoom
         ? [
-            for (var i = 0; i < ordered.length; i++) [i],
+            for (var i = 0; i < ordered.length; i++)
+              (level: PlaceLevel.park, key: null, members: [i], more: 0),
           ]
-        : _groupClamped(
+        : groupByPlace(
             [
-              for (final p in ordered)
-                camera.latLngToScreenOffset(LatLng(p.point.lat, p.point.lng)),
+              for (final (p, at) in near)
+                (
+                  id: p.id,
+                  name: p.name,
+                  regionCode: p.regionCode,
+                  courses: p.courseCount,
+                  at: (
+                    x: at.dx +
+                        parkChipShift(
+                          at.dx,
+                          chipMax,
+                          viewWidth,
+                          chipHeight: chipHeight,
+                        ),
+                    y: at.dy,
+                  ),
+                ),
             ],
-            chipWidth: chipMax,
-            chipHeight: chipHeight,
-            viewWidth: viewWidth,
+            width: chipMax + _kParkChipGap,
             height: markerHeight + 2,
           );
     Marker marker(LatLng point, Widget chip, Color dot) => Marker(
@@ -1330,13 +1432,14 @@ class _ParkPinsLayer extends StatelessWidget {
         );
     final theme = Theme.of(context);
     final semantic = AppSemanticColors.of(context);
+    final l10n = AppLocalizations.of(context);
     return MarkerLayer(
       key: const ValueKey('parks-map-pins'),
       markers: [
         for (final g in groups)
-          if (g.length == 1)
+          if (g.members.length == 1)
             () {
-              final pin = ordered[g.first];
+              final pin = ordered[g.members.first];
               return marker(
                 LatLng(pin.point.lat, pin.point.lng),
                 _ParkPinChip(
@@ -1349,16 +1452,16 @@ class _ParkPinsLayer extends StatelessWidget {
             }()
           else
             () {
-              final members = [for (final i in g) ordered[i]];
-              final lat = members.fold<double>(0, (s, p) => s + p.point.lat) /
-                  members.length;
-              final lng = members.fold<double>(0, (s, p) => s + p.point.lng) /
-                  members.length;
+              final members = [for (final i in g.members) ordered[i]];
+              final lead = members.first;
               return marker(
-                LatLng(lat, lng),
+                LatLng(lead.point.lat, lead.point.lng),
                 _ParkGroupChip(
-                  key: ValueKey('parks-map-group-${members.first.id}'),
+                  key: ValueKey('parks-map-group-${lead.id}'),
                   count: members.length,
+                  place: placeName(l10n, g.level, g.key),
+                  more: g.more,
+                  spot: members.every((p) => p.point == lead.point),
                   onTap: () => onOpenGroup(members),
                 ),
                 theme.colorScheme.primary,
@@ -1366,51 +1469,6 @@ class _ParkPinsLayer extends StatelessWidget {
             }(),
       ],
     );
-  }
-}
-
-/// Groups markers on where their chips are drawn, not where their points
-/// are, so the grouping and the edge clamp agree (decisions § 2663): each
-/// marker's chip is taken at the widest a chip may be ([chipWidth]) and
-/// slid by [parkChipShift], and two chips closer than that width plus the
-/// gap on both axes ([height]) share a group. A group's chip sits on its
-/// members' mean point, so a crowd that now overlaps another marker is merged
-/// again until no two chips overlap ([groupOverlapping] per pass; the widest
-/// chip's slid box holds any narrower chip's).
-List<List<int>> _groupClamped(
-  List<Offset> points, {
-  required double chipWidth,
-  required double chipHeight,
-  required double viewWidth,
-  required double height,
-}) {
-  var groups = [
-    for (var i = 0; i < points.length; i++) [i],
-  ];
-  while (true) {
-    final anchors = [
-      for (final g in groups)
-        () {
-          final x = g.fold<double>(0, (s, i) => s + points[i].dx) / g.length;
-          final y = g.fold<double>(0, (s, i) => s + points[i].dy) / g.length;
-          final shift = parkChipShift(
-            x,
-            chipWidth,
-            viewWidth,
-            chipHeight: chipHeight,
-          );
-          return (x: x + shift, y: y);
-        }(),
-    ];
-    final merged = groupOverlapping(
-      anchors,
-      width: chipWidth + _kParkChipGap,
-      height: height,
-    );
-    if (merged.length == groups.length) return groups;
-    groups = [
-      for (final m in merged) [for (final k in m) ...groups[k]],
-    ];
   }
 }
 
@@ -1627,13 +1685,50 @@ class _MarkerChipState extends State<_MarkerChip> {
   }
 }
 
-/// A crowd of parks too close to label at this zoom: the count in a primary
-/// disc, "parks", and a zoom-in glyph; a tap zooms in on them.
+/// The name the parks map gives a place of [groupByPlace] and
+/// `summarisePlaces`: a country, a US census region or a state. Null for an
+/// area or a park, which the map names by its count or its own name. Twin of
+/// web's `placeName` (place_names.svelte.ts).
+String? placeName(AppLocalizations l10n, PlaceLevel level, String? key) {
+  if (key == null) return null;
+  switch (level) {
+    case PlaceLevel.country:
+      return key == 'US' ? l10n.parksPlaceUs : key;
+    case PlaceLevel.censusRegion:
+      return switch (key) {
+        'northeast' => l10n.parksPlaceNortheast,
+        'midwest' => l10n.parksPlaceMidwest,
+        'south' => l10n.parksPlaceSouth,
+        'west' => l10n.parksPlaceWest,
+        _ => key,
+      };
+    case PlaceLevel.region:
+      return regionName(key);
+    case PlaceLevel.area:
+    case PlaceLevel.park:
+      return null;
+  }
+}
+
+/// Parks too close to label at this zoom: the count in a primary disc, then
+/// the place they share ("Virginia", "South", "Virginia +1") or, for nearby
+/// parks inside one state, "parks", and a zoom-in glyph; a tap zooms in on
+/// them. Parks on one [spot] show a list glyph, since their tap lists them.
 class _ParkGroupChip extends StatelessWidget {
   final int count;
+  final String? place;
+  final int more;
+  final bool spot;
   final VoidCallback onTap;
 
-  const _ParkGroupChip({super.key, required this.count, required this.onTap});
+  const _ParkGroupChip({
+    super.key,
+    required this.count,
+    required this.place,
+    required this.more,
+    required this.spot,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1641,11 +1736,24 @@ class _ParkGroupChip extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final base = theme.textTheme.labelLarge;
+    final place = this.place;
+    final spoken = place != null && more > 0
+        ? l10n.parksMapPlaceMoreSpoken(place, more)
+        : place;
+    final noun = place == null
+        ? l10n.parksMapGroupNoun(count)
+        : more > 0
+            ? l10n.parksMapPlaceMore(place, more)
+            : place;
     return _MarkerChip(
       fill: scheme.surface,
       edge: parkChipEdge(scheme),
       padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
-      label: l10n.parksMapGroupLabel(count),
+      label: spot
+          ? l10n.parksMapGroupListLabel(count)
+          : spoken != null
+              ? l10n.parksMapPlaceGroupLabel(count, spoken)
+              : l10n.parksMapGroupLabel(count),
       onTap: onTap,
       child: Flexible(
         child: Row(
@@ -1672,7 +1780,7 @@ class _ParkGroupChip extends StatelessWidget {
             const SizedBox(width: 10),
             Flexible(
               child: Text(
-                l10n.parksMapGroupNoun(count),
+                noun,
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
@@ -1684,7 +1792,11 @@ class _ParkGroupChip extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Icon(Icons.zoom_in, size: 16, color: scheme.onSurfaceVariant),
+            Icon(
+              spot ? Icons.list : Icons.zoom_in,
+              size: 16,
+              color: scheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
