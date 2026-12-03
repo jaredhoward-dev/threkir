@@ -1152,7 +1152,11 @@ platforms:
   once, but a card draws its course-lines thumbnail only as it nears the
   viewport (`nearViewport` in `lib/util/near_viewport.ts`, 600 px ahead,
   drawn once), so a list of several hundred parks draws a screenful of lines
-  rather than all of them (decisions § 2733).
+  rather than all of them (decisions § 2733). Segments explore follows the
+  same two rules (decisions § 2756): the mobile explore pins layer clusters
+  only the segments within one map of the view (`segmentPinNearView`), and
+  the web explore list card (`ExploreListCard`, shared with the routes
+  explorer) draws its thumbnail only near the viewport.
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map of about two
   fifths of the screen with every course in its own colour (the categorical
