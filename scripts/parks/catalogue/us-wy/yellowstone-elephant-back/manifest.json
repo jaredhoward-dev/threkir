@@ -1,0 +1,120 @@
+{
+  "park": {
+    "slug": "yellowstone-elephant-back",
+    "name": "Yellowstone National Park: Elephant Back",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "yell",
+    "region_code": "US-WY",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/thingstodo/yell-trail-elephant-back-mountain.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "yellowstone-elephant-back-5k",
+      "name": "Yellowstone National Park, Elephant Back 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 3336.9,
+      "lead_in_m": 1367.3,
+      "start_line_from_lead_in_start_m": 535.8,
+      "start_finish": {
+        "lat": 44.560106,
+        "lng": -110.405121
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/103758245",
+      "source_checked_at": "2026-12-03",
+      "geojson": "yellowstone-elephant-back-5k.geojson",
+      "elevation_m": 221,
+      "checkpoints": [
+        {
+          "lat": 44.567653,
+          "lng": -110.406592
+        },
+        {
+          "lat": 44.568024,
+          "lng": -110.414075
+        },
+        {
+          "lat": 44.567056,
+          "lng": -110.409593
+        }
+      ],
+      "waypoint_count": 211,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the pullout about 1 mile south of Fishing Bridge Junction, where the park's trail page puts the trailhead. Walk up the Elephant Back Mountain Trail; the start line is on the trail about 540 m from where it begins, before the fork where the loop splits.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Elephant Back Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 141,
+            "length_m": 1380,
+            "at_m": 1247
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
