@@ -1,0 +1,226 @@
+{
+  "park": {
+    "slug": "theodore-roosevelt-peaceful-valley",
+    "name": "Theodore Roosevelt National Park: Peaceful Valley",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "thro",
+    "region_code": "US-ND",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.nps.gov/thro/planyourvisit/hiking-and-trail-information.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "theodore-roosevelt-peaceful-valley-half",
+      "name": "Theodore Roosevelt National Park, Peaceful Valley half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 7021.6,
+      "lead_in_m": 737.7,
+      "start_line_from_lead_in_start_m": 721.4,
+      "start_finish": {
+        "lat": 46.9621,
+        "lng": -103.510621
+      },
+      "surface": "trail",
+      "fords": [
+        9590732,
+        79450892
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/9590732,way/60510447,way/79450879,way/79450892",
+      "source_checked_at": "2026-12-03",
+      "geojson": "theodore-roosevelt-peaceful-valley-half.geojson",
+      "elevation_m": 422,
+      "checkpoints": [
+        {
+          "lat": 46.966014,
+          "lng": -103.535911
+        },
+        {
+          "lat": 46.978939,
+          "lng": -103.535959
+        },
+        {
+          "lat": 46.96644,
+          "lng": -103.516263
+        },
+        {
+          "lat": 46.962879,
+          "lng": -103.528403
+        },
+        {
+          "lat": 46.975892,
+          "lng": -103.532638
+        },
+        {
+          "lat": 46.970924,
+          "lng": -103.522515
+        },
+        {
+          "lat": 46.962486,
+          "lng": -103.520079
+        },
+        {
+          "lat": 46.971675,
+          "lng": -103.533383
+        },
+        {
+          "lat": 46.975468,
+          "lng": -103.528703
+        }
+      ],
+      "end_gate": {
+        "lat": 46.9621,
+        "lng": -103.510621,
+        "bearing_deg": 116.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 402,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Peaceful Valley Ranch trailhead lot off the Scenic Loop Drive. Walk west on the Ekblom Trail and wade across the Little Missouri River, about 450 m from the lot; do not cross when the water is high. Keep on along the Big Plateau Trail to the start line, a few metres before the Ekblom Trail branches off to the west, about 700 m from the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Big Plateau Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ekblom Trail",
+            "at_m": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Maah Daah Hey Trail",
+            "at_m": 1502
+          },
+          {
+            "kind": "climb",
+            "gain_m": 132,
+            "length_m": 2050,
+            "at_m": 2065
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2110,
+            "order": 1,
+            "of": 9
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Big Plateau Trail",
+            "at_m": 4147
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4219,
+            "order": 2,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6329,
+            "order": 3,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 7038,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Ekblom Trail",
+            "at_m": 7038
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 4,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 5,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12658,
+            "order": 6,
+            "of": 9
+          },
+          {
+            "kind": "lap",
+            "at_m": 14060,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14768,
+            "order": 7,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 8,
+            "of": 9
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18988,
+            "order": 9,
+            "of": 9
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
