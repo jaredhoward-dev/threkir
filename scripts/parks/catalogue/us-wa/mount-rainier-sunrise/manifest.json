@@ -1,0 +1,366 @@
+{
+  "park": {
+    "slug": "mount-rainier-sunrise",
+    "name": "Mount Rainier National Park: Sunrise",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "mora",
+    "region_code": "US-WA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/mora/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 1,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "mount-rainier-sunrise-5k",
+      "name": "Mount Rainier National Park, Sunrise 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4778.9,
+      "lead_in_m": 279.8,
+      "start_line_from_lead_in_start_m": 169.2,
+      "start_finish": {
+        "lat": 46.917628,
+        "lng": -121.642507
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/30072703,way/30072704,way/179221513,way/179370595,way/348483021,way/435325450,way/441869580,way/453142596,way/1162685964,way/1313943032,way/1429137724,way/1429137725",
+      "source_checked_at": "2026-12-03",
+      "geojson": "mount-rainier-sunrise-5k.geojson",
+      "elevation_m": 186,
+      "checkpoints": [
+        {
+          "lat": 46.91931,
+          "lng": -121.657828
+        },
+        {
+          "lat": 46.91687,
+          "lng": -121.666106
+        },
+        {
+          "lat": 46.915547,
+          "lng": -121.650926
+        }
+      ],
+      "waypoint_count": 130,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Sunrise lot at the end of Sunrise Park Road. Walk up the Sourdough Ridge Access Trail from the north side of the lot and take its right-hand arm; the start line is on that arm, about 110 m above the junction where the two arms meet.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sourdough Ridge Access Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 92,
+            "length_m": 940,
+            "at_m": 111
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sourdough Ridge Trail",
+            "at_m": 392
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 390,
+            "at_m": 1811
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Wonderland Trail",
+            "at_m": 2276
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sunrise Campground Trail",
+            "at_m": 3085
+          },
+          {
+            "kind": "climb",
+            "gain_m": 103,
+            "length_m": 1580,
+            "at_m": 3585
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "road",
+            "at_m": 3937
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3937
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4436
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sourdough Ridge Access Trail",
+            "at_m": 4738
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4738
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "mount-rainier-sunrise-10k",
+      "name": "Mount Rainier National Park, Sunrise 10 km (2 laps)",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4778.9,
+      "lead_in_m": 279.8,
+      "start_line_from_lead_in_start_m": 58.7,
+      "start_finish": {
+        "lat": 46.91799,
+        "lng": -121.641159
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/30072703,way/30072704,way/179221513,way/179370595,way/348483021,way/435325450,way/441869580,way/453142596,way/1162685964,way/1313943032,way/1429137724,way/1429137725",
+      "source_checked_at": "2026-12-03",
+      "geojson": "mount-rainier-sunrise-10k.geojson",
+      "elevation_m": 379,
+      "checkpoints": [
+        {
+          "lat": 46.919358,
+          "lng": -121.658718
+        },
+        {
+          "lat": 46.915716,
+          "lng": -121.663578
+        },
+        {
+          "lat": 46.914123,
+          "lng": -121.645966
+        },
+        {
+          "lat": 46.918765,
+          "lng": -121.652391
+        },
+        {
+          "lat": 46.91758,
+          "lng": -121.668278
+        },
+        {
+          "lat": 46.915568,
+          "lng": -121.651821
+        }
+      ],
+      "waypoint_count": 255,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Sunrise lot at the end of Sunrise Park Road. Walk up the Sourdough Ridge Access Trail from the north side of the lot and take its right-hand arm; the start line is on that arm, about 220 m above the junction where the two arms meet.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sourdough Ridge Access Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 92,
+            "length_m": 940,
+            "at_m": 221
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Sourdough Ridge Trail",
+            "at_m": 503
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 390,
+            "at_m": 1921
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Wonderland Trail",
+            "at_m": 2387
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Sunrise Campground Trail",
+            "at_m": 3195
+          },
+          {
+            "kind": "climb",
+            "gain_m": 161,
+            "length_m": 2250,
+            "at_m": 3696
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "road",
+            "at_m": 4048
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4048
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4547
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Sourdough Ridge Access Trail",
+            "at_m": 4849
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4849
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 103,
+            "length_m": 1580,
+            "at_m": 8474
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
