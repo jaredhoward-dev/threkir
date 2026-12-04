@@ -86,7 +86,7 @@ test('only closed ways and multipolygons are grounds; a multipolygon hole is out
 		],
 	};
 	const [e] = parseCourseEnds(body, [end]);
-	assert.deepEqual(e.parking.map((p) => [p.id, p.inside.map((a) => a.id)]), [['node/1', []], ['node/2', ['relation/30']]], 'node 1 sits in the hole; the open way 31 is no area');
+	assert.deepEqual(e.parking.map((p) => [p.id, (p.inside ?? []).map((a) => a.id)]), [['node/1', []], ['node/2', ['relation/30']]], 'node 1 sits in the hole; the open way 31 is no area');
 	assert.equal(insideRings({ lat: 37.505, lng: -77.5 }, [outer.map((g) => ({ lat: g.lat, lng: g.lon }))]), true);
 });
 

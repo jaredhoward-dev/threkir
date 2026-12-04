@@ -40,14 +40,14 @@ test('classifyWay keeps a car-free pedestrian way as trail, with the same foot-a
 });
 
 test('classifyWay notes a pedestrian way open to motor traffic: it must be a road connector, or refused', () => {
-	for (const [tags, tag] of [
+	for (const [tags, tag] of /** @type {[Record<string, string>, string][]} */ ([
 		[{ motor_vehicle: 'yes' }, 'motor_vehicle=yes'],
 		[{ motor_vehicle: 'destination' }, 'motor_vehicle=destination'],
 		[{ motor_vehicle: 'bus' }, 'motor_vehicle=bus'],
 		[{ motorcar: 'delivery', motor_vehicle: 'no' }, 'motorcar=delivery'],
 		[{ access: 'permissive' }, 'access=permissive'],
 		[{ motor_vehicle: 'no', bus: 'yes' }, 'bus=yes'],
-	]) {
+	])) {
 		const c = classifyWay({ highway: 'pedestrian', ...tags });
 		assert.equal(c.use, 'trail');
 		assert.equal(c.motor, `highway=pedestrian open to motor traffic (${tag}): a trail_review.road_connectors entry, or refuse it`);
@@ -100,10 +100,10 @@ test('a car-free service road joins the trail network; one open to cars does not
 			],
 			nodes,
 		});
-	for (const tags of [
+	for (const tags of /** @type {Record<string, string>[]} */ ([
 		{ highway: 'service', name: 'Percy Warner Loop', motor_vehicle: 'no', surface: 'asphalt' },
 		{ highway: 'service', motor_vehicle: 'private' },
-	]) {
+	])) {
 		assert.deepEqual(loop(tags).edges.flatMap((e) => e.wayIds).sort(), [1, 2], JSON.stringify(tags));
 	}
 	assert.deepEqual(loop({ highway: 'service', name: 'Lot Road' }).edges.flatMap((e) => e.wayIds), [2]);
@@ -164,13 +164,13 @@ test('a T junction splits the network at its junction node', () => {
 
 test("near-miss dead ends are joined up to the gate's join limit by default, and flagged when a wider search joins one over it", () => {
 	assert.equal(NEAR_MISS_MAX_M, JOIN_MAX_M);
-	for (const [gap, nearMissMaxM, joined, overGate] of [
+	for (const [gap, nearMissMaxM, joined, overGate] of /** @type {[number, number | undefined, boolean, boolean][]} */ ([
 		[8, undefined, true, false],
 		[JOIN_MAX_M, undefined, true, false],
 		[12, undefined, false, false],
 		[12, 15, true, true],
 		[18, 15, false, false],
-	]) {
+	])) {
 		const g = graph();
 		g.node(1, 0, 0);
 		g.node(2, 100, 0);

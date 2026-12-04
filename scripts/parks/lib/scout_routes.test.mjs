@@ -364,7 +364,7 @@ test('planDistance reports each lap search, its time and whether the step budget
 	// A cached lap length is not searched again.
 	events.length = 0;
 	planDistance(net, '10k', { cache, onSearch: (e) => events.push(e) });
-	assert.deepEqual(events, []);
+	assert.equal(events.length, 0);
 	// A budget of one step runs out, and says so.
 	const tight = planDistance(net, '10k', { budget: 1, onSearch: (e) => events.push(e) });
 	assert.equal(tight.truncated, true);

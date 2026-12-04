@@ -59,7 +59,7 @@ test('no crossing: a road beside the step, on a bridge, not a motor road, closed
 	const carFree = road({ highway: 'pedestrian' }, [[40.4299, midLon], [40.4301, midLon]]);
 	assert.deepEqual(joinRoadCrossings(a, b, [carFree]), []);
 	// Closed to motors, as the crossing read (crossableRoad) treats it.
-	for (const closed of [{ access: 'no' }, { motor_vehicle: 'no' }, { motorcar: 'no' }]) {
+	for (const closed of /** @type {Record<string, string>[]} */ ([{ access: 'no' }, { motor_vehicle: 'no' }, { motorcar: 'no' }])) {
 		const r = road({ highway: 'service', ...closed }, [[40.4299, midLon], [40.4301, midLon]]);
 		assert.deepEqual(joinRoadCrossings(a, b, [r]), [], JSON.stringify(closed));
 	}
