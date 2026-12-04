@@ -289,6 +289,50 @@ test('a join a road runs across between its nodes stages the park; one with no j
 	assert.equal(gappedBuild(2.9, joins, [])('manifest.json').release.status, 'live');
 });
 
+test('a land-manager connector across a gap lands in the manifest with its source, length and attribution', () => {
+	// Way 31 starts at node 100, 50 m east of node 31: wider than a join may
+	// close, so the land manager's line carries the course across it.
+	const gapM = 50;
+	const layer = 'https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0';
+	const s = spec();
+	/** @type {any} */ (s.trail_review).land_manager_connectors = [{ nodes: [31, 100], layer_url: layer, feature_id: 42, reason: 'NPS draws the trail across the gap' }];
+	const gapped = { ...ways, 31: { ...ways[31], nodes: [100, ...ways[31].nodes.slice(1)] } };
+	const gappedNodes = { ...nodes, 100: { lat: 0, lon: 0.03 + gapM / 111195, ele: 10 } };
+	const line = { layer_url: layer, feature_id: 42, name: 'Test Trail', queried_at: '2026-12-04', coordinates: [[0.0299, 0], [0.031, 0]] };
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-'));
+	/** @type {(file: string) => any} */
+	let read;
+	try {
+		fs.writeFileSync(path.join(dir, 'park.json'), JSON.stringify(s));
+		fs.writeFileSync(
+			path.join(dir, 'snapshot.json'),
+			JSON.stringify({
+				fetched_at: '2026-11-19',
+				ways: gapped,
+				nodes: gappedNodes,
+				...surroundings,
+				join_roads: { joins: ['31-100'], roads: [] },
+				land_manager_lines: { [`${layer}#42`]: line },
+			}),
+		);
+		const out = buildPark(dir);
+		read = (file) => JSON.parse(/** @type {string} */ (out.get(path.join(dir, file))));
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+	const manifest = read('manifest.json');
+	assert.deepEqual(manifest.gate.park_failures, []);
+	assert.match(manifest.attribution, /; trail connectors: the land manager's trail map, cited per course$/);
+	const p2p = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'p2p');
+	assert.deepEqual(p2p.land_manager_connectors, [{ nodes: [31, 100], length_m: gapM, layer_url: layer, feature_id: 42 }]);
+	assert.equal(p2p.source_ref, `way/30,way/31,land_manager/${layer}#42`);
+	assert.deepEqual(p2p.gate_failures, []);
+	// The out-and-back turns before the gap, so it walks no connector and cites none.
+	const oab = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'oab');
+	assert.equal(oab.land_manager_connectors, undefined);
+	assert.equal(oab.source_ref, 'way/30,way/31');
+});
+
 test('every committed park rebuilds byte for byte from its spec and snapshot', () => {
 	const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'catalogue');
 	for (const region of fs.readdirSync(root)) {
