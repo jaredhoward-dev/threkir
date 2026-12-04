@@ -291,6 +291,48 @@ export function climbs(points, cum) {
 }
 
 /**
+ * A climb as the runner meets it once the course starts `lineM` along the
+ * traced path. A climb wholly past the line is as `climbs` found it. One
+ * whose up-leg begins on the lead-in and tops out past the line is measured
+ * from the line: the gain from the elevation there (interpolated between the
+ * nodes either side) to the top, over the distance from the line, and is
+ * kept only when that part alone still clears the climb thresholds. The
+ * lead-in is not run as part of the course, so its metres are not the
+ * runner's to climb. Null for a climb that is over by the line.
+ *
+ * @param {{ ele?: number | null }[]} points
+ * @param {number[]} cum
+ * @param {{ from: number, to: number, gainM: number }} climb
+ * @param {number} lineM
+ * @returns {{ atM: number, gainM: number, lengthM: number } | null}
+ */
+export function climbFromLine(points, cum, climb, lineM) {
+	const topEle = /** @type {number} */ (points[climb.to].ele);
+	if (cum[climb.from] >= lineM) {
+		return { atM: cum[climb.from], gainM: climb.gainM, lengthM: cum[climb.to] - cum[climb.from] };
+	}
+	if (cum[climb.to] <= lineM) return null;
+	let before = climb.from;
+	let after = climb.to;
+	for (let i = climb.from; i <= climb.to; i++) {
+		if (points[i].ele == null) continue;
+		if (cum[i] <= lineM) before = i;
+		else {
+			after = i;
+			break;
+		}
+	}
+	const e0 = /** @type {number} */ (points[before].ele);
+	const e1 = /** @type {number} */ (points[after].ele);
+	const span = cum[after] - cum[before];
+	const lineEle = span > 0 ? e0 + ((e1 - e0) * (lineM - cum[before])) / span : e0;
+	const gainM = topEle - lineEle;
+	const lengthM = cum[climb.to] - lineM;
+	if (gainM < CLIMB_MIN_GAIN_M || lengthM <= 0 || gainM / lengthM < CLIMB_MIN_GRADE) return null;
+	return { atM: lineM, gainM, lengthM };
+}
+
+/**
  * @typedef {{ label: string, name: string | null, kind: 'fire_road' | 'road' | 'path', from: number, to: number }} Run
  * `from` / `to` are point indices; the run covers the edges between them.
  */
@@ -642,12 +684,14 @@ export function buildRouteGuide(input) {
 		raw.push({ kind: 'surface', at: cum[surfaceRuns[k].from], surface: surfaceRuns[k].surface });
 	}
 
-	for (const c of climbs(points, cum)) {
+	for (const found of climbs(points, cum)) {
+		const c = climbFromLine(points, cum, found, offsetM);
+		if (!c) continue;
 		raw.push({
 			kind: 'climb',
-			at: cum[c.from],
+			at: c.atM,
 			gain_m: Math.round(c.gainM),
-			length_m: Math.round((cum[c.to] - cum[c.from]) / 10) * 10,
+			length_m: Math.round(c.lengthM / 10) * 10,
 		});
 	}
 

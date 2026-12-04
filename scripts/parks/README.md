@@ -165,6 +165,14 @@ Per course in `park.json`:
   park. While it is null, every surface says the guide is drafted from map
   data and not yet checked on the ground.
 
+A `climb` step is an up-leg of the snapshot's elevations that gains at
+least 12 m at an average grade of 3.5 % or more, a dip under 4 m not ending
+it (`climbs`). A climb that begins on the lead-in and tops out past the start
+line is given at 0 m, its gain and length measured from the line, and kept
+only if that part alone clears the same thresholds (`climbFromLine`,
+decisions § 2858): the runner is told about the climb they run, not the
+metres behind the line.
+
 A `turnaround` step marks where an out-and-back stretch doubles back: the
 walked node sequence reverses (… A, B, A …) and retraces at least 60 m of
 the published course either side, and is not within 15 m of the start of

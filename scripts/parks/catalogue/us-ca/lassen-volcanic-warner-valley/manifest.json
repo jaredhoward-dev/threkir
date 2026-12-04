@@ -87,6 +87,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 96,
+            "length_m": 1610,
+            "at_m": 0
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1250,
             "order": 1,
@@ -198,6 +204,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 97,
+            "length_m": 1690,
+            "at_m": 0
           },
           {
             "kind": "checkpoint",

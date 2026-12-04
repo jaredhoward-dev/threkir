@@ -16,6 +16,7 @@ import {
 	TURNAROUND_MIN_M,
 	bearingDeg,
 	buildRouteGuide,
+	climbFromLine,
 	climbs,
 	loopLandmark,
 	pointInRing,
@@ -316,9 +317,33 @@ test('offsetM and lengthM cut the guide to the published course', () => {
 	const g = guide({ offsetM: 150, lengthM: 200, checkpointAtM: [] });
 	assert.deepEqual(
 		g.steps.map((s) => `${s.kind}@${s.at_m}`),
-		['start@0', 'direction@0', 'junction@72', 'surface@72', 'finish@200'],
+		['start@0', 'direction@0', 'climb@0', 'junction@72', 'surface@72', 'finish@200'],
 	);
 	assert.deepEqual(g.steps[0], { kind: 'start', at_m: 0, name: 'Alpha Trail' });
+});
+
+test('a climb that begins on the lead-in is given from the start line, measured from there', () => {
+	// The climb runs node 2 (111 m, 10 m) to node 3 (222 m, 30 m). From a line
+	// at 150 m the runner climbs from about 17 m to 30 m over 72 m.
+	const g = guide({ offsetM: 150, lengthM: 200, checkpointAtM: [] });
+	assert.deepEqual(g.steps.find((s) => s.kind === 'climb'), { kind: 'climb', gain_m: 13, length_m: 70, at_m: 0 });
+	// From 170 m only about 9 m of it is left: under the threshold, so no step.
+	const late = guide({ offsetM: 170, lengthM: 200, checkpointAtM: [] });
+	assert.equal(late.steps.filter((s) => s.kind === 'climb').length, 0);
+	// A line past the top leaves nothing to climb.
+	const past = guide({ offsetM: 230, lengthM: 200, checkpointAtM: [] });
+	assert.equal(past.steps.filter((s) => s.kind === 'climb').length, 0);
+});
+
+test('climbFromLine keeps a climb past the line as found and cuts one across it', () => {
+	const pts = [{ ele: 0 }, { ele: null }, { ele: 10 }, { ele: 40 }];
+	const cum = [0, 50, 100, 400];
+	const found = { from: 0, to: 3, gainM: 40 };
+	assert.deepEqual(climbFromLine(pts, cum, found, 0), { atM: 0, gainM: 40, lengthM: 400 });
+	// The line falls between node 0 and node 2 (node 1 has no elevation): 5 m there.
+	assert.deepEqual(climbFromLine(pts, cum, found, 50), { atM: 50, gainM: 35, lengthM: 350 });
+	assert.equal(climbFromLine(pts, cum, found, 400), null, 'over by the line');
+	assert.equal(climbFromLine(pts, cum, found, 390), null, 'what is left is too small');
 });
 
 test('getting_there is carried trimmed, and refused when too long', () => {

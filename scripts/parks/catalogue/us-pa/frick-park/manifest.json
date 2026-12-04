@@ -116,6 +116,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 290,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Parking Lot Connector",
@@ -1039,6 +1045,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 50,
+            "length_m": 520,
+            "at_m": 0
           },
           {
             "kind": "crossing",

@@ -224,6 +224,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 36,
+            "length_m": 920,
+            "at_m": 0
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1667,
             "order": 1,

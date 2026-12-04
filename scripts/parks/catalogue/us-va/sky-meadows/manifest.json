@@ -87,6 +87,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 52,
+            "length_m": 680,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Boston Mill Road",

@@ -91,6 +91,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 258,
+            "length_m": 4180,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "straight",
             "name": "Burnt Hill Trail",
@@ -252,6 +258,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 286,
+            "length_m": 4880,
+            "at_m": 0
           },
           {
             "kind": "junction",

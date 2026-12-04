@@ -357,6 +357,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 380,
+            "at_m": 0
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "Park Loop Road",

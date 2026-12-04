@@ -93,6 +93,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 213,
+            "length_m": 2800,
+            "at_m": 0
+          },
+          {
             "kind": "surface",
             "surface": "dirt",
             "at_m": 19

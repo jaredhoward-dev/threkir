@@ -456,6 +456,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 59,
+            "length_m": 720,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Big Run Loop Trail",
@@ -674,6 +680,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 36,
+            "length_m": 690,
+            "at_m": 0
           },
           {
             "kind": "crossing",
