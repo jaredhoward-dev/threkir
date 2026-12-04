@@ -207,7 +207,8 @@ begin
     -- below is the committed one, an operator's or a sweep's closure included.
     v_derived := private.park_course_season_reopens_on(
       v_course.seasonal_closures, (now() at time zone v_course.timezone)::date);
-    v_open_ended := v_derived = 'infinity'::date;
+    -- No closure in force gives a null v_derived; the flag is false then, never null.
+    v_open_ended := coalesce(v_derived = 'infinity'::date, false);
     v_reopens := case when v_open_ended then null else v_derived end;
     continue when v_reopens is not distinct from v_course.season_reopens_on
               and v_open_ended = v_course.season_open_ended;
