@@ -801,7 +801,7 @@ test('the lap-boundary rule starts at lap 2: a turn at lap 1 start keeps its tur
 });
 
 /** A railway through `at` on the `linear` fixture, north to south, with the crossing node's own tags. */
-const railThrough = (/** @type {number} */ at, /** @type {Record<string, string>} */ tags, nodeTags = { railway: 'crossing' }) => ({
+const railThrough = (/** @type {number} */ at, /** @type {Record<string, string>} */ tags, /** @type {Record<string, string>} */ nodeTags = { railway: 'crossing' }) => ({
 	[at]: {
 		tags: nodeTags,
 		lines: [
@@ -897,6 +897,7 @@ test('a railway crossed across a trail_review join is one rail step, not one at 
 		5: { lat: 0, lon: 0.0006, ele: 10 },
 		6: { lat: 0, lon: 0.0008, ele: 10 },
 	};
+	/** @type {import('./course_geometry.mjs').SnapshotWay[]} */
 	const pieces = [
 		{ id: 41, nodes: [1, 2, A], tags: { highway: 'path', name: 'Rail Trail' } },
 		{ id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) },
