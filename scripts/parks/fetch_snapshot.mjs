@@ -23,7 +23,7 @@
 //     and `osm_base` (the instance's OSM data date).
 //
 //   - Overpass API: the running railways (`railway=rail|light_rail|
-//     narrow_gauge`) through the course's nodes, written as `rail_crossings`
+//     narrow_gauge|preserved`) through the course's nodes, written as `rail_crossings`
 //     with the same provenance, so the route guide gives a `rail` step at
 //     each at-grade crossing and the gate can hold an unmapped main-line one
 //     (`lib/rail_crossings.mjs`, decisions § 2827). One request per park.
@@ -191,7 +191,8 @@ async function railCrossingsOnly(snapshotPaths, report) {
 	const parks = snapshotPaths.map((snapshotPath) => {
 		const text = readIfExists(snapshotPath);
 		if (text === null) throw new Error(`${snapshotPath} does not exist; run without --rail-crossings-only first`);
-		const { rail_crossings: _old, ...snapshot } = JSON.parse(text);
+		const snapshot = JSON.parse(text);
+		delete snapshot.rail_crossings;
 		return { snapshotPath, snapshot };
 	});
 	const { body, provenance } = await overpass(railBoxQuery(parks.map((p) => railBox(p.snapshot.nodes))));
@@ -267,7 +268,9 @@ async function joinRoadsOnly(dir) {
 	const text = readIfExists(snapshotPath);
 	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --join-roads-only first`);
 	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
-	const { join_roads: _old, course_ends: courseEnds, ...rest } = JSON.parse(text);
+	const parsed = JSON.parse(text);
+	delete parsed.join_roads;
+	const { course_ends: courseEnds, ...rest } = parsed;
 	const joinRoads = await fetchJoinRoads(spec, rest.nodes);
 	// The same field order a full fetch writes: join_roads before course_ends.
 	writeSnapshot(snapshotPath, {
