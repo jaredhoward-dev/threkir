@@ -1,0 +1,440 @@
+{
+  "park": {
+    "slug": "palos-preserves",
+    "name": "Palos Preserves",
+    "kind": "park",
+    "agency": "county",
+    "region_code": "US-IL",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://fpdcc.com/places/trails/"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 4,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "palos-preserves-5k",
+      "name": "Palos Preserves, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4958.1,
+      "lead_in_m": 53.7,
+      "start_line_from_lead_in_start_m": 32.7,
+      "start_finish": {
+        "lat": 41.706877,
+        "lng": -87.899783
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/393905786,way/393905787,way/393905791,way/511889144,way/623143511,way/623143512,way/936986333,way/936986334,way/1119605424,way/1155305585,way/1184672578,way/1257000559,way/1257000560,way/1277633613,way/1381530828,way/1381530830,way/1381530831,way/1381530832,way/1466314887,way/1494427467",
+      "source_checked_at": "2026-12-04",
+      "geojson": "palos-preserves-5k.geojson",
+      "elevation_m": 38,
+      "checkpoints": [
+        {
+          "lat": 41.703874,
+          "lng": -87.907141
+        },
+        {
+          "lat": 41.706557,
+          "lng": -87.912979
+        },
+        {
+          "lat": 41.700957,
+          "lng": -87.910933
+        },
+        {
+          "lat": 41.703978,
+          "lng": -87.90084
+        }
+      ],
+      "start_gate": {
+        "lat": 41.706877,
+        "lng": -87.899783,
+        "bearing_deg": 83.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 124,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in a Forest Preserves lot off Wolf Road south of 95th Street: Pulaski Woods (the nearest, about 250 m north-east of the start) or Wolf Road Woods (about 350 m south-east). The start line is about 20 m before the Orange and Green trails meet, west of the lots. The trails are unpaved in places and shared with bikes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Orange Unpaved Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Green Unpaved Trail",
+            "at_m": 21
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 75
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Orange Unpaved Trail",
+            "at_m": 161
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 788
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Orange Unpaved Trail",
+            "at_m": 831
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 831
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1000,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1437
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2000,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Brown Unpaved Trail",
+            "at_m": 2140
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2273
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2282
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 2629
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3000,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Brown Single Track Trail",
+            "at_m": 3623
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4000,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Brown Unpaved Trail",
+            "at_m": 4263
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Orange Unpaved Trail",
+            "at_m": 4498
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "palos-preserves-10k",
+      "name": "Palos Preserves, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4981,
+      "lead_in_m": 53.8,
+      "start_line_from_lead_in_start_m": 34.9,
+      "start_finish": {
+        "lat": 41.70706,
+        "lng": -87.899595
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/393905786,way/393905787,way/393905791,way/393905799,way/393905808,way/511889144,way/623143511,way/623143512,way/936986333,way/936986334,way/1119605424,way/1184672578,way/1257000559,way/1257000560,way/1277633613,way/1381530828,way/1381530830,way/1381530831,way/1381530832,way/1466314887,way/1494427467",
+      "source_checked_at": "2026-12-04",
+      "geojson": "palos-preserves-10k.geojson",
+      "elevation_m": 73,
+      "checkpoints": [
+        {
+          "lat": 41.703694,
+          "lng": -87.902129
+        },
+        {
+          "lat": 41.700871,
+          "lng": -87.913631
+        },
+        {
+          "lat": 41.706655,
+          "lng": -87.910991
+        },
+        {
+          "lat": 41.704878,
+          "lng": -87.905176
+        },
+        {
+          "lat": 41.704801,
+          "lng": -87.896099
+        },
+        {
+          "lat": 41.702128,
+          "lng": -87.908201
+        },
+        {
+          "lat": 41.704288,
+          "lng": -87.914295
+        },
+        {
+          "lat": 41.70534,
+          "lng": -87.908402
+        }
+      ],
+      "start_gate": {
+        "lat": 41.70706,
+        "lng": -87.899595,
+        "bearing_deg": 175,
+        "half_width_m": 15
+      },
+      "waypoint_count": 233,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in a Forest Preserves lot off Wolf Road south of 95th Street: Pulaski Woods (the nearest, about 250 m north-east of the start) or Wolf Road Woods (about 350 m south-east). The start line is about 20 m before the Orange and Green trails meet, west of the lots. The trails are unpaved in places and shared with bikes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Green Unpaved Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Orange Unpaved Trail",
+            "at_m": 19
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Brown Unpaved Trail",
+            "at_m": 500
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Brown Single Track Trail",
+            "at_m": 721
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Brown Unpaved Trail",
+            "at_m": 1375
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Purple Unpaved Trail",
+            "at_m": 2158
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Yellow Unpaved Trail",
+            "at_m": 2518
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Brown Unpaved Trail",
+            "at_m": 2639
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2639
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2827
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Orange Unpaved Trail",
+            "at_m": 2967
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 2967
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3670
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Red Unpaved Trail",
+            "at_m": 4276
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4276
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Orange Unpaved Trail",
+            "at_m": 4319
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5556,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7778,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8889,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Green Unpaved Trail",
+            "at_m": 9981
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
