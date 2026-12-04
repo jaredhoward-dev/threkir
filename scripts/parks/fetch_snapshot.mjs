@@ -35,10 +35,11 @@
 //
 //   - The land manager's ArcGIS FeatureServer (the NPS Public Trails layer,
 //     public domain), for a park whose `trail_review.land_manager_connectors`
-//     lists any: each cited feature's line, written as `land_manager_lines`
-//     with the date it was queried (`lib/land_manager_connectors.mjs`,
-//     decisions § 2863). One request per cited feature. Each connector is
-//     also fetched into `join_roads`, so the gate sees a road across it.
+//     or `land_manager_realignments` lists any: each cited feature's line,
+//     written as `land_manager_lines` with the date it was queried
+//     (`lib/land_manager_connectors.mjs`, decisions § 2863, § 2871). One
+//     request per cited feature. Each connector and realigned stretch is also
+//     fetched into `join_roads`, so the gate sees a road across it.
 //
 // Run: node scripts/parks/fetch_snapshot.mjs scripts/parks/catalogue/us-va/pocahontas
 //
@@ -84,7 +85,7 @@ import { haversineM } from './lib/course_geometry.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fetchOverpass } from './lib/overpass.mjs';
 import { joinKey, joinRoadsQuery, parseJoinRoads } from './lib/join_roads.mjs';
-import { connectorSearchCircles, connectorSpecs, connectorWays, featureQueryUrl, landManagerLineRequests, parseLandManagerLine, snapshotWithLandManagerLines } from './lib/land_manager_connectors.mjs';
+import { connectorSearchCircles, connectorSpecs, connectorWays, featureQueryUrl, landManagerLineRequests, parseLandManagerLine, realignedWays, realignmentSearchCircles, realignmentSpecs, snapshotWithLandManagerLines } from './lib/land_manager_connectors.mjs';
 import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
@@ -254,8 +255,9 @@ function writeRailCrossings(snapshotPath, snapshot, rail, report) {
  * @param {any} spec
  * @param {Record<string, { lat: number, lon: number }>} nodes
  * @param {Record<string, import('./lib/land_manager_connectors.mjs').LandManagerLine>} [lines] the snapshot's `land_manager_lines`
+ * @param {Record<string, { id: number, nodes: number[], tags?: Record<string, string> }>} [osmWays] the snapshot's ways, for its realignments
  */
-async function fetchJoinRoads(spec, nodes, lines = undefined) {
+async function fetchJoinRoads(spec, nodes, lines = undefined, osmWays = {}) {
 	/** @type {Array<{ nodes: number[] }>} */
 	const joins = spec.trail_review?.joins ?? [];
 	const geo = joins.map((j) => {
@@ -269,13 +271,16 @@ async function fetchJoinRoads(spec, nodes, lines = undefined) {
 	const specs = connectorSpecs(spec.trail_review);
 	const built = specs.length > 0 ? connectorWays(specs, nodes, lines) : { ways: [], nodes: {}, unsourced: [] };
 	geo.push(...connectorSearchCircles(built.ways, { ...nodes, ...built.nodes }));
+	const realignSpecs = realignmentSpecs(spec.trail_review);
+	const realigned = realignSpecs.length > 0 ? realignedWays(realignSpecs, osmWays, nodes, lines) : { ways: [], nodes: {} };
+	geo.push(...realignmentSearchCircles(realigned.ways, { ...nodes, ...realigned.nodes }));
 	if (geo.length === 0) return null;
 	const { body, provenance } = await overpass(joinRoadsQuery(geo, ROAD_FETCH_PATTERN));
 	return {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
 		...provenance,
-		joins: [...joins.map((j) => joinKey(j.nodes)), ...built.ways.map((w) => joinKey(w.spec.nodes))],
+		joins: [...joins.map((j) => joinKey(j.nodes)), ...built.ways.map((w) => joinKey(w.spec.nodes)), ...realigned.ways.map((w) => joinKey(w.spec.nodes))],
 		roads: parseJoinRoads(body),
 	};
 }
@@ -289,7 +294,7 @@ async function fetchJoinRoads(spec, nodes, lines = undefined) {
  * @param {any} spec
  */
 async function fetchLandManagerLines(spec) {
-	const specs = connectorSpecs(spec.trail_review);
+	const specs = [...connectorSpecs(spec.trail_review), ...realignmentSpecs(spec.trail_review)];
 	if (specs.length === 0) return null;
 	const queriedAt = new Date().toISOString().slice(0, 10);
 	/** @type {Record<string, import('./lib/land_manager_connectors.mjs').LandManagerLine>} */
@@ -308,7 +313,7 @@ async function landManagerLinesOnly(dir) {
 	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
 	const parsed = JSON.parse(text);
 	const lines = await fetchLandManagerLines(spec);
-	const joinRoads = await fetchJoinRoads(spec, parsed.nodes, lines ?? undefined);
+	const joinRoads = await fetchJoinRoads(spec, parsed.nodes, lines ?? undefined, parsed.ways);
 	writeSnapshot(snapshotPath, snapshotWithLandManagerLines(parsed, lines, joinRoads));
 	console.log(`${snapshotPath}: ${lines ? Object.keys(lines).length : 0} land-manager lines`);
 }
@@ -322,7 +327,7 @@ async function joinRoadsOnly(dir) {
 	const parsed = JSON.parse(text);
 	delete parsed.join_roads;
 	const { course_ends: courseEnds, ...rest } = parsed;
-	const joinRoads = await fetchJoinRoads(spec, rest.nodes, rest.land_manager_lines);
+	const joinRoads = await fetchJoinRoads(spec, rest.nodes, rest.land_manager_lines, rest.ways);
 	// The same field order a full fetch writes: join_roads before course_ends.
 	writeSnapshot(snapshotPath, {
 		...rest,
@@ -501,7 +506,7 @@ async function main() {
 	);
 	const waterways = await fetchWaterways(spec);
 	const landManagerLines = await fetchLandManagerLines(spec);
-	const joinRoads = await fetchJoinRoads(spec, sortedNodes, landManagerLines ?? undefined);
+	const joinRoads = await fetchJoinRoads(spec, sortedNodes, landManagerLines ?? undefined, ways);
 	const snapshot = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		sources: {

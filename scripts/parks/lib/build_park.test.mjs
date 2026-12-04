@@ -333,6 +333,88 @@ test('a land-manager connector across a gap lands in the manifest with its sourc
 	assert.equal(oab.source_ref, 'way/30,way/31');
 });
 
+/**
+ * The test trail with way 30's stretch from node 5 to node 6 (or `to`)
+ * realigned onto a land-manager line that runs 5.5 m north of OSM's between
+ * them, built end to end.
+ *
+ * @param {Record<string, unknown>} lineOverrides
+ * @param {number} to
+ */
+function realignedBuild(lineOverrides = {}, to = 6) {
+	const layer = 'https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0';
+	const s = spec();
+	/** @type {any} */ (s.trail_review).land_manager_realignments = [
+		{ way: 30, nodes: [5, to], layer_url: layer, feature_id: 5932, reason: 'OSM draws the stretch 5.5 m off the land manager\'s line' },
+	];
+	const line = {
+		layer_url: layer,
+		feature_id: 5932,
+		name: 'Test Trail',
+		queried_at: '2026-12-04',
+		coordinates: [[0.003, 0], [0.004, 0], [0.0042, 0.00005], [0.0048, 0.00005], [0.005, 0], [0.006, 0], [0.01, 0]],
+		...lineOverrides,
+	};
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-'));
+	try {
+		fs.writeFileSync(path.join(dir, 'park.json'), JSON.stringify(s));
+		fs.writeFileSync(
+			path.join(dir, 'snapshot.json'),
+			JSON.stringify({
+				fetched_at: '2026-11-19',
+				ways,
+				nodes,
+				...surroundings,
+				join_roads: { joins: [`5-${to}`], roads: [] },
+				land_manager_lines: { [`${layer}#5932`]: line },
+			}),
+		);
+		const out = buildPark(dir);
+		return { layer, read: (/** @type {string} */ file) => JSON.parse(/** @type {string} */ (out.get(path.join(dir, file)))) };
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+test('a land-manager realignment walks the cited line in place of the OSM stretch, and the course still cites the OSM way', () => {
+	const { layer, read } = realignedBuild();
+	const manifest = read('manifest.json');
+	assert.deepEqual(manifest.gate.park_failures, []);
+	assert.match(manifest.attribution, /; realigned trail: the land manager's trail map, cited per course$/);
+	// The out-and-back runs 2.5 km out from node 1, through the realigned stretch.
+	const oab = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'oab');
+	assert.equal(oab.land_manager_realignments.length, 1);
+	const [r] = oab.land_manager_realignments;
+	assert.deepEqual({ way: r.way, nodes: r.nodes, layer_url: r.layer_url, feature_id: r.feature_id }, { way: 30, nodes: [5, 6], layer_url: layer, feature_id: 5932 });
+	assert.ok(r.length_m > r.osm_length_m, `${r.length_m} vs ${r.osm_length_m}`);
+	assert.equal(oab.source_ref, `way/30,way/31,land_manager/${layer}#5932`);
+	assert.equal(oab.land_manager_connectors, undefined);
+	assert.deepEqual(oab.gate_failures, []);
+	assert.equal(oab.distance_m, 5000);
+	// The GeoJSON line runs along the land manager's line, 5.5 m north of OSM's.
+	const coords = read('oab.geojson').features[0].geometry.coordinates;
+	assert.ok(coords.some((/** @type {number[]} */ c) => c[1] > 0.00004 && c[0] > 0.0041 && c[0] < 0.0049));
+	// The point-to-point starts east of node 10 and walks none of it.
+	const p2p = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'p2p');
+	assert.equal(p2p.land_manager_realignments, undefined);
+	assert.equal(p2p.source_ref, 'way/30,way/31');
+});
+
+test('a course walking realigned stretches over LAND_MANAGER_SHARE_MAX is held under join_gap', () => {
+	// Nodes 5 to 10 are 556 m, walked out and back: over 5 % of the 5 km.
+	const manifest = realignedBuild({ coordinates: [[0.003, 0], [0.01, 0]] }, 10).read('manifest.json');
+	assert.deepEqual(manifest.gate.park_failures, []);
+	const oab = manifest.race_courses.find((/** @type {any} */ c) => c.slug === 'oab');
+	assert.deepEqual(oab.gate_failures, [{ check: 'join_gap', detail: '22.2 % of the course runs on land-manager realignments, over 5 %' }]);
+});
+
+test('a realignment onto a line of another trail stages the park under join_gap', () => {
+	const manifest = realignedBuild({ name: 'Other Trail' }).read('manifest.json');
+	assert.deepEqual(manifest.gate.park_failures.map((/** @type {any} */ f) => f.check), ['join_gap']);
+	assert.match(manifest.gate.park_failures[0].detail, /way 30 5-6: the OSM way is named "Test Trail" and the cited line "Other Trail"/);
+	assert.equal(manifest.release.status, 'staged');
+});
+
 test('every committed park rebuilds byte for byte from its spec and snapshot', () => {
 	const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'catalogue');
 	for (const region of fs.readdirSync(root)) {

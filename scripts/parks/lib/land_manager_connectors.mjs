@@ -19,6 +19,18 @@
 // and each course to `LAND_MANAGER_SHARE_MAX` of its length on connectors.
 // Failures fail `join_gap`, the check a too-wide join already fails: a connector
 // is the general case of a join.
+//
+// Land-manager realignments (decisions § 2871) are the other case: OSM maps
+// the trail, but draws a stretch of it off the land manager's line. A
+// `trail_review.land_manager_realignments` entry names the OSM way, two of its
+// nodes, the cited layer and feature, and a reason; the build walks the cited
+// line between the two nodes instead of the OSM geometry, under the OSM way's
+// id and tags, so the course still cites the OSM way. The gate holds each to
+// both ends within `ON_LINE_MAX_M` of the line, the OSM way's name matching
+// the line's trail name (or a cited alias), the two lengths within
+// `REALIGNMENT_LENGTH_TOLERANCE` of each other, `REALIGNMENT_MAX_M` in one go,
+// no junction dropped and no motor road across it; and each course to
+// `LAND_MANAGER_SHARE_MAX` on connectors and realignments together.
 
 import { haversineM } from './course_geometry.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
@@ -54,10 +66,37 @@ export const ON_LINE_MAX_M = 10;
 const NODE_ID_BLOCK = 100000;
 
 /**
+ * Realignment `i`'s synthetic nodes count down from
+ * `-(REALIGNMENT_BLOCK_OFFSET + i + 1) * NODE_ID_BLOCK`, clear of any
+ * connector's.
+ */
+const REALIGNMENT_BLOCK_OFFSET = 5000;
+
+/**
+ * The longest stretch one realignment may redraw. A realignment moves trail
+ * OSM already maps (its name, tags and junctions stay OSM's), so it is not
+ * held to `LAND_MANAGER_CONNECTOR_MAX_M`, which bounds ground OSM has none
+ * of; but past a kilometre the two sources disagree about a whole trail, not
+ * a stretch of it, and that is a mapping question to settle first.
+ */
+export const REALIGNMENT_MAX_M = 1000;
+
+/**
+ * How far the cited stretch's length may differ from the OSM stretch's, as a
+ * share of the OSM one. A line drawn a little to one side is about as long as
+ * the other; a much shorter or longer one means the sources disagree about
+ * the trail's shape (a switchback one has and the other lacks), not only its
+ * place, and neither can be preferred from the desk.
+ */
+export const REALIGNMENT_LENGTH_TOLERANCE = 0.25;
+
+/**
  * @typedef {{ lat: number, lon: number, ele?: number | null }} Node
  * @typedef {{ nodes: number[], layer_url: string, feature_id: number, reason: string }} ConnectorSpec
  * @typedef {{ layer_url: string, feature_id: number, name: string | null, queried_at: string, coordinates: Array<[number, number]> }} LandManagerLine
  * @typedef {{ id: number, nodes: number[], tags: Record<string, string>, connector: true, spec: ConnectorSpec, lengthM: number, endOffM: number[], lineRef: string }} ConnectorWay
+ * @typedef {{ way: number, nodes: number[], layer_url: string, feature_id: number, reason: string, name_alias_source?: string }} RealignmentSpec
+ * @typedef {{ id: number, nodes: number[], tags: Record<string, string>, realigned: true, spec: RealignmentSpec, lengthM: number, osmLengthM: number, endOffM: number[], lineRef: string, lineName: string | null, droppedJunctions: number[] }} RealignedWay
  */
 
 /**
@@ -182,6 +221,40 @@ export function nearestOnLine(p, line) {
 }
 
 /**
+ * The cited line between the points on it nearest `a` and `b`, in the
+ * direction from `a` to `b`: the inner points (dropping any on an end or
+ * repeating the one before), each step's length from `a` through the inner
+ * points to `b`, the total, and how far each end lies off the line.
+ *
+ * @param {{ lat: number, lon: number }} a
+ * @param {{ lat: number, lon: number }} b
+ * @param {Array<[number, number]>} coordinates [lon, lat] pairs
+ */
+function alongLine(a, b, coordinates) {
+	const pa = nearestOnLine(a, coordinates);
+	const pb = nearestOnLine(b, coordinates);
+	const forward = pa.seg < pb.seg || (pa.seg === pb.seg && pa.t <= pb.t);
+	const [from, to] = forward ? [pa, pb] : [pb, pa];
+	/** @type {Array<{ lat: number, lon: number }>} */
+	let inner = [{ lat: from.lat, lon: from.lon }];
+	for (let k = from.seg + 1; k <= to.seg; k++) inner.push({ lat: coordinates[k][1], lon: coordinates[k][0] });
+	inner.push({ lat: to.lat, lon: to.lon });
+	if (!forward) inner = inner.reverse();
+	/** @type {Array<{ lat: number, lon: number }>} */
+	const path = [];
+	let prev = { lat: a.lat, lon: a.lon };
+	for (const p of inner) {
+		if (haversineM({ lat: p.lat, lng: p.lon }, { lat: prev.lat, lng: prev.lon }) < 0.5) continue;
+		if (haversineM({ lat: p.lat, lng: p.lon }, { lat: b.lat, lng: b.lon }) < 0.5) continue;
+		path.push(p);
+		prev = p;
+	}
+	const all = [a, ...path, b];
+	const steps = all.slice(1).map((p, k) => haversineM({ lat: all[k].lat, lng: all[k].lon }, { lat: p.lat, lng: p.lon }));
+	return { path, steps, lengthM: steps.reduce((s, m) => s + m, 0), endOffM: [pa.m, pb.m] };
+}
+
+/**
  * Each connector as a synthetic way and its synthetic nodes: the first OSM
  * node, the cited line from the point nearest it to the point nearest the
  * other, the other OSM node. The way is tagged as a path carrying the layer's
@@ -222,28 +295,7 @@ export function connectorWays(specs, nodes, lines) {
 			unsourced.push({ spec, why: `has no fetched line for ${ref}; run fetch_snapshot.mjs --land-manager-lines-only` });
 			return;
 		}
-		const pa = nearestOnLine(a, line.coordinates);
-		const pb = nearestOnLine(b, line.coordinates);
-		const forward = pa.seg < pb.seg || (pa.seg === pb.seg && pa.t <= pb.t);
-		const [from, to] = forward ? [pa, pb] : [pb, pa];
-		/** @type {Array<{ lat: number, lon: number }>} */
-		let inner = [{ lat: from.lat, lon: from.lon }];
-		for (let k = from.seg + 1; k <= to.seg; k++) inner.push({ lat: line.coordinates[k][1], lon: line.coordinates[k][0] });
-		inner.push({ lat: to.lat, lon: to.lon });
-		if (!forward) inner = inner.reverse();
-		// Drop inner points that sit on an end node or repeat the one before.
-		/** @type {Array<{ lat: number, lon: number }>} */
-		const path = [];
-		let prev = { lat: a.lat, lon: a.lon };
-		for (const p of inner) {
-			if (haversineM({ lat: p.lat, lng: p.lon }, { lat: prev.lat, lng: prev.lon }) < 0.5) continue;
-			if (haversineM({ lat: p.lat, lng: p.lon }, { lat: b.lat, lng: b.lon }) < 0.5) continue;
-			path.push(p);
-			prev = p;
-		}
-		const all = [a, ...path, b];
-		const steps = all.slice(1).map((p, k) => haversineM({ lat: all[k].lat, lng: all[k].lon }, { lat: p.lat, lng: p.lon }));
-		const lengthM = steps.reduce((s, m) => s + m, 0);
+		const { path, steps, lengthM, endOffM } = alongLine(a, b, line.coordinates);
 		/** @type {number[]} */
 		const ids = [];
 		let along = 0;
@@ -261,7 +313,7 @@ export function connectorWays(specs, nodes, lines) {
 			connector: true,
 			spec,
 			lengthM,
-			endOffM: [pa.m, pb.m],
+			endOffM,
 			lineRef: ref,
 		});
 	});
@@ -387,20 +439,25 @@ export function connectorRunFailures(sequence, nodes, ways) {
 }
 
 /**
- * The course failure when connectors make up more than `LAND_MANAGER_SHARE_MAX`
- * of it, or null.
+ * The course failure when connectors and realigned stretches together make up
+ * more than `LAND_MANAGER_SHARE_MAX` of it, or null. A realigned stretch
+ * counts with the connectors: on both, the line a runner follows is the land
+ * manager's and not OSM's (decisions § 2871).
  *
  * @param {number[]} sequence
  * @param {Record<string, Node>} nodes
- * @param {Array<{ id: number, nodes: number[], connector?: true }>} ways
+ * @param {Array<{ id: number, nodes: number[], connector?: true, realigned?: true }>} ways
  * @param {number} lengthM
  */
 export function connectorShareFailure(sequence, nodes, ways, lengthM) {
-	const m = connectorMetres(sequence, nodes, ways);
+	const connectorM = connectorMetres(sequence, nodes, ways);
+	const realignedM = realignedMetres(sequence, nodes, ways);
+	const m = connectorM + realignedM;
 	if (lengthM <= 0 || m / lengthM <= LAND_MANAGER_SHARE_MAX) return null;
+	const what = realignedM === 0 ? 'land-manager connectors' : connectorM === 0 ? 'land-manager realignments' : 'land-manager connectors and realignments';
 	return {
 		check: 'join_gap',
-		detail: `${Math.round((m / lengthM) * 1000) / 10} % of the course runs on land-manager connectors, over ${LAND_MANAGER_SHARE_MAX * 100} %`,
+		detail: `${Math.round((m / lengthM) * 1000) / 10} % of the course runs on ${what}, over ${LAND_MANAGER_SHARE_MAX * 100} %`,
 	};
 }
 
@@ -409,7 +466,7 @@ export function connectorShareFailure(sequence, nodes, ways, lengthM) {
  * `<layer url>#<feature id>`, in the order first cited. An entry naming no
  * layer or feature is left out: the gate refuses it by name.
  *
- * @param {ConnectorSpec[]} specs
+ * @param {Array<{ layer_url: string, feature_id: number }>} specs connector and realignment specs
  * @returns {Array<{ key: string, layer_url: string, feature_id: number }>}
  */
 export function landManagerLineRequests(specs) {
@@ -465,4 +522,278 @@ export function snapshotWithLandManagerLines(snapshot, lines, joinRoads) {
 		...(lines ? { land_manager_lines: lines } : {}),
 		...(courseEnds ? { course_ends: courseEnds } : {}),
 	};
+}
+
+/**
+ * The park's `trail_review.land_manager_realignments`, checked for shape.
+ * Throws on a malformed entry, as `connectorSpecs` does. An entry naming no
+ * layer or feature is a realignment with no source, refused by the gate.
+ *
+ * @param {any} review
+ * @returns {RealignmentSpec[]}
+ */
+export function realignmentSpecs(review) {
+	const list = review?.land_manager_realignments ?? [];
+	if (!Array.isArray(list)) throw new Error('trail_review land_manager_realignments must be a list');
+	/** @type {Set<string>} */
+	const seen = new Set();
+	return list.map((r, i) => {
+		if (!Number.isInteger(r?.way) || r.way <= 0) throw new Error(`trail_review land_manager_realignment ${i + 1} must name the OSM way it redraws`);
+		const pair = r.nodes;
+		if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((n) => Number.isInteger(n) && n > 0) || pair[0] === pair[1]) {
+			throw new Error(`trail_review land_manager_realignment ${i + 1} must name two different OSM nodes of way ${r.way}`);
+		}
+		const name = `way ${r.way} ${pair.join('-')}`;
+		if (typeof r.reason !== 'string' || r.reason.trim() === '') throw new Error(`trail_review land_manager_realignment ${name} needs a reason`);
+		if (r.name_alias_source !== undefined && (typeof r.name_alias_source !== 'string' || !/^https:\/\/\S+$/.test(r.name_alias_source))) {
+			throw new Error(`trail_review land_manager_realignment ${name}: name_alias_source must be the https URL that documents the alias`);
+		}
+		const key = `${r.way}:${joinKey(pair)}`;
+		if (seen.has(key)) throw new Error(`trail_review land_manager_realignments ${name} twice`);
+		seen.add(key);
+		return {
+			way: r.way,
+			nodes: [pair[0], pair[1]],
+			layer_url: r.layer_url,
+			feature_id: r.feature_id,
+			reason: r.reason,
+			...(r.name_alias_source === undefined ? {} : { name_alias_source: r.name_alias_source }),
+		};
+	});
+}
+
+/**
+ * Each realignment as a way walking the cited line between its two OSM
+ * nodes, carrying the OSM way's id and tags, and the OSM way cut into the
+ * pieces outside every realigned stretch. `pieces` maps each realigned OSM way
+ * id to the ways that stand in for it on a course: its outside pieces and its
+ * realigned stretches. The stretch's inner OSM nodes are left out, so any of
+ * them another snapshot way also uses is recorded as a dropped junction for
+ * the gate. Elevation on the drawn points is read off the OSM stretch at the
+ * same fraction of its length.
+ *
+ * Throws when a named way is not in the snapshot, a node is not on its way,
+ * or two realignments of one way overlap: the spec is wrong, as a missing
+ * connector node is. A realignment whose source was not fetched is returned
+ * as unsourced, and its OSM way is left whole.
+ *
+ * @param {RealignmentSpec[]} specs
+ * @param {Record<string, { id: number, nodes: number[], tags?: Record<string, string> }>} osmWays the snapshot's ways
+ * @param {Record<string, Node>} nodes the snapshot's OSM nodes
+ * @param {Record<string, LandManagerLine> | undefined} lines the snapshot's `land_manager_lines`
+ * @returns {{ ways: RealignedWay[], pieces: Map<number, Array<{ id: number, nodes: number[], tags?: Record<string, string> }>>, nodes: Record<string, Node>, unsourced: Array<{ spec: RealignmentSpec, why: string }> }}
+ */
+export function realignedWays(specs, osmWays, nodes, lines) {
+	/** @type {RealignedWay[]} */
+	const ways = [];
+	/** @type {Record<string, Node>} */
+	const added = {};
+	/** @type {Array<{ spec: RealignmentSpec, why: string }>} */
+	const unsourced = [];
+	/** @type {Map<number, Array<{ lo: number, hi: number, way: RealignedWay }>>} */
+	const cuts = new Map();
+	/** @type {Map<number, number>} how many snapshot ways use each node */
+	const uses = new Map();
+	for (const w of Object.values(osmWays)) for (const n of new Set(w.nodes)) uses.set(n, (uses.get(n) ?? 0) + 1);
+	specs.forEach((spec, i) => {
+		const osm = osmWays[String(spec.way)];
+		if (!osm) throw new Error(`trail_review land_manager_realignment way ${spec.way} is missing from the snapshot`);
+		const idx = spec.nodes.map((id) => {
+			const k = osm.nodes.indexOf(id);
+			if (k < 0) throw new Error(`trail_review land_manager_realignment node ${id} is not on way ${spec.way}`);
+			return k;
+		});
+		if (typeof spec.layer_url !== 'string' || !/^https:\/\/\S+\/FeatureServer\/\d+$/.test(spec.layer_url) || !Number.isInteger(spec.feature_id)) {
+			unsourced.push({ spec, why: 'names no land-manager layer URL and feature id' });
+			return;
+		}
+		const ref = lineKey(spec.layer_url, spec.feature_id);
+		const line = lines?.[ref];
+		if (!line || !Array.isArray(line.coordinates) || line.coordinates.length < 2 || typeof line.queried_at !== 'string') {
+			unsourced.push({ spec, why: `has no fetched line for ${ref}; run fetch_snapshot.mjs --land-manager-lines-only` });
+			return;
+		}
+		// Drawn in the OSM way's own direction, so the way stays one way.
+		const [lo, hi] = idx[0] < idx[1] ? idx : [idx[1], idx[0]];
+		const [startId, endId] = [osm.nodes[lo], osm.nodes[hi]];
+		const [a, b] = [nodes[String(startId)], nodes[String(endId)]];
+		if (!a || !b) throw new Error(`trail_review land_manager_realignment way ${spec.way}: node ${!a ? startId : endId} is missing from the snapshot`);
+		const stretch = osm.nodes.slice(lo, hi + 1).map((id) => nodes[String(id)]);
+		const osmSteps = stretch.slice(1).map((p, k) => haversineM({ lat: stretch[k].lat, lng: stretch[k].lon }, { lat: p.lat, lng: p.lon }));
+		const osmLengthM = osmSteps.reduce((s, m) => s + m, 0);
+		const { path, steps, lengthM, endOffM } = alongLine(a, b, line.coordinates);
+		/** @param {number} f */
+		const eleAt = (f) => {
+			let along = 0;
+			const target = f * osmLengthM;
+			for (let k = 0; k < osmSteps.length; k++) {
+				const [p, q] = [stretch[k], stretch[k + 1]];
+				if (along + osmSteps[k] >= target) {
+					if (p.ele == null || q.ele == null) return null;
+					const t = osmSteps[k] === 0 ? 0 : (target - along) / osmSteps[k];
+					return Math.round((p.ele + (q.ele - p.ele) * t) * 10) / 10;
+				}
+				along += osmSteps[k];
+			}
+			return stretch[stretch.length - 1].ele ?? null;
+		};
+		/** @type {number[]} */
+		const ids = [];
+		let along = 0;
+		path.forEach((p, k) => {
+			along += steps[k];
+			const id = -((REALIGNMENT_BLOCK_OFFSET + i + 1) * NODE_ID_BLOCK + k + 1);
+			const ele = lengthM > 0 ? eleAt(along / lengthM) : null;
+			added[String(id)] = { lat: round7(p.lat), lon: round7(p.lon), ...(ele === null ? {} : { ele }) };
+			ids.push(id);
+		});
+		// Keep the end nodes in the spec's order in what the manifest records.
+		const endOff = idx[0] < idx[1] ? endOffM : [endOffM[1], endOffM[0]];
+		/** @type {RealignedWay} */
+		const way = {
+			id: osm.id,
+			nodes: [startId, ...ids, endId],
+			tags: { ...(osm.tags ?? {}) },
+			realigned: true,
+			spec,
+			lengthM,
+			osmLengthM,
+			endOffM: endOff,
+			lineRef: ref,
+			lineName: line.name ?? null,
+			droppedJunctions: osm.nodes.slice(lo + 1, hi).filter((n) => (uses.get(n) ?? 0) > 1),
+		};
+		ways.push(way);
+		const list = cuts.get(osm.id) ?? [];
+		list.push({ lo, hi, way });
+		cuts.set(osm.id, list);
+	});
+	/** @type {Map<number, Array<{ id: number, nodes: number[], tags?: Record<string, string> }>>} */
+	const pieces = new Map();
+	for (const [id, list] of cuts) {
+		const osm = osmWays[String(id)];
+		list.sort((x, y) => x.lo - y.lo);
+		for (let k = 1; k < list.length; k++) {
+			if (list[k].lo < list[k - 1].hi) throw new Error(`trail_review land_manager_realignments of way ${id} overlap`);
+		}
+		/** @type {Array<{ id: number, nodes: number[], tags?: Record<string, string> }>} */
+		const out = [];
+		let from = 0;
+		for (const c of list) {
+			if (c.lo > from) out.push({ ...osm, nodes: osm.nodes.slice(from, c.lo + 1) });
+			out.push(c.way);
+			from = c.hi;
+		}
+		if (from < osm.nodes.length - 1) out.push({ ...osm, nodes: osm.nodes.slice(from) });
+		pieces.set(id, out);
+	}
+	return { ways, pieces, nodes: added, unsourced };
+}
+
+/**
+ * Lower case, letters and digits only, one space between words, and a
+ * trailing "trail" dropped: OSM's "Garnet Hill Loop" and the layer's "Garnet
+ * Hill Loop Trail" name one trail.
+ *
+ * @param {string | null | undefined} name
+ */
+export function trailNameKey(name) {
+	return (name ?? '')
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, ' ')
+		.trim()
+		.replace(/ trail$/, '');
+}
+
+/**
+ * Failures that belong to the park for each realignment: no fetched source;
+ * an end node more than `ON_LINE_MAX_M` off the cited line; the OSM way's
+ * name not the line's trail name, with no `name_alias_source`; the two
+ * stretches' lengths more than `REALIGNMENT_LENGTH_TOLERANCE` apart; a drawn
+ * stretch over `REALIGNMENT_MAX_M`; an inner node another way joins (the
+ * redrawn line would drop that junction); and a motor road across it, read
+ * from `join_roads` as for a connector.
+ *
+ * @param {ReturnType<typeof realignedWays>} built
+ * @param {Record<string, Node>} nodes OSM and synthetic nodes together
+ * @param {{ joins?: string[], roads?: import('./join_roads.mjs').JoinRoad[] } | undefined} joinRoads
+ * @returns {Array<{ check: string, detail: string }>}
+ */
+export function gateParkRealignments(built, nodes, joinRoads) {
+	/** @type {Array<{ check: string, detail: string }>} */
+	const out = [];
+	const label = (/** @type {RealignmentSpec} */ s) => `land-manager realignment of way ${s.way} ${s.nodes.join('-')}`;
+	for (const u of built.unsourced) out.push({ check: 'join_gap', detail: `${label(u.spec)} ${u.why}` });
+	if (built.ways.length === 0) return out;
+	const fetched = new Set(Array.isArray(joinRoads?.joins) ? joinRoads.joins : []);
+	const roads = Array.isArray(joinRoads?.roads) ? joinRoads.roads : null;
+	for (const w of built.ways) {
+		const name = label(w.spec);
+		w.endOffM.forEach((m, k) => {
+			if (m > ON_LINE_MAX_M) out.push({ check: 'join_gap', detail: `${name}: node ${w.spec.nodes[k]} lies ${m.toFixed(1)} m from the cited line ${w.lineRef}, over ${ON_LINE_MAX_M} m` });
+		});
+		const osmName = w.tags.name ?? null;
+		if ((osmName === null || trailNameKey(osmName) !== trailNameKey(w.lineName)) && w.spec.name_alias_source === undefined) {
+			out.push({
+				check: 'join_gap',
+				detail: `${name}: the OSM way is named ${osmName === null ? 'nothing' : `"${osmName}"`} and the cited line "${w.lineName ?? ''}"; cite the source that documents the alias as name_alias_source, or cite the right line`,
+			});
+		}
+		const ratio = w.osmLengthM > 0 ? w.lengthM / w.osmLengthM - 1 : Infinity;
+		if (Math.abs(ratio) > REALIGNMENT_LENGTH_TOLERANCE) {
+			out.push({
+				check: 'join_gap',
+				detail: `${name}: the cited stretch is ${Math.round(w.lengthM)} m and the OSM stretch ${Math.round(w.osmLengthM)} m, ${Math.round(ratio * 1000) / 10} % apart, over ${REALIGNMENT_LENGTH_TOLERANCE * 100} %`,
+			});
+		}
+		if (w.lengthM > REALIGNMENT_MAX_M) out.push({ check: 'join_gap', detail: `${name} redraws ${Math.round(w.lengthM)} m, over ${REALIGNMENT_MAX_M} m` });
+		for (const n of w.droppedJunctions) {
+			out.push({ check: 'join_gap', detail: `${name} would drop node ${n}, where another way joins it; end the realignment at that node` });
+		}
+		if (roads === null || !fetched.has(joinKey(w.spec.nodes))) {
+			out.push({ check: 'source_data', detail: `no join_roads fetched for ${name}; run fetch_snapshot.mjs --join-roads-only` });
+			continue;
+		}
+		for (let k = 1; k < w.nodes.length; k++) {
+			const [p, q] = [nodes[String(w.nodes[k - 1])], nodes[String(w.nodes[k])]];
+			for (const r of joinRoadCrossings(p, q, roads)) {
+				out.push({ check: 'join_gap', detail: `${name} crosses ${r.name ?? `an unnamed ${r.highway} road`} (way ${r.id}); map the trail's crossing in OSM instead` });
+			}
+		}
+	}
+	return out;
+}
+
+/**
+ * Metres of `sequence` on realigned stretches.
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, Node>} nodes
+ * @param {Array<{ id: number, nodes: number[], realigned?: true }>} ways
+ */
+export function realignedMetres(sequence, nodes, ways) {
+	/** @type {Set<string>} */
+	const edges = new Set();
+	for (const w of ways) {
+		if (!w.realigned) continue;
+		for (let i = 1; i < w.nodes.length; i++) edges.add(joinKey([w.nodes[i - 1], w.nodes[i]]));
+	}
+	let m = 0;
+	for (let i = 1; i < sequence.length; i++) {
+		if (!edges.has(joinKey([sequence[i - 1], sequence[i]]))) continue;
+		const [a, b] = [nodes[String(sequence[i - 1])], nodes[String(sequence[i])]];
+		m += haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
+	}
+	return m;
+}
+
+/**
+ * The circle to search for motor roads round each realigned stretch, as
+ * `connectorSearchCircles` draws one round a connector.
+ *
+ * @param {RealignedWay[]} ways `realignedWays(...).ways`
+ * @param {Record<string, Node>} nodes OSM and synthetic nodes together
+ */
+export function realignmentSearchCircles(ways, nodes) {
+	return connectorSearchCircles(/** @type {ConnectorWay[]} */ (/** @type {unknown} */ (ways)), nodes);
 }
