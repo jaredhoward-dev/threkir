@@ -152,9 +152,10 @@ export function closedAllYear(closures) {
 	for (let month = 1; month <= 12; month++) {
 		for (let day = 1; day <= DAYS_IN_MONTH[month - 1]; day++) {
 			const md = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-			const inside = yearly.some(({ closed_from, reopens_on }) => {
-				const from = /** @type {string} */ (closed_from);
-				return from < reopens_on ? md >= from && md < reopens_on : md >= from || md < reopens_on;
+			const inside = yearly.some((c) => {
+				const from = /** @type {string} */ (c.closed_from);
+				const to = /** @type {string} */ (c.reopens_on);
+				return from < to ? md >= from && md < to : md >= from || md < to;
 			});
 			if (!inside) return false;
 		}
