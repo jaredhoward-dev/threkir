@@ -42,7 +42,10 @@
     "seasonal_closures": [
       {
         "trails": "Grant Grove Day Ride Trail, its North Grove, Gamlin Cabin and Grant Tree connectors, the North Boundary Trail and the Crystal Springs to Grant Grove Stables Trail (Prescribed Burn Units 1 and 2), and the North Grove Loop and Sunset Trail area (Units 3 and 4): both courses walk the Day Ride, Corrals, Lone Pine and North Boundary trails under Units 1 and 2",
-        "closure": "Closed for the Grant Grove prescribed burn from October 17-19, 2026, and afterwards for tree-falling hazards; NPS gives no reopening date, so no dates are recorded here and the courses load open with this notice (decisions § 2865).",
+        "closure": "Closed for the Grant Grove prescribed burn from October 17-19, 2026, and afterwards for tree-falling hazards; NPS gives no reopening date, so the closure is recorded open-ended from October 17 and both courses load seasonal until a reopening date is set here (decisions § 2865, § 2866).",
+        "courses": "all",
+        "closed_from": "2026-10-17",
+        "reopens_on": null,
         "source_urls": [
           "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/1",
           "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/2",

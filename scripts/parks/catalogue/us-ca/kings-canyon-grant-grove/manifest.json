@@ -51,6 +51,12 @@
         "lng": -118.971162
       },
       "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "2026-10-17",
+          "reopens_on": null
+        }
+      ],
       "geometry_source": "osm",
       "source_ref": "way/54920528,way/366058168,way/485393082,way/485393087,way/485393093,way/485393147,way/716898433,way/879356218,way/1016378101",
       "source_checked_at": "2026-12-04",
@@ -211,6 +217,12 @@
         "lng": -118.970915
       },
       "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "2026-10-17",
+          "reopens_on": null
+        }
+      ],
       "geometry_source": "osm",
       "source_ref": "way/54920528,way/366058168,way/485393082,way/485393087,way/485393093,way/485393147,way/716898433,way/879356218,way/1016378101",
       "source_checked_at": "2026-12-04",
