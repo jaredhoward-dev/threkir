@@ -579,8 +579,12 @@ export function buildRouteGuide(input) {
 
 	// A railway, read like a road: at grade unless both of the course's edges
 	// are on a bridge or in a tunnel, crossed when the line's arms lie on both
-	// sides of the course. Tracks within CROSSING_MERGE_M are one crossing.
-	/** @type {number[]} */
+	// sides of the course. Parallel tracks within CROSSING_MERGE_M (other
+	// railway ways, crossed in the same pass) are one crossing; a second
+	// crossing of a line already in the step is a re-crossing (an out-and-back
+	// turning just past the tracks) and is its own step. Both ends of a join
+	// on one line are one crossing of it.
+	/** @type {Array<{ at: number, index: number, lines: Set<number> }>} */
 	const railAt = [];
 	const railData = input.railCrossings ?? {};
 	for (let i = 1; i < sequence.length - 1; i++) {
@@ -588,11 +592,20 @@ export function buildRouteGuide(input) {
 		if (!entry || (graded(edgeWay[i - 1]) && graded(edgeWay[i]))) continue;
 		const at = (/** @type {number} */ k) => ({ id: sequence[k], lat: points[k].lat, lon: points[k].lng });
 		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => joinEdge[k] === true);
-		if (!railCrossingAt(entry, at(i), at(prev), at(next))) continue;
-		if (railAt.length > 0 && cum[i] - railAt[railAt.length - 1] < CROSSING_MERGE_M) continue;
-		railAt.push(cum[i]);
+		const hit = railCrossingAt(entry, at(i), at(prev), at(next));
+		if (!hit) continue;
+		const last = railAt[railAt.length - 1];
+		const shared = last ? hit.lines.some((id) => last.lines.has(id)) : false;
+		const joinReread = last && prev === i - 2 && last.index === i - 1 && shared;
+		const parallel = last && !shared && cum[i] - last.at < CROSSING_MERGE_M;
+		if (joinReread || parallel) {
+			for (const id of hit.lines) last.lines.add(id);
+			last.index = i;
+			continue;
+		}
+		railAt.push({ at: cum[i], index: i, lines: new Set(hit.lines) });
 	}
-	for (const at of railAt) raw.push({ kind: 'rail', at });
+	for (const r of railAt) raw.push({ kind: 'rail', at: r.at });
 
 	for (const r of roadConnectorRuns(sequence, nodes, ways, input.roadConnectors ?? [])) {
 		raw.push({

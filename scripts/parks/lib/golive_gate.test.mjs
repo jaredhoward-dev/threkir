@@ -39,6 +39,7 @@ const line = loopSeq.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: 
 const parking = { id: 'way/1', lat: 0, lng: 0.002, m: 222, tags: { amenity: 'parking' } };
 const cleanSnapshot = {
 	road_crossings: { nodes: {} },
+	rail_crossings: { nodes: {} },
 	course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [] }] },
 };
 
@@ -67,8 +68,10 @@ test('a clean loop passes every check', () => {
 });
 
 test('missing snapshot data stages, never passes', () => {
-	assert.deepEqual(checks(gateCourse(input({ snapshot: { course_ends: cleanSnapshot.course_ends } }))), ['source_data']);
-	assert.deepEqual(checks(gateCourse(input({ snapshot: { road_crossings: { nodes: {} } } }))), ['source_data']);
+	const { road_crossings: _road, rail_crossings: _rail, course_ends: _ends, ...none } = cleanSnapshot;
+	assert.deepEqual(checks(gateCourse(input({ snapshot: { ...none, rail_crossings: cleanSnapshot.rail_crossings, course_ends: cleanSnapshot.course_ends } }))), ['source_data']);
+	assert.deepEqual(checks(gateCourse(input({ snapshot: { ...none, road_crossings: cleanSnapshot.road_crossings, course_ends: cleanSnapshot.course_ends } }))), ['source_data']);
+	assert.deepEqual(checks(gateCourse(input({ snapshot: { road_crossings: { nodes: {} }, rail_crossings: { nodes: {} } } }))), ['source_data']);
 	const moved = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0.001, lng: 0.001, parking: [parking], roads: [] }] } };
 	const f = gateCourse(input({ snapshot: moved }));
 	assert.deepEqual(checks(f), ['source_data', 'source_data'], 'start and finish both unmatched');
@@ -155,16 +158,79 @@ test('a main line crossed where OSM maps no crossing fails rail_crossing; a mapp
 	assert.deepEqual(run(main, { railway: 'crossing', 'crossing:barrier': 'no' }), [], 'an unbarriered pedestrian crossing is a mapped one');
 	assert.deepEqual(run(main, { railway: 'level_crossing' }), []);
 	assert.deepEqual(run({ railway: 'rail', usage: 'branch' }), []);
-	assert.deepEqual(run({ railway: 'rail' }), [], 'a line OSM gives no usage is not called a main line');
+	assert.deepEqual(checks(run({ railway: 'rail' })), ['rail_crossing'], 'a line OSM gives no usage counts as a main line (decisions § 2827)');
+	assert.match(run({ railway: 'rail' })[0].detail, /^crosses a railway line \(way 77\)/);
+	assert.deepEqual(checks(run({ railway: 'preserved' })), ['rail_crossing'], 'a heritage line still runs trains');
+	assert.deepEqual(run({ railway: 'preserved', usage: 'tourism' }), []);
+	assert.deepEqual(run({ railway: 'rail', service: 'siding' }), []);
 	assert.deepEqual(run({ ...main, bridge: 'yes' }), [], 'a line on a bridge is not at grade');
 	assert.deepEqual(atGradeRailCrossings(loopSeq, nodes, ways, railAt2(main).rail_crossings.nodes), [
-		{ node: 2, main: true, mapped: false, line: 77, name: 'Mountain Subdivision' },
+		{ node: 2, main: true, mapped: false, line: 77, lines: [77], name: 'Mountain Subdivision' },
 	]);
 });
 
-test('a snapshot fetched before rail_crossings existed passes rail_crossing (fail open, decisions § 2827)', () => {
-	assert.deepEqual(gateCourse(input({ snapshot: cleanSnapshot })), []);
-	assert.ok(!('rail_crossings' in cleanSnapshot));
+test('a main line split into two ways at the crossing node is read as one line crossed', () => {
+	const main = { railway: 'rail', usage: 'main' };
+	const split = {
+		...cleanSnapshot,
+		rail_crossings: {
+			nodes: {
+				2: {
+					tags: {},
+					lines: [
+						{ id: 78, tags: main, arms: [{ node: 51, lat: D, lon: D * 0.5 }] },
+						{ id: 77, tags: main, arms: [{ node: 50, lat: -D, lon: D * 1.5 }] },
+					],
+				},
+			},
+		},
+	};
+	const f = gateCourse(input({ snapshot: split }));
+	assert.deepEqual(checks(f), ['rail_crossing']);
+	assert.match(f[0].detail, /\(way 77\) at node 2/);
+	assert.deepEqual(atGradeRailCrossings(loopSeq, nodes, ways, split.rail_crossings.nodes).map((c) => c.lines), [[77, 78]]);
+});
+
+test('a rail crossing across a trail_review join is caught once, not hidden by the join', () => {
+	// Two trail dead ends on two nodes of a main line 4 m apart, joined across the tracks.
+	const A = 60;
+	const B = 61;
+	const joined = { ...nodes, [A]: { lat: 0, lon: D * 0.5 }, [B]: { lat: 0.00004, lon: D * 0.5 } };
+	const seq = [1, A, B, 2, 3, 4, 1];
+	/** @type {import('./course_geometry.mjs').SnapshotWay[]} */
+	const joinedWays = [
+		{ id: 11, nodes: [1, A], tags: trail },
+		{ id: 12, nodes: [B, 2, 3, 4, 1], tags: trail },
+		{ id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) },
+	];
+	const main = { railway: 'rail', usage: 'main', name: 'Main Line' };
+	const snapshot = {
+		...cleanSnapshot,
+		rail_crossings: {
+			nodes: {
+				[A]: { tags: {}, lines: [{ id: 77, tags: main, arms: [{ node: B, lat: 0.00004, lon: D * 0.5 }, { node: 70, lat: -D, lon: D * 0.5 }] }] },
+				[B]: { tags: {}, lines: [{ id: 77, tags: main, arms: [{ node: A, lat: 0, lon: D * 0.5 }, { node: 71, lat: D, lon: D * 0.5 }] }] },
+			},
+		},
+	};
+	const run = (/** @type {any} */ snap) =>
+		gateCourse(
+			input({
+				sequence: seq,
+				nodes: joined,
+				ways: joinedWays,
+				line: seq.map((id) => ({ lat: joined[/** @type {1} */ (id)].lat, lng: joined[/** @type {1} */ (id)].lon })),
+				review: { checked_at: '2026-12-03', source_urls: [], designated: [11, 12], refused: {} },
+				snapshot: snap,
+			}),
+		);
+	const got = run(snapshot);
+	assert.deepEqual(checks(got), ['rail_crossing']);
+	assert.match(got[0].detail, /crosses the Main Line railway line \(way 77\) at node 60/);
+	const mapped = structuredClone(snapshot);
+	mapped.rail_crossings.nodes[A].tags = { railway: 'crossing' };
+	mapped.rail_crossings.nodes[B].tags = { railway: 'crossing' };
+	assert.deepEqual(run(mapped), []);
 });
 
 test('a crossing across a trail_review join is caught once, not hidden by the join', () => {
@@ -356,7 +422,7 @@ function lapped(leadIn, runM, lap, nds = nodes, wys = ways) {
 		nodes: nds,
 		ways: wys,
 		line: [start, ...lapLine, start],
-		snapshot: { road_crossings: { nodes: {} }, course_ends: { ends: [{ ...start, parking: [parking], roads: [] }] } },
+		snapshot: { road_crossings: { nodes: {} }, rail_crossings: { nodes: {} }, course_ends: { ends: [{ ...start, parking: [parking], roads: [] }] } },
 	});
 }
 

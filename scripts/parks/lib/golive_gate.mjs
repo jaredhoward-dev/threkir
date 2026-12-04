@@ -8,13 +8,9 @@
 // § Reports and closures).
 //
 // Fail-closed throughout: a check whose input is missing from the snapshot
-// (a park fetched before `road_crossings` or `course_ends` existed, or a
+// (a park fetched before `road_crossings`, `rail_crossings` or `course_ends` existed, or a
 // course end that moved since `course_ends` was fetched) fails, so missing
-// data can only keep a park out, never let one in. The one exception is
-// `rail_crossing`, which passes a snapshot fetched before `rail_crossings`
-// existed (issue #1545, decisions § 2827): every committed park was checked
-// for railways when the field was added, and only those a railway crosses
-// were re-fetched.
+// data can only keep a park out, never let one in.
 //
 // Every limit is a named constant here, justified in decisions § 2600 from
 // what the committed parks measure.
@@ -28,7 +24,7 @@ import { distanceToLineM, endReport } from './road_proximity.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
-export const GATE_VERSION = 3;
+export const GATE_VERSION = 4;
 
 /** Road classes a course may never cross at grade, with or without a signal (their `_link` ramps too). */
 export const MAJOR_ROAD_CLASSES = Object.freeze(['motorway', 'trunk']);
@@ -211,14 +207,18 @@ export function atGradeCrossings(sequence, nodes, ways, crossingNodes) {
  * @param {Record<string, SnapshotNode>} nodes
  * @param {SnapshotWay[]} ways
  * @param {Record<string, any>} railNodes the snapshot's `rail_crossings.nodes`
- * @returns {Array<{ node: number, main: boolean, mapped: boolean, line: number, name: string | null }>}
+ * @returns {Array<{ node: number, main: boolean, mapped: boolean, line: number, lines: number[], name: string | null }>}
  */
 export function atGradeRailCrossings(sequence, nodes, ways, railNodes) {
-	/** @type {Array<{ node: number, main: boolean, mapped: boolean, line: number, name: string | null }>} */
+	/** @type {Array<{ node: number, main: boolean, mapped: boolean, line: number, lines: number[], name: string | null }>} */
 	const out = [];
-	eachAtGrade(sequence, nodes, ways, railNodes, (i, entry, here, prev, next) => {
+	eachAtGrade(sequence, nodes, ways, railNodes, (i, entry, here, prev, next, p) => {
 		const hit = railCrossingAt(entry, here, prev, next);
-		if (hit) out.push({ node: sequence[i], ...hit });
+		if (!hit) return;
+		// Both ends of a join on one line are one crossing of it.
+		const last = out[out.length - 1];
+		if (p === i - 2 && last?.node === sequence[i - 1] && hit.lines.some((id) => last.lines.includes(id))) return;
+		out.push({ node: sequence[i], ...hit });
 	});
 	return out;
 }
@@ -290,10 +290,12 @@ export function gateCourse(input) {
 	// nobody chose for runners to cross the tracks; a branch line, or a main
 	// line at a mapped crossing, is the route guide's `rail` step alone.
 	const railNodes = snapshot.rail_crossings?.nodes;
-	if (railNodes && typeof railNodes === 'object') {
+	if (!railNodes || typeof railNodes !== 'object') {
+		fail('source_data', 'the snapshot has no rail_crossings; run fetch_snapshot.mjs --rail-crossings-only');
+	} else {
 		const unmapped = atGradeRailCrossings(sequence, nodes, ways, railNodes).filter((c) => c.main && !c.mapped);
 		for (const c of unmapped) {
-			fail('rail_crossing', `crosses the ${c.name ?? 'main'} railway line (way ${c.line}) at node ${c.node}, which OSM maps as no pedestrian or level crossing`);
+			fail('rail_crossing', `crosses ${c.name ? `the ${c.name}` : 'a'} railway line (way ${c.line}) at node ${c.node}, which OSM maps as no pedestrian or level crossing`);
 		}
 	}
 

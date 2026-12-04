@@ -812,3 +812,34 @@ test('routeGuideRefusal takes a bare rail step and refuses one with a field', ()
 	assert.match(String(routeGuideRefusal(guide({ kind: 'rail', at_m: 40, name: 'Main Line' }))), /unknown field name/);
 	assert.match(String(routeGuideRefusal(guide({ kind: 'crossing', at_m: 40, crossing: 'rail' }))), /crossing rail is not one of/);
 });
+
+test('an out-and-back that turns just past the tracks crosses them twice; parallel tracks in one pass are one step', () => {
+	// Node 9 is 11 m past node 4; the course runs out to it and back.
+	const spurNodes = { ...line, 9: { lat: 0, lon: 3 * 0.0002 + 0.0001, ele: 10 } };
+	const spur = { id: 31, nodes: [4, 9], tags: { highway: 'path', name: 'Rail Trail' } };
+	const outAndBack = (/** @type {Record<string, any>} */ railCrossings) =>
+		buildRouteGuide({
+			sequence: [1, 2, 3, 4, 9, 4, 3, 2, 1],
+			nodes: spurNodes,
+			ways: [trail, spur],
+			allWays: [trail, spur],
+			lengthM: 155,
+			checkpointAtM: [],
+			loop: false,
+			lang: 'en',
+			railCrossings,
+		});
+	// One line at node 4, crossed out (66 m) and back (89 m), 22 m apart: two steps.
+	const once = outAndBack(railThrough(4, { railway: 'rail', usage: 'main' }));
+	assert.deepEqual(railSteps(once), [
+		{ kind: 'rail', at_m: 67 },
+		{ kind: 'rail', at_m: 89 },
+	]);
+	assert.equal(routeGuideRefusal(once), null);
+	// Two tracks (ways 703 and 704) at nodes 3 and 4: one step each way.
+	const twin = outAndBack({ ...railThrough(3, { railway: 'rail' }), ...railThrough(4, { railway: 'rail' }) });
+	assert.deepEqual(railSteps(twin), [
+		{ kind: 'rail', at_m: 44 },
+		{ kind: 'rail', at_m: 89 },
+	]);
+});

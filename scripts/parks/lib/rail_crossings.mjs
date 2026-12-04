@@ -15,16 +15,17 @@
 //     neighbour and leaving to another, crosses a railway there: the line's
 //     arms lie on both sides of the course's path, as for a road.
 //
-// A railway counts when it is `rail`, `light_rail` or `narrow_gauge` and not
-// on a bridge or in a tunnel. A disused, abandoned or preserved line is not
-// fetched (its `railway` value is not one of those), and a tram line in a
-// street is a road crossing's business.
+// A railway counts when it is `rail`, `light_rail`, `narrow_gauge` or
+// `preserved` (a heritage line that still runs trains) and not on a bridge or
+// in a tunnel. A disused or abandoned line is not fetched (its `railway` value
+// is not one of those), and a tram line in a street is a road crossing's
+// business.
 
 import { isCoordinate, isPositiveInteger, isTagString, MAX_TAG_LENGTH } from './osm_response.mjs';
 import { pathSpans } from './road_crossings.mjs';
 
 /** The `railway` values a runner crosses as a train line. */
-export const RAIL_CLASSES = Object.freeze(['rail', 'light_rail', 'narrow_gauge']);
+export const RAIL_CLASSES = Object.freeze(['rail', 'light_rail', 'narrow_gauge', 'preserved']);
 /** The Overpass regex for `RAIL_CLASSES`. */
 export const RAIL_FETCH_PATTERN = `^(${RAIL_CLASSES.join('|')})$`;
 /**
@@ -65,14 +66,17 @@ export function runningRail(tags) {
 }
 
 /**
- * Whether a line is a main line: OSM's `usage=main`, the line trains run
- * along at speed. A branch, an industrial spur or a siding (`service=*`) is
- * not, and a line OSM gives no `usage` is not called one.
+ * Whether the gate holds a line to a mapped crossing: a running line that is
+ * not a siding, yard or spur (`service=*`) and that OSM does not mark as a
+ * branch, industrial, military, tourist or test line. `usage=main` counts, and
+ * so does a line with no `usage` at all: OSM leaves most US main lines
+ * untagged, and the gate does not let an unknown line through (decisions
+ * § 2827).
  *
  * @param {Record<string, string>} tags
  */
 export function mainLine(tags) {
-	return tags.usage === 'main' && tags.service === undefined;
+	return tags.service === undefined && (tags.usage === undefined || tags.usage === 'main');
 }
 
 /**
@@ -156,18 +160,63 @@ export function parseRailCrossings(body, courseNodeIds) {
 	return Object.fromEntries([...out.entries()].sort(([a], [b]) => a - b).map(([id, v]) => [String(id), v]));
 }
 
+/** How far past a park's outermost node its railway bounding box reaches, in degrees (about 110 m). */
+export const RAIL_BOX_PAD_DEG = 0.001;
+
+/**
+ * A snapshot's node bounding box, padded by `RAIL_BOX_PAD_DEG`, as Overpass's
+ * `(south,west,north,east)`. Every railway that shares a node with the course
+ * has that node inside it.
+ *
+ * @param {Record<string, { lat: number, lon: number }>} nodes
+ * @returns {[number, number, number, number]}
+ */
+export function railBox(nodes) {
+	const all = Object.values(nodes);
+	if (all.length === 0) throw new Error('the snapshot has no nodes');
+	const lats = all.map((n) => n.lat);
+	const lons = all.map((n) => n.lon);
+	const r = (/** @type {number} */ x) => Math.round(x * 1e5) / 1e5;
+	return [
+		r(Math.min(...lats) - RAIL_BOX_PAD_DEG),
+		r(Math.min(...lons) - RAIL_BOX_PAD_DEG),
+		r(Math.max(...lats) + RAIL_BOX_PAD_DEG),
+		r(Math.max(...lons) + RAIL_BOX_PAD_DEG),
+	];
+}
+
+/**
+ * One Overpass query for every running railway in any of `boxes`, with all
+ * their nodes, so `parseRailCrossings` can read each park's crossings out of
+ * one response: a whole catalogue is one request rather than one a park.
+ *
+ * @param {Array<[number, number, number, number]>} boxes
+ */
+export function railBoxQuery(boxes) {
+	return [
+		'[out:json][timeout:600];',
+		'(',
+		...boxes.map((b) => `way[railway~"${RAIL_FETCH_PATTERN}"](${b.join(',')});`),
+		')->.rails;',
+		'.rails out body;',
+		'node(w.rails);',
+		'out body;',
+	].join('\n');
+}
+
 /**
  * The railway the course crosses at a node, entering from `prev` and leaving
  * to `next`, or null when it crosses none there. `main` is whether any line
  * crossed is a main line; `mapped` whether the node is a mapped crossing
  * (`MAPPED_CROSSINGS`); `line` the lowest way id crossed, for the gate's
- * detail.
+ * detail; `lines` every way id crossed, which tells a second track of the same
+ * pass from a re-crossing of the same line.
  *
  * @param {RailNode | undefined} entry the snapshot's `rail_crossings.nodes[id]`
  * @param {{ lat: number, lon: number }} here
  * @param {{ id: number, lat: number, lon: number }} prev
  * @param {{ id: number, lat: number, lon: number }} next
- * @returns {{ main: boolean, mapped: boolean, line: number, name: string | null } | null}
+ * @returns {{ main: boolean, mapped: boolean, line: number, lines: number[], name: string | null } | null}
  */
 export function railCrossingAt(entry, here, prev, next) {
 	if (!entry) return null;
@@ -175,12 +224,13 @@ export function railCrossingAt(entry, here, prev, next) {
 	const lines = entry.lines.filter((l) => runningRail(l.tags) && !l.arms.some((a) => a.node === prev.id || a.node === next.id));
 	// One line may be split into two ways at the crossing, each with one arm: read them together.
 	if (!pathSpans(here, prev, next, lines.flatMap((l) => l.arms))) return null;
-	const crossed = lines;
-	const first = [...crossed].sort((a, b) => a.id - b.id)[0];
+	const crossed = [...lines].sort((a, b) => a.id - b.id);
+	const first = crossed[0];
 	return {
 		main: crossed.some((l) => mainLine(l.tags)),
 		mapped: MAPPED_CROSSINGS.includes(entry.tags.railway),
 		line: first.id,
+		lines: crossed.map((l) => l.id),
 		name: first.tags.name?.trim() || null,
 	};
 }

@@ -105,10 +105,10 @@ No person walks a course before it opens (decisions § 2600). The build holds ev
 
 | Check | A course fails when |
 |---|---|
-| `source_data` | the snapshot has no `road_crossings` or `course_ends`, or no `course_ends` entry lies within 10 m of a start or finish (fail closed: missing data stages) |
+| `source_data` | the snapshot has no `road_crossings`, `rail_crossings` or `course_ends`, or no `course_ends` entry lies within 10 m of a start or finish (fail closed: missing data stages) |
 | `foot_access` | its line walks a way closed to people on foot (`footAccessRefusal`: `foot=no/private`, `access=no/private` without a foot override, `informal=yes`, an unconfirmed bare cycleway, a mountain-bike-only trail) |
 | `major_road_crossing` | it crosses a motorway or trunk road (or their ramps) at grade, or a primary road at grade with no traffic signal (a `highway=pedestrian` way open to motors is a road of the lowest class, never one of these) |
-| `rail_crossing` | it crosses a main line (`usage=main`, not `service=*`) at grade on a node OSM maps as neither `railway=crossing` nor `railway=level_crossing`; a snapshot with no `rail_crossings` passes (fail open for snapshots fetched before the field, decisions § 2827) |
+| `rail_crossing` | it crosses a running line (`rail`, `light_rail`, `narrow_gauge` or `preserved`) that is not `service=*` and whose `usage` is `main` or unset, at grade, on a node OSM maps as neither `railway=crossing` nor `railway=level_crossing` (decisions § 2827) |
 | `road_connector` | one road stretch runs over 250 m |
 | `road_share` | road stretches make up over 15 % of the course |
 | `join_gap` (park) | any `trail_review.joins` entry spans over 10 m, or a motor road (`motorRoadClass`, any class, named or not, not on a bridge or in a tunnel) runs across its step; a park with joins and no `join_roads` for each fails `source_data` |
@@ -302,32 +302,38 @@ does not know but refuses a whole guide whose `crossing` it cannot read
 the installed apps (decisions § 2827).
 
 The snapshot carries `rail_crossings`, like `road_crossings`: for each course
-node a running railway (`railway=rail`, `light_rail` or `narrow_gauge`, not
-`bridge` or `tunnel`) passes through, the node's crossing tags and each line's
+node a running railway (`railway=rail`, `light_rail`, `narrow_gauge` or
+`preserved`, not `bridge` or `tunnel`) passes through, the node's crossing tags and each line's
 tags and two neighbouring nodes, with the instance and its `osm_base`. A full
-fetch writes it; for a committed snapshot fetch it alone, then build:
+fetch writes it; for committed snapshots fetch it alone, then build. It takes
+any number of parks and asks one Overpass query for all of them (the running
+railways in each park's node bounding box, padded about 110 m), so the whole
+catalogue is one request:
 
 ```
-node scripts/parks/fetch_snapshot.mjs --rail-crossings-only scripts/parks/catalogue/<region>/<park>
+node scripts/parks/fetch_snapshot.mjs --rail-crossings-only scripts/parks/catalogue/*/*/
 node scripts/parks/build.mjs scripts/parks/catalogue/<region>/<park>
 ```
 
 `--rail-crossings-only --report` prints the crossings and writes nothing. A
-snapshot without the field builds with no rail steps and passes the gate's
-`rail_crossing`. The rule (`lib/rail_crossings.mjs`): the course crosses the
+snapshot without the field stages its park on `source_data`. The rule (`lib/rail_crossings.mjs`): the course crosses the
 line when the line's arms lie on both sides of its path through the shared
 node (a line split into two ways there is read as one), it is at grade unless
-the course is on a bridge or in a tunnel on both sides, and tracks within
-30 m are one step. A railway the course passes over or under without sharing
+the course is on a bridge or in a tunnel on both sides, both ends of a
+`trail_review` join on one line are one crossing, and parallel tracks
+(different railway ways within 30 m, crossed in one pass) are one step, while
+a second crossing of the same line (an out-and-back turning just past the
+tracks) is a step of its own. A railway the course passes over or under without sharing
 a node is no crossing, and neither is one OSM draws across the trail with no
 shared node (a mapping gap the build cannot see).
 
-When the field was added (2026-12-03) every committed park was checked with
-one Overpass query for the running railways in each park's node bounding box,
-matched against its snapshot's nodes: four parks share a node with a railway
-(Denali Entrance Area, High Bridge Trail, Huckleberry Trail, Virginia Capital
-Trail), and only those were re-fetched. Denali's and the Huckleberry Trail
-5K's courses cross; High Bridge's and the Capital Trail's only touch a line.
+Every committed snapshot was fetched on 2026-12-03 (decisions § 2827). Four
+parks have a course node on a running railway. Denali's courses and the
+Huckleberry Trail's York Drive to Merrimac 5K cross one. The High Bridge
+Trail's node is an unmarked spur meeting the trail about 80 m from the
+Pamplin courses' start, and the Virginia Capital Trail's is a marked crossing
+of the Richmond District line (`usage=branch`) about 26 m from the Shiplock
+courses' start; neither is on a course, so neither gets a step.
 
 ## Race courses
 

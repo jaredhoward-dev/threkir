@@ -66,6 +66,7 @@ function spec() {
 const lot = (/** @type {number} */ lng) => ({ lat: 0.0005, lng, parking: [{ id: 'way/9', lat: 0.001, lng, m: 56, tags: { amenity: 'parking' } }], roads: [] });
 const surroundings = {
 	road_crossings: { nodes: {} },
+	rail_crossings: { nodes: {} },
 	course_ends: { ends: [{ ...lot(0), lat: 0 }, { ...lot(0.06), lat: 0 }, { ...lot(0.015034), lat: 0 }] },
 };
 
@@ -132,7 +133,7 @@ test('the gate puts a park live when every course passes, and the build reads no
 
 test('a course that fails is held while its passing sibling loads; missing data still holds a course', () => {
 	// The point-to-point keeps its ends; the out-and-back's start has no course_ends entry.
-	const extra = { road_crossings: { nodes: {} }, course_ends: { ends: [{ ...lot(0.06), lat: 0 }, { ...lot(0.015034), lat: 0 }] } };
+	const extra = { road_crossings: { nodes: {} }, rail_crossings: { nodes: {} }, course_ends: { ends: [{ ...lot(0.06), lat: 0 }, { ...lot(0.015034), lat: 0 }] } };
 	const manifest = build(spec(), { extra })('manifest.json');
 	assert.equal(manifest.release.status, 'live');
 	assert.deepEqual(manifest.release.held.map((/** @type {any} */ h) => h.course), ['oab']);
