@@ -151,12 +151,6 @@
             "at_m": 7891
           },
           {
-            "kind": "climb",
-            "gain_m": 36,
-            "length_m": 820,
-            "at_m": 9870
-          },
-          {
             "kind": "junction",
             "turn": "right",
             "name": "Foothills Trail",
