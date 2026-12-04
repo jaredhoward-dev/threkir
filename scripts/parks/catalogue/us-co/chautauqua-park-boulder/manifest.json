@@ -10,8 +10,7 @@
     "website_url": "https://bouldercolorado.gov/locations/chautauqua-park"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: chautauqua-park-5k: stub. Details in the manifest gate_failures."
+    "status": "live"
   },
   "gate": {
     "version": 5,
@@ -43,12 +42,12 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4925,
+      "lap_m": 4919.9,
       "lead_in_m": 78.4,
-      "start_line_from_lead_in_start_m": 40.9,
+      "start_line_from_lead_in_start_m": 38.3,
       "start_finish": {
-        "lat": 39.999167,
-        "lng": -105.282933
+        "lat": 39.99919,
+        "lng": -105.282935
       },
       "surface": "trail",
       "joins": [
@@ -67,23 +66,23 @@
       "elevation_m": 271,
       "checkpoints": [
         {
-          "lat": 39.999159,
-          "lng": -105.289082
+          "lat": 39.999155,
+          "lng": -105.289053
         },
         {
-          "lat": 39.99569,
-          "lng": -105.286282
+          "lat": 39.995713,
+          "lng": -105.286277
         },
         {
-          "lat": 39.9901,
-          "lng": -105.290602
+          "lat": 39.990113,
+          "lng": -105.290577
         },
         {
-          "lat": 39.991685,
-          "lng": -105.285895
+          "lat": 39.991701,
+          "lng": -105.285916
         }
       ],
-      "waypoint_count": 235,
+      "waypoint_count": 234,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -103,36 +102,36 @@
             "kind": "junction",
             "turn": "right",
             "name": "Chautauqua Trail",
-            "at_m": 41
+            "at_m": 43
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 41
+            "at_m": 43
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "6th Street Connector Trail",
-            "at_m": 167
+            "at_m": 170
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Meadow Trail",
-            "at_m": 276
+            "at_m": 279
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Baseline Trail",
-            "at_m": 467
+            "at_m": 470
           },
           {
             "kind": "climb",
             "gain_m": 106,
             "length_m": 1150,
-            "at_m": 467
+            "at_m": 470
           },
           {
             "kind": "checkpoint",
@@ -144,25 +143,25 @@
             "kind": "junction",
             "turn": "left",
             "name": "Bluebell-Baird Trail",
-            "at_m": 1325
+            "at_m": 1328
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Ski Jump Trail",
-            "at_m": 1626
+            "at_m": 1628
           },
           {
             "kind": "climb",
             "gain_m": 150,
             "length_m": 1080,
-            "at_m": 1968
+            "at_m": 1971
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Chautauqua Trail",
-            "at_m": 1982
+            "at_m": 1984
           },
           {
             "kind": "checkpoint",
@@ -174,19 +173,19 @@
             "kind": "junction",
             "turn": "left",
             "name": "Bluebell Mesa Trail",
-            "at_m": 2288
+            "at_m": 2291
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Bluebell Spur Trail",
-            "at_m": 2360
+            "at_m": 2363
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Flatirons Loop Trail",
-            "at_m": 2783
+            "at_m": 2786
           },
           {
             "kind": "checkpoint",
@@ -198,41 +197,41 @@
             "kind": "junction",
             "turn": "left",
             "name": "Royal Arch Trail",
-            "at_m": 3399
+            "at_m": 3402
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Bluebell Road Trail",
-            "at_m": 3684
+            "at_m": 3687
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 3746
+            "at_m": 3748
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Bluebell Road Trail",
-            "at_m": 3791
+            "at_m": 3793
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 3818
+            "at_m": 3821
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Bluebell Hiking Trail",
-            "at_m": 3988
+            "at_m": 3990
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 3988
+            "at_m": 3990
           },
           {
             "kind": "checkpoint",
@@ -244,13 +243,13 @@
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4921
+            "at_m": 4919
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Bluebell Hiking Trail",
-            "at_m": 4962
+            "at_m": 4960
           },
           {
             "kind": "finish",
@@ -259,12 +258,312 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
+      "gate_failures": []
+    },
+    {
+      "slug": "chautauqua-park-10k",
+      "name": "Chautauqua Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9719.9,
+      "lead_in_m": 141.9,
+      "start_line_from_lead_in_start_m": 1.8,
+      "start_finish": {
+        "lat": 39.998098,
+        "lng": -105.283888
+      },
+      "surface": "trail",
+      "joins": [
         {
-          "check": "stub",
-          "detail": "each lap runs out to node 446390061 and straight back (2.5 m each way, at 4881 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+          "nodes": [
+            2312040919,
+            2312040906
+          ],
+          "gap_m": 6.9
         }
-      ]
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/38004816,way/38004821,way/38004823,way/73680758,way/73680769,way/73680815,way/73680902,way/73680942,way/73680955,way/73680980,way/73681019,way/73681055,way/73681073,way/217337067,way/222217541,way/222217543,way/222217546,way/437190620,way/521978877,way/785928267,way/1105868901,way/1278547383",
+      "source_checked_at": "2026-12-04",
+      "geojson": "chautauqua-park-10k.geojson",
+      "elevation_m": 700,
+      "checkpoints": [
+        {
+          "lat": 39.998282,
+          "lng": -105.28965
+        },
+        {
+          "lat": 39.993014,
+          "lng": -105.289062
+        },
+        {
+          "lat": 39.994012,
+          "lng": -105.295732
+        },
+        {
+          "lat": 39.989784,
+          "lng": -105.294857
+        },
+        {
+          "lat": 39.990014,
+          "lng": -105.290766
+        },
+        {
+          "lat": 39.995592,
+          "lng": -105.28476
+        }
+      ],
+      "waypoint_count": 591,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Chautauqua Ranger Cottage lot or the Chautauqua Park lots off Baseline Road. On weekends and summer holidays from late May to Labor Day parking is paid ($2.50 an hour) and the city's free Park-to-Park shuttle runs from downtown Boulder. The start line is on the 6th Street Connector trail, about 140 m up it from the Bluebell trail and 300 m from the Ranger Cottage. The trails are steep and rocky in places; no bikes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "6th Street Connector Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bluebell Hiking Trail",
+            "at_m": 140
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 140
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Baseline Trail",
+            "at_m": 416
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 416
+          },
+          {
+            "kind": "climb",
+            "gain_m": 50,
+            "length_m": 870,
+            "at_m": 416
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "6th Street Connector Trail",
+            "at_m": 673
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "6th Street Connector West Trail",
+            "at_m": 736
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Baseline Trail",
+            "at_m": 795
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Meadow Trail",
+            "at_m": 1257
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "6th Street Connector Trail",
+            "at_m": 1870
+          },
+          {
+            "kind": "climb",
+            "gain_m": 133,
+            "length_m": 1050,
+            "at_m": 1870
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Chautauqua Trail",
+            "at_m": 1978
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bluebell-Baird Trail",
+            "at_m": 2906
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Amphitheater Trail",
+            "at_m": 3667
+          },
+          {
+            "kind": "climb",
+            "gain_m": 412,
+            "length_m": 1520,
+            "at_m": 3667
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Saddle Rock Trail",
+            "at_m": 4269
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Saddle Rock",
+            "at_m": 5181
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 140,
+            "at_m": 5517
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "1st/2nd Flatiron",
+            "at_m": 5653
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Flatirons Loop Trail",
+            "at_m": 6909
+          },
+          {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 260,
+            "at_m": 6909
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Royal Arch Trail",
+            "at_m": 7525
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "fire_road",
+            "at_m": 7810
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 160,
+            "at_m": 7840
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bluebell-Baird Trail",
+            "at_m": 7858
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bluebell Spur Trail",
+            "at_m": 8001
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bluebell Mesa Trail",
+            "at_m": 8270
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 420,
+            "at_m": 8616
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bluebell Road",
+            "at_m": 9038
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bluebell Hiking Trail",
+            "at_m": 9102
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 9102
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "6th Street Connector Trail",
+            "at_m": 9860
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
     }
   ]
 }
