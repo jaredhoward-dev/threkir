@@ -87,6 +87,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 380,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "name": "Birch Harbor Mountain Bike Path",
@@ -286,6 +292,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 29,
+            "length_m": 370,
+            "at_m": 0
           },
           {
             "kind": "junction",

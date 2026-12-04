@@ -93,6 +93,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 160,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Bobcat Point Trail",
@@ -273,6 +279,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 180,
+            "at_m": 0
           },
           {
             "kind": "junction",
@@ -500,6 +512,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 180,
+            "at_m": 0
           },
           {
             "kind": "junction",
@@ -849,6 +867,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 22,
+            "length_m": 210,
+            "at_m": 0
           },
           {
             "kind": "junction",

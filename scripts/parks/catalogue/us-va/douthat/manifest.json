@@ -87,6 +87,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 146,
+            "length_m": 1480,
+            "at_m": 0
+          },
+          {
             "kind": "crossing",
             "crossing": "bridge",
             "at_m": 63
@@ -260,6 +266,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 207,
+            "length_m": 2860,
+            "at_m": 0
           },
           {
             "kind": "crossing",

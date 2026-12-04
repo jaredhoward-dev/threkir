@@ -103,6 +103,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 430,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Taiga Loop",
@@ -284,6 +290,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 270,
+            "at_m": 0
           },
           {
             "kind": "surface",
@@ -567,6 +579,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 410,
+            "at_m": 0
           },
           {
             "kind": "surface",

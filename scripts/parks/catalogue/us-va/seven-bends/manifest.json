@@ -104,6 +104,12 @@
           },
           {
             "kind": "climb",
+            "gain_m": 118,
+            "length_m": 1040,
+            "at_m": 0
+          },
+          {
+            "kind": "climb",
             "gain_m": 31,
             "length_m": 440,
             "at_m": 1238
@@ -314,6 +320,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 136,
+            "length_m": 1180,
+            "at_m": 0
           },
           {
             "kind": "climb",

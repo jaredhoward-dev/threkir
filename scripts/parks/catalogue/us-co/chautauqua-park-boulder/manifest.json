@@ -99,6 +99,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 170,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Chautauqua Trail",
@@ -330,6 +336,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 144,
+            "length_m": 1190,
+            "at_m": 0
           },
           {
             "kind": "junction",

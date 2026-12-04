@@ -92,6 +92,12 @@
           },
           {
             "kind": "climb",
+            "gain_m": 71,
+            "length_m": 720,
+            "at_m": 0
+          },
+          {
+            "kind": "climb",
             "gain_m": 18,
             "length_m": 120,
             "at_m": 776

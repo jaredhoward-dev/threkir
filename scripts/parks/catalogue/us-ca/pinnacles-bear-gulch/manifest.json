@@ -112,6 +112,12 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 378,
+            "length_m": 3200,
+            "at_m": 0
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "Pinnacles Road",

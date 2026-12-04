@@ -86,6 +86,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 90,
+            "length_m": 1700,
+            "at_m": 0
+          },
+          {
             "kind": "checkpoint",
             "at_m": 1250,
             "order": 1,
@@ -219,6 +225,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 102,
+            "length_m": 1850,
+            "at_m": 0
           },
           {
             "kind": "checkpoint",
@@ -410,6 +422,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 86,
+            "length_m": 1630,
+            "at_m": 0
           },
           {
             "kind": "junction",
@@ -687,6 +705,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 92,
+            "length_m": 1730,
+            "at_m": 0
           },
           {
             "kind": "junction",

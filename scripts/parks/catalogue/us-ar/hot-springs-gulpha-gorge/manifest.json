@@ -99,6 +99,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 490,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Hot Springs Mountain Trail",
@@ -261,6 +267,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 129,
+            "length_m": 1510,
+            "at_m": 0
           },
           {
             "kind": "junction",
