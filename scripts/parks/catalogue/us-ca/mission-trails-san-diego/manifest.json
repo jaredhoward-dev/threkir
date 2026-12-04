@@ -1,0 +1,290 @@
+{
+  "park": {
+    "slug": "mission-trails-san-diego",
+    "name": "Mission Trails Regional Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://mtrp.org/",
+    "osm_boundary": "relation/6006999"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 4,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "mission-trails-old-mission-dam-5k",
+      "name": "Mission Trails Regional Park, Old Mission Dam, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4972.2,
+      "lead_in_m": 39.3,
+      "start_line_from_lead_in_start_m": 25.3,
+      "start_finish": {
+        "lat": 32.840785,
+        "lng": -117.043144
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/86177150,way/86177151,way/86177152,way/86177154,way/86177156,way/86177157,way/86177159,way/86177160,way/86177162,way/93986750,way/127450077,way/157630408,way/162814964,way/281480460,way/389322989,way/389324033,way/389324035,way/389324037,way/389324038,way/389324041,way/389324042,way/389324043,way/389324044,way/389324045,way/673003917,way/673003919,way/673003958,way/673003959,way/673003962,way/673003963,way/674876758",
+      "source_checked_at": "2026-12-04",
+      "geojson": "mission-trails-old-mission-dam-5k.geojson",
+      "elevation_m": 118,
+      "checkpoints": [
+        {
+          "lat": 32.845449,
+          "lng": -117.042274
+        },
+        {
+          "lat": 32.845948,
+          "lng": -117.037245
+        },
+        {
+          "lat": 32.847975,
+          "lng": -117.043746
+        },
+        {
+          "lat": 32.847073,
+          "lng": -117.047582
+        },
+        {
+          "lat": 32.845089,
+          "lng": -117.046496
+        }
+      ],
+      "end_gate": {
+        "lat": 32.840785,
+        "lng": -117.043144,
+        "bearing_deg": 161.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 198,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Old Mission Dam Trailhead lot on Father Junipero Serra Trail (a parking lot on the city's park map). Walk about 200 m north from the lot onto the Grasslands Loop Trail to the start. Run the lap counterclockwise and finish where you started. The wide trails are shared with bicycles and horses; there is little shade, so bring water.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Grasslands Loop Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 311
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 420,
+            "at_m": 374
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Grasslands Loop Trail",
+            "at_m": 459
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 586
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Grasslands Loop Trail",
+            "at_m": 681
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 681
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 833,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1156
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Grasslands Loop Trail",
+            "at_m": 1229
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Grasslands Crossing Trail",
+            "at_m": 1406
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 1672
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1733
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1733
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Fortuna Perimeter Trail",
+            "at_m": 1928
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1928
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2396
+          },
+          {
+            "kind": "climb",
+            "gain_m": 68,
+            "length_m": 770,
+            "at_m": 2427
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Fortuna Saddle Trail",
+            "at_m": 3080
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Oak Canyon Trail",
+            "at_m": 3726
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3771
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4167,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4399
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4646
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4840
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4894
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4920
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 60,
+            "at_m": 4928
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Grasslands Loop Trail",
+            "at_m": 4986
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
