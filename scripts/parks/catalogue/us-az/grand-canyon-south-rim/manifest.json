@@ -11,8 +11,13 @@
     "website_url": "https://www.nps.gov/grca/planyourvisit/day-hiking.htm"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: grand-canyon-south-rim-10k: major_road_crossing; grand-canyon-south-rim-half: major_road_crossing. Details in the manifest gate_failures."
+    "status": "live",
+    "held": [
+      {
+        "course": "grand-canyon-south-rim-half",
+        "reason": "Go-live gate failed: major_road_crossing. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
     "version": 5,
@@ -34,7 +39,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-12-03",
+  "snapshot_fetched_at": "2026-12-04",
   "courses": [],
   "race_courses": [
     {
@@ -44,42 +49,77 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9703.6,
-      "lead_in_m": 351.1,
-      "start_line_from_lead_in_start_m": 202.9,
+      "lap_m": 9842.4,
+      "lead_in_m": 124.9,
+      "start_line_from_lead_in_start_m": 46.1,
       "start_finish": {
-        "lat": 36.05637,
-        "lng": -112.111176
+        "lat": 36.059513,
+        "lng": -112.106879
       },
       "surface": "mixed",
-      "geometry_source": "osm",
-      "source_ref": "way/110981725,way/111528878,way/120454980,way/120454986,way/120454989,way/126469457,way/126469460,way/164571862,way/164571863,way/171152087,way/171152094,way/208964444,way/208966662,way/297256690,way/496971385,way/496971391,way/566409730,way/566409731,way/639373429,way/700069498,way/1214450930,way/1214450931,way/1214450932,way/1361845568,way/1361845573,way/1361845586,way/1417067631,way/1418162742,way/1418162744,way/1548558980,way/1548558983,way/700069497",
-      "source_checked_at": "2026-12-03",
-      "geojson": "grand-canyon-south-rim-10k.geojson",
-      "elevation_m": 98,
-      "checkpoints": [
+      "joins": [
         {
-          "lat": 36.063842,
-          "lng": -112.112591
+          "nodes": [
+            1822326248,
+            12608621288
+          ],
+          "gap_m": 3.9
         },
         {
-          "lat": 36.061376,
-          "lng": -112.108106
+          "nodes": [
+            1822326271,
+            12608621271
+          ],
+          "gap_m": 2.8
         },
         {
-          "lat": 36.051273,
-          "lng": -112.098803
-        },
-        {
-          "lat": 36.049095,
-          "lng": -112.085891
-        },
-        {
-          "lat": 36.048349,
-          "lng": -112.102912
+          "nodes": [
+            12608621262,
+            12608621274
+          ],
+          "gap_m": 4.4
         }
       ],
-      "waypoint_count": 360,
+      "geometry_source": "osm",
+      "source_ref": "way/16849797,way/110981725,way/111528878,way/111528879,way/111529690,way/111529691,way/111529692,way/111529693,way/120454989,way/120454991,way/120454992,way/120454995,way/127569267,way/127569268,way/144433055,way/144433059,way/144433065,way/164571862,way/164571863,way/164571867,way/164572759,way/164657870,way/170991042,way/171130694,way/171152087,way/171152091,way/171152094,way/204081545,way/204081547,way/204081549,way/204081554,way/204081559,way/204081560,way/204081563,way/204082741,way/294832817,way/363527577,way/363531118,way/395928766,way/496971385,way/496971391,way/566409733,way/566409735,way/566409738,way/566409740,way/566409742,way/569506305,way/623592850,way/623592851,way/623786221,way/623786222,way/700069497,way/1214450897,way/1214450898,way/1214450899,way/1214450901,way/1214450902,way/1214450903,way/1214450922,way/1214450923,way/1214450925,way/1214450926,way/1214450927,way/1214450929,way/1214450930,way/1214450932,way/1361845565,way/1361845574,way/1361845577,way/1361845579,way/1361845580,way/1361845583,way/1361845586,way/1414105218,way/1417059615,way/1417067630,way/1417067631,way/1417067632,way/1417070318,way/1417070320,way/1418162740,way/1418162741,way/1418771236,way/1422129558,way/1422129559,way/1476229111",
+      "source_checked_at": "2026-12-04",
+      "geojson": "grand-canyon-south-rim-10k.geojson",
+      "elevation_m": 117,
+      "checkpoints": [
+        {
+          "lat": 36.065889,
+          "lng": -112.11833
+        },
+        {
+          "lat": 36.058217,
+          "lng": -112.129435
+        },
+        {
+          "lat": 36.056959,
+          "lng": -112.143529
+        },
+        {
+          "lat": 36.056245,
+          "lng": -112.132688
+        },
+        {
+          "lat": 36.055679,
+          "lng": -112.116854
+        }
+      ],
+      "start_gate": {
+        "lat": 36.059513,
+        "lng": -112.106879,
+        "bearing_deg": 224.8,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 36.059513,
+        "lng": -112.106879,
+        "bearing_deg": 44.8,
+        "half_width_m": 15
+      },
+      "waypoint_count": 495,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -88,60 +128,60 @@
           {
             "kind": "start",
             "at_m": 0,
-            "name": "Greenway"
+            "way": "path"
           },
           {
             "kind": "direction",
             "at_m": 0,
-            "rotation": "clockwise"
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "South Entrance Road",
-            "at_m": 293
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Grand Canyon Visitor Center Loop",
-            "at_m": 485
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 621
+            "rotation": "counterclockwise"
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 764
+            "at_m": 37
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 79
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 166
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 805
+            "at_m": 215
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
+            "way": "path",
+            "at_m": 332
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
             "name": "Rim Trail",
-            "at_m": 1001
+            "at_m": 433
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
             "way": "path",
-            "at_m": 1140
+            "at_m": 1452
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Rim Trail",
-            "at_m": 1188
+            "at_m": 1494
           },
           {
             "kind": "checkpoint",
@@ -150,20 +190,16 @@
             "of": 5
           },
           {
-            "kind": "turnaround",
-            "at_m": 2233
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1708
           },
           {
             "kind": "junction",
             "turn": "straight",
-            "way": "path",
-            "at_m": 3266
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
             "name": "Rim Trail",
-            "at_m": 3324
+            "at_m": 1775
           },
           {
             "kind": "checkpoint",
@@ -173,21 +209,45 @@
           },
           {
             "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4122
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rim Trail",
+            "at_m": 4182
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4585
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Rim Trail",
+            "at_m": 4686
+          },
+          {
+            "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 3434
+            "at_m": 4780
           },
           {
             "kind": "junction",
             "turn": "left",
-            "way": "path",
-            "at_m": 3579
+            "name": "Bright Angel Trail",
+            "at_m": 4852
           },
           {
             "kind": "junction",
             "turn": "straight",
-            "name": "Greenway",
-            "at_m": 4211
+            "way": "path",
+            "at_m": 4933
           },
           {
             "kind": "checkpoint",
@@ -198,8 +258,79 @@
           {
             "kind": "junction",
             "turn": "right",
-            "name": "Arizona National Scenic trail",
-            "at_m": 6628
+            "name": "Village Loop Drive Sidewalk",
+            "at_m": 5010
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Maswik Sidewalk",
+            "at_m": 5089
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Village Loop Drive",
+            "at_m": 5098
+          },
+          {
+            "kind": "rail",
+            "at_m": 5147
+          },
+          {
+            "kind": "rail",
+            "at_m": 5193
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Maswik Lodge Road",
+            "at_m": 5504
+          },
+          {
+            "kind": "rail",
+            "at_m": 5539
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5550
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Village Loop Drive",
+            "at_m": 5702
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Greenway",
+            "at_m": 5840
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Mule Road",
+            "at_m": 5949
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 6013
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Village Loop Drive",
+            "at_m": 6137
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Navajo Street",
+            "at_m": 6395
           },
           {
             "kind": "checkpoint",
@@ -210,14 +341,14 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "name": "East Rim Drive",
-            "at_m": 7019
+            "name": "Zuni Way",
+            "at_m": 7681
           },
           {
-            "kind": "junction",
-            "turn": "straight",
-            "way": "fire_road",
-            "at_m": 7470
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Yavapai Loop Road",
+            "at_m": 8266
           },
           {
             "kind": "checkpoint",
@@ -226,16 +357,80 @@
             "of": 5
           },
           {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "road",
+            "at_m": 8541
+          },
+          {
+            "kind": "road",
+            "length_m": 47,
+            "at_m": 8541
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 8541
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Greenway",
+            "at_m": 8588
+          },
+          {
             "kind": "crossing",
             "crossing": "road",
             "name": "South Entrance Road",
-            "at_m": 8883
+            "at_m": 9194
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Grand Canyon Visitor Center Loop",
+            "at_m": 9386
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 9432
           },
           {
             "kind": "junction",
             "turn": "right",
-            "name": "Greenway",
-            "at_m": 9021
+            "way": "path",
+            "at_m": 9474
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Grand Canyon Visitor Center Loop",
+            "at_m": 9618
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9726
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9767
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9921
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9963
           },
           {
             "kind": "finish",
@@ -244,16 +439,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "major_road_crossing",
-          "detail": "crosses East Rim Drive (primary) at grade with no traffic signal"
-        },
-        {
-          "check": "major_road_crossing",
-          "detail": "crosses South Entrance Road (primary) at grade with no traffic signal"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "grand-canyon-south-rim-half",
@@ -272,7 +458,7 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/110981725,way/111528878,way/120454986,way/120454989,way/126469457,way/126469460,way/171152094,way/208964444,way/208966662,way/566409730,way/566409731,way/639373429,way/700069498,way/1361845568,way/1417067631,way/1418162742,way/1418162744,way/1548558980,way/1548558983,way/700069497",
-      "source_checked_at": "2026-12-03",
+      "source_checked_at": "2026-12-04",
       "geojson": "grand-canyon-south-rim-half.geojson",
       "elevation_m": 210,
       "checkpoints": [
