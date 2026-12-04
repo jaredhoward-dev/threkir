@@ -1,0 +1,200 @@
+{
+  "park": {
+    "slug": "kings-canyon-grant-grove",
+    "name": "Kings Canyon National Park: Grant Grove",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "seki",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/seki/planyourvisit/ggdayhikesum.htm"
+  },
+  "trail_review": {
+    "checked_at": "2026-12-04",
+    "source_urls": [
+      "https://www.nps.gov/seki/planyourvisit/ggdayhikesum.htm",
+      "https://www.nps.gov/seki/planyourvisit/maps.htm",
+      "https://www.nps.gov/seki/planyourvisit/conditions.htm",
+      "https://www.nps.gov/maps/full.html?mapId=98f33b85-31e2-47ac-b0ba-b319e8c5ab92",
+      "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/1",
+      "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/2",
+      "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27SEKI%27&outFields=*&f=geojson",
+      "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_ParkAtlas2_4_HikingandBackpacking_MASTER/FeatureServer/13/query?where=1%3D1&outFields=*&f=geojson",
+      "https://www.nps.gov/seki/planyourvisit/road-information.htm",
+      "https://www.nps.gov/seki/planyourvisit/winter_driving.htm",
+      "https://www.nps.gov/seki/planyourvisit/fees.htm",
+      "https://www.nps.gov/seki/planyourvisit/sups.htm"
+    ],
+    "designated": [
+      54920528,
+      366058168,
+      485393082,
+      485393087,
+      485393093,
+      485393147,
+      716898433,
+      879356218,
+      1016378101
+    ],
+    "refused": {},
+    "fords": [],
+    "seasonal_closures": [
+      {
+        "trails": "Grant Grove Day Ride Trail, its North Grove, Gamlin Cabin and Grant Tree connectors, the North Boundary Trail and the Crystal Springs to Grant Grove Stables Trail (Prescribed Burn Units 1 and 2), and the North Grove Loop and Sunset Trail area (Units 3 and 4): both courses walk the Day Ride, Corrals, Lone Pine and North Boundary trails under Units 1 and 2",
+        "closure": "Closed for the Grant Grove prescribed burn from October 17-19, 2026, and afterwards for tree-falling hazards; NPS gives no reopening date, so no dates are recorded here and the courses load open with this notice (decisions § 2865).",
+        "source_urls": [
+          "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/1",
+          "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/2",
+          "https://www.nps.gov/seki/planyourvisit/conditions.htm",
+          "https://www.nps.gov/maps/full.html?mapId=98f33b85-31e2-47ac-b0ba-b319e8c5ab92"
+        ]
+      }
+    ],
+    "access_notes": [
+      "The NPS Public Trails layer has no lines for SEKI (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27SEKI%27&returnCountOnly=true&f=json answered 0, checked 2026-12-04), so every walked way was checked instead against the Trails layer of the parks' own Sequoia & Kings Canyon Park Atlas, linked from the park's maps page: each lies within 25 m of a park trail line for at least 90% of its length, and OSM ways that follow no park line, or are tagged informal=yes, were removed before scouting (https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_ParkAtlas2_4_HikingandBackpacking_MASTER/FeatureServer/13/query?where=1%3D1&outFields=*&f=geojson, checked 2026-12-04).",
+      "Trail closure: the parks' closure map closes the Grant Grove Day Ride Trail and its connectors, the North Boundary Trail and the Crystal Springs to Grant Grove Stables Trail for Grant Grove Prescribed Burn Units 1 and 2 (beginning October 17 and 18, 2026), and Units 3 and 4 around the North Grove from October 19, with no end date (closure records last edited 2026-10-16). The current-conditions page, last updated November 24, 2026, says \"Some trails within the Grant Grove area are closed due to tree falling hazards following a recent prescribed burn\". Both courses use the Day Ride, Corrals, Lone Pine and North Boundary trails, so check the closure map or ask at the Kings Canyon Visitor Center in Grant Grove before running, and do not enter a closed trail (https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/1, https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/SEKI_Administrative_Closures_Public/FeatureServer/2, https://www.nps.gov/seki/planyourvisit/conditions.htm, https://www.nps.gov/maps/full.html?mapId=98f33b85-31e2-47ac-b0ba-b319e8c5ab92, checked 2026-12-04).",
+      "The Grant Grove day-hikes page lists the General Grant Tree Trail, North Grove Loop, Dead Giant Loop, Sunset Trail, Park Ridge and Big Stump trails (https://www.nps.gov/seki/planyourvisit/ggdayhikesum.htm, checked 2026-12-04).",
+      "The Generals Highway between Grant Grove and Lodgepole is unplowed and often closed by snow from the Friday after January 1 to the third Friday in March; Highway 180 into Grant Grove from Fresno stays open, and General Grant Tree Road may close with snow (https://www.nps.gov/seki/planyourvisit/road-information.htm, checked 2026-12-04).",
+      "Tire chains or cables are often required on park roads from fall through spring, most often November through March, and NPS recommends carrying them in that season whatever the conditions (https://www.nps.gov/seki/planyourvisit/winter_driving.htm, checked 2026-12-04).",
+      "Entrance fee: $35 per private vehicle or $20 per person on foot or bicycle, valid 1-7 days, plus $100 per person for non-US residents aged 16 and over; no entry reservations are needed (https://www.nps.gov/seki/planyourvisit/fees.htm, checked 2026-12-04).",
+      "Pets are not allowed on any trails in the parks (https://www.nps.gov/seki/planyourvisit/ggdayhikesum.htm, checked 2026-12-04).",
+      "An organised event needs a special use permit; ask the park by email with the subject line \"Attn: Special Use Permits\" (https://www.nps.gov/seki/planyourvisit/sups.htm, checked 2026-12-04)."
+    ]
+  },
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "kings-canyon-grant-grove-5k",
+      "name": "Kings Canyon National Park, Grant Grove 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "laps": 1,
+      "surface": "trail",
+      "osm_ways": [
+        54920528,
+        366058168,
+        485393082,
+        485393087,
+        485393093,
+        485393147,
+        716898433,
+        879356218,
+        1016378101
+      ],
+      "lead_in_via": [
+        4781623122,
+        4781623022,
+        3700495195,
+        4781636124,
+        3700495194
+      ],
+      "loop_via": [
+        3700495194,
+        691107847,
+        691107831,
+        691105713,
+        3700495203,
+        691105939,
+        691105935,
+        1280028765,
+        3700495202,
+        691105723,
+        4781615537,
+        4781639021,
+        4781618328,
+        9374391291,
+        6733367172,
+        6733367159,
+        6733383887,
+        8180330124,
+        691105418,
+        6733383971,
+        6733384054,
+        6733384055,
+        9374391236,
+        9374391250,
+        8180330178,
+        9374391286,
+        4781615539,
+        8180330204,
+        4781618328,
+        4781622147,
+        4781615537,
+        3700495194
+      ],
+      "start_note": "Start and finish on the paved paths beyond the General Grant Tree, about 250 m from the General Grant Tree lot. One 4.9 km lap: out on the paved General Grant Trail past the General Grant Tree, a short way along the North Boundary Trail, up the Lone Pine Trail, along the Corrals Trail, back by the Grant Grove Day Ride Trail and the North Boundary Trail, and round the Grant Tree Loop. Trail at about 1,925-2,040 m, about 163 m of climb. The Day Ride, Corrals, Lone Pine and North Boundary trails on this course were closed for the Grant Grove prescribed burn from October 2026 with no reopening date set: check the parks' closure map before running.",
+      "route_guide": {
+        "getting_there": "Park at the General Grant Tree lot at the end of General Grant Tree Road, off Highway 180 north of Grant Grove Village, and walk the paved General Grant Trail toward the General Grant Tree; the start line is on the paved paths north-east of the tree, about 250 m from the lot.",
+        "ground_checked_at": null
+      },
+      "checkpoints_per_lap": 3
+    },
+    {
+      "slug": "kings-canyon-grant-grove-10k",
+      "name": "Kings Canyon National Park, Grant Grove 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "laps": 2,
+      "surface": "trail",
+      "osm_ways": [
+        54920528,
+        366058168,
+        485393082,
+        485393087,
+        485393093,
+        485393147,
+        716898433,
+        879356218,
+        1016378101
+      ],
+      "lead_in_via": [
+        4781623122,
+        4781623022,
+        3700495195,
+        4781636124,
+        3700495194
+      ],
+      "loop_via": [
+        3700495194,
+        691107847,
+        691107831,
+        691105713,
+        3700495203,
+        691105939,
+        691105935,
+        1280028765,
+        3700495202,
+        691105723,
+        4781615537,
+        4781639021,
+        4781618328,
+        9374391291,
+        6733367172,
+        6733367159,
+        6733383887,
+        8180330124,
+        691105418,
+        6733383971,
+        6733384054,
+        6733384055,
+        9374391236,
+        9374391250,
+        8180330178,
+        9374391286,
+        4781615539,
+        8180330204,
+        4781618328,
+        4781622147,
+        4781615537,
+        3700495194
+      ],
+      "start_note": "Start and finish on the paved paths beyond the General Grant Tree, about 250 m from the General Grant Tree lot. Two 4.9 km laps: out on the paved General Grant Trail past the General Grant Tree, a short way along the North Boundary Trail, up the Lone Pine Trail, along the Corrals Trail, back by the Grant Grove Day Ride Trail and the North Boundary Trail, and round the Grant Tree Loop. Trail at about 1,925-2,040 m, about 329 m of climb. The Day Ride, Corrals, Lone Pine and North Boundary trails on this course were closed for the Grant Grove prescribed burn from October 2026 with no reopening date set: check the parks' closure map before running.",
+      "route_guide": {
+        "getting_there": "Park at the General Grant Tree lot at the end of General Grant Tree Road, off Highway 180 north of Grant Grove Village, and walk the paved General Grant Trail toward the General Grant Tree; the start line is on the paved paths north-east of the tree, about 250 m from the lot.",
+        "ground_checked_at": null
+      },
+      "checkpoints_per_lap": 3
+    }
+  ]
+}
