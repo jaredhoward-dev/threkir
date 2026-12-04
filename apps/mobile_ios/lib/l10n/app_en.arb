@@ -30661,7 +30661,7 @@
   },
   "parkGuideRail": "{at}: cross the railway. Stop, look and listen for trains.",
   "@parkGuideRail": {
-    "description": "Park course route guide (#1545, web parks.guide.rail): a railway crossed at grade (decisions § 2827).",
+    "description": "Park course route guide (web parks.guide.rail): a railway crossed at grade (decisions § 2827).",
     "placeholders": {
       "at": {
         "type": "String"

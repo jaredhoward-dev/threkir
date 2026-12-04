@@ -1,7 +1,7 @@
 // Where a course crosses a railway at grade, so its route guide can say
 // "cross the railway: stop, look and listen" and the go-live gate can hold a
 // course that crosses a main line where no pedestrian crossing is mapped
-// (issue #1545, decisions § 2827). Like `road_crossings.mjs`: the snapshot
+// (decisions § 2827). Like `road_crossings.mjs`: the snapshot
 // holds only the ways a course walks, so a node it shares with a railway is
 // invisible there; `fetch_snapshot.mjs` adds the railways through the course's
 // nodes as the snapshot's `rail_crossings`, and this module turns them into

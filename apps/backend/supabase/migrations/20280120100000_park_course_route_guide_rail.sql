@@ -1,5 +1,5 @@
 -- A park course's route guide tells a runner where the course crosses a
--- railway at grade (issue #1545, decisions § 2827): a new `rail` step kind,
+-- railway at grade (decisions § 2827): a new `rail` step kind,
 -- `{ kind: 'rail', at_m }`, with no other field, written where the course's
 -- walked node sequence crosses a running railway (`railway=rail`,
 -- `light_rail`, `narrow_gauge` or `preserved`, not on a bridge or in a tunnel) on a node it
