@@ -82,7 +82,6 @@ export const DOC_FILES = [
 	'docs/custom_watch/performance_path.md',
 	'docs/custom_watch/bom.md',
 	'docs/custom_watch/parts.md',
-	'docs/custom_watch/competitive_landscape.md',
 	'docs/custom_watch/vendor_research.md',
 	'apps/custom_watch/CLAUDE.md',
 	'apps/custom_watch/local_testing.md',
