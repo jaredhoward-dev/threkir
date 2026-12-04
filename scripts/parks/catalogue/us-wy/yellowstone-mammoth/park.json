@@ -66,9 +66,9 @@
    "Both start lines are on the Howard Eaton Trail above the Upper Terrace Drive parking areas, which are reached from the Grand Loop Road south of the village; the park's road page projects Mammoth Hot Springs to Norris open to regular vehicles from April 16 to October 31, 2027 and does not list Upper Terrace Drive's own dates, so outside that season park in the village and walk in (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-04)."
   ],
   "road_connectors": {
-   "24080081": "Cottage Lane: the Beaver Ponds Trail's south end (node 10181792141) is a node of this compacted employee-housing lane behind the Mammoth Hot Springs Hotel, the trailhead the park's Beaver Ponds page places at the start of Old Gardiner Road; the course follows the lane 19 m to Juniper Street (decisions § 2851, § 2861).",
-   "15757530": "Juniper Street: 87 m from Cottage Lane to the village sidewalk at node 2828166640; with Cottage Lane one 106 m road stretch, the link between the trail's hotel trailhead and the village walks the park's page says the loop begins and ends in (decisions § 2861).",
-   "278400564": "Grand Loop Road, 63 m by the hotel between the sidewalk crossing (node 2823796967) and the sidewalk to Liberty Cap (node 6021323389): OSM tags the road sidewalk=right and maps no separate sidewalk there, while the NPS Public Trails layer draws a pedestrian line along it within 19 m (decisions § 2861)."
+   "24080081": "Cottage Lane: the Beaver Ponds Trail's south end (node 10181792141) is a node of this compacted employee-housing lane behind the Mammoth Hot Springs Hotel, the trailhead the park's Beaver Ponds page places at the start of Old Gardiner Road; the course follows the lane 19 m to Juniper Street (decisions § 2851, § 2860).",
+   "15757530": "Juniper Street: 87 m from Cottage Lane to the village sidewalk at node 2828166640; with Cottage Lane one 106 m road stretch, the link between the trail's hotel trailhead and the village walks the park's page says the loop begins and ends in (decisions § 2860).",
+   "278400564": "Grand Loop Road, 63 m by the hotel between the sidewalk crossing (node 2823796967) and the sidewalk to Liberty Cap (node 6021323389): OSM tags the road sidewalk=right and maps no separate sidewalk there, while the NPS Public Trails layer draws a pedestrian line along it within 19 m (decisions § 2860)."
   }
  },
  "courses": [],
