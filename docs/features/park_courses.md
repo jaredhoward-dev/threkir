@@ -1565,7 +1565,9 @@ changes and climbs on the way, the checkpoints and the laps.
   for each stretch along a way the park's `trail_review.road_connectors` lists
   (at most 250 m each, or the build refuses the course; a `trail_review.joins`
   step across a near-miss junction is read as the trail either side and adds
-  none), a junction
+  none; a `trail_review.land_manager_connectors` stretch is read as the trail
+  the land manager's layer names, a junction onto it like any other, decisions
+  § 2863), a junction
   between unnamed ways only where the snapshot shows a branch and the course
   turns, crossings from `bridge` / `ford` tags (and a ford wherever a way `trail_review.fords` lists crosses one of the snapshot's `waterways` and the stream carries on past it: no culvert, no stream that only ends on the trail; decisions § 2664), a road crossing for each motor
   road the course crosses at grade (from the snapshot's `road_crossings`, which
@@ -2006,7 +2008,8 @@ park out. The checks and their limits (`GATE_VERSION` 5):
 | `rail_crossing` | it crosses a running line (`rail`, `light_rail`, `narrow_gauge` or `preserved`) that is not a siding, yard or spur (`service=*`) and whose `usage` is `main` or unset, at grade, on a node OSM maps as no crossing (neither `railway=crossing` nor `railway=level_crossing`) | A runner is sent across the tracks only where someone mapped a crossing for people; an unknown line counts as main; a marked branch, industrial or tourist line, or a mapped crossing, is the route guide's `rail` step alone (§ 2827) |
 | `road_connector` | one stretch along a road connector runs over 250 m | `ROAD_CONNECTOR_MAX_M` (§ 2592) |
 | `road_share` | road stretches make up over 15 % of the course | The longest committed share is Cold Harbor's 10.1 % a lap |
-| `join_gap` (park) | a `trail_review.joins` entry spans over 10 m, or a motor road (any class, named or not, open to motors, not on a bridge or in a tunnel) runs across its step between its two nodes | `JOIN_MAX_M` (§ 2592); a road across the step touches no course node, so no crossing read can see it (§ 2817) |
+| `join_gap` (park) | a `trail_review.joins` entry spans over 10 m, or a motor road (any class, named or not, open to motors, not on a bridge or in a tunnel) runs across its step between its two nodes; a `trail_review.land_manager_connectors` entry names no layer and feature or its line was not fetched, runs over 250 m, has an end node over 10 m from the cited line, or has a motor road across it | `JOIN_MAX_M` (§ 2592); a road across the step touches no course node, so no crossing read can see it (§ 2817); `LAND_MANAGER_CONNECTOR_MAX_M` and `ON_LINE_MAX_M` (§ 2863) |
+| `join_gap` (course) | land-manager connectors make up over 5 % of the course | `LAND_MANAGER_SHARE_MAX`: OSM sees nothing of a connector's ground (§ 2863) |
 | `lead_in` | a lapped race course's start line sits on a lead-in edge its lap also walks, under 10 m up the lead-in, or within 10 m of any part of the lap in a straight line; out-and-back and point-to-point races are exempt | `LEAD_IN_MIN_M`, a phone's GPS error: a start nearer the lap than that is on the lap to a recorded run (§ 2817) |
 | `backtrack` | a lap (for a loop or point-to-point course, the whole course) re-runs over 15 % of ground it already covered; an out-and-back is exempt | The owner's 15 % per-lap cap (#1430) |
 | `stub` | a lap (for a course with no laps, the whole course) runs out to a node and straight back for under 60 m each way | The route guide gives a turnaround step only from 60 m (`TURNAROUND_MIN_M`, § 2655), so a shorter stub is one a runner skips and runs short; § 2735 refused it at Cades Cove by hand. A longer out-and-back is a guide turnaround and counts toward `backtrack` (§ 2827) |
@@ -2046,6 +2049,42 @@ release (preview it first with a `dry_run` dispatch: the course moves from
 The fixture park in `seed.sql` is fictional and exists only so local and CI
 stacks have something to render.
 
+
+### Land-manager connectors
+
+Where OSM leaves a trail broken by more than a join may close (`JOIN_MAX_M`,
+10 m), and the land manager's own trail layer draws the trail continuous
+across the gap, the park may cross it on that layer's line instead of waiting
+for the path to be mapped (decisions § 2863). OSM is never edited from here.
+
+- **Spec.** `trail_review.land_manager_connectors`: a list of `{ nodes: [a, b],
+  layer_url, feature_id, reason }`, the two OSM nodes either side of the gap,
+  the ArcGIS FeatureServer layer (the NPS Public Trails layer,
+  `NPS_PUBLIC_TRAILS_URL`, or a USFS or state equivalent) and the feature the
+  trail is drawn on, and why. Code: `scripts/parks/lib/land_manager_connectors.mjs`.
+- **Snapshot.** `fetch_snapshot.mjs` (or `--land-manager-lines-only`) writes
+  each cited feature's line to `land_manager_lines`, keyed
+  `<layer url>#<feature id>`, with its trail name and `queried_at` date, and
+  fetches the motor roads around each connector into `join_roads`.
+- **Geometry.** The build draws the connector from node `a`, along the cited
+  line between the points nearest each node, to node `b`: the land manager's
+  shape, never a straight step. Its inner nodes get negative ids and an
+  elevation interpolated between the two end nodes. The scout, given the park
+  folder, adds the connectors to its network.
+- **Gate.** The park stages on `join_gap` for a connector with no source or no
+  fetched line, one over 250 m (`LAND_MANAGER_CONNECTOR_MAX_M`, the same bound
+  as a road connector: a connector links mapped trail, it does not stand in for
+  a whole trail), one whose end node lies over 10 m from the cited line
+  (`ON_LINE_MAX_M`, a phone's GPS error), or one a motor road crosses; on
+  `source_data` when its `join_roads` were not fetched; and a course stages on
+  `join_gap` when connectors make up over 5 % of it (`LAND_MANAGER_SHARE_MAX`,
+  a third of `ROAD_SHARE_MAX`, because OSM sees nothing of a connector's
+  ground: no surface, access, crossing or stream).
+- **Manifest, payload, guide.** Each course lists the connectors it walks as
+  `land_manager_connectors` (nodes, length, layer, feature), its `source_ref`
+  cites `land_manager/<layer url>#<feature id>` after its OSM ways, and the
+  route guide reads the connector as the trail the layer names.
+
 ## SEO
 
 A course's indexable page is `/share/course/<region>/<park>/<course>`, served
@@ -2083,6 +2122,12 @@ a credit the `route_gpx` pair writes into GPX `<metadata>`:
 | `nps` | National Park Service | none claimed | nps.gov |
 | `agency` | the park | none claimed | the park's `website_url` (https only) |
 | `traced` | none (drawn by us) | none | the park's `website_url` |
+
+A course that crosses a land-manager connector (decisions § 2863) keeps
+`geometry_source` `osm`; its `source_ref` adds `land_manager/<layer url>#<feature id>`
+for each connector after its OSM ways, and the park manifest's `attribution`
+adds "trail connectors: the land manager's trail map, cited per course". The
+NPS Public Trails layer is public domain, so no licence changes.
 
 The `<desc>` carries one English sentence ("Course line © OpenStreetMap
 contributors, available under the Open Database License (ODbL)."); KML gets
