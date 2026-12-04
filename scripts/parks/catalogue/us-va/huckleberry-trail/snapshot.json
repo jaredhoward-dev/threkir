@@ -2188,6 +2188,54 @@
    }
   }
  },
+ "rail_crossings": {
+  "fetched_at": "2026-12-04",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-04T02:20:33Z",
+  "nodes": {
+   "274448987": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:barrier": "no",
+     "railway": "crossing"
+    },
+    "lines": [
+     {
+      "id": 139502926,
+      "tags": {
+       "railway": "rail",
+       "service": "siding"
+      },
+      "arms": [
+       {"node":1529245984,"lat":37.1705343,"lon":-80.4302473},
+       {"node":13608602750,"lat":37.1703852,"lon":-80.4300298}
+      ]
+     }
+    ]
+   },
+   "2898041132": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "railway": "crossing"
+    },
+    "lines": [
+     {
+      "id": 169667451,
+      "tags": {
+       "name": "Blacksburg Branch",
+       "railway": "rail",
+       "usage": "branch"
+      },
+      "arms": [
+       {"node":2123277009,"lat":37.1561004,"lon":-80.4259848},
+       {"node":2123277008,"lat":37.1556741,"lon":-80.4258894}
+      ]
+     }
+    ]
+   }
+  }
+ },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
