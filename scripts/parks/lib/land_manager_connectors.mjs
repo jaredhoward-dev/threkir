@@ -43,8 +43,8 @@ export const LAND_MANAGER_CONNECTOR_MAX_M = 250;
 export const LAND_MANAGER_SHARE_MAX = 0.05;
 
 /**
- * How far each end node may lie from the cited line, and the bound every
- * point of the connector's own line is checked against. `JOIN_MAX_M`'s
+ * How far each end node may lie from the cited line; the points between the
+ * ends are the cited line's own, so only the ends are checked. `JOIN_MAX_M`'s
  * reasoning: within a phone's GPS error the OSM node is on the land manager's
  * trail; further, the two sources disagree about where the trail is.
  */
