@@ -1,0 +1,218 @@
+{
+  "park": {
+    "slug": "chattahoochee-river-cochran-shoals",
+    "name": "Chattahoochee River National Recreation Area: Cochran Shoals",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "chat",
+    "region_code": "US-GA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/chat/planyourvisit/maps.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 4,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "chattahoochee-river-cochran-shoals-5k",
+      "name": "Cochran Shoals, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4949.6,
+      "lead_in_m": 48.2,
+      "start_line_from_lead_in_start_m": 23,
+      "start_finish": {
+        "lat": 33.924241,
+        "lng": -84.443631
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/9117231,way/9152678,way/44190819,way/44190820,way/54252717,way/54252737,way/54252738,way/54252747,way/54252761,way/54252762,way/54252778,way/54252793,way/54252797,way/157326789,way/313842837,way/368369510,way/958674572,way/1101198929,way/1101198930",
+      "source_checked_at": "2026-12-04",
+      "geojson": "chattahoochee-river-cochran-shoals-5k.geojson",
+      "elevation_m": 61,
+      "checkpoints": [
+        {
+          "lat": 33.918024,
+          "lng": -84.439869
+        },
+        {
+          "lat": 33.910417,
+          "lng": -84.448675
+        },
+        {
+          "lat": 33.91766,
+          "lng": -84.449271
+        }
+      ],
+      "start_gate": {
+        "lat": 33.924241,
+        "lng": -84.443631,
+        "bearing_deg": 198.2,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 33.924241,
+        "lng": -84.443631,
+        "bearing_deg": 18.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 171,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the NPS Columns Drive Parking Lot (fee) at the end of Columns Drive, the lot the NPS unit map marks. The start line is about 500 m north-west of the lot, on the trails that climb the hillside from the north end of the fitness loop toward Sope Creek. The fitness loop and the multi-use trails are shared with cyclists.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 25
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Cochran Shoals",
+            "at_m": 560
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 752
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 840
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 938
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1145
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1145
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1869
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1869
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2167
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2471
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3134
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Cochran Shoals",
+            "at_m": 3360
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3360
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 48,
+            "length_m": 620,
+            "at_m": 3967
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4020
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
