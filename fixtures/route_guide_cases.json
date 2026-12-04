@@ -3305,6 +3305,129 @@
      ]
     }
    ]
+  },
+  {
+   "name": "a two-lap course with rail crossings: the summary keeps lap 1's rail step with the turns and not the last lap's, and the full view reads each where it is (decisions § 2827)",
+   "guide": {
+    "version": 1,
+    "lang": "en",
+    "getting_there": null,
+    "steps": [
+     {
+      "kind": "start",
+      "at_m": 0,
+      "name": "Horseshoe Lake Trail"
+     },
+     {
+      "kind": "direction",
+      "at_m": 0,
+      "rotation": "clockwise"
+     },
+     {
+      "kind": "rail",
+      "at_m": 300
+     },
+     {
+      "kind": "junction",
+      "at_m": 600,
+      "turn": "left",
+      "name": "Taiga Trail"
+     },
+     {
+      "kind": "lap",
+      "at_m": 2000,
+      "lap": 2,
+      "of": 2
+     },
+     {
+      "kind": "junction",
+      "at_m": 3900,
+      "turn": "right",
+      "name": "Spur Trail"
+     },
+     {
+      "kind": "rail",
+      "at_m": 3950
+     },
+     {
+      "kind": "finish",
+      "at_m": 4000
+     }
+    ]
+   },
+   "summary": [
+    {
+     "key": "startNamed",
+     "name": "Horseshoe Lake Trail"
+    },
+    {
+     "key": "clockwise"
+    },
+    {
+     "key": "laps",
+     "total": 2
+    },
+    {
+     "key": "rail",
+     "at": 300
+    },
+    {
+     "key": "leftNamed",
+     "at": 600,
+     "name": "Taiga Trail"
+    },
+    {
+     "key": "lap",
+     "at": 2000,
+     "n": 2,
+     "total": 2
+    },
+    {
+     "key": "finish",
+     "at": 4000
+    }
+   ],
+   "sections": [
+    {
+     "lap": 1,
+     "from": 0,
+     "to": 2000,
+     "lines": [
+      {
+       "key": "rail",
+       "at": 300
+      },
+      {
+       "key": "leftNamed",
+       "at": 600,
+       "name": "Taiga Trail"
+      }
+     ]
+    },
+    {
+     "lap": 2,
+     "from": 2000,
+     "to": 4000,
+     "lines": [
+      {
+       "key": "repeatLoop"
+      },
+      {
+       "key": "rightNamed",
+       "at": 3900,
+       "name": "Spur Trail"
+      },
+      {
+       "key": "rail",
+       "at": 3950
+      },
+      {
+       "key": "finish",
+       "at": 4000
+      }
+     ]
+    }
+   ]
   }
  ]
 }
