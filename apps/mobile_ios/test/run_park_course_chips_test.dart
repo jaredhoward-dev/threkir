@@ -93,6 +93,7 @@ class _OpeningApi extends _FakeApi {
           geometrySource: 'osm',
           checkpoints: const [],
           seasonalClosures: const [],
+          seasonOpenEnded: false,
           createdAt: created,
         ),
         segment: GlobalSegmentRow(
