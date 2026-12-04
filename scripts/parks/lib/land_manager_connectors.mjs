@@ -403,3 +403,66 @@ export function connectorShareFailure(sequence, nodes, ways, lengthM) {
 		detail: `${Math.round((m / lengthM) * 1000) / 10} % of the course runs on land-manager connectors, over ${LAND_MANAGER_SHARE_MAX * 100} %`,
 	};
 }
+
+/**
+ * The features to fetch for a park's connectors, one per cited
+ * `<layer url>#<feature id>`, in the order first cited. An entry naming no
+ * layer or feature is left out: the gate refuses it by name.
+ *
+ * @param {ConnectorSpec[]} specs
+ * @returns {Array<{ key: string, layer_url: string, feature_id: number }>}
+ */
+export function landManagerLineRequests(specs) {
+	/** @type {Map<string, { key: string, layer_url: string, feature_id: number }>} */
+	const out = new Map();
+	for (const c of specs) {
+		if (typeof c.layer_url !== 'string' || !Number.isInteger(c.feature_id)) continue;
+		const key = lineKey(c.layer_url, c.feature_id);
+		if (!out.has(key)) out.set(key, { key, layer_url: c.layer_url, feature_id: c.feature_id });
+	}
+	return [...out.values()];
+}
+
+/**
+ * The circle to search for motor roads round each built connector, in the
+ * shape `joinRoadsQuery` takes for a join: the two ends, and a `gapM` twice
+ * the farthest any point of the connector lies from the ends' midpoint, so
+ * the circle holds a connector that bends away along its line as well as one
+ * that runs straight.
+ *
+ * @param {ConnectorWay[]} ways `connectorWays(...).ways`
+ * @param {Record<string, Node>} nodes OSM and synthetic nodes together
+ * @returns {Array<{ a: { lat: number, lon: number }, b: { lat: number, lon: number }, gapM: number }>}
+ */
+export function connectorSearchCircles(ways, nodes) {
+	return ways.map((w) => {
+		const [a, b] = [nodes[String(w.nodes[0])], nodes[String(w.nodes[w.nodes.length - 1])]];
+		const mid = { lat: (a.lat + b.lat) / 2, lng: (a.lon + b.lon) / 2 };
+		const reach = Math.max(...w.nodes.map((id) => haversineM(mid, { lat: nodes[String(id)].lat, lng: nodes[String(id)].lon })));
+		return { a: { lat: a.lat, lon: a.lon }, b: { lat: b.lat, lon: b.lon }, gapM: reach * 2 };
+	});
+}
+
+/**
+ * A snapshot with its `land_manager_lines` and `join_roads` replaced, as
+ * `fetch_snapshot.mjs --land-manager-lines-only` writes it: the rest kept in
+ * order, then `join_roads`, `land_manager_lines` and `course_ends` last, each
+ * left out when null or absent.
+ *
+ * @param {Record<string, unknown>} snapshot
+ * @param {Record<string, LandManagerLine> | null} lines
+ * @param {unknown} joinRoads
+ */
+export function snapshotWithLandManagerLines(snapshot, lines, joinRoads) {
+	const rest = { ...snapshot };
+	const courseEnds = rest.course_ends;
+	delete rest.land_manager_lines;
+	delete rest.join_roads;
+	delete rest.course_ends;
+	return {
+		...rest,
+		...(joinRoads ? { join_roads: joinRoads } : {}),
+		...(lines ? { land_manager_lines: lines } : {}),
+		...(courseEnds ? { course_ends: courseEnds } : {}),
+	};
+}

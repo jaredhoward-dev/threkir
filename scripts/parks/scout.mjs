@@ -37,8 +37,7 @@ import path from 'node:path';
 import { fetchOverpass } from './lib/overpass.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { JOIN_MAX_M } from './lib/course_geometry.mjs';
-import { connectorSpecs, connectorWays } from './lib/land_manager_connectors.mjs';
-import { NEAR_MISS_MAX_M, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
+import { NEAR_MISS_MAX_M, addLandManagerConnectors, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
 import { LEAD_IN_MIN_M } from './lib/golive_gate.mjs';
 import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
 
@@ -128,13 +127,9 @@ async function main() {
 		if (typeof opts.save === 'string') fs.writeFileSync(opts.save, JSON.stringify(body));
 	}
 	const { ways, nodes } = parseOverpass(body);
-	const specs = connectorSpecs(parkSpec?.trail_review).filter((c) => c.nodes.every((id) => String(id) in nodes));
-	if (specs.length > 0) {
-		const snapshot = JSON.parse(readIfExists(path.join(rest[0], 'snapshot.json')) ?? '{}');
-		const built = connectorWays(specs, nodes, snapshot.land_manager_lines);
+	const built = addLandManagerConnectors(ways, nodes, parkSpec?.trail_review, () => JSON.parse(readIfExists(path.join(rest[0], 'snapshot.json')) ?? '{}').land_manager_lines);
+	if (built) {
 		for (const u of built.unsourced) console.warn(`Land-manager connector ${u.spec.nodes.join('-')} ${u.why}; left out of the network.`);
-		Object.assign(nodes, built.nodes);
-		for (const w of built.ways) ways.push({ id: w.id, nodes: w.nodes, tags: w.tags });
 		console.warn(`Land-manager connectors in the network: ${built.ways.map((w) => `${w.spec.nodes.join('-')} (${Math.round(w.lengthM)} m)`).join(', ') || 'none'}.`);
 	}
 	const excludeWayIds = typeof opts['exclude-ways'] === 'string' ? opts['exclude-ways'].split(',').map(Number) : [];
