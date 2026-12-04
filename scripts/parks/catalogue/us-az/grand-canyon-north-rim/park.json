@@ -1,0 +1,167 @@
+{
+ "park": {
+  "slug": "grand-canyon-north-rim",
+  "name": "Grand Canyon National Park: North Rim",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "grca",
+  "region_code": "US-AZ",
+  "country_code": "US",
+  "timezone": "America/Phoenix",
+  "website_url": "https://www.nps.gov/grca/northrimstatus.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-04",
+  "source_urls": [
+   "https://www.nps.gov/grca/northrimstatus.htm",
+   "https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf",
+   "https://www.nps.gov/grca/index.htm",
+   "https://www.nps.gov/grca/planyourvisit/basicinfo.htm",
+   "https://www.nps.gov/grca/planyourvisit/key-messages.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRCA%27&outFields=*&f=geojson",
+   "https://www.nps.gov/grca/planyourvisit/hours.htm",
+   "https://www.nps.gov/grca/getinvolved/sup.htm"
+  ],
+  "designated": [
+   128193727,
+   128193730,
+   175610715
+  ],
+  "refused": {},
+  "fords": [],
+  "seasonal_closures": [
+   {
+    "trails": "All North Rim trails, these courses included",
+    "closure": "The North Rim closed for the 2026 winter season at the North Rim Entrance Station on November 30, 2026, and NPS anticipates reopening it on May 15, 2027; Highway 67 stays open to the entrance station, but nothing beyond it. NPS dates each winter's closure only for that winter, so this is recorded as a one-off closure and the next winter's dates go in when the park publishes them.",
+    "source_urls": [
+     "https://www.nps.gov/grca/northrimstatus.htm",
+     "https://www.nps.gov/grca/index.htm"
+    ],
+    "courses": "all",
+    "closed_from": "2026-11-30",
+    "reopens_on": "2027-05-15"
+   },
+   {
+    "trails": "Transept Trail between the campground and the administrative area; the administrative area",
+    "closure": "After the 2025 Dragon Bravo Fire, NPS's 2026 North Rim map (last updated July 2, 2026) lists the Transept Trail as closed between the campground and the administrative area and between the campground and the former Grand Canyon Lodge, open only beside the campground, and marks the administrative area closed. Both courses run the Transept Trail from the campground south to the Nature Trail and the Nature Trail beside the administrative area. NPS gives no reopening date, so this entry closes nothing in the database by itself: check the North Rim status page before the 2027 season and date or lift it then.",
+    "source_urls": [
+     "https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf",
+     "https://www.nps.gov/grca/northrimstatus.htm"
+    ]
+   }
+  ],
+  "access_notes": [
+   "The North Rim closed for the winter on November 30, 2026 and NPS anticipates reopening it on May 15, 2027 (https://www.nps.gov/grca/northrimstatus.htm, last updated December 1, 2026, checked 2026-12-04).",
+   "The 2025 Dragon Bravo Fire destroyed the Grand Canyon Lodge, the North Rim Visitor Center and many cabins; NPS asks visitors to be fully self-sufficient, with no power, water or other services and limited cell service, and warns of falling trees, unstable slopes and debris flows even outside the burn (https://www.nps.gov/grca/northrimstatus.htm and https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf, checked 2026-12-04).",
+   "NPS's 2026 map lists the Transept Trail as closed between the campground and the administrative area since the fire, with no reopening date, and both courses run that stretch; check the status page before running them (https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf, last updated July 2, 2026, checked 2026-12-04).",
+   "All water on the North Rim is off (https://www.nps.gov/grca/planyourvisit/key-messages.htm, last updated December 3, 2026, checked 2026-12-04).",
+   "The courses run at about 2,490-2,550 m above sea level, and NPS says the North Rim's height (8,000 ft, 2,438 m) and dry air may bring dehydration, nausea, shortness of breath and exhaustion (https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf, checked 2026-12-04).",
+   "The Bridle Path is shared with leashed pets, stock and bicycles; leashed pets are also allowed on the Transept Trail (https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf, checked 2026-12-04).",
+   "Every visitor needs an entrance pass (https://www.nps.gov/grca/planyourvisit/hours.htm, checked 2026-12-04), and an organised race or group event comes under the park's special use permits (https://www.nps.gov/grca/getinvolved/sup.htm, checked 2026-12-04).",
+   "Both courses cross Grand Canyon Highway (AZ 67) on the Bridle Path just north of the Bright Angel Point parking area, going out and coming back, and North Rim Campground Road once a lap, all at grade where map data shows no traffic light, so stop and look for cars at each (https://www.openstreetmap.org/way/569718367 and https://www.openstreetmap.org/way/16835065, checked 2026-12-04).",
+   "Ways were kept where they lie within 25 m of a line in the NPS Public Trails layer for GRCA (the Bridal Path, Transept and Nature lines); unnamed paths off those lines were left out (https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27GRCA%27&outFields=*&f=geojson, checked 2026-12-04)."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "grand-canyon-north-rim-5k",
+   "name": "Grand Canyon National Park, North Rim 5 km",
+   "race_distance": "5k",
+   "course_shape": "loop",
+   "laps": 1,
+   "surface": "trail",
+   "osm_ways": [
+    128193727,
+    128193730,
+    175610715
+   ],
+   "lead_in_via": [
+    5444897927,
+    1861753905
+   ],
+   "loop_via": [
+    1861753905,
+    1460151390,
+    5478537990,
+    5903162017,
+    1460151425,
+    1460151455,
+    1460151460,
+    1460151465,
+    3279125263,
+    3279125269,
+    5444936506,
+    5444936504,
+    5444936518,
+    2231404876,
+    2231404870,
+    2231404869,
+    1861754041,
+    5903155207,
+    1861753957,
+    5903155199,
+    1861753844,
+    1861753852,
+    5444939531,
+    1861753905
+   ],
+   "start_note": "Start and finish on the Bridle Path beside the Bright Angel Point parking area by the former Grand Canyon Lodge. One lap: north on the Bridle Path beside the highway to the campground, west onto the Transept Trail and south along the rim, then east on the Nature Trail back to the Bridle Path. At about 2,490-2,550 m above sea level, so the air is thin; there is no water on the North Rim. About 100 m of climb on dirt trail. It crosses Grand Canyon Highway (AZ 67) at grade going out and coming back, and North Rim Campground Road once. The North Rim is closed in winter, and since the 2025 fire NPS has kept the Transept Trail stretch this course runs closed; check the park's North Rim status page first.",
+   "route_guide": {
+    "getting_there": "Park at the Bright Angel Point parking area by the former Grand Canyon Lodge, at the south end of the Bridle Path. The start line is on the Bridle Path beside it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  },
+  {
+   "slug": "grand-canyon-north-rim-10k",
+   "name": "Grand Canyon National Park, North Rim 10 km (2 laps)",
+   "race_distance": "10k",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    128193727,
+    128193730,
+    175610715
+   ],
+   "lead_in_via": [
+    1417144778,
+    5444897927,
+    1861753905
+   ],
+   "loop_via": [
+    1861753905,
+    1460151390,
+    5478537990,
+    5903162017,
+    1460151425,
+    1460151455,
+    1460151460,
+    1460151465,
+    3279125263,
+    3279125269,
+    5444936506,
+    5444936504,
+    5444936518,
+    2231404876,
+    2231404870,
+    2231404869,
+    1861754041,
+    5903155207,
+    1861753957,
+    5903155199,
+    1861753844,
+    1861753852,
+    5444939531,
+    1861753905
+   ],
+   "start_note": "Start and finish on the Bridle Path near its south end by the former Grand Canyon Lodge, beside the Bright Angel Point parking area. Two laps: north on the Bridle Path beside the highway to the campground, west onto the Transept Trail and south along the rim, then east on the Nature Trail back to the Bridle Path. At about 2,490-2,550 m above sea level, so the air is thin; there is no water on the North Rim. About 200 m of climb on dirt trail. It crosses Grand Canyon Highway (AZ 67) at grade going out and coming back, and North Rim Campground Road once a lap. The North Rim is closed in winter, and since the 2025 fire NPS has kept the Transept Trail stretch this course runs closed; check the park's North Rim status page first.",
+   "route_guide": {
+    "getting_there": "Park at the Bright Angel Point parking area by the former Grand Canyon Lodge, at the south end of the Bridle Path. The start line is on the Bridle Path beside it.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  }
+ ]
+}
