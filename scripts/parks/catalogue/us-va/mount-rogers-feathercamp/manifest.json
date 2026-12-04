@@ -32,7 +32,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-12-01",
+  "snapshot_fetched_at": "2026-12-04",
   "courses": [],
   "race_courses": [
     {
@@ -42,58 +42,58 @@
       "course_shape": "loop",
       "distance_m": 21097.5,
       "laps": 1,
-      "lap_m": 15837.4,
-      "lead_in_m": 2630.2,
-      "start_line_from_lead_in_start_m": 0.2,
+      "lap_m": 15345.9,
+      "lead_in_m": 2969.9,
+      "start_line_from_lead_in_start_m": 94.1,
       "start_finish": {
-        "lat": 36.66428,
-        "lng": -81.691139
+        "lat": 36.66355,
+        "lng": -81.693381
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/15482303,way/15486136,way/15492512,way/15494396,way/330941430,way/424181206,way/424181235,way/424181237,way/424185778,way/424185779,way/808088633,way/808088634,way/808088642,way/1038392001,way/1038392002,way/1038392003,way/1038392005,way/1038392006",
-      "source_checked_at": "2026-12-01",
+      "source_ref": "way/15482303,way/15484845,way/15486136,way/15492512,way/15494396,way/330941430,way/424181206,way/424181235,way/424181237,way/424185778,way/424185779,way/808088633,way/808088634,way/808088642,way/1038392001,way/1038392002,way/1038392003,way/1038392005,way/1038392006",
+      "source_checked_at": "2026-12-04",
       "geojson": "mount-rogers-feathercamp-half.geojson",
-      "elevation_m": 826,
+      "elevation_m": 818,
       "checkpoints": [
         {
-          "lat": 36.676533,
-          "lng": -81.6843
+          "lat": 36.675312,
+          "lng": -81.685541
         },
         {
-          "lat": 36.687618,
-          "lng": -81.691551
+          "lat": 36.686362,
+          "lng": -81.689781
         },
         {
-          "lat": 36.685259,
-          "lng": -81.702677
+          "lat": 36.684656,
+          "lng": -81.705159
         },
         {
-          "lat": 36.671099,
-          "lng": -81.704223
+          "lat": 36.669763,
+          "lng": -81.702858
         },
         {
-          "lat": 36.669465,
-          "lng": -81.711171
+          "lat": 36.670364,
+          "lng": -81.713515
         },
         {
-          "lat": 36.662781,
-          "lng": -81.717593
+          "lat": 36.66391,
+          "lng": -81.715751
         },
         {
-          "lat": 36.666797,
-          "lng": -81.699604
+          "lat": 36.668519,
+          "lng": -81.697932
         },
         {
-          "lat": 36.676533,
-          "lng": -81.6843
+          "lat": 36.675312,
+          "lng": -81.685541
         }
       ],
-      "waypoint_count": 841,
+      "waypoint_count": 837,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the Beartree Recreation Area day-use lots off Beartree Gap Road (FS 837), north of US 58 east of Damascus. Walk about 200 m north up Beartree Gap Road to the Yancy Trail and follow it about 400 m west to the Beartree Gap Trail; the start line is at that junction. The beach and picnic area were listed closed while Beartree Lake is drained: check with the Mount Rogers NRA office before you go.",
+        "getting_there": "Park in the Beartree Recreation Area day-use lots off Beartree Gap Road (FS 837), north of US 58 east of Damascus. Walk about 200 m north up Beartree Gap Road to the Yancy Trail, follow it about 400 m west to the Beartree Gap Trail, and turn left down the Beartree Gap Trail for about 245 m to the start line. The beach and picnic area were listed closed while Beartree Lake is drained: check with the Mount Rogers NRA office before you go.",
         "steps": [
           {
             "kind": "start",
@@ -109,7 +109,7 @@
             "kind": "climb",
             "gain_m": 125,
             "length_m": 1730,
-            "at_m": 441
+            "at_m": 686
           },
           {
             "kind": "checkpoint",
@@ -121,13 +121,13 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Chestnut Ridge Trail",
-            "at_m": 2630
+            "at_m": 2876
           },
           {
             "kind": "climb",
             "gain_m": 37,
             "length_m": 400,
-            "at_m": 3338
+            "at_m": 3584
           },
           {
             "kind": "checkpoint",
@@ -137,18 +137,14 @@
           },
           {
             "kind": "junction",
-            "turn": "right",
+            "turn": "left",
             "name": "Sturgill Road",
-            "at_m": 5397
-          },
-          {
-            "kind": "climb",
-            "gain_m": 96,
-            "length_m": 1240,
             "at_m": 5643
           },
           {
-            "kind": "turnaround",
+            "kind": "climb",
+            "gain_m": 71,
+            "length_m": 1000,
             "at_m": 5643
           },
           {
@@ -161,19 +157,19 @@
             "kind": "climb",
             "gain_m": 20,
             "length_m": 410,
-            "at_m": 7708
+            "at_m": 7463
           },
           {
             "kind": "climb",
             "gain_m": 31,
             "length_m": 480,
-            "at_m": 8198
+            "at_m": 7952
           },
           {
             "kind": "climb",
             "gain_m": 116,
             "length_m": 1530,
-            "at_m": 8983
+            "at_m": 8738
           },
           {
             "kind": "checkpoint",
@@ -185,24 +181,24 @@
             "kind": "climb",
             "gain_m": 86,
             "length_m": 1230,
-            "at_m": 10643
+            "at_m": 10397
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Feather Camp Road",
-            "at_m": 10849
+            "at_m": 10603
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 10849
+            "at_m": 10603
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Sawmill Trail",
-            "at_m": 11128
+            "at_m": 10883
           },
           {
             "kind": "checkpoint",
@@ -214,36 +210,36 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Iron Mountain Trail",
-            "at_m": 12529
+            "at_m": 12284
           },
           {
             "kind": "climb",
             "gain_m": 31,
             "length_m": 390,
-            "at_m": 12591
+            "at_m": 12345
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Feather Camp Ridge Trail",
-            "at_m": 12997
+            "at_m": 12751
           },
           {
             "kind": "climb",
             "gain_m": 51,
             "length_m": 700,
-            "at_m": 13144
+            "at_m": 12899
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Iron Mountain Trail",
-            "at_m": 13414
+            "at_m": 13168
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 13414
+            "at_m": 13168
           },
           {
             "kind": "checkpoint",
@@ -255,13 +251,13 @@
             "kind": "climb",
             "gain_m": 79,
             "length_m": 650,
-            "at_m": 15121
+            "at_m": 14875
           },
           {
             "kind": "climb",
             "gain_m": 71,
             "length_m": 520,
-            "at_m": 16027
+            "at_m": 15781
           },
           {
             "kind": "checkpoint",
@@ -273,25 +269,25 @@
             "kind": "climb",
             "gain_m": 18,
             "length_m": 420,
-            "at_m": 16751
+            "at_m": 16506
           },
           {
             "kind": "climb",
             "gain_m": 33,
             "length_m": 370,
-            "at_m": 17400
+            "at_m": 17154
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Beartree Gap Trail",
-            "at_m": 18467
+            "at_m": 18222
           },
           {
             "kind": "climb",
             "gain_m": 22,
             "length_m": 460,
-            "at_m": 18467
+            "at_m": 18222
           },
           {
             "kind": "checkpoint",

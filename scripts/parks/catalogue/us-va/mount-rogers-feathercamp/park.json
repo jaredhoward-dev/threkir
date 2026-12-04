@@ -10,7 +10,7 @@
   "website_url": "https://www.fs.usda.gov/r08/gwj"
  },
  "trail_review": {
-  "checked_at": "2026-12-01",
+  "checked_at": "2026-12-04",
   "source_urls": [
    "https://www.fs.usda.gov/r08/gwj",
    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0",
@@ -20,6 +20,7 @@
   ],
   "designated": [
    15482303,
+   15484845,
    15486136,
    15492512,
    15494396,
@@ -42,9 +43,10 @@
   "fords": [],
   "access_notes": [
    "Every walked way is a George Washington & Jefferson NF (Mount Rogers NRA, district 080814) system trail or road in the Forest Service's NFS Trails and Roads layers, each within 35 m of the Forest Service line where that line has geometry: Beartree Gap 4551, Chestnut Ridge 4542, Sawmill 4556, Feathercamp Ridge 4550, Feathercamp 169, Rush 4565, Bushwacker 4629, Iron Mountain Spur A 4641, Sturgill Road FS 615 and Feathercamp Road FS 90 (checked 2026-12-01). Each lists hiker/pedestrian among its allowed uses, and none is in a special management area or Wilderness.",
+   "Re-pinned 2026-12-04 (decisions § 2854): the lap no longer turns on Sturgill Road, and the lead-in carries on about 340 m south of the Yancy Trail junction on the Beartree Gap Trail (way 15484845), every node of which lies within 10 m of trail 4551's line in the NFS Trails layer (hiker use managed all year, no special management area; checked 2026-12-04).",
    "Two stretches have no Forest Service geometry to compare with, so they were checked by name and land ownership instead: the Iron Mountain Trail (ways 330941430, 424185778, 808088633, 808088634, 1038392001; about 4 km a lap), which the NFS Trails layer lists as trail 301 in this district, hiker use managed all year, with its segments here published without a line; and 1.5 km of Sturgill Road (way 15494396), where the layer's FS 615 line has a gap between two pieces of the same road. A sample of the course every 25 points (35 points) lies on National Forest land in the Forest Service ownership layer (checked 2026-12-01).",
    "Sturgill Road (FS 615) and the open part of Feathercamp Road (FS 90, way 15482303) are Forest Service roads at maintenance level 2 (high-clearance vehicles), open to all traffic in the road layer, so expect the odd truck; the gated stretch of FS 90 (way 1038392006) is tagged closed to motor vehicles in OSM and is drawn as trail (Sawmill 4556, Iron Mountain Spur A 4641) in the trail layer (checked 2026-12-01). Bushwacker, Feathercamp Ridge and part of Beartree Gap are managed for bikes, not hikers.",
-   "Every node of the course lies north of US 58 (about 36.654 N here); the course crosses no road at grade. The start is reached from the Beartree day-use lots by Beartree Gap Road (FS 837) and the Yancy Trail (TR 4627, a system trail in the same layer), about 620 m in all.",
+   "Every node of the course lies north of US 58 (about 36.654 N here); the course crosses no road at grade. The start is reached from the Beartree day-use lots by Beartree Gap Road (FS 837), the Yancy Trail (TR 4627, a system trail in the same layer) and about 245 m south down the Beartree Gap Trail, about 850 m in all.",
    "Recreation.gov's Beartree listing said the beach, the picnic area and the group picnic pavilion are closed while Beartree Lake is drained, with no end date (checked 2026-12-01); the two lots nearest the start are on the beach and group picnic roads (FS 837C and 837C1). The fs.usda.gov Beartree page refused automated access, so the area's season, gate and any fee are not recorded here. Confirm parking with the Mount Rogers NRA office before a ground check.",
    "USFS rules from fs.usda.gov as recorded in issue #1434 (checked 2026-11-18): any organised race needs an event permit regardless of size, proposals due Feb 15; races are banned in Wilderness and limited to designated Appalachian Trail crossings. This course touches neither Wilderness nor the Appalachian Trail; it is a self-guided course."
   ]
@@ -60,6 +62,7 @@
    "surface": "trail",
    "osm_ways": [
     15482303,
+    15484845,
     15486136,
     15492512,
     15494396,
@@ -79,6 +82,8 @@
     1038392006
    ],
    "lead_in_via": [
+    154210591,
+    154210604,
     154210619,
     9553133070,
     9553133065,
@@ -101,10 +106,6 @@
     9568525107,
     4236450005,
     4236450010,
-    154435054,
-    154435057,
-    9568525090,
-    154435072,
     154435054,
     154435052,
     154434984,
@@ -160,9 +161,9 @@
     3379759351,
     154317598
    ],
-   "start_note": "Start and finish on the Beartree Gap Trail at the Yancy Trail junction, north of the Beartree Recreation Area. About 2.6 km up the Beartree Gap Trail to the Chestnut Ridge Trail, one 15.8 km lap over the Chestnut Ridge Trail, Sturgill Road (FS 615, with a 211 m out-and-back), Feathercamp Road, the Sawmill Trail, the Iron Mountain Trail and the Feathercamp Ridge Trail, and the same 2.6 km back: a mountain course with long climbs. Sturgill Road is open to high-clearance vehicles; several trails are shared with mountain bikes. The whole course is north of US 58 and crosses no road.",
+   "start_note": "Start and finish on the Beartree Gap Trail about 245 m south of its Yancy Trail junction, north of the Beartree Recreation Area. About 2.9 km up the Beartree Gap Trail to the Chestnut Ridge Trail, one 15.3 km lap over the Chestnut Ridge Trail, Sturgill Road (FS 615), Feathercamp Road, the Sawmill Trail, the Iron Mountain Trail and the Feathercamp Ridge Trail, and the same 2.9 km back: a mountain course with long climbs. Sturgill Road is open to high-clearance vehicles; several trails are shared with mountain bikes. The whole course is north of US 58 and crosses no road.",
    "route_guide": {
-    "getting_there": "Park in the Beartree Recreation Area day-use lots off Beartree Gap Road (FS 837), north of US 58 east of Damascus. Walk about 200 m north up Beartree Gap Road to the Yancy Trail and follow it about 400 m west to the Beartree Gap Trail; the start line is at that junction. The beach and picnic area were listed closed while Beartree Lake is drained: check with the Mount Rogers NRA office before you go.",
+    "getting_there": "Park in the Beartree Recreation Area day-use lots off Beartree Gap Road (FS 837), north of US 58 east of Damascus. Walk about 200 m north up Beartree Gap Road to the Yancy Trail, follow it about 400 m west to the Beartree Gap Trail, and turn left down the Beartree Gap Trail for about 245 m to the start line. The beach and picnic area were listed closed while Beartree Lake is drained: check with the Mount Rogers NRA office before you go.",
     "ground_checked_at": null
    },
    "checkpoints_per_lap": 8
