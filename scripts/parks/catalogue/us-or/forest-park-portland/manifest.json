@@ -1,0 +1,401 @@
+{
+  "park": {
+    "slug": "forest-park-portland",
+    "name": "Forest Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-OR",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.portland.gov/parks/forest-park",
+    "osm_boundary": "relation/1760140"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 3,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "forest-park-portland-5k",
+      "name": "Forest Park, Portland, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4945.3,
+      "lead_in_m": 56.9,
+      "start_line_from_lead_in_start_m": 29.6,
+      "start_finish": {
+        "lat": 45.538528,
+        "lng": -122.733926
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/105407029,way/113897279,way/113897309,way/113897445,way/113897536,way/113897543,way/113897557,way/113897589,way/447342732",
+      "source_checked_at": "2026-12-04",
+      "geojson": "forest-park-portland-5k.geojson",
+      "elevation_m": 121,
+      "checkpoints": [
+        {
+          "lat": 45.542926,
+          "lng": -122.738515
+        },
+        {
+          "lat": 45.546169,
+          "lng": -122.735215
+        },
+        {
+          "lat": 45.545131,
+          "lng": -122.734948
+        },
+        {
+          "lat": 45.545394,
+          "lng": -122.730541
+        },
+        {
+          "lat": 45.540548,
+          "lng": -122.729713
+        }
+      ],
+      "start_gate": {
+        "lat": 45.538528,
+        "lng": -122.733926,
+        "bearing_deg": 349.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 45.538528,
+        "lng": -122.733926,
+        "bearing_deg": 169.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 340,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the small Wild Cherry/Dogwood trailhead on NW 53rd Drive (10 or fewer spaces on the city's Forest Park page). The start line is on the Dogwood Trail about 30 m up from the road, just below its junction with the Wild Cherry Trail. Run the loop clockwise and come back down the same stretch to finish. Only Leif Erikson Drive is open to bikes on this course.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Dogwood Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Keil Trail",
+            "at_m": 104
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Wildwood Trail",
+            "at_m": 364
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Alder Trail",
+            "at_m": 815
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 833,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Northwest Leif Erikson Drive",
+            "at_m": 2131
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2131
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Dogwood Trail",
+            "at_m": 3032
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3032
+          },
+          {
+            "kind": "climb",
+            "gain_m": 113,
+            "length_m": 1950,
+            "at_m": 3036
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Wildwood Trail",
+            "at_m": 3571
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4167,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Wild Cherry Trail",
+            "at_m": 4527
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Dogwood Trail",
+            "at_m": 4973
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "forest-park-portland-10k",
+      "name": "Forest Park, Portland, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9737.3,
+      "lead_in_m": 424.6,
+      "start_line_from_lead_in_start_m": 293.2,
+      "start_finish": {
+        "lat": 45.539506,
+        "lng": -122.726407
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/105407029,way/113897058,way/113897247,way/113897309,way/113897431,way/113897445,way/113897517,way/113897557,way/113897589,way/997778172,way/997778173",
+      "source_checked_at": "2026-12-04",
+      "geojson": "forest-park-portland-10k.geojson",
+      "elevation_m": 215,
+      "checkpoints": [
+        {
+          "lat": 45.538437,
+          "lng": -122.730792
+        },
+        {
+          "lat": 45.542643,
+          "lng": -122.738468
+        },
+        {
+          "lat": 45.547214,
+          "lng": -122.739474
+        },
+        {
+          "lat": 45.55056,
+          "lng": -122.745936
+        },
+        {
+          "lat": 45.557623,
+          "lng": -122.748379
+        },
+        {
+          "lat": 45.554021,
+          "lng": -122.739551
+        },
+        {
+          "lat": 45.548118,
+          "lng": -122.73339
+        },
+        {
+          "lat": 45.546288,
+          "lng": -122.731064
+        }
+      ],
+      "waypoint_count": 578,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the roadside spaces at the Leif Erikson Drive gate at the end of NW Thurman Street (about 9 cars on the city's trailhead page; nearby streets fill up at busy times). Walk through the gate; the start line is on Leif Erikson Drive about 290 m up from it. Turn left up the Wild Cherry Trail, run the loop and finish back down Leif Erikson Drive. Leif Erikson Drive and Firelane 1 are shared with bikes and horses.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Northwest Leif Erikson Drive"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Wild Cherry Trail",
+            "at_m": 131
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 131
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Dogwood Trail",
+            "at_m": 1458
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Keil Trail",
+            "at_m": 1534
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Wildwood Trail",
+            "at_m": 1794
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Morak Trail",
+            "at_m": 4164
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Northwest Firelane 1 Road",
+            "at_m": 4262
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Northwest Leif Erikson Drive",
+            "at_m": 5487
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 5487
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5556,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7778,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8889,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9691
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 9975
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
