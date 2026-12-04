@@ -15,7 +15,7 @@
     "reason": "Go-live gate failed: mammoth-cave-maple-springs-10k: lead_in; mammoth-cave-maple-springs-half: lead_in; mammoth-cave-maple-springs-marathon: lead_in. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -26,6 +26,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"

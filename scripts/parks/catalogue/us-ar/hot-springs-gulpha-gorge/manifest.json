@@ -11,10 +11,16 @@
     "website_url": "https://www.nps.gov/hosp/planyourvisit/hot-springs-and-north-mountain-trails.htm"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "hot-springs-gulpha-gorge-10k",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +31,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -409,7 +416,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 9084342932 and straight back (12.2 m each way, at 626 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     },
     {
       "slug": "hot-springs-gulpha-gorge-half",

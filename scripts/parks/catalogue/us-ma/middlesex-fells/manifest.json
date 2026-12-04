@@ -11,10 +11,20 @@
     "osm_boundary": "relation/64823"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "middlesex-fells-5k",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      },
+      {
+        "course": "middlesex-fells-half",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +35,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -349,7 +360,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 632755245 and straight back (19.9 m each way, at 1639 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     },
     {
       "slug": "middlesex-fells-10k",
@@ -1249,7 +1265,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 632755245 and straight back (19.9 m each way, at 3282 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     }
   ]
 }

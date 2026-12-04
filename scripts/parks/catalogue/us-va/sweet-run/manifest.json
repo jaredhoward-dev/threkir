@@ -11,10 +11,16 @@
     "osm_boundary": "relation/16251608"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "sweet-run-half",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +31,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -929,7 +936,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 11341985574 and straight back (5.8 m each way, at 426 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     }
   ]
 }
