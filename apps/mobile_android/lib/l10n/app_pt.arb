@@ -6350,6 +6350,7 @@
   "parkGuideCrossRoadNamed": "{at}: atravesse a estrada {name}. Atenção aos carros.",
   "parkGuideCrossRoadSignal": "{at}: atravesse a estrada no semáforo.",
   "parkGuideCrossRoadNamedSignal": "{at}: atravesse a estrada {name} no semáforo.",
+  "parkGuideRail": "{at}: atravesse a linha férrea. Pare, olhe e escute se vem algum comboio.",
   "parkGuideSurfacePaved": "{at}: piso asfaltado a partir daqui.",
   "parkGuideSurfaceGravel": "{at}: gravilha a partir daqui.",
   "parkGuideSurfaceDirt": "{at}: trilho de terra a partir daqui.",

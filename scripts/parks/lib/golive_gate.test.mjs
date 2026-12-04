@@ -14,6 +14,7 @@ import {
 	MAX_LAPS,
 	PARKING_MAX_M,
 	atGradeCrossings,
+	atGradeRailCrossings,
 	backtrackShare,
 	courseEndPoints,
 	gateCourse,
@@ -125,6 +126,45 @@ test('a motorway or trunk crossing fails; a primary fails only without a signal;
 		[{ node: 2, name: 'Bus Mall', signal: false, highway: 'pedestrian' }],
 		'the gate does read it as a crossing, of the pedestrian class',
 	);
+});
+
+/**
+ * A railway through node 2 running north-south, so the loop crosses it at grade.
+ *
+ * @param {Record<string, string>} tags
+ * @param {Record<string, string>} [nodeTags]
+ */
+function railAt2(tags, nodeTags = {}) {
+	return {
+		...cleanSnapshot,
+		rail_crossings: {
+			nodes: {
+				2: { tags: nodeTags, lines: [{ id: 77, tags, arms: [{ node: 50, lat: -D, lon: D * 1.5 }, { node: 51, lat: D, lon: D * 0.5 }] }] },
+			},
+		},
+	};
+}
+
+test('a main line crossed where OSM maps no crossing fails rail_crossing; a mapped one or a branch passes', () => {
+	const run = (/** @type {Record<string, string>} */ tags, /** @type {Record<string, string>} */ nodeTags = {}) =>
+		gateCourse(input({ snapshot: railAt2(tags, nodeTags) }));
+	const main = { railway: 'rail', usage: 'main', name: 'Mountain Subdivision' };
+	const f = run(main);
+	assert.deepEqual(checks(f), ['rail_crossing']);
+	assert.match(f[0].detail, /crosses the Mountain Subdivision railway line \(way 77\) at node 2, which OSM maps as no pedestrian or level crossing/);
+	assert.deepEqual(run(main, { railway: 'crossing', 'crossing:barrier': 'no' }), [], 'an unbarriered pedestrian crossing is a mapped one');
+	assert.deepEqual(run(main, { railway: 'level_crossing' }), []);
+	assert.deepEqual(run({ railway: 'rail', usage: 'branch' }), []);
+	assert.deepEqual(run({ railway: 'rail' }), [], 'a line OSM gives no usage is not called a main line');
+	assert.deepEqual(run({ ...main, bridge: 'yes' }), [], 'a line on a bridge is not at grade');
+	assert.deepEqual(atGradeRailCrossings(loopSeq, nodes, ways, railAt2(main).rail_crossings.nodes), [
+		{ node: 2, main: true, mapped: false, line: 77, name: 'Mountain Subdivision' },
+	]);
+});
+
+test('a snapshot fetched before rail_crossings existed passes rail_crossing (fail open, decisions § 2827)', () => {
+	assert.deepEqual(gateCourse(input({ snapshot: cleanSnapshot })), []);
+	assert.ok(!('rail_crossings' in cleanSnapshot));
 });
 
 test('a crossing across a trail_review join is caught once, not hidden by the join', () => {

@@ -23927,6 +23927,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String parkGuideRail(String at) {
+    return '$at: cruza la vía del tren. Detente, mira y escucha por si viene un tren.';
+  }
+
+  @override
   String parkGuideSurfacePaved(String at) {
     return '$at: asfaltado desde aquí.';
   }

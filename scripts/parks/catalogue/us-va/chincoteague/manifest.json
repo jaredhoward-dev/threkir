@@ -14,11 +14,12 @@
     "reason": "Go-live gate failed: chincoteague-wildlife-loop-5k: road_connector, road_share. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 2,
+    "version": 3,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",

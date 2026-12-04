@@ -195,6 +195,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			water: snapshot.water,
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
+			railCrossings: snapshot.rail_crossings?.nodes,
 			fords: spec.trail_review?.fords,
 			waterways: snapshot.waterways?.ways,
 		});
@@ -317,6 +318,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			water: snapshot.water,
 			roadConnectors: roadConnectorIds(spec.trail_review),
 			roadCrossings: snapshot.road_crossings?.nodes,
+			railCrossings: snapshot.rail_crossings?.nodes,
 			fords: spec.trail_review?.fords,
 			waterways: snapshot.waterways?.ways,
 		});
@@ -484,6 +486,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		water: snapshot.water,
 		roadConnectors: roadConnectorIds(spec.trail_review),
 		roadCrossings: snapshot.road_crossings?.nodes,
+		railCrossings: snapshot.rail_crossings?.nodes,
 		fords: spec.trail_review?.fords,
 		waterways: snapshot.waterways?.ways,
 	});

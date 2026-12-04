@@ -6350,6 +6350,7 @@
   "parkGuideCrossRoadNamed": "{at}：道路（{name}）を渡ります。車に注意してください。",
   "parkGuideCrossRoadSignal": "{at}：信号で道路を渡ります。",
   "parkGuideCrossRoadNamedSignal": "{at}：信号で道路（{name}）を渡ります。",
+  "parkGuideRail": "{at}：線路を渡ります。立ち止まり、列車が来ないか目と耳で確かめてください。",
   "parkGuideSurfacePaved": "{at}：ここから舗装路。",
   "parkGuideSurfaceGravel": "{at}：ここから砂利道。",
   "parkGuideSurfaceDirt": "{at}：ここから土の道。",

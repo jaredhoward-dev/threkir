@@ -8288,6 +8288,7 @@ export const messages = {
 	"parks.guide.crossRoadNamed": "{at}: cruza la carretera {name}. Cuidado con los coches.",
 	"parks.guide.crossRoadSignal": "{at}: cruza la carretera en el semáforo.",
 	"parks.guide.crossRoadNamedSignal": "{at}: cruza la carretera {name} en el semáforo.",
+	"parks.guide.rail": "{at}: cruza la vía del tren. Detente, mira y escucha por si viene un tren.",
 	"parks.guide.surfacePaved": "{at}: asfaltado desde aquí.",
 	"parks.guide.surfaceGravel": "{at}: grava desde aquí.",
 	"parks.guide.surfaceDirt": "{at}: sendero de tierra desde aquí.",

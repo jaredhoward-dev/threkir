@@ -14,11 +14,12 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 3,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
@@ -122,6 +123,10 @@
             "turn": "right",
             "name": "Horseshoe Lake Trail",
             "at_m": 1353
+          },
+          {
+            "kind": "rail",
+            "at_m": 1446
           },
           {
             "kind": "crossing",
@@ -291,6 +296,10 @@
             "at_m": 1193
           },
           {
+            "kind": "rail",
+            "at_m": 1198
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
@@ -351,6 +360,14 @@
             "at_m": 4000,
             "order": 2,
             "of": 4
+          },
+          {
+            "kind": "rail",
+            "at_m": 4259
+          },
+          {
+            "kind": "rail",
+            "at_m": 4357
           },
           {
             "kind": "crossing",
@@ -562,6 +579,10 @@
             "at_m": 1334
           },
           {
+            "kind": "rail",
+            "at_m": 1339
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
@@ -616,6 +637,14 @@
             "kind": "surface",
             "surface": "dirt",
             "at_m": 3982
+          },
+          {
+            "kind": "rail",
+            "at_m": 4400
+          },
+          {
+            "kind": "rail",
+            "at_m": 4498
           },
           {
             "kind": "crossing",

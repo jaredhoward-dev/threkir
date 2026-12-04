@@ -20,11 +20,12 @@
     ]
   },
   "gate": {
-    "version": 2,
+    "version": 3,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",

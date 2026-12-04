@@ -6350,6 +6350,7 @@
   "parkGuideCrossRoadNamed": "{at}: cruza la carretera {name}. Cuidado con los coches.",
   "parkGuideCrossRoadSignal": "{at}: cruza la carretera en el semáforo.",
   "parkGuideCrossRoadNamedSignal": "{at}: cruza la carretera {name} en el semáforo.",
+  "parkGuideRail": "{at}: cruza la vía del tren. Detente, mira y escucha por si viene un tren.",
   "parkGuideSurfacePaved": "{at}: asfaltado desde aquí.",
   "parkGuideSurfaceGravel": "{at}: grava desde aquí.",
   "parkGuideSurfaceDirt": "{at}: sendero de tierra desde aquí.",

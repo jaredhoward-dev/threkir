@@ -41,6 +41,8 @@ export type RouteGuideStep =
 	| { kind: 'crossing'; at_m: number; crossing: 'bridge' | 'ford' }
 	/** A motor road crossed at grade; not the `road` kind, which is a stretch run along one. */
 	| { kind: 'crossing'; at_m: number; crossing: 'road'; name?: string; signal?: true }
+	/** A railway crossed at grade (decisions § 2827): its own kind, so an older build skips it rather than the guide. */
+	| { kind: 'rail'; at_m: number }
 	| { kind: 'surface'; at_m: number; surface: (typeof GUIDE_SURFACES)[number] }
 	| { kind: 'climb'; at_m: number; gain_m: number; length_m: number }
 	| { kind: 'checkpoint'; at_m: number; order: number; of: number }
@@ -117,6 +119,8 @@ function readStep(raw: unknown): RouteGuideStep | null {
 				...(s.signal === true ? { signal: true as const } : {}),
 			};
 		}
+		case 'rail':
+			return Object.keys(s).some((k) => k !== 'kind' && k !== 'at_m') ? null : { kind: 'rail', at_m };
 		case 'surface':
 			return oneOf(GUIDE_SURFACES, s.surface) ? { kind: 'surface', at_m, surface: s.surface } : null;
 		case 'climb':
@@ -148,6 +152,7 @@ export const GUIDE_STEP_KINDS = [
 	'junction',
 	'road',
 	'crossing',
+	'rail',
 	'surface',
 	'climb',
 	'checkpoint',
@@ -227,6 +232,7 @@ export const GUIDE_LINE_KEYS = [
 	'crossRoadNamed',
 	'crossRoadSignal',
 	'crossRoadNamedSignal',
+	'rail',
 	'surfacePaved',
 	'surfaceGravel',
 	'surfaceDirt',
@@ -325,6 +331,9 @@ export function routeGuideLines(guide: RouteGuide): GuideLine[] {
 				break;
 			case 'crossing':
 				rest.push(crossingLine(s));
+				break;
+			case 'rail':
+				rest.push({ key: 'rail', at: s.at_m });
 				break;
 			case 'surface':
 				rest.push({ key: SURFACE_KEY[s.surface], at: s.at_m });
@@ -426,6 +435,14 @@ export function routeGuideView(guide: RouteGuide): { summary: GuideLine[]; secti
 			case 'crossing':
 				body.push({ at: s.at_m, line: crossingLine(s) });
 				break;
+			case 'rail': {
+				// A railway is crossed with care every time, so the short view
+				// keeps lap 1's with the turns (decisions § 2827).
+				const line: GuideLine = { key: 'rail', at: s.at_m };
+				if (s.at_m < lapAt) turns.push(line);
+				body.push({ at: s.at_m, line });
+				break;
+			}
 			case 'surface':
 				body.push({ at: s.at_m, line: { key: SURFACE_KEY[s.surface], at: s.at_m } });
 				break;
@@ -536,6 +553,7 @@ export const GUIDE_EN: Readonly<Record<GuideLineKey | 'pending' | 'checked', str
 	crossRoadNamed: "{at}: cross {name}. Watch for cars.",
 	crossRoadSignal: "{at}: cross the road at the traffic light.",
 	crossRoadNamedSignal: "{at}: cross {name} at the traffic light.",
+	rail: "{at}: cross the railway. Stop, look and listen for trains.",
 	surfacePaved: "{at}: paved from here.",
 	surfaceGravel: "{at}: gravel from here.",
 	surfaceDirt: "{at}: dirt trail from here.",
