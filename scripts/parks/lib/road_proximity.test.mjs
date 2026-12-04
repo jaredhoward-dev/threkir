@@ -3,7 +3,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { REVIEW_WITHIN_M, bearingDeg, distanceToLineM, endReport, nearestRoad, offsetPoint, osmBbox } from './road_proximity.mjs';
+import {
+	MOTOR_ROADS,
+	PEDESTRIAN_MOTOR_CLASS,
+	REVIEW_WITHIN_M,
+	ROAD_CLASSES,
+	bearingDeg,
+	distanceToLineM,
+	endReport,
+	motorRoadClass,
+	nearestRoad,
+	offsetPoint,
+	osmBbox,
+} from './road_proximity.mjs';
+import { motorTrafficBarred } from './course_geometry.mjs';
 
 const M = 1 / 111_195; // ~degrees of latitude per metre
 
@@ -31,6 +44,43 @@ test('nearestRoad skips trails and keeps motor roads, links included', () => {
 	];
 	assert.equal(nearestRoad(p, roads)?.road.name, 'Ramp');
 	assert.equal(nearestRoad(p, [roads[0]]), null);
+});
+
+test('motorRoadClass: motor roads by highway, a pedestrian way only when open to motors, and that class last', () => {
+	assert.equal(motorRoadClass({ highway: 'primary_link' }), 'primary');
+	assert.equal(motorRoadClass({ highway: 'footway' }), null);
+	assert.equal(motorRoadClass({ highway: 'pedestrian' }), null);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'private' }), null);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'yes' }), PEDESTRIAN_MOTOR_CLASS);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', psv: 'yes' }), PEDESTRIAN_MOTOR_CLASS);
+	assert.equal(motorRoadClass({ highway: 'pedestrian', motor_vehicle: 'yes', area: 'yes' }), null);
+	assert.deepEqual(ROAD_CLASSES, [...MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS]);
+	assert.ok(!MOTOR_ROADS.includes(PEDESTRIAN_MOTOR_CLASS), 'a car-free pedestrian way never counts by its highway alone');
+});
+
+test('motorRoadClass: a road whose most specific motor-access key is no or private is none; an open mode or no tags still count', () => {
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no' }), null, "Percy Warner's car-free loops");
+	assert.equal(motorRoadClass({ highway: 'service_link', access: 'no' }), null);
+	assert.equal(motorRoadClass({ highway: 'residential', vehicle: 'no' }), null);
+	assert.equal(motorRoadClass({ highway: 'service', motorcar: 'no', motor_vehicle: 'yes' }), null, 'motorcar is the most specific');
+	assert.equal(motorRoadClass({ highway: 'service', access: 'no', motor_vehicle: 'yes' }), 'service', 'motor_vehicle outranks access');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no', motorcar: 'destination' }), 'service');
+	assert.equal(motorRoadClass({ highway: 'service', access: 'private' }), null, 'authorised vehicles only, as on a car-free park drive (decisions § 2826)');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'private' }), null);
+	assert.equal(motorRoadClass({ highway: 'service', access: 'private', motor_vehicle: 'yes' }), 'service', 'the most specific key decides');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'private', psv: 'yes' }), 'service', 'a bus open on its own');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no', bus: 'yes' }), 'service', 'a bus road');
+	assert.equal(motorRoadClass({ highway: 'service', motor_vehicle: 'no', bus: 'no' }), null);
+	assert.equal(motorRoadClass({ highway: 'service' }), 'service', 'no access tags: counted');
+	assert.equal(motorTrafficBarred({ highway: 'pedestrian' }), false, 'untagged is not barred; the pedestrian default is pedestrianMotorAccess');
+});
+
+test('a finish whose runout reaches a pedestrian way open to motors is flagged', () => {
+	const ahead = end.lat + 10 * M;
+	const roads = [{ name: 'Bus Mall', highway: PEDESTRIAN_MOTOR_CLASS, line: [{ lat: ahead, lng: -100 * M }, { lat: ahead, lng: 100 * M }] }];
+	const r = endReport(trail, 'finish', roads);
+	assert.equal(r.review, true);
+	assert.equal(r.atRunout?.road.name, 'Bus Mall');
 });
 
 test('a finish whose runout reaches a road across its path is flagged', () => {

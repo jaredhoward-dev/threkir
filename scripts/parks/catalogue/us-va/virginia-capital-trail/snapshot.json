@@ -9164,8 +9164,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:25:20Z",
   "ends": [
    {
     "lat": 37.435446,
@@ -9180,7 +9182,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9233,7 +9236,8 @@
       "tags": {
        "access": "yes",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9316,7 +9320,8 @@
        "fee": "no",
        "name": "Great Shiplock Park",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/225586234",
@@ -9327,7 +9332,8 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/225586233",
@@ -9338,7 +9344,31 @@
        "access": "private",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/389993688",
+      "lat": 37.5291005,
+      "lng": -77.4218301,
+      "m": 291,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/225586231",
+      "lat": 37.5294924,
+      "lng": -77.4248914,
+      "m": 472,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9406,6 +9436,9 @@
       "id": 294874976,
       "name": "Pear Street",
       "highway": "service",
+      "access": {
+       "access": "yes"
+      },
       "line": [
        {"lat":37.5263492,"lng":-77.4204338},
        {"lat":37.5262981,"lng":-77.420523},
@@ -9417,6 +9450,10 @@
       "id": 378950826,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "permissive",
+       "motor_vehicle": "yes"
+      },
       "line": [
        {"lat":37.5261191,"lng":-77.4208183},
        {"lat":37.5261346,"lng":-77.4208289},
@@ -9450,6 +9487,9 @@
       "id": 378953036,
       "name": null,
       "highway": "service",
+      "access": {
+       "access": "permissive"
+      },
       "line": [
        {"lat":37.5271781,"lng":-77.4214871},
        {"lat":37.5272135,"lng":-77.4214467},
@@ -9483,6 +9523,9 @@
       "id": 633128635,
       "name": "Pear Street",
       "highway": "service",
+      "access": {
+       "access": "yes"
+      },
       "line": [
        {"lat":37.5261761,"lng":-77.4207463},
        {"lat":37.5261346,"lng":-77.4208289}
@@ -9676,7 +9719,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/562195634",
@@ -9686,7 +9730,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/562205100",
@@ -9698,7 +9743,21 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/562195630",
+      "lat": 37.3414194,
+      "lng": -77.0725619,
+      "m": 334,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9844,7 +9903,8 @@
       "tags": {
        "access": "yes",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -9943,7 +10003,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363665233",
@@ -9954,7 +10015,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363665241",
@@ -9965,7 +10027,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -10095,7 +10158,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1370731106",
@@ -10105,7 +10169,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1370731105",
@@ -10115,7 +10180,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -10123,6 +10189,9 @@
       "id": 756152462,
       "name": "Old Main Street",
       "highway": "residential",
+      "access": {
+       "access": "yes"
+      },
       "line": [
        {"lat":37.5107225,"lng":-77.4154796},
        {"lat":37.5107367,"lng":-77.4154991},
@@ -10185,7 +10254,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/741241139",
@@ -10194,7 +10264,8 @@
       "m": 242,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363665233",
@@ -10205,7 +10276,8 @@
        "access": "yes",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

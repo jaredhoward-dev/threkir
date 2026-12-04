@@ -18,17 +18,12 @@
       "https://www.openstreetmap.org/relation/8010285"
     ],
     "designated": [
-      19928705,
-      19935964,
-      19935971,
       279673447,
       294875026,
       294875039,
       424824141,
       424824148,
-      531825844,
       531825845,
-      531855345,
       531855347,
       542245248,
       542245249,
@@ -52,7 +47,6 @@
       1029114822,
       1029114823,
       1066422653,
-      1066422654,
       1069372699,
       1069372700,
       1069372701,
@@ -64,7 +58,6 @@
       1069376369,
       1069376370,
       1088461493,
-      1133258813,
       1202360708,
       1202360709,
       1202360710,
@@ -150,6 +143,15 @@
       1550959525,
       1550959526
     ],
+    "road_connectors": {
+      "19928705": "Courthouse Road (SR 644, highway=unclassified, 30 mph), a public road open to cars; the trail's on-road stretch at Charles City. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "19935964": "State Route 640 (highway=residential), a public road open to cars; the trail's on-road stretch at Charles City. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "19935971": "Courthouse Road (SR 644, highway=unclassified, 30 mph), a public road open to cars; the trail's on-road stretch at Charles City. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "531825844": "Herring Creek Road (SR 633, highway=residential), a public road open to cars; the trail's on-road stretch at Charles City. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "531855345": "Courthouse Road (SR 644, highway=unclassified, 30 mph), a public road open to cars; the trail's on-road stretch at Charles City. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "1066422654": "Unnamed paved drive (highway=service) with no motor-access tag in OSM, so open to cars. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03).",
+      "1133258813": "Courthouse Road (highway=residential), a public road open to cars; the trail's on-road stretch at Charles City. Moved from designated when the build began refusing a designated motor road (decisions § 2826, 2026-12-03)."
+    },
     "refused": {},
     "foot_confirmed": {
       "294875026": "VCTF FAQ: the trail is a shared-use path open to walkers and runners; OSM tags this stretch highway=cycleway without a foot tag",

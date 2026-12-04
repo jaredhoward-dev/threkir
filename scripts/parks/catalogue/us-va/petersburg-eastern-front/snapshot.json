@@ -739,8 +739,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-29",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:29:13Z",
   "ends": [
    {
     "lat": 37.231706,
@@ -753,7 +755,8 @@
       "m": 290,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/280505291",
@@ -762,7 +765,8 @@
       "m": 1355,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2846117237",
@@ -771,7 +775,8 @@
       "m": 1424,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -787,7 +792,8 @@
       "m": 690,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/427314609",
@@ -797,7 +803,14 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "relation/6293490",
+        "tag": "landuse=military",
+        "name": "Fort Lee"
+       }
+      ]
      },
      {
       "id": "way/427533851",
@@ -807,7 +820,34 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "relation/6293490",
+        "tag": "landuse=military",
+        "name": "Fort Lee"
+       }
+      ]
+     },
+     {
+      "id": "node/2846117237",
+      "lat": 37.2190827,
+      "lng": -77.3638461,
+      "m": 1035,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/748842775",
+      "lat": 37.2294101,
+      "lng": -77.3462839,
+      "m": 1143,
+      "tags": {
+       "amenity": "parking"
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -823,7 +863,8 @@
       "m": 314,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/280505291",
@@ -832,7 +873,8 @@
       "m": 1302,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2846117237",
@@ -841,7 +883,8 @@
       "m": 1371,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

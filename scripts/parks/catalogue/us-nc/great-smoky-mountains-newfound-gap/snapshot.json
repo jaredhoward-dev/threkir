@@ -1737,7 +1737,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T01:46:03Z",
+  "osm_base": "2026-12-03T23:19:08Z",
   "ends": [
    {
     "lat": 35.610935,
@@ -1752,7 +1752,8 @@
        "amenity": "parking",
        "name": "Parking At Mp 14.4",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/167457735",
@@ -1764,7 +1765,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/237614540",
@@ -1775,7 +1777,8 @@
        "amenity": "parking",
        "name": "Nfg Pullout Parking @ 14.407",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

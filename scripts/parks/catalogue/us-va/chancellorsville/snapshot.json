@@ -683,8 +683,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-29",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:36:36Z",
   "ends": [
    {
     "lat": 38.308449,
@@ -698,7 +700,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1177644155",
@@ -708,7 +711,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1417075523",
@@ -717,7 +721,8 @@
       "m": 1433,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -725,6 +730,9 @@
       "id": 792391376,
       "name": "Plank Road",
       "highway": "trunk",
+      "access": {
+       "hgv": "designated"
+      },
       "line": [
        {"lat":38.295285,"lng":-77.594581},
        {"lat":38.29557,"lng":-77.596021},
@@ -847,7 +855,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1177644155",
@@ -857,7 +866,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1417075523",
@@ -866,7 +876,8 @@
       "m": 1434,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

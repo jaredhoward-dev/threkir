@@ -15,7 +15,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -23,6 +23,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -41,44 +42,50 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4963.6,
+      "lap_m": 4770.5,
       "lead_in_m": 260,
-      "start_line_from_lead_in_start_m": 241.8,
+      "start_line_from_lead_in_start_m": 145.2,
       "start_finish": {
-        "lat": 38.250864,
-        "lng": -78.667113
+        "lat": 38.250581,
+        "lng": -78.668009
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20501463,way/603515404,way/603515405,way/819966310,way/846246104,way/1112412195,way/1415498127,way/1415498129",
       "source_checked_at": "2026-11-30",
       "geojson": "shenandoah-loft-mountain-5k.geojson",
-      "elevation_m": 202,
+      "elevation_m": 199,
       "checkpoints": [
         {
-          "lat": 38.256752,
-          "lng": -78.65778
+          "lat": 38.256258,
+          "lng": -78.658675
         },
         {
-          "lat": 38.262308,
-          "lng": -78.655128
+          "lat": 38.26085,
+          "lng": -78.654106
         },
         {
-          "lat": 38.256293,
-          "lng": -78.662066
+          "lat": 38.259472,
+          "lng": -78.660652
         }
       ],
       "start_gate": {
-        "lat": 38.250864,
-        "lng": -78.667113,
-        "bearing_deg": 43.5,
+        "lat": 38.250581,
+        "lng": -78.668009,
+        "bearing_deg": 29.2,
         "half_width_m": 15
       },
-      "waypoint_count": 232,
+      "end_gate": {
+        "lat": 38.250581,
+        "lng": -78.668009,
+        "bearing_deg": 209.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 241,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 240 m along.",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 145 m along.",
         "steps": [
           {
             "kind": "start",
@@ -91,27 +98,33 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 49
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 18
+            "at_m": 115
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Appalachian Trail",
-            "at_m": 158
+            "at_m": 255
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 158
+            "at_m": 255
           },
           {
             "kind": "climb",
             "gain_m": 86,
             "length_m": 960,
-            "at_m": 1053
+            "at_m": 1149
           },
           {
             "kind": "checkpoint",
@@ -120,10 +133,8 @@
             "of": 3
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Frazier Discovery Trail",
-            "at_m": 2159
+            "kind": "turnaround",
+            "at_m": 2397
           },
           {
             "kind": "checkpoint",
@@ -133,20 +144,26 @@
           },
           {
             "kind": "junction",
+            "turn": "right",
+            "name": "Frazier Discovery Trail",
+            "at_m": 2539
+          },
+          {
+            "kind": "junction",
             "turn": "left",
             "name": "Loft Mountain Campground Trail 1",
-            "at_m": 3018
+            "at_m": 3399
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 3018
+            "at_m": 3399
           },
           {
             "kind": "climb",
             "gain_m": 117,
             "length_m": 1730,
-            "at_m": 3018
+            "at_m": 3399
           },
           {
             "kind": "checkpoint",
@@ -158,23 +175,7 @@
             "kind": "crossing",
             "crossing": "road",
             "name": "Loft Mountain Road",
-            "at_m": 4571
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 4743
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Loft Mountain Road",
-            "at_m": 4916
-          },
-          {
-            "kind": "climb",
-            "gain_m": 18,
-            "length_m": 240,
-            "at_m": 4982
+            "at_m": 4951
           },
           {
             "kind": "finish",
@@ -192,50 +193,62 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4963.6,
+      "lap_m": 4882.4,
       "lead_in_m": 260,
-      "start_line_from_lead_in_start_m": 223.6,
+      "start_line_from_lead_in_start_m": 142.4,
       "start_finish": {
-        "lat": 38.25076,
-        "lng": -78.667273
+        "lat": 38.250559,
+        "lng": -78.668025
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20501463,way/603515404,way/603515405,way/819966310,way/846246104,way/1112412195,way/1415498127,way/1415498129",
       "source_checked_at": "2026-11-30",
       "geojson": "shenandoah-loft-mountain-10k.geojson",
-      "elevation_m": 405,
+      "elevation_m": 398,
       "checkpoints": [
         {
-          "lat": 38.257219,
-          "lng": -78.656125
+          "lat": 38.256964,
+          "lng": -78.656963
         },
         {
-          "lat": 38.262555,
-          "lng": -78.657742
+          "lat": 38.261673,
+          "lng": -78.654961
         },
         {
-          "lat": 38.2529,
-          "lng": -78.666034
+          "lat": 38.255984,
+          "lng": -78.662293
         },
         {
           "lat": 38.253502,
           "lng": -78.661257
         },
         {
-          "lat": 38.260774,
-          "lng": -78.654534
+          "lat": 38.26077,
+          "lng": -78.6545
         },
         {
-          "lat": 38.257632,
-          "lng": -78.661448
+          "lat": 38.260981,
+          "lng": -78.660112
         }
       ],
-      "waypoint_count": 463,
+      "start_gate": {
+        "lat": 38.250559,
+        "lng": -78.668025,
+        "bearing_deg": 29.3,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.250559,
+        "lng": -78.668025,
+        "bearing_deg": 209.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 470,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 220 m along.",
+        "getting_there": "Park at Amphitheater Parking in the Loft Mountain area (Skyline Drive mile 79.5) and walk the path from the lot towards the Frazier Discovery Trail; the start line is on that path about 140 m along.",
         "steps": [
           {
             "kind": "start",
@@ -248,27 +261,33 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 52
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 36
+            "at_m": 118
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Appalachian Trail",
-            "at_m": 177
+            "at_m": 258
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 177
+            "at_m": 258
           },
           {
             "kind": "climb",
             "gain_m": 86,
             "length_m": 960,
-            "at_m": 1071
+            "at_m": 1152
           },
           {
             "kind": "checkpoint",
@@ -277,10 +296,20 @@
             "of": 6
           },
           {
+            "kind": "climb",
+            "gain_m": 12,
+            "length_m": 200,
+            "at_m": 2456
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 2456
+          },
+          {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
             "name": "Frazier Discovery Trail",
-            "at_m": 2177
+            "at_m": 2654
           },
           {
             "kind": "checkpoint",
@@ -292,18 +321,18 @@
             "kind": "junction",
             "turn": "left",
             "name": "Loft Mountain Campground Trail 1",
-            "at_m": 3036
+            "at_m": 3513
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 3036
+            "at_m": 3513
           },
           {
             "kind": "climb",
-            "gain_m": 117,
-            "length_m": 1730,
-            "at_m": 3036
+            "gain_m": 99,
+            "length_m": 1490,
+            "at_m": 3513
           },
           {
             "kind": "checkpoint",
@@ -312,26 +341,16 @@
             "of": 6
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Loft Mountain Road",
-            "at_m": 4589
-          },
-          {
-            "kind": "turnaround",
-            "at_m": 4761
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Loft Mountain Road",
-            "at_m": 4934
-          },
-          {
             "kind": "lap",
             "at_m": 5000,
             "lap": 2,
             "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5000
           },
           {
             "kind": "checkpoint",
@@ -346,16 +365,22 @@
             "of": 6
           },
           {
+            "kind": "climb",
+            "gain_m": 117,
+            "length_m": 1730,
+            "at_m": 8396
+          },
+          {
             "kind": "checkpoint",
             "at_m": 8571,
             "order": 6,
             "of": 6
           },
           {
-            "kind": "climb",
-            "gain_m": 18,
-            "length_m": 240,
-            "at_m": 9964
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Loft Mountain Road",
+            "at_m": 9948
           },
           {
             "kind": "finish",
@@ -580,11 +605,11 @@
       "distance_m": 42195,
       "laps": 1,
       "lap_m": 42153.7,
-      "lead_in_m": 51.2,
-      "start_line_from_lead_in_start_m": 30.5,
+      "lead_in_m": 241.7,
+      "start_line_from_lead_in_start_m": 221.1,
       "start_finish": {
-        "lat": 38.223138,
-        "lng": -78.733604
+        "lat": 38.230085,
+        "lng": -78.725948
       },
       "surface": "trail",
       "geometry_source": "osm",
@@ -594,43 +619,49 @@
       "elevation_m": 1820,
       "checkpoints": [
         {
-          "lat": 38.24171,
-          "lng": -78.762868
+          "lat": 38.235307,
+          "lng": -78.755387
         },
         {
-          "lat": 38.25975,
-          "lng": -78.756579
+          "lat": 38.254992,
+          "lng": -78.757269
         },
         {
-          "lat": 38.260863,
-          "lng": -78.723344
+          "lat": 38.254112,
+          "lng": -78.722525
         },
         {
-          "lat": 38.292124,
-          "lng": -78.714169
+          "lat": 38.28592,
+          "lng": -78.714122
         },
         {
-          "lat": 38.297517,
-          "lng": -78.699432
+          "lat": 38.305462,
+          "lng": -78.703945
         },
         {
-          "lat": 38.259776,
-          "lng": -78.703258
+          "lat": 38.26829,
+          "lng": -78.701818
         },
         {
-          "lat": 38.247995,
-          "lng": -78.69107
+          "lat": 38.246222,
+          "lng": -78.701772
         },
         {
-          "lat": 38.230144,
-          "lng": -78.697037
+          "lat": 38.237154,
+          "lng": -78.692245
         }
       ],
+      "end_gate": {
+        "lat": 38.230085,
+        "lng": -78.725948,
+        "bearing_deg": 12,
+        "half_width_m": 15
+      },
       "waypoint_count": 1513,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at Blackrock Summit Parking on Skyline Drive (mile 84.8) and take the access trail to the Appalachian Trail; the start line is about 30 m along.",
+        "getting_there": "Park at Jones Run parking on Skyline Drive and walk onto the Appalachian Trail beside the lot; the start line is on it, about 25 m from the lot.",
         "steps": [
           {
             "kind": "start",
@@ -643,34 +674,40 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Skyline Drive",
+            "at_m": 281
+          },
+          {
+            "kind": "climb",
+            "gain_m": 64,
+            "length_m": 1120,
+            "at_m": 833
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Blackrock Spur Trail",
-            "at_m": 854
+            "at_m": 1952
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Trayfoot Mountain Trail",
-            "at_m": 1187
+            "at_m": 2285
           },
           {
             "kind": "climb",
             "gain_m": 92,
             "length_m": 780,
-            "at_m": 1252
+            "at_m": 2350
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Furnace Mountain Trail",
-            "at_m": 2028
-          },
-          {
-            "kind": "climb",
-            "gain_m": 40,
-            "length_m": 570,
-            "at_m": 3640
+            "at_m": 3125
           },
           {
             "kind": "checkpoint",
@@ -680,37 +717,37 @@
           },
           {
             "kind": "climb",
+            "gain_m": 40,
+            "length_m": 570,
+            "at_m": 4738
+          },
+          {
+            "kind": "climb",
             "gain_m": 314,
             "length_m": 2800,
-            "at_m": 7027
+            "at_m": 8125
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Madison Run Fire Road",
-            "at_m": 7194
+            "at_m": 8292
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 7194
+            "at_m": 8292
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 8261
+            "at_m": 9359
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 8261
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Austin Mountain Trail",
-            "at_m": 9035
+            "at_m": 9359
           },
           {
             "kind": "checkpoint",
@@ -719,22 +756,22 @@
             "of": 8
           },
           {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Austin Mountain Trail",
+            "at_m": 10132
+          },
+          {
             "kind": "climb",
             "gain_m": 16,
             "length_m": 200,
-            "at_m": 10856
+            "at_m": 11954
           },
           {
             "kind": "climb",
             "gain_m": 154,
             "length_m": 1690,
-            "at_m": 11376
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Rockytop Trail",
-            "at_m": 13164
+            "at_m": 12474
           },
           {
             "kind": "checkpoint",
@@ -743,34 +780,34 @@
             "of": 8
           },
           {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Rockytop Trail",
+            "at_m": 14262
+          },
+          {
             "kind": "climb",
             "gain_m": 14,
             "length_m": 340,
-            "at_m": 14528
+            "at_m": 15625
           },
           {
             "kind": "climb",
             "gain_m": 46,
             "length_m": 340,
-            "at_m": 14903
+            "at_m": 16000
           },
           {
             "kind": "climb",
             "gain_m": 15,
             "length_m": 420,
-            "at_m": 15509
+            "at_m": 16607
           },
           {
             "kind": "climb",
             "gain_m": 27,
             "length_m": 370,
-            "at_m": 17398
-          },
-          {
-            "kind": "climb",
-            "gain_m": 30,
-            "length_m": 320,
-            "at_m": 18194
+            "at_m": 18496
           },
           {
             "kind": "checkpoint",
@@ -779,31 +816,37 @@
             "of": 8
           },
           {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 320,
+            "at_m": 19292
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Big Run Portal Trail",
-            "at_m": 21479
+            "at_m": 22576
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 21479
+            "at_m": 22576
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 22218
+            "at_m": 23316
           },
           {
             "kind": "climb",
             "gain_m": 494,
             "length_m": 9040,
-            "at_m": 22218
+            "at_m": 23316
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 22235
+            "at_m": 23333
           },
           {
             "kind": "checkpoint",
@@ -821,37 +864,25 @@
             "kind": "junction",
             "turn": "right",
             "name": "Big Run Loop Trail North",
-            "at_m": 28290
+            "at_m": 29387
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Big Run Loop Trail",
-            "at_m": 30326
+            "at_m": 31424
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Appalachian Trail",
-            "at_m": 31346
+            "at_m": 32444
           },
           {
             "kind": "climb",
             "gain_m": 24,
             "length_m": 370,
-            "at_m": 31720
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Skyline Drive",
-            "at_m": 31904
-          },
-          {
-            "kind": "climb",
-            "gain_m": 13,
-            "length_m": 320,
-            "at_m": 32488
+            "at_m": 32818
           },
           {
             "kind": "checkpoint",
@@ -860,39 +891,34 @@
             "of": 8
           },
           {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Skyline Drive",
+            "at_m": 33002
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 320,
+            "at_m": 33586
+          },
+          {
             "kind": "climb",
             "gain_m": 21,
             "length_m": 230,
-            "at_m": 33246
+            "at_m": 34343
           },
           {
             "kind": "climb",
             "gain_m": 13,
             "length_m": 100,
-            "at_m": 33753
+            "at_m": 34851
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Doyles River Trail",
-            "at_m": 33850
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 36626
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "name": "Jones Run Trail",
-            "at_m": 37244
-          },
-          {
-            "kind": "climb",
-            "gain_m": 142,
-            "length_m": 1060,
-            "at_m": 37244
+            "at_m": 34947
           },
           {
             "kind": "checkpoint",
@@ -901,34 +927,39 @@
             "of": 8
           },
           {
-            "kind": "climb",
-            "gain_m": 19,
-            "length_m": 80,
-            "at_m": 38338
-          },
-          {
-            "kind": "climb",
-            "gain_m": 280,
-            "length_m": 3280,
-            "at_m": 38459
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37724
           },
           {
             "kind": "junction",
-            "turn": "straight",
-            "name": "Appalachian Trail",
-            "at_m": 41077
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Skyline Drive",
-            "at_m": 41337
+            "turn": "right",
+            "name": "Jones Run Trail",
+            "at_m": 38341
           },
           {
             "kind": "climb",
-            "gain_m": 14,
-            "length_m": 290,
-            "at_m": 41889
+            "gain_m": 142,
+            "length_m": 1060,
+            "at_m": 38341
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 80,
+            "at_m": 39435
+          },
+          {
+            "kind": "climb",
+            "gain_m": 246,
+            "length_m": 2620,
+            "at_m": 39557
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Appalachian Trail",
+            "at_m": 42174
           },
           {
             "kind": "finish",

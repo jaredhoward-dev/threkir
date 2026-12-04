@@ -1210,7 +1210,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T00:02:09Z",
+  "osm_base": "2026-12-03T23:16:02Z",
   "ends": [
    {
     "lat": 44.381052,
@@ -1223,7 +1223,8 @@
       "m": 66,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/425137341",
@@ -1232,7 +1233,8 @@
       "m": 71,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/423640633",
@@ -1243,7 +1245,8 @@
        "amenity": "parking",
        "name": "Walk-in Campsite Parking",
        "parking": "lane"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -1292,7 +1295,8 @@
       "m": 78,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/425137341",
@@ -1301,7 +1305,8 @@
       "m": 85,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/423640633",
@@ -1312,7 +1317,8 @@
        "amenity": "parking",
        "name": "Walk-in Campsite Parking",
        "parking": "lane"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [

@@ -1879,7 +1879,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:18:28Z",
+  "osm_base": "2026-12-03T23:11:53Z",
   "ends": [
    {
     "lat": 41.373426,
@@ -1896,7 +1896,8 @@
        "fee": "no",
        "name": "Big Tree Wayside",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/600902475",
@@ -1908,7 +1909,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/363403735",
@@ -1920,7 +1922,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -1951,48 +1954,6 @@
       ]
      }
     ]
-   },
-   {
-    "lat": 41.36381,
-    "lng": -124.024789,
-    "parking": [
-     {
-      "id": "node/4104172820",
-      "lat": 41.3633161,
-      "lng": -124.0240716,
-      "m": 81,
-      "tags": {
-       "access": "yes",
-       "amenity": "parking",
-       "parking": "surface"
-      }
-     },
-     {
-      "id": "way/363403735",
-      "lat": 41.3640217,
-      "lng": -124.0229413,
-      "m": 156,
-      "tags": {
-       "access": "yes",
-       "amenity": "parking",
-       "fee": "no",
-       "parking": "surface"
-      }
-     },
-     {
-      "id": "way/224751720",
-      "lat": 41.3636295,
-      "lng": -124.0227995,
-      "m": 167,
-      "tags": {
-       "access": "yes",
-       "amenity": "parking",
-       "fee": "no",
-       "parking": "surface"
-      }
-     }
-    ],
-    "roads": []
    }
   ]
  }

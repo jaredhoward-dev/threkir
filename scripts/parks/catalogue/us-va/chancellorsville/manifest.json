@@ -15,7 +15,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -23,6 +23,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -41,8 +42,8 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4987.8,
-      "lead_in_m": 39.5,
+      "lap_m": 4632.2,
+      "lead_in_m": 217.3,
       "start_line_from_lead_in_start_m": 33.4,
       "start_finish": {
         "lat": 38.308449,

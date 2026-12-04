@@ -574,7 +574,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T02:37:56Z",
+  "osm_base": "2026-12-03T23:27:18Z",
   "ends": [
    {
     "lat": 38.214821,
@@ -588,7 +588,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1454092015",
@@ -597,7 +598,8 @@
       "m": 651,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1202983073",
@@ -606,7 +608,8 @@
       "m": 989,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

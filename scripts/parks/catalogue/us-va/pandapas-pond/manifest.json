@@ -13,7 +13,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -21,6 +21,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -171,52 +172,58 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9999.1,
-      "lead_in_m": 24.2,
-      "start_line_from_lead_in_start_m": 23.7,
+      "lap_m": 9924.8,
+      "lead_in_m": 83.4,
+      "start_line_from_lead_in_start_m": 45.8,
       "start_finish": {
-        "lat": 37.281591,
-        "lng": -80.466269
+        "lat": 37.281584,
+        "lng": -80.466553
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/32518490,way/32518494,way/32518496,way/32518497,way/32518499,way/32518508,way/32518522,way/32518525,way/32518536,way/32518538,way/32518540,way/32518562,way/32518567,way/32518570,way/32518572,way/32518573,way/32518575,way/32757233,way/149513334,way/416626785,way/416626786,way/416626787,way/480101851,way/480101854,way/480101855,way/949175281,way/949175282,way/949175286,way/1101541444,way/1101541445,way/1421451178",
+      "source_ref": "way/32518490,way/32518494,way/32518496,way/32518497,way/32518499,way/32518508,way/32518522,way/32518525,way/32518536,way/32518538,way/32518540,way/32518562,way/32518567,way/32518570,way/32518572,way/32518573,way/32518575,way/32757233,way/149513334,way/416626785,way/416626786,way/416626787,way/480101851,way/480101854,way/480101855,way/949175281,way/949175282,way/949175286,way/1101541444,way/1101541445,way/1421451178,way/949175284",
       "source_checked_at": "2026-11-30",
       "geojson": "pandapas-pond-10k.geojson",
-      "elevation_m": 290,
+      "elevation_m": 285,
       "checkpoints": [
         {
-          "lat": 37.276129,
-          "lng": -80.477755
+          "lat": 37.27639,
+          "lng": -80.477492
         },
         {
-          "lat": 37.267713,
-          "lng": -80.485514
+          "lat": 37.26794,
+          "lng": -80.485211
         },
         {
-          "lat": 37.259196,
-          "lng": -80.475646
+          "lat": 37.259339,
+          "lng": -80.476024
         },
         {
-          "lat": 37.264389,
-          "lng": -80.464857
+          "lat": 37.26471,
+          "lng": -80.464741
         },
         {
-          "lat": 37.274253,
-          "lng": -80.456822
+          "lat": 37.274515,
+          "lng": -80.45707
         }
       ],
-      "end_gate": {
-        "lat": 37.281591,
-        "lng": -80.466269,
-        "bearing_deg": 321.1,
+      "start_gate": {
+        "lat": 37.281584,
+        "lng": -80.466553,
+        "bearing_deg": 19.8,
         "half_width_m": 15
       },
-      "waypoint_count": 473,
+      "end_gate": {
+        "lat": 37.281584,
+        "lng": -80.466553,
+        "bearing_deg": 199.8,
+        "half_width_m": 15
+      },
+      "waypoint_count": 472,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Pandapas Pond Loop trail; the start line is beside the pond.",
+        "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Poverty Creek Connector beside the pond; the start line is on it, about 40 m from its junction with the Lady Slipper trail.",
         "steps": [
           {
             "kind": "start",
@@ -231,18 +238,18 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 154
+            "at_m": 191
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 215
+            "at_m": 252
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Poverty Creek Trail",
-            "at_m": 812
+            "at_m": 850
           },
           {
             "kind": "checkpoint",
@@ -260,13 +267,13 @@
             "kind": "junction",
             "turn": "left",
             "name": "Jacob's Ladder",
-            "at_m": 3528
+            "at_m": 3565
           },
           {
             "kind": "climb",
-            "gain_m": 223,
-            "length_m": 2210,
-            "at_m": 3574
+            "gain_m": 237,
+            "length_m": 2760,
+            "at_m": 3611
           },
           {
             "kind": "checkpoint",
@@ -278,25 +285,24 @@
             "kind": "junction",
             "turn": "left",
             "name": "Forest Service Road / Horse Nettle",
-            "at_m": 5552
+            "at_m": 5589
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Horse Nettle",
-            "at_m": 5735
+            "turn": "straight",
+            "name": "Forest Service Road",
+            "at_m": 5772
           },
           {
-            "kind": "climb",
-            "gain_m": 18,
-            "length_m": 250,
-            "at_m": 6158
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 5772
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Forest Service Road / Horse Nettle",
-            "at_m": 6404
+            "at_m": 6367
           },
           {
             "kind": "checkpoint",
@@ -308,7 +314,12 @@
             "kind": "junction",
             "turn": "left",
             "name": "Horse Nettle",
-            "at_m": 8060
+            "at_m": 8023
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8023
           },
           {
             "kind": "checkpoint",
@@ -320,41 +331,41 @@
             "kind": "junction",
             "turn": "left",
             "name": "Joe Pye",
-            "at_m": 9011
+            "at_m": 8974
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 9011
+            "at_m": 8974
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Larkspur",
-            "at_m": 9321
+            "at_m": 9284
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 9321
+            "at_m": 9284
           },
           {
             "kind": "climb",
             "gain_m": 24,
             "length_m": 170,
-            "at_m": 9321
+            "at_m": 9284
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lady Slipper",
-            "at_m": 9505
+            "at_m": 9468
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Poverty Creek Connector",
-            "at_m": 10000
+            "at_m": 9962
           },
           {
             "kind": "finish",
@@ -373,11 +384,11 @@
       "distance_m": 21097.5,
       "laps": 1,
       "lap_m": 21054.6,
-      "lead_in_m": 24.2,
-      "start_line_from_lead_in_start_m": 2.7,
+      "lead_in_m": 122.9,
+      "start_line_from_lead_in_start_m": 101.4,
       "start_finish": {
-        "lat": 37.281685,
-        "lng": -80.466475
+        "lat": 37.281548,
+        "lng": -80.466027
       },
       "surface": "trail",
       "joins": [
@@ -393,7 +404,7 @@
       "source_ref": "way/32518489,way/32518493,way/32518494,way/32518496,way/32518497,way/32518499,way/32518508,way/32518512,way/32518516,way/32518522,way/32518525,way/32518531,way/32518532,way/32518535,way/32518536,way/32518538,way/32518540,way/32518552,way/32518562,way/32518563,way/32518567,way/32518569,way/32518570,way/32518572,way/32518573,way/32518575,way/32518576,way/32524050,way/32829710,way/32831967,way/149513334,way/416626786,way/416626787,way/416627308,way/480101851,way/480101855,way/949175281,way/949175284,way/949175286,way/1101541444,way/1101541445,way/1421451178",
       "source_checked_at": "2026-11-30",
       "geojson": "pandapas-pond-half.geojson",
-      "elevation_m": 532,
+      "elevation_m": 531,
       "checkpoints": [
         {
           "lat": 37.269477,
@@ -428,17 +439,23 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Pandapas Pond Loop trail; the start line is beside the pond.",
+        "getting_there": "Park at the Pandapas Pond day-use area off US 460 (no fee): the lower lot is for pond visitors, the upper lot for the Poverty Creek trails. Walk to the Poverty Creek Connector beside the pond; the start line is on it, about 20 m from its junction with the Lady Slipper trail.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "name": "Lady Slipper"
+            "name": "Poverty Creek Connector"
           },
           {
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lady Slipper",
+            "at_m": 21
           },
           {
             "kind": "junction",
@@ -702,7 +719,7 @@
           },
           {
             "kind": "finish",
-            "at_m": 21098
+            "at_m": 21097
           }
         ]
       },

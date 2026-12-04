@@ -11,10 +11,24 @@
     "osm_boundary": "relation/3144509"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "swift-creek-half",
+        "reason": "Go-live gate failed: road_connector. Details in the manifest gate_failures."
+      },
+      {
+        "course": "swift-creek-marathon",
+        "reason": "Go-live gate failed: road_connector. Details in the manifest gate_failures."
+      },
+      {
+        "course": "swift-creek-50k",
+        "reason": "Go-live gate failed: road_connector. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +36,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -478,6 +493,11 @@
             "at_m": 9908
           },
           {
+            "kind": "road",
+            "length_m": 36,
+            "at_m": 9986
+          },
+          {
             "kind": "finish",
             "at_m": 10000
           }
@@ -807,6 +827,11 @@
             "at_m": 20859
           },
           {
+            "kind": "road",
+            "length_m": 345,
+            "at_m": 20859
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "way": "road",
@@ -819,7 +844,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "road_connector",
+          "detail": "runs 275 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 345 m along a road in one go, over 250 m"
+        }
+      ]
     },
     {
       "slug": "swift-creek-marathon",
@@ -1166,6 +1200,11 @@
             "at_m": 20926
           },
           {
+            "kind": "road",
+            "length_m": 274,
+            "at_m": 20926
+          },
+          {
             "kind": "lap",
             "at_m": 21097,
             "lap": 2,
@@ -1219,6 +1258,11 @@
             "of": 12
           },
           {
+            "kind": "road",
+            "length_m": 345,
+            "at_m": 41890
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "way": "road",
@@ -1231,7 +1275,20 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "road_connector",
+          "detail": "runs 275 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 274 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 345 m along a road in one go, over 250 m"
+        }
+      ]
     },
     {
       "slug": "swift-creek-50k",
@@ -1570,6 +1627,11 @@
             "at_m": 18935
           },
           {
+            "kind": "road",
+            "length_m": 645,
+            "at_m": 18935
+          },
+          {
             "kind": "checkpoint",
             "at_m": 19231,
             "order": 5,
@@ -1657,6 +1719,11 @@
             "at_m": 24828
           },
           {
+            "kind": "road",
+            "length_m": 274,
+            "at_m": 24828
+          },
+          {
             "kind": "lap",
             "at_m": 25000,
             "lap": 2,
@@ -1710,6 +1777,11 @@
             "of": 12
           },
           {
+            "kind": "road",
+            "length_m": 345,
+            "at_m": 49712
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "way": "road",
@@ -1722,7 +1794,28 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "road_connector",
+          "detail": "runs 275 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 645 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 274 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 645 m along a road in one go, over 250 m"
+        },
+        {
+          "check": "road_connector",
+          "detail": "runs 345 m along a road in one go, over 250 m"
+        }
+      ]
     }
   ]
 }

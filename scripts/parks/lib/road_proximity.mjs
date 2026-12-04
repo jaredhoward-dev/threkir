@@ -10,20 +10,28 @@
 // behind the start, `RUNOUT_M` along the direction of travel, flagged only when
 // that stretch reaches a roadway.
 
+import { MOTOR_ACCESS_TAGS, MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS } from './course_geometry.mjs';
+
+export { MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS, motorRoadClass } from './course_geometry.mjs';
+
 /** How far past a finish a runner slows down, and behind a start they wait. */
 export const RUNOUT_M = 30;
 
-/** Road classes a runner should not run out onto. Footways, paths, cycleways and tracks are trails. */
-export const MOTOR_ROADS = Object.freeze([
-	'motorway',
-	'trunk',
-	'primary',
-	'secondary',
-	'tertiary',
-	'unclassified',
-	'residential',
-	'service',
-]);
+/** Every class a road can count as, most major first: `MOTOR_ROADS`, then `PEDESTRIAN_MOTOR_CLASS`. */
+export const ROAD_CLASSES = Object.freeze([...MOTOR_ROADS, PEDESTRIAN_MOTOR_CLASS]);
+
+/**
+ * The tags a fetch keeps on a road so `motorRoadClass` can be decided again
+ * from the snapshot: the motor-access keys and `area`.
+ */
+export const ROAD_ACCESS_TAGS = Object.freeze([...MOTOR_ACCESS_TAGS, 'area']);
+
+/**
+ * The Overpass `highway` pattern for every way that may be a motor road:
+ * `MOTOR_ROADS` and their `_link` ramps, and `highway=pedestrian`, which
+ * `motorRoadClass` then keeps only when it is open to motors.
+ */
+export const ROAD_FETCH_PATTERN = `^((${MOTOR_ROADS.join('|')})(_link)?|${PEDESTRIAN_MOTOR_CLASS})$`;
 
 /**
  * A runout stretch that comes this close to a road's centre line runs onto
@@ -38,6 +46,9 @@ const rad = Math.PI / 180;
 /**
  * @typedef {{ lat: number, lng: number }} LatLng
  * @typedef {{ name: string | null, highway: string, line: LatLng[] }} Road
+ *   `highway` is the road's class as `motorRoadClass` reads it (a `_link`
+ *   suffix may stay): `PEDESTRIAN_MOTOR_CLASS` only for a pedestrian way
+ *   already found open to motors.
  */
 
 /**
@@ -103,7 +114,7 @@ export function nearestRoad(p, roads) {
 	/** @type {{ road: Road, m: number } | null} */
 	let best = null;
 	for (const road of roads) {
-		if (!MOTOR_ROADS.includes(road.highway.replace(/_link$/, ''))) continue;
+		if (!ROAD_CLASSES.includes(road.highway.replace(/_link$/, ''))) continue;
 		const m = distanceToLineM(p, road.line);
 		if (!best || m < best.m) best = { road, m };
 	}

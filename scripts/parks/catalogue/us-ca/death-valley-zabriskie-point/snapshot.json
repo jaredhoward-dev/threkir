@@ -976,7 +976,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:11:18Z",
+  "osm_base": "2026-12-03T23:09:49Z",
   "ends": [
    {
     "lat": 36.420666,
@@ -992,7 +992,8 @@
        "fee": "no",
        "name": "Zabriskie Point Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

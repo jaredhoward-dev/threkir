@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +22,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -30,7 +31,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-11-29",
+  "snapshot_fetched_at": "2026-12-03",
   "courses": [],
   "race_courses": [
     {
@@ -40,50 +41,50 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4978.1,
-      "lead_in_m": 94.5,
-      "start_line_from_lead_in_start_m": 83.5,
+      "lap_m": 4893.5,
+      "lead_in_m": 116.9,
+      "start_line_from_lead_in_start_m": 63.7,
       "start_finish": {
-        "lat": 37.907353,
-        "lng": -79.801324
+        "lat": 37.907232,
+        "lng": -79.800866
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/389905227,way/389905228,way/442749216,way/442749217,way/442749222,way/442749223,way/1441982616,way/1441982617,way/1441982618,way/1441982619,way/1441982622,way/1441982623,way/1441982624",
-      "source_checked_at": "2026-11-29",
+      "source_ref": "way/389905228,way/442749214,way/442749216,way/442749217,way/442749222,way/1086817103,way/1086817104,way/1105302611,way/1105302612,way/1105302613,way/1441982613,way/1441982615,way/1441982616,way/1441982617,way/1441982618,way/1441982619,way/1457566383,way/1457592815,way/1457592816",
+      "source_checked_at": "2026-12-03",
       "geojson": "douthat-5k.geojson",
-      "elevation_m": 206,
+      "elevation_m": 215,
       "checkpoints": [
         {
-          "lat": 37.916216,
-          "lng": -79.800483
+          "lat": 37.910598,
+          "lng": -79.812751
         },
         {
-          "lat": 37.916198,
-          "lng": -79.810752
+          "lat": 37.904325,
+          "lng": -79.820282
         },
         {
-          "lat": 37.910678,
-          "lng": -79.813221
+          "lat": 37.904362,
+          "lng": -79.809861
         }
       ],
       "start_gate": {
-        "lat": 37.907353,
-        "lng": -79.801324,
-        "bearing_deg": 330.9,
+        "lat": 37.907232,
+        "lng": -79.800866,
+        "bearing_deg": 325.4,
         "half_width_m": 15
       },
       "end_gate": {
-        "lat": 37.907353,
-        "lng": -79.801324,
-        "bearing_deg": 150.9,
+        "lat": 37.907232,
+        "lng": -79.800866,
+        "bearing_deg": 145.4,
         "half_width_m": 15
       },
-      "waypoint_count": 221,
+      "waypoint_count": 275,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the lot under 800 m from the start and walk onto the Heron Run Trail; the start line is on it.",
+        "getting_there": "Park in the lot about 330 m from the start and walk onto the Heron Run Trail; the start line is on it.",
         "steps": [
           {
             "kind": "start",
@@ -98,19 +99,18 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 12
+            "at_m": 45
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Backway Hollow Trail",
-            "at_m": 322
+            "turn": "straight",
+            "name": "Middle Hollow Trail",
+            "at_m": 53
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Salt Stump Trail",
-            "at_m": 1206
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 695
           },
           {
             "kind": "checkpoint",
@@ -119,14 +119,32 @@
             "of": 3
           },
           {
-            "kind": "surface",
-            "surface": "unpaved",
-            "at_m": 1419
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pine Tree Trail",
+            "at_m": 1326
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 2028
+            "at_m": 1326
+          },
+          {
+            "kind": "climb",
+            "gain_m": 57,
+            "length_m": 520,
+            "at_m": 1633
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Blue Suck Falls Trail",
+            "at_m": 2151
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2462
           },
           {
             "kind": "checkpoint",
@@ -135,21 +153,9 @@
             "of": 3
           },
           {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "Pine Tree Trail",
-            "at_m": 2766
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Middle Hollow Trail",
-            "at_m": 3717
-          },
-          {
-            "kind": "surface",
-            "surface": "unpaved",
-            "at_m": 3717
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3521
           },
           {
             "kind": "checkpoint",
@@ -159,14 +165,40 @@
           },
           {
             "kind": "surface",
-            "surface": "dirt",
-            "at_m": 4347
+            "surface": "unpaved",
+            "at_m": 3919
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 190,
+            "at_m": 4123
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Heron Run Trail",
-            "at_m": 4989
+            "at_m": 4142
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4142
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4145
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4918
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4948
           },
           {
             "kind": "finish",
@@ -194,7 +226,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/389905227,way/389905228,way/442749214,way/442749217,way/442749218,way/442749219,way/442749221,way/442749222,way/442749223,way/1086817103,way/1105302611,way/1105302612,way/1105302613,way/1441982613,way/1441982616,way/1441982617,way/1441982618,way/1441982619,way/1441982622,way/1441982623,way/1441982624,way/1457592815,way/1457592816",
-      "source_checked_at": "2026-11-29",
+      "source_checked_at": "2026-12-03",
       "geojson": "douthat-10k.geojson",
       "elevation_m": 387,
       "checkpoints": [
@@ -408,7 +440,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/161827126,way/389905227,way/398729147,way/442749214,way/442749216,way/442749217,way/442749218,way/442749219,way/442749220,way/442749221,way/442749222,way/442749223,way/1105302611,way/1105302612,way/1292898212,way/1292898213,way/1292898214,way/1292898218,way/1292898220,way/1441982616,way/1441982617,way/1441982619,way/1441982622,way/1441982623,way/1463681951",
-      "source_checked_at": "2026-11-29",
+      "source_checked_at": "2026-12-03",
       "geojson": "douthat-half.geojson",
       "elevation_m": 802,
       "checkpoints": [
@@ -651,7 +683,7 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/161827126,way/389905227,way/398729147,way/442749214,way/442749216,way/442749217,way/442749218,way/442749220,way/442749221,way/442749222,way/442749223,way/1105302611,way/1105302612,way/1292898212,way/1292898213,way/1292898214,way/1292898218,way/1292898220,way/1441982613,way/1441982616,way/1441982617,way/1441982619,way/1441982622,way/1441982623,way/1463681951",
-      "source_checked_at": "2026-11-29",
+      "source_checked_at": "2026-12-03",
       "geojson": "douthat-marathon.geojson",
       "elevation_m": 1632,
       "checkpoints": [

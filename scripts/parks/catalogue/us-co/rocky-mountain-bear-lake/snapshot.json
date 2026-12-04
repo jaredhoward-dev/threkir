@@ -6605,10 +6605,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T23:18:32Z",
+  "osm_base": "2026-12-03T23:41:36Z",
   "ends": [
    {
     "lat": 40.310557,
@@ -6625,7 +6625,8 @@
        "fee": "no",
        "name": "Glacier Gorge Junction",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "relation/2302432",
@@ -6637,7 +6638,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/110477591",
@@ -6647,39 +6649,76 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
    },
    {
-    "lat": 40.309393,
-    "lng": -105.651216,
+    "lat": 40.313041,
+    "lng": -105.646608,
     "parking": [
      {
       "id": "relation/2302432",
       "lat": 40.3118221,
       "lng": -105.6441826,
-      "m": 655,
+      "m": 246,
       "tags": {
        "access": "yes",
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/90524870",
       "lat": 40.3108468,
       "lng": -105.6399514,
-      "m": 969,
+      "m": 615,
       "tags": {
        "access": "yes",
        "amenity": "parking",
        "fee": "no",
        "name": "Glacier Gorge Junction",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     }
+    ],
+    "roads": []
+   },
+   {
+    "lat": 40.312321,
+    "lng": -105.64643,
+    "parking": [
+     {
+      "id": "relation/2302432",
+      "lat": 40.3118221,
+      "lng": -105.6441826,
+      "m": 198,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/90524870",
+      "lat": 40.3108468,
+      "lng": -105.6399514,
+      "m": 573,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "name": "Glacier Gorge Junction",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []

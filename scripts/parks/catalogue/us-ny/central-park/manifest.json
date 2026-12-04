@@ -1,0 +1,417 @@
+{
+  "park": {
+    "slug": "central-park",
+    "name": "Central Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-NY",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.centralparknyc.org/activities/running",
+    "osm_boundary": "way/427818536"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 2,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [
+    {
+      "slug": "central-park-reservoir-track",
+      "name": "Central Park Reservoir Running Track",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "trail",
+      "difficulty": "easy",
+      "geometry_source": "osm",
+      "source_ref": "way/179679714",
+      "source_checked_at": "2026-12-03",
+      "geojson": "central-park-reservoir-track.geojson",
+      "distance_m": 2539,
+      "elevation_m": 0,
+      "published_distance_m": 2543,
+      "published_deviation_pct": -0.1,
+      "published_source": "https://www.centralparknyc.org/activities/running",
+      "checkpoints": [
+        {
+          "lat": 40.788651,
+          "lng": -73.95748
+        },
+        {
+          "lat": 40.788316,
+          "lng": -73.962861
+        },
+        {
+          "lat": 40.785888,
+          "lng": -73.966593
+        },
+        {
+          "lat": 40.782721,
+          "lng": -73.963118
+        }
+      ],
+      "waypoint_count": 79,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Enter the park from Fifth Avenue at East 90th Street and take the path up to the Reservoir running track. The start is where that path meets the track. Run counterclockwise only, as the park asks.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Stephanie and Fred Shuman Reservoir Running Track"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 508,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1016,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1524,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2031,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 2539
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "central-park-bridle-path-reservoir-loop",
+      "name": "Central Park Bridle Path, Reservoir Loop",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "trail",
+      "difficulty": "easy",
+      "geometry_source": "osm",
+      "source_ref": "way/857870235,way/857870249,way/1186912080,way/1186912081,way/1366010966,way/104336107",
+      "source_checked_at": "2026-12-03",
+      "geojson": "central-park-bridle-path-reservoir-loop.geojson",
+      "distance_m": 2695,
+      "elevation_m": 10,
+      "published_distance_m": 2672,
+      "published_deviation_pct": 0.9,
+      "published_source": "https://www.centralparknyc.org/activities/running",
+      "checkpoints": [
+        {
+          "lat": 40.785234,
+          "lng": -73.958442
+        },
+        {
+          "lat": 40.789237,
+          "lng": -73.958342
+        },
+        {
+          "lat": 40.788483,
+          "lng": -73.96435
+        },
+        {
+          "lat": 40.784895,
+          "lng": -73.966742
+        }
+      ],
+      "waypoint_count": 70,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The start is on the bridle path at the south end of the Reservoir, by the South Gate House, north of the 86th Street transverse. Watch for horses and leashed dogs.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 539,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1078,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1617,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2156,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 2695
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ],
+  "race_courses": [
+    {
+      "slug": "central-park-drive-10k",
+      "name": "Central Park Drive, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9772.5,
+      "lead_in_m": 133,
+      "start_line_from_lead_in_start_m": 19.3,
+      "start_finish": {
+        "lat": 40.776457,
+        "lng": -73.974875
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/23048647,way/36185337,way/46613687,way/46613691,way/46613692,way/46613712,way/46613713,way/104336123,way/104336139,way/318476041,way/318476060,way/318476063,way/330748465,way/385446617,way/386465168,way/583505064,way/583505066,way/648888143,way/648888145,way/648888147,way/648888148,way/648888151,way/648888153,way/648888155,way/648888156,way/648888157,way/689009144,way/689009148,way/959011550,way/959011551,way/993520991,way/1080868592,way/1080868593,way/1080868595,way/1080868596,way/1080868597,way/1080868598,way/1080868599,way/1080868600,way/1080868602,way/1080868603,way/1081019373,way/1081019374,way/1081019375,way/1081021541,way/1081021542,way/1081021543,way/1081021545,way/1081021548,way/1081021551,way/1081021552,way/1081021553,way/1081021555,way/1081021557,way/1081021559,way/1081021563,way/1081021565,way/1081021566,way/1081021567,way/1081021576,way/1081021577,way/1081021581,way/1081021582,way/1081021584,way/1081028162,way/1081028170,way/1081028171,way/1081028172,way/1081028173,way/1081028177,way/1081028178,way/1081028181,way/1081028182,way/1081028183,way/1081028184,way/1081028187,way/1081028190,way/1081028197,way/1081028199,way/1081028200,way/1081028201,way/1081028204,way/1081028205,way/1081028206,way/1081028210,way/1081028213,way/1081028215,way/1081028219,way/1081028220,way/1228502676,way/1308867213,way/1384217300",
+      "source_checked_at": "2026-12-03",
+      "geojson": "central-park-drive-10k.geojson",
+      "elevation_m": 75,
+      "checkpoints": [
+        {
+          "lat": 40.769958,
+          "lng": -73.97944
+        },
+        {
+          "lat": 40.769907,
+          "lng": -73.971471
+        },
+        {
+          "lat": 40.778348,
+          "lng": -73.966332
+        },
+        {
+          "lat": 40.785226,
+          "lng": -73.958132
+        },
+        {
+          "lat": 40.794271,
+          "lng": -73.954798
+        },
+        {
+          "lat": 40.799539,
+          "lng": -73.957903
+        },
+        {
+          "lat": 40.792363,
+          "lng": -73.962199
+        },
+        {
+          "lat": 40.784222,
+          "lng": -73.967415
+        }
+      ],
+      "waypoint_count": 301,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "By subway, the 72 St station (B, C) is at Central Park West and West 72nd Street. The nearest public car park is Champion Parking, 201 West 75th Street (680 m). Enter at West 72nd Street and take the car-free Terrace Drive path north-east; the start is on it, 114 m before West Drive. Run counterclockwise in the runners' and walkers' lane on the left of the drive, with cyclists, skaters and horse carriages beside you. After the lap, turn back down the Terrace Drive path to the finish.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Terrace Drive"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "West Drive",
+            "at_m": 114
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 986
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1188
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Center Drive",
+            "at_m": 1420
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1748
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1930
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "East Drive",
+            "at_m": 2145
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2237
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2824
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3802
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5556,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6003
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "West Drive",
+            "at_m": 6433
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6667,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7386
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7778,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8889,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9209
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9670
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Terrace Drive",
+            "at_m": 9886
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

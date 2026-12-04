@@ -1,0 +1,642 @@
+{
+  "park": {
+    "slug": "franklin-park",
+    "name": "Franklin Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-MA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.boston.gov/parks/franklin-park",
+    "osm_boundary": "relation/65053"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 2,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "franklin-park-5k",
+      "name": "Franklin Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4970.5,
+      "lead_in_m": 50.2,
+      "start_line_from_lead_in_start_m": 35.4,
+      "start_finish": {
+        "lat": 42.30499,
+        "lng": -71.096505
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/8647027,way/8647120,way/8649915,way/127441120,way/127441122,way/127441126,way/127441602,way/485257987,way/494970975,way/505210791,way/505210792,way/647064950,way/647064953,way/647064956,way/647064966,way/802067327,way/802067329,way/802067331,way/802067335,way/802067336,way/942668936,way/1046991058,way/1070099604,way/1070099605,way/1070099609,way/1083635635,way/1113468251,way/1113468257,way/1113468259,way/1134059958,way/1134059959,way/1271412882,way/1290332344,way/1290332345,way/1426524541,way/1522725652",
+      "source_checked_at": "2026-12-03",
+      "geojson": "franklin-park-5k.geojson",
+      "elevation_m": 62,
+      "checkpoints": [
+        {
+          "lat": 42.303993,
+          "lng": -71.09174
+        },
+        {
+          "lat": 42.300343,
+          "lng": -71.087446
+        },
+        {
+          "lat": 42.297637,
+          "lng": -71.091808
+        },
+        {
+          "lat": 42.296727,
+          "lng": -71.096442
+        },
+        {
+          "lat": 42.299222,
+          "lng": -71.098175
+        },
+        {
+          "lat": 42.302269,
+          "lng": -71.101141
+        },
+        {
+          "lat": 42.304145,
+          "lng": -71.100735
+        },
+        {
+          "lat": 42.30626,
+          "lng": -71.098168
+        }
+      ],
+      "start_gate": {
+        "lat": 42.30499,
+        "lng": -71.096505,
+        "bearing_deg": 301.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 42.30499,
+        "lng": -71.096505,
+        "bearing_deg": 121.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 195,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Valley Gates lot off Circuit Drive, on the north side of the drive by the Valley Gates, and walk about 65 m west on the park path to the start line, just before it meets the paved path along Circuit Drive. Each lap crosses Circuit Drive, an open road with no signal, about 200 m in: look both ways. Cyclists share the paved Loop path, park service vehicles may use the Service Road south of the golf course, and the Wilderness paths are rough and unpaved.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 15
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 162
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Circuit Drive",
+            "at_m": 201
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 556,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Franklin Park Service Road",
+            "at_m": 2423
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2437
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 2502
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2611
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2778,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3131
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3319
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3548
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3548
+          },
+          {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 640,
+            "at_m": 3558
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3724
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3889,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3913
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4246
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4439
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4439
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4707
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4767
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4943
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4985
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "franklin-park-10k",
+      "name": "Franklin Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4970.5,
+      "lead_in_m": 50.2,
+      "start_line_from_lead_in_start_m": 20.7,
+      "start_finish": {
+        "lat": 42.304929,
+        "lng": -71.096348
+      },
+      "surface": "mixed",
+      "geometry_source": "osm",
+      "source_ref": "way/8647027,way/8647120,way/8649915,way/127441120,way/127441122,way/127441126,way/127441602,way/485257987,way/494970975,way/505210791,way/505210792,way/647064950,way/647064953,way/647064956,way/647064966,way/802067327,way/802067329,way/802067331,way/802067335,way/802067336,way/942668936,way/1046991058,way/1070099604,way/1070099605,way/1070099609,way/1083635635,way/1113468251,way/1113468257,way/1113468259,way/1134059958,way/1134059959,way/1271412882,way/1290332344,way/1290332345,way/1426524541,way/1522725652",
+      "source_checked_at": "2026-12-03",
+      "geojson": "franklin-park-10k.geojson",
+      "elevation_m": 130,
+      "checkpoints": [
+        {
+          "lat": 42.303843,
+          "lng": -71.091662
+        },
+        {
+          "lat": 42.299905,
+          "lng": -71.087292
+        },
+        {
+          "lat": 42.296976,
+          "lng": -71.092271
+        },
+        {
+          "lat": 42.296739,
+          "lng": -71.097743
+        },
+        {
+          "lat": 42.300262,
+          "lng": -71.099173
+        },
+        {
+          "lat": 42.302985,
+          "lng": -71.103069
+        },
+        {
+          "lat": 42.305596,
+          "lng": -71.101046
+        },
+        {
+          "lat": 42.304742,
+          "lng": -71.09875
+        },
+        {
+          "lat": 42.305158,
+          "lng": -71.094111
+        },
+        {
+          "lat": 42.301784,
+          "lng": -71.089043
+        },
+        {
+          "lat": 42.298131,
+          "lng": -71.089803
+        },
+        {
+          "lat": 42.295683,
+          "lng": -71.095385
+        },
+        {
+          "lat": 42.298233,
+          "lng": -71.097733
+        },
+        {
+          "lat": 42.301579,
+          "lng": -71.100959
+        },
+        {
+          "lat": 42.3044,
+          "lng": -71.101219
+        },
+        {
+          "lat": 42.30625,
+          "lng": -71.098367
+        }
+      ],
+      "waypoint_count": 383,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Valley Gates lot off Circuit Drive, on the north side of the drive by the Valley Gates, and walk about 55 m west on the park path to the start line, just before it meets the paved path along Circuit Drive. Each lap crosses Circuit Drive, an open road with no signal, about 215 m in: look both ways. Cyclists share the paved Loop path, park service vehicles may use the Service Road south of the golf course, and the Wilderness paths are rough and unpaved.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 30
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 177
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Circuit Drive",
+            "at_m": 215
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 588,
+            "order": 1,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1176,
+            "order": 2,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1765,
+            "order": 3,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2353,
+            "order": 4,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Franklin Park Service Road",
+            "at_m": 2438
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2451
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 2517
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2625
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2941,
+            "order": 5,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3146
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3334
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3529,
+            "order": 6,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3562
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3562
+          },
+          {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 640,
+            "at_m": 3573
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3739
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3927
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4118,
+            "order": 7,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4260
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4454
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4454
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4706,
+            "order": 8,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4722
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4782
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4958
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 5027
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5294,
+            "order": 9,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5882,
+            "order": 10,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6471,
+            "order": 11,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7059,
+            "order": 12,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7647,
+            "order": 13,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8235,
+            "order": 14,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8824,
+            "order": 15,
+            "of": 16
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9412,
+            "order": 16,
+            "of": 16
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9970
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

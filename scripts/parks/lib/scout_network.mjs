@@ -2,29 +2,40 @@
 // § "How the routes were found"): a park's OSM foot network as a junction
 // graph the route search (`scout_routes.mjs`) walks.
 //
-//   - Trail ways: footway, path, track, cycleway and bridleway, minus any way
-//     the build's own foot-access rule refuses (`footAccessRefusal`), so the
-//     scout never proposes a way the go-live gate would stage. A bare
+//   - Trail ways: footway, path, track, cycleway, bridleway and pedestrian (a
+//     car-free park drive or a pedestrian street; a plaza drawn as an area,
+//     `area=yes`, is an outline, not a line anyone walks, so it is skipped),
+//     minus any way the build's own foot-access rule refuses
+//     (`footAccessRefusal`), so the scout never proposes a way the go-live
+//     gate would stage. A bare
 //     `highway=cycleway` is the one refusal the build lets a park lift
 //     (`trail_review.foot_confirmed`), so it is kept, and reported as a check.
 //   - Sidewalks (`footway=sidewalk|crossing`) are not trail. A run of them is
 //     used only as a link of `LINK_MAX_M` or less between two trail nodes that
 //     the trail itself joins only the long way round, or not at all.
 //   - Near-miss junctions: a trail dead end within `NEAR_MISS_MAX_M` of
-//     another trail node is joined.
+//     another trail node is joined. That is the gate's `JOIN_MAX_M`, so by
+//     default every join the scout makes can be a `trail_review.joins` entry.
 //
 // Every join and sidewalk link is a "check this" item: each is a likely OSM
-// fix, and a join wider than the gate's `JOIN_MAX_M` cannot go live as a
-// `trail_review.joins` entry, so it needs the path mapped.
+// fix. A caller may search wider (`nearMissMaxM`, `scout.mjs --join-max`) to
+// see what mapping a gap would open up; a join wider than `JOIN_MAX_M` cannot
+// go live, so it needs the path mapped, and `scout_routes.mjs` rates a lap
+// that needs one Drop.
 //
 // Unit tests: scout_network.test.mjs.
 
-import { JOIN_MAX_M, footAccessRefusal, footAccessWarning, haversineM } from './course_geometry.mjs';
+import { JOIN_MAX_M, MOTOR_ACCESS_KEYS, MOTOR_ROADS, footAccessRefusal, footAccessWarning, haversineM, motorRoadClass, pedestrianMotorAccess } from './course_geometry.mjs';
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
-export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway']);
-/** How far apart a trail dead end and another trail node may be for the scout to join them (#1430). */
-export const NEAR_MISS_MAX_M = 15;
+export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
+/**
+ * How far apart a trail dead end and another trail node may be for the scout
+ * to join them by default: the gate's join limit, since a wider join can never
+ * be a `trail_review.joins` entry (#1546: Frick, Franklin, Wissahickon and Van
+ * Cortlandt picks leaned on 10.2-14.8 m joins under the old 15 m).
+ */
+export const NEAR_MISS_MAX_M = JOIN_MAX_M;
 /** The longest sidewalk run the scout uses as a link between trail pieces (#1430). */
 export const LINK_MAX_M = 400;
 
@@ -38,7 +49,7 @@ export const LINK_MAX_M = 400;
  *   edges: Edge[],
  *   adj: Map<number, number[]>,
  *   checks: CheckItem[],
- *   warnings: Array<{ wayId: number, reason: string }>,
+ *   warnings: Array<{ wayId: number, reason: string, motor?: boolean }>,
  *   trailM: number,
  * }} Network
  */
@@ -67,7 +78,18 @@ export function overpassQuery(where) {
 	} else {
 		throw new Error('scout needs a boundary or a point and radius');
 	}
-	return [...head, `way${scope}[highway~"^(${SCOUT_HIGHWAYS.join('|')})$"];`, 'out body;', '>;', 'out skel qt;'].join('\n');
+	return [
+		...head,
+		'(',
+		`  way${scope}[highway~"^(${SCOUT_HIGHWAYS.join('|')})$"];`,
+		// Roads with any motor-access key set to `no`; `classifyWay` keeps
+		// the ones `motorRoadClass` finds closed to motors as trail.
+		`  way${scope}[highway~"^(${MOTOR_ROADS.join('|')})$"][~"^(${MOTOR_ACCESS_KEYS.join('|')})$"~"^no$"];`,
+		');',
+		'out body;',
+		'>;',
+		'out skel qt;',
+	].join('\n');
 }
 
 /**
@@ -94,18 +116,29 @@ export function parseOverpass(body) {
 
 /**
  * How the scout uses a way: as `trail`, as a sidewalk `link` candidate, or not
- * at all (`skip`, with the reason).
+ * at all (`skip`, with the reason). A road `motorRoadClass` finds closed to
+ * motors (Percy Warner's car-free paved loops, `highway=service` with
+ * `motor_vehicle=no`, decisions § 2826) is trail; one open to them is skipped. A `highway=pedestrian` way open to motor
+ * traffic stays trail with a `motor` note: the build refuses it as
+ * `trail_review.designated`, so it must be a road connector or refused.
  *
  * @param {Record<string, string>} tags
- * @returns {{ use: 'trail' | 'link' | 'skip', reason?: string, warning?: string }}
+ * @returns {{ use: 'trail' | 'link' | 'skip', reason?: string, warning?: string, motor?: string }}
  */
 export function classifyWay(tags) {
-	if (!SCOUT_HIGHWAYS.includes(tags.highway)) return { use: 'skip', reason: `highway=${tags.highway ?? '(none)'}` };
+	const carFreeRoad = MOTOR_ROADS.includes(tags.highway) && motorRoadClass(tags) === null;
+	if (!SCOUT_HIGHWAYS.includes(tags.highway) && !carFreeRoad) return { use: 'skip', reason: `highway=${tags.highway ?? '(none)'}` };
+	if (tags.highway === 'pedestrian' && tags.area === 'yes') return { use: 'skip', reason: 'highway=pedestrian, area=yes' };
 	const refusal = footAccessRefusal(tags);
 	if (refusal !== null && refusal !== 'highway=cycleway') return { use: 'skip', reason: refusal };
 	if (tags.highway === 'footway' && (tags.footway === 'sidewalk' || tags.footway === 'crossing')) return { use: 'link' };
 	const warning = refusal ?? footAccessWarning(tags);
-	return warning === null ? { use: 'trail' } : { use: 'trail', warning };
+	const motor = pedestrianMotorAccess(tags);
+	return {
+		use: 'trail',
+		...(warning === null ? {} : { warning }),
+		...(motor === null ? {} : { motor: `highway=pedestrian open to motor traffic (${motor}): a trail_review.road_connectors entry, or refuse it` }),
+	};
 }
 
 /**
@@ -186,7 +219,7 @@ export function buildNetwork({ ways, nodes, excludeWayIds = [], nearMissMaxM = N
 	const trail = new Map();
 	/** @type {Map<number, Array<{ to: number, m: number, wayId: number }>>} */
 	const sidewalk = new Map();
-	/** @type {Array<{ wayId: number, reason: string }>} */
+	/** @type {Array<{ wayId: number, reason: string, motor?: boolean }>} */
 	const warnings = [];
 	let trailM = 0;
 	for (const way of ways) {
@@ -194,6 +227,7 @@ export function buildNetwork({ ways, nodes, excludeWayIds = [], nearMissMaxM = N
 		const c = classifyWay(way.tags ?? {});
 		if (c.use === 'skip') continue;
 		if (c.warning) warnings.push({ wayId: way.id, reason: c.warning });
+		if (c.motor) warnings.push({ wayId: way.id, reason: c.motor, motor: true });
 		for (let i = 1; i < way.nodes.length; i++) {
 			const [a, b] = [way.nodes[i - 1], way.nodes[i]];
 			if (a === b || !hasNode(a) || !hasNode(b)) continue;

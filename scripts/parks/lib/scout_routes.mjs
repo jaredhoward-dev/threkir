@@ -16,12 +16,25 @@
 // a built course. It rates Build at the gate's `BACKTRACK_MAX` or less, Maybe
 // at `MAYBE_MAX` or less, Drop above. The lap counts tried and the long-lap
 // floor are the gate's (`MAX_LAPS`, `LONG_LAP_MIN_M`), so a Build pick is one
-// the gate's backtrack and lap checks would pass.
+// the gate's backtrack and lap checks would pass. A lap that needs a
+// near-miss join wider than the gate's `JOIN_MAX_M` (only possible when the
+// network was built with a wider `nearMissMaxM`) rates Drop, whatever its
+// backtracking: the gate can never pass it.
+//
+// Each lap is planned `LEAD_IN_M` (out and back, shared over the laps) short
+// of its share of the distance, and given a lead-in of twice that on trail the
+// lap does not walk, so the build's cut puts the start well up the lead-in.
+// A lap of exactly the distance leaves the lead-in a zero-length stub: the
+// start lands on the loop's own closing edge, and a refetch moving a node by
+// a centimetre can refuse the course (#1546, Frick Park). A pick whose start
+// the build would refuse or the gate's `lead_in` check hold rates Drop
+// (`leadInProblem`).
 //
 // Unit tests: scout_routes.test.mjs.
 
-import { RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
-import { BACKTRACK_MAX, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS, backtrackShare } from './golive_gate.mjs';
+import { JOIN_MAX_M, RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
+import { BACKTRACK_MAX, LEAD_IN_MIN_M, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS, backtrackShare } from './golive_gate.mjs';
+import { distanceToLineM } from './road_proximity.mjs';
 
 /** The backtracking share up to which a lap rates Maybe (#1430); over it, Drop. */
 export const MAYBE_MAX = 0.3;
@@ -29,6 +42,13 @@ export const MAYBE_MAX = 0.3;
 export const SCOUT_DISTANCES = Object.freeze(['5k', '10k', 'half', 'marathon']);
 /** How many DFS steps the loop search may take per lap length, shared evenly between start nodes, before it settles for the loops found so far. */
 export const CYCLE_SEARCH_BUDGET = 20_000_000;
+/**
+ * How far from the lap a pick's start sits: each lap is planned short of its
+ * share of the distance by twice this over the lap count, and the lead-in runs
+ * twice this out on trail the lap does not walk, so the start lands this far
+ * up a lead-in with as much again beyond it.
+ */
+export const LEAD_IN_M = 25;
 /** Rounding slack in metres: a loop this much over the lap still fits it exactly. */
 const LENGTH_EPSILON_M = 0.01;
 /** How many of the longest loops are paired up in the two-loop search. */
@@ -51,8 +71,11 @@ const PAIR_POOL = 40;
  *   walkM: number,
  *   edges: number[],
  *   spur: Spur | null,
+ *   leadIn?: LeadIn | null,
  * }} Lap
- * @typedef {{ distance: string, laps: number, lap: Lap, rating: 'Build' | 'Maybe' | 'Drop' } | { distance: string, laps: null, lap: null, rating: null, why: string }} Pick
+ * @typedef {{ edges: number[], from: number, m: number, via: number[], walk: number[] }} LeadIn
+ * @typedef {{ distance: string, laps: number, lap: Lap, rating: 'Build' | 'Maybe' | 'Drop', wideJoins?: string[], leadInProblem?: string } | { distance: string, laps: null, lap: null, rating: null, why: string }} Pick
+ * @typedef {{ done: number, of: number, steps: number }} SearchProgress
  */
 
 /** @param {number} share */
@@ -77,19 +100,24 @@ function otherEnd(net, edgeId, from) {
  * within `budget` steps, longest first. A loop is found from its lowest node
  * only, and pruned as soon as the straight line home cannot fit.
  *
+ * `onProgress` is told after each start node how many are done and the
+ * steps taken so far.
+ *
  * @param {Network} net
  * @param {number} maxM
- * @param {{ budget?: number }} [options]
+ * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void }} [options]
  * @returns {{ cycles: Cycle[], truncated: boolean }}
  */
-export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET } = {}) {
+export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET, onProgress } = {}) {
+	if (!(Number.isInteger(budget) && budget > 0)) throw new Error(`the step budget must be a positive whole number, not ${budget}`);
 	const core = twoCore(net);
 	const order = [...core].sort((x, y) => x - y);
 	const perStart = Math.max(1, Math.ceil(budget / Math.max(order.length, 1)));
 	/** @type {Map<string, Cycle>} */
 	const found = new Map();
 	let truncated = false;
-	for (const s of order) {
+	let totalSteps = 0;
+	for (const [k, s] of order.entries()) {
 		// The graph distance home is a lower bound on any way back, so a
 		// path that cannot get home within the lap stops there.
 		const home = shortestFrom(net, [s], new Set());
@@ -134,6 +162,8 @@ export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET } = {}) {
 		};
 		dfs(s, 0);
 		truncated ||= spent;
+		totalSteps += Math.min(steps, perStart);
+		onProgress?.({ done: k + 1, of: order.length, steps: totalSteps });
 	}
 	return { cycles: [...found.values()].sort((x, y) => y.m - x.m || x.edges.length - y.edges.length), truncated };
 }
@@ -422,7 +452,7 @@ export function pinsForWalk(net, walk) {
  *
  * @param {Network} net
  * @param {number} lapM
- * @param {{ budget?: number }} [options]
+ * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void }} [options]
  * @returns {{ lap: Lap | null, truncated: boolean }}
  */
 export function bestLap(net, lapM, options = {}) {
@@ -522,38 +552,178 @@ export function bestLap(net, lapM, options = {}) {
 }
 
 /**
+ * The near-miss joins wider than the gate's `JOIN_MAX_M` that a lap (its
+ * loop, spur and lead-in) walks: none unless the network was built with a
+ * wider `nearMissMaxM`.
+ *
+ * @param {Network} net
+ * @param {Lap} lap
+ */
+export function wideJoins(net, lap) {
+	const used = new Set(lapEdges(lap).flatMap((eid) => net.edges[eid].checks));
+	return net.checks.filter((c) => c.kind === 'join' && c.m > JOIN_MAX_M && used.has(c.id)).map((c) => c.id);
+}
+
+/** @param {Lap} lap */
+function lapEdges(lap) {
+	return [...lap.edges, ...(lap.spur?.edges ?? []), ...(lap.leadIn?.edges ?? [])];
+}
+
+/**
+ * A lead-in for `lap`: an out-and-back of at least `minM` from a node of its
+ * walk over trail the lap does not walk, its `via` pins running from its far
+ * end to the lap and its `walk` from the lap out, or null when no such trail
+ * reaches that far.
+ *
+ * @param {Network} net
+ * @param {Lap} lap
+ * @param {number} minM
+ * @returns {LeadIn | null}
+ */
+export function leadInFor(net, lap, minM) {
+	if (minM <= 0) return null;
+	const spur = spurFrom(net, new Set(lap.walk), new Set([...lap.edges, ...(lap.spur?.edges ?? [])]), minM);
+	if (spur === null) return null;
+	const out = chainWalk(net, spur.edges, spur.from, spur.m);
+	return { edges: spur.edges, from: spur.from, m: walkLengthM(net, out), via: pinsForWalk(net, [...out].reverse()), walk: out };
+}
+
+/**
+ * Why the build or the gate would refuse `lap` run `laps` times over
+ * `totalM` with its lead-in, or null when neither would. The build's cut
+ * puts the start line `runM` = (distance - laps x lap) / 2 up the lead-in,
+ * whatever the lead-in's length: past its end the build refuses the course,
+ * and under `LEAD_IN_MIN_M` up it, or that near any part of the lap in a
+ * straight line, the gate's `lead_in` check holds it.
+ *
+ * @param {Network} net
+ * @param {Lap} lap
+ * @param {number} laps
+ * @param {number} totalM
+ * @returns {string | null}
+ */
+export function leadInProblem(net, lap, laps, totalM) {
+	const runM = (totalM - laps * lap.walkM) / 2;
+	if (!lap.leadIn) return 'no lead-in: no trail off the lap reaches far enough';
+	if (runM < LEAD_IN_MIN_M) return `the start would sit ${runM.toFixed(1)} m up the lead-in, under the gate's ${LEAD_IN_MIN_M} m`;
+	if (runM > lap.leadIn.m) return `the start would sit ${runM.toFixed(1)} m up a ${lap.leadIn.m.toFixed(1)} m lead-in, past its end`;
+	const pos = (/** @type {number} */ id) => ({ lat: net.nodes[String(id)].lat, lng: net.nodes[String(id)].lon });
+	const start = pointAlong(lap.leadIn.walk.map(pos), runM);
+	const offM = distanceToLineM(start, lap.walk.map(pos));
+	if (offM < LEAD_IN_MIN_M) return `the start would sit ${offM.toFixed(1)} m from the lap, under the gate's ${LEAD_IN_MIN_M} m`;
+	return null;
+}
+
+/**
+ * The point `m` metres along a polyline (its end when it is shorter).
+ *
+ * @param {Array<{ lat: number, lng: number }>} line
+ * @param {number} m
+ */
+function pointAlong(line, m) {
+	let left = m;
+	for (let i = 1; i < line.length; i++) {
+		const seg = haversineM(line[i - 1], line[i]);
+		if (left <= seg && seg > 0) {
+			const t = left / seg;
+			return { lat: line[i - 1].lat + t * (line[i].lat - line[i - 1].lat), lng: line[i - 1].lng + t * (line[i].lng - line[i - 1].lng) };
+		}
+		left -= seg;
+	}
+	return line[line.length - 1];
+}
+
+/**
+ * `lap` with `leadIn` attached and its walk and pins starting where the
+ * lead-in meets it.
+ *
+ * @param {Network} net
+ * @param {Lap} lap
+ * @param {LeadIn | null} leadIn
+ * @returns {Lap}
+ */
+function withLeadIn(net, lap, leadIn) {
+	if (leadIn === null) return { ...lap, leadIn };
+	const at = lap.walk.indexOf(leadIn.from);
+	const walk = at <= 0 ? lap.walk : [...lap.walk.slice(at), ...lap.walk.slice(1, at + 1)];
+	return { ...lap, start: leadIn.from, walk, loopVia: pinsForWalk(net, walk), leadIn };
+}
+
+/**
  * The pick for one race distance: the fewest laps (up to the gate's
  * `MAX_LAPS`) whose lap rates Build; failing that, the lap count with the
- * least backtracking.
+ * least backtracking. A lap that needs a join wider than the gate's is kept
+ * only when no other lap count has a lap at all, rated Drop with the joins
+ * named. Each lap is planned `(distance - 2 * leadInM) / laps`, and given a
+ * lead-in reaching `leadInM` past where the build's cut puts the start
+ * (`leadInFor`); a lap with no such lead-in, or whose start the build or
+ * the gate would refuse (`leadInProblem`), is kept only when no other lap
+ * count has a usable one, rated Drop with the reason. `leadInM` 0 plans laps
+ * of the whole distance with no lead-in and rates backtracking alone: the
+ * start then lands on the lap, so every such pick still needs a lead-in
+ * before the gate's `lead_in` check passes it.
+ *
+ * `onSearch` hears each lap length as its search starts and ends (with the
+ * time taken and whether the step budget ran out); `onProgress` is
+ * `findCycles`'s.
  *
  * @param {Network} net
  * @param {string} distance a `RACE_DISTANCES_M` key
- * @param {{ budget?: number, cache?: Map<number, { lap: Lap | null, truncated: boolean }> }} [options]
+ * @param {{
+ *   budget?: number,
+ *   leadInM?: number,
+ *   cache?: Map<number, { lap: Lap | null, truncated: boolean }>,
+ *   onSearch?: (e: { distance: string, laps: number, lapM: number, done: boolean, ms?: number, truncated?: boolean }) => void,
+ *   onProgress?: (p: SearchProgress) => void,
+ * }} [options]
  * @returns {Pick & { truncated: boolean }}
  */
-export function planDistance(net, distance, { budget, cache = new Map() } = {}) {
+export function planDistance(net, distance, { budget, leadInM = LEAD_IN_M, cache = new Map(), onSearch, onProgress } = {}) {
 	const totalM = RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (distance)];
 	const maxLaps = MAX_LAPS[/** @type {keyof typeof MAX_LAPS} */ (distance)];
 	if (totalM === undefined || maxLaps === undefined) throw new Error(`no race distance or lap limit for ${distance}`);
+	if (!(Number.isFinite(leadInM) && leadInM >= 0)) throw new Error(`the lead-in must be 0 m or more, not ${leadInM}`);
 	/** @type {{ laps: number, lap: Lap } | null} */
 	let fallback = null;
+	/** @type {{ laps: number, lap: Lap, wide: string[] } | null} */
+	let unusable = null;
+	/** @type {{ laps: number, lap: Lap, problem: string } | null} */
+	let noStart = null;
 	let truncated = false;
 	for (let laps = 1; laps <= maxLaps; laps++) {
-		const lapM = totalM / laps;
+		const lapM = (totalM - 2 * leadInM) / laps;
 		if (LONG_DISTANCES.includes(distance) && lapM < LONG_LAP_MIN_M) break;
 		const key = Math.round(lapM);
 		let found = cache.get(key);
 		if (!found) {
-			found = bestLap(net, lapM, { budget });
+			onSearch?.({ distance, laps, lapM, done: false });
+			const t0 = Date.now();
+			found = bestLap(net, lapM, { budget, onProgress });
+			onSearch?.({ distance, laps, lapM, done: true, ms: Date.now() - t0, truncated: found.truncated });
 			cache.set(key, found);
 		}
 		truncated ||= found.truncated;
-		const lap = found.lap;
-		if (!lap) continue;
+		if (!found.lap) continue;
+		// The start sits (distance - laps x lap) / 2 up the lead-in, so the
+		// lead-in must run that far and `leadInM` beyond it.
+		const runM = (totalM - laps * found.lap.walkM) / 2;
+		const lap = leadInM > 0 ? withLeadIn(net, found.lap, leadInFor(net, found.lap, runM + leadInM)) : found.lap;
+		const wide = wideJoins(net, lap);
+		if (wide.length > 0) {
+			unusable ??= { laps, lap, wide };
+			continue;
+		}
+		const problem = leadInM > 0 ? leadInProblem(net, lap, laps, totalM) : null;
+		if (problem !== null) {
+			noStart ??= { laps, lap, problem };
+			continue;
+		}
 		if (lap.share <= BACKTRACK_MAX) return { distance, laps, lap, rating: 'Build', truncated };
 		if (fallback === null || lap.share < fallback.lap.share - 1e-9) fallback = { laps, lap };
 	}
 	if (fallback) return { distance, laps: fallback.laps, lap: fallback.lap, rating: rate(fallback.lap.share), truncated };
+	if (noStart) return { distance, laps: noStart.laps, lap: noStart.lap, rating: 'Drop', leadInProblem: noStart.problem, truncated };
+	if (unusable) return { distance, laps: unusable.laps, lap: unusable.lap, rating: 'Drop', wideJoins: unusable.wide, truncated };
 	return { distance, laps: null, lap: null, rating: null, why: `no loop fits in up to ${maxLaps} lap${maxLaps === 1 ? '' : 's'}`, truncated };
 }
 
@@ -564,7 +734,7 @@ export function planDistance(net, distance, { budget, cache = new Map() } = {}) 
  * @param {Lap} lap
  */
 export function lapWays(net, lap) {
-	const all = [...lap.edges, ...(lap.spur?.edges ?? [])];
+	const all = lapEdges(lap);
 	/** @type {Set<number>} */
 	const ways = new Set();
 	/** @type {Set<string>} */
@@ -590,7 +760,9 @@ export function cell(pick) {
 	if (!pick.lap) return '–';
 	const share = `${Math.round(pick.lap.share * 100)}%`;
 	const laps = pick.laps === 1 ? `one ${km(pick.lap.lapM)} lap` : `${pick.laps} × ${km(pick.lap.lapM)}`;
-	return `${laps}, ${share} (${pick.rating})`;
+	const wide = 'wideJoins' in pick && pick.wideJoins?.length ? `: join over ${JOIN_MAX_M} m` : '';
+	const start = 'leadInProblem' in pick && pick.leadInProblem ? ': no start clear of the lap' : '';
+	return `${laps}, ${share} (${pick.rating}${wide}${start})`;
 }
 
 /**
@@ -599,8 +771,9 @@ export function cell(pick) {
  * @param {string} name
  * @param {Network} net
  * @param {Array<Pick & { truncated?: boolean }>} picks
+ * @param {number} [leadInM] the `leadInM` the picks were planned with
  */
-export function formatReport(name, net, picks) {
+export function formatReport(name, net, picks, leadInM = LEAD_IN_M) {
 	const lines = [
 		`## ${name}`,
 		'',
@@ -624,10 +797,15 @@ export function formatReport(name, net, picks) {
 		for (const c of checks) used.add(c);
 		const shape = p.lap.shape === 'loop' ? `a ${km(p.lap.loopM)} loop` : `two loops (${km(p.lap.loopM)}) and a stem`;
 		const spur = p.lap.spur && p.lap.spur.m >= 1 ? `, ${Math.round(p.lap.spur.m)} m spur from node ${p.lap.spur.from}` : '';
-		lines.push(`- **${p.distance}**: ${shape}${spur}; start node ${p.lap.start}.`);
+		lines.push(`- **${p.distance}**: ${shape}${spur}; joins the lap at node ${p.lap.start}.`);
 		lines.push(`  - osm_ways: ${JSON.stringify(osmWays)}`);
+		const runM = p.laps === null ? 0 : (RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (p.distance)] - p.laps * p.lap.walkM) / 2;
+		if (p.lap.leadIn) lines.push(`  - lead_in_via: ${JSON.stringify(p.lap.leadIn.via)} (${Math.round(p.lap.leadIn.m)} m; the build's cut puts the start about ${Math.round(runM)} m up it)`);
+		else if (p.lap.leadIn === null) lines.push(`  - no trail off the lap reaches ${Math.round(runM + leadInM)} m for a lead-in: pick a start on a way the lap does not walk, or the start lands on the loop.`);
+		if ('leadInProblem' in p && p.leadInProblem) lines.push(`  - Drop: ${p.leadInProblem}; the build would refuse it or the gate hold it (lead_in).`);
 		lines.push(`  - loop_via: ${JSON.stringify(p.lap.loopVia)} (${km(p.lap.walkM)} as walked)`);
 		if (checks.length > 0) lines.push(`  - uses: ${checks.join(', ')}`);
+		if ('wideJoins' in p && p.wideJoins?.length) lines.push(`  - needs ${p.wideJoins.join(', ')}, over the gate's ${JOIN_MAX_M} m join: unusable until the path is mapped in OSM.`);
 		if (p.truncated) lines.push('  - the loop search hit its step budget; a longer loop may exist.');
 	}
 	const checks = net.checks.filter((c) => used.has(c.id));
@@ -640,9 +818,15 @@ export function formatReport(name, net, picks) {
 	}
 	const pickedWays = new Set(picks.flatMap((p) => (p.lap ? lapWays(net, p.lap).osmWays : [])));
 	const warned = net.warnings.filter((w) => pickedWays.has(w.wayId));
-	if (warned.length > 0) {
+	const motor = warned.filter((w) => w.motor);
+	if (motor.length > 0) {
+		lines.push('', 'Pedestrian ways open to motor traffic (the build refuses each as designated):', '');
+		for (const w of motor) lines.push(`- way ${w.wayId}: ${w.reason}`);
+	}
+	const foot = warned.filter((w) => !w.motor);
+	if (foot.length > 0) {
 		lines.push('', 'Foot access to confirm on the land manager\'s map:', '');
-		for (const w of warned) lines.push(`- way ${w.wayId}: ${w.reason}`);
+		for (const w of foot) lines.push(`- way ${w.wayId}: ${w.reason}`);
 	}
 	return lines.join('\n');
 }

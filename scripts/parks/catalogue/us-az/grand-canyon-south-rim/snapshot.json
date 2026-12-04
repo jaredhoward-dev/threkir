@@ -999,7 +999,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T02:41:01Z",
+  "osm_base": "2026-12-03T23:08:51Z",
   "ends": [
    {
     "lat": 36.05637,
@@ -1016,7 +1016,8 @@
        "fee": "no",
        "name": "P4",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/120454979",
@@ -1029,7 +1030,8 @@
        "fee": "no",
        "name": "P3",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1364425656",
@@ -1038,16 +1040,14 @@
       "m": 372,
       "tags": {
        "amenity": "parking"
-      }
-     },
-     {
-      "id": "way/1364425655",
-      "lat": 36.0553776,
-      "lng": -112.1155058,
-      "m": 405,
-      "tags": {
-       "amenity": "parking"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/1042072331",
+        "tag": "landuse=retail",
+        "name": "Yavapai Lodge West"
+       }
+      ]
      },
      {
       "id": "way/990483511",
@@ -1057,7 +1057,30 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/896613503",
+      "lat": 36.0557945,
+      "lng": -112.1201397,
+      "m": 808,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/896613502",
+      "lat": 36.0560997,
+      "lng": -112.1201951,
+      "m": 811,
+      "tags": {
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1077,7 +1100,8 @@
        "fee": "no",
        "name": "P3",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/111528886",
@@ -1090,7 +1114,8 @@
        "fee": "no",
        "name": "P4",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/111528882",
@@ -1103,7 +1128,8 @@
        "fee": "no",
        "name": "P2",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/990483511",
@@ -1113,25 +1139,30 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
-      "id": "way/1364425656",
-      "lat": 36.0560784,
-      "lng": -112.1152969,
-      "m": 488,
+      "id": "way/896613503",
+      "lat": 36.0557945,
+      "lng": -112.1201397,
+      "m": 924,
       "tags": {
-       "amenity": "parking"
-      }
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
      },
      {
-      "id": "way/1364425655",
-      "lat": 36.0553776,
-      "lng": -112.1155058,
-      "m": 516,
+      "id": "way/896613502",
+      "lat": 36.0560997,
+      "lng": -112.1201951,
+      "m": 928,
       "tags": {
-       "amenity": "parking"
-      }
+       "amenity": "parking",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []

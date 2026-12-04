@@ -374,7 +374,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T01:37:02Z",
+  "osm_base": "2026-12-03T23:22:17Z",
   "ends": [
    {
     "lat": 43.839837,
@@ -390,7 +390,8 @@
        "amenity": "parking",
        "name": "Trailer Storage Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/510045276",
@@ -399,7 +400,8 @@
       "m": 428,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1074345187",
@@ -411,7 +413,8 @@
        "amenity": "parking",
        "name": "Marina Access Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/510045275",
@@ -420,7 +423,8 @@
       "m": 788,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1190419989",
@@ -430,7 +434,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

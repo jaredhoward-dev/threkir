@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +22,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -443,12 +444,6 @@
           },
           {
             "kind": "crossing",
-            "crossing": "road",
-            "name": "Fleets Crossing",
-            "at_m": 39857
-          },
-          {
-            "kind": "crossing",
             "crossing": "bridge",
             "at_m": 40145
           },
@@ -761,12 +756,6 @@
             "at_m": 43333,
             "order": 13,
             "of": 14
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Fleets Crossing",
-            "at_m": 44891
           },
           {
             "kind": "crossing",
@@ -1298,12 +1287,6 @@
             "at_m": 73762,
             "order": 22,
             "of": 23
-          },
-          {
-            "kind": "crossing",
-            "crossing": "road",
-            "name": "Fleets Crossing",
-            "at_m": 76561
           },
           {
             "kind": "crossing",

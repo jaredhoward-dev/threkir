@@ -13,7 +13,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -21,6 +21,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -40,49 +41,49 @@
       "distance_m": 5000,
       "laps": 1,
       "lap_m": 4522.9,
-      "lead_in_m": 1024.1,
-      "start_line_from_lead_in_start_m": 785.5,
+      "lead_in_m": 621,
+      "start_line_from_lead_in_start_m": 382.5,
       "start_finish": {
-        "lat": 37.990993,
-        "lng": -79.971688
+        "lat": 37.988429,
+        "lng": -79.969163
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19815629,way/1282265271,way/1282267006",
       "source_checked_at": "2026-11-30",
       "geojson": "lake-moomaw-5k.geojson",
-      "elevation_m": 222,
+      "elevation_m": 212,
       "checkpoints": [
         {
-          "lat": 37.99201,
-          "lng": -79.972107
+          "lat": 37.993009,
+          "lng": -79.975946
         },
         {
-          "lat": 37.991609,
-          "lng": -79.983878
+          "lat": 37.989327,
+          "lng": -79.987184
         },
         {
-          "lat": 37.991326,
-          "lng": -79.982021
+          "lat": 37.991854,
+          "lng": -79.979299
         }
       ],
       "start_gate": {
-        "lat": 37.990993,
-        "lng": -79.971688,
-        "bearing_deg": 317.5,
+        "lat": 37.988429,
+        "lng": -79.969163,
+        "bearing_deg": 330.2,
         "half_width_m": 15
       },
       "end_gate": {
-        "lat": 37.990993,
-        "lng": -79.971688,
-        "bearing_deg": 137.5,
+        "lat": 37.988429,
+        "lng": -79.969163,
+        "bearing_deg": 150.2,
         "half_width_m": 15
       },
-      "waypoint_count": 117,
+      "waypoint_count": 116,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Bolar Mountain Recreation Area is at the north end of Lake Moomaw, off Route 600 (Bolars Draft Road) by Twin Ridge Drive. The nearest car parks are the beach-area lots, which serve the summer day-use area, 695-785 m from the start line in a straight line. Outside the summer season, call the Forest Service's ranger district office on 540-839-2521 before driving. The start line is on the Fee Booth Spur Trail, 785 m up from Moomaw Road and 240 m below the Bolar Loop junction.",
+        "getting_there": "Bolar Mountain Recreation Area is at the north end of Lake Moomaw, off Route 600 (Bolars Draft Road) by Twin Ridge Drive. The nearest car parks are the beach-area lots, which serve the summer day-use area, 710-840 m from the start line in a straight line. Outside the summer season, call the Forest Service's ranger district office on 540-839-2521 before driving. The start line is on the Fee Booth Spur Trail, 380 m up from Moomaw Road and 240 m below the Sugar Hollow Trail junction.",
         "steps": [
           {
             "kind": "start",
@@ -95,21 +96,16 @@
             "rotation": "counterclockwise"
           },
           {
-            "kind": "turnaround",
-            "landmark": "Bolar Loop Trail",
-            "at_m": 239
-          },
-          {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
             "name": "Sugar Hollow Trail",
-            "at_m": 642
+            "at_m": 239
           },
           {
             "kind": "climb",
             "gain_m": 148,
             "length_m": 2230,
-            "at_m": 962
+            "at_m": 559
           },
           {
             "kind": "checkpoint",
@@ -127,13 +123,13 @@
             "kind": "climb",
             "gain_m": 14,
             "length_m": 260,
-            "at_m": 3622
+            "at_m": 3219
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Bolar Loop Trail",
-            "at_m": 3664
+            "at_m": 3261
           },
           {
             "kind": "checkpoint",
@@ -145,13 +141,19 @@
             "kind": "climb",
             "gain_m": 17,
             "length_m": 160,
-            "at_m": 4598
+            "at_m": 4195
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Fee Booth Spur Trail",
-            "at_m": 4761
+            "at_m": 4358
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 220,
+            "at_m": 4679
           },
           {
             "kind": "finish",

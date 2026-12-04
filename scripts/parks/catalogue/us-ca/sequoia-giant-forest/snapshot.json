@@ -3638,7 +3638,7 @@
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T04:08:19Z",
+  "osm_base": "2026-12-03T23:40:36Z",
   "ends": [
    {
     "lat": 36.553164,
@@ -3654,7 +3654,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/179758535",
@@ -3664,7 +3665,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -3683,7 +3685,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/179758535",
@@ -3693,65 +3696,70 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
    },
    {
-    "lat": 36.553184,
-    "lng": -118.747992,
+    "lat": 36.553161,
+    "lng": -118.747852,
     "parking": [
      {
       "id": "way/163245223",
       "lat": 36.5547228,
       "lng": -118.7496254,
-      "m": 225,
+      "m": 235,
       "tags": {
        "access": "yes",
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/179758535",
       "lat": 36.5524725,
       "lng": -118.761572,
-      "m": 1216,
+      "m": 1228,
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
    },
    {
-    "lat": 36.55358,
-    "lng": -118.748255,
+    "lat": 36.553268,
+    "lng": -118.747525,
     "parking": [
      {
       "id": "way/163245223",
       "lat": 36.5547228,
       "lng": -118.7496254,
-      "m": 176,
+      "m": 248,
       "tags": {
        "access": "yes",
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/179758535",
       "lat": 36.5524725,
       "lng": -118.761572,
-      "m": 1196,
+      "m": 1258,
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

@@ -1,0 +1,950 @@
+{
+  "park": {
+    "slug": "rock-creek",
+    "name": "Rock Creek Park",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "rocr",
+    "region_code": "US-DC",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.nps.gov/rocr/planyourvisit/hiking.htm",
+    "osm_boundary": "relation/4610875"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 2,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "rock-creek-park-5k",
+      "name": "Rock Creek Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4901.9,
+      "lead_in_m": 84.9,
+      "start_line_from_lead_in_start_m": 35.9,
+      "start_finish": {
+        "lat": 38.975036,
+        "lng": -77.040595
+      },
+      "surface": "trail",
+      "fords": [
+        1381706464
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/21448017,way/24934034,way/27222678,way/27431160,way/28354234,way/28354237,way/40797523,way/137999553,way/137999604,way/137999606,way/274709117,way/547768633,way/802316222,way/986746189,way/1340623542,way/1340623543,way/1340623548,way/1340623549,way/1378973010,way/1381706463,way/1381706464",
+      "source_checked_at": "2026-12-03",
+      "geojson": "rock-creek-park-5k.geojson",
+      "elevation_m": 113,
+      "checkpoints": [
+        {
+          "lat": 38.979849,
+          "lng": -77.049426
+        },
+        {
+          "lat": 38.974715,
+          "lng": -77.049202
+        },
+        {
+          "lat": 38.969421,
+          "lng": -77.046471
+        }
+      ],
+      "waypoint_count": 232,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Rock Creek Park Picnic Grove 10 lot off Beach Drive NW, north of Military Road (the stretch of Beach Drive north of Picnic Grove 10 is closed to cars). The start line is on the Black Horse Trail about 140 m south of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 49
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 297
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Western Ridge Trail",
+            "at_m": 685
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wise Road Northwest",
+            "at_m": 1294
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1410
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wise Road Northwest",
+            "at_m": 1606
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 1606
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2000
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2087
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2110
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pinehurst Branch Trail",
+            "at_m": 2172
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2172
+          },
+          {
+            "kind": "climb",
+            "gain_m": 26,
+            "length_m": 580,
+            "at_m": 2339
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Western Ridge Trail",
+            "at_m": 2494
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3100
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3113
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3432
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3694
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3785
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3785
+          },
+          {
+            "kind": "climb",
+            "gain_m": 26,
+            "length_m": 290,
+            "at_m": 3802
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4123
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4393
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 220,
+            "at_m": 4407
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 4412
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "rock-creek-park-10k",
+      "name": "Rock Creek Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9842.2,
+      "lead_in_m": 109.2,
+      "start_line_from_lead_in_start_m": 30.3,
+      "start_finish": {
+        "lat": 38.975302,
+        "lng": -77.040639
+      },
+      "surface": "trail",
+      "fords": [
+        1381706464
+      ],
+      "joins": [
+        {
+          "nodes": [
+            9120457033,
+            14051957559
+          ],
+          "gap_m": 9.4
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/21448017,way/22942291,way/23113745,way/23113750,way/23113751,way/24934034,way/25856529,way/27222678,way/27222680,way/27222684,way/27222686,way/27431160,way/28354234,way/28354237,way/40797523,way/137999553,way/137999593,way/137999604,way/137999606,way/274709117,way/802311441,way/802316222,way/986741082,way/986741084,way/986741085,way/986746189,way/986763944,way/986763945,way/986763948,way/986763951,way/986776975,way/1177950227,way/1177950228,way/1177950229,way/1340623542,way/1340623543,way/1340623548,way/1340623549,way/1381706463,way/1381706464,way/1431748139,way/1431748140,way/1431748142,way/1431748143,way/1544868894",
+      "source_checked_at": "2026-12-03",
+      "geojson": "rock-creek-park-10k.geojson",
+      "elevation_m": 203,
+      "checkpoints": [
+        {
+          "lat": 38.966504,
+          "lng": -77.053982
+        },
+        {
+          "lat": 38.966083,
+          "lng": -77.046186
+        },
+        {
+          "lat": 38.978194,
+          "lng": -77.048113
+        }
+      ],
+      "waypoint_count": 451,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Rock Creek Park Picnic Grove 10 lot off Beach Drive NW, north of Military Road (the stretch of Beach Drive north of Picnic Grove 10 is closed to cars). The start line is on the Black Horse Trail about 110 m south of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 618
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 320,
+            "at_m": 623
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 906
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1245
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 1245
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1328
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1592
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Western Ridge Trail",
+            "at_m": 1917
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 420,
+            "at_m": 2034
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 2391
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Horse Stable Road Northwest",
+            "at_m": 2391
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 290,
+            "at_m": 2803
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Western Ridge Trail",
+            "at_m": 3005
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3047
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3401
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3815
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Valley Trail",
+            "at_m": 4317
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4317
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Beach Drive Northwest",
+            "at_m": 4325
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 170,
+            "at_m": 4789
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5087
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5947
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6023
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6899
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6943
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Western Ridge Trail",
+            "at_m": 7472
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wise Road Northwest",
+            "at_m": 7805
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7921
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wise Road Northwest",
+            "at_m": 8117
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 8117
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8582
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Pinehurst Branch Trail",
+            "at_m": 8644
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8644
+          },
+          {
+            "kind": "climb",
+            "gain_m": 28,
+            "length_m": 460,
+            "at_m": 8811
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Western Ridge Trail",
+            "at_m": 8966
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9286
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9673
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9921
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "rock-creek-park-half",
+      "name": "Rock Creek Park, half marathon (2 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 10470.7,
+      "lead_in_m": 109.2,
+      "start_line_from_lead_in_start_m": 31.2,
+      "start_finish": {
+        "lat": 38.975294,
+        "lng": -77.040637
+      },
+      "surface": "trail",
+      "fords": [
+        1381706464
+      ],
+      "joins": [
+        {
+          "nodes": [
+            9120457033,
+            14051957559
+          ],
+          "gap_m": 9.4
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/21448017,way/22942291,way/23113745,way/23113746,way/23113750,way/23113751,way/24934034,way/25856527,way/25856529,way/27222678,way/27222680,way/27222684,way/27222686,way/27431149,way/27431152,way/27431160,way/28354229,way/28354234,way/28354237,way/40797523,way/40797524,way/137999601,way/137999604,way/137999606,way/274709117,way/547768630,way/802311441,way/802316222,way/802330528,way/802330529,way/915597060,way/986741084,way/986741085,way/986746189,way/986763948,way/986763951,way/986776975,way/1340623542,way/1340623543,way/1340623548,way/1340623549,way/1381706461,way/1381706462,way/1381706463,way/1381706464,way/1431748139,way/1431748140,way/1431748142,way/1431748143,way/1544868894",
+      "source_checked_at": "2026-12-03",
+      "geojson": "rock-creek-park-half.geojson",
+      "elevation_m": 403,
+      "checkpoints": [
+        {
+          "lat": 38.962448,
+          "lng": -77.052562
+        },
+        {
+          "lat": 38.971944,
+          "lng": -77.039909
+        },
+        {
+          "lat": 38.972871,
+          "lng": -77.05275
+        },
+        {
+          "lat": 38.970208,
+          "lng": -77.049591
+        },
+        {
+          "lat": 38.963283,
+          "lng": -77.045295
+        },
+        {
+          "lat": 38.978809,
+          "lng": -77.047965
+        }
+      ],
+      "waypoint_count": 937,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Rock Creek Park Picnic Grove 10 lot off Beach Drive NW, north of Military Road (the stretch of Beach Drive north of Picnic Grove 10 is closed to cars). The start line is on the Black Horse Trail about 110 m south of the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 617
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 320,
+            "at_m": 622
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 906
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1244
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 1244
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1327
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1591
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Western Ridge Trail",
+            "at_m": 1916
+          },
+          {
+            "kind": "climb",
+            "gain_m": 27,
+            "length_m": 420,
+            "at_m": 2033
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 2390
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Horse Stable Road Northwest",
+            "at_m": 2390
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 390,
+            "at_m": 2802
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Western Ridge Trail",
+            "at_m": 3004
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3014,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3046
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3075
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3857
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4137
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4137
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4144
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Valley Trail",
+            "at_m": 4186
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4334
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4924
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4924
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Valley Trail",
+            "at_m": 5113
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5118
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5978
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6028,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6054
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 6101
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Valley Trail",
+            "at_m": 6168
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6942
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6986
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Western Ridge Trail",
+            "at_m": 7515
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wise Road Northwest",
+            "at_m": 7848
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 7964
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Wise Road Northwest",
+            "at_m": 8161
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 8161
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8625
+          },
+          {
+            "kind": "climb",
+            "gain_m": 25,
+            "length_m": 480,
+            "at_m": 8625
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9042,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9071
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 9071
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Western Ridge Trail",
+            "at_m": 9218
+          },
+          {
+            "kind": "climb",
+            "gain_m": 31,
+            "length_m": 300,
+            "at_m": 9594
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9913
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 10301
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 10549
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12056,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15070,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18084,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 21019
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

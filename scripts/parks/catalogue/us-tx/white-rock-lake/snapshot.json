@@ -1,0 +1,2750 @@
+{
+ "fetched_at": "2026-12-03",
+ "sources": {
+  "geometry": "OpenStreetMap API 0.6, © OpenStreetMap contributors, ODbL 1.0",
+  "elevation": "USGS 3D Elevation Program, 3DEPElevation ImageServer getSamples (public domain)"
+ },
+ "ways": {
+  "178552402": {
+   "id": 178552402,
+   "version": 23,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.5"
+   },
+   "nodes": [11970867154,1888832201,5942460607,5942460604,5942460603,1888832262,5942460601,1888832251,1888832220,5942460598,5942460597,5942460596,1888832228,1888832274,5942460589,5942460591,5942460590,1888832195,5942460588,14272093913,1888832258,1888832264,12066451457,1888832250,14272093912,14272093911,1888832210,12066451467,12066451464,1888832202,14272093900,12066451463,12066451462,12066451466,1888832206,14272093898,7707554480,14272093899,1888832236,1888832217]
+  },
+  "179494990": {
+   "id": 179494990,
+   "version": 17,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "4"
+   },
+   "nodes": [12802343618,3383827645,2224225109,1875125724,4844339421,4844338320,1875125743,14272093736,1875125640,1908730582,4844338318,4844338317,1875125757,4844338316,4844338315,4844338314,1875125701,4844338313,4844338312,13312363206,12066423409,1875125649,4844338311,4844338310,4844338309,1875125718,4844338307,4844338308,12066423408,13283429138,1875125739,4844338305,4844338304,4844338303,1875125633,4844338302,1875125715,12066423403,12066423402,13949723359,12066423401,4844338301,12066423400,4844338299,4844338298,12066423399,4844338297,12066423398,4844338286,12066423405,12066423397,4844338293,12066423396,4844338294,4844338295,4844338296,8493304579,8493304576,8493304577,8493304581,8493304574,8493304575,4844338289,8493304573,4844338288,12066423395,1112475683,8493304572,4844338290,8493304571,8493304570,1875125733,8493304569,1875125650,8493304568,4844338291,4844338292,8493304567,1875125727,8493304566,8493304565,1875125726,8493304564,12066423388,1875125667,8493304562,8493304563,8493304561,12066423386,12066423387,8493304559,12066423385,1875125630,12066423383,12066423384,8493304558,8493304555,8493304556,8493304557,1875125683,1875125711,8493304553,8493304554,5290634010,11762291139]
+  },
+  "180430599": {
+   "id": 180430599,
+   "version": 11,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [1875125755,1875125686,2224224636,1875125687,12066451437,2224224634,12066451433,1875125685,2224224637,12802412085]
+  },
+  "191947097": {
+   "id": 191947097,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.2"
+   },
+   "nodes": [2025057375,1888832272]
+  },
+  "212583656": {
+   "id": 212583656,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [1875125669,12066451436]
+  },
+  "299398062": {
+   "id": 299398062,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete"
+   },
+   "nodes": [1888840523,1888840468]
+  },
+  "299398064": {
+   "id": 299398064,
+   "version": 11,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt"
+   },
+   "nodes": [1888840468,12068496125,3033870635,4551170997,4551171037,1888840473,4551171002,4551171001,1888840444,12068496123,1888840503,11360975559,1888840438,12068496122,11360975558,14272093758,1888840434,1888840426,4551170843,4551170841,1888840470,4551170844,4551170845,1888840433,12068496120,1888840440,4551170846,1888840439,12068496119,4551170842,1888840474,4551170847,4551170848,1888840466,4551170849,1888840427,4551170850,14272093757,1888840462,4551170851,1888840411,4551170852,12068496118,1888840430,4551170853]
+  },
+  "373275516": {
+   "id": 373275516,
+   "version": 10,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "4.1"
+   },
+   "nodes": [12066423336,12021010474,3767765370,12021010512,12021010453,3383804092,3383804091,12066423337,3383804090,12021010454,1888832247,12066423338,1888832268,1888832196,12066423339,1888832223,12021010457,13963262351,12021010456,1888832222,13963262350,1888832226,12021010455,12066423340,1888832207,12066423341,1888832257,12066423342,1888832218,1888832259,1888832263,12066423343,12021010433,12021010434,12021010401,1888832212,12021010402,12021010404,12021010403,1888832214,12021010400,1888832208,12066423344,1888832249,12021010399,1888832244,1888832211,12066423345,12066423346,12066423347,1908753161,12021010398,309292323,13963262337,1888832255,1888832276,13963262339,12021010397,12066423348,1888832269,3767765375,1888832246,12021010396,12021010395,12021010394,1888832270,13963262340,12021010393,13963262341,1888832245,12021010391,12021010390,1888832273,12021010392,3767765376,1888832200,12021010389,12021010388,1888832253,12021010387,1888832197,12021010386,12021010384,13963262343,13963262345,1888832267,12021010376,1888832265,1888832239,12021010375,12021010374,309292306,13963262323,12021010373,12021010372,12021010371,2025057375]
+  },
+  "398073379": {
+   "id": 398073379,
+   "version": 11,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.2"
+   },
+   "nodes": [1888832217,4008464911]
+  },
+  "449161531": {
+   "id": 449161531,
+   "version": 10,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "lit": "yes",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.5"
+   },
+   "nodes": [4008464911,1888832242,14272093892,12066451458,14272093893,1888832254,14272093894,1888832224,5927648132,14272093896,1888832271,14272093897,1888832235,14272093895,1888832204,12066451468,1888832266,12066451460,1888832233,1888832278,1888832277,12066451461,1888832216,12066451459,1888832231,1888832230,11360975556,1888832219,12066523369,1888832241,1888832229]
+  },
+  "451675213": {
+   "id": 451675213,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [12802366334,12066423298,1898820159,12066423286,12066423285,12066423288,12066423289,12066423287,12066423290,1898820243,12066423291,1898820193,12066423296,12066423292,13949723532,13949723531,12066423293,12066423295,12066423311,12066423294,1898820272,4484943715]
+  },
+  "451675217": {
+   "id": 451675217,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [4484943745,82188739]
+  },
+  "451675219": {
+   "id": 451675219,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [4484943715,4484943713]
+  },
+  "451675223": {
+   "id": 451675223,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "paved"
+   },
+   "nodes": [82128583,3383817301]
+  },
+  "451675228": {
+   "id": 451675228,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [4484943713,13949723536,1898820278,12066423310,12066423302,10064498468,10064498469,12066423305,12066423303,10064498470,12066423306,12066423304,1898820200,10064498471,12066423307,10064498472,12066423312,10064498473,1898820127,10064498474,13949723586,1898820135]
+  },
+  "451675230": {
+   "id": 451675230,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.7"
+   },
+   "nodes": [1898820275,12066423313,1898820153,12066423319,12066423314,12066423324,12066423315,1898820138,1898820097,12066423325,12066423320,12066423321,1898820216,12066423326,13949723616,81655428]
+  },
+  "451675255": {
+   "id": 451675255,
+   "version": 7,
+   "tags": {
+    "bicycle": "yes",
+    "highway": "service",
+    "name": "Sunset Inn Circle",
+    "oneway": "no",
+    "surface": "asphalt"
+   },
+   "nodes": [1898820275,4484943695,14272074989,4484943697,4484943698,13717859833,4484943702,4484943704,4484943706,13717859840,13717859834,13949723554,1898820135]
+  },
+  "459188582": {
+   "id": 459188582,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "intermediate",
+    "source": "Local Knowlege",
+    "surface": "wood"
+   },
+   "nodes": [1112475713,4550984609]
+  },
+  "459188583": {
+   "id": 459188583,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.9"
+   },
+   "nodes": [4550984609,5079450942,1112475701,81755407,4552503409,4552503404,4550984613,1112475717,14272093820,12068518787,1112475692,14272093821,4550984624,1888840527,4550984628,12068518786,1888840476,12068518785,1888840413,12068518769,12068518784,14272093857,1888840521,4550984629,14272093808,1888840422,14272093810,4550984631,14272093809,4550984630,1888840441]
+  },
+  "459188585": {
+   "id": 459188585,
+   "version": 8,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [4550984632,309292158,12068496168,4550984656,1888840458,4550984676,1888840414,11360975562,4550984677,309292155,4550984678,12068496166,1888840510,1888840482,12068496167,1888840516,4550984686,14272093787,1888840512,4550984685,1888840519]
+  },
+  "459188586": {
+   "id": 459188586,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "intermediate",
+    "source": "Local Knowlege",
+    "surface": "wood"
+   },
+   "nodes": [1888840441,4550984632]
+  },
+  "459188595": {
+   "id": 459188595,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete"
+   },
+   "nodes": [1888840519,13946680436,13946680435,1888840423]
+  },
+  "459188596": {
+   "id": 459188596,
+   "version": 11,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [12802388629,1888840429,12068496162,4550984705,309292148,12068496161,1888840415,1888840475,4550984706,12068496160,309292147,14272093777,4550984707,14272093776,12068496159,5927845762,4550984708,4550984709,4550984710,14272093775,309292145,309292143,14272093770,12068496158,309292142,14272093769,4550984711,4550984712,4550984713,1888840517,12068496139,4550984714,1888840436,4550984715,1888840484,4550984716,4550984722,1888840508,4550984721,12068496135,4551171065,12068496136,12068496137,12068496134,1888840479,12068496133,5927845779,1888840514,4551171061,4551171060,1888840520,1888840435,4551171059,309292135,4551171058,309292134,4551171057,309292132,4551171056,4551171055,309292131,4551171054,4551171053,4551171052,4551171051,12068496131,4551171050,309292130,12068496130,4551171049,12068496128,309292129,12068496129,4551171048,12068496127,1888840478,1888840416,12068496126,4551171043,4551171044,4551171045,4551171046,1888840523]
+  },
+  "459209226": {
+   "id": 459209226,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.7"
+   },
+   "nodes": [1875125730,1875125671]
+  },
+  "459209227": {
+   "id": 459209227,
+   "version": 9,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.7"
+   },
+   "nodes": [1875125671,4551170862,12066451441,3724683175,4551170863,1875125625,12066451440,1875125622,309292031,4844339448,4551170868,12066451444,1875125705,12066451445,4551170869,1875125673,12066451446,11803935780,1875125627,4844339444,12066451447,1875125753,4844339445,4844339443,1875125646,4844339447,4844339442,4844339441,1875125644,12066451448,4844339440,12066451449,4844339439,1875125675,4844339438,12066451450,4844339437,1875125638,13946680501,4844339436,1875125634,12066451454,4844339435,4844339434,1875125747,4844339433,12066451451,2224223289,1875125669]
+  },
+  "492447262": {
+   "id": 492447262,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3.9"
+   },
+   "nodes": [11882657901,12068690772,4550984610,4550984611,11882657902,1112475714,4550984602,4550984612,1112475713]
+  },
+  "492447263": {
+   "id": 492447263,
+   "version": 12,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [1898820214,14272093851,1898820290,11361082474,12068690786,1898820130,12068690785,11361082473,12068690784,1898820196,1898820292,1898820199,11361082472,1898820145,11361082471,1898820151,11361082470,1898820269,1898820223,1898820195]
+  },
+  "492838406": {
+   "id": 492838406,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.7"
+   },
+   "nodes": [12068496114,1875125661,4551170858,14272093752,309292034,3724683173,14272093750,1875125709,12066451438,4551170859,1875125636,4551170860,1875125707,4551170861,14272093749,12066451439,1875125730]
+  },
+  "492838407": {
+   "id": 492838407,
+   "version": 5,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "intermediate",
+    "surface": "wood"
+   },
+   "nodes": [4551170853,12068496113,1888840412,4551170855,1888840480,4551170854,4848083788]
+  },
+  "1225099432": {
+   "id": 1225099432,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "bridge": "yes",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "layer": "1",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "smoothness": "intermediate",
+    "surface": "wood"
+   },
+   "nodes": [1888832229,12020990746,11361082475,1898820214]
+  },
+  "1291165864": {
+   "id": 1291165864,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [309292297,1888832243,14272093915,5942460628,5942460626,1888832238,5942460625,5942460624,309292295,5942460623]
+  },
+  "1291165867": {
+   "id": 1291165867,
+   "version": 6,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3.5"
+   },
+   "nodes": [5942460623,1888832221,5942460614,14272093914,1888832199,5942460612,1888832252,11970867154]
+  },
+  "1302875082": {
+   "id": 1302875082,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "4"
+   },
+   "nodes": [12066369865,1898820177,4484943760,12066369867,1898820227,12066369861,12066369849,309447632,1898820189,4484943752,12066369850,1898820183,12066369866,4484943750]
+  },
+  "1302875083": {
+   "id": 1302875083,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [4484943750,12066369851,1898820091,14272093703,12066369852,1898820249,14272093702,12066369853,4484943745]
+  },
+  "1302875086": {
+   "id": 1302875086,
+   "version": 3,
+   "tags": {
+    "alt_name": "East Lawther Drive",
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "6.5"
+   },
+   "nodes": [3383817301,3767765372,12066423327,12066423329,3383817299,12066423328,3383817298,3383817297,3383817296,13949723738,3767765373,3383817294,3383817295,12066423330,3383814305,12066423331,3383814304,12066423332,3383814302,3383814301,3383814300,12066423333,3767765374,3383814299,12021010505,12021010482,3383814298,12066423334,3383814297,3383814296,12066423335,3383814295,3383814294,12066423336]
+  },
+  "1302875090": {
+   "id": 1302875090,
+   "version": 4,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [12066369845,12066369847,12066369848,12066369846,13717859864,13717859865,13717859866,1898820295,12066369844,12066369843,1898820251,12066369842,12066423353,1898820132,1898820124,12066369868,4484943768,12066369860,1898820103,4484943765,4484943761,1898820168,12066369859,4484943758,13949723509,12802366331]
+  },
+  "1302875091": {
+   "id": 1302875091,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "4"
+   },
+   "nodes": [12066423362,1898820238,12066423360,12066423361,12066423359,1898820225,1898820234,12066423357,12066423358,12066423356,1898820100,12066423355,12066423354,12066369845]
+  },
+  "1302875092": {
+   "id": 1302875092,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [1898820161,12066423363,1898820170,12066423364,12066423365,12066423366,12066423371,12066423370,12066423367,12066423369,12066423362]
+  },
+  "1302887467": {
+   "id": 1302887467,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [12066451436,1875125755]
+  },
+  "1302887469": {
+   "id": 1302887469,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3.6"
+   },
+   "nodes": [1888832272,5942460630,309292297]
+  },
+  "1303123424": {
+   "id": 1303123424,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "3.7"
+   },
+   "nodes": [4848083788,1888840472,12068496112,4551170856,1888840477,4551170857,1888840471,1875125663,12068496114]
+  },
+  "1303141568": {
+   "id": 1303141568,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.9"
+   },
+   "nodes": [1112475641,11882657901]
+  },
+  "1303141569": {
+   "id": 1303141569,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3.9"
+   },
+   "nodes": [11360975568,12068690778,1898820149,12068690777,11360975567,3476589026,11360975566,12068690774,11882657899,1898820082,11360975565,11882657900,1898820186,12068690773,11360975564,1898820202,13946680414,1112475641]
+  },
+  "1303141570": {
+   "id": 1303141570,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [82220071,12068690780,12802302429]
+  },
+  "1303141571": {
+   "id": 1303141571,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.5"
+   },
+   "nodes": [12068690779,82220076,12802302426]
+  },
+  "1303141572": {
+   "id": 1303141572,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "2.6"
+   },
+   "nodes": [1898820195,11360975557,3476589086,3476589059,3476589069,3476587282,82220071]
+  },
+  "1382768788": {
+   "id": 1382768788,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "zebra",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.5"
+   },
+   "nodes": [82220083,1898820087]
+  },
+  "1382768789": {
+   "id": 1382768789,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.5"
+   },
+   "nodes": [12802302426,82220079,12802302427]
+  },
+  "1382768790": {
+   "id": 1382768790,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3.5"
+   },
+   "nodes": [12802302427,82220081,82220083]
+  },
+  "1382768791": {
+   "id": 1382768791,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [12802302428,12068690779]
+  },
+  "1382768792": {
+   "id": 1382768792,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "unmarked",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "concrete",
+    "width": "3"
+   },
+   "nodes": [12802302429,82220073,12802302428]
+  },
+  "1382769665": {
+   "id": 1382769665,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "zebra",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "surface": "asphalt",
+    "width": "3.9"
+   },
+   "nodes": [1898820087,11360975568]
+  },
+  "1382777385": {
+   "id": 1382777385,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [12802366331,82019078,12802366332]
+  },
+  "1382777386": {
+   "id": 1382777386,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [12802366332,13949723508,12066369865]
+  },
+  "1382777387": {
+   "id": 1382777387,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [12802366333,1112475715,12802366334]
+  },
+  "1382777388": {
+   "id": 1382777388,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "concrete",
+    "width": "3.6"
+   },
+   "nodes": [82188739,1898820287,12066369854,1898820218,14272093704,12066369855,12066369856,5363693262,1898820197,14272093705,12066423272,12066423283,12066423271,1898820198,5363693280,12066423297,12802366333]
+  },
+  "1382779239": {
+   "id": 1382779239,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [12802412085,1112475694,12802343618]
+  },
+  "1382781867": {
+   "id": 1382781867,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [12802388630,3383827786,12802388629]
+  },
+  "1382781868": {
+   "id": 1382781868,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [12802388631,1112475629,14272093783,309292152,4550984700,12068496163,1888840442,4550984701,4550984702,1888840464,4550984703,309292151,4550984704,1888840437,1888840432,4550984697,1888840425,309292150,4550984696,4550984695,1888840417,1112475678,12802388630]
+  },
+  "1382781869": {
+   "id": 1382781869,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "crossing": "uncontrolled",
+    "crossing:markings": "ladder",
+    "cycleway": "crossing",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [12802388632,3383827785,12802388631]
+  },
+  "1382781870": {
+   "id": 1382781870,
+   "version": 3,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "horse": "no",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt"
+   },
+   "nodes": [1888840423,14272093788,4550984684,14272093789,13946680434,12802388632]
+  },
+  "1434974211": {
+   "id": 1434974211,
+   "version": 2,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "4"
+   },
+   "nodes": [1112475711,12066423381,1898820120,8493304547,1898820147,8493304545,8493304546,1898820220,8493304544,1898820164,8493304543,1898820253,8493304541,8493304542,1898820255,8493304540,12066423379,1898820240,12066423378,8493304539,1898820141,13949723455,1898820242,1898820232,8493304538,8493304537,1898820229,12066423377,11877360486,12066423373,1898820285,12066423372,1898820161]
+  },
+  "1447747781": {
+   "id": 1447747781,
+   "version": 1,
+   "tags": {
+    "bicycle": "designated",
+    "foot": "designated",
+    "highway": "cycleway",
+    "name": "White Rock Lake Trail",
+    "oneway": "no",
+    "segregated": "no",
+    "source": "Local Knowlege",
+    "surface": "asphalt",
+    "width": "4"
+   },
+   "nodes": [11762291139,5290634009,13283429130,8493304551,1875125681,8493304552,309447669,5290634007,12066423382,5290634008,1875125665,8493304550,4484944051,4484944050,8493304549,4484944049,8493304548,1112475711]
+  },
+  "1495321425": {
+   "id": 1495321425,
+   "version": 4,
+   "tags": {
+    "highway": "residential",
+    "lanes": "1",
+    "maxspeed": "20 mph",
+    "name": "Emerald Isle Drive",
+    "sidewalk:both": "no",
+    "surface": "asphalt"
+   },
+   "nodes": [13700171595,12066423322,82128579,13700171575,82128581,13949723597,82128583]
+  },
+  "1567210660": {
+   "id": 1567210660,
+   "version": 1,
+   "tags": {
+    "highway": "residential",
+    "lanes": "2",
+    "maxspeed": "20 mph",
+    "name": "Emerald Isle Drive",
+    "sidewalk:both": "no",
+    "surface": "asphalt"
+   },
+   "nodes": [81655428,4484943690,13700171595]
+  }
+ },
+ "nodes": {
+  "81655428": {"lat":32.8315649,"lon":-96.712978,"ele":145.3},
+  "81755407": {"lat":32.8260284,"lon":-96.7305208,"ele":143},
+  "82019078": {"lat":32.8394703,"lon":-96.708292,"ele":141.1},
+  "82128579": {"lat":32.8319761,"lon":-96.7130194,"ele":143.4},
+  "82128581": {"lat":32.8321042,"lon":-96.7130761,"ele":142.5},
+  "82128583": {"lat":32.8323328,"lon":-96.7132094,"ele":141.1},
+  "82188739": {"lat":32.8376014,"lon":-96.707065,"ele":141},
+  "82220071": {"lat":32.8204374,"lon":-96.7286737,"ele":138},
+  "82220073": {"lat":32.820962,"lon":-96.729055,"ele":141.1},
+  "82220076": {"lat":32.8214314,"lon":-96.7293027,"ele":144.9},
+  "82220079": {"lat":32.8216917,"lon":-96.7294922,"ele":145.1},
+  "82220081": {"lat":32.8221246,"lon":-96.7298028,"ele":144.4},
+  "82220083": {"lat":32.8221894,"lon":-96.7298429,"ele":144},
+  "309292031": {"lat":32.8500648,"lon":-96.7281647,"ele":141.7},
+  "309292034": {"lat":32.8499053,"lon":-96.7302267,"ele":140.6},
+  "309292129": {"lat":32.8422336,"lon":-96.7299419,"ele":140.6},
+  "309292130": {"lat":32.8412325,"lon":-96.7298928,"ele":141},
+  "309292131": {"lat":32.8401755,"lon":-96.7297718,"ele":140.7},
+  "309292132": {"lat":32.83947,"lon":-96.729269,"ele":140.8},
+  "309292134": {"lat":32.8389074,"lon":-96.7285295,"ele":141.1},
+  "309292135": {"lat":32.8385453,"lon":-96.7279253,"ele":141},
+  "309292142": {"lat":32.8378845,"lon":-96.7234342,"ele":140.7},
+  "309292143": {"lat":32.8377015,"lon":-96.7234732,"ele":140.3},
+  "309292145": {"lat":32.8364356,"lon":-96.7241536,"ele":140.3},
+  "309292147": {"lat":32.8349679,"lon":-96.7258429,"ele":140.3},
+  "309292148": {"lat":32.8343363,"lon":-96.7270622,"ele":140.6},
+  "309292150": {"lat":32.8335573,"lon":-96.7287943,"ele":142.8},
+  "309292151": {"lat":32.8335587,"lon":-96.7293989,"ele":142.8},
+  "309292152": {"lat":32.8340799,"lon":-96.7299534,"ele":142.9},
+  "309292155": {"lat":32.8329347,"lon":-96.7315514,"ele":140.8},
+  "309292158": {"lat":32.8315326,"lon":-96.7319108,"ele":140},
+  "309292295": {"lat":32.8176043,"lon":-96.719504,"ele":142.6},
+  "309292297": {"lat":32.8182344,"lon":-96.7190584,"ele":141.7},
+  "309292306": {"lat":32.8187877,"lon":-96.7194174,"ele":141.3},
+  "309292323": {"lat":32.8225339,"lon":-96.7205189,"ele":140.4},
+  "309447632": {"lat":32.8392928,"lon":-96.7073308,"ele":140.4},
+  "309447669": {"lat":32.8425187,"lon":-96.7174168,"ele":143.3},
+  "1112475629": {"lat":32.8341347,"lon":-96.7300258,"ele":142.9},
+  "1112475641": {"lat":32.8243509,"lon":-96.7313005,"ele":141.2},
+  "1112475678": {"lat":32.8337942,"lon":-96.7283333,"ele":142},
+  "1112475683": {"lat":32.8474577,"lon":-96.7152786,"ele":150.8},
+  "1112475692": {"lat":32.8279126,"lon":-96.7292689,"ele":142.1},
+  "1112475694": {"lat":32.8509571,"lon":-96.7221276,"ele":141.3},
+  "1112475701": {"lat":32.8258025,"lon":-96.7306922,"ele":142.1},
+  "1112475711": {"lat":32.8419737,"lon":-96.715657,"ele":146.4},
+  "1112475713": {"lat":32.8251465,"lon":-96.7311944,"ele":140.2},
+  "1112475714": {"lat":32.8249004,"lon":-96.7313069,"ele":140.1},
+  "1112475715": {"lat":32.8352143,"lon":-96.7076829,"ele":141.3},
+  "1112475717": {"lat":32.8275993,"lon":-96.729391,"ele":143.9},
+  "1875125622": {"lat":32.8503921,"lon":-96.7284203,"ele":141.4},
+  "1875125625": {"lat":32.8505571,"lon":-96.7285811,"ele":141.4},
+  "1875125627": {"lat":32.8492521,"lon":-96.7265746,"ele":141.5},
+  "1875125630": {"lat":32.8445385,"lon":-96.7171725,"ele":149.1},
+  "1875125633": {"lat":32.8489069,"lon":-96.7162932,"ele":143},
+  "1875125634": {"lat":32.8511236,"lon":-96.7256566,"ele":141.2},
+  "1875125636": {"lat":32.8504394,"lon":-96.7301956,"ele":141.6},
+  "1875125638": {"lat":32.8507652,"lon":-96.7257035,"ele":141.8},
+  "1875125640": {"lat":32.8510451,"lon":-96.7209171,"ele":144.2},
+  "1875125644": {"lat":32.8498718,"lon":-96.7256308,"ele":141.4},
+  "1875125646": {"lat":32.8492779,"lon":-96.7259068,"ele":141.9},
+  "1875125649": {"lat":32.8508892,"lon":-96.7186688,"ele":144.2},
+  "1875125650": {"lat":32.8467006,"lon":-96.7154791,"ele":152.6},
+  "1875125661": {"lat":32.8497366,"lon":-96.7302362,"ele":140.6},
+  "1875125663": {"lat":32.8495981,"lon":-96.7303073,"ele":140.8},
+  "1875125665": {"lat":32.8421802,"lon":-96.7163762,"ele":144.4},
+  "1875125667": {"lat":32.845145,"lon":-96.7161001,"ele":153.6},
+  "1875125669": {"lat":32.851361,"lon":-96.7250581,"ele":141.5},
+  "1875125671": {"lat":32.8506868,"lon":-96.7290627,"ele":141.3},
+  "1875125673": {"lat":32.8494955,"lon":-96.7275017,"ele":141.5},
+  "1875125675": {"lat":32.8503659,"lon":-96.7255713,"ele":141.5},
+  "1875125681": {"lat":32.8427441,"lon":-96.7176654,"ele":144.3},
+  "1875125683": {"lat":32.8439199,"lon":-96.7176278,"ele":147.1},
+  "1875125685": {"lat":32.8508927,"lon":-96.7222627,"ele":140.7},
+  "1875125686": {"lat":32.8512142,"lon":-96.7224926,"ele":140.7},
+  "1875125687": {"lat":32.8509584,"lon":-96.7224176,"ele":140.5},
+  "1875125701": {"lat":32.8509433,"lon":-96.7193393,"ele":143.5},
+  "1875125705": {"lat":32.8496302,"lon":-96.7277851,"ele":141.6},
+  "1875125707": {"lat":32.8506329,"lon":-96.7299714,"ele":141.7},
+  "1875125709": {"lat":32.8502529,"lon":-96.7302719,"ele":141.1},
+  "1875125711": {"lat":32.8432496,"lon":-96.7178579,"ele":145.4},
+  "1875125715": {"lat":32.8486001,"lon":-96.7164841,"ele":141.7},
+  "1875125718": {"lat":32.8503613,"lon":-96.7172038,"ele":145.7},
+  "1875125724": {"lat":32.8511215,"lon":-96.721829,"ele":142.5},
+  "1875125726": {"lat":32.8455645,"lon":-96.7157603,"ele":154.3},
+  "1875125727": {"lat":32.8461241,"lon":-96.7153705,"ele":154.7},
+  "1875125730": {"lat":32.850693,"lon":-96.7297177,"ele":141.4},
+  "1875125733": {"lat":32.8470787,"lon":-96.715262,"ele":152.4},
+  "1875125739": {"lat":32.8499262,"lon":-96.7170322,"ele":143.8},
+  "1875125743": {"lat":32.8510746,"lon":-96.7210211,"ele":144.4},
+  "1875125747": {"lat":32.8512909,"lon":-96.7254574,"ele":141.3},
+  "1875125753": {"lat":32.8491815,"lon":-96.7261388,"ele":141.8},
+  "1875125755": {"lat":32.8514689,"lon":-96.7225266,"ele":141.8},
+  "1875125757": {"lat":32.8508278,"lon":-96.7201259,"ele":142.4},
+  "1888832195": {"lat":32.8152517,"lon":-96.7233385,"ele":142.3},
+  "1888832196": {"lat":32.8275996,"lon":-96.7154647,"ele":140.4},
+  "1888832197": {"lat":32.819814,"lon":-96.7202213,"ele":140.6},
+  "1888832199": {"lat":32.8168648,"lon":-96.7201385,"ele":142.7},
+  "1888832200": {"lat":32.8205355,"lon":-96.7202859,"ele":140.3},
+  "1888832201": {"lat":32.8161612,"lon":-96.721049,"ele":143.1},
+  "1888832202": {"lat":32.8141414,"lon":-96.7251177,"ele":137},
+  "1888832204": {"lat":32.8133774,"lon":-96.7270869,"ele":131.6},
+  "1888832206": {"lat":32.8138154,"lon":-96.7255535,"ele":134.4},
+  "1888832207": {"lat":32.82606,"lon":-96.7160887,"ele":140.6},
+  "1888832208": {"lat":32.8236709,"lon":-96.718413,"ele":140.5},
+  "1888832210": {"lat":32.8143714,"lon":-96.7247041,"ele":139.2},
+  "1888832211": {"lat":32.8229359,"lon":-96.7196946,"ele":140.8},
+  "1888832212": {"lat":32.8242078,"lon":-96.7178169,"ele":140.7},
+  "1888832214": {"lat":32.824035,"lon":-96.7179594,"ele":140.7},
+  "1888832216": {"lat":32.8139396,"lon":-96.7271488,"ele":130.5},
+  "1888832217": {"lat":32.8136507,"lon":-96.7259685,"ele":132.6},
+  "1888832218": {"lat":32.8256641,"lon":-96.7163232,"ele":140.8},
+  "1888832219": {"lat":32.814376,"lon":-96.7271566,"ele":130.9},
+  "1888832220": {"lat":32.815552,"lon":-96.7222885,"ele":141.4},
+  "1888832221": {"lat":32.8172336,"lon":-96.719791,"ele":142.8},
+  "1888832222": {"lat":32.8267886,"lon":-96.7158146,"ele":140.6},
+  "1888832223": {"lat":32.8271941,"lon":-96.715556,"ele":140.9},
+  "1888832224": {"lat":32.8131352,"lon":-96.7270005,"ele":132.2},
+  "1888832226": {"lat":32.8266971,"lon":-96.7158585,"ele":140.5},
+  "1888832228": {"lat":32.8154299,"lon":-96.7227115,"ele":141.1},
+  "1888832229": {"lat":32.8146025,"lon":-96.7273515,"ele":130.9},
+  "1888832230": {"lat":32.8141701,"lon":-96.7271043,"ele":130.6},
+  "1888832231": {"lat":32.8140973,"lon":-96.7271095,"ele":130.5},
+  "1888832233": {"lat":32.8137158,"lon":-96.7272989,"ele":130.4},
+  "1888832235": {"lat":32.8133161,"lon":-96.7270613,"ele":131.8},
+  "1888832236": {"lat":32.8136855,"lon":-96.7259067,"ele":132.9},
+  "1888832238": {"lat":32.8178543,"lon":-96.7194408,"ele":141.1},
+  "1888832239": {"lat":32.8189095,"lon":-96.7197246,"ele":141.2},
+  "1888832241": {"lat":32.8145327,"lon":-96.7272719,"ele":130.9},
+  "1888832242": {"lat":32.8131114,"lon":-96.7267813,"ele":132.5},
+  "1888832243": {"lat":32.8181255,"lon":-96.7191433,"ele":141.7},
+  "1888832244": {"lat":32.8232471,"lon":-96.7190752,"ele":140.5},
+  "1888832245": {"lat":32.8212738,"lon":-96.7205341,"ele":140.6},
+  "1888832246": {"lat":32.8218146,"lon":-96.7207241,"ele":140.6},
+  "1888832247": {"lat":32.8281177,"lon":-96.7154545,"ele":140.6},
+  "1888832249": {"lat":32.8234608,"lon":-96.7187097,"ele":140.5},
+  "1888832250": {"lat":32.8145961,"lon":-96.7244357,"ele":140.9},
+  "1888832251": {"lat":32.8157086,"lon":-96.7219767,"ele":141.1},
+  "1888832252": {"lat":32.8165835,"lon":-96.7205002,"ele":142.7},
+  "1888832253": {"lat":32.8202073,"lon":-96.7202809,"ele":140.5},
+  "1888832254": {"lat":32.8131047,"lon":-96.7269361,"ele":132.2},
+  "1888832255": {"lat":32.8224262,"lon":-96.7206132,"ele":140.4},
+  "1888832257": {"lat":32.8257389,"lon":-96.716261,"ele":140.8},
+  "1888832258": {"lat":32.8150564,"lon":-96.723613,"ele":143.2},
+  "1888832259": {"lat":32.8251267,"lon":-96.7169054,"ele":140.9},
+  "1888832262": {"lat":32.8158623,"lon":-96.7216439,"ele":141.4},
+  "1888832263": {"lat":32.8246934,"lon":-96.7173155,"ele":140.8},
+  "1888832264": {"lat":32.8147655,"lon":-96.7241598,"ele":141.9},
+  "1888832265": {"lat":32.8189515,"lon":-96.7197907,"ele":141.1},
+  "1888832266": {"lat":32.8136401,"lon":-96.7272859,"ele":130.3},
+  "1888832267": {"lat":32.8190825,"lon":-96.7198985,"ele":141},
+  "1888832268": {"lat":32.8277041,"lon":-96.7154495,"ele":140.3},
+  "1888832269": {"lat":32.8220817,"lon":-96.7207191,"ele":140.5},
+  "1888832270": {"lat":32.8216152,"lon":-96.7206174,"ele":140.8},
+  "1888832271": {"lat":32.8132282,"lon":-96.7270551,"ele":132.1},
+  "1888832272": {"lat":32.8183643,"lon":-96.7190793,"ele":140.4},
+  "1888832273": {"lat":32.8208557,"lon":-96.7203442,"ele":140.4},
+  "1888832274": {"lat":32.8152852,"lon":-96.7231764,"ele":141.9},
+  "1888832276": {"lat":32.8223528,"lon":-96.720654,"ele":140.5},
+  "1888832277": {"lat":32.8138413,"lon":-96.7272133,"ele":130.5},
+  "1888832278": {"lat":32.8137718,"lon":-96.7272766,"ele":130.4},
+  "1888840411": {"lat":32.8476842,"lon":-96.7295503,"ele":140.4},
+  "1888840412": {"lat":32.8479937,"lon":-96.7295613,"ele":139.2},
+  "1888840413": {"lat":32.8305898,"lon":-96.7299175,"ele":141.1},
+  "1888840414": {"lat":32.831939,"lon":-96.7320833,"ele":140.3},
+  "1888840415": {"lat":32.8344282,"lon":-96.7269637,"ele":140.8},
+  "1888840416": {"lat":32.8429859,"lon":-96.729974,"ele":140.4},
+  "1888840417": {"lat":32.8337805,"lon":-96.7284004,"ele":142.3},
+  "1888840422": {"lat":32.8312163,"lon":-96.73052,"ele":140.5},
+  "1888840423": {"lat":32.8345393,"lon":-96.7310574,"ele":141.2},
+  "1888840425": {"lat":32.8335102,"lon":-96.7289239,"ele":143.2},
+  "1888840426": {"lat":32.8458603,"lon":-96.7275938,"ele":140.5},
+  "1888840427": {"lat":32.8468204,"lon":-96.7283568,"ele":140.3},
+  "1888840429": {"lat":32.8338397,"lon":-96.7280265,"ele":141.3},
+  "1888840430": {"lat":32.8478119,"lon":-96.729576,"ele":140.2},
+  "1888840432": {"lat":32.8334708,"lon":-96.7291495,"ele":143.4},
+  "1888840433": {"lat":32.8462995,"lon":-96.7275371,"ele":140.5},
+  "1888840434": {"lat":32.8456907,"lon":-96.7277963,"ele":140.6},
+  "1888840435": {"lat":32.8381519,"lon":-96.7272549,"ele":140.9},
+  "1888840436": {"lat":32.8383909,"lon":-96.7236918,"ele":140.3},
+  "1888840437": {"lat":32.8334743,"lon":-96.7292172,"ele":143.3},
+  "1888840438": {"lat":32.8448861,"lon":-96.7285507,"ele":140.6},
+  "1888840439": {"lat":32.8465585,"lon":-96.7277153,"ele":140.3},
+  "1888840440": {"lat":32.8464417,"lon":-96.727613,"ele":140.4},
+  "1888840441": {"lat":32.8313772,"lon":-96.731241,"ele":139.5},
+  "1888840442": {"lat":32.8337976,"lon":-96.7297825,"ele":142.3},
+  "1888840444": {"lat":32.8443802,"lon":-96.7291448,"ele":140.6},
+  "1888840458": {"lat":32.8317403,"lon":-96.7321005,"ele":140.1},
+  "1888840462": {"lat":32.8475046,"lon":-96.7293835,"ele":140.4},
+  "1888840464": {"lat":32.8336732,"lon":-96.7295598,"ele":142.7},
+  "1888840466": {"lat":32.8467739,"lon":-96.7282329,"ele":140.3},
+  "1888840468": {"lat":32.8437609,"lon":-96.7298227,"ele":140.4},
+  "1888840470": {"lat":32.8460376,"lon":-96.7275022,"ele":140.7},
+  "1888840471": {"lat":32.8494128,"lon":-96.7303983,"ele":140.9},
+  "1888840472": {"lat":32.8490442,"lon":-96.7302983,"ele":140.4},
+  "1888840473": {"lat":32.8441366,"lon":-96.7293353,"ele":140.4},
+  "1888840474": {"lat":32.8466988,"lon":-96.727923,"ele":140.3},
+  "1888840475": {"lat":32.8344565,"lon":-96.7269237,"ele":140.8},
+  "1888840476": {"lat":32.8289453,"lon":-96.7293023,"ele":141},
+  "1888840477": {"lat":32.8492714,"lon":-96.7304209,"ele":141},
+  "1888840478": {"lat":32.8426928,"lon":-96.7299193,"ele":140.5},
+  "1888840479": {"lat":32.8380557,"lon":-96.7260506,"ele":140.7},
+  "1888840480": {"lat":32.8489025,"lon":-96.7300769,"ele":139.2},
+  "1888840482": {"lat":32.8340411,"lon":-96.7315429,"ele":140.7},
+  "1888840484": {"lat":32.8384819,"lon":-96.7238811,"ele":140.3},
+  "1888840503": {"lat":32.8445245,"lon":-96.7289894,"ele":140.6},
+  "1888840508": {"lat":32.8384844,"lon":-96.7240762,"ele":140.4},
+  "1888840510": {"lat":32.8333397,"lon":-96.7315258,"ele":140.7},
+  "1888840512": {"lat":32.8344085,"lon":-96.7314417,"ele":140.9},
+  "1888840514": {"lat":32.8380375,"lon":-96.7266023,"ele":140.6},
+  "1888840516": {"lat":32.8342335,"lon":-96.7315289,"ele":140.8},
+  "1888840517": {"lat":32.8382418,"lon":-96.7235322,"ele":140.6},
+  "1888840519": {"lat":32.8344813,"lon":-96.7313393,"ele":141.3},
+  "1888840520": {"lat":32.8380986,"lon":-96.7271016,"ele":140.7},
+  "1888840521": {"lat":32.8310588,"lon":-96.7302406,"ele":140.9},
+  "1888840523": {"lat":32.8436089,"lon":-96.7298811,"ele":140.4},
+  "1888840527": {"lat":32.8284057,"lon":-96.7291972,"ele":141},
+  "1898820082": {"lat":32.8233638,"lon":-96.7304073,"ele":142.9},
+  "1898820087": {"lat":32.8223311,"lon":-96.7299032,"ele":143.2},
+  "1898820091": {"lat":32.8383771,"lon":-96.7069827,"ele":141.4},
+  "1898820097": {"lat":32.8318403,"lon":-96.7125691,"ele":143.8},
+  "1898820100": {"lat":32.8376227,"lon":-96.7104923,"ele":146.9},
+  "1898820103": {"lat":32.8395477,"lon":-96.7087637,"ele":143},
+  "1898820120": {"lat":32.8419656,"lon":-96.7152457,"ele":147.1},
+  "1898820124": {"lat":32.8395277,"lon":-96.7089365,"ele":143.8},
+  "1898820127": {"lat":32.8336468,"lon":-96.7108709,"ele":143.2},
+  "1898820130": {"lat":32.8151553,"lon":-96.7268656,"ele":132.6},
+  "1898820132": {"lat":32.8393414,"lon":-96.7092329,"ele":144.3},
+  "1898820135": {"lat":32.8333734,"lon":-96.7113907,"ele":144.4},
+  "1898820138": {"lat":32.8324587,"lon":-96.7122631,"ele":141.4},
+  "1898820141": {"lat":32.8403716,"lon":-96.7140635,"ele":148.6},
+  "1898820145": {"lat":32.8157794,"lon":-96.7254265,"ele":139.9},
+  "1898820147": {"lat":32.8419425,"lon":-96.7149068,"ele":146.9},
+  "1898820149": {"lat":32.8225846,"lon":-96.7300545,"ele":142.5},
+  "1898820151": {"lat":32.8159778,"lon":-96.7253377,"ele":141},
+  "1898820153": {"lat":32.8326872,"lon":-96.7120462,"ele":142},
+  "1898820159": {"lat":32.8350379,"lon":-96.7078674,"ele":141.6},
+  "1898820161": {"lat":32.8378104,"lon":-96.7140752,"ele":151},
+  "1898820164": {"lat":32.8416929,"lon":-96.7143313,"ele":145.3},
+  "1898820168": {"lat":32.8394291,"lon":-96.7085236,"ele":141.4},
+  "1898820170": {"lat":32.8375945,"lon":-96.7138778,"ele":150.3},
+  "1898820177": {"lat":32.8395729,"lon":-96.7079874,"ele":140.7},
+  "1898820183": {"lat":32.8388038,"lon":-96.7069679,"ele":140.4},
+  "1898820186": {"lat":32.8236432,"lon":-96.7307998,"ele":143.7},
+  "1898820189": {"lat":32.8392462,"lon":-96.7072728,"ele":140.3},
+  "1898820193": {"lat":32.8341878,"lon":-96.7085924,"ele":142.3},
+  "1898820195": {"lat":32.8202023,"lon":-96.728175,"ele":143.7},
+  "1898820196": {"lat":32.8155579,"lon":-96.7261552,"ele":136.3},
+  "1898820197": {"lat":32.83666,"lon":-96.7069568,"ele":140.9},
+  "1898820198": {"lat":32.8354618,"lon":-96.7074743,"ele":140.8},
+  "1898820199": {"lat":32.815607,"lon":-96.7256663,"ele":138.5},
+  "1898820200": {"lat":32.8335453,"lon":-96.7102669,"ele":141.8},
+  "1898820202": {"lat":32.8240142,"lon":-96.7310778,"ele":141.9},
+  "1898820214": {"lat":32.814757,"lon":-96.727193,"ele":130.2},
+  "1898820216": {"lat":32.8316107,"lon":-96.7127954,"ele":144.6},
+  "1898820218": {"lat":32.8374581,"lon":-96.7070045,"ele":140.7},
+  "1898820220": {"lat":32.8418169,"lon":-96.7145255,"ele":145.3},
+  "1898820223": {"lat":32.8164815,"lon":-96.7254917,"ele":143.7},
+  "1898820225": {"lat":32.8371592,"lon":-96.711295,"ele":147.8},
+  "1898820227": {"lat":32.8395691,"lon":-96.7078058,"ele":140.5},
+  "1898820229": {"lat":32.8384524,"lon":-96.7142684,"ele":150.1},
+  "1898820232": {"lat":32.8393768,"lon":-96.7142844,"ele":149.6},
+  "1898820234": {"lat":32.8373381,"lon":-96.7108352,"ele":147.1},
+  "1898820238": {"lat":32.8371181,"lon":-96.7117125,"ele":148.1},
+  "1898820240": {"lat":32.8406804,"lon":-96.7139571,"ele":148.2},
+  "1898820242": {"lat":32.8396709,"lon":-96.714228,"ele":149.7},
+  "1898820243": {"lat":32.8344233,"lon":-96.7082453,"ele":143.1},
+  "1898820249": {"lat":32.838209,"lon":-96.7070565,"ele":141},
+  "1898820251": {"lat":32.8391797,"lon":-96.7093917,"ele":144.6},
+  "1898820253": {"lat":32.8410259,"lon":-96.7139494,"ele":148.4},
+  "1898820255": {"lat":32.8408556,"lon":-96.7139112,"ele":148.7},
+  "1898820269": {"lat":32.8161654,"lon":-96.7253714,"ele":142.1},
+  "1898820272": {"lat":32.8336982,"lon":-96.7088583,"ele":141.7},
+  "1898820275": {"lat":32.8328487,"lon":-96.7119582,"ele":142.7},
+  "1898820278": {"lat":32.8334339,"lon":-96.7094327,"ele":141.7},
+  "1898820285": {"lat":32.8380317,"lon":-96.7141974,"ele":150.2},
+  "1898820287": {"lat":32.8375398,"lon":-96.7070641,"ele":141.1},
+  "1898820290": {"lat":32.814992,"lon":-96.7269955,"ele":131.6},
+  "1898820292": {"lat":32.8155882,"lon":-96.7257481,"ele":138.1},
+  "1898820295": {"lat":32.8388742,"lon":-96.7096174,"ele":144.7},
+  "1908730582": {"lat":32.8509471,"lon":-96.7206637,"ele":143.5},
+  "1908753161": {"lat":32.822658,"lon":-96.7203381,"ele":140.5},
+  "2025057375": {"lat":32.8186719,"lon":-96.7192556,"ele":140.4},
+  "2224223289": {"lat":32.8513549,"lon":-96.7251465,"ele":142.7},
+  "2224224634": {"lat":32.8509158,"lon":-96.7223638,"ele":140.5},
+  "2224224636": {"lat":32.8510498,"lon":-96.722453,"ele":140.6},
+  "2224224637": {"lat":32.8509086,"lon":-96.7222026,"ele":141},
+  "2224225109": {"lat":32.8510882,"lon":-96.721916,"ele":142.1},
+  "3033870635": {"lat":32.8438491,"lon":-96.7297497,"ele":140.4},
+  "3383804090": {"lat":32.828264,"lon":-96.7155109,"ele":140.7},
+  "3383804091": {"lat":32.8284497,"lon":-96.7156313,"ele":140.8},
+  "3383804092": {"lat":32.8285184,"lon":-96.715687,"ele":140.9},
+  "3383814294": {"lat":32.8292676,"lon":-96.7171843,"ele":142.3},
+  "3383814295": {"lat":32.8293614,"lon":-96.7173493,"ele":142.5},
+  "3383814296": {"lat":32.829504,"lon":-96.7175046,"ele":142.7},
+  "3383814297": {"lat":32.8295899,"lon":-96.7175434,"ele":142.7},
+  "3383814298": {"lat":32.829818,"lon":-96.7175816,"ele":142.6},
+  "3383814299": {"lat":32.8308134,"lon":-96.7176107,"ele":141.4},
+  "3383814300": {"lat":32.8311654,"lon":-96.7175112,"ele":141.2},
+  "3383814301": {"lat":32.8312555,"lon":-96.7174438,"ele":141.3},
+  "3383814302": {"lat":32.8313956,"lon":-96.717298,"ele":141.5},
+  "3383814304": {"lat":32.8318986,"lon":-96.7166847,"ele":142},
+  "3383814305": {"lat":32.8320914,"lon":-96.7163736,"ele":141.8},
+  "3383817294": {"lat":32.8321663,"lon":-96.7158938,"ele":141.5},
+  "3383817295": {"lat":32.8321589,"lon":-96.7160597,"ele":141.6},
+  "3383817296": {"lat":32.8321149,"lon":-96.7154014,"ele":141.2},
+  "3383817297": {"lat":32.8320153,"lon":-96.71488,"ele":141},
+  "3383817298": {"lat":32.8319905,"lon":-96.7146578,"ele":141.1},
+  "3383817299": {"lat":32.8320151,"lon":-96.7143369,"ele":141},
+  "3383817301": {"lat":32.83241,"lon":-96.7132564,"ele":141.1},
+  "3383827645": {"lat":32.8510433,"lon":-96.7219972,"ele":141.7},
+  "3383827785": {"lat":32.8342572,"lon":-96.7303336,"ele":141.7},
+  "3383827786": {"lat":32.8338119,"lon":-96.7281813,"ele":141.8},
+  "3476587282": {"lat":32.82022,"lon":-96.7283887,"ele":140.3},
+  "3476589026": {"lat":32.8230207,"lon":-96.7302269,"ele":141.8},
+  "3476589059": {"lat":32.8204216,"lon":-96.7284634,"ele":141.8},
+  "3476589069": {"lat":32.8202312,"lon":-96.7283618,"ele":140.4},
+  "3476589086": {"lat":32.8204369,"lon":-96.7284336,"ele":141.9},
+  "3724683173": {"lat":32.8501671,"lon":-96.7302743,"ele":140.9},
+  "3724683175": {"lat":32.8506489,"lon":-96.7287815,"ele":141.3},
+  "3767765370": {"lat":32.8286736,"lon":-96.715974,"ele":141.2},
+  "3767765372": {"lat":32.832116,"lon":-96.713944,"ele":141.2},
+  "3767765373": {"lat":32.8321492,"lon":-96.71568,"ele":141.4},
+  "3767765374": {"lat":32.8309297,"lon":-96.7176023,"ele":141.3},
+  "3767765375": {"lat":32.8219449,"lon":-96.7207269,"ele":140.6},
+  "3767765376": {"lat":32.8207496,"lon":-96.7203129,"ele":140.3},
+  "4008464911": {"lat":32.8131344,"lon":-96.726735,"ele":132.6},
+  "4484943690": {"lat":32.831636,"lon":-96.7129839,"ele":145.1},
+  "4484943695": {"lat":32.832874,"lon":-96.7118499,"ele":143.4},
+  "4484943697": {"lat":32.8329459,"lon":-96.7116717,"ele":144.3},
+  "4484943698": {"lat":32.832996,"lon":-96.7115915,"ele":144.6},
+  "4484943702": {"lat":32.8330727,"lon":-96.7115037,"ele":144.7},
+  "4484943704": {"lat":32.8331494,"lon":-96.7114525,"ele":144.7},
+  "4484943706": {"lat":32.8332249,"lon":-96.7114168,"ele":144.6},
+  "4484943713": {"lat":32.8334813,"lon":-96.7093228,"ele":141.6},
+  "4484943715": {"lat":32.8335701,"lon":-96.7091363,"ele":141.8},
+  "4484943745": {"lat":32.8379363,"lon":-96.7070708,"ele":140.9},
+  "4484943750": {"lat":32.8387174,"lon":-96.7069595,"ele":140.5},
+  "4484943752": {"lat":32.8390029,"lon":-96.7070484,"ele":140.4},
+  "4484943758": {"lat":32.839421,"lon":-96.7084469,"ele":141.2},
+  "4484943760": {"lat":32.8395827,"lon":-96.7079117,"ele":140.6},
+  "4484943761": {"lat":32.8394553,"lon":-96.7085975,"ele":141.7},
+  "4484943765": {"lat":32.8395099,"lon":-96.7086925,"ele":142.4},
+  "4484943768": {"lat":32.8395549,"lon":-96.708844,"ele":143.5},
+  "4484944049": {"lat":32.8419932,"lon":-96.7158476,"ele":145.9},
+  "4484944050": {"lat":32.8420533,"lon":-96.7160455,"ele":145.3},
+  "4484944051": {"lat":32.8421295,"lon":-96.7162313,"ele":144.6},
+  "4550984602": {"lat":32.8250184,"lon":-96.7312712,"ele":140.4},
+  "4550984609": {"lat":32.825662,"lon":-96.7307993,"ele":140.6},
+  "4550984610": {"lat":32.8245812,"lon":-96.7313194,"ele":140.6},
+  "4550984611": {"lat":32.8247312,"lon":-96.7313084,"ele":140.3},
+  "4550984612": {"lat":32.8250921,"lon":-96.7312328,"ele":140.5},
+  "4550984613": {"lat":32.8273994,"lon":-96.7295182,"ele":145},
+  "4550984624": {"lat":32.8281687,"lon":-96.7292103,"ele":141.4},
+  "4550984628": {"lat":32.8286486,"lon":-96.7292206,"ele":140.8},
+  "4550984629": {"lat":32.8311097,"lon":-96.7303229,"ele":140.9},
+  "4550984630": {"lat":32.831324,"lon":-96.7309386,"ele":140.3},
+  "4550984631": {"lat":32.83128,"lon":-96.7307119,"ele":140.4},
+  "4550984632": {"lat":32.8314205,"lon":-96.7314268,"ele":139.4},
+  "4550984656": {"lat":32.8316544,"lon":-96.7320636,"ele":140},
+  "4550984676": {"lat":32.8318401,"lon":-96.7321009,"ele":140.2},
+  "4550984677": {"lat":32.8328206,"lon":-96.7315954,"ele":140.7},
+  "4550984678": {"lat":32.8330602,"lon":-96.7315251,"ele":140.8},
+  "4550984684": {"lat":32.834521,"lon":-96.7309701,"ele":141.2},
+  "4550984685": {"lat":32.8344459,"lon":-96.7313971,"ele":141.1},
+  "4550984686": {"lat":32.8343106,"lon":-96.731507,"ele":140.8},
+  "4550984695": {"lat":32.8337495,"lon":-96.7284629,"ele":142.4},
+  "4550984696": {"lat":32.8336431,"lon":-96.7286332,"ele":142.5},
+  "4550984697": {"lat":32.8334841,"lon":-96.7290414,"ele":143.4},
+  "4550984700": {"lat":32.8340194,"lon":-96.7299123,"ele":142.7},
+  "4550984701": {"lat":32.8337389,"lon":-96.729722,"ele":142.4},
+  "4550984702": {"lat":32.8337104,"lon":-96.7296609,"ele":142.4},
+  "4550984703": {"lat":32.8336432,"lon":-96.7295098,"ele":142.8},
+  "4550984704": {"lat":32.8335076,"lon":-96.7293108,"ele":143},
+  "4550984705": {"lat":32.8339393,"lon":-96.7278004,"ele":140.9},
+  "4550984706": {"lat":32.8345542,"lon":-96.7267343,"ele":140.9},
+  "4550984707": {"lat":32.8352013,"lon":-96.7253935,"ele":140.5},
+  "4550984708": {"lat":32.8356862,"lon":-96.7247356,"ele":140.7},
+  "4550984709": {"lat":32.8359123,"lon":-96.7245217,"ele":140.4},
+  "4550984710": {"lat":32.8361079,"lon":-96.7243618,"ele":140.2},
+  "4550984711": {"lat":32.8379925,"lon":-96.7234362,"ele":140.8},
+  "4550984712": {"lat":32.8380754,"lon":-96.7234543,"ele":140.8},
+  "4550984713": {"lat":32.8381745,"lon":-96.7234911,"ele":140.8},
+  "4550984714": {"lat":32.8383334,"lon":-96.723617,"ele":140.5},
+  "4550984715": {"lat":32.8384486,"lon":-96.7237872,"ele":140.3},
+  "4550984716": {"lat":32.8384961,"lon":-96.7239494,"ele":140.3},
+  "4550984721": {"lat":32.8384506,"lon":-96.7241843,"ele":140.4},
+  "4550984722": {"lat":32.8384958,"lon":-96.7240119,"ele":140.3},
+  "4551170841": {"lat":32.845979,"lon":-96.7275163,"ele":140.7},
+  "4551170842": {"lat":32.8466634,"lon":-96.7278523,"ele":140.3},
+  "4551170843": {"lat":32.8459087,"lon":-96.727552,"ele":140.6},
+  "4551170844": {"lat":32.8461035,"lon":-96.7274993,"ele":140.7},
+  "4551170845": {"lat":32.8462042,"lon":-96.7275114,"ele":140.6},
+  "4551170846": {"lat":32.8464973,"lon":-96.727655,"ele":140.3},
+  "4551170847": {"lat":32.8467322,"lon":-96.728025,"ele":140.3},
+  "4551170848": {"lat":32.8467537,"lon":-96.7281105,"ele":140.3},
+  "4551170849": {"lat":32.846792,"lon":-96.7282998,"ele":140.3},
+  "4551170850": {"lat":32.8472709,"lon":-96.7290688,"ele":140.4},
+  "4551170851": {"lat":32.8476099,"lon":-96.7294903,"ele":140.5},
+  "4551170852": {"lat":32.8477134,"lon":-96.7295656,"ele":140.3},
+  "4551170853": {"lat":32.847863,"lon":-96.7295658,"ele":139.5},
+  "4551170854": {"lat":32.848928,"lon":-96.7301144,"ele":139.3},
+  "4551170855": {"lat":32.8488649,"lon":-96.7300455,"ele":139.2},
+  "4551170856": {"lat":32.8491995,"lon":-96.7303947,"ele":140.8},
+  "4551170857": {"lat":32.849345,"lon":-96.7304199,"ele":140.9},
+  "4551170858": {"lat":32.8497983,"lon":-96.7302247,"ele":140.6},
+  "4551170859": {"lat":32.8503886,"lon":-96.730234,"ele":141.4},
+  "4551170860": {"lat":32.8505864,"lon":-96.7300384,"ele":141.7},
+  "4551170861": {"lat":32.8506721,"lon":-96.729889,"ele":141.6},
+  "4551170862": {"lat":32.850682,"lon":-96.7289306,"ele":141.3},
+  "4551170863": {"lat":32.8505974,"lon":-96.7286501,"ele":141.4},
+  "4551170868": {"lat":32.8497417,"lon":-96.7279087,"ele":141.7},
+  "4551170869": {"lat":32.8495564,"lon":-96.7276538,"ele":141.6},
+  "4551170997": {"lat":32.8439295,"lon":-96.7296376,"ele":140.4},
+  "4551171001": {"lat":32.8442599,"lon":-96.7292309,"ele":140.5},
+  "4551171002": {"lat":32.8441923,"lon":-96.7292794,"ele":140.5},
+  "4551171037": {"lat":32.8440858,"lon":-96.7294042,"ele":140.4},
+  "4551171043": {"lat":32.8431153,"lon":-96.7299684,"ele":140.3},
+  "4551171044": {"lat":32.843267,"lon":-96.7299226,"ele":140.4},
+  "4551171045": {"lat":32.8434001,"lon":-96.7299057,"ele":140.4},
+  "4551171046": {"lat":32.8434983,"lon":-96.7298989,"ele":140.4},
+  "4551171048": {"lat":32.8425214,"lon":-96.7299095,"ele":140.5},
+  "4551171049": {"lat":32.8414916,"lon":-96.729878,"ele":140.7},
+  "4551171050": {"lat":32.8410803,"lon":-96.7299171,"ele":141},
+  "4551171051": {"lat":32.8408602,"lon":-96.7299256,"ele":141},
+  "4551171052": {"lat":32.8406463,"lon":-96.7299174,"ele":140.9},
+  "4551171053": {"lat":32.8404647,"lon":-96.7298938,"ele":140.9},
+  "4551171054": {"lat":32.8403138,"lon":-96.7298405,"ele":140.9},
+  "4551171055": {"lat":32.8399726,"lon":-96.7296522,"ele":140.3},
+  "4551171056": {"lat":32.8395288,"lon":-96.7293244,"ele":140.8},
+  "4551171057": {"lat":32.8393109,"lon":-96.729091,"ele":140.9},
+  "4551171058": {"lat":32.8386999,"lon":-96.7282022,"ele":141},
+  "4551171059": {"lat":32.8382364,"lon":-96.7274174,"ele":141.2},
+  "4551171060": {"lat":32.8380635,"lon":-96.7269539,"ele":140.6},
+  "4551171061": {"lat":32.8380469,"lon":-96.7268006,"ele":140.6},
+  "4551171065": {"lat":32.8383864,"lon":-96.7244696,"ele":140.6},
+  "4552503404": {"lat":32.8263219,"lon":-96.7303059,"ele":144},
+  "4552503409": {"lat":32.8261545,"lon":-96.730429,"ele":143.4},
+  "4844338286": {"lat":32.8468968,"lon":-96.7163345,"ele":144.6},
+  "4844338288": {"lat":32.8475855,"lon":-96.715364,"ele":150},
+  "4844338289": {"lat":32.8476385,"lon":-96.7154951,"ele":149.3},
+  "4844338290": {"lat":32.8472861,"lon":-96.7152315,"ele":151.7},
+  "4844338291": {"lat":32.8465718,"lon":-96.7155003,"ele":153.1},
+  "4844338292": {"lat":32.8462168,"lon":-96.7153699,"ele":154.8},
+  "4844338293": {"lat":32.8469008,"lon":-96.7161829,"ele":145.2},
+  "4844338294": {"lat":32.8469976,"lon":-96.7160659,"ele":145.9},
+  "4844338295": {"lat":32.8470568,"lon":-96.7160319,"ele":146.2},
+  "4844338296": {"lat":32.8474313,"lon":-96.7158781,"ele":147.1},
+  "4844338297": {"lat":32.8469676,"lon":-96.7164347,"ele":143.9},
+  "4844338298": {"lat":32.8470824,"lon":-96.7165015,"ele":143.3},
+  "4844338299": {"lat":32.8472096,"lon":-96.7165133,"ele":142.9},
+  "4844338301": {"lat":32.8478492,"lon":-96.7164871,"ele":141.4},
+  "4844338302": {"lat":32.8488486,"lon":-96.7163471,"ele":142.6},
+  "4844338303": {"lat":32.8489554,"lon":-96.7162805,"ele":143.1},
+  "4844338304": {"lat":32.8490193,"lon":-96.7163121,"ele":142.8},
+  "4844338305": {"lat":32.8490919,"lon":-96.7164018,"ele":142.9},
+  "4844338307": {"lat":32.8502693,"lon":-96.7171385,"ele":145.6},
+  "4844338308": {"lat":32.8501087,"lon":-96.717104,"ele":144.8},
+  "4844338309": {"lat":32.8504257,"lon":-96.7173228,"ele":145.5},
+  "4844338310": {"lat":32.8505352,"lon":-96.7175824,"ele":145.1},
+  "4844338311": {"lat":32.8508513,"lon":-96.7185115,"ele":144},
+  "4844338312": {"lat":32.8509356,"lon":-96.7190473,"ele":144.1},
+  "4844338313": {"lat":32.8509433,"lon":-96.7191871,"ele":143.8},
+  "4844338314": {"lat":32.8509287,"lon":-96.7195075,"ele":142.9},
+  "4844338315": {"lat":32.8508579,"lon":-96.7198711,"ele":142.3},
+  "4844338316": {"lat":32.8508328,"lon":-96.7200051,"ele":142.2},
+  "4844338317": {"lat":32.8508415,"lon":-96.7202385,"ele":142.6},
+  "4844338318": {"lat":32.8508851,"lon":-96.7204196,"ele":143.1},
+  "4844338320": {"lat":32.8511355,"lon":-96.7216564,"ele":143.4},
+  "4844339421": {"lat":32.8511369,"lon":-96.7217378,"ele":143},
+  "4844339433": {"lat":32.8513339,"lon":-96.7252839,"ele":142.1},
+  "4844339434": {"lat":32.8512566,"lon":-96.7255448,"ele":141.2},
+  "4844339435": {"lat":32.8511989,"lon":-96.7256106,"ele":141.2},
+  "4844339436": {"lat":32.8510571,"lon":-96.7256698,"ele":141.4},
+  "4844339437": {"lat":32.8506973,"lon":-96.7257007,"ele":141.8},
+  "4844339438": {"lat":32.8505923,"lon":-96.7256822,"ele":141.7},
+  "4844339439": {"lat":32.8503005,"lon":-96.7255509,"ele":141.4},
+  "4844339440": {"lat":32.850156,"lon":-96.7255624,"ele":141.3},
+  "4844339441": {"lat":32.8494755,"lon":-96.7257469,"ele":141.7},
+  "4844339442": {"lat":32.849402,"lon":-96.7257837,"ele":141.8},
+  "4844339443": {"lat":32.84923,"lon":-96.7259799,"ele":141.9},
+  "4844339444": {"lat":32.8491807,"lon":-96.7262627,"ele":141.8},
+  "4844339445": {"lat":32.8492004,"lon":-96.7260534,"ele":141.9},
+  "4844339447": {"lat":32.8493422,"lon":-96.7258326,"ele":141.8},
+  "4844339448": {"lat":32.8498359,"lon":-96.7279911,"ele":141.7},
+  "4848083788": {"lat":32.8490081,"lon":-96.7302489,"ele":140.3},
+  "5079450942": {"lat":32.8257059,"lon":-96.7307657,"ele":141.6},
+  "5290634007": {"lat":32.8424607,"lon":-96.7173246,"ele":143.2},
+  "5290634008": {"lat":32.8423963,"lon":-96.7171677,"ele":143.4},
+  "5290634009": {"lat":32.8429502,"lon":-96.7178187,"ele":145},
+  "5290634010": {"lat":32.8430725,"lon":-96.7178627,"ele":145.2},
+  "5363693262": {"lat":32.8368793,"lon":-96.7069552,"ele":140.8},
+  "5363693280": {"lat":32.8353851,"lon":-96.707522,"ele":141},
+  "5927648132": {"lat":32.8131728,"lon":-96.7270332,"ele":132.2},
+  "5927845762": {"lat":32.8354968,"lon":-96.724956,"ele":140.8},
+  "5927845779": {"lat":32.8380328,"lon":-96.7264051,"ele":140.6},
+  "5942460588": {"lat":32.8151611,"lon":-96.723442,"ele":143.1},
+  "5942460589": {"lat":32.8152776,"lon":-96.7232172,"ele":142},
+  "5942460590": {"lat":32.8152701,"lon":-96.7233093,"ele":142.2},
+  "5942460591": {"lat":32.8152765,"lon":-96.7232748,"ele":142.2},
+  "5942460596": {"lat":32.8154891,"lon":-96.7225181,"ele":141.2},
+  "5942460597": {"lat":32.8155176,"lon":-96.7223996,"ele":141.4},
+  "5942460598": {"lat":32.8155333,"lon":-96.7223394,"ele":141.4},
+  "5942460601": {"lat":32.8158006,"lon":-96.7217903,"ele":141.1},
+  "5942460603": {"lat":32.8159187,"lon":-96.7215294,"ele":141.8},
+  "5942460604": {"lat":32.8160439,"lon":-96.7212875,"ele":142.3},
+  "5942460607": {"lat":32.816135,"lon":-96.721095,"ele":143.1},
+  "5942460612": {"lat":32.8167142,"lon":-96.720316,"ele":142.6},
+  "5942460614": {"lat":32.8171002,"lon":-96.7199081,"ele":142.8},
+  "5942460623": {"lat":32.8175667,"lon":-96.7195254,"ele":142.6},
+  "5942460624": {"lat":32.8176471,"lon":-96.7194925,"ele":142.3},
+  "5942460625": {"lat":32.8178381,"lon":-96.7194485,"ele":141.1},
+  "5942460626": {"lat":32.8178672,"lon":-96.7194311,"ele":141.1},
+  "5942460628": {"lat":32.8180342,"lon":-96.719232,"ele":141.6},
+  "5942460630": {"lat":32.8183246,"lon":-96.7190695,"ele":141.3},
+  "7707554480": {"lat":32.8137465,"lon":-96.7257558,"ele":133.6},
+  "8493304537": {"lat":32.8390225,"lon":-96.7142961,"ele":149.9},
+  "8493304538": {"lat":32.8392017,"lon":-96.7142963,"ele":149.8},
+  "8493304539": {"lat":32.8404414,"lon":-96.7140405,"ele":148.4},
+  "8493304540": {"lat":32.8407975,"lon":-96.7139184,"ele":148.6},
+  "8493304541": {"lat":32.8409719,"lon":-96.7139304,"ele":148.6},
+  "8493304542": {"lat":32.8409169,"lon":-96.7139154,"ele":148.7},
+  "8493304543": {"lat":32.8415949,"lon":-96.7142572,"ele":145.6},
+  "8493304544": {"lat":32.8417652,"lon":-96.7144233,"ele":145.1},
+  "8493304545": {"lat":32.8419035,"lon":-96.7147468,"ele":146.5},
+  "8493304546": {"lat":32.8418616,"lon":-96.7146263,"ele":146},
+  "8493304547": {"lat":32.8419602,"lon":-96.7150751,"ele":147.1},
+  "8493304548": {"lat":32.8419763,"lon":-96.7157226,"ele":146.2},
+  "8493304549": {"lat":32.8420251,"lon":-96.7159625,"ele":145.6},
+  "8493304550": {"lat":32.842155,"lon":-96.7162958,"ele":144.4},
+  "8493304551": {"lat":32.8428384,"lon":-96.7177495,"ele":144.7},
+  "8493304552": {"lat":32.8426242,"lon":-96.7175424,"ele":143.8},
+  "8493304553": {"lat":32.8431622,"lon":-96.7178721,"ele":145.3},
+  "8493304554": {"lat":32.8431152,"lon":-96.7178693,"ele":145.2},
+  "8493304555": {"lat":32.8442869,"lon":-96.7173649,"ele":148.4},
+  "8493304556": {"lat":32.8440713,"lon":-96.7175405,"ele":147.6},
+  "8493304557": {"lat":32.8440013,"lon":-96.7175907,"ele":147.3},
+  "8493304558": {"lat":32.8443484,"lon":-96.7173024,"ele":148.6},
+  "8493304559": {"lat":32.8446507,"lon":-96.7170331,"ele":149.6},
+  "8493304561": {"lat":32.8449316,"lon":-96.7163572,"ele":152.4},
+  "8493304562": {"lat":32.8450236,"lon":-96.7162143,"ele":152.9},
+  "8493304563": {"lat":32.8449756,"lon":-96.7162749,"ele":152.6},
+  "8493304564": {"lat":32.8453802,"lon":-96.7158947,"ele":154.8},
+  "8493304565": {"lat":32.8458553,"lon":-96.7155472,"ele":153.3},
+  "8493304566": {"lat":32.8460496,"lon":-96.7154013,"ele":154.4},
+  "8493304567": {"lat":32.846173,"lon":-96.7153665,"ele":154.8},
+  "8493304568": {"lat":32.8466442,"lon":-96.7154978,"ele":152.8},
+  "8493304569": {"lat":32.8469049,"lon":-96.7153633,"ele":152.4},
+  "8493304570": {"lat":32.847144,"lon":-96.7152357,"ele":152.2},
+  "8493304571": {"lat":32.8472183,"lon":-96.7152273,"ele":152},
+  "8493304572": {"lat":32.8473878,"lon":-96.7152525,"ele":151.2},
+  "8493304573": {"lat":32.8476198,"lon":-96.7154219,"ele":149.7},
+  "8493304574": {"lat":32.847631,"lon":-96.7156382,"ele":148.6},
+  "8493304575": {"lat":32.8476434,"lon":-96.7155632,"ele":149},
+  "8493304576": {"lat":32.8475397,"lon":-96.7158035,"ele":147.8},
+  "8493304577": {"lat":32.8475828,"lon":-96.7157551,"ele":148.1},
+  "8493304579": {"lat":32.8474936,"lon":-96.7158437,"ele":147.4},
+  "8493304581": {"lat":32.8476118,"lon":-96.7156976,"ele":148.3},
+  "10064498468": {"lat":32.8334382,"lon":-96.7096183,"ele":141.7},
+  "10064498469": {"lat":32.8334939,"lon":-96.7098006,"ele":141.6},
+  "10064498470": {"lat":32.8334888,"lon":-96.710089,"ele":141.8},
+  "10064498471": {"lat":32.8336245,"lon":-96.7104316,"ele":142},
+  "10064498472": {"lat":32.8336721,"lon":-96.7105949,"ele":142.2},
+  "10064498473": {"lat":32.8336813,"lon":-96.7107511,"ele":142.7},
+  "10064498474": {"lat":32.833566,"lon":-96.7110296,"ele":144},
+  "11360975556": {"lat":32.8142749,"lon":-96.7271177,"ele":130.8},
+  "11360975557": {"lat":32.8202075,"lon":-96.7282169,"ele":143.7},
+  "11360975558": {"lat":32.8452685,"lon":-96.7281658,"ele":140.4},
+  "11360975559": {"lat":32.844697,"lon":-96.7287619,"ele":140.9},
+  "11360975562": {"lat":32.8320351,"lon":-96.7320343,"ele":140.3},
+  "11360975564": {"lat":32.8238153,"lon":-96.730943,"ele":142.7},
+  "11360975565": {"lat":32.8234448,"lon":-96.7305388,"ele":143.5},
+  "11360975566": {"lat":32.8231981,"lon":-96.7302842,"ele":142.3},
+  "11360975567": {"lat":32.8227039,"lon":-96.7301268,"ele":142.4},
+  "11360975568": {"lat":32.8224488,"lon":-96.7299571,"ele":142.6},
+  "11361082470": {"lat":32.8160756,"lon":-96.725346,"ele":141.6},
+  "11361082471": {"lat":32.815875,"lon":-96.7253692,"ele":140.5},
+  "11361082472": {"lat":32.8156741,"lon":-96.7255369,"ele":139.2},
+  "11361082473": {"lat":32.8155026,"lon":-96.726336,"ele":135.5},
+  "11361082474": {"lat":32.8150738,"lon":-96.726948,"ele":132.1},
+  "11361082475": {"lat":32.8146598,"lon":-96.7272969,"ele":129.7},
+  "11762291139": {"lat":32.8430149,"lon":-96.7178472,"ele":145.1},
+  "11803935780": {"lat":32.8493654,"lon":-96.7269637,"ele":141.4},
+  "11877360486": {"lat":32.8382164,"lon":-96.714252,"ele":150.1},
+  "11882657899": {"lat":32.8232976,"lon":-96.7303377,"ele":142.8},
+  "11882657900": {"lat":32.8235471,"lon":-96.7306852,"ele":143.8},
+  "11882657901": {"lat":32.8244329,"lon":-96.7313135,"ele":141},
+  "11882657902": {"lat":32.8248155,"lon":-96.7313127,"ele":140.1},
+  "11970867154": {"lat":32.8162719,"lon":-96.7208967,"ele":142.9},
+  "12020990746": {"lat":32.8146246,"lon":-96.7273304,"ele":130.9},
+  "12021010371": {"lat":32.8187289,"lon":-96.7192893,"ele":141.2},
+  "12021010372": {"lat":32.8187501,"lon":-96.7193075,"ele":141.3},
+  "12021010373": {"lat":32.8187643,"lon":-96.7193376,"ele":141.3},
+  "12021010374": {"lat":32.818808,"lon":-96.7194771,"ele":141.3},
+  "12021010375": {"lat":32.8188751,"lon":-96.7196551,"ele":141.2},
+  "12021010376": {"lat":32.8190111,"lon":-96.7198582,"ele":141.1},
+  "12021010384": {"lat":32.8195526,"lon":-96.7200905,"ele":140.8},
+  "12021010386": {"lat":32.8197138,"lon":-96.7201806,"ele":140.7},
+  "12021010387": {"lat":32.8198929,"lon":-96.7202399,"ele":140.6},
+  "12021010388": {"lat":32.820297,"lon":-96.7202868,"ele":140.5},
+  "12021010389": {"lat":32.8204628,"lon":-96.7202821,"ele":140.4},
+  "12021010390": {"lat":32.82095,"lon":-96.720392,"ele":140.4},
+  "12021010391": {"lat":32.8209951,"lon":-96.7204131,"ele":140.4},
+  "12021010392": {"lat":32.8208096,"lon":-96.7203261,"ele":140.4},
+  "12021010393": {"lat":32.8213819,"lon":-96.720572,"ele":140.8},
+  "12021010394": {"lat":32.8216664,"lon":-96.7206412,"ele":140.7},
+  "12021010395": {"lat":32.8217076,"lon":-96.7206753,"ele":140.7},
+  "12021010396": {"lat":32.8217629,"lon":-96.7207097,"ele":140.6},
+  "12021010397": {"lat":32.8222263,"lon":-96.7206931,"ele":140.5},
+  "12021010398": {"lat":32.8226083,"lon":-96.7204233,"ele":140.4},
+  "12021010399": {"lat":32.8233606,"lon":-96.718871,"ele":140.5},
+  "12021010400": {"lat":32.8238433,"lon":-96.7182122,"ele":140.5},
+  "12021010401": {"lat":32.8243295,"lon":-96.7177069,"ele":140.7},
+  "12021010402": {"lat":32.8241479,"lon":-96.7178634,"ele":140.7},
+  "12021010403": {"lat":32.8240729,"lon":-96.7179147,"ele":140.7},
+  "12021010404": {"lat":32.8241106,"lon":-96.7178862,"ele":140.8},
+  "12021010433": {"lat":32.8245769,"lon":-96.7174155,"ele":140.7},
+  "12021010434": {"lat":32.8244181,"lon":-96.7176141,"ele":140.7},
+  "12021010453": {"lat":32.8285556,"lon":-96.7157356,"ele":140.9},
+  "12021010454": {"lat":32.8281949,"lon":-96.7154774,"ele":140.6},
+  "12021010455": {"lat":32.8263056,"lon":-96.7159818,"ele":140.6},
+  "12021010456": {"lat":32.8269205,"lon":-96.7157168,"ele":140.7},
+  "12021010457": {"lat":32.8271168,"lon":-96.7155958,"ele":140.9},
+  "12021010474": {"lat":32.8288572,"lon":-96.7163455,"ele":141.6},
+  "12021010482": {"lat":32.8300894,"lon":-96.7175925,"ele":142.3},
+  "12021010505": {"lat":32.8306138,"lon":-96.7176069,"ele":141.8},
+  "12021010512": {"lat":32.8285813,"lon":-96.7157874,"ele":141},
+  "12066369842": {"lat":32.8392602,"lon":-96.7093325,"ele":144.6},
+  "12066369843": {"lat":32.8390773,"lon":-96.7094492,"ele":144.5},
+  "12066369844": {"lat":32.8389592,"lon":-96.7095391,"ele":144.5},
+  "12066369845": {"lat":32.8384067,"lon":-96.7099691,"ele":145.8},
+  "12066369846": {"lat":32.8385409,"lon":-96.7098528,"ele":145.3},
+  "12066369847": {"lat":32.8384461,"lon":-96.7099382,"ele":145.7},
+  "12066369848": {"lat":32.8384963,"lon":-96.709883,"ele":145.5},
+  "12066369849": {"lat":32.8394954,"lon":-96.7076245,"ele":140.3},
+  "12066369850": {"lat":32.8389495,"lon":-96.7070186,"ele":140.4},
+  "12066369851": {"lat":32.8386353,"lon":-96.7069615,"ele":140.8},
+  "12066369852": {"lat":32.8383179,"lon":-96.7069959,"ele":141.2},
+  "12066369853": {"lat":32.8381409,"lon":-96.7070766,"ele":141},
+  "12066369854": {"lat":32.8375143,"lon":-96.707052,"ele":141},
+  "12066369855": {"lat":32.8373832,"lon":-96.7069657,"ele":140.6},
+  "12066369856": {"lat":32.8373238,"lon":-96.7069582,"ele":140.5},
+  "12066369859": {"lat":32.8394216,"lon":-96.7084852,"ele":141.3},
+  "12066369860": {"lat":32.8395547,"lon":-96.708803,"ele":143.2},
+  "12066369861": {"lat":32.8395375,"lon":-96.7077158,"ele":140.4},
+  "12066369865": {"lat":32.8395351,"lon":-96.7081025,"ele":140.8},
+  "12066369866": {"lat":32.838763,"lon":-96.7069609,"ele":140.4},
+  "12066369867": {"lat":32.8395791,"lon":-96.7078588,"ele":140.5},
+  "12066369868": {"lat":32.8395444,"lon":-96.7088903,"ele":143.6},
+  "12066423271": {"lat":32.8364118,"lon":-96.707013,"ele":140.8},
+  "12066423272": {"lat":32.8365315,"lon":-96.7069706,"ele":140.9},
+  "12066423283": {"lat":32.8364692,"lon":-96.7069884,"ele":140.8},
+  "12066423285": {"lat":32.8348942,"lon":-96.7079753,"ele":142.1},
+  "12066423286": {"lat":32.834971,"lon":-96.707926,"ele":141.8},
+  "12066423287": {"lat":32.8345024,"lon":-96.7081756,"ele":143.1},
+  "12066423288": {"lat":32.8347773,"lon":-96.7080214,"ele":142.5},
+  "12066423289": {"lat":32.8346053,"lon":-96.7081255,"ele":142.9},
+  "12066423290": {"lat":32.8344605,"lon":-96.708204,"ele":143.2},
+  "12066423291": {"lat":32.8343121,"lon":-96.7084242,"ele":142.7},
+  "12066423292": {"lat":32.8341241,"lon":-96.7086425,"ele":142.2},
+  "12066423293": {"lat":32.8339003,"lon":-96.7087319,"ele":141.8},
+  "12066423294": {"lat":32.8337407,"lon":-96.7088037,"ele":141.7},
+  "12066423295": {"lat":32.8338532,"lon":-96.7087614,"ele":141.7},
+  "12066423296": {"lat":32.8341597,"lon":-96.7086231,"ele":142.2},
+  "12066423297": {"lat":32.835306,"lon":-96.7075912,"ele":141.2},
+  "12066423298": {"lat":32.8351598,"lon":-96.707741,"ele":141.2},
+  "12066423302": {"lat":32.8334206,"lon":-96.709524,"ele":141.7},
+  "12066423303": {"lat":32.833501,"lon":-96.7099325,"ele":141.7},
+  "12066423304": {"lat":32.8335044,"lon":-96.7101873,"ele":141.9},
+  "12066423305": {"lat":32.833502,"lon":-96.7098665,"ele":141.6},
+  "12066423306": {"lat":32.8334914,"lon":-96.7101425,"ele":141.9},
+  "12066423307": {"lat":32.8336538,"lon":-96.7105121,"ele":142},
+  "12066423310": {"lat":32.8334235,"lon":-96.7094857,"ele":141.7},
+  "12066423311": {"lat":32.833796,"lon":-96.7087769,"ele":141.7},
+  "12066423312": {"lat":32.8336829,"lon":-96.71067,"ele":142.4},
+  "12066423313": {"lat":32.8327562,"lon":-96.7119886,"ele":142.4},
+  "12066423314": {"lat":32.8326422,"lon":-96.7121474,"ele":141.5},
+  "12066423315": {"lat":32.8325856,"lon":-96.712201,"ele":141.1},
+  "12066423319": {"lat":32.8326616,"lon":-96.7120895,"ele":141.7},
+  "12066423320": {"lat":32.831696,"lon":-96.7126613,"ele":144.4},
+  "12066423321": {"lat":32.8316456,"lon":-96.7127256,"ele":144.5},
+  "12066423322": {"lat":32.8318975,"lon":-96.7130015,"ele":143.9},
+  "12066423324": {"lat":32.8326171,"lon":-96.7121755,"ele":141.4},
+  "12066423325": {"lat":32.8317623,"lon":-96.7126139,"ele":144.2},
+  "12066423326": {"lat":32.8315889,"lon":-96.7128744,"ele":145},
+  "12066423327": {"lat":32.8320655,"lon":-96.714108,"ele":141.1},
+  "12066423328": {"lat":32.831996,"lon":-96.7145108,"ele":141},
+  "12066423329": {"lat":32.8320346,"lon":-96.7142238,"ele":141.1},
+  "12066423330": {"lat":32.8321366,"lon":-96.7162312,"ele":141.7},
+  "12066423331": {"lat":32.8320072,"lon":-96.7165346,"ele":142},
+  "12066423332": {"lat":32.8316555,"lon":-96.7169941,"ele":141.9},
+  "12066423333": {"lat":32.8310452,"lon":-96.7175756,"ele":141.2},
+  "12066423334": {"lat":32.8297048,"lon":-96.7175728,"ele":142.6},
+  "12066423335": {"lat":32.8294178,"lon":-96.7174284,"ele":142.6},
+  "12066423336": {"lat":32.829017,"lon":-96.7166554,"ele":141.7},
+  "12066423337": {"lat":32.8283607,"lon":-96.7155692,"ele":140.7},
+  "12066423338": {"lat":32.8280467,"lon":-96.7154458,"ele":140.5},
+  "12066423339": {"lat":32.8272758,"lon":-96.7155291,"ele":140.8},
+  "12066423340": {"lat":32.8261886,"lon":-96.7160272,"ele":140.6},
+  "12066423341": {"lat":32.8259041,"lon":-96.7161674,"ele":140.7},
+  "12066423342": {"lat":32.8256952,"lon":-96.7162921,"ele":140.8},
+  "12066423343": {"lat":32.8246091,"lon":-96.7173842,"ele":140.8},
+  "12066423344": {"lat":32.8235608,"lon":-96.7185608,"ele":140.4},
+  "12066423345": {"lat":32.8228938,"lon":-96.7197816,"ele":140.8},
+  "12066423346": {"lat":32.8228216,"lon":-96.7199672,"ele":140.8},
+  "12066423347": {"lat":32.8227354,"lon":-96.7201743,"ele":140.6},
+  "12066423348": {"lat":32.8221592,"lon":-96.7207086,"ele":140.5},
+  "12066423353": {"lat":32.8393054,"lon":-96.7092827,"ele":144.5},
+  "12066423354": {"lat":32.8381731,"lon":-96.7101406,"ele":146.5},
+  "12066423355": {"lat":32.8379346,"lon":-96.7103001,"ele":146.9},
+  "12066423356": {"lat":32.8375303,"lon":-96.710562,"ele":146.9},
+  "12066423357": {"lat":32.8373975,"lon":-96.7107246,"ele":147},
+  "12066423358": {"lat":32.8374593,"lon":-96.7106392,"ele":147},
+  "12066423359": {"lat":32.8371243,"lon":-96.7114082,"ele":147.8},
+  "12066423360": {"lat":32.8371057,"lon":-96.7116027,"ele":147.9},
+  "12066423361": {"lat":32.8371093,"lon":-96.7115027,"ele":147.8},
+  "12066423362": {"lat":32.8371369,"lon":-96.7118002,"ele":148.4},
+  "12066423363": {"lat":32.8376559,"lon":-96.7139567,"ele":150.7},
+  "12066423364": {"lat":32.8375716,"lon":-96.7137969,"ele":150.1},
+  "12066423365": {"lat":32.8375329,"lon":-96.7135608,"ele":149},
+  "12066423366": {"lat":32.8375023,"lon":-96.7134535,"ele":148.4},
+  "12066423367": {"lat":32.8374847,"lon":-96.7132356,"ele":147.4},
+  "12066423369": {"lat":32.8373899,"lon":-96.7129083,"ele":147.6},
+  "12066423370": {"lat":32.8374916,"lon":-96.7132978,"ele":147.7},
+  "12066423371": {"lat":32.8374925,"lon":-96.7134047,"ele":148.2},
+  "12066423372": {"lat":32.837911,"lon":-96.714139,"ele":150.6},
+  "12066423373": {"lat":32.8381349,"lon":-96.7142311,"ele":150.1},
+  "12066423377": {"lat":32.8382772,"lon":-96.7142589,"ele":150.1},
+  "12066423378": {"lat":32.8406272,"lon":-96.7139763,"ele":148.1},
+  "12066423379": {"lat":32.8407398,"lon":-96.7139374,"ele":148.3},
+  "12066423381": {"lat":32.841973,"lon":-96.7155913,"ele":146.5},
+  "12066423382": {"lat":32.8424248,"lon":-96.7172472,"ele":143.2},
+  "12066423383": {"lat":32.8444601,"lon":-96.7172253,"ele":148.8},
+  "12066423384": {"lat":32.8443953,"lon":-96.7172608,"ele":148.7},
+  "12066423385": {"lat":32.8446042,"lon":-96.7171051,"ele":149.2},
+  "12066423386": {"lat":32.8447199,"lon":-96.7168358,"ele":150.6},
+  "12066423387": {"lat":32.8446891,"lon":-96.7169253,"ele":150.1},
+  "12066423388": {"lat":32.8452529,"lon":-96.7159993,"ele":154.3},
+  "12066423395": {"lat":32.8475366,"lon":-96.7153239,"ele":150.3},
+  "12066423396": {"lat":32.846946,"lon":-96.7161072,"ele":145.6},
+  "12066423397": {"lat":32.8468876,"lon":-96.7162529,"ele":144.9},
+  "12066423398": {"lat":32.8469258,"lon":-96.7163897,"ele":144.3},
+  "12066423399": {"lat":32.8470159,"lon":-96.7164745,"ele":143.6},
+  "12066423400": {"lat":32.8475233,"lon":-96.7164947,"ele":142.3},
+  "12066423401": {"lat":32.8480626,"lon":-96.7164742,"ele":141.4},
+  "12066423402": {"lat":32.8484562,"lon":-96.7164967,"ele":141.4},
+  "12066423403": {"lat":32.8485334,"lon":-96.7164982,"ele":141.5},
+  "12066423405": {"lat":32.8468862,"lon":-96.7162853,"ele":144.8},
+  "12066423408": {"lat":32.8500159,"lon":-96.7170813,"ele":144.3},
+  "12066423409": {"lat":32.8509098,"lon":-96.7188002,"ele":144.4},
+  "12066451433": {"lat":32.8508965,"lon":-96.7223148,"ele":140.6},
+  "12066451436": {"lat":32.8514644,"lon":-96.722636,"ele":141.5},
+  "12066451437": {"lat":32.850933,"lon":-96.7223939,"ele":140.5},
+  "12066451438": {"lat":32.8503276,"lon":-96.7302568,"ele":141.2},
+  "12066451439": {"lat":32.8506911,"lon":-96.7297821,"ele":141.5},
+  "12066451440": {"lat":32.8505007,"lon":-96.7285108,"ele":141.5},
+  "12066451441": {"lat":32.8506694,"lon":-96.7288549,"ele":141.2},
+  "12066451444": {"lat":32.8496852,"lon":-96.7278505,"ele":141.6},
+  "12066451445": {"lat":32.8495903,"lon":-96.7277212,"ele":141.6},
+  "12066451446": {"lat":32.8494711,"lon":-96.7274072,"ele":141.5},
+  "12066451447": {"lat":32.8491737,"lon":-96.7262049,"ele":141.8},
+  "12066451448": {"lat":32.8500155,"lon":-96.725591,"ele":141.3},
+  "12066451449": {"lat":32.8502378,"lon":-96.7255494,"ele":141.4},
+  "12066451450": {"lat":32.8506425,"lon":-96.7256952,"ele":141.7},
+  "12066451451": {"lat":32.8513463,"lon":-96.7252204,"ele":142.3},
+  "12066451454": {"lat":32.8511655,"lon":-96.7256387,"ele":141.2},
+  "12066451457": {"lat":32.8146832,"lon":-96.7243055,"ele":141.7},
+  "12066451458": {"lat":32.8130938,"lon":-96.7268656,"ele":132.4},
+  "12066451459": {"lat":32.8140207,"lon":-96.7271212,"ele":130.5},
+  "12066451460": {"lat":32.8136757,"lon":-96.7272975,"ele":130.3},
+  "12066451461": {"lat":32.8138881,"lon":-96.7271737,"ele":130.5},
+  "12066451462": {"lat":32.8139584,"lon":-96.7253505,"ele":135.6},
+  "12066451463": {"lat":32.8140599,"lon":-96.7252348,"ele":136.3},
+  "12066451464": {"lat":32.8142477,"lon":-96.724908,"ele":138.1},
+  "12066451466": {"lat":32.8138792,"lon":-96.7254511,"ele":135},
+  "12066451467": {"lat":32.8143034,"lon":-96.7248024,"ele":138.6},
+  "12066451468": {"lat":32.81353,"lon":-96.7272073,"ele":130.4},
+  "12066523369": {"lat":32.8144583,"lon":-96.7272095,"ele":130.9},
+  "12068496112": {"lat":32.8490855,"lon":-96.7303325,"ele":140.6},
+  "12068496113": {"lat":32.8479247,"lon":-96.7295566,"ele":139.2},
+  "12068496114": {"lat":32.849652,"lon":-96.7302748,"ele":140.7},
+  "12068496118": {"lat":32.8477672,"lon":-96.7295777,"ele":140.3},
+  "12068496119": {"lat":32.8466103,"lon":-96.7277798,"ele":140.3},
+  "12068496120": {"lat":32.8463566,"lon":-96.7275617,"ele":140.5},
+  "12068496122": {"lat":32.8450738,"lon":-96.7283498,"ele":140.5},
+  "12068496123": {"lat":32.8444566,"lon":-96.7290743,"ele":140.5},
+  "12068496125": {"lat":32.8438066,"lon":-96.7297967,"ele":140.4},
+  "12068496126": {"lat":32.8430588,"lon":-96.7299789,"ele":140.4},
+  "12068496127": {"lat":32.8426071,"lon":-96.7299112,"ele":140.5},
+  "12068496128": {"lat":32.8421719,"lon":-96.7299407,"ele":140.5},
+  "12068496129": {"lat":32.8424843,"lon":-96.729912,"ele":140.5},
+  "12068496130": {"lat":32.8413614,"lon":-96.7298805,"ele":140.8},
+  "12068496131": {"lat":32.8409711,"lon":-96.7299234,"ele":141},
+  "12068496133": {"lat":32.8380386,"lon":-96.7262285,"ele":140.6},
+  "12068496134": {"lat":32.8380996,"lon":-96.7257744,"ele":141.1},
+  "12068496135": {"lat":32.8384123,"lon":-96.7243294,"ele":140.5},
+  "12068496136": {"lat":32.8383238,"lon":-96.7247736,"ele":140.7},
+  "12068496137": {"lat":32.838181,"lon":-96.7253763,"ele":141},
+  "12068496139": {"lat":32.8382755,"lon":-96.7235568,"ele":140.6},
+  "12068496158": {"lat":32.8377968,"lon":-96.7234458,"ele":140.5},
+  "12068496159": {"lat":32.8353937,"lon":-96.7250931,"ele":140.7},
+  "12068496160": {"lat":32.8347663,"lon":-96.7262896,"ele":140.7},
+  "12068496161": {"lat":32.8343611,"lon":-96.7270269,"ele":140.7},
+  "12068496162": {"lat":32.8338795,"lon":-96.7279161,"ele":141},
+  "12068496163": {"lat":32.8338982,"lon":-96.7298483,"ele":142.3},
+  "12068496166": {"lat":32.8331786,"lon":-96.7315187,"ele":140.8},
+  "12068496167": {"lat":32.8341444,"lon":-96.7315392,"ele":140.8},
+  "12068496168": {"lat":32.8315805,"lon":-96.7319936,"ele":139.9},
+  "12068518769": {"lat":32.8309139,"lon":-96.7301052,"ele":140.8},
+  "12068518784": {"lat":32.8309879,"lon":-96.7301608,"ele":140.8},
+  "12068518785": {"lat":32.8305129,"lon":-96.7298858,"ele":141.2},
+  "12068518786": {"lat":32.828806,"lon":-96.7292534,"ele":140.9},
+  "12068518787": {"lat":32.8278023,"lon":-96.7293029,"ele":142.7},
+  "12068690772": {"lat":32.8245071,"lon":-96.7313191,"ele":140.8},
+  "12068690773": {"lat":32.8237293,"lon":-96.7308767,"ele":143.3},
+  "12068690774": {"lat":32.8232453,"lon":-96.7303035,"ele":142.6},
+  "12068690777": {"lat":32.8226405,"lon":-96.730094,"ele":142.5},
+  "12068690778": {"lat":32.8224971,"lon":-96.7299892,"ele":142.5},
+  "12068690779": {"lat":32.8213601,"lon":-96.7292624,"ele":144.8},
+  "12068690780": {"lat":32.8204612,"lon":-96.7286998,"ele":138},
+  "12068690784": {"lat":32.8155394,"lon":-96.7262456,"ele":136},
+  "12068690785": {"lat":32.8153252,"lon":-96.7266008,"ele":134},
+  "12068690786": {"lat":32.8151191,"lon":-96.726914,"ele":132.3},
+  "12802302426": {"lat":32.8216631,"lon":-96.7294716,"ele":145.1},
+  "12802302427": {"lat":32.8217352,"lon":-96.7295229,"ele":145.1},
+  "12802302428": {"lat":32.8209857,"lon":-96.7290717,"ele":141.5},
+  "12802302429": {"lat":32.8209337,"lon":-96.7290381,"ele":140.6},
+  "12802343618": {"lat":32.8509774,"lon":-96.7220959,"ele":141.1},
+  "12802366331": {"lat":32.839455,"lon":-96.7083389,"ele":141.1},
+  "12802366332": {"lat":32.8394866,"lon":-96.7082443,"ele":140.9},
+  "12802366333": {"lat":32.8352448,"lon":-96.7076533,"ele":141.3},
+  "12802366334": {"lat":32.8351884,"lon":-96.7077116,"ele":141.1},
+  "12802388629": {"lat":32.8338208,"lon":-96.728132,"ele":141.8},
+  "12802388630": {"lat":32.833803,"lon":-96.72824,"ele":141.8},
+  "12802388631": {"lat":32.8342427,"lon":-96.7302998,"ele":141.8},
+  "12802388632": {"lat":32.8342761,"lon":-96.7303816,"ele":141.6},
+  "12802412085": {"lat":32.8509355,"lon":-96.7221624,"ele":141.2},
+  "13283429130": {"lat":32.8428757,"lon":-96.7177754,"ele":144.8},
+  "13283429138": {"lat":32.849971,"lon":-96.7170615,"ele":144},
+  "13312363206": {"lat":32.850926,"lon":-96.7189555,"ele":144.2},
+  "13700171575": {"lat":32.8320495,"lon":-96.7130496,"ele":142.9},
+  "13700171595": {"lat":32.8317418,"lon":-96.7129897,"ele":144.7},
+  "13717859833": {"lat":32.8330555,"lon":-96.7115197,"ele":144.7},
+  "13717859834": {"lat":32.8332865,"lon":-96.7114034,"ele":144.5},
+  "13717859840": {"lat":32.8332675,"lon":-96.7114057,"ele":144.6},
+  "13717859864": {"lat":32.8385912,"lon":-96.7098408,"ele":145.4},
+  "13717859865": {"lat":32.8386315,"lon":-96.7098147,"ele":145.3},
+  "13717859866": {"lat":32.8386789,"lon":-96.7097667,"ele":145.1},
+  "13946680414": {"lat":32.8240676,"lon":-96.7311167,"ele":141.7},
+  "13946680434": {"lat":32.8344528,"lon":-96.7308292,"ele":141},
+  "13946680435": {"lat":32.8345387,"lon":-96.7310892,"ele":140.6},
+  "13946680436": {"lat":32.8344952,"lon":-96.7313003,"ele":140.6},
+  "13946680501": {"lat":32.850972,"lon":-96.7256796,"ele":141.5},
+  "13949723359": {"lat":32.8482149,"lon":-96.7164829,"ele":141.4},
+  "13949723455": {"lat":32.8397309,"lon":-96.7142139,"ele":149.7},
+  "13949723508": {"lat":32.8394913,"lon":-96.7082304,"ele":140.9},
+  "13949723509": {"lat":32.8394493,"lon":-96.708357,"ele":141.1},
+  "13949723531": {"lat":32.8339428,"lon":-96.7086928,"ele":141.9},
+  "13949723532": {"lat":32.8339892,"lon":-96.7086708,"ele":142},
+  "13949723536": {"lat":32.8334729,"lon":-96.7093423,"ele":141.7},
+  "13949723554": {"lat":32.8333432,"lon":-96.7113951,"ele":144.5},
+  "13949723586": {"lat":32.8334038,"lon":-96.7113337,"ele":144.3},
+  "13949723597": {"lat":32.8323098,"lon":-96.713196,"ele":141.2},
+  "13949723616": {"lat":32.8315755,"lon":-96.7129323,"ele":145.2},
+  "13949723738": {"lat":32.8321299,"lon":-96.7155231,"ele":141.3},
+  "13963262323": {"lat":32.8187812,"lon":-96.7193953,"ele":141.3},
+  "13963262337": {"lat":32.822488,"lon":-96.7205666,"ele":140.4},
+  "13963262339": {"lat":32.8222893,"lon":-96.7206767,"ele":140.5},
+  "13963262340": {"lat":32.8215732,"lon":-96.7206077,"ele":140.8},
+  "13963262341": {"lat":32.8213237,"lon":-96.720555,"ele":140.7},
+  "13963262343": {"lat":32.8194988,"lon":-96.7200659,"ele":140.8},
+  "13963262345": {"lat":32.8193067,"lon":-96.7199839,"ele":140.9},
+  "13963262350": {"lat":32.8267452,"lon":-96.7158414,"ele":140.5},
+  "13963262351": {"lat":32.8270126,"lon":-96.7156562,"ele":140.8},
+  "14272074989": {"lat":32.8329038,"lon":-96.711762,"ele":143.9},
+  "14272093702": {"lat":32.8381789,"lon":-96.7070692,"ele":140.9},
+  "14272093703": {"lat":32.8383476,"lon":-96.7069874,"ele":141.3},
+  "14272093704": {"lat":32.8374268,"lon":-96.7069826,"ele":140.6},
+  "14272093705": {"lat":32.8365973,"lon":-96.706959,"ele":140.9},
+  "14272093736": {"lat":32.8510622,"lon":-96.7209656,"ele":144.3},
+  "14272093749": {"lat":32.8506841,"lon":-96.7298349,"ele":141.6},
+  "14272093750": {"lat":32.8502079,"lon":-96.7302757,"ele":141},
+  "14272093752": {"lat":32.8498592,"lon":-96.7302244,"ele":140.6},
+  "14272093757": {"lat":32.8473668,"lon":-96.7292037,"ele":140.3},
+  "14272093758": {"lat":32.8455976,"lon":-96.7278851,"ele":140.7},
+  "14272093769": {"lat":32.8379385,"lon":-96.7234353,"ele":140.7},
+  "14272093770": {"lat":32.8377491,"lon":-96.7234565,"ele":140.4},
+  "14272093775": {"lat":32.8362692,"lon":-96.7242539,"ele":140.4},
+  "14272093776": {"lat":32.8352725,"lon":-96.7252723,"ele":140.6},
+  "14272093777": {"lat":32.8350856,"lon":-96.7256078,"ele":140.4},
+  "14272093783": {"lat":32.834114,"lon":-96.7299869,"ele":142.9},
+  "14272093787": {"lat":32.8343554,"lon":-96.7314816,"ele":140.8},
+  "14272093788": {"lat":32.8345349,"lon":-96.7310157,"ele":141.3},
+  "14272093789": {"lat":32.8344687,"lon":-96.7308632,"ele":141.1},
+  "14272093808": {"lat":32.8311747,"lon":-96.7304356,"ele":140.7},
+  "14272093809": {"lat":32.8313038,"lon":-96.7308201,"ele":140.4},
+  "14272093810": {"lat":32.8312382,"lon":-96.7305776,"ele":140.4},
+  "14272093820": {"lat":32.8276905,"lon":-96.7293454,"ele":143.4},
+  "14272093821": {"lat":32.8280398,"lon":-96.7292368,"ele":141.7},
+  "14272093851": {"lat":32.8148721,"lon":-96.7270876,"ele":131},
+  "14272093857": {"lat":32.8310246,"lon":-96.730197,"ele":140.8},
+  "14272093892": {"lat":32.8130974,"lon":-96.7268213,"ele":132.5},
+  "14272093893": {"lat":32.8130955,"lon":-96.7269001,"ele":132.3},
+  "14272093894": {"lat":32.8131177,"lon":-96.7269736,"ele":132.2},
+  "14272093895": {"lat":32.8133488,"lon":-96.7270722,"ele":131.7},
+  "14272093896": {"lat":32.8131981,"lon":-96.7270474,"ele":132.2},
+  "14272093897": {"lat":32.8132876,"lon":-96.7270587,"ele":131.9},
+  "14272093898": {"lat":32.8137745,"lon":-96.7256645,"ele":133.9},
+  "14272093899": {"lat":32.8137194,"lon":-96.7258318,"ele":133.2},
+  "14272093900": {"lat":32.8141029,"lon":-96.725181,"ele":136.6},
+  "14272093911": {"lat":32.8144307,"lon":-96.7246308,"ele":139.7},
+  "14272093912": {"lat":32.814559,"lon":-96.7244827,"ele":140.6},
+  "14272093913": {"lat":32.8151076,"lon":-96.7235247,"ele":143.3},
+  "14272093914": {"lat":32.8169726,"lon":-96.7200285,"ele":142.4},
+  "14272093915": {"lat":32.8180782,"lon":-96.7191847,"ele":141.7}
+ },
+ "road_crossings": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T18:54:09Z",
+  "nodes": {
+   "81655428": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 91362523,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":13700171576,"lat":32.8314994,"lon":-96.7129706}
+      ]
+     },
+     {
+      "id": 1567210660,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":4484943690,"lat":32.831636,"lon":-96.7129839}
+      ]
+     }
+    ]
+   },
+   "81755407": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 9959962,
+      "tags": {
+       "highway": "unclassified",
+       "name": "Boathouse Circle"
+      },
+      "arms": [
+       {"node":13946680415,"lat":32.8260729,"lon":-96.7305631},
+       {"node":13946680416,"lat":32.8259941,"lon":-96.7304897}
+      ]
+     }
+    ]
+   },
+   "82019078": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 9985595,
+      "tags": {
+       "highway": "unclassified",
+       "name": "Tiffany Way"
+      },
+      "arms": [
+       {"node":13717859823,"lat":32.8395232,"lon":-96.7083259},
+       {"node":82019080,"lat":32.8393716,"lon":-96.7082457}
+      ]
+     }
+    ]
+   },
+   "82128579": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":12066423322,"lat":32.8318975,"lon":-96.7130015},
+       {"node":13700171575,"lat":32.8320495,"lon":-96.7130496}
+      ]
+     }
+    ]
+   },
+   "82128581": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":13700171575,"lat":32.8320495,"lon":-96.7130496},
+       {"node":13949723597,"lat":32.8323098,"lon":-96.713196}
+      ]
+     }
+    ]
+   },
+   "82128583": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":13949723597,"lat":32.8323098,"lon":-96.713196}
+      ]
+     }
+    ]
+   },
+   "82220073": {
+    "tags": {
+     "crossing": "unmarked",
+     "crossing:markings": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 340433078,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {"node":3476589040,"lat":32.8210127,"lon":-96.729008},
+       {"node":3476589090,"lat":32.8209045,"lon":-96.7291019}
+      ]
+     }
+    ]
+   },
+   "82220079": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1530238100,
+      "tags": {
+       "access": "private",
+       "highway": "service"
+      },
+      "arms": [
+       {"node":3382965083,"lat":32.8216574,"lon":-96.72956},
+       {"node":13946680401,"lat":32.8217055,"lon":-96.7294651}
+      ]
+     }
+    ]
+   },
+   "1112475694": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1537232688,
+      "tags": {
+       "highway": "unclassified",
+       "name": "East Lawther Drive"
+      },
+      "arms": [
+       {"node":82188594,"lat":32.8510462,"lon":-96.7222313},
+       {"node":3383827735,"lat":32.850886,"lon":-96.722018}
+      ]
+     }
+    ]
+   },
+   "1112475711": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 9964444,
+      "tags": {
+       "highway": "residential",
+       "name": "Northcliff Drive"
+      },
+      "arms": [
+       {"node":81804104,"lat":32.8423663,"lon":-96.7156346}
+      ]
+     },
+     {
+      "id": 1434974210,
+      "tags": {
+       "highway": "residential",
+       "name": "Northcliff Drive"
+      },
+      "arms": [
+       {"node":81804102,"lat":32.841867,"lon":-96.7156571}
+      ]
+     }
+    ]
+   },
+   "1112475715": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1447528949,
+      "tags": {
+       "highway": "residential",
+       "name": "Poppy Drive"
+      },
+      "arms": [
+       {"node":3383823355,"lat":32.8353007,"lon":-96.7077872},
+       {"node":13281327641,"lat":32.8351882,"lon":-96.7076541}
+      ]
+     }
+    ]
+   },
+   "1898820087": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "zebra",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 10011630,
+      "tags": {
+       "highway": "unclassified",
+       "name": "White Rock Road"
+      },
+      "arms": [
+       {"node":3382965081,"lat":32.8221941,"lon":-96.7298931},
+       {"node":3382965080,"lat":32.8224767,"lon":-96.7299046}
+      ]
+     }
+    ]
+   },
+   "1898820135": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":13949723554,"lat":32.8333432,"lon":-96.7113951}
+      ]
+     },
+     {
+      "id": 1302875084,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943712,"lat":32.833496,"lon":-96.711392}
+      ]
+     }
+    ]
+   },
+   "1898820240": {
+    "tags": {
+     "crossing": "unmarked",
+     "crossing:markings": "no",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 1302875094,
+      "tags": {
+       "highway": "residential",
+       "motor_vehicle": "no",
+       "name": "Luna Place"
+      },
+      "arms": [
+       {"node":11762291127,"lat":32.8407288,"lon":-96.7141665},
+       {"node":12066423380,"lat":32.840484,"lon":-96.7132351}
+      ]
+     }
+    ]
+   },
+   "1898820275": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943695,"lat":32.832874,"lon":-96.7118499}
+      ]
+     },
+     {
+      "id": 775983450,
+      "tags": {
+       "access": "private",
+       "highway": "service"
+      },
+      "arms": [
+       {"node":12066423317,"lat":32.8327924,"lon":-96.7119331}
+      ]
+     },
+     {
+      "id": 1567210661,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943691,"lat":32.8328542,"lon":-96.7120527}
+      ]
+     }
+    ]
+   },
+   "3383827785": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 96020403,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {"node":81755095,"lat":32.8343719,"lon":-96.7302679},
+       {"node":4550984687,"lat":32.8341498,"lon":-96.7303762}
+      ]
+     }
+    ]
+   },
+   "3383827786": {
+    "tags": {
+     "crossing": "uncontrolled",
+     "crossing:markings": "ladder",
+     "highway": "crossing"
+    },
+    "roads": [
+     {
+      "id": 96020403,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {"node":309292149,"lat":32.8337613,"lon":-96.7282068}
+      ]
+     },
+     {
+      "id": 1441756534,
+      "tags": {
+       "highway": "service"
+      },
+      "arms": [
+       {"node":13228822593,"lat":32.8338959,"lon":-96.7281679}
+      ]
+     }
+    ]
+   },
+   "4484943690": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 9946862,
+      "tags": {
+       "highway": "unclassified",
+       "name": "Winfrey Point Way"
+      },
+      "arms": [
+       {"node":4484943689,"lat":32.8315964,"lon":-96.7131015}
+      ]
+     },
+     {
+      "id": 1567210660,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":81655428,"lat":32.8315649,"lon":-96.712978},
+       {"node":13700171595,"lat":32.8317418,"lon":-96.7129897}
+      ]
+     }
+    ]
+   },
+   "4484943695": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":1898820275,"lat":32.8328487,"lon":-96.7119582},
+       {"node":14272074989,"lat":32.8329038,"lon":-96.711762}
+      ]
+     }
+    ]
+   },
+   "4484943697": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":14272074989,"lat":32.8329038,"lon":-96.711762},
+       {"node":4484943698,"lat":32.832996,"lon":-96.7115915}
+      ]
+     }
+    ]
+   },
+   "4484943698": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943697,"lat":32.8329459,"lon":-96.7116717},
+       {"node":13717859833,"lat":32.8330555,"lon":-96.7115197}
+      ]
+     }
+    ]
+   },
+   "4484943702": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":13717859833,"lat":32.8330555,"lon":-96.7115197},
+       {"node":4484943704,"lat":32.8331494,"lon":-96.7114525}
+      ]
+     }
+    ]
+   },
+   "4484943704": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943702,"lat":32.8330727,"lon":-96.7115037},
+       {"node":4484943706,"lat":32.8332249,"lon":-96.7114168}
+      ]
+     }
+    ]
+   },
+   "4484943706": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943704,"lat":32.8331494,"lon":-96.7114525},
+       {"node":13717859840,"lat":32.8332675,"lon":-96.7114057}
+      ]
+     }
+    ]
+   },
+   "11361082472": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1530238097,
+      "tags": {
+       "access": "permissive",
+       "highway": "service",
+       "motor_vehicle": "private"
+      },
+      "arms": [
+       {"node":13946651455,"lat":32.8157455,"lon":-96.7255553}
+      ]
+     }
+    ]
+   },
+   "12066423322": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":13700171595,"lat":32.8317418,"lon":-96.7129897},
+       {"node":82128579,"lat":32.8319761,"lon":-96.7130194}
+      ]
+     }
+    ]
+   },
+   "13700171575": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":82128579,"lat":32.8319761,"lon":-96.7130194},
+       {"node":82128581,"lat":32.8321042,"lon":-96.7130761}
+      ]
+     }
+    ]
+   },
+   "13700171595": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":12066423322,"lat":32.8318975,"lon":-96.7130015}
+      ]
+     },
+     {
+      "id": 1567210660,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":4484943690,"lat":32.831636,"lon":-96.7129839}
+      ]
+     }
+    ]
+   },
+   "13717859833": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943698,"lat":32.832996,"lon":-96.7115915},
+       {"node":4484943702,"lat":32.8330727,"lon":-96.7115037}
+      ]
+     }
+    ]
+   },
+   "13717859834": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":13717859840,"lat":32.8332675,"lon":-96.7114057},
+       {"node":13949723554,"lat":32.8333432,"lon":-96.7113951}
+      ]
+     }
+    ]
+   },
+   "13717859840": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943706,"lat":32.8332249,"lon":-96.7114168},
+       {"node":13717859834,"lat":32.8332865,"lon":-96.7114034}
+      ]
+     }
+    ]
+   },
+   "13949723554": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":13717859834,"lat":32.8332865,"lon":-96.7114034},
+       {"node":1898820135,"lat":32.8333734,"lon":-96.7113907}
+      ]
+     }
+    ]
+   },
+   "13949723597": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 1495321425,
+      "tags": {
+       "highway": "residential",
+       "name": "Emerald Isle Drive"
+      },
+      "arms": [
+       {"node":82128581,"lat":32.8321042,"lon":-96.7130761},
+       {"node":82128583,"lat":32.8323328,"lon":-96.7132094}
+      ]
+     }
+    ]
+   },
+   "14272074989": {
+    "tags": {},
+    "roads": [
+     {
+      "id": 451675255,
+      "tags": {
+       "highway": "service",
+       "name": "Sunset Inn Circle"
+      },
+      "arms": [
+       {"node":4484943695,"lat":32.832874,"lon":-96.7118499},
+       {"node":4484943697,"lat":32.8329459,"lon":-96.7116717}
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "course_ends": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:26:21Z",
+  "ends": [
+   {
+    "lat": 32.823729,
+    "lng": -96.730877,
+    "parking": [
+     {
+      "id": "way/340433039",
+      "lat": 32.8232171,
+      "lng": -96.7300281,
+      "m": 98,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/527709311",
+      "lat": 32.8252094,
+      "lng": -96.7301908,
+      "m": 177,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/459392387",
+      "lat": 32.8255811,
+      "lng": -96.7299541,
+      "m": 223,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      },
+      "inside": []
+     }
+    ],
+    "roads": [
+     {
+      "id": 340433042,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":32.8237064,"lng":-96.7304313},
+       {"lat":32.8236166,"lng":-96.7303058},
+       {"lat":32.8235557,"lng":-96.7302305},
+       {"lat":32.8234382,"lng":-96.7301122},
+       {"lat":32.8233301,"lng":-96.7300477},
+       {"lat":32.8230921,"lng":-96.7299573},
+       {"lat":32.8229093,"lng":-96.7298857},
+       {"lat":32.8228673,"lng":-96.7300467}
+      ]
+     },
+     {
+      "id": 340433049,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":32.8225945,"lng":-96.729923},
+       {"lat":32.8226623,"lng":-96.7299414},
+       {"lat":32.8226892,"lng":-96.7299567},
+       {"lat":32.822724,"lng":-96.7299865},
+       {"lat":32.8227564,"lng":-96.7300058},
+       {"lat":32.8228673,"lng":-96.7300467},
+       {"lat":32.8230518,"lng":-96.7301118},
+       {"lat":32.8232374,"lng":-96.7301802},
+       {"lat":32.8233323,"lng":-96.7302359},
+       {"lat":32.8233995,"lng":-96.7302966},
+       {"lat":32.8234696,"lng":-96.730376},
+       {"lat":32.8234998,"lng":-96.7303892},
+       {"lat":32.8235372,"lng":-96.7303835},
+       {"lat":32.8236166,"lng":-96.7303058}
+      ]
+     },
+     {
+      "id": 1530238103,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":32.8236166,"lng":-96.7303058},
+       {"lat":32.82376,"lng":-96.7301511}
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

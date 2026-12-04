@@ -24,10 +24,100 @@ test('classifyWay keeps trail, keeps sidewalks for links only, and drops what th
 	assert.deepEqual(classifyWay({ highway: 'path', bicycle: 'designated' }), { use: 'trail', warning: 'bicycle=designated with no foot tag' });
 });
 
+test('classifyWay keeps a car-free pedestrian way as trail, with the same foot-access refusals, and skips a plaza drawn as an area', () => {
+	// Central Park's drives: highway=pedestrian, motor_vehicle=private (or no), bicycle=designated, no foot tag.
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', motor_vehicle: 'private', hgv: 'no', bicycle: 'designated' }), {
+		use: 'trail',
+		warning: 'bicycle=designated with no foot tag',
+	});
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', motor_vehicle: 'no' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'pedestrian' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', bicycle: 'designated' }), { use: 'trail', warning: 'bicycle=designated with no foot tag' });
+	assert.equal(classifyWay({ highway: 'pedestrian', access: 'private' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'pedestrian', foot: 'no' }).use, 'skip');
+	assert.equal(classifyWay({ highway: 'pedestrian', informal: 'yes' }).use, 'skip');
+	assert.deepEqual(classifyWay({ highway: 'pedestrian', area: 'yes' }), { use: 'skip', reason: 'highway=pedestrian, area=yes' });
+});
+
+test('classifyWay notes a pedestrian way open to motor traffic: it must be a road connector, or refused', () => {
+	for (const [tags, tag] of /** @type {[Record<string, string>, string][]} */ ([
+		[{ motor_vehicle: 'yes' }, 'motor_vehicle=yes'],
+		[{ motor_vehicle: 'destination' }, 'motor_vehicle=destination'],
+		[{ motor_vehicle: 'bus' }, 'motor_vehicle=bus'],
+		[{ motorcar: 'delivery', motor_vehicle: 'no' }, 'motorcar=delivery'],
+		[{ access: 'permissive' }, 'access=permissive'],
+		[{ motor_vehicle: 'no', bus: 'yes' }, 'bus=yes'],
+	])) {
+		const c = classifyWay({ highway: 'pedestrian', ...tags });
+		assert.equal(c.use, 'trail');
+		assert.equal(c.motor, `highway=pedestrian open to motor traffic (${tag}): a trail_review.road_connectors entry, or refuse it`);
+	}
+	assert.equal(classifyWay({ highway: 'pedestrian', access: 'yes', motor_vehicle: 'private' }).motor, undefined, 'the most specific key decides');
+	assert.equal(classifyWay({ highway: 'footway', motor_vehicle: 'yes' }).motor, undefined, 'only a pedestrian way');
+	const net = buildNetwork({
+		ways: [
+			{ id: 1, nodes: [1, 2, 3], tags: { highway: 'pedestrian', motor_vehicle: 'bus' } },
+			{ id: 2, nodes: [3, 4, 1], tags: { highway: 'footway' } },
+		],
+		nodes: { 1: { lat: 0, lon: 0 }, 2: { lat: 0, lon: 0.001 }, 3: { lat: 0.001, lon: 0.001 }, 4: { lat: 0.001, lon: 0 } },
+	});
+	assert.deepEqual(net.warnings, [
+		{ wayId: 1, reason: 'highway=pedestrian open to motor traffic (motor_vehicle=bus): a trail_review.road_connectors entry, or refuse it', motor: true },
+	]);
+});
+
+test('a pedestrian way joins the trail network at a shared node', () => {
+	const net = buildNetwork({
+		ways: [
+			{ id: 1, nodes: [1, 2, 3], tags: { highway: 'pedestrian' } },
+			{ id: 2, nodes: [3, 4, 1], tags: { highway: 'footway' } },
+			{ id: 3, nodes: [2, 4], tags: { highway: 'pedestrian', area: 'yes' } },
+		],
+		nodes: { 1: { lat: 0, lon: 0 }, 2: { lat: 0, lon: 0.001 }, 3: { lat: 0.001, lon: 0.001 }, 4: { lat: 0.001, lon: 0 } },
+	});
+	assert.deepEqual(net.edges.flatMap((e) => e.wayIds).sort(), [1, 2]);
+	assert.deepEqual(net.checks, []);
+});
+
+test('classifyWay walks a road closed to motors as trail, and skips one open to them', () => {
+	assert.deepEqual(classifyWay({ highway: 'service', motor_vehicle: 'no', surface: 'asphalt' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'residential', vehicle: 'no' }), { use: 'trail' });
+	assert.deepEqual(classifyWay({ highway: 'service' }), { use: 'skip', reason: 'highway=service' });
+	assert.deepEqual(classifyWay({ highway: 'service', motor_vehicle: 'private' }), { use: 'trail' }, 'authorised vehicles only, as on a car-free park drive');
+	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'private', bus: 'yes' }).use, 'skip', 'a bus open on its own');
+	assert.equal(classifyWay({ highway: 'service', motor_vehicle: 'no', psv: 'yes' }).use, 'skip', 'a bus road');
+	assert.equal(classifyWay({ highway: 'service', access: 'no' }).use, 'skip', 'access=no without foot=yes is closed on foot too');
+	assert.deepEqual(classifyWay({ highway: 'service', access: 'no', foot: 'yes' }), { use: 'trail' });
+});
+
+test('a car-free service road joins the trail network; one open to cars does not', () => {
+	const nodes = { 1: { lat: 0, lon: 0 }, 2: { lat: 0, lon: 0.001 }, 3: { lat: 0.001, lon: 0.001 }, 4: { lat: 0.001, lon: 0 } };
+	const loop = (/** @type {Record<string, string>} */ tags) =>
+		buildNetwork({
+			ways: [
+				{ id: 1, nodes: [1, 2, 3], tags },
+				{ id: 2, nodes: [3, 4, 1], tags: { highway: 'footway' } },
+			],
+			nodes,
+		});
+	for (const tags of /** @type {Record<string, string>[]} */ ([
+		{ highway: 'service', name: 'Percy Warner Loop', motor_vehicle: 'no', surface: 'asphalt' },
+		{ highway: 'service', motor_vehicle: 'private' },
+	])) {
+		assert.deepEqual(loop(tags).edges.flatMap((e) => e.wayIds).sort(), [1, 2], JSON.stringify(tags));
+	}
+	assert.deepEqual(loop({ highway: 'service', name: 'Lot Road' }).edges.flatMap((e) => e.wayIds), [2]);
+});
+
 test('overpassQuery scopes to a boundary or a radius, and refuses anything else', () => {
 	const byBoundary = overpassQuery({ boundary: 'relation/11623997' });
 	assert.match(byBoundary, /rel\(11623997\);\nmap_to_area->\.park;/);
-	assert.match(byBoundary, /way\(area\.park\)\[highway~"\^\(footway\|path\|track\|cycleway\|bridleway\)\$"\];/);
+	assert.match(byBoundary, /way\(area\.park\)\[highway~"\^\(footway\|path\|track\|cycleway\|bridleway\|pedestrian\)\$"\];/);
+	assert.match(
+		byBoundary,
+		/way\(area\.park\)\[highway~"\^\(motorway\|trunk\|primary\|secondary\|tertiary\|unclassified\|residential\|service\)\$"\]\[~"\^\(motorcar\|motor_vehicle\|vehicle\|access\)\$"~"\^no\$"\];/,
+		'roads with a motor-access key set to no, for classifyWay to decide',
+	);
 	assert.match(overpassQuery({ boundary: 'way/42' }), /^\[out:json\]\[timeout:120\];\nway\(42\);/);
 	assert.match(overpassQuery({ around: { lat: 37.5, lng: -77.5, radiusM: 1500.4 } }), /way\(around:1500,37\.5,-77\.5\)/);
 	assert.throws(() => overpassQuery({ boundary: 'node/1' }), /relation\/<id> or way\/<id>/);
@@ -72,12 +162,15 @@ test('a T junction splits the network at its junction node', () => {
 	assert.equal(net.adj.get(2)?.length, 3);
 });
 
-test('near-miss dead ends are joined up to 15 m, flagged over the gate join limit, and left alone beyond', () => {
-	for (const [gap, joined, overGate] of [
-		[8, true, false],
-		[12, true, true],
-		[NEAR_MISS_MAX_M + 3, false, false],
-	]) {
+test("near-miss dead ends are joined up to the gate's join limit by default, and flagged when a wider search joins one over it", () => {
+	assert.equal(NEAR_MISS_MAX_M, JOIN_MAX_M);
+	for (const [gap, nearMissMaxM, joined, overGate] of /** @type {[number, number | undefined, boolean, boolean][]} */ ([
+		[8, undefined, true, false],
+		[JOIN_MAX_M, undefined, true, false],
+		[12, undefined, false, false],
+		[12, 15, true, true],
+		[18, 15, false, false],
+	])) {
 		const g = graph();
 		g.node(1, 0, 0);
 		g.node(2, 100, 0);
@@ -85,8 +178,8 @@ test('near-miss dead ends are joined up to 15 m, flagged over the gate join limi
 		g.node(4, 200, 0);
 		g.way([1, 2]);
 		g.way([3, 4]);
-		const net = buildNetwork(g);
-		assert.equal(net.checks.length, joined ? 1 : 0, `gap ${gap}`);
+		const net = buildNetwork({ ...g, ...(nearMissMaxM === undefined ? {} : { nearMissMaxM }) });
+		assert.equal(net.checks.length, joined ? 1 : 0, `gap ${gap}, search ${nearMissMaxM}`);
 		if (joined) {
 			const [c] = net.checks;
 			assert.equal(c.kind, 'join');

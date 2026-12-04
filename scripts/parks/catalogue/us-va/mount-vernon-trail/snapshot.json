@@ -5832,8 +5832,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-30",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:30:23Z",
   "ends": [
    {
     "lat": 38.895949,
@@ -5850,7 +5852,8 @@
        "fee": "no",
        "name": "Theodore Roosevelt Island Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2191939421",
@@ -5861,7 +5864,8 @@
        "amenity": "parking",
        "fee": "12",
        "parking": "underground"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/571833918",
@@ -5870,7 +5874,8 @@
       "m": 271,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -5878,6 +5883,9 @@
       "id": 26781618,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8899842,"lng":-77.0642176},
        {"lat":38.8900756,"lng":-77.0643334},
@@ -5932,6 +5940,9 @@
       "id": 237169539,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8954412,"lng":-77.06694},
        {"lat":38.8949346,"lng":-77.0666591},
@@ -5977,6 +5988,9 @@
       "id": 397317001,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.9005937,"lng":-77.0704538},
        {"lat":38.9005495,"lng":-77.0703269},
@@ -6017,6 +6031,9 @@
       "id": 397317003,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8960738,"lng":-77.0672911},
        {"lat":38.8954412,"lng":-77.06694}
@@ -6026,6 +6043,9 @@
       "id": 1432424375,
       "name": null,
       "highway": "trunk_link",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8954412,"lng":-77.06694},
        {"lat":38.8950674,"lng":-77.0667959},
@@ -6053,7 +6073,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/228627922",
@@ -6065,7 +6086,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1080557300",
@@ -6075,7 +6097,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6136,7 +6159,8 @@
        "access": "permissive",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/198196939",
@@ -6146,7 +6170,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/978829775",
@@ -6158,7 +6183,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -6177,7 +6203,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/747456451",
@@ -6188,7 +6215,8 @@
        "access": "yes",
        "amenity": "parking",
        "fee": "no"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/747456449",
@@ -6200,7 +6228,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6239,6 +6268,9 @@
       "id": 135209535,
       "name": "George Washington Memorial Parkway",
       "highway": "primary",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.710322,"lng":-77.057722},
        {"lat":38.7103627,"lng":-77.0571768},
@@ -6253,6 +6285,9 @@
       "id": 1385694642,
       "name": "George Washington Memorial Parkway",
       "highway": "primary",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.7102055,"lng":-77.0601192},
        {"lat":38.7102354,"lng":-77.0592728},
@@ -6264,6 +6299,9 @@
       "id": 1385694643,
       "name": "George Washington Memorial Parkway",
       "highway": "primary",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.7102848,"lng":-77.0583273},
        {"lat":38.710306,"lng":-77.0579654},
@@ -6287,7 +6325,8 @@
        "fee": "no",
        "name": "Theodore Roosevelt Island Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/2191939421",
@@ -6298,7 +6337,8 @@
        "amenity": "parking",
        "fee": "12",
        "parking": "underground"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/571833918",
@@ -6307,7 +6347,8 @@
       "m": 241,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6315,6 +6356,9 @@
       "id": 26781618,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8899842,"lng":-77.0642176},
        {"lat":38.8900756,"lng":-77.0643334},
@@ -6369,6 +6413,9 @@
       "id": 397317001,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.9005937,"lng":-77.0704538},
        {"lat":38.9005495,"lng":-77.0703269},
@@ -6409,6 +6456,9 @@
       "id": 397317003,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8960738,"lng":-77.0672911},
        {"lat":38.8954412,"lng":-77.06694}
@@ -6418,6 +6468,9 @@
       "id": 397317005,
       "name": "George Washington Memorial Parkway",
       "highway": "trunk",
+      "access": {
+       "hgv": "no"
+      },
       "line": [
        {"lat":38.8965791,"lng":-77.0674264},
        {"lat":38.8967804,"lng":-77.0675329},

@@ -1,0 +1,681 @@
+{
+  "park": {
+    "slug": "prospect-park",
+    "name": "Prospect Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-NY",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.prospectpark.org/",
+    "osm_boundary": "relation/9760157"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 2,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "prospect-park-10k",
+      "name": "Prospect Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9921,
+      "lead_in_m": 75.6,
+      "start_line_from_lead_in_start_m": 36.1,
+      "start_finish": {
+        "lat": 40.655167,
+        "lng": -73.972469
+      },
+      "surface": "mixed",
+      "shared_use": "saturday_morning_group",
+      "joins": [
+        {
+          "nodes": [
+            42510046,
+            14145355884
+          ],
+          "gap_m": 6.2
+        },
+        {
+          "nodes": [
+            740202338,
+            10872145313
+          ],
+          "gap_m": 3.1
+        },
+        {
+          "nodes": [
+            740202339,
+            12141163164
+          ],
+          "gap_m": 2.9
+        },
+        {
+          "nodes": [
+            1258976105,
+            14145355879
+          ],
+          "gap_m": 6.4
+        },
+        {
+          "nodes": [
+            2645335464,
+            3783475593
+          ],
+          "gap_m": 2.8
+        },
+        {
+          "nodes": [
+            6584716545,
+            12142437753
+          ],
+          "gap_m": 1.5
+        },
+        {
+          "nodes": [
+            6641865956,
+            6584737771
+          ],
+          "gap_m": 8.5
+        },
+        {
+          "nodes": [
+            13836157789,
+            4317321780
+          ],
+          "gap_m": 4.5
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/5673843,way/5676145,way/5678022,way/35089582,way/43222327,way/43222334,way/43222350,way/43222456,way/43222472,way/59664663,way/59664664,way/59664786,way/59664787,way/60942543,way/60961297,way/60966770,way/61075109,way/110165605,way/110165609,way/118512218,way/156867571,way/245196062,way/246570815,way/246570816,way/246570817,way/259177234,way/259177235,way/259177236,way/259177238,way/259177239,way/259177247,way/259177249,way/259177255,way/259177267,way/259177274,way/259178200,way/259178206,way/259178208,way/259178213,way/259178215,way/259178224,way/259181464,way/259181468,way/259181474,way/259181475,way/259194017,way/259194018,way/259194021,way/259194029,way/259194037,way/259194040,way/375109044,way/375111268,way/505864689,way/701151353,way/701151354,way/701453408,way/701666675,way/702162009,way/702304673,way/702944838,way/703212333,way/703212339,way/704977561,way/704977562,way/706748254,way/706812118,way/706812119,way/706812121,way/706812122,way/706812123,way/706812128,way/706812130,way/707021296,way/707021297,way/707356259,way/707356260,way/707356263,way/707356264,way/707818003,way/707861527,way/711331288,way/713178771,way/713540066,way/741966770,way/891344966,way/1035881161,way/1108056027,way/1132959406,way/1132959409,way/1164293212,way/1184655410,way/1206160147,way/1206160148,way/1206160149,way/1206160150,way/1206160151,way/1206160152,way/1260750356,way/1260750357,way/1311817660,way/1422395666,way/1422395668,way/1422395670,way/1422395672,way/1422395674,way/1422395678,way/1422395680,way/1422395685,way/1498374207,way/1498374209,way/1498374212,way/1498448971,way/1527285489,way/1554869952,way/1562235067",
+      "source_checked_at": "2026-12-03",
+      "geojson": "prospect-park-10k.geojson",
+      "elevation_m": 61,
+      "checkpoints": [
+        {
+          "lat": 40.653303,
+          "lng": -73.967912
+        },
+        {
+          "lat": 40.657347,
+          "lng": -73.962717
+        },
+        {
+          "lat": 40.66322,
+          "lng": -73.9636
+        },
+        {
+          "lat": 40.661236,
+          "lng": -73.966764
+        },
+        {
+          "lat": 40.658308,
+          "lng": -73.966365
+        },
+        {
+          "lat": 40.660016,
+          "lng": -73.96383
+        },
+        {
+          "lat": 40.658437,
+          "lng": -73.969157
+        },
+        {
+          "lat": 40.657062,
+          "lng": -73.968174
+        },
+        {
+          "lat": 40.660536,
+          "lng": -73.97001
+        },
+        {
+          "lat": 40.663991,
+          "lng": -73.966075
+        },
+        {
+          "lat": 40.664966,
+          "lng": -73.966883
+        },
+        {
+          "lat": 40.660603,
+          "lng": -73.970379
+        }
+      ],
+      "start_gate": {
+        "lat": 40.655167,
+        "lng": -73.972469,
+        "bearing_deg": 18.6,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 40.655167,
+        "lng": -73.972469,
+        "bearing_deg": 198.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 418,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "The start line is on a short concrete path off the paths by the Lake in the south-west of the park, about 80 m in from Prospect Park Southwest. The nearest car park OSM maps as open to the public is about 440 m west, off Prospect Avenue in Windsor Terrace, and OSM maps on-street parking along Prospect Avenue; walk east to Prospect Park Southwest and follow the park paths in. On the East Drive and Center Drive keep to the pedestrian lane: cyclists ride the centre lanes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 39
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 62
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "East Drive",
+            "at_m": 405
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 428
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 769,
+            "order": 1,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 806
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1316
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1538,
+            "order": 2,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1901
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2308,
+            "order": 3,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Juneteenth Way",
+            "at_m": 2316
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2366
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2435
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "East Drive",
+            "at_m": 2502
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Center Drive",
+            "at_m": 2682
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Midwood Trail",
+            "at_m": 2732
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2780
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2900
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2966
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3037
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3077,
+            "order": 4,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Lullwater Trail",
+            "at_m": 3112
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3173
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3211
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3260
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lullwater Trail",
+            "at_m": 3311
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3846,
+            "order": 5,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 3860
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4075
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4226
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4236
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4378
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "East Drive",
+            "at_m": 4471
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4615,
+            "order": 6,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4635
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4655
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4765
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4832
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4888
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 4888
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4935
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lullwater Trail",
+            "at_m": 5205
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 5284
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5284
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5385,
+            "order": 7,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5393
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Peninsula Trail",
+            "at_m": 5634
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 5634
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6010
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 6010
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Peninsula Trail",
+            "at_m": 6139
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6154,
+            "order": 8,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lullwater Trail",
+            "at_m": 6294
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6630
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6869
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6923,
+            "order": 9,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Center Drive",
+            "at_m": 6941
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7161
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7241
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Midwood Trail",
+            "at_m": 7322
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Center Drive",
+            "at_m": 7431
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7479
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Midwood Trail",
+            "at_m": 7526
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7692,
+            "order": 10,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 7697
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 8080
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "East Drive",
+            "at_m": 8199
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8337
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 430,
+            "at_m": 8337
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 8382
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8412
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8462,
+            "order": 11,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8586
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Ravine Loop",
+            "at_m": 8670
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 8670
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 8753
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 8932
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8932
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8975
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9231,
+            "order": 12,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9589
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9961
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

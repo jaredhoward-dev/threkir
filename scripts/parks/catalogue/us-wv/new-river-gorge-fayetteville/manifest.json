@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 1,
+    "version": 2,
     "checks": [
       "source_data",
       "foot_access",
@@ -22,6 +22,7 @@
       "road_connector",
       "road_share",
       "join_gap",
+      "lead_in",
       "backtrack",
       "laps",
       "parking",
@@ -147,53 +148,53 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9985.8,
-      "lead_in_m": 44.7,
-      "start_line_from_lead_in_start_m": 37.6,
+      "lap_m": 9961.5,
+      "lead_in_m": 72.5,
+      "start_line_from_lead_in_start_m": 53.2,
       "start_finish": {
-        "lat": 38.037796,
-        "lng": -81.065274
+        "lat": 38.040921,
+        "lng": -81.064836
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/308737193,way/312085910,way/312085911,way/312095830,way/312095831,way/312095832,way/312095833,way/312095835",
+      "source_ref": "way/308737193,way/312085910,way/312085911,way/312095830,way/312095831,way/312095832,way/312095833,way/312095834,way/312095835,way/312095836",
       "source_checked_at": "2026-12-02",
       "geojson": "new-river-gorge-fayetteville-10k.geojson",
-      "elevation_m": 169,
+      "elevation_m": 157,
       "checkpoints": [
         {
-          "lat": 38.033772,
-          "lng": -81.066458
+          "lat": 38.034631,
+          "lng": -81.06099
         },
         {
-          "lat": 38.032083,
-          "lng": -81.057768
+          "lat": 38.030754,
+          "lng": -81.060338
         },
         {
-          "lat": 38.031941,
-          "lng": -81.066777
+          "lat": 38.031232,
+          "lng": -81.071059
         },
         {
-          "lat": 38.035344,
-          "lng": -81.071649
+          "lat": 38.03421,
+          "lng": -81.070606
         }
       ],
-      "start_gate": {
-        "lat": 38.037796,
-        "lng": -81.065274,
-        "bearing_deg": 291.3,
+      "end_gate": {
+        "lat": 38.040921,
+        "lng": -81.064836,
+        "bearing_deg": 20,
         "half_width_m": 15
       },
-      "waypoint_count": 512,
+      "waypoint_count": 526,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Arrowhead Trails lot off Gatewood Road south of Fayetteville. The start line is on the Adena Trail about 450 m south-east of the lot, reached on the Arrowhead trails.",
+        "getting_there": "Park at the Arrowhead Trails lot off Gatewood Road south of Fayetteville. The start line is on the Dalton Trail about 250 m east of the lot, reached on the Arrowhead trails.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "name": "Adena Trail"
+            "name": "Dalton Trail"
           },
           {
             "kind": "direction",
@@ -202,15 +203,21 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Clovis Trail",
-            "at_m": 7
+            "turn": "straight",
+            "name": "Adena Trail",
+            "at_m": 19
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Adena Trail",
-            "at_m": 480
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 360,
+            "at_m": 298
+          },
+          {
+            "kind": "climb",
+            "gain_m": 24,
+            "length_m": 480,
+            "at_m": 1608
           },
           {
             "kind": "checkpoint",
@@ -219,28 +226,34 @@
             "of": 4
           },
           {
-            "kind": "climb",
-            "gain_m": 22,
-            "length_m": 520,
-            "at_m": 2187
-          },
-          {
             "kind": "junction",
-            "turn": "right",
+            "turn": "left",
             "name": "Connector Trail",
-            "at_m": 2877
+            "at_m": 2031
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Dalton Trail",
-            "at_m": 3432
+            "at_m": 2586
           },
           {
             "kind": "checkpoint",
             "at_m": 4000,
             "order": 2,
             "of": 4
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "LeCroy Trail",
+            "at_m": 5249
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 310,
+            "at_m": 5484
           },
           {
             "kind": "checkpoint",
@@ -251,26 +264,20 @@
           {
             "kind": "junction",
             "turn": "right",
-            "name": "LeCroy Trail",
-            "at_m": 6127
-          },
-          {
-            "kind": "climb",
-            "gain_m": 16,
-            "length_m": 310,
-            "at_m": 6362
+            "name": "Connector Trail",
+            "at_m": 6618
           },
           {
             "kind": "junction",
             "turn": "right",
-            "name": "Connector Trail",
-            "at_m": 7496
+            "name": "Dalton Trail",
+            "at_m": 7036
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "name": "Dalton Trail",
-            "at_m": 7913
+            "turn": "straight",
+            "name": "Adena Trail",
+            "at_m": 7583
           },
           {
             "kind": "checkpoint",
@@ -279,16 +286,34 @@
             "of": 4
           },
           {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 380,
+            "at_m": 8726
+          },
+          {
             "kind": "junction",
-            "turn": "straight",
+            "turn": "right",
             "name": "Clovis Trail",
-            "at_m": 8927
+            "at_m": 8934
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Adena Trail",
+            "at_m": 9407
           },
           {
             "kind": "junction",
             "turn": "straight",
-            "name": "Adena Trail",
-            "at_m": 9993
+            "name": "Craig Branch Trail",
+            "at_m": 9909
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Dalton Trail",
+            "at_m": 9981
           },
           {
             "kind": "finish",

@@ -1772,8 +1772,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-30",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:31:28Z",
   "ends": [
    {
     "lat": 37.302369,
@@ -1787,7 +1789,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164044666",
@@ -1797,7 +1800,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164057995",
@@ -1807,7 +1811,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -1815,6 +1820,9 @@
       "id": 20239448,
       "name": "Timberneck Farm Road",
       "highway": "unclassified",
+      "access": {
+       "access": "permissive"
+      },
       "line": [
        {"lat":37.3116348,"lng":-76.5397168},
        {"lat":37.3114852,"lng":-76.5393458},
@@ -2137,7 +2145,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164044666",
@@ -2147,7 +2156,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164057995",
@@ -2157,7 +2167,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -2165,6 +2176,9 @@
       "id": 20239448,
       "name": "Timberneck Farm Road",
       "highway": "unclassified",
+      "access": {
+       "access": "permissive"
+      },
       "line": [
        {"lat":37.3116348,"lng":-76.5397168},
        {"lat":37.3114852,"lng":-76.5393458},
@@ -2487,7 +2501,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164057996",
@@ -2497,7 +2512,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164057995",
@@ -2507,7 +2523,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -2515,6 +2532,9 @@
       "id": 20239448,
       "name": "Timberneck Farm Road",
       "highway": "unclassified",
+      "access": {
+       "access": "permissive"
+      },
       "line": [
        {"lat":37.3116348,"lng":-76.5397168},
        {"lat":37.3114852,"lng":-76.5393458},

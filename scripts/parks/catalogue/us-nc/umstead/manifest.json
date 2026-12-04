@@ -1,0 +1,783 @@
+{
+  "park": {
+    "slug": "umstead",
+    "name": "William B. Umstead State Park",
+    "kind": "park",
+    "agency": "state",
+    "region_code": "US-NC",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.ncparks.gov/state-parks/william-b-umstead-state-park",
+    "osm_boundary": "relation/7884349"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 2,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "umstead-5k",
+      "name": "William B. Umstead State Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4541,
+      "lead_in_m": 297.6,
+      "start_line_from_lead_in_start_m": 68.1,
+      "start_finish": {
+        "lat": 35.86304,
+        "lng": -78.750404
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/149307425,way/1387416550,way/1387416554,way/1387416555",
+      "source_checked_at": "2026-12-03",
+      "geojson": "umstead-5k.geojson",
+      "elevation_m": 99,
+      "checkpoints": [
+        {
+          "lat": 35.855462,
+          "lng": -78.752253
+        },
+        {
+          "lat": 35.856629,
+          "lng": -78.743322
+        },
+        {
+          "lat": 35.862184,
+          "lng": -78.741685
+        }
+      ],
+      "start_gate": {
+        "lat": 35.86304,
+        "lng": -78.750404,
+        "bearing_deg": 264.4,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 35.86304,
+        "lng": -78.750404,
+        "bearing_deg": 84.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 250,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot at the end of Sycamore Road, in from the Crabtree Creek entrance (8801 Glenwood Ave., Raleigh). Walk east on the multiuse trail toward Graylyn about 400 m to the Sycamore Trail (blue triangles, hiking only), turn right and follow it south about 600 m to the start line, about 230 m before the trail splits into its loop. Go once round the loop and come back the same way. The loop crosses the gravel Graylyn multiuse trail twice: watch for bikes and horses. Gates open at 8 a.m.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Sycamore Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 250,
+            "at_m": 2234
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 290,
+            "at_m": 4321
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "umstead-10k",
+      "name": "William B. Umstead State Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 6434.9,
+      "lead_in_m": 1806.9,
+      "start_line_from_lead_in_start_m": 24.3,
+      "start_finish": {
+        "lat": 35.835869,
+        "lng": -78.760378
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/149768855,way/732147080,way/185992613,way/185992604,way/148530617,way/54115896,way/207741611,way/207741612,way/733095001",
+      "source_checked_at": "2026-12-03",
+      "geojson": "umstead-10k.geojson",
+      "elevation_m": 208,
+      "checkpoints": [
+        {
+          "lat": 35.840905,
+          "lng": -78.759068
+        },
+        {
+          "lat": 35.844976,
+          "lng": -78.756811
+        },
+        {
+          "lat": 35.842596,
+          "lng": -78.764035
+        },
+        {
+          "lat": 35.850365,
+          "lng": -78.763008
+        },
+        {
+          "lat": 35.856546,
+          "lng": -78.758911
+        },
+        {
+          "lat": 35.854616,
+          "lng": -78.753574
+        },
+        {
+          "lat": 35.851867,
+          "lng": -78.748607
+        },
+        {
+          "lat": 35.846922,
+          "lng": -78.752148
+        },
+        {
+          "lat": 35.844563,
+          "lng": -78.756212
+        },
+        {
+          "lat": 35.840905,
+          "lng": -78.759068
+        }
+      ],
+      "start_gate": {
+        "lat": 35.835869,
+        "lng": -78.760378,
+        "bearing_deg": 186.6,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 35.835869,
+        "lng": -78.760378,
+        "bearing_deg": 6.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 464,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Reedy Creek lot inside the Harrison Avenue entrance (2100 N. Harrison Ave., Cary). The start line is on the paved walk from the lot to the Company Mill Trail trailhead. Follow the Company Mill Trail (orange squares, hiking only) north to its loop, go once round it, and come back the same way. The trail crosses the gravel Reedy Creek multiuse trail twice: watch for bikes and horses. Gates open at 8 a.m.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Company Mill Trail",
+            "at_m": 260
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 260
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 456
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 636
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 909,
+            "order": 1,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1754
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1818,
+            "order": 2,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2727,
+            "order": 3,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3636,
+            "order": 4,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4545,
+            "order": 5,
+            "of": 10
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 210,
+            "at_m": 4597
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5455,
+            "order": 6,
+            "of": 10
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 450,
+            "at_m": 6263
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6364,
+            "order": 7,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7219
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7273,
+            "order": 8,
+            "of": 10
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 610,
+            "at_m": 8089
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8182,
+            "order": 9,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8217
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 450,
+            "at_m": 8812
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9091,
+            "order": 10,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9360
+          },
+          {
+            "kind": "climb",
+            "gain_m": 26,
+            "length_m": 560,
+            "at_m": 9364
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 9544
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 9740
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 9740
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "umstead-half-marathon",
+      "name": "William B. Umstead State Park, half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6434.9,
+      "lead_in_m": 1522.4,
+      "start_line_from_lead_in_start_m": 625.9,
+      "start_finish": {
+        "lat": 35.840705,
+        "lng": -78.759128
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/732147080,way/185992613,way/185992604,way/148530617,way/54115896,way/207741611,way/207741612,way/733095001",
+      "source_checked_at": "2026-12-03",
+      "geojson": "umstead-half-marathon.geojson",
+      "elevation_m": 435,
+      "checkpoints": [
+        {
+          "lat": 35.843315,
+          "lng": -78.757482
+        },
+        {
+          "lat": 35.842796,
+          "lng": -78.76
+        },
+        {
+          "lat": 35.844265,
+          "lng": -78.763939
+        },
+        {
+          "lat": 35.850114,
+          "lng": -78.762992
+        },
+        {
+          "lat": 35.854962,
+          "lng": -78.759795
+        },
+        {
+          "lat": 35.855796,
+          "lng": -78.755207
+        },
+        {
+          "lat": 35.85461,
+          "lng": -78.751573
+        },
+        {
+          "lat": 35.85207,
+          "lng": -78.748556
+        },
+        {
+          "lat": 35.848152,
+          "lng": -78.751136
+        },
+        {
+          "lat": 35.844322,
+          "lng": -78.751713
+        },
+        {
+          "lat": 35.844591,
+          "lng": -78.757773
+        },
+        {
+          "lat": 35.841742,
+          "lng": -78.76347
+        },
+        {
+          "lat": 35.847336,
+          "lng": -78.76311
+        },
+        {
+          "lat": 35.852678,
+          "lng": -78.760991
+        },
+        {
+          "lat": 35.856823,
+          "lng": -78.758072
+        },
+        {
+          "lat": 35.855463,
+          "lng": -78.753981
+        },
+        {
+          "lat": 35.853862,
+          "lng": -78.747733
+        },
+        {
+          "lat": 35.849324,
+          "lng": -78.75035
+        },
+        {
+          "lat": 35.846478,
+          "lng": -78.752605
+        },
+        {
+          "lat": 35.844175,
+          "lng": -78.755066
+        },
+        {
+          "lat": 35.842612,
+          "lng": -78.760627
+        },
+        {
+          "lat": 35.844802,
+          "lng": -78.764002
+        },
+        {
+          "lat": 35.850659,
+          "lng": -78.762991
+        },
+        {
+          "lat": 35.855356,
+          "lng": -78.759853
+        },
+        {
+          "lat": 35.856101,
+          "lng": -78.754663
+        },
+        {
+          "lat": 35.854542,
+          "lng": -78.750904
+        },
+        {
+          "lat": 35.851667,
+          "lng": -78.748756
+        },
+        {
+          "lat": 35.847858,
+          "lng": -78.750944
+        },
+        {
+          "lat": 35.843867,
+          "lng": -78.752067
+        },
+        {
+          "lat": 35.843315,
+          "lng": -78.757482
+        }
+      ],
+      "waypoint_count": 964,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the Reedy Creek lot inside the Harrison Avenue entrance (2100 N. Harrison Ave., Cary). The start line is on the Company Mill Trail (orange squares, hiking only) about 630 m north of its trailhead by the lot. Run north to the loop, go three times round it, and come back the same way. Each lap crosses the gravel Reedy Creek multiuse trail twice: watch for bikes and horses. Gates open at 8 a.m.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Company Mill Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 681,
+            "order": 1,
+            "of": 30
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 868
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1361,
+            "order": 2,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2042,
+            "order": 3,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2722,
+            "order": 4,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3403,
+            "order": 5,
+            "of": 30
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 210,
+            "at_m": 3711
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4083,
+            "order": 6,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4764,
+            "order": 7,
+            "of": 30
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 450,
+            "at_m": 5377
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5445,
+            "order": 8,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6125,
+            "order": 9,
+            "of": 30
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6333
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6806,
+            "order": 10,
+            "of": 30
+          },
+          {
+            "kind": "lap",
+            "at_m": 7331,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7486,
+            "order": 11,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8167,
+            "order": 12,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8847,
+            "order": 13,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9528,
+            "order": 14,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10208,
+            "order": 15,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10889,
+            "order": 16,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11570,
+            "order": 17,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12250,
+            "order": 18,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12931,
+            "order": 19,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 13611,
+            "order": 20,
+            "of": 30
+          },
+          {
+            "kind": "lap",
+            "at_m": 13766,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14292,
+            "order": 21,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14972,
+            "order": 22,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15653,
+            "order": 23,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16334,
+            "order": 24,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17014,
+            "order": 25,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17695,
+            "order": 26,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18375,
+            "order": 27,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19056,
+            "order": 28,
+            "of": 30
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19736,
+            "order": 29,
+            "of": 30
+          },
+          {
+            "kind": "climb",
+            "gain_m": 30,
+            "length_m": 610,
+            "at_m": 20072
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20201
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20417,
+            "order": 30,
+            "of": 30
+          },
+          {
+            "kind": "climb",
+            "gain_m": 18,
+            "length_m": 450,
+            "at_m": 20796
+          },
+          {
+            "kind": "finish",
+            "at_m": 21097
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

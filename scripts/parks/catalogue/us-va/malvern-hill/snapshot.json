@@ -386,8 +386,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-20",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:31:28Z",
   "ends": [
    {
     "lat": 37.420107,
@@ -404,7 +406,8 @@
        "fee": "no",
        "name": "Parsonage Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/315721184",
@@ -416,7 +419,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -500,7 +504,8 @@
        "fee": "no",
        "name": "Parsonage Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/315721184",
@@ -512,7 +517,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

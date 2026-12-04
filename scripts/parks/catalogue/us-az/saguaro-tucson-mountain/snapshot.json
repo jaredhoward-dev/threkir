@@ -1147,10 +1147,10 @@
   "nodes": {}
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T23:18:32Z",
+  "osm_base": "2026-12-03T23:08:51Z",
   "ends": [
    {
     "lat": 32.249087,
@@ -1165,7 +1165,8 @@
        "access": "customers",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/232241263",
@@ -1176,7 +1177,14 @@
        "access": "customers",
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/232241259",
+        "tag": "tourism=zoo",
+        "name": "Arizona-Sonora Desert Museum"
+       }
+      ]
      },
      {
       "id": "way/232241249",
@@ -1188,7 +1196,14 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": [
+       {
+        "id": "way/232241259",
+        "tag": "tourism=zoo",
+        "name": "Arizona-Sonora Desert Museum"
+       }
+      ]
      },
      {
       "id": "way/1164040483",
@@ -1197,7 +1212,8 @@
       "m": 551,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1164040484",
@@ -1206,7 +1222,8 @@
       "m": 933,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/1246527891",
@@ -1216,7 +1233,8 @@
       "tags": {
        "amenity": "parking",
        "name": "M1"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

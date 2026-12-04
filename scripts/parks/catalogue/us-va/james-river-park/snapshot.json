@@ -5988,9 +5988,56 @@
   "ford_ways": [587327555],
   "ways": []
  },
- "course_ends": {
-  "fetched_at": "2026-11-20",
+ "join_roads": {
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T21:50:47Z",
+  "joins": ["9735622197-14119406240"],
+  "roads": [
+   {
+    "id": 294874987,
+    "tags": {
+     "highway": "tertiary",
+     "name": "Riverside Drive"
+    },
+    "geometry": [
+     [37.5227729,-77.4677525],
+     [37.5227774,-77.4677992],
+     [37.5227859,-77.4678464],
+     [37.5228008,-77.4679024],
+     [37.5228229,-77.4679584],
+     [37.5228434,-77.468006],
+     [37.5228652,-77.4680504],
+     [37.5228847,-77.4680958],
+     [37.5228994,-77.4681356],
+     [37.5229133,-77.468185],
+     [37.5229224,-77.468233],
+     [37.5229266,-77.4682787],
+     [37.5229283,-77.4683234],
+     [37.522926,-77.4685054],
+     [37.5229168,-77.4687624],
+     [37.5229104,-77.4689723],
+     [37.5229094,-77.4691952],
+     [37.5229133,-77.4693173],
+     [37.5229169,-77.4694289],
+     [37.5229355,-77.4696594],
+     [37.5229579,-77.4698855],
+     [37.5229727,-77.4699947],
+     [37.5229894,-77.4701186],
+     [37.52312,-77.4708129],
+     [37.5231484,-77.470948],
+     [37.5231606,-77.4710059],
+     [37.5231754,-77.4710764]
+    ]
+   }
+  ]
+ },
+ "course_ends": {
+  "fetched_at": "2026-12-03",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:33:30Z",
   "ends": [
    {
     "lat": 37.516415,
@@ -6003,7 +6050,8 @@
       "m": 203,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6012,7 +6060,8 @@
       "m": 286,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/76739243",
@@ -6024,7 +6073,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6101,7 +6151,8 @@
       "m": 278,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6110,7 +6161,8 @@
       "m": 361,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/76739243",
@@ -6122,7 +6174,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6208,7 +6261,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1504069325",
@@ -6219,7 +6273,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1042250301",
@@ -6228,7 +6283,8 @@
       "m": 1452,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -6246,7 +6302,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1504069325",
@@ -6257,7 +6314,8 @@
        "amenity": "parking",
        "name": "Pony Pasture",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1042250301",
@@ -6266,7 +6324,8 @@
       "m": 1431,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6322,7 +6381,8 @@
       "m": 323,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6331,7 +6391,8 @@
       "m": 404,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/76739243",
@@ -6343,7 +6404,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": [
@@ -6411,7 +6473,8 @@
        "amenity": "parking",
        "fee": "no",
        "name": "Forest Hill Park Parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1064628316",
@@ -6420,7 +6483,8 @@
       "m": 387,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1073340993",
@@ -6429,7 +6493,8 @@
       "m": 456,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

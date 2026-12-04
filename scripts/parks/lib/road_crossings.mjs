@@ -14,8 +14,9 @@
 //   - `roadCrossingAt` decides whether the course, entering a node from one
 //     neighbour and leaving to another, crosses a road there.
 //
-// The rule (README "Route guides"): a road counts when its `highway` class is
-// one of `MOTOR_ROADS` and cars use it. A service road counts only when it has
+// The rule (README "Route guides"): a road counts when `motorRoadClass` gives
+// it a class (one of `MOTOR_ROADS`, or a `highway=pedestrian` way open to
+// motor traffic, the lowest class) and cars use it. A service road counts only when it has
 // a name: an unnamed driveway or parking aisle is not something a runner can
 // look for, and a guide naming every one would bury the roads that matter. A
 // bridge or tunnel is not at grade. The course crosses the road when the
@@ -23,7 +24,7 @@
 // that ends at the trail, or one the course turns onto or off, is no crossing
 // (a stretch run along a road is a `road` step, which is a different thing).
 
-import { MOTOR_ROADS } from './road_proximity.mjs';
+import { ROAD_ACCESS_TAGS, ROAD_CLASSES, motorRoadClass } from './road_proximity.mjs';
 import { haversineM } from './course_geometry.mjs';
 import { MAX_TAG_LENGTH, isCoordinate, isPositiveInteger, isTagString } from './osm_response.mjs';
 
@@ -34,13 +35,14 @@ export const SIGNAL_SEARCH_M = 20;
 /** Service roads that are never announced, even when named. */
 export const UNANNOUNCED_SERVICE = Object.freeze(['driveway', 'parking_aisle', 'drive-through', 'alley', 'emergency_access']);
 
-/** Road tags the snapshot keeps; everything else is dropped at the fetch. */
-const ROAD_TAGS = Object.freeze(['highway', 'name', 'service', 'bridge', 'tunnel', 'access', 'motor_vehicle', 'motorcar', 'area']);
+/**
+ * Road tags the snapshot keeps; everything else is dropped at the fetch. Every
+ * road keeps `ROAD_ACCESS_TAGS`, so `motorRoadClass` reads the same from the
+ * snapshot as it did from the response.
+ */
+const ROAD_TAGS = Object.freeze([...new Set(['highway', 'name', 'service', 'bridge', 'tunnel', ...ROAD_ACCESS_TAGS])]);
 /** Node tags the snapshot keeps: what says whether the crossing has a signal or markings. */
 const NODE_TAGS = Object.freeze(['highway', 'crossing', 'crossing:signals', 'crossing:markings']);
-
-/** The `highway` classes the fetch asks Overpass for, as one regular expression. */
-export const ROAD_HIGHWAY_PATTERN = `^(${MOTOR_ROADS.join('|')})(_link)?$`;
 
 /**
  * @typedef {{ node: number, lat: number, lon: number, signal_m?: number }} RoadArm
@@ -52,16 +54,20 @@ export const ROAD_HIGHWAY_PATTERN = `^(${MOTOR_ROADS.join('|')})(_link)?$`;
 const isOn = (v) => v !== undefined && v !== 'no';
 
 /**
- * Whether a road's tags make it one a runner is told they cross.
+ * Whether a road's tags make it one a runner is told they cross. `overJoin`
+ * is a crossing the course reaches across a `trail_review` join: there the
+ * runner leaves the trail and steps over the road where OSM maps no path, so
+ * an unnamed service road (a lot drive, a parking aisle) is announced too
+ * (decisions § 2817, Frick Park's join over the Lower Frick lot drive).
  *
  * @param {Record<string, string>} tags
+ * @param {{ overJoin?: boolean }} [options]
  */
-export function crossableRoad(tags) {
-	const highway = (tags.highway ?? '').replace(/_link$/, '');
-	if (!MOTOR_ROADS.includes(highway)) return false;
+export function crossableRoad(tags, { overJoin = false } = {}) {
+	const highway = motorRoadClass(tags);
+	if (highway === null) return false;
 	if (isOn(tags.bridge) || isOn(tags.tunnel) || tags.area === 'yes') return false;
-	if (tags.access === 'no' || tags.motor_vehicle === 'no' || tags.motorcar === 'no') return false;
-	if (highway === 'service') {
+	if (highway === 'service' && !overJoin) {
 		if (!tags.name?.trim()) return false;
 		if (tags.service && UNANNOUNCED_SERVICE.includes(tags.service)) return false;
 	}
@@ -126,7 +132,7 @@ export function parseRoadCrossings(body, courseNodeIds) {
 				throw new Error(`way ${el.id}: its node list is not two or more positive integers`);
 			}
 			const tags = checkedTags(el.tags, ROAD_TAGS, `way ${el.id}`);
-			if (!new RegExp(ROAD_HIGHWAY_PATTERN).test(tags.highway ?? '')) continue;
+			if (motorRoadClass(tags) === null) continue;
 			ways.push({ id: el.id, nodes: [...el.nodes], tags });
 		} else {
 			throw new Error(`unexpected Overpass element type ${JSON.stringify(el.type)}`);
@@ -220,23 +226,24 @@ export function crossingNeighbours(i, length, isJoin) {
 }
 
 /** @param {string} highway */
-const classRank = (highway) => MOTOR_ROADS.indexOf(highway.replace(/_link$/, ''));
+const classRank = (highway) => ROAD_CLASSES.indexOf(highway.replace(/_link$/, ''));
 
 /**
  * The road the course crosses at a node, entering from `prev` and leaving to
  * `next`, or null when it crosses none there. `name` is the road's OSM name,
  * or null for an unnamed road; `signal` is whether OSM puts a traffic signal
  * on the crossing (on the node, or within `ROAD_SIGNAL_NEAR_M` along the road);
- * `highway` is the most major `MOTOR_ROADS` class among the roads crossed
+ * `highway` is the most major `ROAD_CLASSES` class among the roads crossed
  * there, which the go-live gate reads (`golive_gate.mjs`).
  *
  * @param {CrossingNode | undefined} entry the snapshot's `road_crossings.nodes[id]`
  * @param {{ lat: number, lon: number }} here
  * @param {{ id: number, lat: number, lon: number }} prev
  * @param {{ id: number, lat: number, lon: number }} next
+ * @param {{ overJoin?: boolean }} [options] `prev` or `next` lies across a join (`crossableRoad`)
  * @returns {{ name: string | null, signal: boolean, highway: string } | null}
  */
-export function roadCrossingAt(entry, here, prev, next) {
+export function roadCrossingAt(entry, here, prev, next, { overJoin = false } = {}) {
 	if (!entry) return null;
 	const inB = bearing(here, prev);
 	const outB = bearing(here, next);
@@ -244,13 +251,14 @@ export function roadCrossingAt(entry, here, prev, next) {
 	const groups = new Map();
 	const sides = new Set();
 	for (const road of entry.roads) {
-		if (!crossableRoad(road.tags)) continue;
+		if (!crossableRoad(road.tags, { overJoin })) continue;
 		// The course runs along this road here: it turns onto or off it, or follows it through.
 		if (road.arms.some((a) => a.node === prev.id || a.node === next.id)) continue;
 		const name = road.tags.name?.trim() || null;
 		const key = name ? `name:${name.toLowerCase()}` : `way:${road.id}`;
-		const g = groups.get(key) ?? { name, rank: classRank(road.tags.highway), id: road.id, sides: new Set(), signal: false };
-		g.rank = Math.min(g.rank, classRank(road.tags.highway));
+		const rank = classRank(/** @type {string} */ (motorRoadClass(road.tags)));
+		const g = groups.get(key) ?? { name, rank, id: road.id, sides: new Set(), signal: false };
+		g.rank = Math.min(g.rank, rank);
 		g.id = Math.min(g.id, road.id);
 		for (const arm of road.arms) {
 			const side = clockwiseBetween(inB, outB, bearing(here, arm));
@@ -268,5 +276,5 @@ export function roadCrossingAt(entry, here, prev, next) {
 	)[0];
 	const crossed = spanning.length > 0 ? spanning : all;
 	const signal = signalAtNode(entry.tags) || (spanning.length > 0 ? pick.signal : all.some((g) => g.signal));
-	return { name: pick.name, signal, highway: MOTOR_ROADS[Math.min(...crossed.map((g) => g.rank))] };
+	return { name: pick.name, signal, highway: ROAD_CLASSES[Math.min(...crossed.map((g) => g.rank))] };
 }

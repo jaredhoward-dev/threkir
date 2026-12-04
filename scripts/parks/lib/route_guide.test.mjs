@@ -85,6 +85,11 @@ test('wayKind reads a track as a fire road and a service way as a road', () => {
 	assert.equal(wayKind({ highway: 'service' }), 'road');
 	assert.equal(wayKind({ highway: 'footway' }), 'path');
 	assert.equal(wayKind({}), 'path');
+	assert.equal(wayKind({ highway: 'pedestrian' }), 'path', 'a car-free drive');
+	assert.equal(wayKind({ highway: 'pedestrian', motor_vehicle: 'delivery' }), 'road');
+	assert.equal(wayKind({ highway: 'service', motor_vehicle: 'no' }), 'path', 'a car-free park drive');
+	assert.equal(wayKind({ highway: 'service', access: 'private' }), 'path', 'a private drive: authorised vehicles only');
+	assert.equal(wayKind({ highway: 'service', access: 'private', motor_vehicle: 'destination' }), 'road');
 });
 
 test('rotationOf and pointInRing', () => {
@@ -469,6 +474,13 @@ test('a road crossed at grade is a road crossing with its name and signal', () =
 	assert.equal(routeGuideRefusal(g), null);
 });
 
+test('a pedestrian way open to motors crossed at grade is a road crossing; a car-free one is not', () => {
+	const g = linear({ roadCrossings: { ...roadThrough(3, { highway: 'pedestrian', name: 'Market Street', motor_vehicle: 'destination' }, {}) } });
+	assert.deepEqual(roadCrossingSteps(g), [{ kind: 'crossing', crossing: 'road', name: 'Market Street', at_m: 44 }]);
+	const free = linear({ roadCrossings: { ...roadThrough(3, { highway: 'pedestrian', name: 'Park Drive' }, {}) } });
+	assert.deepEqual(roadCrossingSteps(free), []);
+});
+
 test('a course with no road crossing data, or crossing no road, reads as it did before', () => {
 	const before = linear();
 	assert.deepEqual(roadCrossingSteps(before), []);
@@ -570,6 +582,17 @@ test('a road crossed across a trail_review join is one crossing, read from befor
 	// Read edge by edge, without the join, the step from A to B runs along the road and the crossing vanishes.
 	const plain = pieces.map((w) => (w === joinWay ? { id: w.id, nodes: w.nodes, tags: { highway: 'path', name: 'Alpha Trail' } } : w));
 	assert.deepEqual(roadCrossingSteps(joinedGuide(plain)), []);
+	// An unnamed lot drive crossed across a join is announced too (decisions § 2817): the runner
+	// leaves the trail there, where OSM maps no path (Frick Park's Lower Frick lot drive).
+	const drive = { highway: 'service' };
+	const driveCrossings = Object.fromEntries(
+		Object.entries(roadCrossings).map(([k, v]) => [k, { ...v, roads: v.roads.map((r) => ({ ...r, tags: drive })) }]),
+	);
+	const overDrive = guide({ sequence: [1, A, B, 2, 5, 3, 4, 1], nodes: joined, ways: pieces, allWays: pieces, lengthM: 448.8, roadCrossings: driveCrossings });
+	assert.deepEqual(roadCrossingSteps(overDrive), [{ kind: 'crossing', crossing: 'road', at_m: 56 }]);
+	// The same drive crossed on mapped trail stays unannounced, as every unnamed service road is.
+	const plainDrive = guide({ sequence: [1, A, B, 2, 5, 3, 4, 1], nodes: joined, ways: plain, allWays: plain, lengthM: 448.8, roadCrossings: driveCrossings });
+	assert.deepEqual(roadCrossingSteps(plainDrive), []);
 });
 
 const turnarounds = (/** @type {{ steps: Array<Record<string, unknown>> }} */ g) => g.steps.filter((s) => s.kind === 'turnaround');

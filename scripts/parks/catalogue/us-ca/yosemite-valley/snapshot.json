@@ -4143,134 +4143,92 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T23:31:39Z",
+  "osm_base": "2026-12-03T23:40:36Z",
   "ends": [
    {
-    "lat": 37.744338,
-    "lng": -119.593374,
+    "lat": 37.744023,
+    "lng": -119.592822,
     "parking": [
-     {
-      "id": "way/291542060",
-      "lat": 37.7450415,
-      "lng": -119.596643,
-      "m": 298,
-      "tags": {
-       "access": "customers",
-       "amenity": "parking",
-       "fee": "no",
-       "parking": "surface"
-      }
-     },
      {
       "id": "way/147100769",
       "lat": 37.7440802,
       "lng": -119.5897447,
-      "m": 320,
+      "m": 271,
       "tags": {
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/13235966602",
       "lat": 37.7442035,
       "lng": -119.5897273,
-      "m": 321,
+      "m": 273,
       "tags": {
        "amenity": "parking",
        "name": "Sentinel Bridge Parking & Lookout"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/162802481",
       "lat": 37.7413877,
       "lng": -119.5915158,
-      "m": 366,
+      "m": 315,
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
    },
    {
-    "lat": 37.746164,
-    "lng": -119.593079,
+    "lat": 37.743976,
+    "lng": -119.592138,
     "parking": [
      {
-      "id": "way/291542060",
-      "lat": 37.7450415,
-      "lng": -119.596643,
-      "m": 337,
+      "id": "way/147100769",
+      "lat": 37.7440802,
+      "lng": -119.5897447,
+      "m": 211,
       "tags": {
-       "access": "customers",
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "node/13235966602",
       "lat": 37.7442035,
       "lng": -119.5897273,
-      "m": 367,
+      "m": 213,
       "tags": {
        "amenity": "parking",
        "name": "Sentinel Bridge Parking & Lookout"
-      }
+      },
+      "inside": []
      },
      {
-      "id": "way/147100769",
-      "lat": 37.7440802,
-      "lng": -119.5897447,
-      "m": 374,
+      "id": "way/162802481",
+      "lat": 37.7413877,
+      "lng": -119.5915158,
+      "m": 293,
       "tags": {
        "amenity": "parking",
-       "fee": "no",
        "parking": "surface"
-      }
-     },
-     {
-      "id": "way/457823339",
-      "lat": 37.7432822,
-      "lng": -119.5980536,
-      "m": 542,
-      "tags": {
-       "access": "destination",
-       "amenity": "parking",
-       "parking": "street_side"
-      }
+      },
+      "inside": []
      }
     ],
-    "roads": [
-     {
-      "id": 455427018,
-      "name": "Northside Drive",
-      "highway": "secondary",
-      "line": [
-       {"lat":37.7465197,"lng":-119.5907697},
-       {"lat":37.7464573,"lng":-119.5910852},
-       {"lat":37.7463697,"lng":-119.5914546},
-       {"lat":37.7462609,"lng":-119.5918164},
-       {"lat":37.7461404,"lng":-119.5921642},
-       {"lat":37.7459793,"lng":-119.5925671},
-       {"lat":37.7455547,"lng":-119.5935057},
-       {"lat":37.7454636,"lng":-119.593718},
-       {"lat":37.7453725,"lng":-119.5939564},
-       {"lat":37.7452864,"lng":-119.5941749},
-       {"lat":37.7452176,"lng":-119.5943823},
-       {"lat":37.7451924,"lng":-119.5945895},
-       {"lat":37.7452002,"lng":-119.5948396},
-       {"lat":37.7452323,"lng":-119.595021},
-       {"lat":37.7452867,"lng":-119.5951843}
-      ]
-     }
-    ]
+    "roads": []
    },
    {
     "lat": 37.73198,
@@ -4287,7 +4245,8 @@
        "fee": "no",
        "name": "Four Mile Trail Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/538528252",
@@ -4299,7 +4258,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/164083485",
@@ -4312,7 +4272,8 @@
        "fee": "no",
        "name": "Swinging Bridge Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -4332,7 +4293,8 @@
        "fee": "no",
        "name": "Four Mile Trail Parking Lot",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/538528252",
@@ -4344,7 +4306,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/164083485",
@@ -4357,7 +4320,8 @@
        "fee": "no",
        "name": "Swinging Bridge Parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

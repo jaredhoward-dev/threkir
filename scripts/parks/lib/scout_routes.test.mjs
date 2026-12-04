@@ -4,10 +4,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
+import { JOIN_MAX_M, pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
 import { BACKTRACK_MAX, LONG_LAP_MIN_M, backtrackShare } from './golive_gate.mjs';
 import { buildNetwork } from './scout_network.mjs';
-import { MAYBE_MAX, bestLap, cell, findCycles, formatReport, lapWays, planDistance, rate } from './scout_routes.mjs';
+import { LEAD_IN_M, MAYBE_MAX, bestLap, cell, findCycles, formatReport, lapWays, leadInProblem, planDistance, rate } from './scout_routes.mjs';
 import { graph } from './scout_test_graphs.mjs';
 
 const near = (/** @type {number} */ a, /** @type {number} */ b, tol = 1) => assert.ok(Math.abs(a - b) < tol, `${a} is not within ${tol} of ${b}`);
@@ -35,6 +35,7 @@ test('findCycles finds each loop once, longest first, within the length asked', 
 	);
 	assert.deepEqual(findCycles(net, 1999).cycles, []);
 	assert.equal(findCycles(net, 5000, { budget: 1 }).truncated, true);
+	assert.throws(() => findCycles(net, 5000, { budget: 0 }), /positive whole number/);
 });
 
 test('a lap is the longest loop that fits plus a spur, and its share is what the gate measures', () => {
@@ -87,7 +88,8 @@ test("a spur that runs out of new trail carries on over the loop's own, and coun
 	near(backtrackShare(lap.walk, g.nodes), lap.share, 0.001);
 	assert.equal(lap.walk[0], lap.walk[lap.walk.length - 1], 'the walk closes');
 	assert.deepEqual(traceVia({ ways: g.ways, nodes: g.nodes, via: lap.loopVia }), lap.walk);
-	const fiveK = planDistance(net, '5k');
+	// No trail is left off the lap for a lead-in, so plan without one.
+	const fiveK = planDistance(net, '5k', { leadInM: 0 });
 	assert.equal(fiveK.rating, 'Build');
 });
 
@@ -106,14 +108,15 @@ test('two loops joined by a stem beat one loop with a long spur', () => {
 });
 
 test('planDistance keeps the fewest laps that rate Build', () => {
+	// Laps of the whole distance (no lead-in), so a 5 km ring is a 5K lap and half a 10K.
 	const g = graph();
 	g.ring(1, 0, 0, 1250);
 	const net = buildNetwork(g);
-	const fiveK = planDistance(net, '5k');
+	const fiveK = planDistance(net, '5k', { leadInM: 0 });
 	assert.equal(fiveK.laps, 1);
 	assert.equal(fiveK.rating, 'Build');
 	near(/** @type {number} */ (fiveK.lap?.share), 0, 0.001);
-	const tenK = planDistance(net, '10k');
+	const tenK = planDistance(net, '10k', { leadInM: 0 });
 	assert.equal(tenK.laps, 2);
 	assert.equal(tenK.rating, 'Build');
 	assert.equal(cell(fiveK), 'one 5.0 km lap, 0% (Build)');
@@ -127,17 +130,21 @@ test('planDistance falls back to the lap count with the least backtracking', () 
 	g.node(900, -3000, 0);
 	g.way([ring[0], 900]);
 	const net = buildNetwork(g);
-	const fiveK = planDistance(net, '5k');
+	// The tail is the spur, so no trail is left for a lead-in: plan without one.
+	const fiveK = planDistance(net, '5k', { leadInM: 0 });
 	assert.equal(fiveK.rating, 'Maybe');
-	near(/** @type {number} */ (fiveK.lap?.share), 0.2, 0.001);
-	const marathon = planDistance(net, 'marathon');
+	near(/** @type {number} */ (fiveK.lap?.share), (5000 - 3000) / 2 / 5000, 0.001);
+	const marathon = planDistance(net, 'marathon', { leadInM: 0 });
 	assert.equal(marathon.lap, null);
 	assert.match('why' in marathon ? marathon.why : '', /no loop fits in up to 3 laps/);
 });
 
 test("a marathon takes the gate's three laps at most, each at least its long-lap floor", () => {
 	const g = graph();
-	g.ring(1, 0, 0, 42195 / 3 / 4, 42195 / 3 / 4 / 4);
+	const lapM = (42195 - 2 * LEAD_IN_M) / 3;
+	const ring = g.ring(1, 0, 0, lapM / 4, lapM / 4 / 4);
+	g.node(900, 0, -200);
+	g.way([ring[0], 900]);
 	const pick = planDistance(buildNetwork(g), 'marathon');
 	assert.equal(pick.laps, 3);
 	assert.equal(pick.rating, 'Build');
@@ -165,12 +172,24 @@ test('formatReport prints the table row, the ways of each pick and the checks it
 	g.way([900, 903, 902, 901]);
 	const net = buildNetwork(g);
 	assert.equal(net.checks.length, 2);
-	const picks = ['5k', 'marathon'].map((d) => planDistance(net, d));
+	const picks = ['5k', 'marathon'].map((d) => planDistance(net, d, { leadInM: 0 }));
 	const report = formatReport('Test Park', net, picks);
 	assert.match(report, /\| Test Park \| one 5\.0 km lap, 12% \(Build\) \| – \| – \| – \|/);
 	assert.match(report, /osm_ways: \[1,2\]/);
 	assert.match(report, /join-1: nodes \d+-\d+: near-miss junction 8\.0 m wide/);
 	assert.match(report, /\*\*marathon\*\*: no loop fits in up to 3 laps/);
+});
+
+test('formatReport lists a picked pedestrian way open to motor traffic apart from foot access to confirm', () => {
+	const g = graph();
+	g.ring(1, 0, 0, 1250, 250, { highway: 'pedestrian', motor_vehicle: 'bus' });
+	const net = buildNetwork(g);
+	const report = formatReport('Test Park', net, [planDistance(net, '5k', { leadInM: 0 })]);
+	assert.match(
+		report,
+		/Pedestrian ways open to motor traffic \(the build refuses each as designated\):\n\n- way 1: highway=pedestrian open to motor traffic \(motor_vehicle=bus\): a trail_review\.road_connectors entry, or refuse it/,
+	);
+	assert.doesNotMatch(report, /Foot access to confirm/);
 });
 
 test("a lap's loop_via pins trace back to its walk with the build's own tracer", () => {
@@ -199,4 +218,155 @@ test("a lap's loop_via pins trace back to its walk with the build's own tracer",
 		near(pathLengthM(toPoints(traced, g.nodes)), lap.walkM);
 		near(lap.walkM, lapM);
 	}
+});
+
+test('a pick leaves room for a real lead-in on trail its lap does not walk, and starts its lap where the lead-in meets it', () => {
+	// A ring of 5 km less the lead-in, with a 200 m tail off its third node.
+	const lapM = 5000 - 2 * LEAD_IN_M;
+	const g = graph();
+	const ring = g.ring(1, 0, 0, lapM / 4, lapM / 4 / 5);
+	g.node(900, (lapM / 4) * 0.4, -200);
+	g.way([ring[2], 900]);
+	const net = buildNetwork(g);
+	const pick = planDistance(net, '5k');
+	assert.equal(pick.rating, 'Build');
+	const lap = /** @type {import('./scout_routes.mjs').Lap} */ (pick.lap);
+	near(lap.lapM, lapM, 0.01);
+	assert.ok(lap.leadIn);
+	assert.equal(lap.leadIn.from, ring[2]);
+	assert.deepEqual(lap.leadIn.via, [900, ring[2]]);
+	near(lap.leadIn.m, 200);
+	assert.ok(lap.leadIn.m >= 2 * LEAD_IN_M);
+	// The lap now runs from the lead-in's foot, and its pins still trace it.
+	assert.equal(lap.start, ring[2]);
+	assert.equal(lap.walk[0], ring[2]);
+	assert.equal(lap.walk[lap.walk.length - 1], ring[2]);
+	assert.deepEqual(traceVia({ ways: g.ways, nodes: g.nodes, via: lap.loopVia }), lap.walk);
+	assert.deepEqual(lapWays(net, lap).osmWays, [1, 2]);
+	const report = formatReport('Test Park', net, [pick]);
+	assert.match(report, new RegExp(`lead_in_via: \\[900,${ring[2]}\\] \\(200 m; the build's cut puts the start about ${LEAD_IN_M} m up it\\)`));
+});
+
+test('a pick with no trail off its lap for a lead-in rates Drop and says so', () => {
+	const g = graph();
+	g.ring(1, 0, 0, (5000 - 2 * LEAD_IN_M) / 4, (5000 - 2 * LEAD_IN_M) / 20);
+	const net = buildNetwork(g);
+	const pick = planDistance(net, '5k');
+	assert.equal(pick.rating, 'Drop', 'the build cuts the start onto the loop, which the gate holds');
+	assert.equal(pick.lap?.leadIn, null);
+	assert.match('leadInProblem' in pick ? String(pick.leadInProblem) : '', /no lead-in/);
+	assert.equal(cell(pick), 'one 5.0 km lap, 0% (Drop: no start clear of the lap)');
+	const report = formatReport('Test Park', net, [pick]);
+	assert.match(report, /no trail off the lap reaches 50 m for a lead-in/);
+	assert.match(report, /Drop: no lead-in: no trail off the lap reaches far enough; the build would refuse it or the gate hold it \(lead_in\)/);
+	// A lap the whole distance long is too long for the lead-in's share.
+	const whole = graph();
+	whole.ring(1, 0, 0, 1250);
+	assert.equal(planDistance(buildNetwork(whole), '5k').lap, null);
+});
+
+test('a lead-in that runs beside its lap leaves the start within the gate\'s 10 m of it: Drop', () => {
+	// The only trail off the ring leaves its corner along the south side, 5 m off it.
+	const lapM = 5000 - 2 * LEAD_IN_M;
+	const g = graph();
+	const ring = g.ring(1, 0, 0, lapM / 4, lapM / 20);
+	g.node(900, 200, -5);
+	g.way([ring[0], 900]);
+	const pick = planDistance(buildNetwork(g), '5k');
+	assert.equal(pick.rating, 'Drop');
+	assert.ok(pick.lap?.leadIn, 'a lead-in long enough was found');
+	assert.match('leadInProblem' in pick ? String(pick.leadInProblem) : '', /the start would sit \d\.\d m from the lap, under the gate's 10 m/);
+});
+
+test('leadInProblem reads the start where the build cuts it: (distance - laps x lap) / 2 up the lead-in', () => {
+	const lapM = 5000 - 2 * LEAD_IN_M;
+	const g = graph();
+	const ring = g.ring(1, 0, 0, lapM / 4, lapM / 20);
+	g.node(900, 0, -200);
+	g.way([ring[0], 900]);
+	const net = buildNetwork(g);
+	const lap = /** @type {import('./scout_routes.mjs').Lap} */ (planDistance(net, '5k').lap);
+	assert.equal(leadInProblem(net, lap, 1, 5000), null);
+	assert.match(String(leadInProblem(net, lap, 1, lap.walkM + 2 * 9)), /9\.0 m up the lead-in, under the gate's 10 m/);
+	assert.match(String(leadInProblem(net, lap, 1, lap.walkM + 2 * 250)), /250\.0 m up a 200\.0 m lead-in, past its end/);
+});
+
+test('formatReport says where the build cuts the start for the lead-in it was planned with', () => {
+	const g = graph();
+	const ring = g.ring(1, 0, 0, (5000 - 2 * 40) / 4, (5000 - 2 * 40) / 20);
+	g.node(900, 0, -200);
+	g.way([ring[0], 900]);
+	const net = buildNetwork(g);
+	const pick = planDistance(net, '5k', { leadInM: 40 });
+	assert.equal(pick.rating, 'Build');
+	assert.match(formatReport('Test Park', net, [pick], 40), /\(200 m; the build's cut puts the start about 40 m up it\)/);
+});
+
+test("a lap that needs a join wider than the gate's rates Drop, and only a wider search finds it", () => {
+	// A ring broken by a 12 m gap at its first corner.
+	const side = (5000 - 2 * LEAD_IN_M) / 4;
+	const g = graph();
+	const ring = g.ring(1, 0, 0, side, side / 5);
+	g.node(999, 0, 12);
+	g.ways[0].nodes = [...ring, 999];
+	assert.equal(planDistance(buildNetwork(g), '5k').lap, null, 'the default search joins nothing over the gate limit');
+	const net = buildNetwork({ ...g, nearMissMaxM: 15 });
+	const pick = planDistance(net, '5k');
+	assert.equal(pick.rating, 'Drop');
+	assert.ok('wideJoins' in pick);
+	assert.deepEqual(pick.wideJoins, ['join-1']);
+	near(/** @type {number} */ (pick.lap?.share), 0, 0.001);
+	assert.match(cell(pick), new RegExp(`^one \\d\\.\\d km lap, 0% \\(Drop: join over ${JOIN_MAX_M} m\\)$`));
+	assert.match(formatReport('Test Park', net, [pick]), new RegExp(`needs join-1, over the gate's ${JOIN_MAX_M} m join: unusable until the path is mapped in OSM`));
+});
+
+test('a lap that needs a wide join gives way to another lap count that needs none', () => {
+	// A 10K: a one-lap 9.95 km ring needs a 12 m join; a two-lap 4.975 km ring beside it needs none.
+	const g = graph();
+	const big = g.ring(1, 0, 0, (10000 - 2 * LEAD_IN_M) / 4, (10000 - 2 * LEAD_IN_M) / 20);
+	g.node(999, 0, 12);
+	g.ways[0].nodes = [...big, 999];
+	const small = g.ring(500, 5000, 0, (10000 - 2 * LEAD_IN_M) / 2 / 4, (10000 - 2 * LEAD_IN_M) / 2 / 20);
+	g.node(900, 5000, -200);
+	g.way([small[0], 900]);
+	const net = buildNetwork({ ...g, nearMissMaxM: 15 });
+	assert.ok(bestLap(net, 10000 - 2 * LEAD_IN_M).lap?.edges.some((eid) => net.edges[eid].checks.includes('join-1')), 'the one-lap search takes the joined ring');
+	const pick = planDistance(net, '10k');
+	assert.equal(pick.laps, 2);
+	assert.equal(pick.rating, 'Build');
+	assert.ok(!('wideJoins' in pick) || pick.wideJoins === undefined);
+});
+
+test('planDistance reports each lap search, its time and whether the step budget ran out, and passes the budget on', () => {
+	// A ring with a chord across it, so the search has more than one way to go.
+	const g = graph();
+	const ring = g.ring(1, 0, 0, (10000 - 2 * LEAD_IN_M) / 2 / 4, (10000 - 2 * LEAD_IN_M) / 2 / 20);
+	g.way([ring[0], ring[10]]);
+	const net = buildNetwork(g);
+	/** @type {any[]} */
+	const events = [];
+	/** @type {any[]} */
+	const progress = [];
+	const cache = new Map();
+	planDistance(net, '10k', { cache, onSearch: (e) => events.push(e), onProgress: (p) => progress.push(p) });
+	assert.deepEqual(
+		events.map(({ laps, done, truncated }) => ({ laps, done, truncated })),
+		[
+			{ laps: 1, done: false, truncated: undefined },
+			{ laps: 1, done: true, truncated: false },
+			{ laps: 2, done: false, truncated: undefined },
+			{ laps: 2, done: true, truncated: false },
+		],
+	);
+	assert.ok(events.every((e) => e.distance === '10k' && e.lapM > 0));
+	assert.ok(events.filter((e) => e.done).every((e) => typeof e.ms === 'number' && e.ms >= 0));
+	assert.ok(progress.length > 0 && progress.every((p) => p.done <= p.of && p.steps > 0));
+	// A cached lap length is not searched again.
+	events.length = 0;
+	planDistance(net, '10k', { cache, onSearch: (e) => events.push(e) });
+	assert.equal(events.length, 0);
+	// A budget of one step runs out, and says so.
+	const tight = planDistance(net, '10k', { budget: 1, onSearch: (e) => events.push(e) });
+	assert.equal(tight.truncated, true);
+	assert.ok(events.some((e) => e.done && e.truncated));
 });

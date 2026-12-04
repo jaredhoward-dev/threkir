@@ -3493,8 +3493,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-11-29",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-03T23:39:36Z",
   "ends": [
    {
     "lat": 38.585665,
@@ -3509,7 +3511,8 @@
        "amenity": "parking",
        "name": "Parking Area E",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/266762118",
@@ -3520,7 +3523,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/353065290",
@@ -3531,47 +3535,51 @@
        "amenity": "parking",
        "name": "Parking Area D",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
    },
    {
-    "lat": 38.584605,
-    "lng": -77.374811,
+    "lat": 38.584012,
+    "lng": -77.373993,
     "parking": [
      {
       "id": "way/266762118",
       "lat": 38.5827087,
       "lng": -77.3737484,
-      "m": 230,
+      "m": 146,
       "tags": {
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/456254559",
       "lat": 38.5872755,
       "lng": -77.3675218,
-      "m": 700,
+      "m": 669,
       "tags": {
        "amenity": "parking",
        "name": "Parking Area E",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/353065290",
       "lat": 38.5787538,
       "lng": -77.3648958,
-      "m": 1080,
+      "m": 983,
       "tags": {
        "amenity": "parking",
        "name": "Parking Area D",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -3589,7 +3597,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/456254559",
@@ -3600,7 +3609,8 @@
        "amenity": "parking",
        "name": "Parking Area E",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/353065290",
@@ -3611,7 +3621,8 @@
        "amenity": "parking",
        "name": "Parking Area D",
        "parking": "surface"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []

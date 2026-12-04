@@ -2743,10 +2743,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T21:24:48Z",
+  "osm_base": "2026-12-03T23:16:02Z",
   "ends": [
    {
     "lat": 44.303566,
@@ -2760,7 +2760,8 @@
       "tags": {
        "amenity": "parking",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/162933855",
@@ -2769,7 +2770,8 @@
       "m": 564,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/162933856",
@@ -2778,7 +2780,8 @@
       "m": 1087,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2797,7 +2800,8 @@
        "amenity": "parking",
        "fee": "yes",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/164558965",
@@ -2806,7 +2810,8 @@
       "m": 430,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/224191926",
@@ -2815,7 +2820,8 @@
       "m": 528,
       "tags": {
        "amenity": "parking"
-      }
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2832,7 +2838,8 @@
       "tags": {
        "access": "private",
        "amenity": "parking"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/162934172",
@@ -2844,7 +2851,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1243668777",
@@ -2854,7 +2862,21 @@
       "tags": {
        "amenity": "parking",
        "parking": "street_side"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/162934174",
+      "lat": 44.3213921,
+      "lng": -68.251722,
+      "m": 643,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -2873,7 +2895,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/162934173",
@@ -2885,7 +2908,8 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/1242600747",
@@ -2895,7 +2919,21 @@
       "tags": {
        "access": "private",
        "amenity": "parking"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/162934174",
+      "lat": 44.3213921,
+      "lng": -68.251722,
+      "m": 703,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []

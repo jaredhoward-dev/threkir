@@ -1825,10 +1825,10 @@
   }
  },
  "course_ends": {
-  "fetched_at": "2026-12-02",
+  "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-02T23:13:17Z",
+  "osm_base": "2026-12-03T23:40:36Z",
   "ends": [
    {
     "lat": 32.209615,
@@ -1843,7 +1843,8 @@
        "amenity": "parking",
        "name": "Mica View Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/372664586",
@@ -1856,7 +1857,8 @@
        "fee": "no",
        "name": "Desert Ecology Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/372664571",
@@ -1868,50 +1870,89 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1136791237",
+      "lat": 32.220925,
+      "lng": -110.726174,
+      "m": 1294,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/372664590",
+      "lat": 32.2033788,
+      "lng": -110.7099224,
+      "m": 1408,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []
    },
    {
-    "lat": 32.209379,
-    "lng": -110.721972,
+    "lat": 32.210261,
+    "lng": -110.72424,
     "parking": [
      {
       "id": "way/1372600335",
       "lat": 32.2113791,
       "lng": -110.7247058,
-      "m": 340,
+      "m": 132,
       "tags": {
        "amenity": "parking",
        "name": "Mica View Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/372664571",
+      "lat": 32.2039658,
+      "lng": -110.7274687,
+      "m": 763,
+      "tags": {
+       "access": "customers",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      },
      {
       "id": "way/372664586",
       "lat": 32.2032693,
       "lng": -110.7252717,
-      "m": 747,
+      "m": 783,
       "tags": {
        "access": "customers",
        "amenity": "parking",
        "fee": "no",
        "name": "Desert Ecology Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
-      "id": "way/372664571",
-      "lat": 32.2039658,
-      "lng": -110.7274687,
-      "m": 794,
+      "id": "way/1136791237",
+      "lat": 32.220925,
+      "lng": -110.726174,
+      "m": 1200,
       "tags": {
-       "access": "customers",
        "amenity": "parking",
-       "fee": "no",
-       "parking": "surface"
-      }
+       "parking": "street_side"
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1929,7 +1970,8 @@
        "amenity": "parking",
        "name": "Mica View Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/372664586",
@@ -1942,7 +1984,8 @@
        "fee": "no",
        "name": "Desert Ecology Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/372664571",
@@ -1954,7 +1997,32 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1136791237",
+      "lat": 32.220925,
+      "lng": -110.726174,
+      "m": 1308,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/372664590",
+      "lat": 32.2033788,
+      "lng": -110.7099224,
+      "m": 1381,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []
@@ -1972,7 +2040,8 @@
        "amenity": "parking",
        "name": "Mica View Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/372664586",
@@ -1985,7 +2054,8 @@
        "fee": "no",
        "name": "Desert Ecology Trailhead",
        "parking": "surface"
-      }
+      },
+      "inside": []
      },
      {
       "id": "way/372664571",
@@ -1997,7 +2067,32 @@
        "amenity": "parking",
        "fee": "no",
        "parking": "surface"
-      }
+      },
+      "inside": []
+     },
+     {
+      "id": "way/1136791237",
+      "lat": 32.220925,
+      "lng": -110.726174,
+      "m": 1303,
+      "tags": {
+       "amenity": "parking",
+       "parking": "street_side"
+      },
+      "inside": []
+     },
+     {
+      "id": "way/372664590",
+      "lat": 32.2033788,
+      "lng": -110.7099224,
+      "m": 1391,
+      "tags": {
+       "access": "yes",
+       "amenity": "parking",
+       "fee": "no",
+       "parking": "surface"
+      },
+      "inside": []
      }
     ],
     "roads": []

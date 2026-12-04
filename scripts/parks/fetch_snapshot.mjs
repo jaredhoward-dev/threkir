@@ -14,7 +14,8 @@
 //     point it has no data for (`lib/elevation_3dep.mjs`). US only; a park
 //     elsewhere needs another source before it can be built.
 //   - Overpass API (ODbL, © OpenStreetMap contributors): the motor roads
-//     through the course's nodes, written as `road_crossings` so the route
+//     (and `highway=pedestrian` ways open to motors) through the course's
+//     nodes, written as `road_crossings` so the route
 //     guide can name each road a course crosses at grade
 //     (`lib/road_crossings.mjs`). One request per park, to the first public
 //     instance that answers (`lib/overpass.mjs`; `PARKS_OVERPASS_URL`
@@ -34,10 +35,10 @@
 //   node scripts/parks/fetch_snapshot.mjs --road-crossings-only scripts/parks/catalogue/us-va/pocahontas
 //
 // `--course-ends-only` fetches `course_ends` (`lib/course_ends.mjs`) alone: the
-// car parks and motor roads around every start and finish of the BUILT
-// manifest, which the go-live gate reads. Build the park first, then run it,
-// then build again; a course end that moves more than a few metres needs a
-// fresh fetch, or the gate stages the park:
+// car parks (with the grounds each lies inside) and motor roads around every
+// start and finish of the BUILT manifest, which the go-live gate reads. Build
+// the park first, then run it, then build again; a course end that moves more
+// than a few metres needs a fresh fetch, or the gate stages the park:
 //   node scripts/parks/fetch_snapshot.mjs --course-ends-only scripts/parks/catalogue/us-va/pocahontas
 //
 // `--waterways-only` fetches `waterways` alone, leaving the ways, nodes and
@@ -50,11 +51,14 @@ import path from 'node:path';
 import { compactJson } from './lib/compact_json.mjs';
 import { parseWayFull } from './lib/osm_response.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
-import { ROAD_HIGHWAY_PATTERN, parseRoadCrossings } from './lib/road_crossings.mjs';
+import { parseRoadCrossings } from './lib/road_crossings.mjs';
+import { ROAD_FETCH_PATTERN } from './lib/road_proximity.mjs';
 import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
+import { haversineM } from './lib/course_geometry.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fetchOverpass } from './lib/overpass.mjs';
+import { joinKey, joinRoadsQuery, parseJoinRoads } from './lib/join_roads.mjs';
 import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
@@ -123,7 +127,7 @@ async function fetchRoadCrossings(nodeIds) {
 	const query = [
 		'[out:json][timeout:180];',
 		`node(id:${nodeIds.join(',')})->.course;`,
-		`way(bn.course)[highway~"${ROAD_HIGHWAY_PATTERN}"]->.roads;`,
+		`way(bn.course)[highway~"${ROAD_FETCH_PATTERN}"]->.roads;`,
 		'.roads out body;',
 		'node(w.roads);',
 		'out body;',
@@ -135,6 +139,52 @@ async function fetchRoadCrossings(nodeIds) {
 		...provenance,
 		nodes: parseRoadCrossings(body, nodeIds),
 	};
+}
+
+/**
+ * The snapshot's `join_roads`: every way that may be a motor road around each
+ * of the park's `trail_review.joins`, from one Overpass query, for the gate's
+ * join check (`lib/join_roads.mjs`); null when the park lists no joins.
+ *
+ * @param {{ trail_review?: { joins?: Array<{ nodes: number[] }> } }} spec
+ * @param {Record<string, { lat: number, lon: number }>} nodes
+ */
+async function fetchJoinRoads(spec, nodes) {
+	const joins = spec.trail_review?.joins ?? [];
+	if (joins.length === 0) return null;
+	const geo = joins.map((j) => {
+		const [a, b] = j.nodes.map((id) => {
+			const n = nodes[String(id)];
+			if (!n) throw new Error(`join node ${id} is missing from the snapshot`);
+			return { lat: n.lat, lon: n.lon };
+		});
+		return { a, b, gapM: haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon }) };
+	});
+	const { body, provenance } = await overpass(joinRoadsQuery(geo, ROAD_FETCH_PATTERN));
+	return {
+		fetched_at: new Date().toISOString().slice(0, 10),
+		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
+		joins: joins.map((j) => joinKey(j.nodes)),
+		roads: parseJoinRoads(body),
+	};
+}
+
+/** @param {string} dir */
+async function joinRoadsOnly(dir) {
+	const snapshotPath = path.join(dir, 'snapshot.json');
+	const text = readIfExists(snapshotPath);
+	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --join-roads-only first`);
+	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
+	const { join_roads: _old, course_ends: courseEnds, ...rest } = JSON.parse(text);
+	const joinRoads = await fetchJoinRoads(spec, rest.nodes);
+	// The same field order a full fetch writes: join_roads before course_ends.
+	writeSnapshot(snapshotPath, {
+		...rest,
+		...(joinRoads ? { join_roads: joinRoads } : {}),
+		...(courseEnds ? { course_ends: courseEnds } : {}),
+	});
+	console.log(`${snapshotPath}: ${joinRoads ? `${joinRoads.roads.length} roads around ${joinRoads.joins.length} joins` : 'no joins'}`);
 }
 
 /**
@@ -205,7 +255,7 @@ async function courseEndsOnly(dir) {
 		return line.map((/** @type {number[]} */ c) => ({ lat: c[1], lng: c[0] }));
 	});
 	const ends = courseEndPoints(lines);
-	const { body, provenance } = await overpass(courseEndsQuery(ends, ROAD_HIGHWAY_PATTERN));
+	const { body, provenance } = await overpass(courseEndsQuery(ends, ROAD_FETCH_PATTERN));
 	const snapshot = JSON.parse(text);
 	snapshot.course_ends = {
 		fetched_at: new Date().toISOString().slice(0, 10),
@@ -219,10 +269,10 @@ async function courseEndsOnly(dir) {
 
 async function main() {
 	const args = process.argv.slice(2);
-	const flags = ['--road-crossings-only', '--course-ends-only', '--waterways-only'];
+	const flags = ['--road-crossings-only', '--course-ends-only', '--waterways-only', '--join-roads-only'];
 	const dir = args.find((a) => !flags.includes(a));
 	if (!dir) {
-		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only | --waterways-only] <catalogue/park dir>');
+		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only | --waterways-only | --join-roads-only] <catalogue/park dir>');
 		process.exit(2);
 	}
 	if (args.includes('--road-crossings-only')) {
@@ -231,6 +281,10 @@ async function main() {
 	}
 	if (args.includes('--course-ends-only')) {
 		await courseEndsOnly(dir);
+		return;
+	}
+	if (args.includes('--join-roads-only')) {
+		await joinRoadsOnly(dir);
 		return;
 	}
 	if (args.includes('--waterways-only')) {
@@ -292,6 +346,7 @@ async function main() {
 		Object.entries(nodes).sort(([a], [b]) => Number(a) - Number(b)),
 	);
 	const waterways = await fetchWaterways(spec);
+	const joinRoads = await fetchJoinRoads(spec, sortedNodes);
 	const snapshot = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		sources: {
@@ -304,6 +359,7 @@ async function main() {
 		nodes: sortedNodes,
 		road_crossings: await fetchRoadCrossings(Object.keys(sortedNodes).map(Number)),
 		...(waterways ? { waterways } : {}),
+		...(joinRoads ? { join_roads: joinRoads } : {}),
 		// Kept, not re-fetched: the ends come from the built manifest, and the
 		// gate stages any end that no longer sits where they were fetched.
 		...(previousSnapshot.course_ends ? { course_ends: previousSnapshot.course_ends } : {}),

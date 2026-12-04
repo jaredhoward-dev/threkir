@@ -10,8 +10,10 @@ import test from 'node:test';
 
 import {
 	BACKTRACK_MAX,
+	LEAD_IN_MIN_M,
 	MAX_LAPS,
 	PARKING_MAX_M,
+	atGradeCrossings,
 	backtrackShare,
 	courseEndPoints,
 	gateCourse,
@@ -116,6 +118,13 @@ test('a motorway or trunk crossing fails; a primary fails only without a signal;
 	assert.deepEqual(run({ highway: 'primary', name: 'Main Street' }, { highway: 'traffic_signals' }), []);
 	assert.deepEqual(run({ highway: 'secondary', name: 'Side Road' }), []);
 	assert.deepEqual(run({ highway: 'trunk', name: 'Route 5', bridge: 'yes' }), [], 'a road on a bridge is not at grade');
+	const busMall = { highway: 'pedestrian', name: 'Bus Mall', motor_vehicle: 'no', bus: 'yes' };
+	assert.deepEqual(run(busMall), [], 'a pedestrian way open to motors is never a major road');
+	assert.deepEqual(
+		atGradeCrossings(loopSeq, nodes, ways, crossingAt2(busMall).road_crossings.nodes),
+		[{ node: 2, name: 'Bus Mall', signal: false, highway: 'pedestrian' }],
+		'the gate does read it as a crossing, of the pedestrian class',
+	);
 });
 
 test('a crossing across a trail_review join is caught once, not hidden by the join', () => {
@@ -207,6 +216,9 @@ test('parking: a start needs a public car park within 800 m; a point-to-point fi
 	const priv = { ...parking, tags: { amenity: 'parking', access: 'private' } };
 	assert.deepEqual(checks(gateCourse(input({ snapshot: snap([priv]) }))), ['parking'], 'a private lot is no lot');
 	assert.deepEqual(gateCourse(input({ snapshot: snap([priv, parking]) })), []);
+	const staff = { ...parking, inside: [{ id: 'relation/9', tag: 'tourism=zoo', name: 'Zoo' }] };
+	assert.deepEqual(checks(gateCourse(input({ snapshot: snap([staff]) }))), ['parking'], 'a lot inside a zoo is the zoo\'s');
+	assert.deepEqual(gateCourse(input({ snapshot: snap([staff, { ...parking, m: 700, inside: [] }]) })), []);
 
 	const p2p = [1, 2, 3];
 	const p2pLine = p2p.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: nodes[/** @type {1} */ (id)].lon }));
@@ -228,9 +240,129 @@ test('end runout: a start whose waiting area reaches a roadway fails', () => {
 	assert.match(f.find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto Park Road/);
 });
 
+test('end runout: a start whose waiting area reaches a pedestrian way open to motors fails', () => {
+	const behind = { id: 8, name: null, highway: 'pedestrian', line: [{ lat: 0, lng: -0.001 }, { lat: 0, lng: -0.0001 }] };
+	const snap = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [behind] }] } };
+	const f = gateCourse(input({ snapshot: snap }));
+	assert.match(f.find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto an unnamed pedestrian road/);
+});
+
+test('end runout: a road the fetch kept as closed to motors is not run out onto; one kept without access tags still is', () => {
+	const line = [{ lat: 0, lng: -0.001 }, { lat: 0, lng: -0.0001 }];
+	const closed = { id: 9, name: 'Percy Warner Loop', highway: 'service', access: { motor_vehicle: 'no' }, line };
+	const snapClosed = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [closed] }] } };
+	assert.equal(gateCourse(input({ snapshot: snapClosed })).find((x) => x.check === 'end_runout'), undefined);
+	const { access: _access, ...untagged } = closed;
+	const snapOld = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [untagged] }] } };
+	assert.match(gateCourse(input({ snapshot: snapOld })).find((x) => x.check === 'end_runout')?.detail ?? '', /runs out onto Percy Warner Loop/);
+});
+
 test('a join wider than 10 m fails the park', () => {
-	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 2.9 }]), []);
-	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 15 }]).map((f) => f.detail), ['join 1-2 spans 15.0 m, over 10 m']);
+	const fetched = { joins: ['1-2'], roads: [] };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 2.9 }], nodes, fetched), []);
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 15 }], nodes, fetched).map((f) => f.detail), ['join 1-2 spans 15.0 m, over 10 m']);
+});
+
+test('a join a motor road runs across fails the park, named or not; one with no join_roads fetched stages on source_data', () => {
+	// Nodes 1 and 2 are ~111 m apart on the equator; a drive runs north-south across the middle.
+	const drive = { id: 624402327, tags: { highway: 'service' }, geometry: /** @type {Array<[number, number]>} */ ([[-0.0001, D / 2], [0.0001, D / 2]]) };
+	const f = gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [drive] });
+	assert.deepEqual(f, [{ check: 'join_gap', detail: 'join 1-2 crosses an unnamed service road (way 624402327) between its nodes; map the trail\'s crossing in OSM instead' }]);
+	const bridge = { ...drive, tags: { highway: 'service', bridge: 'yes' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [bridge] }), [], 'a bridge passes over it');
+	const footway = { ...drive, tags: { highway: 'footway' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [footway] }), [], 'not a motor road');
+	const carFree = { ...drive, tags: { highway: 'service', motor_vehicle: 'no' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [carFree] }), [], 'closed to motors');
+	const privateDrive = { ...drive, tags: { highway: 'service', access: 'private' } };
+	assert.deepEqual(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [privateDrive] }), [], 'a private drive is closed to public motor traffic');
+	const deliveries = { ...drive, tags: { highway: 'service', access: 'no', motor_vehicle: 'delivery' } };
+	assert.equal(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['1-2'], roads: [deliveries] }).length, 1, 'the most specific key opens it');
+	assert.deepEqual(checks(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, undefined)), ['source_data']);
+	assert.deepEqual(checks(gateParkJoins([{ nodes: [1, 2], gapM: 8 }], nodes, { joins: ['2-3'], roads: [] })), ['source_data'], 'fetched for another join');
+	assert.deepEqual(gateParkJoins([], nodes, undefined), [], 'a park with no joins needs no join_roads');
+});
+
+/**
+ * A lapped race's gate input with its start line `runM` back along `leadIn`
+ * from the junction, and a course_ends entry fetched there.
+ *
+ * @param {number[]} leadIn from the start area to the lap's junction
+ * @param {number} runM
+ * @param {number[]} lap
+ * @param {Record<string, { lat: number, lon: number }>} [nds]
+ * @param {import('./course_geometry.mjs').SnapshotWay[]} [wys]
+ */
+function lapped(leadIn, runM, lap, nds = nodes, wys = ways) {
+	const R = 6371008.8;
+	const rad = Math.PI / 180;
+	let left = runM;
+	let start = null;
+	for (let i = leadIn.length - 1; i > 0 && start === null; i--) {
+		const [a, b] = [nds[String(leadIn[i])], nds[String(leadIn[i - 1])]];
+		const edgeM = Math.hypot((b.lat - a.lat) * R * rad, (b.lon - a.lon) * R * rad * Math.cos(a.lat * rad));
+		if (left <= edgeM) start = { lat: a.lat + ((b.lat - a.lat) * left) / edgeM, lng: a.lon + ((b.lon - a.lon) * left) / edgeM };
+		else left -= edgeM;
+	}
+	if (start === null) throw new Error('runM is past the lead-in');
+	const lapLine = lap.map((id) => ({ lat: nds[String(id)].lat, lng: nds[String(id)].lon }));
+	return input({
+		raceDistance: '5k',
+		laps: 1,
+		lapM: 444,
+		sequence: [...leadIn, ...lap.slice(1), ...leadIn.slice(0, -1).reverse()],
+		lapSequence: lap,
+		leadIn: { sequence: leadIn, runM },
+		nodes: nds,
+		ways: wys,
+		line: [start, ...lapLine, start],
+		snapshot: { road_crossings: { nodes: {} }, course_ends: { ends: [{ ...start, parking: [parking], roads: [] }] } },
+	});
+}
+
+test('lead_in: a start on the lap\'s own trail, under LEAD_IN_MIN_M up the lead-in, or within it of the lap, fails', () => {
+	// A real lollipop: stem 5 -> 1, lap 1-2-3-4-1 from the stem's junction node.
+	assert.deepEqual(checks(gateCourse(lapped([5, 1], 50, loopSeq))), []);
+	const short = gateCourse(lapped([5, 1], LEAD_IN_MIN_M - 0.1, loopSeq));
+	assert.deepEqual(checks(short), ['lead_in'], 'one lead_in failure, not one per rule');
+	assert.match(short[0].detail, /start line is 9\.9 m up the lead-in, under 10 m/);
+	assert.deepEqual(checks(gateCourse(lapped([5, 1], LEAD_IN_MIN_M + 0.01, loopSeq))), [], 'just past the bound passes');
+	// Frick Park's first pick: the lead-in was the loop's own closing edge.
+	const onLap = gateCourse(lapped([4, 1], 50, loopSeq));
+	assert.deepEqual(checks(onLap), ['lead_in']);
+	assert.match(onLap[0].detail, /start line sits on the lap's own trail \(4-1\)/);
+	// A lead-in whose far end the lap also walks: stem 5 -> 1 then 1 -> 2
+	// along the lap, which leaves and rejoins at its junction node 2. 150 m
+	// back from 2 is 39 m down the 5-1 stem and passes; 50 m back lands on
+	// the shared 1-2 edge and fails.
+	const shared = [2, 3, 4, 1, 2];
+	assert.deepEqual(checks(gateCourse(lapped([5, 1, 2], 150, shared))), []);
+	assert.match(gateCourse(lapped([5, 1, 2], 50, shared))[0].detail, /sits on the lap's own trail \(1-2\)/);
+	assert.deepEqual(checks(gateCourse(input({ leadIn: null }))), [], 'a trail course has no lead-in');
+});
+
+test('lead_in: a lap that bends back past the start fails on its distance from the lap, not along the lead-in', () => {
+	// The stem 5 -> 1 puts the start 50 m up the lead-in, but the lap
+	// 1-2-6-1 comes back down to node 6, 4.4 m east of the start line.
+	const bentNodes = { ...nodes, 6: { lat: -0.00045, lon: 0.00004 } };
+	const bentWays = [{ id: 12, nodes: [1, 2, 6, 1], tags: trail }, { id: 13, nodes: [5, 1], tags: trail }];
+	const f = gateCourse(lapped([5, 1], 50, [1, 2, 6, 1], bentNodes, bentWays));
+	assert.deepEqual(checks(f), ['lead_in']);
+	assert.match(f[0].detail, /start line is \d\.\d m from the lap, under 10 m/);
+	const clear = { ...nodes, 6: { lat: -0.00045, lon: 0.0002 } };
+	assert.deepEqual(checks(gateCourse(lapped([5, 1], 50, [1, 2, 6, 1], clear, bentWays))), [], 'the same lap 22 m east passes');
+});
+
+test('lead_in: out-and-back and point-to-point races are exempt', () => {
+	const leadIn = { sequence: [4, 1], runM: 1 };
+	const oab = [1, 2, 1];
+	const oabLine = oab.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: nodes[/** @type {1} */ (id)].lon }));
+	assert.deepEqual(gateCourse(input({ shape: 'out_and_back', sequence: oab, line: oabLine, lapSequence: loopSeq, leadIn })), []);
+	const p2p = [1, 2, 3];
+	const p2pLine = p2p.map((id) => ({ lat: nodes[/** @type {1} */ (id)].lat, lng: nodes[/** @type {1} */ (id)].lon }));
+	const ends = [...cleanSnapshot.course_ends.ends, { lat: D, lng: D, parking: [parking], roads: [] }];
+	const f = gateCourse(input({ shape: 'point_to_point', sequence: p2p, line: p2pLine, leadIn, snapshot: { ...cleanSnapshot, course_ends: { ends } } }));
+	assert.deepEqual(checks(f), []);
 });
 
 test('the release: live when all pass, live with held courses when some fail, staged when none pass or the park fails', () => {

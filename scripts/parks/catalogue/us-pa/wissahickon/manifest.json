@@ -1,0 +1,1232 @@
+{
+  "park": {
+    "slug": "wissahickon",
+    "name": "Wissahickon Valley Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-PA",
+    "country_code": "US",
+    "timezone": "America/New_York",
+    "website_url": "https://www.phila.gov/departments/philadelphia-parks-recreation/",
+    "osm_boundary": "relation/7140587"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 2,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-03",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "wissahickon-5k",
+      "name": "Wissahickon Valley Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4926.5,
+      "lead_in_m": 65.3,
+      "start_line_from_lead_in_start_m": 28.6,
+      "start_finish": {
+        "lat": 40.077119,
+        "lng": -75.226816
+      },
+      "surface": "trail",
+      "joins": [
+        {
+          "nodes": [
+            1321055275,
+            11190679290
+          ],
+          "gap_m": 8.6
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/12159359,way/23746729,way/23746730,way/23746732,way/121172661,way/121172663,way/121177593,way/123421288,way/298209370,way/298209371,way/298209375,way/368332208,way/546925563,way/546925699,way/547032610,way/547036536,way/547036577,way/547036717,way/795521408,way/795521409,way/795521414,way/803455236,way/1201121788,way/1207770036,way/1207770042,way/1218664870,way/1319047732,way/1545454143,way/1546781145,way/1546781146",
+      "source_checked_at": "2026-12-03",
+      "geojson": "wissahickon-5k.geojson",
+      "elevation_m": 137,
+      "checkpoints": [
+        {
+          "lat": 40.072937,
+          "lng": -75.227926
+        },
+        {
+          "lat": 40.07064,
+          "lng": -75.23161
+        },
+        {
+          "lat": 40.068131,
+          "lng": -75.226758
+        },
+        {
+          "lat": 40.066484,
+          "lng": -75.222129
+        },
+        {
+          "lat": 40.067353,
+          "lng": -75.221029
+        },
+        {
+          "lat": 40.069185,
+          "lng": -75.221065
+        },
+        {
+          "lat": 40.07221,
+          "lng": -75.223415
+        },
+        {
+          "lat": 40.07318,
+          "lng": -75.225288
+        }
+      ],
+      "waypoint_count": 302,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free lot at the Bells Mill West Trailhead (the city's Forbidden Drive Upper Parking Lot) near West Bells Mill Road, about 140 m north-north-west of the start. The start line is on the Yellow Trail, south-south-east of the lot. Forbidden Drive is shared with cyclists and horse riders; keep right and give horses room. The ridge trails are rocky and steep.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Yellow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 37
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 556,
+            "order": 1,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1111,
+            "order": 2,
+            "of": 8
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 3,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yellow Trail",
+            "at_m": 2158
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2222,
+            "order": 4,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Forbidden Drive",
+            "at_m": 2502
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2502
+          },
+          {
+            "kind": "climb",
+            "gain_m": 47,
+            "length_m": 620,
+            "at_m": 2602
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rex Avenue",
+            "at_m": 2767
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2778,
+            "order": 5,
+            "of": 8
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2815
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2846
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Trail",
+            "at_m": 2970
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 6,
+            "of": 8
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 180,
+            "at_m": 3389
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3395
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3398
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3841
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3841
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3889,
+            "order": 7,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4062
+          },
+          {
+            "kind": "climb",
+            "gain_m": 51,
+            "length_m": 860,
+            "at_m": 4089
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Orange Trail",
+            "at_m": 4148
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4213
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Forbidden Drive",
+            "at_m": 4254
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4384
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4444,
+            "order": 8,
+            "of": 8
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yellow Trail",
+            "at_m": 4629
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4629
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "wissahickon-10k",
+      "name": "Wissahickon Valley Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 1,
+      "lap_m": 9931.5,
+      "lead_in_m": 65.3,
+      "start_line_from_lead_in_start_m": 31.1,
+      "start_finish": {
+        "lat": 40.077096,
+        "lng": -75.226818
+      },
+      "surface": "trail",
+      "shared_use": "saturday_morning_group",
+      "fords": [
+        695789643
+      ],
+      "joins": [
+        {
+          "nodes": [
+            1321055275,
+            11190679290
+          ],
+          "gap_m": 8.6
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/12159359,way/23746729,way/23746730,way/23746732,way/121172661,way/121172663,way/121177593,way/123421288,way/298209370,way/298209371,way/298209372,way/298209373,way/298209375,way/298209380,way/298209382,way/368332208,way/546925164,way/546925469,way/546926617,way/547036536,way/547036577,way/547036717,way/629563091,way/695789639,way/695789640,way/695789643,way/696116005,way/696116006,way/696116007,way/721869372,way/795521414,way/803455233,way/803455236,way/803455237,way/803455238,way/803457321,way/803457322,way/803457323,way/803457324,way/1064306257,way/1201121788,way/1207770036,way/1207770042,way/1218664865,way/1218664870,way/1301334771,way/1301334772,way/1319047732,way/1366356558,way/1428007801,way/1428016517,way/1428016518,way/1545454143,way/1546781145,way/1546781146",
+      "source_checked_at": "2026-12-03",
+      "geojson": "wissahickon-10k.geojson",
+      "elevation_m": 226,
+      "checkpoints": [
+        {
+          "lat": 40.071794,
+          "lng": -75.229011
+        },
+        {
+          "lat": 40.068546,
+          "lng": -75.228047
+        },
+        {
+          "lat": 40.066254,
+          "lng": -75.221563
+        },
+        {
+          "lat": 40.065464,
+          "lng": -75.220903
+        },
+        {
+          "lat": 40.059999,
+          "lng": -75.220487
+        },
+        {
+          "lat": 40.059728,
+          "lng": -75.217113
+        },
+        {
+          "lat": 40.06212,
+          "lng": -75.221487
+        },
+        {
+          "lat": 40.067428,
+          "lng": -75.219197
+        },
+        {
+          "lat": 40.071589,
+          "lng": -75.223148
+        },
+        {
+          "lat": 40.074009,
+          "lng": -75.217717
+        },
+        {
+          "lat": 40.07628,
+          "lng": -75.223052
+        },
+        {
+          "lat": 40.071801,
+          "lng": -75.225112
+        }
+      ],
+      "waypoint_count": 515,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free lot at the Bells Mill West Trailhead (the city's Forbidden Drive Upper Parking Lot) near West Bells Mill Road, about 140 m north-north-west of the start. The start line is on the Yellow Trail, south-south-east of the lot. Forbidden Drive is shared with cyclists and horse riders; keep right and give horses room. The course fords a stream once, and the ridge trails are rocky and steep.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Yellow Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 34
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 769,
+            "order": 1,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1538,
+            "order": 2,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yellow Trail",
+            "at_m": 2156
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2308,
+            "order": 3,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Forbidden Drive",
+            "at_m": 2499
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2499
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Rex Avenue",
+            "at_m": 2765
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2813
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2843
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Orange Trail",
+            "at_m": 2849
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2855
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3077,
+            "order": 4,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3846,
+            "order": 5,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "ford",
+            "at_m": 3962
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Trail",
+            "at_m": 4160
+          },
+          {
+            "kind": "climb",
+            "gain_m": 48,
+            "length_m": 570,
+            "at_m": 4160
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4248
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4260
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 4260
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4593
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 4593
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4615,
+            "order": 6,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "White Trail",
+            "at_m": 4917
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4993
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 4993
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 5008
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5385,
+            "order": 7,
+            "of": 12
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6154,
+            "order": 8,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "White Trail",
+            "at_m": 6161
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 6161
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6189
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 250,
+            "at_m": 6201
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 180,
+            "at_m": 6620
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6626
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 6629
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6923,
+            "order": 9,
+            "of": 12
+          },
+          {
+            "kind": "climb",
+            "gain_m": 32,
+            "length_m": 610,
+            "at_m": 6933
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lavender Trail",
+            "at_m": 7255
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7692,
+            "order": 10,
+            "of": 12
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7883
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8323
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8462,
+            "order": 11,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Orange Trail",
+            "at_m": 8554
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8554
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8882
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9206
+          },
+          {
+            "kind": "climb",
+            "gain_m": 51,
+            "length_m": 720,
+            "at_m": 9226
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9231,
+            "order": 12,
+            "of": 12
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Forbidden Drive",
+            "at_m": 9257
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 9287
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 9386
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Yellow Trail",
+            "at_m": 9632
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 9632
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "wissahickon-half",
+      "name": "Wissahickon Valley Park, half marathon (2 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 2,
+      "lap_m": 10453.1,
+      "lead_in_m": 121.4,
+      "start_line_from_lead_in_start_m": 25.8,
+      "start_finish": {
+        "lat": 40.045478,
+        "lng": -75.215487
+      },
+      "surface": "trail",
+      "shared_use": "saturday_morning_group",
+      "geometry_source": "osm",
+      "source_ref": "way/12119087,way/23746737,way/23746763,way/61118206,way/117299508,way/117299519,way/169061035,way/298209383,way/298209385,way/298209386,way/425062112,way/534115844,way/534115845,way/546819778,way/546820002,way/546916751,way/591258375,way/679947458,way/679947459,way/679947461,way/679947462,way/679947469,way/679947470,way/694691689,way/694691692,way/694691693,way/746521336,way/746521337,way/795521411,way/795606877,way/795606879,way/1000036362,way/1175214911,way/1201173973,way/1201173974,way/1201173984,way/1216317622,way/1216317623,way/1216317624,way/1216317625,way/1216317627,way/1216317628,way/1216895150,way/1216895151,way/1217200504,way/1300931461,way/1300964021,way/1308807682,way/1308807683",
+      "source_checked_at": "2026-12-03",
+      "geojson": "wissahickon-half.geojson",
+      "elevation_m": 347,
+      "checkpoints": [
+        {
+          "lat": 40.049114,
+          "lng": -75.215472
+        },
+        {
+          "lat": 40.052801,
+          "lng": -75.217445
+        },
+        {
+          "lat": 40.046581,
+          "lng": -75.212646
+        },
+        {
+          "lat": 40.042755,
+          "lng": -75.21091
+        },
+        {
+          "lat": 40.043923,
+          "lng": -75.210803
+        },
+        {
+          "lat": 40.041333,
+          "lng": -75.207436
+        },
+        {
+          "lat": 40.042062,
+          "lng": -75.209386
+        },
+        {
+          "lat": 40.036125,
+          "lng": -75.205973
+        },
+        {
+          "lat": 40.03473,
+          "lng": -75.202766
+        },
+        {
+          "lat": 40.038721,
+          "lng": -75.209483
+        },
+        {
+          "lat": 40.041097,
+          "lng": -75.212972
+        },
+        {
+          "lat": 40.043821,
+          "lng": -75.216465
+        },
+        {
+          "lat": 40.047133,
+          "lng": -75.215099
+        },
+        {
+          "lat": 40.05202,
+          "lng": -75.217725
+        },
+        {
+          "lat": 40.049024,
+          "lng": -75.214199
+        },
+        {
+          "lat": 40.042168,
+          "lng": -75.211402
+        },
+        {
+          "lat": 40.046616,
+          "lng": -75.210978
+        },
+        {
+          "lat": 40.041289,
+          "lng": -75.208586
+        },
+        {
+          "lat": 40.039522,
+          "lng": -75.207956
+        },
+        {
+          "lat": 40.038436,
+          "lng": -75.208158
+        },
+        {
+          "lat": 40.03652,
+          "lng": -75.201964
+        },
+        {
+          "lat": 40.036542,
+          "lng": -75.207015
+        },
+        {
+          "lat": 40.039703,
+          "lng": -75.211677
+        },
+        {
+          "lat": 40.04262,
+          "lng": -75.216565
+        }
+      ],
+      "waypoint_count": 1047,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free lots at the Pachella Field Trailhead, off Henry Avenue near Livezey Lane on the ridge above the valley; the start line is on the trail about 40 m from the nearer lot. Forbidden Drive is shared with cyclists and horse riders; keep right and give horses room. The ridge trails are rocky and steep.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 33
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Yellow Trail",
+            "at_m": 96
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 492
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 844,
+            "order": 1,
+            "of": 24
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1187
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 1348
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Forbidden Drive",
+            "at_m": 1600
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1600
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1688,
+            "order": 2,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2532,
+            "order": 3,
+            "of": 24
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2903
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3144
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3149
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Orange Trail",
+            "at_m": 3200
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3208
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3376,
+            "order": 4,
+            "of": 24
+          },
+          {
+            "kind": "climb",
+            "gain_m": 41,
+            "length_m": 490,
+            "at_m": 3504
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3773
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "White Trail",
+            "at_m": 3870
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4177
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 5,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "White Trail",
+            "at_m": 4224
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 530,
+            "at_m": 4505
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4532
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5063,
+            "order": 6,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "White Trail",
+            "at_m": 5403
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 5820
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5907,
+            "order": 7,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Orange Trail",
+            "at_m": 6052
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6751,
+            "order": 8,
+            "of": 24
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7218
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 7225
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 320,
+            "at_m": 7240
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 7274
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7282
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Forbidden Drive",
+            "at_m": 7380
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7595,
+            "order": 9,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 10,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 8758
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 8758
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Yellow Trail",
+            "at_m": 8996
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9238
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9283,
+            "order": 11,
+            "of": 24
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9697
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9815
+          },
+          {
+            "kind": "climb",
+            "gain_m": 26,
+            "length_m": 680,
+            "at_m": 9846
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Yellow Trail",
+            "at_m": 9871
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9876
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10127,
+            "order": 12,
+            "of": 24
+          },
+          {
+            "kind": "lap",
+            "at_m": 10549,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10971,
+            "order": 13,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11815,
+            "order": 14,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 15,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 13502,
+            "order": 16,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14346,
+            "order": 17,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15190,
+            "order": 18,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16034,
+            "order": 19,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 20,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17722,
+            "order": 21,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18566,
+            "order": 22,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19410,
+            "order": 23,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20254,
+            "order": 24,
+            "of": 24
+          },
+          {
+            "kind": "climb",
+            "gain_m": 34,
+            "length_m": 820,
+            "at_m": 20299
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 21002
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 21065
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

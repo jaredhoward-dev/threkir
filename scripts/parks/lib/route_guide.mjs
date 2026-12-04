@@ -16,7 +16,7 @@
 // Pure and deterministic, like the rest of `lib/`; `build.mjs` writes the
 // result into `manifest.json` and `--check` compares it.
 
-import { haversineM, roadConnectorRuns } from './course_geometry.mjs';
+import { PEDESTRIAN_MOTOR_CLASS, haversineM, motorRoadClass, roadConnectorRuns } from './course_geometry.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 import { fordCrossingsAlong } from './waterways.mjs';
 
@@ -174,15 +174,17 @@ export function surfaceClass(tags) {
 
 /**
  * How an unnamed way reads in a guide: a fire road, a park road, or a path.
+ * A service, unclassified or residential way, or a `highway=pedestrian` way
+ * open to motor traffic, is a road when `motorRoadClass` counts it; one closed
+ * to motors (a car-free park drive) is a path.
  *
  * @param {Record<string, string>} tags
  * @returns {'fire_road' | 'road' | 'path'}
  */
 export function wayKind(tags) {
 	if (tags.highway === 'track') return 'fire_road';
-	if (tags.highway === 'service' || tags.highway === 'unclassified' || tags.highway === 'residential') {
-		return 'road';
-	}
+	const road = motorRoadClass(tags);
+	if (road === 'service' || road === 'unclassified' || road === 'residential' || road === PEDESTRIAN_MOTOR_CLASS) return 'road';
 	return 'path';
 }
 
@@ -544,7 +546,7 @@ export function buildRouteGuide(input) {
 		if (!entry || (graded(edgeWay[i - 1]) && graded(edgeWay[i]))) continue;
 		const at = (/** @type {number} */ k) => ({ id: sequence[k], lat: points[k].lat, lon: points[k].lng });
 		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => joinEdge[k] === true);
-		const hit = roadCrossingAt(entry, at(i), at(prev), at(next));
+		const hit = roadCrossingAt(entry, at(i), at(prev), at(next), { overJoin: prev !== i - 1 || next !== i + 1 });
 		if (!hit) continue;
 		const name = hit.name ? hit.name.slice(0, MAX_NAME_LENGTH) : null;
 		const last = roadCrossings[roadCrossings.length - 1];
