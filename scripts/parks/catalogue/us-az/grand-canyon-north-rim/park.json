@@ -43,7 +43,9 @@
    },
    {
     "trails": "Transept Trail between the campground and the administrative area; the administrative area",
-    "closure": "After the 2025 Dragon Bravo Fire, NPS's 2026 North Rim map (last updated July 2, 2026) lists the Transept Trail as closed between the campground and the administrative area and between the campground and the former Grand Canyon Lodge, open only beside the campground, and marks the administrative area closed. All three courses run the Transept Trail from the campground south to the Nature Trail and the Nature Trail beside the administrative area, and the half marathon also runs the Transept Trail from the Nature Trail south to the former Lodge. NPS gives no reopening date, so this entry closes nothing in the database by itself: check the North Rim status page before the 2027 season and date or lift it then.",
+    "closure": "After the 2025 Dragon Bravo Fire, NPS's 2026 North Rim map (last updated July 2, 2026) lists the Transept Trail as closed between the campground and the administrative area and between the campground and the former Grand Canyon Lodge, open only beside the campground, and marks the administrative area closed. All three courses run the Transept Trail from the campground south to the Nature Trail and the Nature Trail beside the administrative area, and the half marathon also runs the Transept Trail from the Nature Trail south to the former Lodge. NPS gives no reopening date, so the closure is recorded open-ended, already in force, and all three courses stay seasonal after the winter closure ends until a reopening date is set here (decisions § 2864, § 2866): check the North Rim status page before the 2027 season.",
+    "courses": "all",
+    "reopens_on": null,
     "source_urls": [
      "https://www.nps.gov/grca/upload/2026-North-Rim-Pocket-Map-508.pdf",
      "https://www.nps.gov/grca/northrimstatus.htm"
