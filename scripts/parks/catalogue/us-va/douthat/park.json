@@ -11,7 +11,7 @@
   "osm_boundary": "relation/10175521"
  },
  "trail_review": {
-  "checked_at": "2026-11-29",
+  "checked_at": "2026-12-03",
   "source_urls": [
    "https://www.dcr.virginia.gov/state-parks/douthat",
    "https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-douthat.pdf",
@@ -65,7 +65,10 @@
    "1459927625": "unnamed path in OSM; not matched to a trail of DCR's trail guide, so courses stay on named DCR trails",
    "1459927626": "unnamed path in OSM; not matched to a trail of DCR's trail guide, so courses stay on named DCR trails"
   },
-  "fords": []
+  "fords": [],
+  "access_notes": [
+   "Ways 1086817104 (Blue Suck Falls Trail) and 1441982615 and 1457566383 (Heron Run Trail), designated for the re-picked 5K, are pieces of trails the DCR Douthat trail guide lists: Blue Suck Falls Trail, 3.2 mi, hiking and bike, and Heron Run Trail, 0.8 mi, hiking (https://www.dcr.virginia.gov/state-parks/document/data/trail-guide-douthat.pdf, checked 2026-12-03)."
+  ]
  },
  "courses": [],
  "race_courses": [
