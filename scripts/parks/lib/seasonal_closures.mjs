@@ -14,7 +14,7 @@
 //                one-off closure already in force;
 //   reopens_on:  the first open day again, in the same form ("MM-DD" yearly,
 //                "YYYY-MM-DD" one-off), or null for a closure the land
-//                manager gives no end date for (decisions § 2866): from its
+//                manager gives no end date for (decisions § 2872): from its
 //                "YYYY-MM-DD" closed_from, or now when that is absent, it
 //                closes the course until someone sets the date. null is
 //                written out, never left out, so a forgotten date is refused

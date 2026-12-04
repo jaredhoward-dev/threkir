@@ -92,7 +92,7 @@ no longer applies.
 |---|---|
 | **Current status across tiers, the per-step bring-up checklist, and the feature-parity backlog — read this first to orient** | [../../docs/custom_watch/roadmap.md](../../docs/custom_watch/roadmap.md) |
 | Dated milestone record of the tier-1 effort — what was built, when, and where the evidence lives | [../../docs/custom_watch/tier1_log.md](../../docs/custom_watch/tier1_log.md) |
-| Strategic framing — why ultra, who we'd compete with, where we can credibly win | [../../docs/custom_watch/competitive_landscape.md](../../docs/custom_watch/competitive_landscape.md) |
+| Strategic framing — why ultra, who we'd compete with, where we can credibly win | Kept in the private companion repo |
 | Product vision — ultra niche + the 10 product requirements that fall out of it | [../../docs/custom_watch/vision.md](../../docs/custom_watch/vision.md) |
 | Concrete BOM — chip picks per subsystem, ~$110 production BOM at 10k units | [../../docs/custom_watch/bom.md](../../docs/custom_watch/bom.md) |
 | Cost tiers — $1–2k bench, $15–250k wearable, $300–600k production-intent | [../../docs/custom_watch/prototyping.md](../../docs/custom_watch/prototyping.md) |

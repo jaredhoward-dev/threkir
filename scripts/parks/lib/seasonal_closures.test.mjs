@@ -25,7 +25,7 @@ test('courseClosureOrThrow: a yearly season needs both ends yearly; a one-off ma
 	assert.throws(() => courseClosureOrThrow(['05-15'], 'x'), /must be an object/);
 });
 
-test('courseClosureOrThrow: a closure with no reopening date is open-ended, written as null (decisions § 2866)', () => {
+test('courseClosureOrThrow: a closure with no reopening date is open-ended, written as null (decisions § 2872)', () => {
 	assert.deepEqual(courseClosureOrThrow({ closed_from: null, reopens_on: null }, 'x'), { closed_from: null, reopens_on: null });
 	assert.deepEqual(courseClosureOrThrow({ reopens_on: null }, 'x'), { closed_from: null, reopens_on: null });
 	assert.deepEqual(courseClosureOrThrow({ closed_from: '2026-08-01', reopens_on: null }, 'x'), { closed_from: '2026-08-01', reopens_on: null });

@@ -1,5 +1,5 @@
 -- Open-ended closures on park courses (migration 20280121100000, decisions
--- § 2866): a closure with no reopening date passes the closure-list check and
+-- § 2872): a closure with no reopening date passes the closure-list check and
 -- a malformed one still does not; the first-open-day walk ends at 'infinity'
 -- inside one (and when a dated closure runs into one); the load and the sync
 -- close the course `seasonal` with no reopening day and the open-ended flag,
@@ -152,7 +152,7 @@ select is(pg_temp.state(), 'seasonal:-:true',
   'a course the catalogue puts back inside an open-ended closure loads seasonal');
 
 -- A dated closure and an open-ended one on the same course (the North Rim's
--- winter closure and its Transept closure, decisions § 2866): the dated one
+-- winter closure and its Transept closure, decisions § 2872): the dated one
 -- ending leaves the course seasonal with no day, and only dating the
 -- open-ended one reopens it.
 select pg_temp.load((select j from manifests where k = 'base'));

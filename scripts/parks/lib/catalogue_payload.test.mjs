@@ -579,7 +579,7 @@ test('a course carries its seasonal closures to the load, checked again (decisio
 	assert.throws(() => cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: many }] }), squareOnly), /21 seasonal closures, over the 20/);
 });
 
-test('a closure with no reopening date reaches the load as reopens_on null; one missing the key does not (decisions § 2866)', () => {
+test('a closure with no reopening date reaches the load as reopens_on null; one missing the key does not (decisions § 2872)', () => {
 	const course = manifest().courses[0];
 	assert.deepEqual(
 		cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: [{ closed_from: '2026-08-01', reopens_on: null }] }] }), squareOnly)
