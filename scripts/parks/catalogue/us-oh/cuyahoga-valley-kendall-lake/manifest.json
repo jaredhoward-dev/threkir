@@ -12,13 +12,7 @@
     "osm_boundary": "relation/1286297"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "cuyahoga-valley-kendall-lake-5k",
-        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 5,
@@ -50,38 +44,38 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4929.7,
+      "lap_m": 4919.6,
       "lead_in_m": 87.9,
-      "start_line_from_lead_in_start_m": 52.7,
+      "start_line_from_lead_in_start_m": 47.7,
       "start_finish": {
-        "lat": 41.21666,
-        "lng": -81.523561
+        "lat": 41.216672,
+        "lng": -81.523619
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/281212394,way/399248511,way/539542353,way/545849863,way/545849864,way/593465405,way/593465406,way/593465407,way/593465408,way/594286597,way/779128861,way/779128862,way/982352422,way/982352424,way/1151052970,way/1151052971,way/1151052975,way/1151052976,way/1151061178,way/1151094317,way/1151094318",
       "source_checked_at": "2026-12-02",
       "geojson": "cuyahoga-valley-kendall-lake-5k.geojson",
-      "elevation_m": 98,
+      "elevation_m": 99,
       "checkpoints": [
         {
-          "lat": 41.211143,
-          "lng": -81.510984
+          "lat": 41.211182,
+          "lng": -81.511014
         },
         {
-          "lat": 41.209458,
-          "lng": -81.518984
+          "lat": 41.209491,
+          "lng": -81.518943
         },
         {
-          "lat": 41.213772,
-          "lng": -81.527221
+          "lat": 41.213735,
+          "lng": -81.527189
         }
       ],
       "waypoint_count": 176,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park at the Kendall Lake lot off Truxell Road (no fee). The start line is on the trail about 170 m south-east of the lot, about 35 m short of the Cross Country Trail.",
+        "getting_there": "Park at the Kendall Lake lot off Truxell Road (no fee). The start line is on the trail about 160 m south-east of the lot, about 40 m short of the Cross Country Trail.",
         "steps": [
           {
             "kind": "start",
@@ -97,7 +91,7 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Cross Country Trail",
-            "at_m": 35
+            "at_m": 40
           },
           {
             "kind": "checkpoint",
@@ -108,13 +102,13 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2414
+            "at_m": 2419
           },
           {
             "kind": "climb",
             "gain_m": 21,
             "length_m": 420,
-            "at_m": 2435
+            "at_m": 2440
           },
           {
             "kind": "checkpoint",
@@ -126,36 +120,36 @@
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 2980
+            "at_m": 2985
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 3424
+            "at_m": 3429
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3500
+            "at_m": 3505
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3571
+            "at_m": 3576
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 3677
+            "at_m": 3682
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 3677
+            "at_m": 3682
           },
           {
             "kind": "checkpoint",
@@ -167,65 +161,65 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3840
+            "at_m": 3845
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 3840
+            "at_m": 3845
           },
           {
             "kind": "climb",
             "gain_m": 23,
             "length_m": 200,
-            "at_m": 3870
+            "at_m": 3875
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4238
+            "at_m": 4243
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Lake Trail",
-            "at_m": 4319
+            "at_m": 4324
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4369
+            "at_m": 4375
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Lake / Cross Country Trail",
-            "at_m": 4614
+            "at_m": 4619
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4806
+            "at_m": 4811
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4860
+            "at_m": 4865
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lake / Cross Country Trail",
-            "at_m": 4904
+            "at_m": 4910
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4965
+            "at_m": 4960
           },
           {
             "kind": "finish",
@@ -234,12 +228,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 5220789389 and straight back (5.0 m each way, at 4874 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "cuyahoga-valley-kendall-lake-10k",
