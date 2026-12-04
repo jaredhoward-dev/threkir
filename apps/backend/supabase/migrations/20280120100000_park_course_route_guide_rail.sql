@@ -2,7 +2,7 @@
 -- railway at grade (issue #1545, decisions § 2827): a new `rail` step kind,
 -- `{ kind: 'rail', at_m }`, with no other field, written where the course's
 -- walked node sequence crosses a running railway (`railway=rail`,
--- `light_rail` or `narrow_gauge`, not on a bridge or in a tunnel) on a node it
+-- `light_rail`, `narrow_gauge` or `preserved`, not on a bridge or in a tunnel) on a node it
 -- shares with the line. Every client renders it as "cross the railway: stop,
 -- look and listen for trains".
 --
