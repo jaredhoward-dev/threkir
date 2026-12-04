@@ -5,7 +5,7 @@
 // rule is unit-tested in `course_geometry.test.mjs`.
 
 /** @typedef {{ lat: number, lon: number, ele?: number | null }} SnapshotNode */
-/** @typedef {{ id: number, nodes: number[], tags?: Record<string, string>, join?: true, connector?: true }} SnapshotWay */
+/** @typedef {{ id: number, nodes: number[], tags?: Record<string, string>, join?: true, connector?: true, realigned?: true }} SnapshotWay */
 /** @typedef {{ lat: number, lng: number, ele?: number | null }} LatLng */
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -400,6 +400,7 @@ export function assertFootAccess(sequence, ways, footConfirmed = {}) {
  *   road_connectors?: Record<string, string>,
  *   joins?: Array<{ nodes: number[], reason: string }>,
  *   land_manager_connectors?: Array<{ nodes: number[], layer_url: string, feature_id: number, reason: string }>,
+ *   land_manager_realignments?: Array<{ way: number, nodes: number[], layer_url: string, feature_id: number, reason: string, name_alias_source?: string }>,
  *   access_notes?: string[],
  * }} TrailReview
  */
