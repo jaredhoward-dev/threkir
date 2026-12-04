@@ -4,12 +4,13 @@
 -- inside one (and when a dated closure runs into one); the load and the sync
 -- close the course `seasonal` with no reopening day and the open-ended flag,
 -- an operator's opening holds, a reopening date set later is stored and
--- reopens the course on that day, and a course the catalogue reopens after
--- removal takes its open-ended season afresh.
+-- reopens the course on that day, a course the catalogue reopens after
+-- removal takes its open-ended season afresh, and a dated closure ending beside
+-- an open-ended one leaves the course seasonal until that one is dated.
 
 begin;
 
-select plan(23);
+select plan(27);
 
 -- ── The closure list ──
 select ok(private.park_course_seasonal_closures_ok(
@@ -149,6 +150,34 @@ update park_courses set status_note = 'Removed from the park catalogue.' where s
 select pg_temp.load((select j from manifests where k = 'open_ended'));
 select is(pg_temp.state(), 'seasonal:-:true',
   'a course the catalogue puts back inside an open-ended closure loads seasonal');
+
+-- A dated closure and an open-ended one on the same course (the North Rim's
+-- winter closure and its Transept closure, decisions § 2866): the dated one
+-- ending leaves the course seasonal with no day, and only dating the
+-- open-ended one reopens it.
+select pg_temp.load((select j from manifests where k = 'base'));
+select is(pg_temp.state(), 'open:-:false', 'a load with no closures reopens the course');
+select pg_temp.load((select jsonb_set(j, '{courses,0,seasonal_closures}', jsonb_build_array(
+    jsonb_build_object('closed_from', to_char(pg_temp.today() - 10, 'YYYY-MM-DD'),
+                       'reopens_on', to_char(pg_temp.today() + 5, 'YYYY-MM-DD')),
+    jsonb_build_object('closed_from', null, 'reopens_on', null)))
+  from manifests where k = 'base'));
+select is(pg_temp.state(), 'seasonal:-:true',
+  'a dated closure in force beside an open-ended one loads seasonal with no reopening day');
+select pg_temp.set_closures(jsonb_build_array(
+  jsonb_build_object('closed_from', to_char(pg_temp.today() - 10, 'YYYY-MM-DD'),
+                     'reopens_on', to_char(pg_temp.today() - 1, 'YYYY-MM-DD')),
+  jsonb_build_object('closed_from', null, 'reopens_on', null)));
+select pg_temp.sync();
+select is(pg_temp.state(), 'seasonal:-:true',
+  'when the dated closure ends the open-ended one keeps the course seasonal, with no day stored');
+select pg_temp.set_closures(jsonb_build_array(
+  jsonb_build_object('closed_from', to_char(pg_temp.today() - 10, 'YYYY-MM-DD'),
+                     'reopens_on', to_char(pg_temp.today() - 1, 'YYYY-MM-DD')),
+  jsonb_build_object('closed_from', null, 'reopens_on', to_char(pg_temp.today() - 1, 'YYYY-MM-DD'))));
+select pg_temp.sync();
+select is(pg_temp.state(), 'open:-:false',
+  'dating the open-ended closure in the past reopens the course');
 
 select throws_ok(
   $$select pg_temp.load((select j from manifests where k = 'malformed'))$$,
