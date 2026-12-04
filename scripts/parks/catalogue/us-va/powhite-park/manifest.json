@@ -11,8 +11,7 @@
     "osm_boundary": "relation/9294688"
   },
   "release": {
-    "status": "staged",
-    "reason": "Go-live gate failed: powhite-park-5k: stub; powhite-park-10k: stub. Details in the manifest gate_failures."
+    "status": "live"
   },
   "gate": {
     "version": 5,
@@ -44,46 +43,34 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4604.9,
+      "lap_m": 4631.1,
       "lead_in_m": 445.4,
-      "start_line_from_lead_in_start_m": 247.9,
+      "start_line_from_lead_in_start_m": 261,
       "start_finish": {
-        "lat": 37.520244,
-        "lng": -77.527532
+        "lat": 37.520356,
+        "lng": -77.527499
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/303810222,way/303810225,way/303810226,way/303810227,way/303810229,way/303810231,way/303810232,way/303810236,way/517040247,way/565481361,way/565481366,way/570752216,way/570752218,way/570752689,way/1135565457",
       "source_checked_at": "2026-11-19",
       "geojson": "powhite-park-5k.geojson",
-      "elevation_m": 97,
+      "elevation_m": 99,
       "checkpoints": [
         {
-          "lat": 37.522628,
-          "lng": -77.523426
+          "lat": 37.522555,
+          "lng": -77.523541
         },
         {
-          "lat": 37.523881,
-          "lng": -77.521303
+          "lat": 37.523776,
+          "lng": -77.521372
         },
         {
-          "lat": 37.525629,
-          "lng": -77.523827
+          "lat": 37.525513,
+          "lng": -77.523803
         }
       ],
-      "start_gate": {
-        "lat": 37.520244,
-        "lng": -77.527532,
-        "bearing_deg": 23.4,
-        "half_width_m": 15
-      },
-      "end_gate": {
-        "lat": 37.520244,
-        "lng": -77.527532,
-        "bearing_deg": 203.4,
-        "half_width_m": 15
-      },
-      "waypoint_count": 343,
+      "waypoint_count": 342,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -102,36 +89,36 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 150
+            "at_m": 137
           },
           {
             "kind": "climb",
             "gain_m": 26,
             "length_m": 690,
-            "at_m": 150
+            "at_m": 137
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 169
+            "at_m": 156
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 198
+            "at_m": 184
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 359
+            "at_m": 345
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Powhite Park Loop Trail",
-            "at_m": 1057
+            "at_m": 1044
           },
           {
             "kind": "checkpoint",
@@ -143,48 +130,54 @@
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 1550
+            "at_m": 1537
           },
           {
             "kind": "climb",
-            "gain_m": 20,
-            "length_m": 310,
-            "at_m": 1550
+            "gain_m": 13,
+            "length_m": 140,
+            "at_m": 1537
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1694
+            "at_m": 1681
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 1826
-          },
-          {
-            "kind": "surface",
-            "surface": "unpaved",
-            "at_m": 1826
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 2011
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 110,
+            "at_m": 1757
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2179
+            "at_m": 1839
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 1839
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2024
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2193
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Powhite Park Loop Trail",
-            "at_m": 2441
+            "at_m": 2454
           },
           {
             "kind": "checkpoint",
@@ -196,30 +189,30 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2522
+            "at_m": 2535
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2784
+            "at_m": 2797
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2841
+            "at_m": 2854
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Powhite Park Loop Trail",
-            "at_m": 3144
+            "at_m": 3157
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 3144
+            "at_m": 3157
           },
           {
             "kind": "checkpoint",
@@ -231,39 +224,39 @@
             "kind": "climb",
             "gain_m": 19,
             "length_m": 350,
-            "at_m": 3931
+            "at_m": 3944
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4121
+            "at_m": 4134
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 4121
+            "at_m": 4134
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Powhite Park Loop Trail",
-            "at_m": 4454
+            "at_m": 4468
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 4454
+            "at_m": 4468
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4831
+            "at_m": 4844
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 4850
+            "at_m": 4863
           },
           {
             "kind": "finish",
@@ -272,16 +265,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 5487062117 and straight back (31.2 m each way, at 1528 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        },
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 5487062107 and straight back (23.4 m each way, at 1616 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "powhite-park-10k",
@@ -290,23 +274,23 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4604.9,
+      "lap_m": 4631.1,
       "lead_in_m": 445.4,
-      "start_line_from_lead_in_start_m": 50.3,
+      "start_line_from_lead_in_start_m": 76.6,
       "start_finish": {
-        "lat": 37.5186,
-        "lng": -77.527624
+        "lat": 37.518822,
+        "lng": -77.527722
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/303810222,way/303810225,way/303810226,way/303810227,way/303810229,way/303810231,way/303810232,way/303810236,way/517040247,way/565481361,way/565481366,way/570752216,way/570752218,way/570752689,way/1135565457",
       "source_checked_at": "2026-11-19",
       "geojson": "powhite-park-10k.geojson",
-      "elevation_m": 178,
+      "elevation_m": 187,
       "checkpoints": [
         {
-          "lat": 37.522714,
-          "lng": -77.52324
+          "lat": 37.522591,
+          "lng": -77.523494
         },
         {
           "lat": 37.523784,
@@ -321,15 +305,15 @@
           "lng": -77.522064
         },
         {
-          "lat": 37.523511,
-          "lng": -77.522613
+          "lat": 37.52355,
+          "lng": -77.522894
         },
         {
-          "lat": 37.525799,
-          "lng": -77.523836
+          "lat": 37.525564,
+          "lng": -77.523817
         }
       ],
-      "waypoint_count": 663,
+      "waypoint_count": 669,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -348,36 +332,36 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 348
+            "at_m": 322
           },
           {
             "kind": "climb",
             "gain_m": 26,
             "length_m": 690,
-            "at_m": 348
+            "at_m": 322
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 366
+            "at_m": 340
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 395
+            "at_m": 369
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 556
+            "at_m": 530
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Powhite Park Loop Trail",
-            "at_m": 1254
+            "at_m": 1228
           },
           {
             "kind": "checkpoint",
@@ -389,23 +373,29 @@
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 1748
+            "at_m": 1722
           },
           {
             "kind": "climb",
-            "gain_m": 20,
-            "length_m": 310,
-            "at_m": 1748
+            "gain_m": 13,
+            "length_m": 140,
+            "at_m": 1722
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1892
+            "at_m": 1866
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 110,
+            "at_m": 1942
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
             "way": "path",
             "at_m": 2024
           },
@@ -534,12 +524,12 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 9634
+            "at_m": 9660
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 9652
+            "at_m": 9678
           },
           {
             "kind": "finish",
@@ -548,16 +538,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 5487062117 and straight back (31.2 m each way, at 1528 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        },
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 5487062107 and straight back (23.4 m each way, at 1616 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        }
-      ]
+      "gate_failures": []
     }
   ]
 }
