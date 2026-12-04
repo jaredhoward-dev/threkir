@@ -1,0 +1,162 @@
+{
+  "park": {
+    "slug": "discovery-park-seattle",
+    "name": "Discovery Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-WA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.seattle.gov/parks/allparks/discovery-park",
+    "osm_boundary": "relation/4874562"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 4,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [
+    {
+      "slug": "discovery-park-loop-trail",
+      "name": "Discovery Park Loop Trail",
+      "course_shape": "loop",
+      "direction": "clockwise",
+      "surface": "trail",
+      "difficulty": "moderate",
+      "geometry_source": "osm",
+      "source_ref": "way/170013780,way/1314061021,way/384172551,way/384172550,way/1314061022,way/1314064525,way/1314064526,way/270260673,way/1314061024,way/1314064534,way/159547043,way/1415499540,way/1415499539,way/43033817,way/1314061020",
+      "source_checked_at": "2026-12-04",
+      "geojson": "discovery-park-loop-trail.geojson",
+      "distance_m": 4541,
+      "elevation_m": 83,
+      "published_distance_m": 4506,
+      "published_deviation_pct": 0.8,
+      "published_source": "https://fodp.org/wp-content/uploads/2025/02/Discovery-Park-map-2025.pdf",
+      "checkpoints": [
+        {
+          "lat": 47.654654,
+          "lng": -122.413037
+        },
+        {
+          "lat": 47.657229,
+          "lng": -122.42255
+        },
+        {
+          "lat": 47.66356,
+          "lng": -122.420843
+        },
+        {
+          "lat": 47.663157,
+          "lng": -122.413153
+        }
+      ],
+      "waypoint_count": 194,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the East Lot, on Discovery Park Boulevard by 36th Avenue West, next to the closed Visitor Center. The start is on the Loop Trail west of the lot, where it meets the car-free stretch of Utah Street. Run clockwise, heading south first. The Loop Trail is foot-only: bicycles are allowed on paved roads only.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Loop Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 20
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 200,
+            "at_m": 35
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 490,
+            "at_m": 382
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Carolina Street",
+            "at_m": 702
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 908,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1816,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Park Boulevard",
+            "at_m": 2396
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2725,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3633,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "climb",
+            "gain_m": 13,
+            "length_m": 320,
+            "at_m": 3708
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Illinois Avenue",
+            "at_m": 3821
+          },
+          {
+            "kind": "finish",
+            "at_m": 4541
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
