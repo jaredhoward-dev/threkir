@@ -6350,6 +6350,7 @@
   "parkGuideCrossRoadNamed": "{at} : traversez la route {name}. Attention aux voitures.",
   "parkGuideCrossRoadSignal": "{at} : traversez la route au feu.",
   "parkGuideCrossRoadNamedSignal": "{at} : traversez la route {name} au feu.",
+  "parkGuideRail": "{at} : traversez la voie ferrée. Arrêtez-vous, regardez et écoutez si un train arrive.",
   "parkGuideSurfacePaved": "{at} : revêtement goudronné à partir d'ici.",
   "parkGuideSurfaceGravel": "{at} : gravier à partir d'ici.",
   "parkGuideSurfaceDirt": "{at} : sentier en terre à partir d'ici.",

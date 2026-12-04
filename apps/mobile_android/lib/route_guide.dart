@@ -38,6 +38,7 @@ const List<String> kGuideStepKinds = [
   'junction',
   'road',
   'crossing',
+  'rail',
   'surface',
   'climb',
   'checkpoint',
@@ -206,6 +207,11 @@ RouteGuideStep? _readStep(Object? raw) {
         name: name,
         signal: s['signal'] == true ? true : null,
       );
+    case 'rail':
+      // A railway crossed at grade (decisions § 2827): no field of its own.
+      return s.keys.any((k) => k != 'kind' && k != 'at_m')
+          ? null
+          : RouteGuideStep(kind: 'rail', atM: atM);
     case 'surface':
       final surface = _oneOf(kGuideSurfaces, s['surface']);
       return surface == null
@@ -315,6 +321,7 @@ const List<String> kGuideLineKeys = [
   'crossRoadNamed',
   'crossRoadSignal',
   'crossRoadNamedSignal',
+  'rail',
   'surfacePaved',
   'surfaceGravel',
   'surfaceDirt',
@@ -429,6 +436,8 @@ List<GuideLine> routeGuideLines(RouteGuide guide) {
         rest.add(_turnaroundLine(s));
       case 'crossing':
         rest.add(_crossingLine(s));
+      case 'rail':
+        rest.add(GuideLine('rail', at: s.atM));
       case 'surface':
         rest.add(GuideLine(_surfaceKey[s.surface]!, at: s.atM));
       case 'climb':
@@ -532,6 +541,12 @@ const int kGuideSectionM = 5000;
         body.add((at: s.atM, line: line));
       case 'crossing':
         body.add((at: s.atM, line: _crossingLine(s)));
+      case 'rail':
+        // A railway is crossed with care every time, so the short view keeps
+        // lap 1's with the turns (decisions § 2827).
+        final line = GuideLine('rail', at: s.atM);
+        if (lapAt == null || s.atM < lapAt) turns.add(line);
+        body.add((at: s.atM, line: line));
       case 'surface':
         body.add(
             (at: s.atM, line: GuideLine(_surfaceKey[s.surface]!, at: s.atM)));
@@ -677,6 +692,7 @@ const Map<String, String> guideEn = {
   'crossRoadNamed': '{at}: cross {name}. Watch for cars.',
   'crossRoadSignal': '{at}: cross the road at the traffic light.',
   'crossRoadNamedSignal': '{at}: cross {name} at the traffic light.',
+  'rail': '{at}: cross the railway. Stop, look and listen for trains.',
   'surfacePaved': '{at}: paved from here.',
   'surfaceGravel': '{at}: gravel from here.',
   'surfaceDirt': '{at}: dirt trail from here.',
@@ -763,6 +779,7 @@ String guideLineMessage(
     'crossRoadSignal' => l10n.parkGuideCrossRoadSignal(s('at')),
     'crossRoadNamedSignal' =>
       l10n.parkGuideCrossRoadNamedSignal(s('at'), s('name')),
+    'rail' => l10n.parkGuideRail(s('at')),
     'surfacePaved' => l10n.parkGuideSurfacePaved(s('at')),
     'surfaceGravel' => l10n.parkGuideSurfaceGravel(s('at')),
     'surfaceDirt' => l10n.parkGuideSurfaceDirt(s('at')),

@@ -8283,6 +8283,7 @@ export const messages = {
 	"parks.guide.crossRoadNamed": "{at}：道路（{name}）を渡ります。車に注意してください。",
 	"parks.guide.crossRoadSignal": "{at}：信号で道路を渡ります。",
 	"parks.guide.crossRoadNamedSignal": "{at}：信号で道路（{name}）を渡ります。",
+	"parks.guide.rail": "{at}：線路を渡ります。立ち止まり、列車が来ないか目と耳で確かめてください。",
 	"parks.guide.surfacePaved": "{at}：ここから舗装路。",
 	"parks.guide.surfaceGravel": "{at}：ここから砂利道。",
 	"parks.guide.surfaceDirt": "{at}：ここから土の道。",

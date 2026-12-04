@@ -23954,6 +23954,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String parkGuideRail(String at) {
+    return '$at: atravesse a linha férrea. Pare, olhe e escute se vem algum comboio.';
+  }
+
+  @override
   String parkGuideSurfacePaved(String at) {
     return '$at: piso asfaltado a partir daqui.';
   }
@@ -48993,6 +48998,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String parkGuideCrossRoadNamedSignal(String at, String name) {
     return '$at: atravesse a estrada $name no semáforo.';
+  }
+
+  @override
+  String parkGuideRail(String at) {
+    return '$at: atravesse a linha do trem. Pare, olhe e escute se vem algum trem.';
   }
 
   @override

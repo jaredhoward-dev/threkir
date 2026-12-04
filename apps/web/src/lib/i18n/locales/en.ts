@@ -8320,6 +8320,7 @@ export const en = {
 	"parks.guide.crossRoadNamed": "{at}: cross {name}. Watch for cars.",
 	"parks.guide.crossRoadSignal": "{at}: cross the road at the traffic light.",
 	"parks.guide.crossRoadNamedSignal": "{at}: cross {name} at the traffic light.",
+	"parks.guide.rail": "{at}: cross the railway. Stop, look and listen for trains.",
 	"parks.guide.surfacePaved": "{at}: paved from here.",
 	"parks.guide.surfaceGravel": "{at}: gravel from here.",
 	"parks.guide.surfaceDirt": "{at}: dirt trail from here.",
