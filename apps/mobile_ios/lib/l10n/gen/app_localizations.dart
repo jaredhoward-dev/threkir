@@ -37100,7 +37100,7 @@ abstract class AppLocalizations {
   /// **'{at}: cross {name} at the traffic light.'**
   String parkGuideCrossRoadNamedSignal(String at, String name);
 
-  /// Park course route guide (#1545, web parks.guide.rail): a railway crossed at grade (decisions § 2827).
+  /// Park course route guide (web parks.guide.rail): a railway crossed at grade (decisions § 2827).
   ///
   /// In en, this message translates to:
   /// **'{at}: cross the railway. Stop, look and listen for trains.'**
