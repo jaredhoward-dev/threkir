@@ -20,7 +20,7 @@
     ]
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -31,6 +31,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"

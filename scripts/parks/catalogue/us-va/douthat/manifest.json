@@ -11,10 +11,16 @@
     "osm_boundary": "relation/10175521"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "douthat-5k",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +31,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -208,7 +215,12 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 13367761684 and straight back (18.6 m each way, at 4070 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     },
     {
       "slug": "douthat-10k",

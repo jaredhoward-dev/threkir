@@ -11,10 +11,11 @@
     "osm_boundary": "relation/9294688"
   },
   "release": {
-    "status": "live"
+    "status": "staged",
+    "reason": "Go-live gate failed: powhite-park-5k: stub; powhite-park-10k: stub. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +26,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -270,7 +272,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 5487062117 and straight back (31.2 m each way, at 1528 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        },
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 5487062107 and straight back (23.4 m each way, at 1616 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     },
     {
       "slug": "powhite-park-10k",
@@ -537,7 +548,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 5487062117 and straight back (31.2 m each way, at 1528 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        },
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 5487062107 and straight back (23.4 m each way, at 1616 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     }
   ]
 }

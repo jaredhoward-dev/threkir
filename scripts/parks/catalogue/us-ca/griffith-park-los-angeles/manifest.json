@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +25,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -42,48 +43,54 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4943,
+      "lap_m": 4950,
       "lead_in_m": 88.9,
-      "start_line_from_lead_in_start_m": 60.4,
+      "start_line_from_lead_in_start_m": 63.9,
       "start_finish": {
-        "lat": 34.126451,
-        "lng": -118.304835
+        "lat": 34.12647,
+        "lng": -118.304805
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/130510352,way/130510359,way/130510364,way/130510377,way/130510379,way/130510382,way/169053306,way/174409649,way/174409655,way/174409660,way/338573939,way/377575218,way/377575219,way/377575220,way/861162412,way/863845643,way/943443715,way/1235966585,way/1235966587,way/1235966589,way/1235966590,way/1235966591,way/1235966593,way/1240887880,way/1240887884",
+      "source_ref": "way/130510352,way/130510359,way/130510364,way/130510377,way/130510379,way/130510382,way/169053306,way/174409649,way/174409655,way/174409660,way/338573939,way/377575218,way/377575219,way/377575220,way/861162412,way/863845643,way/943443715,way/1235966585,way/1235966587,way/1235966589,way/1235966590,way/1235966591,way/1240887880,way/1240887884",
       "source_checked_at": "2026-12-04",
       "geojson": "griffith-park-5k.geojson",
-      "elevation_m": 208,
+      "elevation_m": 209,
       "checkpoints": [
         {
-          "lat": 34.129262,
-          "lng": -118.299092
+          "lat": 34.129272,
+          "lng": -118.299056
         },
         {
-          "lat": 34.133995,
-          "lng": -118.300224
+          "lat": 34.133974,
+          "lng": -118.300196
         },
         {
-          "lat": 34.134417,
-          "lng": -118.302854
+          "lat": 34.134448,
+          "lng": -118.30286
         },
         {
-          "lat": 34.129998,
-          "lng": -118.303579
+          "lat": 34.12999,
+          "lng": -118.303542
         },
         {
-          "lat": 34.129201,
-          "lng": -118.300875
+          "lat": 34.129181,
+          "lng": -118.300905
         }
       ],
       "start_gate": {
-        "lat": 34.126451,
-        "lng": -118.304835,
-        "bearing_deg": 52.3,
+        "lat": 34.12647,
+        "lng": -118.304805,
+        "bearing_deg": 52.2,
         "half_width_m": 15
       },
-      "waypoint_count": 250,
+      "end_gate": {
+        "lat": 34.12647,
+        "lng": -118.304805,
+        "bearing_deg": 232.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 254,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -109,59 +116,53 @@
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 892
+            "at_m": 888
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 892
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 944
+            "at_m": 888
           },
           {
             "kind": "climb",
-            "gain_m": 21,
-            "length_m": 220,
-            "at_m": 987
+            "gain_m": 22,
+            "length_m": 260,
+            "at_m": 950
           },
           {
             "kind": "junction",
-            "turn": "right",
+            "turn": "left",
             "way": "path",
-            "at_m": 1009
+            "at_m": 990
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Hogback Trail",
-            "at_m": 1055
+            "at_m": 1059
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1055
+            "at_m": 1059
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "North Trail",
-            "at_m": 1210
+            "at_m": 1213
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 1529
+            "at_m": 1532
           },
           {
             "kind": "climb",
             "gain_m": 15,
             "length_m": 120,
-            "at_m": 1529
+            "at_m": 1532
           },
           {
             "kind": "checkpoint",
@@ -173,24 +174,24 @@
             "kind": "climb",
             "gain_m": 33,
             "length_m": 100,
-            "at_m": 1822
+            "at_m": 1825
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "fire_road",
-            "at_m": 2257
+            "at_m": 2260
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Mount Hollywood Drive",
-            "at_m": 2336
+            "at_m": 2339
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 2336
+            "at_m": 2339
           },
           {
             "kind": "checkpoint",
@@ -202,18 +203,18 @@
             "kind": "junction",
             "turn": "left",
             "name": "3 Mile Trail",
-            "at_m": 2919
+            "at_m": 2922
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 2919
+            "at_m": 2922
           },
           {
             "kind": "climb",
             "gain_m": 87,
             "length_m": 1180,
-            "at_m": 2919
+            "at_m": 2922
           },
           {
             "kind": "checkpoint",
@@ -225,13 +226,13 @@
             "kind": "junction",
             "turn": "right",
             "way": "fire_road",
-            "at_m": 3856
+            "at_m": 3860
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "fire_road",
-            "at_m": 4098
+            "at_m": 4102
           },
           {
             "kind": "checkpoint",
@@ -243,19 +244,19 @@
             "kind": "junction",
             "turn": "left",
             "way": "fire_road",
-            "at_m": 4267
+            "at_m": 4270
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Palm & Succulent Garden Path",
-            "at_m": 4644
+            "at_m": 4648
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Mount Hollywood Trail",
-            "at_m": 4971
+            "at_m": 4975
           },
           {
             "kind": "finish",

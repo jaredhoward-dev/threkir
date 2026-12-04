@@ -11,10 +11,20 @@
     "osm_boundary": "way/481330911"
   },
   "release": {
-    "status": "live"
+    "status": "live",
+    "held": [
+      {
+        "course": "poor-farm-5k",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      },
+      {
+        "course": "poor-farm-10k",
+        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
+      }
+    ]
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +35,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -242,7 +253,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 2838581926 and straight back (8.8 m each way, at 507 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        },
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 5593458321 and straight back (47.9 m each way, at 709 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     },
     {
       "slug": "poor-farm-10k",
@@ -487,7 +507,16 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": []
+      "gate_failures": [
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 2838581926 and straight back (8.8 m each way, at 507 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        },
+        {
+          "check": "stub",
+          "detail": "each lap runs out to node 5593458321 and straight back (47.9 m each way, at 709 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
+        }
+      ]
     },
     {
       "slug": "poor-farm-half",
