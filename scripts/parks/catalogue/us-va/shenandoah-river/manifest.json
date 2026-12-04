@@ -557,12 +557,6 @@
             "at_m": 20135
           },
           {
-            "kind": "climb",
-            "gain_m": 13,
-            "length_m": 190,
-            "at_m": 21023
-          },
-          {
             "kind": "finish",
             "at_m": 21097
           }

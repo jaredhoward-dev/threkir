@@ -158,12 +158,6 @@
             "at_m": 4674
           },
           {
-            "kind": "climb",
-            "gain_m": 28,
-            "length_m": 670,
-            "at_m": 4972
-          },
-          {
             "kind": "finish",
             "at_m": 5000
           }

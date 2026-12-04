@@ -970,8 +970,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 48,
-            "length_m": 880,
+            "gain_m": 31,
+            "length_m": 670,
             "at_m": 41523
           },
           {

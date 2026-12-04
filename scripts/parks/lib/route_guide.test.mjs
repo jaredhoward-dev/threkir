@@ -16,7 +16,7 @@ import {
 	TURNAROUND_MIN_M,
 	bearingDeg,
 	buildRouteGuide,
-	climbFromLine,
+	climbOnCourse,
 	climbs,
 	loopLandmark,
 	pointInRing,
@@ -335,15 +335,31 @@ test('a climb that begins on the lead-in is given from the start line, measured 
 	assert.equal(past.steps.filter((s) => s.kind === 'climb').length, 0);
 });
 
-test('climbFromLine keeps a climb past the line as found and cuts one across it', () => {
+test('climbOnCourse keeps a climb on the course as found and cuts one across either line', () => {
 	const pts = [{ ele: 0 }, { ele: null }, { ele: 10 }, { ele: 40 }];
 	const cum = [0, 50, 100, 400];
 	const found = { from: 0, to: 3, gainM: 40 };
-	assert.deepEqual(climbFromLine(pts, cum, found, 0), { atM: 0, gainM: 40, lengthM: 400 });
+	assert.deepEqual(climbOnCourse(pts, cum, found, 0), { atM: 0, gainM: 40, lengthM: 400 });
+	assert.deepEqual(climbOnCourse(pts, cum, found, 0, 400), { atM: 0, gainM: 40, lengthM: 400 });
 	// The line falls between node 0 and node 2 (node 1 has no elevation): 5 m there.
-	assert.deepEqual(climbFromLine(pts, cum, found, 50), { atM: 50, gainM: 35, lengthM: 350 });
-	assert.equal(climbFromLine(pts, cum, found, 400), null, 'over by the line');
-	assert.equal(climbFromLine(pts, cum, found, 390), null, 'what is left is too small');
+	assert.deepEqual(climbOnCourse(pts, cum, found, 50), { atM: 50, gainM: 35, lengthM: 350 });
+	assert.equal(climbOnCourse(pts, cum, found, 400), null, 'over by the line');
+	assert.equal(climbOnCourse(pts, cum, found, 390), null, 'what is left is too small');
+	// A finish at 250 m sits halfway up the last leg: 25 m there.
+	assert.deepEqual(climbOnCourse(pts, cum, found, 0, 250), { atM: 0, gainM: 25, lengthM: 250 });
+	assert.deepEqual(climbOnCourse(pts, cum, found, 50, 250), { atM: 50, gainM: 20, lengthM: 200 });
+	assert.equal(climbOnCourse(pts, cum, found, 0, 20), null, 'what is run before the finish is too small');
+	assert.equal(climbOnCourse(pts, cum, found, -100, 0), null, 'begins at the finish');
+});
+
+test('a climb that tops out past the finish is given to the finish line, measured to there', () => {
+	// The climb runs node 2 (111 m, 10 m) to node 3 (222 m, 30 m). A finish at
+	// 200 m leaves about 16 m over 89 m of it on the course.
+	const g = guide({ lengthM: 200, checkpointAtM: [] });
+	assert.deepEqual(g.steps.find((s) => s.kind === 'climb'), { kind: 'climb', gain_m: 16, length_m: 90, at_m: 111 });
+	// A finish at 150 m leaves about 7 m: under the threshold, so no step.
+	const early = guide({ lengthM: 150, checkpointAtM: [] });
+	assert.equal(early.steps.filter((s) => s.kind === 'climb').length, 0);
 });
 
 test('getting_there is carried trimmed, and refused when too long', () => {

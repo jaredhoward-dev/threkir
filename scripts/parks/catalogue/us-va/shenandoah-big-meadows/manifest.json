@@ -164,8 +164,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 52,
-            "length_m": 1000,
+            "gain_m": 29,
+            "length_m": 440,
             "at_m": 4559
           },
           {
@@ -352,8 +352,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 52,
-            "length_m": 1000,
+            "gain_m": 30,
+            "length_m": 500,
             "at_m": 9496
           },
           {
@@ -662,8 +662,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 116,
-            "length_m": 1880,
+            "gain_m": 81,
+            "length_m": 1510,
             "at_m": 19584
           },
           {
@@ -1129,8 +1129,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 34,
-            "length_m": 650,
+            "gain_m": 24,
+            "length_m": 440,
             "at_m": 41759
           },
           {

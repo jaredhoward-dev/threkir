@@ -792,12 +792,6 @@
             "of": 8
           },
           {
-            "kind": "climb",
-            "gain_m": 13,
-            "length_m": 290,
-            "at_m": 20829
-          },
-          {
             "kind": "junction",
             "turn": "right",
             "name": "Four Mile Trail",
@@ -1197,8 +1191,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 31,
-            "length_m": 420,
+            "gain_m": 30,
+            "length_m": 410,
             "at_m": 41785
           },
           {
