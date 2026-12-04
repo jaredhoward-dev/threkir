@@ -35467,7 +35467,7 @@ Date 2026-12-04, issue #1546 ("Balboa Park, San Diego, CA (City of San Diego)").
 
 **What would open it:** mapping the Morley Field cross-country course (#11) and the Florida Canyon trail (#12) in OSM as continuous paths, so a numbered trail can be built at its published length as a park course (as § 2831's Washington Park outer loop was); or a first-party distance for the West Mesa / Bridle Trail loop. A race distance would still need a lead-in off the loop and no spur.
 
-Not settled: whether the Balboa Park Trust's panels (hosted on the visitor site, which is run by a nonprofit and not the city) count as the land manager's own map. This round found no city-hosted copy of them.
+Whether the Balboa Park Trust's panels (hosted on the visitor site, which a nonprofit runs, not the city) count as the land manager's own map is left open on purpose: no loop here passes the keep rule on either answer, so it changes nothing yet. A later attempt that would rest on the panels should first look for the city's adoption of them (a city page or plan that links or names the Balboa Park Trails) and treat them as first-party only if it finds one.
 
 ## 2844. Chautauqua Park, Boulder goes live: the 5K is re-pinned off its 2.5 m stub, and a one-lap 10K is added with a lead-in on the Meadow Trail by the Ranger Cottage lot; the half and the Mesa Trail point-to-point are still not built
 
