@@ -2019,8 +2019,8 @@ park out. The checks and their limits (`GATE_VERSION` 5):
 | `rail_crossing` | it crosses a running line (`rail`, `light_rail`, `narrow_gauge` or `preserved`) that is not a siding, yard or spur (`service=*`) and whose `usage` is `main` or unset, at grade, on a node OSM maps as no crossing (neither `railway=crossing` nor `railway=level_crossing`) | A runner is sent across the tracks only where someone mapped a crossing for people; an unknown line counts as main; a marked branch, industrial or tourist line, or a mapped crossing, is the route guide's `rail` step alone (§ 2827) |
 | `road_connector` | one stretch along a road connector runs over 250 m | `ROAD_CONNECTOR_MAX_M` (§ 2592) |
 | `road_share` | road stretches make up over 15 % of the course | The longest committed share is Cold Harbor's 10.1 % a lap |
-| `join_gap` (park) | a `trail_review.joins` entry spans over 10 m, or a motor road (any class, named or not, open to motors, not on a bridge or in a tunnel) runs across its step between its two nodes; a `trail_review.land_manager_connectors` entry names no layer and feature or its line was not fetched, runs over 250 m, has an end node over 10 m from the cited line, or has a motor road across it; a `land_manager_realignments` entry has no fetched line, an end node over 10 m from the line, an OSM name not the line's trail name with no cited alias, a cited stretch over 25 % longer or shorter than the OSM one, a stretch over 1 km, a dropped junction, or a motor road across it | `JOIN_MAX_M` (§ 2592); a road across the step touches no course node, so no crossing read can see it (§ 2817); `LAND_MANAGER_CONNECTOR_MAX_M` and `ON_LINE_MAX_M` (§ 2863); `REALIGNMENT_LENGTH_TOLERANCE` and `REALIGNMENT_MAX_M` (§ 2871) |
-| `join_gap` (course) | the course runs over 250 m on land-manager connectors in one go (two chained at a node, or one walked out and back, count as one stretch), or connectors and realigned stretches together make up over 5 % of it | `LAND_MANAGER_CONNECTOR_MAX_M`, measured per stretch as `ROAD_CONNECTOR_MAX_M` is; `LAND_MANAGER_SHARE_MAX`: OSM sees nothing of a connector's ground (§ 2863), and a realigned stretch's line is the land manager's, not OSM's (§ 2871) |
+| `join_gap` (park) | a `trail_review.joins` entry spans over 10 m, or a motor road (any class, named or not, open to motors, not on a bridge or in a tunnel) runs across its step between its two nodes; a `trail_review.land_manager_connectors` entry names no layer and feature or its line was not fetched, runs over 250 m, has an end node over 10 m from the cited line, or has a motor road across it; a `land_manager_realignments` entry has no fetched line, an end node over 10 m from the line, an OSM name not the line's trail name with no cited alias, a cited stretch over 25 % longer or shorter than the OSM one, a stretch over 1 km, a dropped junction (an inner node another way, the way itself, a join, a connector or a course pin uses), or a motor road across it | `JOIN_MAX_M` (§ 2592); a road across the step touches no course node, so no crossing read can see it (§ 2817); `LAND_MANAGER_CONNECTOR_MAX_M` and `ON_LINE_MAX_M` (§ 2863); `REALIGNMENT_LENGTH_TOLERANCE` and `REALIGNMENT_MAX_M` (§ 2871) |
+| `join_gap` (course) | the course runs over 250 m on land-manager connectors in one go (two chained at a node, or one walked out and back, count as one stretch), over 1 km in one go on the land manager's line with a realigned stretch in it (adjacent realignments, or one chained to a connector, count as one stretch), or connectors and realigned stretches together make up over 5 % of it | `LAND_MANAGER_CONNECTOR_MAX_M`, measured per stretch as `ROAD_CONNECTOR_MAX_M` is; `LAND_MANAGER_SHARE_MAX`: OSM sees nothing of a connector's ground (§ 2863), and a realigned stretch's line is the land manager's, not OSM's (§ 2871) |
 | `lead_in` | a lapped race course's start line sits on a lead-in edge its lap also walks, under 10 m up the lead-in, or within 10 m of any part of the lap in a straight line; out-and-back and point-to-point races are exempt | `LEAD_IN_MIN_M`, a phone's GPS error: a start nearer the lap than that is on the lap to a recorded run (§ 2817) |
 | `backtrack` | a lap (for a loop or point-to-point course, the whole course) re-runs over 15 % of ground it already covered; an out-and-back is exempt | The owner's 15 % per-lap cap (#1430) |
 | `stub` | a lap (for a course with no laps, the whole course) runs out to a node and straight back for under 60 m each way | The route guide gives a turnaround step only from 60 m (`TURNAROUND_MIN_M`, § 2655), so a shorter stub is one a runner skips and runs short; § 2735 refused it at Cades Cove by hand. A longer out-and-back is a guide turnaround and counts toward `backtrack` (§ 2827) |
@@ -2124,11 +2124,16 @@ the stretch replaces that way's own geometry between them.
   ignored) with no `name_alias_source`; a cited stretch more than 25 % longer
   or shorter than the OSM one (`REALIGNMENT_LENGTH_TOLERANCE`: past that the
   two sources disagree about the trail's shape, not its place); a stretch over
-  1 km (`REALIGNMENT_MAX_M`); an inner node another way joins (end the
-  realignment there instead); or a motor road across it (`source_data` when
-  its `join_roads` were not fetched). A realignment is not held to the 250 m
-  connector cap, because OSM maps its ground; its metres count with
-  connectors toward the course's 5 % `LAND_MANAGER_SHARE_MAX`.
+  1 km (`REALIGNMENT_MAX_M`); an inner node used anywhere else (another
+  way, the way itself passing it twice, a join or connector end, a course
+  start or via pin: end the realignment there instead); or a motor road
+  across it (`source_data` when its `join_roads` were not fetched). The build
+  refuses a spec end the way passes twice (a closed or self-touching way). A
+  realignment is not held to the 250 m connector cap, because OSM maps its
+  ground, but a course stages on `join_gap` when it runs over 1 km in one go
+  on the land manager's line with a realigned stretch in it (two realignments
+  sharing an end node, or one chained to a connector, are one stretch); its
+  metres count with connectors toward the course's 5 % `LAND_MANAGER_SHARE_MAX`.
 - **Manifest.** Each course lists the stretches it walks as
   `land_manager_realignments` (way, nodes, both lengths, layer, feature), its
   `source_ref` cites `land_manager/<layer url>#<feature id>`, and the

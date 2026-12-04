@@ -23,7 +23,7 @@ import { railCrossingAt } from './rail_crossings.mjs';
 import { TURNAROUND_MIN_M } from './route_guide.mjs';
 import { distanceToLineM, endReport } from './road_proximity.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
-import { connectorRunFailures, connectorShareFailure } from './land_manager_connectors.mjs';
+import { connectorRunFailures, connectorShareFailure, realignedRunFailures } from './land_manager_connectors.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
 export const GATE_VERSION = 5;
@@ -348,6 +348,9 @@ export function gateCourse(input) {
 	// a short stretch in one go, and a small share of a course, may rest on
 	// them (decisions § 2863).
 	failures.push(...connectorRunFailures(sequence, nodes, ways));
+	// A realigned stretch keeps OSM's trail but walks the land manager's line,
+	// so a run of them in one go is held to their own cap (decisions § 2871).
+	failures.push(...realignedRunFailures(sequence, nodes, ways));
 	const connectorShare = connectorShareFailure(sequence, nodes, ways, lengthM);
 	if (connectorShare) failures.push(connectorShare);
 

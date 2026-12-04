@@ -85,7 +85,7 @@ import { haversineM } from './lib/course_geometry.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fetchOverpass } from './lib/overpass.mjs';
 import { joinKey, joinRoadsQuery, parseJoinRoads } from './lib/join_roads.mjs';
-import { connectorSearchCircles, connectorSpecs, connectorWays, featureQueryUrl, landManagerLineRequests, parseLandManagerLine, realignedWays, realignmentSearchCircles, realignmentSpecs, snapshotWithLandManagerLines } from './lib/land_manager_connectors.mjs';
+import { connectorSearchCircles, connectorSpecs, connectorWays, featureQueryUrl, landManagerLineRequests, parseLandManagerLine, pinnedNodes, realignedWays, realignmentSearchCircles, realignmentSpecs, snapshotWithLandManagerLines } from './lib/land_manager_connectors.mjs';
 import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
@@ -272,7 +272,7 @@ async function fetchJoinRoads(spec, nodes, lines = undefined, osmWays = {}) {
 	const built = specs.length > 0 ? connectorWays(specs, nodes, lines) : { ways: [], nodes: {}, unsourced: [] };
 	geo.push(...connectorSearchCircles(built.ways, { ...nodes, ...built.nodes }));
 	const realignSpecs = realignmentSpecs(spec.trail_review);
-	const realigned = realignSpecs.length > 0 ? realignedWays(realignSpecs, osmWays, nodes, lines) : { ways: [], nodes: {} };
+	const realigned = realignSpecs.length > 0 ? realignedWays(realignSpecs, osmWays, nodes, lines, pinnedNodes(spec)) : { ways: [], nodes: {} };
 	geo.push(...realignmentSearchCircles(realigned.ways, { ...nodes, ...realigned.nodes }));
 	if (geo.length === 0) return null;
 	const { body, provenance } = await overpass(joinRoadsQuery(geo, ROAD_FETCH_PATTERN));

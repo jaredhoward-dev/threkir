@@ -61,7 +61,7 @@ import { SHARED_USES } from './lib/catalogue_payload.mjs';
 import { compactJson } from './lib/compact_json.mjs';
 import { GATE_CHECKS, GATE_VERSION, gateCourse, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
-import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments, realignedWays, realignmentSpecs } from './lib/land_manager_connectors.mjs';
+import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments, pinnedNodes, realignedWays, realignmentSpecs } from './lib/land_manager_connectors.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
 import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
@@ -144,7 +144,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	/** @type {ReturnType<typeof realignedWays>} */
 	let realignments;
 	try {
-		realignments = realignedWays(realignmentSpecs(spec.trail_review), snapshot.ways, snapshot.nodes, snapshot.land_manager_lines);
+		realignments = realignedWays(realignmentSpecs(spec.trail_review), snapshot.ways, snapshot.nodes, snapshot.land_manager_lines, pinnedNodes(spec));
 	} catch (err) {
 		throw new Error(`${spec.park?.slug}: ${/** @type {Error} */ (err).message}`);
 	}

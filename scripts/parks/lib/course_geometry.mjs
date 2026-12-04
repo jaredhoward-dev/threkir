@@ -324,7 +324,7 @@ export function motorRoadClass(tags) {
  * @returns {string[]}
  */
 export function footAccessWarnings(sequence, ways, footConfirmed = {}) {
-	return walkedWays(sequence, ways)
+	return onePerId(walkedWays(sequence, ways))
 		.filter((way) => !(String(way.id) in footConfirmed))
 		.flatMap((way) => {
 			const reason = footAccessWarning(way.tags ?? {});
@@ -363,6 +363,22 @@ export function walkedWays(sequence, ways) {
 }
 
 /**
+ * The first of each id among `ways`. A land-manager realignment (decisions
+ * § 2871) cuts an OSM way into pieces that keep its id and tags, so a course
+ * can walk several objects of one way; the checks that read a way's tags
+ * report it once.
+ *
+ * @template {SnapshotWay} T
+ * @param {T[]} ways
+ * @returns {T[]}
+ */
+export function onePerId(ways) {
+	/** @type {Set<number>} */
+	const seen = new Set();
+	return ways.filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
+}
+
+/**
  * Refuse a traced course whose line runs along any way that is not open on
  * foot. Only the ways the sequence actually walks are checked.
  *
@@ -377,7 +393,7 @@ export function walkedWays(sequence, ways) {
  * @param {Record<string, string>} [footConfirmed]
  */
 export function assertFootAccess(sequence, ways, footConfirmed = {}) {
-	const refused = walkedWays(sequence, ways)
+	const refused = onePerId(walkedWays(sequence, ways))
 		.map((way) => ({ way, reason: footAccessRefusal(way.tags ?? {}) }))
 		.filter((r) => r.reason !== null && !(r.reason === 'highway=cycleway' && String(r.way.id) in footConfirmed));
 	if (refused.length > 0) {
@@ -454,7 +470,7 @@ export function assertTrailReview(sequence, ways, review) {
 		if (typeof reason !== 'string' || reason.trim() === '') throw new Error(`trail_review road_connectors way ${id} needs a reason`);
 	}
 
-	const walked = walkedWays(sequence, ways);
+	const walked = onePerId(walkedWays(sequence, ways));
 	/** @type {string[]} */
 	const problems = [];
 	for (const way of walked) {

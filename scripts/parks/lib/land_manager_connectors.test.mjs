@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { assertTrailReview, haversineM } from './course_geometry.mjs';
+import { assertTrailReview, footAccessWarnings, haversineM } from './course_geometry.mjs';
 import { gateCourse } from './golive_gate.mjs';
 import { joinKey } from './join_roads.mjs';
 import {
@@ -30,7 +30,9 @@ import {
 	nearestOnLine,
 	parseLandManagerLine,
 	gateParkRealignments,
+	pinnedNodes,
 	realignedMetres,
+	realignedRunFailures,
 	realignedWays,
 	realignmentSearchCircles,
 	realignmentSpecs,
@@ -391,7 +393,7 @@ const straightLine = {
 const rSpec = { way: 50, nodes: [11, 15], layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 5932, reason: 'OSM draws the stretch up to 15 m off the NPS line' };
 const rReview = (/** @type {any[]} */ list) => ({ checked_at: '2026-12-04', source_urls: [], designated: [50], refused: {}, land_manager_realignments: list });
 const rRoads = (/** @type {any[]} */ roads = []) => ({ joins: [joinKey([11, 15])], roads });
-const rBuild = (/** @type {any} */ line = straightLine, /** @type {any} */ s = rSpec, ways = osmWays) => realignedWays([s], ways, rNodes, { [rRef]: line });
+const rBuild = (/** @type {any} */ line = straightLine, /** @type {any} */ s = rSpec, /** @type {Record<string, any>} */ ways = osmWays) => realignedWays([s], ways, rNodes, { [rRef]: line });
 
 test('a realignment names its OSM way, two of its nodes and a reason, once each', () => {
 	assert.deepEqual(realignmentSpecs(rReview([rSpec])), [rSpec]);
@@ -509,7 +511,7 @@ test('the gate refuses a realignment that would drop a junction another way make
 	assert.deepEqual(built.ways[0].droppedJunctions, [13]);
 	const f = gateParkRealignments(built, { ...rNodes, ...built.nodes }, rRoads());
 	assert.deepEqual(f.map((x) => x.check), ['join_gap']);
-	assert.match(f[0].detail, /would drop node 13, where another way joins it/);
+	assert.match(f[0].detail, /would drop node 13, which another way, the way itself, a join, a connector or a course pin also uses/);
 	// Split at the junction, the two halves pass.
 	const split = realignedWays([{ ...rSpec, nodes: [11, 13] }, { ...rSpec, nodes: [13, 15] }], ways, rNodes, { [rRef]: straightLine });
 	assert.deepEqual(split.ways.flatMap((w) => w.droppedJunctions), []);
@@ -551,4 +553,114 @@ test('the features to fetch include each realignment\'s cited line', () => {
 		{ key: ref, layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 42 },
 		{ key: rRef, layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 5932 },
 	]);
+});
+
+test('a reversed spec keeps each end-offset message on its own node', () => {
+	const off = { ...straightLine, coordinates: /** @type {Array<[number, number]>} */ ([[-30 * M, 0], [40 * M, 0], [80 * M, -(ON_LINE_MAX_M + 2) * M], [110 * M, -(ON_LINE_MAX_M + 2) * M]]) };
+	const built = rBuild(off, { ...rSpec, nodes: [15, 11] });
+	assert.deepEqual(built.ways[0].nodes[0], 11, 'drawn in the way\'s own direction');
+	assert.ok(built.ways[0].endOffM[0] > ON_LINE_MAX_M, 'offset 0 is node 15, the spec\'s first');
+	const f = gateParkRealignments(built, { ...rNodes, ...built.nodes }, rRoads());
+	assert.equal(f.length, 1);
+	assert.match(f[0].detail, /way 50 15-11: node 15 lies 11\.4 m from the cited line/);
+});
+
+test('a spec end the way passes twice is refused as ambiguous, and an inner node the way passes twice is a dropped junction', () => {
+	const closed = { 70: { id: 70, nodes: [11, 12, 13, 14, 15, 11], tags: osmWays[50].tags } };
+	assert.throws(() => rBuild(straightLine, { ...rSpec, way: 70, nodes: [11, 13] }, closed), /node 11 is on way 70 more than once/);
+	const touching = { 71: { id: 71, nodes: [10, 11, 12, 13, 14, 15, 16, 13], tags: osmWays[50].tags } };
+	const built = rBuild(straightLine, { ...rSpec, way: 71 }, touching);
+	assert.deepEqual(built.ways[0].droppedJunctions, [13]);
+	assert.match(gateParkRealignments(built, { ...rNodes, ...built.nodes }, rRoads())[0].detail, /would drop node 13/);
+});
+
+test('a node the park pins elsewhere is a junction a realignment may not drop', () => {
+	const park = {
+		trail_review: { joins: [{ nodes: [12, 99], reason: 'x' }], land_manager_connectors: [{ nodes: [98, 14] }] },
+		courses: [{ start_node: 97, direction: 'cw' }],
+		race_courses: [{ via: [96, 95], lead_in_via: [94], loop_via: [93, 13] }],
+	};
+	assert.deepEqual([...pinnedNodes(park)].sort((a, b) => a - b), [12, 13, 14, 93, 94, 95, 96, 97, 98, 99]);
+	assert.deepEqual(pinnedNodes({}).size, 0);
+	const built = realignedWays([rSpec], osmWays, rNodes, { [rRef]: straightLine }, pinnedNodes(park));
+	assert.deepEqual(built.ways[0].droppedJunctions, [12, 13, 14]);
+	// Pinning the realignment's own ends drops nothing.
+	assert.deepEqual(realignedWays([rSpec], osmWays, rNodes, { [rRef]: straightLine }, [11, 15]).ways[0].droppedJunctions, []);
+});
+
+// Way 60 runs east along the equator, nodes 20-24 every 450 m, with a
+// land-manager line along the same equator.
+/** @type {Record<string, { lat: number, lon: number, ele?: number | null }>} */
+const longNodes = Object.fromEntries([20, 21, 22, 23, 24].map((id, k) => [String(id), { lat: 0, lon: k * 450 * M, ele: 100 }]));
+const longWays = { 60: { id: 60, nodes: [20, 21, 22, 23, 24], tags: osmWays[50].tags } };
+const longLine = { ...straightLine, coordinates: /** @type {Array<[number, number]>} */ ([[-10 * M, 0], [1900 * M, 0]]) };
+const longBuild = (/** @type {number[][]} */ pairs) => {
+	const built = realignedWays(pairs.map((nodes) => ({ ...rSpec, way: 60, nodes })), longWays, longNodes, { [rRef]: longLine });
+	return { built, all: { ...longNodes, ...built.nodes }, ways: /** @type {any[]} */ (built.pieces.get(60)) };
+};
+const walk = (/** @type {any[]} */ ways) => ways.reduce((/** @type {number[]} */ seq, w) => [...seq, ...(seq.length ? w.nodes.slice(1) : w.nodes)], []);
+
+test('two realignments sharing an end node are one stretch, refused when together they run over REALIGNMENT_MAX_M', () => {
+	const { built, all, ways } = longBuild([[20, 22], [22, 24]]);
+	// Each is 900 m, under the cap alone, so the park gate passes both.
+	assert.deepEqual(gateParkRealignments(built, all, { joins: [joinKey([20, 22]), joinKey([22, 24])], roads: [] }), []);
+	const f = realignedRunFailures(walk(ways), all, ways);
+	assert.equal(f.length, 1);
+	assert.match(f[0].detail, new RegExp(`runs 1798 m on the land manager's line in one go \\(realignment of way 60 20-22, realignment of way 60 22-24\\) at 0 m, over ${REALIGNMENT_MAX_M} m`));
+});
+
+test('two realignments sharing an end node pass when together they are under the cap', () => {
+	const { all, ways } = longBuild([[20, 21], [21, 22]]);
+	assert.deepEqual(realignedRunFailures(walk(ways), all, ways), []);
+	// Out and back over one 900 m realignment is one 1800 m stretch.
+	const one = longBuild([[20, 22]]);
+	const [stretch] = one.ways;
+	assert.equal(realignedRunFailures([...stretch.nodes, ...stretch.nodes.slice(0, -1).reverse()], one.all, one.ways).length, 1);
+});
+
+test('a realignment chained to a connector is one stretch for the realignment cap, and a connector run alone is not its business', () => {
+	const { all, ways } = longBuild([[22, 24]]);
+	const realigned = ways.find((w) => w.realigned);
+	/** @type {Record<string, any>} */
+	const withConn = { ...all, 30: { lat: 0, lon: 650 * M, ele: 100 } };
+	// A connector from node 30 to node 22, 250 m: at the connector cap, and 1150 m with the realignment.
+	const connector = { id: -100000, nodes: [30, 22], connector: /** @type {true} */ (true), spec: { nodes: [30, 22] } };
+	const seq = [30, ...realigned.nodes];
+	const f = realignedRunFailures(seq, withConn, [connector, ...ways]);
+	assert.equal(f.length, 1);
+	assert.match(f[0].detail, /runs 1149 m on the land manager's line in one go \(connector 30-22, realignment of way 60 22-24\)/);
+	assert.deepEqual(connectorRunFailures(seq, withConn, [connector, ...ways]), []);
+	assert.deepEqual(realignedRunFailures([30, 22], withConn, [connector]), []);
+});
+
+test('a course over two pieces of one realigned way reports that way once in the trail review and foot checks', () => {
+	const bike = { 50: { ...osmWays[50], tags: { highway: 'path', name: 'Two Hour Horse Ride Trail', bicycle: 'designated' } } };
+	const built = rBuild(straightLine, rSpec, bike);
+	const pieces = /** @type {any[]} */ (built.pieces.get(50));
+	assert.equal(pieces.length, 3);
+	const seq = walk(pieces);
+	assert.throws(
+		() => assertTrailReview(seq, pieces, { checked_at: '2026-12-04', source_urls: [], designated: [], refused: {} }),
+		(/** @type {Error} */ err) => (err.message.match(/way 50 has not been checked/g) ?? []).length === 1,
+	);
+	assert.equal(footAccessWarnings(seq, pieces).length, 1);
+});
+
+test('the go-live gate holds a course on two adjacent realignments over the cap', () => {
+	const { all, ways } = longBuild([[20, 22], [22, 24]]);
+	const seq = walk(ways);
+	const failures = gateCourse({
+		shape: 'loop',
+		raceDistance: null,
+		laps: null,
+		lapM: null,
+		sequence: seq,
+		lapSequence: null,
+		nodes: all,
+		ways,
+		line: seq.map((/** @type {number} */ id) => ({ lat: all[String(id)].lat, lng: all[String(id)].lon })),
+		review: { checked_at: '2026-12-04', source_urls: [], designated: [60], refused: {} },
+		snapshot: { road_crossings: { nodes: {} }, rail_crossings: { nodes: {} }, course_ends: { ends: [] } },
+	});
+	assert.ok(failures.some((f) => f.check === 'join_gap' && /on the land manager's line in one go/.test(f.detail)), JSON.stringify(failures));
 });
