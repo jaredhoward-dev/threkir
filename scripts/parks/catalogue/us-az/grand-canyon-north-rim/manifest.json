@@ -387,6 +387,419 @@
       },
       "route_guide_checked_at": null,
       "gate_failures": []
+    },
+    {
+      "slug": "grand-canyon-north-rim-half",
+      "name": "Grand Canyon National Park, North Rim half marathon (3 laps)",
+      "race_distance": "half",
+      "course_shape": "loop",
+      "distance_m": 21097.5,
+      "laps": 3,
+      "lap_m": 6716.1,
+      "lead_in_m": 547.9,
+      "start_line_from_lead_in_start_m": 73.3,
+      "start_finish": {
+        "lat": 36.217164,
+        "lng": -112.056285
+      },
+      "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "2026-11-30",
+          "reopens_on": "2027-05-15"
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/128193727,way/128193730,way/175610715",
+      "source_checked_at": "2026-12-04",
+      "geojson": "grand-canyon-north-rim-half.geojson",
+      "elevation_m": 485,
+      "checkpoints": [
+        {
+          "lat": 36.212764,
+          "lng": -112.057984
+        },
+        {
+          "lat": 36.205979,
+          "lng": -112.054405
+        },
+        {
+          "lat": 36.201676,
+          "lng": -112.055395
+        },
+        {
+          "lat": 36.19716,
+          "lng": -112.053741
+        },
+        {
+          "lat": 36.200618,
+          "lng": -112.051865
+        },
+        {
+          "lat": 36.200774,
+          "lng": -112.056903
+        },
+        {
+          "lat": 36.206306,
+          "lng": -112.060065
+        },
+        {
+          "lat": 36.211878,
+          "lng": -112.061235
+        },
+        {
+          "lat": 36.212543,
+          "lng": -112.057705
+        },
+        {
+          "lat": 36.205669,
+          "lng": -112.054475
+        },
+        {
+          "lat": 36.201433,
+          "lng": -112.055612
+        },
+        {
+          "lat": 36.196917,
+          "lng": -112.053559
+        },
+        {
+          "lat": 36.2009,
+          "lng": -112.052005
+        },
+        {
+          "lat": 36.201037,
+          "lng": -112.057115
+        },
+        {
+          "lat": 36.206301,
+          "lng": -112.060435
+        },
+        {
+          "lat": 36.212142,
+          "lng": -112.061022
+        },
+        {
+          "lat": 36.212296,
+          "lng": -112.057462
+        },
+        {
+          "lat": 36.205444,
+          "lng": -112.054724
+        },
+        {
+          "lat": 36.201119,
+          "lng": -112.055608
+        },
+        {
+          "lat": 36.197028,
+          "lng": -112.053213
+        },
+        {
+          "lat": 36.201134,
+          "lng": -112.052267
+        },
+        {
+          "lat": 36.201327,
+          "lng": -112.057267
+        },
+        {
+          "lat": 36.206556,
+          "lng": -112.060644
+        },
+        {
+          "lat": 36.212385,
+          "lng": -112.060773
+        }
+      ],
+      "waypoint_count": 813,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the North Kaibab Trailhead parking area off Grand Canyon Highway, about 2.5 km north of the former Grand Canyon Lodge; NPS does not allow vehicles over 22 feet (6.7 m) there. The start line is on the Bridle Path beside the lot. The North Kaibab Trail itself is closed, but this course does not use it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Bridle Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 35,
+            "length_m": 410,
+            "at_m": 37
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grand Canyon Highway",
+            "at_m": 451
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "North Rim Campground Road",
+            "at_m": 769
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 844,
+            "order": 1,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1688,
+            "order": 2,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Nature Trail",
+            "at_m": 2172
+          },
+          {
+            "kind": "climb",
+            "gain_m": 19,
+            "length_m": 350,
+            "at_m": 2323
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2532,
+            "order": 3,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Transept Trail",
+            "at_m": 2693
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3376,
+            "order": 4,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Bridle Trail",
+            "at_m": 3669
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4220,
+            "order": 5,
+            "of": 24
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grand Canyon Highway",
+            "at_m": 4365
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Nature Trail",
+            "at_m": 4447
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Transept Trail",
+            "at_m": 4968
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5063,
+            "order": 6,
+            "of": 24
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 300,
+            "at_m": 5394
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 130,
+            "at_m": 5860
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5907,
+            "order": 7,
+            "of": 24
+          },
+          {
+            "kind": "climb",
+            "gain_m": 39,
+            "length_m": 1070,
+            "at_m": 6116
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6751,
+            "order": 8,
+            "of": 24
+          },
+          {
+            "kind": "lap",
+            "at_m": 7191,
+            "lap": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bridle Trail",
+            "at_m": 7191
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7595,
+            "order": 9,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8439,
+            "order": 10,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9283,
+            "order": 11,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10127,
+            "order": 12,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10971,
+            "order": 13,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 11815,
+            "order": 14,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12659,
+            "order": 15,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 13502,
+            "order": 16,
+            "of": 24
+          },
+          {
+            "kind": "lap",
+            "at_m": 13907,
+            "lap": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Bridle Trail",
+            "at_m": 13907
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14346,
+            "order": 17,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15190,
+            "order": 18,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16034,
+            "order": 19,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 16878,
+            "order": 20,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17722,
+            "order": 21,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 18566,
+            "order": 22,
+            "of": 24
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 19410,
+            "order": 23,
+            "of": 24
+          },
+          {
+            "kind": "climb",
+            "gain_m": 40,
+            "length_m": 1100,
+            "at_m": 19549
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20254,
+            "order": 24,
+            "of": 24
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Bridle Trail",
+            "at_m": 20623
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grand Canyon Highway",
+            "at_m": 20646
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
     }
   ]
 }
