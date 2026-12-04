@@ -1,0 +1,270 @@
+{
+  "park": {
+    "slug": "griffith-park-los-angeles",
+    "name": "Griffith Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.laparks.org/griffithpark",
+    "osm_boundary": "relation/7091174"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 3,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "griffith-park-5k",
+      "name": "Griffith Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4943,
+      "lead_in_m": 88.9,
+      "start_line_from_lead_in_start_m": 60.4,
+      "start_finish": {
+        "lat": 34.126451,
+        "lng": -118.304835
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/130510352,way/130510359,way/130510364,way/130510377,way/130510379,way/130510382,way/169053306,way/174409649,way/174409655,way/174409660,way/338573939,way/377575218,way/377575219,way/377575220,way/861162412,way/863845643,way/943443715,way/1235966585,way/1235966587,way/1235966589,way/1235966590,way/1235966591,way/1235966593,way/1240887880,way/1240887884",
+      "source_checked_at": "2026-12-04",
+      "geojson": "griffith-park-5k.geojson",
+      "elevation_m": 208,
+      "checkpoints": [
+        {
+          "lat": 34.129262,
+          "lng": -118.299092
+        },
+        {
+          "lat": 34.133995,
+          "lng": -118.300224
+        },
+        {
+          "lat": 34.134417,
+          "lng": -118.302854
+        },
+        {
+          "lat": 34.129998,
+          "lng": -118.303579
+        },
+        {
+          "lat": 34.129201,
+          "lng": -118.300875
+        }
+      ],
+      "start_gate": {
+        "lat": 34.126451,
+        "lng": -118.304835,
+        "bearing_deg": 52.3,
+        "half_width_m": 15
+      },
+      "waypoint_count": 250,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Charlie Turner Trailhead by the Griffith Observatory, or in the Observatory's paid lot (both on the city's park map). Walk about 800 m up the Mount Hollywood Trail, over the bridge across Mount Hollywood Drive, to the start just below the junction with the path to Captain's Roost. Run the lap counterclockwise and finish where you started. Bring water: there is little shade, and the paved drive is shared with bicycles.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Mount Hollywood Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 833,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 892
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 892
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 944
+          },
+          {
+            "kind": "climb",
+            "gain_m": 21,
+            "length_m": 220,
+            "at_m": 987
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1009
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Hogback Trail",
+            "at_m": 1055
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 1055
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Trail",
+            "at_m": 1210
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 1529
+          },
+          {
+            "kind": "climb",
+            "gain_m": 15,
+            "length_m": 120,
+            "at_m": 1529
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "climb",
+            "gain_m": 33,
+            "length_m": 100,
+            "at_m": 1822
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 2257
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Mount Hollywood Drive",
+            "at_m": 2336
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2336
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "3 Mile Trail",
+            "at_m": 2919
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 2919
+          },
+          {
+            "kind": "climb",
+            "gain_m": 87,
+            "length_m": 1180,
+            "at_m": 2919
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "fire_road",
+            "at_m": 3856
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "fire_road",
+            "at_m": 4098
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4167,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "fire_road",
+            "at_m": 4267
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Palm & Succulent Garden Path",
+            "at_m": 4644
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Mount Hollywood Trail",
+            "at_m": 4971
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
