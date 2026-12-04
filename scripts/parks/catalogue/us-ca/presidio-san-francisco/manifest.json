@@ -1,0 +1,280 @@
+{
+  "park": {
+    "slug": "presidio-san-francisco",
+    "name": "The Presidio",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "prsf",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.presidio.gov/trails",
+    "osm_boundary": "relation/8346137"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 3,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "presidio-san-francisco-5k",
+      "name": "The Presidio, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4896.8,
+      "lead_in_m": 201.3,
+      "start_line_from_lead_in_start_m": 149.7,
+      "start_finish": {
+        "lat": 37.806264,
+        "lng": -122.44988
+      },
+      "surface": "mixed",
+      "joins": [
+        {
+          "nodes": [
+            263987234,
+            9892409980
+          ],
+          "gap_m": 5.1
+        },
+        {
+          "nodes": [
+            4220113982,
+            1990300168
+          ],
+          "gap_m": 8.6
+        },
+        {
+          "nodes": [
+            8743117056,
+            3741990351
+          ],
+          "gap_m": 7.7
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/25319411,way/25319425,way/25319444,way/25319445,way/25319449,way/25319712,way/25319718,way/25319724,way/25319775,way/30240062,way/30240065,way/30240073,way/69020309,way/69341859,way/69341860,way/106042061,way/307398210,way/307398213,way/370505357,way/419755789,way/422270527,way/422270529,way/443328985,way/659302846,way/758481519,way/810068326,way/853533549,way/1079130659,way/1289221683,way/1289221684,way/1289221685,way/1386732456",
+      "source_checked_at": "2026-12-04",
+      "geojson": "presidio-san-francisco-5k.geojson",
+      "elevation_m": 0,
+      "checkpoints": [
+        {
+          "lat": 37.803848,
+          "lng": -122.457641
+        },
+        {
+          "lat": 37.805414,
+          "lng": -122.468519
+        },
+        {
+          "lat": 37.804589,
+          "lng": -122.463884
+        }
+      ],
+      "waypoint_count": 102,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free East Beach lot at the east end of Crissy Field, off Mason Street, which the Presidio Trust lists next to East Beach. The start line is on the Golden Gate Promenade about 85 m north-east of the lot, on the shore path. The Promenade and the Bay Trail are shared with cyclists.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 52
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Jauss Street",
+            "at_m": 135
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 255
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Crook Street",
+            "at_m": 456
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 598
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 598
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 651
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 699
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 740
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 821
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 989
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 989
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1819
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 1819
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1921
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2175
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Mason Street",
+            "at_m": 2274
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2300
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2603
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2850
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 2932
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Golden Gate Promenade",
+            "at_m": 3261
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 3261
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4596
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4596
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}
