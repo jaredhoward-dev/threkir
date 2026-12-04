@@ -15,7 +15,7 @@
     "reason": "Go-live gate failed: grand-canyon-south-rim-10k: major_road_crossing; grand-canyon-south-rim-half: major_road_crossing. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 3,
+    "version": 4,
     "checks": [
       "source_data",
       "foot_access",

@@ -36,7 +36,7 @@
     ]
   },
   "gate": {
-    "version": 3,
+    "version": 4,
     "checks": [
       "source_data",
       "foot_access",

@@ -1521,8 +1521,9 @@ changes and climbs on the way, the checkpoints and the laps.
   `name`: a stretch of road the course follows between two pieces of trail,
   since migration `20280102001430`), `crossing` (`bridge` / `ford`, or
   `road` with an optional `name` and `signal: true`: a motor road crossed at
-  grade, since migration `20280105001344`),
-  `surface` (`paved` / `gravel` / `dirt` / `unpaved` / `boardwalk`), `climb`
+  grade, since migration `20280105001344`), `rail` (no other field: a
+  railway crossed at grade, since migration `20280120100000`, decisions
+  § 2827), `surface` (`paved` / `gravel` / `dirt` / `unpaved` / `boardwalk`), `climb`
   (`gain_m`, `length_m`), `checkpoint` (`order`, `of`), `turnaround`
   (an optional `landmark`: where an out-and-back stretch doubles back, since
   migration `20280113120000`, decisions § 2655) and `finish`, each with
@@ -1558,8 +1559,9 @@ changes and climbs on the way, the checkpoints and the laps.
   a `rail` step for each railway the course crosses at grade (from the
   snapshot's `rail_crossings`, which `fetch_snapshot.mjs --rail-crossings-only`
   adds without moving a course; `railway=rail`, `light_rail` or
-  `narrow_gauge` sharing a node with the course, not on a bridge or in a
-  tunnel, tracks within 30 m merged; a kind of its own, so an app built
+  `narrow_gauge` or `preserved` sharing a node with the course, not on a
+  bridge or in a tunnel, parallel tracks crossed in one pass merged and a
+  re-crossing of the same line kept; a kind of its own, so an app built
   before it skips the step and keeps the guide, decisions § 2827; read as
   "cross the railway. Stop, look and listen for trains" and kept in the short
   view beside the turns),
@@ -1594,7 +1596,9 @@ changes and climbs on the way, the checkpoints and the laps.
   loop."), how many times the course crosses a road ("12 road crossings on
   this course. Watch for cars.", only when there is at least one; a crossing
   on the loop counts once a lap, and the full view names each road), the first lap's turnarounds ("1.3 km: turn
-  around and come back the way you came.", decisions § 2655) and turns where the trail changes (a left or right
+  around and come back the way you came.", decisions § 2655) and rail
+  crossings ("1.4 km: cross the railway. Stop, look and listen for trains.",
+  decisions § 2827), and turns where the trail changes (a left or right
   onto a different trail or kind of way; a straight-on or a turn that stays
   on the same trail is left out), where each later lap starts ("25.0 km:
   start lap 2 of 2 and repeat the loop.", so nobody stops at the box after
@@ -1975,15 +1979,14 @@ fails (or whose gate data goes missing) stays loaded exactly as it was and is
 reported `held_live`, as § 2460 requires. The park's centroid and bounding box
 are computed from the courses it loads.
 A check whose data is missing fails (`source_data`), so a gap can only keep a
-park out, except `rail_crossing`, which passes a snapshot fetched before
-`rail_crossings` existed (§ 2827). The checks and their limits (`GATE_VERSION` 3):
+park out. The checks and their limits (`GATE_VERSION` 4):
 
 | Check | A course fails when | Why this limit |
 |---|---|---|
-| `source_data` | the snapshot has no `road_crossings` or `course_ends`, or none of its `course_ends` lies within 10 m of a start or finish; for the park, a `trail_review.joins` entry whose snapshot has no `join_roads` fetched for it | Fail closed: without the data the other checks cannot run |
+| `source_data` | the snapshot has no `road_crossings`, `rail_crossings` or `course_ends`, or none of its `course_ends` lies within 10 m of a start or finish; for the park, a `trail_review.joins` entry whose snapshot has no `join_roads` fetched for it | Fail closed: without the data the other checks cannot run |
 | `foot_access` | its line walks a way OSM closes to people on foot (`foot=no/private`, `access=no/private` without a foot override, `informal=yes`, an unconfirmed bare cycleway, a mountain-bike-only trail) | The owner's rule: build unless OSM explicitly forbids foot. A bike-designated way with no foot tag stays a warning (§ 2593) |
 | `major_road_crossing` | it crosses a motorway or trunk road (or a ramp of one) at grade, or a primary road at grade with no traffic signal on or within 15 m of the crossing | The route guide's own crossing rule (§ 2594) with OSM's road class; see § 2600 for the measured cases |
-| `rail_crossing` | it crosses a main line (`usage=main`, not a siding or spur) at grade on a node OSM maps as no crossing (neither `railway=crossing` nor `railway=level_crossing`); a snapshot with no `rail_crossings` passes | A runner is sent across the tracks only where someone mapped a crossing for people; a branch line or a mapped main-line crossing is the route guide's `rail` step alone (§ 2827) |
+| `rail_crossing` | it crosses a running line (`rail`, `light_rail`, `narrow_gauge` or `preserved`) that is not a siding, yard or spur (`service=*`) and whose `usage` is `main` or unset, at grade, on a node OSM maps as no crossing (neither `railway=crossing` nor `railway=level_crossing`) | A runner is sent across the tracks only where someone mapped a crossing for people; an unknown line counts as main; a marked branch, industrial or tourist line, or a mapped crossing, is the route guide's `rail` step alone (§ 2827) |
 | `road_connector` | one stretch along a road connector runs over 250 m | `ROAD_CONNECTOR_MAX_M` (§ 2592) |
 | `road_share` | road stretches make up over 15 % of the course | The longest committed share is Cold Harbor's 10.1 % a lap |
 | `join_gap` (park) | a `trail_review.joins` entry spans over 10 m, or a motor road (any class, named or not, open to motors, not on a bridge or in a tunnel) runs across its step between its two nodes | `JOIN_MAX_M` (§ 2592); a road across the step touches no course node, so no crossing read can see it (§ 2817) |
