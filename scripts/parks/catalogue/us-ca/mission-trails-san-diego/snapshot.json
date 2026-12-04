@@ -1295,17 +1295,17 @@
   "fetched_at": "2026-12-04",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-04T03:01:17Z",
+  "osm_base": "2026-12-04T03:06:35Z",
   "ends": [
    {
-    "lat": 32.840785,
-    "lng": -117.043144,
+    "lat": 32.840685,
+    "lng": -117.043146,
     "parking": [
      {
       "id": "way/60516352",
       "lat": 32.8397233,
       "lng": -117.0415696,
-      "m": 189,
+      "m": 182,
       "tags": {
        "amenity": "parking",
        "name": "Old Mission Dam Trailhead Parking"
@@ -1316,7 +1316,7 @@
       "id": "way/1227020476",
       "lat": 32.8400935,
       "lng": -117.0347113,
-      "m": 792,
+      "m": 791,
       "tags": {
        "amenity": "parking"
       },
@@ -1326,7 +1326,7 @@
       "id": "node/2724398143",
       "lat": 32.8353927,
       "lng": -117.037287,
-      "m": 812,
+      "m": 804,
       "tags": {
        "amenity": "parking"
       },

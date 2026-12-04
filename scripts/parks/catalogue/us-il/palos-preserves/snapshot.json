@@ -741,17 +741,17 @@
   "fetched_at": "2026-12-04",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-04T02:59:21Z",
+  "osm_base": "2026-12-04T03:06:35Z",
   "ends": [
    {
-    "lat": 41.706877,
-    "lng": -87.899783,
+    "lat": 41.706855,
+    "lng": -87.899861,
     "parking": [
      {
       "id": "way/341919150",
       "lat": 41.7080378,
       "lng": -87.8970403,
-      "m": 262,
+      "m": 269,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -764,7 +764,7 @@
       "id": "way/1194071564",
       "lat": 41.7084845,
       "lng": -87.9030977,
-      "m": 328,
+      "m": 324,
       "tags": {
        "access": "customers",
        "amenity": "parking",
@@ -776,7 +776,7 @@
       "id": "way/412535491",
       "lat": 41.7043578,
       "lng": -87.89725,
-      "m": 350,
+      "m": 352,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -789,7 +789,7 @@
       "id": "way/341919149",
       "lat": 41.7086319,
       "lng": -87.8957317,
-      "m": 389,
+      "m": 396,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -802,14 +802,14 @@
     "roads": []
    },
    {
-    "lat": 41.70706,
-    "lng": -87.899595,
+    "lat": 41.707184,
+    "lng": -87.899577,
     "parking": [
      {
       "id": "way/341919150",
       "lat": 41.7080378,
       "lng": -87.8970403,
-      "m": 238,
+      "m": 231,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -822,7 +822,7 @@
       "id": "way/1194071564",
       "lat": 41.7084845,
       "lng": -87.9030977,
-      "m": 331,
+      "m": 326,
       "tags": {
        "access": "customers",
        "amenity": "parking",
@@ -831,9 +831,9 @@
       "inside": []
      },
      {
-      "id": "way/412535491",
-      "lat": 41.7043578,
-      "lng": -87.89725,
+      "id": "way/341919149",
+      "lat": 41.7086319,
+      "lng": -87.8957317,
       "m": 358,
       "tags": {
        "access": "yes",
@@ -844,10 +844,10 @@
       "inside": []
      },
      {
-      "id": "way/341919149",
-      "lat": 41.7086319,
-      "lng": -87.8957317,
-      "m": 365,
+      "id": "way/412535491",
+      "lat": 41.7043578,
+      "lng": -87.89725,
+      "m": 369,
       "tags": {
        "access": "yes",
        "amenity": "parking",

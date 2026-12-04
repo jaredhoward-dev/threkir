@@ -14,7 +14,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -25,6 +25,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -42,12 +43,12 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4972.2,
+      "lap_m": 4949.6,
       "lead_in_m": 39.3,
-      "start_line_from_lead_in_start_m": 25.3,
+      "start_line_from_lead_in_start_m": 14.1,
       "start_finish": {
-        "lat": 32.840785,
-        "lng": -117.043144
+        "lat": 32.840685,
+        "lng": -117.043146
       },
       "surface": "trail",
       "geometry_source": "osm",
@@ -57,33 +58,39 @@
       "elevation_m": 118,
       "checkpoints": [
         {
-          "lat": 32.845449,
-          "lng": -117.042274
+          "lat": 32.845517,
+          "lng": -117.042364
         },
         {
-          "lat": 32.845948,
-          "lng": -117.037245
+          "lat": 32.846049,
+          "lng": -117.03725
         },
         {
-          "lat": 32.847975,
-          "lng": -117.043746
+          "lat": 32.848075,
+          "lng": -117.043742
         },
         {
-          "lat": 32.847073,
-          "lng": -117.047582
+          "lat": 32.846979,
+          "lng": -117.047628
         },
         {
-          "lat": 32.845089,
-          "lng": -117.046496
+          "lat": 32.845128,
+          "lng": -117.046388
         }
       ],
-      "end_gate": {
-        "lat": 32.840785,
-        "lng": -117.043144,
-        "bearing_deg": 161.6,
+      "start_gate": {
+        "lat": 32.840685,
+        "lng": -117.043146,
+        "bearing_deg": 4.4,
         "half_width_m": 15
       },
-      "waypoint_count": 198,
+      "end_gate": {
+        "lat": 32.840685,
+        "lng": -117.043146,
+        "bearing_deg": 184.4,
+        "half_width_m": 15
+      },
+      "waypoint_count": 197,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -103,36 +110,36 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 311
+            "at_m": 323
           },
           {
             "kind": "climb",
             "gain_m": 17,
             "length_m": 420,
-            "at_m": 374
+            "at_m": 385
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Grasslands Loop Trail",
-            "at_m": 459
+            "at_m": 470
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 586
+            "at_m": 597
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Grasslands Loop Trail",
-            "at_m": 681
+            "at_m": 693
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 681
+            "at_m": 693
           },
           {
             "kind": "checkpoint",
@@ -144,19 +151,25 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1156
+            "at_m": 1167
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Grasslands Loop Trail",
-            "at_m": 1229
+            "at_m": 1240
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Grasslands Crossing Trail",
-            "at_m": 1406
+            "at_m": 1395
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 1661
           },
           {
             "kind": "checkpoint",
@@ -166,42 +179,36 @@
           },
           {
             "kind": "junction",
-            "turn": "straight",
-            "way": "path",
-            "at_m": 1672
-          },
-          {
-            "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1733
+            "at_m": 1722
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1733
+            "at_m": 1722
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "North Fortuna Perimeter Trail",
-            "at_m": 1928
+            "at_m": 1916
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 1928
+            "at_m": 1916
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 2396
+            "at_m": 2385
           },
           {
             "kind": "climb",
             "gain_m": 68,
             "length_m": 770,
-            "at_m": 2427
+            "at_m": 2415
           },
           {
             "kind": "checkpoint",
@@ -213,7 +220,7 @@
             "kind": "junction",
             "turn": "left",
             "name": "Fortuna Saddle Trail",
-            "at_m": 3080
+            "at_m": 3069
           },
           {
             "kind": "checkpoint",
@@ -225,12 +232,12 @@
             "kind": "junction",
             "turn": "left",
             "name": "Oak Canyon Trail",
-            "at_m": 3726
+            "at_m": 3715
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 3771
+            "at_m": 3760
           },
           {
             "kind": "checkpoint",
@@ -241,41 +248,41 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4399
+            "at_m": 4388
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4646
+            "at_m": 4635
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 4840
+            "at_m": 4828
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4894
+            "at_m": 4882
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4920
+            "at_m": 4909
           },
           {
             "kind": "climb",
             "gain_m": 13,
             "length_m": 60,
-            "at_m": 4928
+            "at_m": 4917
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Grasslands Loop Trail",
-            "at_m": 4986
+            "at_m": 4975
           },
           {
             "kind": "finish",

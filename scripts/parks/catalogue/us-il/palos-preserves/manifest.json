@@ -13,7 +13,7 @@
     "status": "live"
   },
   "gate": {
-    "version": 4,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
@@ -24,6 +24,7 @@
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -41,12 +42,12 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4958.1,
+      "lap_m": 4944.1,
       "lead_in_m": 53.7,
-      "start_line_from_lead_in_start_m": 32.7,
+      "start_line_from_lead_in_start_m": 25.8,
       "start_finish": {
-        "lat": 41.706877,
-        "lng": -87.899783
+        "lat": 41.706855,
+        "lng": -87.899861
       },
       "surface": "trail",
       "geometry_source": "osm",
@@ -56,26 +57,26 @@
       "elevation_m": 38,
       "checkpoints": [
         {
-          "lat": 41.703874,
-          "lng": -87.907141
+          "lat": 41.703836,
+          "lng": -87.907075
         },
         {
-          "lat": 41.706557,
-          "lng": -87.912979
+          "lat": 41.706576,
+          "lng": -87.912899
         },
         {
-          "lat": 41.700957,
-          "lng": -87.910933
+          "lat": 41.700955,
+          "lng": -87.911016
         },
         {
-          "lat": 41.703978,
-          "lng": -87.90084
+          "lat": 41.703974,
+          "lng": -87.900924
         }
       ],
       "start_gate": {
-        "lat": 41.706877,
-        "lng": -87.899783,
-        "bearing_deg": 83.6,
+        "lat": 41.706855,
+        "lng": -87.899861,
+        "bearing_deg": 68.9,
         "half_width_m": 15
       },
       "waypoint_count": 124,
@@ -98,36 +99,36 @@
             "kind": "junction",
             "turn": "left",
             "name": "Green Unpaved Trail",
-            "at_m": 21
+            "at_m": 28
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 75
+            "at_m": 82
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Orange Unpaved Trail",
-            "at_m": 161
+            "at_m": 168
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 788
+            "at_m": 795
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Orange Unpaved Trail",
-            "at_m": 831
+            "at_m": 838
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 831
+            "at_m": 838
           },
           {
             "kind": "checkpoint",
@@ -138,7 +139,7 @@
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 1437
+            "at_m": 1444
           },
           {
             "kind": "checkpoint",
@@ -150,22 +151,22 @@
             "kind": "junction",
             "turn": "left",
             "name": "Brown Unpaved Trail",
-            "at_m": 2140
+            "at_m": 2147
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2273
+            "at_m": 2280
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 2282
+            "at_m": 2289
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 2629
+            "at_m": 2636
           },
           {
             "kind": "checkpoint",
@@ -177,7 +178,7 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Brown Single Track Trail",
-            "at_m": 3623
+            "at_m": 3630
           },
           {
             "kind": "checkpoint",
@@ -189,13 +190,13 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Brown Unpaved Trail",
-            "at_m": 4263
+            "at_m": 4270
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Orange Unpaved Trail",
-            "at_m": 4498
+            "at_m": 4491
           },
           {
             "kind": "finish",
@@ -213,12 +214,12 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4981,
+      "lap_m": 4967.1,
       "lead_in_m": 53.8,
-      "start_line_from_lead_in_start_m": 34.9,
+      "start_line_from_lead_in_start_m": 20.9,
       "start_finish": {
-        "lat": 41.70706,
-        "lng": -87.899595
+        "lat": 41.707184,
+        "lng": -87.899577
       },
       "surface": "trail",
       "geometry_source": "osm",
@@ -248,25 +249,19 @@
           "lng": -87.896099
         },
         {
-          "lat": 41.702128,
-          "lng": -87.908201
+          "lat": 41.702107,
+          "lng": -87.908366
         },
         {
-          "lat": 41.704288,
-          "lng": -87.914295
+          "lat": 41.704386,
+          "lng": -87.914194
         },
         {
-          "lat": 41.70534,
-          "lng": -87.908402
+          "lat": 41.705221,
+          "lng": -87.908351
         }
       ],
-      "start_gate": {
-        "lat": 41.70706,
-        "lng": -87.899595,
-        "bearing_deg": 175,
-        "half_width_m": 15
-      },
-      "waypoint_count": 233,
+      "waypoint_count": 229,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -286,19 +281,19 @@
             "kind": "junction",
             "turn": "left",
             "name": "Orange Unpaved Trail",
-            "at_m": 19
+            "at_m": 33
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Brown Unpaved Trail",
-            "at_m": 500
+            "at_m": 514
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Brown Single Track Trail",
-            "at_m": 721
+            "at_m": 735
           },
           {
             "kind": "checkpoint",
@@ -425,7 +420,7 @@
             "kind": "junction",
             "turn": "left",
             "name": "Green Unpaved Trail",
-            "at_m": 9981
+            "at_m": 9967
           },
           {
             "kind": "finish",
