@@ -843,3 +843,38 @@ test('an out-and-back that turns just past the tracks crosses them twice; parall
 		{ kind: 'rail', at_m: 89 },
 	]);
 });
+
+test('a railway crossed across a trail_review join is one rail step, not one at each end', () => {
+	// Two trail dead ends 4 m apart (A west of the line, B north of it), joined across the tracks.
+	const A = 60;
+	const B = 61;
+	const pts = {
+		1: { lat: 0, lon: 0, ele: 10 },
+		2: { lat: 0, lon: 0.0002, ele: 10 },
+		[A]: { lat: 0, lon: 0.0004, ele: 10 },
+		[B]: { lat: 0.00004, lon: 0.0004, ele: 10 },
+		5: { lat: 0, lon: 0.0006, ele: 10 },
+		6: { lat: 0, lon: 0.0008, ele: 10 },
+	};
+	const pieces = [
+		{ id: 41, nodes: [1, 2, A], tags: { highway: 'path', name: 'Rail Trail' } },
+		{ id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) },
+		{ id: 42, nodes: [B, 5, 6], tags: { highway: 'path', name: 'Rail Trail' } },
+	];
+	const main = { railway: 'rail', usage: 'main' };
+	const g = buildRouteGuide({
+		sequence: [1, 2, A, B, 5, 6],
+		nodes: pts,
+		ways: pieces,
+		allWays: pieces,
+		lengthM: 89,
+		checkpointAtM: [],
+		loop: false,
+		lang: 'en',
+		railCrossings: {
+			[A]: { tags: {}, lines: [{ id: 77, tags: main, arms: [{ node: B, lat: 0.00004, lon: 0.0004 }, { node: 70, lat: -0.0003, lon: 0.0004 }] }] },
+			[B]: { tags: {}, lines: [{ id: 77, tags: main, arms: [{ node: A, lat: 0, lon: 0.0004 }, { node: 71, lat: 0.0003, lon: 0.0004 }] }] },
+		},
+	});
+	assert.deepEqual(railSteps(g), [{ kind: 'rail', at_m: 44 }]);
+});
