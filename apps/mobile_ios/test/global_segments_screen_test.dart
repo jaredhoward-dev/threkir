@@ -156,6 +156,7 @@ class _CatalogueApi extends ApiClient {
           geometrySource: 'osm',
           checkpoints: const [],
           seasonalClosures: const [],
+          seasonOpenEnded: false,
           attribution: credit,
           createdAt: created,
         ),

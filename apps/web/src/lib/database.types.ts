@@ -3889,6 +3889,7 @@ export type Database = {
           route_guide: Json | null
           route_guide_checked_at: string | null
           route_id: string | null
+          season_open_ended: boolean
           season_reopens_on: string | null
           seasonal_closures: Json
           shared_use: string | null
@@ -3913,6 +3914,7 @@ export type Database = {
           route_guide?: Json | null
           route_guide_checked_at?: string | null
           route_id?: string | null
+          season_open_ended?: boolean
           season_reopens_on?: string | null
           seasonal_closures?: Json
           shared_use?: string | null
@@ -3937,6 +3939,7 @@ export type Database = {
           route_guide?: Json | null
           route_guide_checked_at?: string | null
           route_id?: string | null
+          season_open_ended?: boolean
           season_reopens_on?: string | null
           seasonal_closures?: Json
           shared_use?: string | null

@@ -13,7 +13,12 @@
 //                season, "YYYY-MM-DD" for a one-off closure, or absent for a
 //                one-off closure already in force;
 //   reopens_on:  the first open day again, in the same form ("MM-DD" yearly,
-//                "YYYY-MM-DD" one-off).
+//                "YYYY-MM-DD" one-off), or null for a closure the land
+//                manager gives no end date for (decisions § 2872): from its
+//                "YYYY-MM-DD" closed_from, or now when that is absent, it
+//                closes the course until someone sets the date. null is
+//                written out, never left out, so a forgotten date is refused
+//                rather than read as "closed until further notice".
 //
 // A yearly season may wrap the new year ("11-01" to "04-15"). An entry with
 // none of the three is prose only (dates that move each year, such as a
@@ -26,7 +31,7 @@ const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const MAX_CLOSURES = 20;
 
 /**
- * @typedef {{ closed_from: string | null, reopens_on: string }} CourseClosure
+ * @typedef {{ closed_from: string | null, reopens_on: string | null }} CourseClosure
  */
 
 /**
@@ -71,10 +76,15 @@ export function closureDateForm(v) {
  */
 export function courseClosureOrThrow(c, where) {
 	check(c !== null && typeof c === 'object' && !Array.isArray(c), `${where}: a seasonal closure must be an object`);
-	const reopens = closureDateForm(c.reopens_on);
-	check(reopens !== null, `${where}: reopens_on ${c.reopens_on} is not an MM-DD or YYYY-MM-DD date`);
+	check('reopens_on' in c, `${where}: a closure needs reopens_on (null when no reopening date is given)`);
 	const from = c.closed_from == null ? null : closureDateForm(c.closed_from);
 	check(c.closed_from == null || from !== null, `${where}: closed_from ${c.closed_from} is not an MM-DD or YYYY-MM-DD date`);
+	if (c.reopens_on === null) {
+		check(from === null || from === 'one_off', `${where}: a closure with no reopening date takes closed_from as YYYY-MM-DD or none`);
+		return { closed_from: c.closed_from ?? null, reopens_on: null };
+	}
+	const reopens = closureDateForm(c.reopens_on);
+	check(reopens !== null, `${where}: reopens_on ${c.reopens_on} is not an MM-DD or YYYY-MM-DD date, or null`);
 	if (reopens === 'yearly') {
 		check(from === 'yearly', `${where}: a yearly season (reopens_on MM-DD) needs its closed_from as MM-DD`);
 		check(c.closed_from !== c.reopens_on, `${where}: a yearly season cannot close and reopen on the same day`);
@@ -111,7 +121,7 @@ export function seasonalClosuresByCourse(review, courseSlugs) {
 		);
 		const structured = 'courses' in e || 'closed_from' in e || 'reopens_on' in e;
 		if (!structured) return;
-		check('courses' in e && 'reopens_on' in e, `${where}: a dated closure needs both courses and reopens_on`);
+		check('courses' in e && 'reopens_on' in e, `${where}: a dated closure needs both courses and reopens_on (null: no reopening date yet)`);
 		const closure = courseClosureOrThrow(e, where);
 		/** @type {string[]} */
 		let slugs;
@@ -142,9 +152,10 @@ export function closedAllYear(closures) {
 	for (let month = 1; month <= 12; month++) {
 		for (let day = 1; day <= DAYS_IN_MONTH[month - 1]; day++) {
 			const md = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-			const inside = yearly.some(({ closed_from, reopens_on }) => {
-				const from = /** @type {string} */ (closed_from);
-				return from < reopens_on ? md >= from && md < reopens_on : md >= from || md < reopens_on;
+			const inside = yearly.some((c) => {
+				const from = /** @type {string} */ (c.closed_from);
+				const to = /** @type {string} */ (c.reopens_on);
+				return from < to ? md >= from && md < to : md >= from || md < to;
 			});
 			if (!inside) return false;
 		}

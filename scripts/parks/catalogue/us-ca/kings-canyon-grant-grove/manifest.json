@@ -1,0 +1,413 @@
+{
+  "park": {
+    "slug": "kings-canyon-grant-grove",
+    "name": "Kings Canyon National Park: Grant Grove",
+    "kind": "park",
+    "agency": "nps",
+    "nps_park_code": "seki",
+    "region_code": "US-CA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.nps.gov/seki/planyourvisit/ggdayhikesum.htm"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 5,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "stub",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "kings-canyon-grant-grove-5k",
+      "name": "Kings Canyon National Park, Grant Grove 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4936.5,
+      "lead_in_m": 107.9,
+      "start_line_from_lead_in_start_m": 76.2,
+      "start_finish": {
+        "lat": 36.748451,
+        "lng": -118.971162
+      },
+      "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "2026-10-17",
+          "reopens_on": null
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/54920528,way/366058168,way/485393082,way/485393087,way/485393093,way/485393147,way/716898433,way/879356218,way/1016378101",
+      "source_checked_at": "2026-12-04",
+      "geojson": "kings-canyon-grant-grove-5k.geojson",
+      "elevation_m": 163,
+      "checkpoints": [
+        {
+          "lat": 36.74761,
+          "lng": -118.970018
+        },
+        {
+          "lat": 36.75153,
+          "lng": -118.968119
+        },
+        {
+          "lat": 36.753506,
+          "lng": -118.973305
+        }
+      ],
+      "start_gate": {
+        "lat": 36.748451,
+        "lng": -118.971162,
+        "bearing_deg": 292.9,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 36.748451,
+        "lng": -118.971162,
+        "bearing_deg": 112.9,
+        "half_width_m": 15
+      },
+      "waypoint_count": 285,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the General Grant Tree lot at the end of General Grant Tree Road, off Highway 180 north of Grant Grove Village, and walk the paved General Grant Trail toward the General Grant Tree; the start line is on the paved paths north-east of the tree, about 250 m from the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Grant Tree Loop"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "General Grant Trail",
+            "at_m": 186
+          },
+          {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 690,
+            "at_m": 396
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 593
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "North Boundary Trail",
+            "at_m": 774
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lone Pine Trail",
+            "at_m": 847
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 847
+          },
+          {
+            "kind": "climb",
+            "gain_m": 77,
+            "length_m": 1190,
+            "at_m": 1187
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Corrals Trail",
+            "at_m": 1647
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3299
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "climb",
+            "gain_m": 42,
+            "length_m": 700,
+            "at_m": 3997
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Boundary Trail",
+            "at_m": 4833
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Grant Tree Loop",
+            "at_m": 4934
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "kings-canyon-grant-grove-10k",
+      "name": "Kings Canyon National Park, Grant Grove 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4936.5,
+      "lead_in_m": 107.9,
+      "start_line_from_lead_in_start_m": 44.4,
+      "start_finish": {
+        "lat": 36.748264,
+        "lng": -118.970915
+      },
+      "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "2026-10-17",
+          "reopens_on": null
+        }
+      ],
+      "geometry_source": "osm",
+      "source_ref": "way/54920528,way/366058168,way/485393082,way/485393087,way/485393093,way/485393147,way/716898433,way/879356218,way/1016378101",
+      "source_checked_at": "2026-12-04",
+      "geojson": "kings-canyon-grant-grove-10k.geojson",
+      "elevation_m": 329,
+      "checkpoints": [
+        {
+          "lat": 36.747013,
+          "lng": -118.969624
+        },
+        {
+          "lat": 36.753849,
+          "lng": -118.969665
+        },
+        {
+          "lat": 36.750265,
+          "lng": -118.974992
+        },
+        {
+          "lat": 36.74873,
+          "lng": -118.971752
+        },
+        {
+          "lat": 36.749443,
+          "lng": -118.966674
+        },
+        {
+          "lat": 36.754042,
+          "lng": -118.972706
+        }
+      ],
+      "waypoint_count": 568,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the General Grant Tree lot at the end of General Grant Tree Road, off Highway 180 north of Grant Grove Village, and walk the paved General Grant Trail toward the General Grant Tree; the start line is on the paved paths north-east of the tree, about 250 m from the lot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Grant Tree Loop",
+            "at_m": 23
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "General Grant Trail",
+            "at_m": 218
+          },
+          {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 690,
+            "at_m": 428
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 625
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "North Boundary Trail",
+            "at_m": 806
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Lone Pine Trail",
+            "at_m": 879
+          },
+          {
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 879
+          },
+          {
+            "kind": "climb",
+            "gain_m": 77,
+            "length_m": 1190,
+            "at_m": 1219
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Corrals Trail",
+            "at_m": 1679
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3331
+          },
+          {
+            "kind": "climb",
+            "gain_m": 42,
+            "length_m": 700,
+            "at_m": 4028
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "North Boundary Trail",
+            "at_m": 4865
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Grant Tree Loop",
+            "at_m": 4965
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9977
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

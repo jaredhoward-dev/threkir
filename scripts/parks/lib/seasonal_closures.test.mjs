@@ -25,6 +25,16 @@ test('courseClosureOrThrow: a yearly season needs both ends yearly; a one-off ma
 	assert.throws(() => courseClosureOrThrow(['05-15'], 'x'), /must be an object/);
 });
 
+test('courseClosureOrThrow: a closure with no reopening date is open-ended, written as null (decisions § 2872)', () => {
+	assert.deepEqual(courseClosureOrThrow({ closed_from: null, reopens_on: null }, 'x'), { closed_from: null, reopens_on: null });
+	assert.deepEqual(courseClosureOrThrow({ reopens_on: null }, 'x'), { closed_from: null, reopens_on: null });
+	assert.deepEqual(courseClosureOrThrow({ closed_from: '2026-08-01', reopens_on: null }, 'x'), { closed_from: '2026-08-01', reopens_on: null });
+	assert.throws(() => courseClosureOrThrow({ closed_from: '2026-08-01' }, 'x'), /needs reopens_on/);
+	assert.throws(() => courseClosureOrThrow({ closed_from: '11-01', reopens_on: null }, 'x'), /no reopening date takes closed_from as YYYY-MM-DD/);
+	assert.throws(() => courseClosureOrThrow({ closed_from: '2026-02-30', reopens_on: null }, 'x'), /closed_from 2026-02-30/);
+	assert.throws(() => courseClosureOrThrow({ reopens_on: '' }, 'x'), /is not an MM-DD or YYYY-MM-DD date, or null/);
+});
+
 test('seasonalClosuresByCourse maps "all", named slugs and prose-only entries', () => {
 	const slugs = ['a-5k', 'a-10k'];
 	const byCourse = seasonalClosuresByCourse(
@@ -44,6 +54,11 @@ test('seasonalClosuresByCourse maps "all", named slugs and prose-only entries', 
 		{ closed_from: null, reopens_on: '2027-03-31' },
 	]);
 	assert.deepEqual(seasonalClosuresByCourse(undefined, slugs).get('a-5k'), []);
+	const openEnded = seasonalClosuresByCourse(
+		{ seasonal_closures: [{ ...prose, courses: 'all', closed_from: '2026-08-01', reopens_on: null }] },
+		slugs,
+	);
+	assert.deepEqual(openEnded.get('a-10k'), [{ closed_from: '2026-08-01', reopens_on: null }]);
 });
 
 test('seasonalClosuresByCourse refuses a malformed entry', () => {
@@ -51,6 +66,8 @@ test('seasonalClosuresByCourse refuses a malformed entry', () => {
 	const refuse = (/** @type {any} */ entry, /** @type {RegExp} */ re) =>
 		assert.throws(() => seasonalClosuresByCourse({ seasonal_closures: [entry] }, slugs), re);
 	refuse({ ...prose, courses: 'all' }, /needs both courses and reopens_on/);
+	refuse({ ...prose, courses: 'all', closed_from: '2026-08-01' }, /needs both courses and reopens_on/);
+	refuse({ ...prose, reopens_on: null }, /needs both courses and reopens_on/);
 	refuse({ ...prose, reopens_on: '05-15', closed_from: '11-01' }, /needs both courses and reopens_on/);
 	refuse({ ...prose, courses: ['b-5k'], reopens_on: '2027-03-31' }, /names b-5k, which is not a course/);
 	refuse({ ...prose, courses: 'some', reopens_on: '2027-03-31' }, /must be "all" or an array/);

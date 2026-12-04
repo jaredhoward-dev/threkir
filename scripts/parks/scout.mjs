@@ -26,6 +26,10 @@
 // up its lead-in a start sits, default LEAD_IN_M; under the gate's 10 m
 // LEAD_IN_MIN_M it warns, and 0 plans laps of the whole distance with no
 // lead-in, rated on backtracking alone, each start on its lap).
+// Given a park folder whose snapshot holds `land_manager_lines`, its
+// `trail_review.land_manager_connectors` join the network as trail (decisions
+// § 2863), so a lap across one is rated like any other; the gate still holds
+// each connector to its caps.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +37,7 @@ import path from 'node:path';
 import { fetchOverpass } from './lib/overpass.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { JOIN_MAX_M } from './lib/course_geometry.mjs';
-import { NEAR_MISS_MAX_M, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
+import { NEAR_MISS_MAX_M, addLandManagerConnectors, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
 import { LEAD_IN_MIN_M } from './lib/golive_gate.mjs';
 import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
 
@@ -90,10 +94,13 @@ async function main() {
 	let name = typeof opts.name === 'string' ? opts.name : null;
 	/** @type {string | undefined} */
 	let boundary = typeof opts.boundary === 'string' ? opts.boundary : undefined;
+	/** @type {any} */
+	let parkSpec = null;
 	if (rest[0]) {
 		const text = readIfExists(path.join(rest[0], 'park.json'));
 		if (text === null) throw new Error(`${rest[0]} has no park.json`);
-		const park = JSON.parse(text).park;
+		parkSpec = JSON.parse(text);
+		const park = parkSpec.park;
 		name ??= park.name;
 		boundary ??= park.osm_boundary;
 	}
@@ -120,6 +127,11 @@ async function main() {
 		if (typeof opts.save === 'string') fs.writeFileSync(opts.save, JSON.stringify(body));
 	}
 	const { ways, nodes } = parseOverpass(body);
+	const built = addLandManagerConnectors(ways, nodes, parkSpec?.trail_review, () => JSON.parse(readIfExists(path.join(rest[0], 'snapshot.json')) ?? '{}').land_manager_lines);
+	if (built) {
+		for (const u of built.unsourced) console.warn(`Land-manager connector ${u.spec.nodes.join('-')} ${u.why}; left out of the network.`);
+		console.warn(`Land-manager connectors in the network: ${built.ways.map((w) => `${w.spec.nodes.join('-')} (${Math.round(w.lengthM)} m)`).join(', ') || 'none'}.`);
+	}
 	const excludeWayIds = typeof opts['exclude-ways'] === 'string' ? opts['exclude-ways'].split(',').map(Number) : [];
 	const net = buildNetwork({ ways, nodes, excludeWayIds, nearMissMaxM });
 	const distances = typeof opts.distances === 'string' ? opts.distances.split(',') : SCOUT_DISTANCES;

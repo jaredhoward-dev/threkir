@@ -5,7 +5,7 @@
 // rule is unit-tested in `course_geometry.test.mjs`.
 
 /** @typedef {{ lat: number, lon: number, ele?: number | null }} SnapshotNode */
-/** @typedef {{ id: number, nodes: number[], tags?: Record<string, string>, join?: true }} SnapshotWay */
+/** @typedef {{ id: number, nodes: number[], tags?: Record<string, string>, join?: true, connector?: true, realigned?: true }} SnapshotWay */
 /** @typedef {{ lat: number, lng: number, ele?: number | null }} LatLng */
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -324,7 +324,7 @@ export function motorRoadClass(tags) {
  * @returns {string[]}
  */
 export function footAccessWarnings(sequence, ways, footConfirmed = {}) {
-	return walkedWays(sequence, ways)
+	return onePerId(walkedWays(sequence, ways))
 		.filter((way) => !(String(way.id) in footConfirmed))
 		.flatMap((way) => {
 			const reason = footAccessWarning(way.tags ?? {});
@@ -363,6 +363,22 @@ export function walkedWays(sequence, ways) {
 }
 
 /**
+ * The first of each id among `ways`. A land-manager realignment (decisions
+ * § 2871) cuts an OSM way into pieces that keep its id and tags, so a course
+ * can walk several objects of one way; the checks that read a way's tags
+ * report it once.
+ *
+ * @template {SnapshotWay} T
+ * @param {T[]} ways
+ * @returns {T[]}
+ */
+export function onePerId(ways) {
+	/** @type {Set<number>} */
+	const seen = new Set();
+	return ways.filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
+}
+
+/**
  * Refuse a traced course whose line runs along any way that is not open on
  * foot. Only the ways the sequence actually walks are checked.
  *
@@ -377,7 +393,7 @@ export function walkedWays(sequence, ways) {
  * @param {Record<string, string>} [footConfirmed]
  */
 export function assertFootAccess(sequence, ways, footConfirmed = {}) {
-	const refused = walkedWays(sequence, ways)
+	const refused = onePerId(walkedWays(sequence, ways))
 		.map((way) => ({ way, reason: footAccessRefusal(way.tags ?? {}) }))
 		.filter((r) => r.reason !== null && !(r.reason === 'highway=cycleway' && String(r.way.id) in footConfirmed));
 	if (refused.length > 0) {
@@ -399,6 +415,8 @@ export function assertFootAccess(sequence, ways, footConfirmed = {}) {
  *   foot_confirmed?: Record<string, string>,
  *   road_connectors?: Record<string, string>,
  *   joins?: Array<{ nodes: number[], reason: string }>,
+ *   land_manager_connectors?: Array<{ nodes: number[], layer_url: string, feature_id: number, reason: string }>,
+ *   land_manager_realignments?: Array<{ way: number, nodes: number[], layer_url: string, feature_id: number, reason: string, name_alias_source?: string }>,
  *   access_notes?: string[],
  * }} TrailReview
  */
@@ -452,11 +470,12 @@ export function assertTrailReview(sequence, ways, review) {
 		if (typeof reason !== 'string' || reason.trim() === '') throw new Error(`trail_review road_connectors way ${id} needs a reason`);
 	}
 
-	const walked = walkedWays(sequence, ways);
+	const walked = onePerId(walkedWays(sequence, ways));
 	/** @type {string[]} */
 	const problems = [];
 	for (const way of walked) {
-		if (way.join) continue;
+		// A join or a land-manager connector is reviewed as its own trail_review entry.
+		if (way.join || way.connector) continue;
 		const reason = review.refused[String(way.id)];
 		if (reason !== undefined) problems.push(`way ${way.id} was refused on review (${reason})`);
 		else if (!designated.has(way.id) && !connectors.has(way.id)) problems.push(`way ${way.id} has not been checked against the land manager's trail map`);

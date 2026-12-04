@@ -1,0 +1,89 @@
+{
+ "park": {
+  "slug": "yellowstone-mammoth",
+  "name": "Yellowstone National Park: Mammoth Hot Springs",
+  "kind": "park",
+  "agency": "nps",
+  "nps_park_code": "yell",
+  "region_code": "US-WY",
+  "country_code": "US",
+  "timezone": "America/Denver",
+  "website_url": "https://www.nps.gov/thingstodo/yell-trail-sepulcher-mountain.htm"
+ },
+ "trail_review": {
+  "checked_at": "2026-12-04",
+  "source_urls": [
+   "https://www.nps.gov/thingstodo/yell-trail-sepulcher-mountain.htm",
+   "https://www.nps.gov/yell/planyourvisit/hiking.htm",
+   "https://www.nps.gov/yell/planyourvisit/safety.htm",
+   "https://www.nps.gov/yell/planyourvisit/fees.htm",
+   "https://www.nps.gov/yell/planyourvisit/parkroads.htm",
+   "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Trails/FeatureServer/0/query?where=UNITCODE%3D%27YELL%27&outFields=*&f=geojson",
+   "https://www.nps.gov/articles/hiking-in-bear-country.htm"
+  ],
+  "designated": [
+   103758270,
+   103758296,
+   103758367,
+   103758733,
+   103758797,
+   103758831,
+   103758881,
+   103759002,
+   241178992,
+   968849012,
+   968849013,
+   968849014,
+   968849015,
+   968849016,
+   968849017,
+   1334518927
+  ],
+  "refused": {},
+  "fords": [],
+  "access_notes": [
+   "The entrance fee applies on foot too: $20 per person 16 or older arriving on foot or by bicycle, or $35 for 7 days per private vehicle, and each non-US resident 16 or older pays a $100 nonresident fee on top unless admitted with an annual or America the Beautiful pass (https://www.nps.gov/yell/planyourvisit/fees.htm, checked 2026-12-02).",
+   "The only park road open to regular vehicles all year is the North Entrance to the Northeast Entrance through Mammoth Hot Springs and Tower Junction; the road page gives no dates for Upper Terrace Drive, where the half marathon's lot is (https://www.nps.gov/yell/planyourvisit/parkroads.htm, checked 2026-12-04).",
+   "The park asks people to hike in groups of 3 or more (since 1970, 91% of people injured by bears in Yellowstone were alone or with one partner), to avoid dawn, dusk and night when grizzly bears are most active, to carry bear spray, and to stay at least 100 yards from bears and wolves and 25 yards from bison, elk and other animals; if a bear is near, walk, do not run (https://www.nps.gov/yell/planyourvisit/safety.htm, checked 2026-12-02).",
+   "The National Park Service's Hiking in Bear Country article says trail running in bear country is highly discouraged, because a runner can surprise a bear (https://www.nps.gov/articles/hiking-in-bear-country.htm, checked 2026-12-02).",
+   "The park's Sepulcher Mountain Trail page says grizzly bears frequent this area and the trail requires a good map for navigation, gives its season as summer and fall, allows no pets, and asks hikers to check the Backcountry Situation Report for current trail conditions and closures (https://www.nps.gov/thingstodo/yell-trail-sepulcher-mountain.htm, checked 2026-12-04).",
+   "The half marathon does not use the Mammoth Terraces boardwalks or the village: every walked way follows a line the NPS Public Trails layer records with an earth surface."
+  ]
+ },
+ "courses": [],
+ "race_courses": [
+  {
+   "slug": "yellowstone-mammoth-half",
+   "name": "Yellowstone National Park, Mammoth Hot Springs half marathon (2 laps)",
+   "race_distance": "half",
+   "course_shape": "loop",
+   "laps": 2,
+   "surface": "trail",
+   "osm_ways": [
+    103758270,
+    103758367,
+    103758733,
+    103758831,
+    103759002
+   ],
+   "lead_in_via": [
+    1197891899,
+    1197941401,
+    1197900689
+   ],
+   "loop_via": [
+    1197900689,
+    1197931042,
+    1197946769,
+    1197917606,
+    1197900689
+   ],
+   "start_note": "Start and finish on the Howard Eaton Trail above the Upper Terraces, about 115 m south of where it meets the Mammoth Hot Springs Trail. Two 10.3 km laps, counterclockwise: south to the Snow Pass Trail, west over Snow Pass, left onto the Sepulcher Mountain Trail for about 250 m, east along the Fawn Pass Trail to the Howard Eaton Trail near Glen Creek, and north on the Howard Eaton Trail back to the Snow Pass junction. Trail at about 2,085-2,275 m, about 534 m of climb. Grizzly country: go in a group and carry bear spray.",
+   "route_guide": {
+    "getting_there": "Park at the Upper Terrace Drive pullout about 210 m northeast of the start, above the Mammoth Hot Springs Terraces. Walk to the Howard Eaton Trail; the start line is on that trail about 115 m south of its junction with the Mammoth Hot Springs Trail, about 235 m before the Snow Pass Trail junction.",
+    "ground_checked_at": null
+   },
+   "checkpoints_per_lap": 4
+  }
+ ]
+}
