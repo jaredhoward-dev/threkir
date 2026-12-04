@@ -14,7 +14,8 @@
     "source_urls": [
       "https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/papago-park.html",
       "https://web-prod.phoenix.gov/content/dam/phoenix/parkssite/documents/pks_nrd/papagodetailed.pdf",
-      "https://maps.phoenix.gov/pub/rest/services/Public/Trails_PRD/MapServer"
+      "https://maps.phoenix.gov/pub/rest/services/Public/Trails_PRD/MapServer",
+      "https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/heat-safety.html"
     ],
     "designated": [
       51990841,
@@ -45,6 +46,8 @@
     "fords": [],
     "access_notes": [
       "Every walked way was checked against the City of Phoenix Parks and Recreation Department's Papago Park trail map (Papago Park Trail System Exhibit, ArcMap export dated 2024-12-18, https://web-prod.phoenix.gov/content/dam/phoenix/parkssite/documents/pks_nrd/papagodetailed.pdf) and against the city's own trail GIS layers on maps.phoenix.gov (Trails_PRD: Mountain Trails, Flatland Trails and WalkPHX Trails), checked 2026-12-04. Each walked OSM way has at least 80 % of its length within 25 m of a line the city's layers mark as a designated trail, designated connector, multi-use trail or shared-use path (the Big Butte, Double Butte and Little Butte Loops, the 5K Fitness Trail and the Eliot Ramada Path); the one segment the layer calls an undesignated connector was left out of the match.",
+      "Hours: the City of Phoenix's Papago Park trails page gives park hours of 5 a.m. to 7 p.m. east of Galvin Parkway and sunrise to sunset west of Galvin Parkway, where both courses run, so they are daylight-only. The same page gives trailhead hours of 5 a.m. to 7 p.m. and trail hours of 5 a.m. to 11 p.m. for the trails it lists (Crosscut Canal Path, Galvin Bikeway, Hole-in-the-Rock, Nature Trail, Ranger Office Loop), none of which the courses walk; it lists no animal or parking restrictions and no hours for the butte trails or the 5K Fitness Trail (https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/papago-park.html, checked 2026-12-04).",
+      "Heat: the city's Trail Heat Safety Program restricts named trails from 8 a.m. to 5 p.m. on days the National Weather Service issues an Extreme Heat Warning, at Camelback Mountain, Piestewa Peak in the Phoenix Mountains Preserve and South Mountain Park and Preserve only; Papago Park is not on the list, so no heat closure applies to these courses (https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/heat-safety.html, checked 2026-12-04). The trails have no shade.",
       "The courses use only the City of Phoenix part of Papago Park west of Galvin Parkway: the trails round the Papago Buttes and the municipal golf course. Ways inside the Phoenix Zoo and the Desert Botanical Garden, which need a ticket, and the Tempe part of the park east of the Crosscut Canal were excluded before scouting, as were sidewalks along public streets.",
       "The city's map lists the 5K Fitness Trail (3.1 miles, native dirt and paved), the Double Butte Loop (2.3 miles), the Elliot Ramada Loop (2.7 miles, native dirt and paved), the Big Butte Loop (0.8 mile) and the Little Butte Loop (0.5 mile), all rated easy and open to hikers and bicycles; OSM also tags them open to horses. The map marks no bike-only trail. The Elliot Ramada Loop is a paved path closed to motor vehicles (OSM motor_vehicle=no).",
       "The start is beside the parking lot the city's map marks as West Park Dr Parking at Papago West Park (OSM way 28993909, access=yes, no fee). The lead-in runs south on the 5K Fitness Trail toward East Papago Park Road; the 10 km start sits about 50 m up it and the 5 km start about 25 m, both north of that road.",
@@ -167,7 +170,7 @@
       ],
       "start_note": "One lap round the Papago Buttes on the city's trails: the 5K Fitness Trail, the Double Butte, Big Butte and Little Butte Loops and the paved Elliot Ramada Loop, with a short lead-in on the 5K Fitness Trail by the Papago West Park lot.",
       "route_guide": {
-        "getting_there": "Park in the free lot the city's Papago Park trail map marks as West Park Dr Parking (Papago West Park, off North Galvin Parkway). The start is on the 5K Fitness Trail at the lot's north end, about 25 m from where it meets the loop. Run the lap once and come back down the same trail to finish. The trails are shared with bicycles and horses; there is no shade, so carry water.",
+        "getting_there": "Park in the free lot the city's Papago Park trail map marks as West Park Dr Parking (Papago West Park, off North Galvin Parkway). The start is on the 5K Fitness Trail at the lot's north end, about 25 m from where it meets the loop. Run the lap once and come back down the same trail to finish. The trails are shared with bicycles and horses; there is no shade, so carry water. This side of the park is open sunrise to sunset.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 5
@@ -286,7 +289,7 @@
       ],
       "start_note": "Two laps round the Papago Buttes on the city's trails: the 5K Fitness Trail, the Double Butte, Big Butte and Little Butte Loops and the paved Elliot Ramada Loop, with a short lead-in on the 5K Fitness Trail by the Papago West Park lot.",
       "route_guide": {
-        "getting_there": "Park in the free lot the city's Papago Park trail map marks as West Park Dr Parking (Papago West Park, off North Galvin Parkway). The start is on the 5K Fitness Trail at the lot's north end, about 50 m from where it meets the loop. Run the lap twice and come back down the same trail to finish. The trails are shared with bicycles and horses; there is no shade, so carry water.",
+        "getting_there": "Park in the free lot the city's Papago Park trail map marks as West Park Dr Parking (Papago West Park, off North Galvin Parkway). The start is on the 5K Fitness Trail at the lot's north end, about 50 m from where it meets the loop. Run the lap twice and come back down the same trail to finish. The trails are shared with bicycles and horses; there is no shade, so carry water. This side of the park is open sunrise to sunset.",
         "ground_checked_at": null
       },
       "checkpoints_per_lap": 5
