@@ -15,6 +15,7 @@ import {
 	PARKING_MAX_M,
 	atGradeCrossings,
 	atGradeRailCrossings,
+	deadEndReversals,
 	backtrackShare,
 	courseEndPoints,
 	gateCourse,
@@ -231,6 +232,12 @@ test('a rail crossing across a trail_review join is caught once, not hidden by t
 	mapped.rail_crossings.nodes[A].tags = { railway: 'crossing' };
 	mapped.rail_crossings.nodes[B].tags = { railway: 'crossing' };
 	assert.deepEqual(run(mapped), []);
+	// One mapped end does not cover an unmapped one: the join's crossing is mapped only when both ends are.
+	const half = structuredClone(snapshot);
+	half.rail_crossings.nodes[A].tags = { railway: 'crossing' };
+	const got2 = run(half);
+	assert.deepEqual(checks(got2), ['rail_crossing']);
+	assert.match(got2[0].detail, /at node 60/);
 });
 
 test('a crossing across a trail_review join is caught once, not hidden by the join', () => {
@@ -528,4 +535,31 @@ test('end runout: a road the course itself runs along at its end is not run out 
 	const other = { ...road, id: 77 };
 	const snapOther = { ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: [parking], roads: [other] }] } };
 	assert.ok(checks(gateCourse(input({ ways: onRoad, review, snapshot: snapOther }))).includes('end_runout'));
+});
+
+test('a lap that runs out to a node and straight back for under the guide\'s turnaround fails stub; a longer spur does not', () => {
+	// The square loop with a spur 1 -> 2 -> 6 -> 2 -> 3: node 6 is `tipM` east of node 2.
+	const spur = (/** @type {number} */ tipM) => {
+		const withTip = { ...nodes, 6: { lat: 0, lon: D + tipM / 111320 } };
+		const seq = [1, 2, 6, 2, 3, 4, 1];
+		const spurWays = [...ways, { id: 13, nodes: [2, 6], tags: trail }];
+		return gateCourse(
+			input({
+				sequence: seq,
+				nodes: withTip,
+				ways: spurWays,
+				line: seq.map((id) => ({ lat: withTip[/** @type {1} */ (id)].lat, lng: withTip[/** @type {1} */ (id)].lon })),
+				review: { checked_at: '2026-12-03', source_urls: [], designated: [10, 13], refused: {} },
+			}),
+		);
+	};
+	const short = spur(31);
+	assert.deepEqual(checks(short), ['stub']);
+	assert.match(short[0].detail, /^the course runs out to node 6 and straight back \(31\.0 m each way, at 142 m\), under the route guide's 60 m turnaround/);
+	assert.deepEqual(checks(spur(70)), [], 'a 70 m spur gets a turnaround step in the guide');
+	assert.deepEqual(
+		deadEndReversals([1, 2, 6, 2, 3], { ...nodes, 6: { lat: 0, lon: D + 31 / 111320 } }).map((r) => [r.node, r.index, Math.round(r.lengthM)]),
+		[[6, 2, 31]],
+	);
+	assert.deepEqual(deadEndReversals(loopSeq, nodes), [], 'a plain loop never reverses');
 });

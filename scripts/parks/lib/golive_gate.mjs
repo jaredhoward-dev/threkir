@@ -20,11 +20,12 @@ import { endRoadCounts, publicParking } from './course_ends.mjs';
 import { MAX_STAGED_REASON_LENGTH } from './catalogue_release.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
 import { railCrossingAt } from './rail_crossings.mjs';
+import { TURNAROUND_MIN_M } from './route_guide.mjs';
 import { distanceToLineM, endReport } from './road_proximity.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
-export const GATE_VERSION = 4;
+export const GATE_VERSION = 5;
 
 /** Road classes a course may never cross at grade, with or without a signal (their `_link` ramps too). */
 export const MAJOR_ROAD_CLASSES = Object.freeze(['motorway', 'trunk']);
@@ -65,6 +66,7 @@ export const GATE_CHECKS = Object.freeze([
 	'join_gap',
 	'lead_in',
 	'backtrack',
+	'stub',
 	'laps',
 	'parking',
 	'end_runout',
@@ -215,11 +217,44 @@ export function atGradeRailCrossings(sequence, nodes, ways, railNodes) {
 	eachAtGrade(sequence, nodes, ways, railNodes, (i, entry, here, prev, next, p) => {
 		const hit = railCrossingAt(entry, here, prev, next);
 		if (!hit) return;
-		// Both ends of a join on one line are one crossing of it.
+		// Both ends of a join on one line are one crossing of it, mapped only
+		// when both ends are, so an unmapped end is never hidden by a mapped one.
 		const last = out[out.length - 1];
-		if (p === i - 2 && last?.node === sequence[i - 1] && hit.lines.some((id) => last.lines.includes(id))) return;
+		if (p === i - 2 && last?.node === sequence[i - 1] && hit.lines.some((id) => last.lines.includes(id))) {
+			last.mapped = last.mapped && hit.mapped;
+			last.main = last.main || hit.main;
+			last.lines = [...new Set([...last.lines, ...hit.lines])].sort((x, y) => x - y);
+			return;
+		}
 		out.push({ node: sequence[i], ...hit });
 	});
+	return out;
+}
+
+/**
+ * Every place `sequence` runs out to a node and straight back: a node whose
+ * neighbours either side in the sequence are the same node. `index` is the
+ * tip's position, `alongM` how far along the sequence it lies, and `lengthM`
+ * how far the course retraces its own path from it, each way.
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, SnapshotNode>} nodes
+ * @returns {Array<{ node: number, index: number, alongM: number, lengthM: number }>}
+ */
+export function deadEndReversals(sequence, nodes) {
+	const pt = (/** @type {number} */ k) => {
+		const n = nodes[String(sequence[k])];
+		return { lat: n.lat, lng: n.lon };
+	};
+	const cum = [0];
+	for (let i = 1; i < sequence.length; i++) cum.push(cum[i - 1] + haversineM(pt(i - 1), pt(i)));
+	const out = [];
+	for (let i = 1; i < sequence.length - 1; i++) {
+		if (sequence[i - 1] !== sequence[i + 1]) continue;
+		let k = 1;
+		while (i - k - 1 >= 0 && i + k + 1 < sequence.length && sequence[i - k - 1] === sequence[i + k + 1]) k++;
+		out.push({ node: sequence[i], index: i, alongM: cum[i], lengthM: cum[i] - cum[i - k] });
+	}
 	return out;
 }
 
@@ -314,6 +349,16 @@ export function gateCourse(input) {
 		if (share > BACKTRACK_MAX) {
 			fail('backtrack', `${input.lapSequence ? 'each lap' : 'the course'} re-runs ${pct(share)} of itself, over ${pct(BACKTRACK_MAX)}`);
 		}
+	}
+
+	// A lap that runs out to a node and straight back for less than the route
+	// guide's TURNAROUND_MIN_M is a stub the guide never tells a runner to
+	// turn at, so one who skips it runs short of the distance (§ 2735, Cades
+	// Cove's 31 m padding stub; decisions § 2827). A longer out-and-back gets
+	// a turnaround step, and its re-run counts toward `backtrack`.
+	for (const r of deadEndReversals(input.lapSequence ?? sequence, nodes)) {
+		if (r.lengthM >= TURNAROUND_MIN_M) continue;
+		fail('stub', `${input.lapSequence ? 'each lap' : 'the course'} runs out to node ${r.node} and straight back (${r.lengthM.toFixed(1)} m each way, at ${Math.round(r.alongM)} m), under the route guide's ${TURNAROUND_MIN_M} m turnaround, so no step tells a runner to turn there`);
 	}
 
 	// Only a lapped loop race has a lead-in: an out-and-back or a

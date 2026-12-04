@@ -114,6 +114,7 @@ No person walks a course before it opens (decisions § 2600). The build holds ev
 | `join_gap` (park) | any `trail_review.joins` entry spans over 10 m, or a motor road (`motorRoadClass`, any class, named or not, not on a bridge or in a tunnel) runs across its step; a park with joins and no `join_roads` for each fails `source_data` |
 | `lead_in` | a lapped race course's start line sits on a lead-in edge its lap also walks, under `LEAD_IN_MIN_M` (10 m) up the lead-in, or within 10 m of any part of the lap in a straight line (a lap that bends back past the start); out-and-back and point-to-point races are exempt |
 | `backtrack` | a lap (a loop or point-to-point course: the whole course) re-runs over 15 % of itself; an out-and-back is exempt |
+| `stub` | a lap (a course with no laps: the whole course) runs out to a node and straight back for under 60 m each way, the route guide's `TURNAROUND_MIN_M`, so no turnaround step tells a runner to turn there (`deadEndReversals`; § 2735, decisions § 2827). A longer out-and-back is the guide's turnaround and counts toward `backtrack` |
 | `laps` | a 5K takes over 1 lap, a 10K over 2, a half over 3, a marathon or longer over 3 or a lap under 14 km |
 | `parking` | no public car park (OSM `amenity=parking`, not `access` private, no, customers, delivery or employees, and not inside a school's, zoo's, hospital's or other grounds that serve their own unless tagged `access=yes`, `permissive` or `fee=yes`; step 7) lies within 800 m of the start, or of a point-to-point's finish |
 | `end_runout` | the 30 m behind the start or past the finish comes within 3 m of a motor road's centre line, a `highway=pedestrian` way open to motors included (`motorRoadClass`, `lib/road_proximity.mjs`) |
@@ -327,7 +328,7 @@ tracks) is a step of its own. A railway the course passes over or under without 
 a node is no crossing, and neither is one OSM draws across the trail with no
 shared node (a mapping gap the build cannot see).
 
-Every committed snapshot was fetched on 2026-12-03 (decisions § 2827). Four
+Every committed snapshot's `rail_crossings` was fetched in one query on 2026-12-04 UTC (`fetched_at`; the evening of 2026-12-03 in the US; decisions § 2827). Four
 parks have a course node on a running railway. Denali's courses and the
 Huckleberry Trail's York Drive to Merrimac 5K cross one. The High Bridge
 Trail's node is an unmarked spur meeting the trail about 80 m from the
