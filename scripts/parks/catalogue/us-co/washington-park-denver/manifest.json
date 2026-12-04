@@ -1,0 +1,190 @@
+{
+  "park": {
+    "slug": "washington-park-denver",
+    "name": "Washington Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-CO",
+    "country_code": "US",
+    "timezone": "America/Denver",
+    "website_url": "https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Parks-Recreation/Urban-Parks-Trails/Trails",
+    "osm_boundary": "way/28549780"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 5,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "stub",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [
+    {
+      "slug": "washington-park-denver-outer-loop",
+      "name": "Washington Park Outer Loop",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "mixed",
+      "difficulty": "easy",
+      "geometry_source": "osm",
+      "source_ref": "way/16981498,way/51370316,way/51370317,way/51380895,way/51380906,way/51380919,way/51422409,way/51423179,way/60724274,way/73078297,way/73078781,way/73078783,way/192832949,way/192832951,way/192832954,way/231242719,way/234948443,way/234948445,way/234948449,way/385382545,way/385382552,way/385382555,way/385382557,way/385382559,way/385382560,way/385382562,way/1175366817,way/1175366819,way/1301576917,way/1452358922,way/1452358924,way/1452358925,way/1452360733,way/1452360734,way/1452933018,way/1452933021,way/1452933023",
+      "source_checked_at": "2026-12-04",
+      "geojson": "washington-park-denver-outer-loop.geojson",
+      "distance_m": 4043,
+      "elevation_m": 6,
+      "published_distance_m": 4023,
+      "published_deviation_pct": 0.5,
+      "published_source": "https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Parks-Recreation/Urban-Parks-Trails/Trails",
+      "checkpoints": [
+        {
+          "lat": 39.705065,
+          "lng": -104.968803
+        },
+        {
+          "lat": 39.705036,
+          "lng": -104.97327
+        },
+        {
+          "lat": 39.697919,
+          "lng": -104.973086
+        },
+        {
+          "lat": 39.693153,
+          "lng": -104.969872
+        }
+      ],
+      "waypoint_count": 106,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park on the park road in from the East Mississippi Avenue entrance on South Franklin Street, where the city's park map marks parking, about 170 m west of the start. Start on the gravel Outer Loop path beside South Franklin Street, just north of that entrance, and run counterclockwise. The loop crosses five entrance roads open to cars, and in the south-west corner runs about 450 m on the car-free park drive: keep to the walkers' lane there, beside cyclists.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Kentucky Avenue",
+            "at_m": 258
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Exposition Avenue",
+            "at_m": 674
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 809,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "South Marion Street Parkway",
+            "at_m": 1333
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1407
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1617,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Exposition Avenue",
+            "signal": true,
+            "at_m": 1748
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2021
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2410
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2424
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2426,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 2860
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2955
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3235,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3397
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "East Mississippi Avenue",
+            "at_m": 3894
+          },
+          {
+            "kind": "finish",
+            "at_m": 4043
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

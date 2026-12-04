@@ -3,7 +3,8 @@
 // pipeline already holds — the OSM ways in course order and their names, the
 // junctions where the named trail changes, the bridges and fords, the
 // turnarounds where an out-and-back stretch doubles back, the
-// roads it crosses at grade (`road_crossings.mjs`), the stretches of road that join two pieces of trail (a trail_review join across
+// roads it crosses at grade (`road_crossings.mjs`), the railways it crosses
+// at grade (`rail_crossings.mjs`), the stretches of road that join two pieces of trail (a trail_review join across
 // a near-miss junction is no step: it is the same trail), the surface,
 // the climbs in the elevation profile, the checkpoints and the laps.
 //
@@ -18,11 +19,13 @@
 
 import { PEDESTRIAN_MOTOR_CLASS, haversineM, motorRoadClass, roadConnectorRuns } from './course_geometry.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
+import { railCrossingAt } from './rail_crossings.mjs';
 import { fordCrossingsAlong } from './waterways.mjs';
 
 /** @typedef {import('./course_geometry.mjs').SnapshotNode} SnapshotNode */
 /** @typedef {import('./course_geometry.mjs').SnapshotWay} SnapshotWay */
 /** @typedef {import('./road_crossings.mjs').CrossingNode} CrossingNode */
+/** @typedef {import('./rail_crossings.mjs').RailNode} RailNode */
 
 export const ROUTE_GUIDE_VERSION = 1;
 
@@ -33,6 +36,7 @@ export const STEP_KINDS = Object.freeze([
 	'junction',
 	'road',
 	'crossing',
+	'rail',
 	'surface',
 	'climb',
 	'checkpoint',
@@ -69,7 +73,7 @@ export const CLIMB_BAND_M = 4;
 export const CLIMB_MIN_GAIN_M = 12;
 /** ... at an average grade of at least this. */
 export const CLIMB_MIN_GRADE = 0.035;
-/** Two bridges this close together are one crossing. */
+/** Two bridges this close together are one crossing; so are two tracks of one railway. */
 export const CROSSING_MERGE_M = 30;
 /**
  * Road crossings this close together are one crossing when they share a name
@@ -287,6 +291,65 @@ export function climbs(points, cum) {
 }
 
 /**
+ * Elevation at `atM` along the path, interpolated between the nodes of
+ * `from..to` either side of it that have one.
+ *
+ * @param {{ ele?: number | null }[]} points
+ * @param {number[]} cum
+ * @param {number} from
+ * @param {number} to
+ * @param {number} atM
+ */
+function eleAt(points, cum, from, to, atM) {
+	let before = from;
+	let after = to;
+	for (let i = from; i <= to; i++) {
+		if (points[i].ele == null) continue;
+		if (cum[i] <= atM) before = i;
+		else {
+			after = i;
+			break;
+		}
+	}
+	const e0 = /** @type {number} */ (points[before].ele);
+	const e1 = /** @type {number} */ (points[after].ele);
+	const span = cum[after] - cum[before];
+	return span > 0 ? e0 + ((e1 - e0) * (atM - cum[before])) / span : e0;
+}
+
+/**
+ * A climb as the runner meets it on a course that starts `lineM` and
+ * finishes `finishM` along the traced path. A climb wholly between the two
+ * is as `climbs` found it. One whose up-leg begins on the lead-in is
+ * measured from the start line, and one that tops out past the finish is
+ * measured to the finish line: the gain between the elevations at its two
+ * ends on the course (interpolated between the nodes either side), over the
+ * distance between them, kept only when that part alone still clears the
+ * climb thresholds. The lead-in and the run-out are not run as part of the
+ * course, so their metres are not the runner's to climb. Null for a climb
+ * that is over by the start line or begins at or past the finish.
+ *
+ * @param {{ ele?: number | null }[]} points
+ * @param {number[]} cum
+ * @param {{ from: number, to: number, gainM: number }} climb
+ * @param {number} lineM
+ * @param {number} [finishM]
+ * @returns {{ atM: number, gainM: number, lengthM: number } | null}
+ */
+export function climbOnCourse(points, cum, climb, lineM, finishM = Infinity) {
+	const fromM = cum[climb.from];
+	const toM = cum[climb.to];
+	if (toM <= lineM || fromM >= finishM) return null;
+	if (fromM >= lineM && toM <= finishM) return { atM: fromM, gainM: climb.gainM, lengthM: toM - fromM };
+	const startM = Math.max(fromM, lineM);
+	const endM = Math.min(toM, finishM);
+	const gainM = eleAt(points, cum, climb.from, climb.to, endM) - eleAt(points, cum, climb.from, climb.to, startM);
+	const lengthM = endM - startM;
+	if (gainM < CLIMB_MIN_GAIN_M || lengthM <= 0 || gainM / lengthM < CLIMB_MIN_GRADE) return null;
+	return { atM: startM, gainM, lengthM };
+}
+
+/**
  * @typedef {{ label: string, name: string | null, kind: 'fire_road' | 'road' | 'path', from: number, to: number }} Run
  * `from` / `to` are point indices; the run covers the edges between them.
  */
@@ -343,6 +406,7 @@ function mergeShortRuns(runs, cum) {
  *   water?: Array<{ name?: string, ring: { lat: number, lon: number }[] }>,
  *   roadConnectors?: number[],
  *   roadCrossings?: Record<string, CrossingNode>,
+ *   railCrossings?: Record<string, RailNode>,
  *   fords?: number[],
  *   waterways?: import('./waterways.mjs').Waterway[],
  *   lang: string,
@@ -361,7 +425,11 @@ function mergeShortRuns(runs, cum) {
  * for how far. `roadCrossings` is the snapshot's `road_crossings.nodes`:
  * each motor road the course crosses at grade is a `crossing` step of
  * `road`. Without it (a snapshot fetched before road crossings were) the
- * guide has no road crossings, and is otherwise the same. `fords` is the
+ * guide has no road crossings, and is otherwise the same. `railCrossings`
+ * is the snapshot's `rail_crossings.nodes`: each railway the course crosses
+ * at grade is a `rail` step (its own kind, not a `crossing` value, so a
+ * client built before it skips the step rather than the guide, decisions
+ * § 2827); without it the guide has none. `fords` is the
  * park's `trail_review.fords`: the land manager's list of ways that cross
  * water with no bridge. It wins over OSM's tags, as it does in the review, so
  * a listed way OSM draws as a bridge is a `ford` crossing. A listed way OSM
@@ -568,6 +636,36 @@ export function buildRouteGuide(input) {
 		});
 	}
 
+	// A railway, read like a road: at grade unless both of the course's edges
+	// are on a bridge or in a tunnel, crossed when the line's arms lie on both
+	// sides of the course. Parallel tracks within CROSSING_MERGE_M (other
+	// railway ways, crossed in the same pass) are one crossing; a second
+	// crossing of a line already in the step is a re-crossing (an out-and-back
+	// turning just past the tracks) and is its own step. Both ends of a join
+	// on one line are one crossing of it.
+	/** @type {Array<{ at: number, index: number, lines: Set<number> }>} */
+	const railAt = [];
+	const railData = input.railCrossings ?? {};
+	for (let i = 1; i < sequence.length - 1; i++) {
+		const entry = railData[String(sequence[i])];
+		if (!entry || (graded(edgeWay[i - 1]) && graded(edgeWay[i]))) continue;
+		const at = (/** @type {number} */ k) => ({ id: sequence[k], lat: points[k].lat, lon: points[k].lng });
+		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => joinEdge[k] === true);
+		const hit = railCrossingAt(entry, at(i), at(prev), at(next));
+		if (!hit) continue;
+		const last = railAt[railAt.length - 1];
+		const shared = last ? hit.lines.some((id) => last.lines.has(id)) : false;
+		const joinReread = last && prev === i - 2 && last.index === i - 1 && shared;
+		const parallel = last && !shared && cum[i] - last.at < CROSSING_MERGE_M;
+		if (joinReread || parallel) {
+			for (const id of hit.lines) last.lines.add(id);
+			last.index = i;
+			continue;
+		}
+		railAt.push({ at: cum[i], index: i, lines: new Set(hit.lines) });
+	}
+	for (const r of railAt) raw.push({ kind: 'rail', at: r.at });
+
 	for (const r of roadConnectorRuns(sequence, nodes, ways, input.roadConnectors ?? [])) {
 		raw.push({
 			kind: 'road',
@@ -603,12 +701,14 @@ export function buildRouteGuide(input) {
 		raw.push({ kind: 'surface', at: cum[surfaceRuns[k].from], surface: surfaceRuns[k].surface });
 	}
 
-	for (const c of climbs(points, cum)) {
+	for (const found of climbs(points, cum)) {
+		const c = climbOnCourse(points, cum, found, offsetM, offsetM + lengthM);
+		if (!c) continue;
 		raw.push({
 			kind: 'climb',
-			at: cum[c.from],
+			at: c.atM,
 			gain_m: Math.round(c.gainM),
-			length_m: Math.round((cum[c.to] - cum[c.from]) / 10) * 10,
+			length_m: Math.round(c.lengthM / 10) * 10,
 		});
 	}
 
@@ -693,6 +793,7 @@ const STEP_FIELDS = Object.freeze({
 	junction: ['kind', 'at_m', 'turn', 'name', 'way'],
 	road: ['kind', 'at_m', 'length_m', 'name'],
 	crossing: ['kind', 'at_m', 'crossing', 'name', 'signal'],
+	rail: ['kind', 'at_m'],
 	surface: ['kind', 'at_m', 'surface'],
 	climb: ['kind', 'at_m', 'gain_m', 'length_m'],
 	checkpoint: ['kind', 'at_m', 'order', 'of'],
@@ -707,7 +808,7 @@ const isLabel = (v) => typeof v === 'string' && v.trim().length >= 1 && v.trim()
 
 /**
  * Why a route guide is not one the database's CHECK accepts, or null when it
- * is. Mirrors `private.park_course_route_guide_ok` (migration 20280113120000)
+ * is. Mirrors `private.park_course_route_guide_ok` (migration 20280120100000)
  * rule for rule, so a bad manifest fails before a release connects.
  *
  * @param {any} guide

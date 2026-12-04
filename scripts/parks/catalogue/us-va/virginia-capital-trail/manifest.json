@@ -15,16 +15,18 @@
     "reason": "Go-live gate failed: capital-trail-four-mile-creek-5k: major_road_crossing; capital-trail-four-mile-creek-10k: major_road_crossing; capital-trail-four-mile-creek-half: major_road_crossing; capital-trail-four-mile-creek-marathon: major_road_crossing, road_connector; capital-trail-four-mile-creek-to-herring-creek-half: major_road_crossing, road_connector; capital-trail-shiplock-marathon: major_road_crossing, road_connector, parking; and 3 more. Details in the manifest gate_failures."
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"

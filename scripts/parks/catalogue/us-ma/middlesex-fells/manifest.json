@@ -14,16 +14,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -41,58 +43,58 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4928.8,
+      "lap_m": 4889,
       "lead_in_m": 248.5,
-      "start_line_from_lead_in_start_m": 212.9,
+      "start_line_from_lead_in_start_m": 193,
       "start_finish": {
-        "lat": 42.455487,
-        "lng": -71.107519
+        "lat": 42.455308,
+        "lng": -71.107513
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/45750673,way/45750675,way/45965057,way/45965059,way/46034894,way/46194475,way/46194476,way/48078336,way/48078337,way/48092420,way/48092430,way/49736678,way/49736679,way/49736680,way/49801661,way/49801662,way/49801664,way/49801665,way/49801667,way/49801672,way/49801673,way/49801675,way/49801676,way/49801677,way/49801684,way/173709893,way/173709894,way/599938939,way/599938940,way/863337543,way/876635061,way/876635064,way/876635069,way/876635073,way/1103956943,way/1119271826,way/1119692800,way/1134398725,way/1134398726,way/1580216463",
       "source_checked_at": "2026-12-03",
       "geojson": "middlesex-fells-5k.geojson",
-      "elevation_m": 120,
+      "elevation_m": 116,
       "checkpoints": [
         {
-          "lat": 42.456458,
-          "lng": -71.105679
+          "lat": 42.456637,
+          "lng": -71.10568
         },
         {
-          "lat": 42.451573,
-          "lng": -71.105289
+          "lat": 42.451747,
+          "lng": -71.105231
         },
         {
-          "lat": 42.447185,
-          "lng": -71.107116
+          "lat": 42.447361,
+          "lng": -71.107086
         },
         {
-          "lat": 42.444204,
-          "lng": -71.106553
+          "lat": 42.444027,
+          "lng": -71.10652
         },
         {
-          "lat": 42.440946,
-          "lng": -71.108334
+          "lat": 42.440883,
+          "lng": -71.108561
         },
         {
-          "lat": 42.443759,
-          "lng": -71.109548
+          "lat": 42.443908,
+          "lng": -71.109415
         },
         {
-          "lat": 42.447776,
-          "lng": -71.107756
+          "lat": 42.447879,
+          "lng": -71.107952
         },
         {
-          "lat": 42.451839,
-          "lng": -71.106756
+          "lat": 42.451871,
+          "lng": -71.106517
         }
       ],
       "waypoint_count": 212,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the free DCR Sheepfold lot inside the reservation, entered from the Fellsway (Route 28) in Stoneham; the gate usually opens around 9 am and locks soon after sunset. From the lot take the trail north along the Sheepfold meadow; the start line is about 250 m from the lot. Much of the course is rocky, and the Mountain Bike Loop and fire roads are shared with cyclists: keep right and listen for bikes.",
+        "getting_there": "Park in the free DCR Sheepfold lot inside the reservation, entered from the Fellsway (Route 28) in Stoneham; the gate usually opens around 9 am and locks soon after sunset. From the lot take the trail north along the Sheepfold meadow; the start line is about 230 m from the lot. Much of the course is rocky, and the Mountain Bike Loop and fire roads are shared with cyclists: keep right and listen for bikes.",
         "steps": [
           {
             "kind": "start",
@@ -108,24 +110,24 @@
             "kind": "junction",
             "turn": "right",
             "name": "Bear Hill Road",
-            "at_m": 299
+            "at_m": 319
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 363
+            "at_m": 383
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Old Railroad Trestle Road",
-            "at_m": 414
+            "at_m": 434
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 414
+            "at_m": 434
           },
           {
             "kind": "checkpoint",
@@ -137,17 +139,12 @@
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 867
+            "at_m": 887
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 867
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 1095
+            "at_m": 887
           },
           {
             "kind": "checkpoint",
@@ -156,15 +153,20 @@
             "of": 8
           },
           {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1115
+          },
+          {
             "kind": "climb",
             "gain_m": 14,
-            "length_m": 330,
-            "at_m": 1456
+            "length_m": 290,
+            "at_m": 1476
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1627
+            "at_m": 1647
           },
           {
             "kind": "checkpoint",
@@ -174,21 +176,15 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 1694
-          },
-          {
-            "kind": "junction",
             "turn": "straight",
             "name": "Skyline Trail",
-            "at_m": 1737
+            "at_m": 1690
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Silver Mine Path",
-            "at_m": 2038
+            "at_m": 2018
           },
           {
             "kind": "checkpoint",
@@ -200,53 +196,53 @@
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2289
+            "at_m": 2269
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2348
+            "at_m": 2328
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Skyline Trail",
-            "at_m": 2419
+            "at_m": 2399
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2419
+            "at_m": 2399
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Silver Mine Path",
-            "at_m": 2490
+            "at_m": 2470
           },
           {
             "kind": "climb",
             "gain_m": 23,
             "length_m": 240,
-            "at_m": 2490
+            "at_m": 2470
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2589
+            "at_m": 2569
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2733
+            "at_m": 2713
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 2733
+            "at_m": 2713
           },
           {
             "kind": "checkpoint",
@@ -258,7 +254,7 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3315
+            "at_m": 3295
           },
           {
             "kind": "checkpoint",
@@ -270,30 +266,30 @@
             "kind": "junction",
             "turn": "straight",
             "name": "Silver Mine Path",
-            "at_m": 3482
+            "at_m": 3462
           },
           {
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 3595
+            "at_m": 3575
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3778
+            "at_m": 3758
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 3778
+            "at_m": 3758
           },
           {
             "kind": "climb",
             "gain_m": 15,
             "length_m": 260,
-            "at_m": 3837
+            "at_m": 3817
           },
           {
             "kind": "checkpoint",
@@ -305,13 +301,13 @@
             "kind": "junction",
             "turn": "right",
             "name": "Chandler Road",
-            "at_m": 4373
+            "at_m": 4353
           },
           {
             "kind": "climb",
             "gain_m": 20,
             "length_m": 310,
-            "at_m": 4391
+            "at_m": 4371
           },
           {
             "kind": "checkpoint",
@@ -323,23 +319,23 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4485
+            "at_m": 4465
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 4741
+            "at_m": 4721
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4964
+            "at_m": 4944
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 4964
+            "at_m": 4944
           },
           {
             "kind": "finish",
@@ -788,98 +784,98 @@
       "course_shape": "loop",
       "distance_m": 21097.5,
       "laps": 3,
-      "lap_m": 6970.5,
+      "lap_m": 6930.7,
       "lead_in_m": 248.5,
-      "start_line_from_lead_in_start_m": 155.5,
+      "start_line_from_lead_in_start_m": 95.8,
       "start_finish": {
-        "lat": 42.454971,
-        "lng": -71.107503
+        "lat": 42.454437,
+        "lng": -71.107435
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/44806668,way/45739144,way/45739145,way/45750673,way/45750675,way/45750679,way/45965055,way/45965056,way/45965057,way/45965059,way/45965064,way/46034894,way/46194472,way/46194474,way/46194475,way/46194478,way/46194479,way/48078336,way/48078337,way/48092420,way/48092430,way/48431799,way/48431806,way/49736676,way/49736678,way/49801661,way/49801662,way/49801664,way/49801667,way/49801671,way/49801673,way/49801674,way/49801675,way/49801676,way/49801685,way/173708443,way/173709893,way/173709894,way/371292089,way/599938939,way/599938940,way/599938943,way/863337544,way/863337546,way/871668055,way/873157141,way/876635061,way/876635064,way/876635069,way/876635073,way/1103956943,way/1119271826,way/1119692800,way/1580216463",
       "source_checked_at": "2026-12-03",
       "geojson": "middlesex-fells-half.geojson",
-      "elevation_m": 444,
+      "elevation_m": 453,
       "checkpoints": [
         {
-          "lat": 42.462696,
-          "lng": -71.106683
+          "lat": 42.462203,
+          "lng": -71.106602
         },
         {
-          "lat": 42.456438,
-          "lng": -71.105678
+          "lat": 42.456974,
+          "lng": -71.105639
         },
         {
-          "lat": 42.447499,
-          "lng": -71.107032
+          "lat": 42.447947,
+          "lng": -71.106634
         },
         {
-          "lat": 42.440008,
-          "lng": -71.10756
+          "lat": 42.440137,
+          "lng": -71.107393
         },
         {
-          "lat": 42.445705,
-          "lng": -71.108539
+          "lat": 42.445527,
+          "lng": -71.108564
         },
         {
-          "lat": 42.452967,
-          "lng": -71.106015
+          "lat": 42.452797,
+          "lng": -71.10596
         },
         {
-          "lat": 42.461855,
-          "lng": -71.108232
+          "lat": 42.461677,
+          "lng": -71.108253
         },
         {
-          "lat": 42.459076,
-          "lng": -71.104669
+          "lat": 42.45923,
+          "lng": -71.104546
         },
         {
-          "lat": 42.45003,
-          "lng": -71.106257
+          "lat": 42.450195,
+          "lng": -71.106351
         },
         {
-          "lat": 42.442507,
-          "lng": -71.106426
+          "lat": 42.442371,
+          "lng": -71.10658
         },
         {
-          "lat": 42.44355,
-          "lng": -71.110285
+          "lat": 42.443548,
+          "lng": -71.110043
         },
         {
-          "lat": 42.45133,
-          "lng": -71.107811
+          "lat": 42.451492,
+          "lng": -71.107716
         },
         {
-          "lat": 42.459162,
-          "lng": -71.108324
+          "lat": 42.459334,
+          "lng": -71.108388
         },
         {
-          "lat": 42.461494,
-          "lng": -71.103182
+          "lat": 42.461344,
+          "lng": -71.103081
         },
         {
-          "lat": 42.452091,
-          "lng": -71.105118
+          "lat": 42.451917,
+          "lng": -71.105175
         },
         {
-          "lat": 42.444714,
-          "lng": -71.107447
+          "lat": 42.444486,
+          "lng": -71.106797
         },
         {
-          "lat": 42.441774,
-          "lng": -71.109745
+          "lat": 42.44212,
+          "lng": -71.110286
         },
         {
-          "lat": 42.448709,
-          "lng": -71.108143
+          "lat": 42.449225,
+          "lng": -71.10812
         }
       ],
-      "waypoint_count": 798,
+      "waypoint_count": 794,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the free DCR Sheepfold lot inside the reservation, entered from the Fellsway (Route 28) in Stoneham; the gate usually opens around 9 am and locks soon after sunset. From the lot take the trail north along the Sheepfold meadow; the start line is about 190 m from the lot. Much of the course is rocky, and the Mountain Bike Loop and fire roads are shared with cyclists: keep right and listen for bikes.",
+        "getting_there": "Park in the free DCR Sheepfold lot inside the reservation, entered from the Fellsway (Route 28) in Stoneham; the gate usually opens around 9 am and locks soon after sunset. From the lot take the trail north along the Sheepfold meadow; the start line is about 130 m from the lot. Much of the course is rocky, and the Mountain Bike Loop and fire roads are shared with cyclists: keep right and listen for bikes.",
         "steps": [
           {
             "kind": "start",
@@ -895,47 +891,41 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 93
+            "at_m": 153
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 93
+            "at_m": 153
           },
           {
             "kind": "climb",
             "gain_m": 22,
             "length_m": 620,
-            "at_m": 308
+            "at_m": 367
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Reservoir Trail",
-            "at_m": 439
+            "at_m": 499
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 439
+            "at_m": 499
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 880
+            "at_m": 940
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Bear Hill Road",
-            "at_m": 985
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 1103
+            "at_m": 1045
           },
           {
             "kind": "checkpoint",
@@ -945,19 +935,25 @@
           },
           {
             "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1163
+          },
+          {
+            "kind": "junction",
             "turn": "straight",
             "name": "Old Railroad Trestle Road",
-            "at_m": 1662
+            "at_m": 1722
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 1823
+            "at_m": 1883
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2077
+            "at_m": 2137
           },
           {
             "kind": "checkpoint",
@@ -969,40 +965,35 @@
             "kind": "junction",
             "turn": "straight",
             "way": "path",
-            "at_m": 2530
+            "at_m": 2590
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 2530
+            "at_m": 2590
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2758
+            "at_m": 2818
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2807
+            "at_m": 2867
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2873
+            "at_m": 2933
           },
           {
             "kind": "climb",
             "gain_m": 14,
-            "length_m": 330,
-            "at_m": 3157
-          },
-          {
-            "kind": "surface",
-            "surface": "dirt",
-            "at_m": 3328
+            "length_m": 290,
+            "at_m": 3216
           },
           {
             "kind": "checkpoint",
@@ -1011,28 +1002,27 @@
             "of": 18
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 3395
+            "kind": "surface",
+            "surface": "dirt",
+            "at_m": 3387
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Skyline Trail",
-            "at_m": 3438
+            "at_m": 3430
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Silver Mine Path",
-            "at_m": 3739
+            "at_m": 3759
           },
           {
             "kind": "climb",
             "gain_m": 23,
             "length_m": 310,
-            "at_m": 4402
+            "at_m": 4422
           },
           {
             "kind": "checkpoint",
@@ -1044,42 +1034,42 @@
             "kind": "junction",
             "turn": "right",
             "name": "East Dam Road",
-            "at_m": 4448
+            "at_m": 4468
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4517
+            "at_m": 4537
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4572
+            "at_m": 4592
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 4583
+            "at_m": 4603
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4715
+            "at_m": 4735
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 5297
+            "at_m": 5317
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Silver Mine Path",
-            "at_m": 5464
+            "at_m": 5484
           },
           {
             "kind": "checkpoint",
@@ -1091,48 +1081,48 @@
             "kind": "junction",
             "turn": "left",
             "name": "Reservoir Trail",
-            "at_m": 5576
+            "at_m": 5596
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 5576
+            "at_m": 5596
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Brooks Road",
-            "at_m": 5687
+            "at_m": 5706
           },
           {
             "kind": "climb",
             "gain_m": 18,
             "length_m": 450,
-            "at_m": 5687
+            "at_m": 5706
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 5876
+            "at_m": 5896
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Chandler Road",
-            "at_m": 6412
+            "at_m": 6432
           },
           {
             "kind": "climb",
             "gain_m": 20,
             "length_m": 310,
-            "at_m": 6430
+            "at_m": 6450
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 6524
+            "at_m": 6544
           },
           {
             "kind": "checkpoint",
@@ -1144,24 +1134,24 @@
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 6883
+            "at_m": 6903
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 7037
+            "at_m": 7057
           },
           {
             "kind": "lap",
-            "at_m": 7063,
+            "at_m": 7083,
             "lap": 2,
             "of": 3
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 7063
+            "at_m": 7083
           },
           {
             "kind": "checkpoint",
@@ -1201,7 +1191,7 @@
           },
           {
             "kind": "lap",
-            "at_m": 14034,
+            "at_m": 14014,
             "lap": 3,
             "of": 3
           },

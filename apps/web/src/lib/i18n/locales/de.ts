@@ -8288,6 +8288,7 @@ export const messages = {
 	"parks.guide.crossRoadNamed": "{at}: überquere die Straße {name}. Achte auf Autos.",
 	"parks.guide.crossRoadSignal": "{at}: überquere die Straße an der Ampel.",
 	"parks.guide.crossRoadNamedSignal": "{at}: überquere die Straße {name} an der Ampel.",
+	"parks.guide.rail": "{at}: überquere die Bahngleise. Bleib stehen, schau und hör, ob ein Zug kommt.",
 	"parks.guide.surfacePaved": "{at}: ab hier asphaltiert.",
 	"parks.guide.surfaceGravel": "{at}: ab hier Schotter.",
 	"parks.guide.surfaceDirt": "{at}: ab hier Erdweg.",

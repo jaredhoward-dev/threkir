@@ -1791,6 +1791,53 @@
    }
   }
  },
+ "rail_crossings": {
+  "fetched_at": "2026-12-04",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-04T02:34:49Z",
+  "nodes": {
+   "2745705478": {
+    "tags": {
+     "crossing:barrier": "no",
+     "railway": "crossing"
+    },
+    "lines": [
+     {
+      "id": 269335414,
+      "tags": {
+       "name": "Mountain Subdivision",
+       "railway": "rail",
+       "usage": "main"
+      },
+      "arms": [
+       {"node":411091903,"lat":63.7367117,"lon":-148.9146351},
+       {"node":3398691940,"lat":63.7371779,"lon":-148.9147514}
+      ]
+     }
+    ]
+   },
+   "2795578810": {
+    "tags": {
+     "railway": "crossing"
+    },
+    "lines": [
+     {
+      "id": 269335414,
+      "tags": {
+       "name": "Mountain Subdivision",
+       "railway": "rail",
+       "usage": "main"
+      },
+      "arms": [
+       {"node":3398691940,"lat":63.7371779,"lon":-148.9147514},
+       {"node":2745705481,"lat":63.7384234,"lon":-148.9149012}
+      ]
+     }
+    ]
+   }
+  }
+ },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",

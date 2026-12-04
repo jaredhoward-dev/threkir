@@ -1,0 +1,252 @@
+{
+  "park": {
+    "slug": "green-lake-seattle",
+    "name": "Green Lake Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-WA",
+    "country_code": "US",
+    "timezone": "America/Los_Angeles",
+    "website_url": "https://www.seattle.gov/parks/allparks/green-lake-park",
+    "osm_boundary": "relation/6580044"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 5,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "stub",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [
+    {
+      "slug": "green-lake-loop",
+      "name": "Green Lake Loop",
+      "course_shape": "loop",
+      "direction": "clockwise",
+      "surface": "road",
+      "difficulty": "easy",
+      "geometry_source": "osm",
+      "source_ref": "way/1299380905,way/1173825629,way/1173825630,way/159492553,way/1225128179,way/1225128178,way/426221365,way/426221362,way/366884810",
+      "source_checked_at": "2026-12-04",
+      "geojson": "green-lake-loop.geojson",
+      "distance_m": 4504,
+      "elevation_m": 3,
+      "published_distance_m": 4506,
+      "published_deviation_pct": 0,
+      "published_source": "https://www.seattle.gov/parks/allparks/green-lake-park",
+      "checkpoints": [
+        {
+          "lat": 47.673929,
+          "lng": -122.335878
+        },
+        {
+          "lat": 47.673602,
+          "lng": -122.344368
+        },
+        {
+          "lat": 47.68093,
+          "lng": -122.343888
+        },
+        {
+          "lat": 47.684573,
+          "lng": -122.335974
+        }
+      ],
+      "waypoint_count": 142,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot by the Green Lake Community Center and Evans Pool on East Green Lake Drive North. The start is on the paved inner loop where the footway from the community center meets it. Run clockwise, with the lake on your right, in the inside lane: wheeled users ride the outside lane the other way.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Green Lake Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 901,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1802,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2703,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3464
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3604,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 4504
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ],
+  "race_courses": [
+    {
+      "slug": "green-lake-seattle-5k",
+      "name": "Green Lake, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4504.5,
+      "lead_in_m": 281.7,
+      "start_line_from_lead_in_start_m": 33.9,
+      "start_finish": {
+        "lat": 47.680168,
+        "lng": -122.326337
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/1299380905,way/1173825629,way/1173825630,way/159492553,way/1225128179,way/1225128178,way/426221365,way/426221362,way/366884810,way/329988486,way/503297510,way/503297504,way/5117844,way/102753487",
+      "source_checked_at": "2026-12-04",
+      "geojson": "green-lake-seattle-5k.geojson",
+      "elevation_m": 0,
+      "checkpoints": [
+        {
+          "lat": 47.67326,
+          "lng": -122.336795
+        },
+        {
+          "lat": 47.677158,
+          "lng": -122.345695
+        },
+        {
+          "lat": 47.68494,
+          "lng": -122.337188
+        }
+      ],
+      "waypoint_count": 157,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lot by the Green Lake Community Center and Evans Pool on East Green Lake Drive North. The start line is on the park footway between the drive and the lake, near the drive. Run down to the paved inner loop, once round clockwise in the inside lane, with the lake on your right, and back up to the finish. Wheeled users ride the outside lane the other way.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "clockwise"
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 106
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 120
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 152
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Green Lake Trail",
+            "at_m": 248
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 3712
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4752
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4848
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4894
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

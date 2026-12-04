@@ -8,7 +8,7 @@
 // § Reports and closures).
 //
 // Fail-closed throughout: a check whose input is missing from the snapshot
-// (a park fetched before `road_crossings` or `course_ends` existed, or a
+// (a park fetched before `road_crossings`, `rail_crossings` or `course_ends` existed, or a
 // course end that moved since `course_ends` was fetched) fails, so missing
 // data can only keep a park out, never let one in.
 //
@@ -19,11 +19,13 @@ import { JOIN_MAX_M, ROAD_CONNECTOR_MAX_M, footAccessRefusal, haversineM, roadCo
 import { endRoadCounts, publicParking } from './course_ends.mjs';
 import { MAX_STAGED_REASON_LENGTH } from './catalogue_release.mjs';
 import { crossingNeighbours, roadCrossingAt } from './road_crossings.mjs';
+import { railCrossingAt } from './rail_crossings.mjs';
+import { TURNAROUND_MIN_M } from './route_guide.mjs';
 import { distanceToLineM, endReport } from './road_proximity.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
-export const GATE_VERSION = 2;
+export const GATE_VERSION = 5;
 
 /** Road classes a course may never cross at grade, with or without a signal (their `_link` ramps too). */
 export const MAJOR_ROAD_CLASSES = Object.freeze(['motorway', 'trunk']);
@@ -58,11 +60,13 @@ export const GATE_CHECKS = Object.freeze([
 	'source_data',
 	'foot_access',
 	'major_road_crossing',
+	'rail_crossing',
 	'road_connector',
 	'road_share',
 	'join_gap',
 	'lead_in',
 	'backtrack',
+	'stub',
 	'laps',
 	'parking',
 	'end_runout',
@@ -86,7 +90,7 @@ export const GATE_CHECKS = Object.freeze([
  *   ways: SnapshotWay[],
  *   line: LatLng[],
  *   review: TrailReview | undefined,
- *   snapshot: { road_crossings?: { nodes?: Record<string, any> }, course_ends?: { ends?: import('./course_ends.mjs').CourseEnd[] } },
+ *   snapshot: { road_crossings?: { nodes?: Record<string, any> }, rail_crossings?: { nodes?: Record<string, any> }, course_ends?: { ends?: import('./course_ends.mjs').CourseEnd[] } },
  * }} GateInput
  */
 
@@ -132,17 +136,18 @@ export function backtrackShare(sequence, nodes) {
 }
 
 /**
- * Every at-grade road crossing along `sequence`, read with the route guide's
- * own rule (`roadCrossingAt`, decisions § 2594): a crossing where both of the
- * course's edges are on a bridge or in a tunnel is not at grade.
+ * A reader of `sequence`'s nodes for the crossing checks: for each inner
+ * point whose node `entries` holds and that is at grade (not between two
+ * bridge or tunnel edges), calls `visit` with the node and the course's way
+ * into and out of it (`crossingNeighbours`, so a join reads as one point).
  *
  * @param {number[]} sequence
  * @param {Record<string, SnapshotNode>} nodes
  * @param {SnapshotWay[]} ways
- * @param {Record<string, any>} crossingNodes the snapshot's `road_crossings.nodes`
- * @returns {Array<{ node: number, name: string | null, signal: boolean, highway: string }>}
+ * @param {Record<string, any>} entries
+ * @param {(i: number, entry: any, here: { id: number, lat: number, lon: number }, prev: { id: number, lat: number, lon: number }, next: { id: number, lat: number, lon: number }, prevIndex: number, nextIndex: number) => void} visit
  */
-export function atGradeCrossings(sequence, nodes, ways, crossingNodes) {
+function eachAtGrade(sequence, nodes, ways, entries, visit) {
 	/** @type {Map<string, SnapshotWay>} */
 	const byEdge = new Map();
 	for (const way of ways) {
@@ -163,17 +168,92 @@ export function atGradeCrossings(sequence, nodes, ways, crossingNodes) {
 		const n = nodes[String(sequence[k])];
 		return { id: sequence[k], lat: n.lat, lon: n.lon };
 	};
-	const out = [];
 	for (let i = 1; i < sequence.length - 1; i++) {
-		const entry = crossingNodes[String(sequence[i])];
+		const entry = entries[String(sequence[i])];
 		if (!entry || (graded(edgeWay(i)) && graded(edgeWay(i + 1)))) continue;
 		const { prev, next } = crossingNeighbours(i, sequence.length, (k) => edgeWay(k + 1)?.join === true);
-		const hit = roadCrossingAt(entry, at(i), at(prev), at(next), { overJoin: prev !== i - 1 || next !== i + 1 });
-		if (!hit) continue;
+		visit(i, entry, at(i), at(prev), at(next), prev, next);
+	}
+}
+
+/**
+ * Every at-grade road crossing along `sequence`, read with the route guide's
+ * own rule (`roadCrossingAt`, decisions § 2594): a crossing where both of the
+ * course's edges are on a bridge or in a tunnel is not at grade.
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, SnapshotNode>} nodes
+ * @param {SnapshotWay[]} ways
+ * @param {Record<string, any>} crossingNodes the snapshot's `road_crossings.nodes`
+ * @returns {Array<{ node: number, name: string | null, signal: boolean, highway: string }>}
+ */
+export function atGradeCrossings(sequence, nodes, ways, crossingNodes) {
+	/** @type {Array<{ node: number, name: string | null, signal: boolean, highway: string }>} */
+	const out = [];
+	eachAtGrade(sequence, nodes, ways, crossingNodes, (i, entry, here, prev, next, p, n) => {
+		const hit = roadCrossingAt(entry, here, prev, next, { overJoin: p !== i - 1 || n !== i + 1 });
+		if (!hit) return;
 		// Both ends of a join on one road are one crossing of it.
 		const last = out[out.length - 1];
-		if (prev === i - 2 && last?.node === sequence[i - 1] && last.name === hit.name) continue;
+		if (p === i - 2 && last?.node === sequence[i - 1] && last.name === hit.name) return;
 		out.push({ node: sequence[i], ...hit });
+	});
+	return out;
+}
+
+/**
+ * Every at-grade railway crossing along `sequence`, read with the route
+ * guide's own rule (`railCrossingAt`).
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, SnapshotNode>} nodes
+ * @param {SnapshotWay[]} ways
+ * @param {Record<string, any>} railNodes the snapshot's `rail_crossings.nodes`
+ * @returns {Array<{ node: number, main: boolean, mapped: boolean, line: number, lines: number[], name: string | null }>}
+ */
+export function atGradeRailCrossings(sequence, nodes, ways, railNodes) {
+	/** @type {Array<{ node: number, main: boolean, mapped: boolean, line: number, lines: number[], name: string | null }>} */
+	const out = [];
+	eachAtGrade(sequence, nodes, ways, railNodes, (i, entry, here, prev, next, p) => {
+		const hit = railCrossingAt(entry, here, prev, next);
+		if (!hit) return;
+		// Both ends of a join on one line are one crossing of it, mapped only
+		// when both ends are, so an unmapped end is never hidden by a mapped one.
+		const last = out[out.length - 1];
+		if (p === i - 2 && last?.node === sequence[i - 1] && hit.lines.some((id) => last.lines.includes(id))) {
+			last.mapped = last.mapped && hit.mapped;
+			last.main = last.main || hit.main;
+			last.lines = [...new Set([...last.lines, ...hit.lines])].sort((x, y) => x - y);
+			return;
+		}
+		out.push({ node: sequence[i], ...hit });
+	});
+	return out;
+}
+
+/**
+ * Every place `sequence` runs out to a node and straight back: a node whose
+ * neighbours either side in the sequence are the same node. `index` is the
+ * tip's position, `alongM` how far along the sequence it lies, and `lengthM`
+ * how far the course retraces its own path from it, each way.
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, SnapshotNode>} nodes
+ * @returns {Array<{ node: number, index: number, alongM: number, lengthM: number }>}
+ */
+export function deadEndReversals(sequence, nodes) {
+	const pt = (/** @type {number} */ k) => {
+		const n = nodes[String(sequence[k])];
+		return { lat: n.lat, lng: n.lon };
+	};
+	const cum = [0];
+	for (let i = 1; i < sequence.length; i++) cum.push(cum[i - 1] + haversineM(pt(i - 1), pt(i)));
+	const out = [];
+	for (let i = 1; i < sequence.length - 1; i++) {
+		if (sequence[i - 1] !== sequence[i + 1]) continue;
+		let k = 1;
+		while (i - k - 1 >= 0 && i + k + 1 < sequence.length && sequence[i - k - 1] === sequence[i + k + 1]) k++;
+		out.push({ node: sequence[i], index: i, alongM: cum[i], lengthM: cum[i] - cum[i - k] });
 	}
 	return out;
 }
@@ -240,6 +320,20 @@ export function gateCourse(input) {
 		}
 	}
 
+	// A main line crossed where OSM maps no crossing for people (no
+	// `railway=crossing` or `level_crossing` on the shared node) is a place
+	// nobody chose for runners to cross the tracks; a branch line, or a main
+	// line at a mapped crossing, is the route guide's `rail` step alone.
+	const railNodes = snapshot.rail_crossings?.nodes;
+	if (!railNodes || typeof railNodes !== 'object') {
+		fail('source_data', 'the snapshot has no rail_crossings; run fetch_snapshot.mjs --rail-crossings-only');
+	} else {
+		const unmapped = atGradeRailCrossings(sequence, nodes, ways, railNodes).filter((c) => c.main && !c.mapped);
+		for (const c of unmapped) {
+			fail('rail_crossing', `crosses ${c.name ? `the ${c.name}` : 'a'} railway line (way ${c.line}) at node ${c.node}, which OSM maps as no pedestrian or level crossing`);
+		}
+	}
+
 	const runs = roadConnectorRuns(sequence, nodes, ways, Object.keys(review?.road_connectors ?? {}).map(Number));
 	for (const r of runs.filter((x) => x.lengthM > ROAD_CONNECTOR_MAX_M)) {
 		fail('road_connector', `runs ${Math.round(r.lengthM)} m along ${r.name ?? 'a road'} in one go, over ${ROAD_CONNECTOR_MAX_M} m`);
@@ -255,6 +349,16 @@ export function gateCourse(input) {
 		if (share > BACKTRACK_MAX) {
 			fail('backtrack', `${input.lapSequence ? 'each lap' : 'the course'} re-runs ${pct(share)} of itself, over ${pct(BACKTRACK_MAX)}`);
 		}
+	}
+
+	// A lap that runs out to a node and straight back for less than the route
+	// guide's TURNAROUND_MIN_M is a stub the guide never tells a runner to
+	// turn at, so one who skips it runs short of the distance (§ 2735, Cades
+	// Cove's 31 m padding stub; decisions § 2827). A longer out-and-back gets
+	// a turnaround step, and its re-run counts toward `backtrack`.
+	for (const r of deadEndReversals(input.lapSequence ?? sequence, nodes)) {
+		if (r.lengthM >= TURNAROUND_MIN_M) continue;
+		fail('stub', `${input.lapSequence ? 'each lap' : 'the course'} runs out to node ${r.node} and straight back (${r.lengthM.toFixed(1)} m each way, at ${Math.round(r.alongM)} m), under the route guide's ${TURNAROUND_MIN_M} m turnaround, so no step tells a runner to turn there`);
 	}
 
 	// Only a lapped loop race has a lead-in: an out-and-back or a

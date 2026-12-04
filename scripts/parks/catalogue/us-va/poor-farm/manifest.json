@@ -14,16 +14,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -41,12 +43,12 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4852.6,
+      "lap_m": 4854.5,
       "lead_in_m": 210.1,
-      "start_line_from_lead_in_start_m": 136.4,
+      "start_line_from_lead_in_start_m": 137.4,
       "start_finish": {
-        "lat": 37.776778,
-        "lng": -77.539575
+        "lat": 37.776771,
+        "lng": -77.539581
       },
       "surface": "trail",
       "joins": [
@@ -72,16 +74,16 @@
       "elevation_m": 62,
       "checkpoints": [
         {
-          "lat": 37.779721,
-          "lng": -77.539091
+          "lat": 37.779716,
+          "lng": -77.539082
         },
         {
-          "lat": 37.784475,
-          "lng": -77.542065
+          "lat": 37.78447,
+          "lng": -77.542073
         },
         {
-          "lat": 37.780364,
-          "lng": -77.543253
+          "lat": 37.78037,
+          "lng": -77.543261
         }
       ],
       "waypoint_count": 302,
@@ -104,37 +106,25 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 74
+            "at_m": 73
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 550
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 653
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 734
+            "at_m": 549
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 830
+            "at_m": 831
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 922
+            "at_m": 923
           },
           {
             "kind": "checkpoint",
@@ -145,31 +135,31 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "at_m": 1292
+            "at_m": 1293
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1647
+            "at_m": 1648
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1907
+            "at_m": 1908
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2245
+            "at_m": 2246
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2296
+            "at_m": 2297
           },
           {
             "kind": "checkpoint",
@@ -180,24 +170,24 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2503
+            "at_m": 2504
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2546
+            "at_m": 2547
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2935
+            "at_m": 2936
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3191
+            "at_m": 3192
           },
           {
             "kind": "checkpoint",
@@ -214,25 +204,25 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4284
+            "at_m": 4285
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Muscle Loop",
-            "at_m": 4351
+            "at_m": 4352
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4837
+            "at_m": 4838
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4926
+            "at_m": 4927
           },
           {
             "kind": "finish",
@@ -250,12 +240,12 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4852.6,
+      "lap_m": 4854.5,
       "lead_in_m": 210.1,
-      "start_line_from_lead_in_start_m": 62.7,
+      "start_line_from_lead_in_start_m": 64.6,
       "start_finish": {
-        "lat": 37.776766,
-        "lng": -77.539008
+        "lat": 37.776771,
+        "lng": -77.539028
       },
       "surface": "trail",
       "joins": [
@@ -293,19 +283,19 @@
           "lng": -77.539236
         },
         {
-          "lat": 37.776701,
-          "lng": -77.536899
+          "lat": 37.776684,
+          "lng": -77.536902
         },
         {
-          "lat": 37.784079,
-          "lng": -77.543369
+          "lat": 37.78409,
+          "lng": -77.543385
         },
         {
-          "lat": 37.780796,
-          "lng": -77.544021
+          "lat": 37.780811,
+          "lng": -77.544031
         }
       ],
-      "waypoint_count": 599,
+      "waypoint_count": 603,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -325,25 +315,13 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 147
+            "at_m": 146
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 623
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 727
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 808
+            "at_m": 621
           },
           {
             "kind": "junction",
@@ -477,7 +455,7 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 9853
+            "at_m": 9854
           },
           {
             "kind": "finish",

@@ -1,0 +1,399 @@
+{
+  "park": {
+    "slug": "chain-of-lakes",
+    "name": "Chain of Lakes Regional Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-MN",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.minneapolisparks.org/parks-destinations/parks-lakes/minneapolis_chain_of_lakes_regional_park/",
+    "osm_boundary": "relation/12448218"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 5,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "stub",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [
+    {
+      "slug": "lake-harriet-walking-loop",
+      "name": "Lake Harriet Walking Loop",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "road",
+      "difficulty": "easy",
+      "geometry_source": "osm",
+      "source_ref": "way/967606898,way/967606899,way/148018528,way/1386637273,way/1386637276,way/1386637275,way/1386637277,way/1386637274",
+      "source_checked_at": "2026-12-04",
+      "geojson": "lake-harriet-walking-loop.geojson",
+      "distance_m": 4514,
+      "elevation_m": 0,
+      "published_distance_m": 4426,
+      "published_deviation_pct": 2,
+      "published_source": "https://www.minneapolisparks.org/parks-destinations/parks-lakes/lake_harriet_park/",
+      "checkpoints": [
+        {
+          "lat": 44.921528,
+          "lng": -93.31253
+        },
+        {
+          "lat": 44.915758,
+          "lng": -93.3087
+        },
+        {
+          "lat": 44.918677,
+          "lng": -93.299127
+        },
+        {
+          "lat": 44.926325,
+          "lng": -93.29771
+        }
+      ],
+      "waypoint_count": 107,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the pay lots by the Lake Harriet Bandshell, off West Lake Harriet Parkway at the north-west corner of the lake. The start is on the paved pedestrian path beside the lots, where the William Berry Parkway Walking Trail meets it. Run counterclockwise, with the lake on your left. Keep to the pedestrian path: the one-way bike path beside it is closed to people on foot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Lake Harriet Walking Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 903,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1438
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1806,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2708,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3611,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "finish",
+            "at_m": 4514
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ],
+  "race_courses": [
+    {
+      "slug": "chain-of-lakes-5k",
+      "name": "Lake Harriet, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4513.8,
+      "lead_in_m": 608.8,
+      "start_line_from_lead_in_start_m": 365.6,
+      "start_finish": {
+        "lat": 44.930755,
+        "lng": -93.308292
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/967606898,way/967606899,way/148018528,way/1386637273,way/1386637276,way/1386637275,way/1386637277,way/1386637274,way/103424438,way/1504768514,way/1504768513,way/103424437,way/1504768511,way/1504768512,way/103424436",
+      "source_checked_at": "2026-12-04",
+      "geojson": "chain-of-lakes-5k.geojson",
+      "elevation_m": 4,
+      "checkpoints": [
+        {
+          "lat": 44.92069,
+          "lng": -93.313115
+        },
+        {
+          "lat": 44.915974,
+          "lng": -93.303116
+        },
+        {
+          "lat": 44.925539,
+          "lng": -93.297026
+        }
+      ],
+      "waypoint_count": 126,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the pay lots by the Lake Harriet Bandshell, at the north-west corner of the lake. From the pedestrian path beside the lots, walk north up the William Berry Parkway Walking Trail, across West Lake Harriet Parkway, about 240 m to the start line. Run back down the trail, once round the lake counterclockwise on the pedestrian path, and back up to the finish. Keep to the pedestrian path: the one-way bike path beside it is closed to people on foot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "William Berry Parkway Walking Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Lake Harriet Parkway",
+            "at_m": 28
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake Harriet Walking Trail",
+            "at_m": 243
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 3
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1681
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 3
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 3
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "William Berry Parkway Walking Trail",
+            "at_m": 4757
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Lake Harriet Parkway",
+            "at_m": 4972
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "chain-of-lakes-10k",
+      "name": "Lake Harriet, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4513.8,
+      "lead_in_m": 608.8,
+      "start_line_from_lead_in_start_m": 122.5,
+      "start_finish": {
+        "lat": 44.932392,
+        "lng": -93.30993
+      },
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/967606898,way/967606899,way/148018528,way/1386637273,way/1386637276,way/1386637275,way/1386637277,way/1386637274,way/103424438,way/1504768514,way/1504768513,way/103424437,way/1504768511,way/1504768512,way/103424436",
+      "source_checked_at": "2026-12-04",
+      "geojson": "chain-of-lakes-10k.geojson",
+      "elevation_m": 10,
+      "checkpoints": [
+        {
+          "lat": 44.921209,
+          "lng": -93.312752
+        },
+        {
+          "lat": 44.916434,
+          "lng": -93.301823
+        },
+        {
+          "lat": 44.927402,
+          "lng": -93.299514
+        },
+        {
+          "lat": 44.922939,
+          "lng": -93.311228
+        },
+        {
+          "lat": 44.915592,
+          "lng": -93.304457
+        },
+        {
+          "lat": 44.926043,
+          "lng": -93.297404
+        }
+      ],
+      "waypoint_count": 262,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the pay lots by the Lake Harriet Bandshell, at the north-west corner of the lake. Walk north up the William Berry Parkway Walking Trail, across West Lake Harriet Parkway and Linden Hills Boulevard, about 490 m to the start line. Run back down the trail, twice round the lake counterclockwise on the pedestrian path, and back up to the finish. Keep to the pedestrian path: the one-way bike path beside it is closed to people on foot.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "William Berry Parkway Walking Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Linden Hills Boulevard",
+            "at_m": 101
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 151
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Lake Harriet Parkway",
+            "at_m": 271
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Lake Harriet Walking Trail",
+            "at_m": 486
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1429,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1924
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2857,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4286,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5714,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7143,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8571,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "William Berry Parkway Walking Trail",
+            "at_m": 9514
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "West Lake Harriet Parkway",
+            "at_m": 9729
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9826
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Linden Hills Boulevard",
+            "at_m": 9899
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

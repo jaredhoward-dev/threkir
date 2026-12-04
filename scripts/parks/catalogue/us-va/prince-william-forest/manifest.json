@@ -15,16 +15,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -323,8 +325,8 @@
           },
           {
             "kind": "climb",
-            "gain_m": 22,
-            "length_m": 200,
+            "gain_m": 21,
+            "length_m": 180,
             "at_m": 9824
           },
           {

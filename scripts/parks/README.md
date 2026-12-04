@@ -9,6 +9,7 @@ scripts/parks/
   lib/course_geometry.mjs        pure geometry: trace, measure, simplify, checkpoints
   lib/route_guide.mjs            pure: the course's route guide steps, and their validator
   lib/road_crossings.mjs         pure: where a course crosses a motor road at grade
+  lib/rail_crossings.mjs         pure: where a course crosses a railway at grade
   lib/join_roads.mjs             pure: whether a trail_review join's step crosses a motor road
   lib/course_ends.mjs            pure: the car parks (nearest three of any access, nearest three public), the grounds each lies inside, and motor roads around each course end
   lib/compact_json.mjs           pure: the compact one-point-per-line layout of course GeoJSON and snapshots
@@ -104,14 +105,16 @@ No person walks a course before it opens (decisions § 2600). The build holds ev
 
 | Check | A course fails when |
 |---|---|
-| `source_data` | the snapshot has no `road_crossings` or `course_ends`, or no `course_ends` entry lies within 10 m of a start or finish (fail closed: missing data stages) |
+| `source_data` | the snapshot has no `road_crossings`, `rail_crossings` or `course_ends`, or no `course_ends` entry lies within 10 m of a start or finish (fail closed: missing data stages) |
 | `foot_access` | its line walks a way closed to people on foot (`footAccessRefusal`: `foot=no/private`, `access=no/private` without a foot override, `informal=yes`, an unconfirmed bare cycleway, a mountain-bike-only trail) |
 | `major_road_crossing` | it crosses a motorway or trunk road (or their ramps) at grade, or a primary road at grade with no traffic signal (a `highway=pedestrian` way open to motors is a road of the lowest class, never one of these) |
+| `rail_crossing` | it crosses a running line (`rail`, `light_rail`, `narrow_gauge` or `preserved`) that is not `service=*` and whose `usage` is `main` or unset, at grade, on a node OSM maps as neither `railway=crossing` nor `railway=level_crossing` (decisions § 2827) |
 | `road_connector` | one road stretch runs over 250 m |
 | `road_share` | road stretches make up over 15 % of the course |
 | `join_gap` (park) | any `trail_review.joins` entry spans over 10 m, or a motor road (`motorRoadClass`, any class, named or not, not on a bridge or in a tunnel) runs across its step; a park with joins and no `join_roads` for each fails `source_data` |
 | `lead_in` | a lapped race course's start line sits on a lead-in edge its lap also walks, under `LEAD_IN_MIN_M` (10 m) up the lead-in, or within 10 m of any part of the lap in a straight line (a lap that bends back past the start); out-and-back and point-to-point races are exempt |
 | `backtrack` | a lap (a loop or point-to-point course: the whole course) re-runs over 15 % of itself; an out-and-back is exempt |
+| `stub` | a lap (a course with no laps: the whole course) runs out to a node and straight back for under 60 m each way, the route guide's `TURNAROUND_MIN_M`, so no turnaround step tells a runner to turn there (`deadEndReversals`; § 2735, decisions § 2827). A longer out-and-back is the guide's turnaround and counts toward `backtrack` |
 | `laps` | a 5K takes over 1 lap, a 10K over 2, a half over 3, a marathon or longer over 3 or a lap under 14 km |
 | `parking` | no public car park (OSM `amenity=parking`, not `access` private, no, customers, delivery or employees, and not inside a school's, zoo's, hospital's or other grounds that serve their own unless tagged `access=yes`, `permissive` or `fee=yes`; step 7) lies within 800 m of the start, or of a point-to-point's finish |
 | `end_runout` | the 30 m behind the start or past the finish comes within 3 m of a motor road's centre line, a `highway=pedestrian` way open to motors included (`motorRoadClass`, `lib/road_proximity.mjs`) |
@@ -161,6 +164,15 @@ Per course in `park.json`:
 - `ground_checked_at` stays `null` until a person has walked the guide at the
   park. While it is null, every surface says the guide is drafted from map
   data and not yet checked on the ground.
+
+A `climb` step is an up-leg of the snapshot's elevations that gains at
+least 12 m at an average grade of 3.5 % or more, a dip under 4 m not ending
+it (`climbs`). A climb that begins on the lead-in is given at 0 m and
+measured from the start line, and one that tops out past the finish is
+measured to the finish line; either is kept only if the part on the course
+alone clears the same thresholds (`climbOnCourse`, decisions § 2858): the
+runner is told about the climb they run, not the metres behind the start
+or past the finish.
 
 A `turnaround` step marks where an out-and-back stretch doubles back: the
 walked node sequence reverses (… A, B, A …) and retraces at least 60 m of
@@ -288,6 +300,50 @@ What the generator will not do: name a landmark the snapshot does not hold
 unnamed ways a junction unless the snapshot shows a branch there. Thresholds
 (`SHORT_RUN_M`, `SURFACE_MIN_RUN_M`, `CLIMB_MIN_GAIN_M`, `CLIMB_MIN_GRADE`) are
 at the top of `lib/route_guide.mjs`.
+
+### Rail crossings
+
+A `rail` step tells a runner where the course crosses a railway at grade:
+`{ "kind": "rail", "at_m": 1446 }`, read as "1.4 km: cross the railway. Stop,
+look and listen for trains." It has no other field, and it is a step kind of
+its own rather than a `crossing` value: a client skips a step of a kind it
+does not know but refuses a whole guide whose `crossing` it cannot read
+(decisions § 2655), so a new value would have hidden every guide with one on
+the installed apps (decisions § 2827).
+
+The snapshot carries `rail_crossings`, like `road_crossings`: for each course
+node a running railway (`railway=rail`, `light_rail`, `narrow_gauge` or
+`preserved`, not `bridge` or `tunnel`) passes through, the node's crossing tags and each line's
+tags and two neighbouring nodes, with the instance and its `osm_base`. A full
+fetch writes it; for committed snapshots fetch it alone, then build. It takes
+any number of parks and asks one Overpass query for all of them (the running
+railways in each park's node bounding box, padded about 110 m), so the whole
+catalogue is one request:
+
+```
+node scripts/parks/fetch_snapshot.mjs --rail-crossings-only scripts/parks/catalogue/*/*/
+node scripts/parks/build.mjs scripts/parks/catalogue/<region>/<park>
+```
+
+`--rail-crossings-only --report` prints the crossings and writes nothing. A
+snapshot without the field stages its park on `source_data`. The rule (`lib/rail_crossings.mjs`): the course crosses the
+line when the line's arms lie on both sides of its path through the shared
+node (a line split into two ways there is read as one), it is at grade unless
+the course is on a bridge or in a tunnel on both sides, both ends of a
+`trail_review` join on one line are one crossing, and parallel tracks
+(different railway ways within 30 m, crossed in one pass) are one step, while
+a second crossing of the same line (an out-and-back turning just past the
+tracks) is a step of its own. A railway the course passes over or under without sharing
+a node is no crossing, and neither is one OSM draws across the trail with no
+shared node (a mapping gap the build cannot see).
+
+Every committed snapshot's `rail_crossings` was fetched in one query on 2026-12-04 UTC (`fetched_at`; the evening of 2026-12-03 in the US; decisions § 2827). Four
+parks have a course node on a running railway. Denali's courses and the
+Huckleberry Trail's York Drive to Merrimac 5K cross one. The High Bridge
+Trail's node is an unmarked spur meeting the trail about 80 m from the
+Pamplin courses' start, and the Virginia Capital Trail's is a marked crossing
+of the Richmond District line (`usage=branch`) about 26 m from the Shiplock
+courses' start; neither is on a course, so neither gets a step.
 
 ## Race courses
 

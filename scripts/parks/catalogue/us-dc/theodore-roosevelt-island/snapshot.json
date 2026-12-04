@@ -697,21 +697,28 @@
    }
   }
  },
- "course_ends": {
-  "fetched_at": "2026-12-03",
+ "rail_crossings": {
+  "fetched_at": "2026-12-04",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T23:12:54Z",
+  "osm_base": "2026-12-04T02:34:49Z",
+  "nodes": {}
+ },
+ "course_ends": {
+  "fetched_at": "2026-12-04",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-04T05:31:22Z",
   "ends": [
    {
-    "lat": 38.898156,
-    "lng": -77.068368,
+    "lat": 38.898165,
+    "lng": -77.068459,
     "parking": [
      {
       "id": "node/571833918",
       "lat": 38.8971295,
       "lng": -77.0696351,
-      "m": 158,
+      "m": 154,
       "tags": {
        "amenity": "parking"
       },
@@ -721,7 +728,7 @@
       "id": "way/26295917",
       "lat": 38.8967447,
       "lng": -77.0671214,
-      "m": 190,
+      "m": 196,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -735,7 +742,7 @@
       "id": "node/945264460",
       "lat": 38.8972968,
       "lng": -77.0704708,
-      "m": 206,
+      "m": 199,
       "tags": {
        "amenity": "parking"
       },
@@ -766,22 +773,6 @@
        {"lat":38.8988402,"lng":-77.0698897},
        {"lat":38.8988714,"lng":-77.0699827},
        {"lat":38.8989058,"lng":-77.0701084}
-      ]
-     },
-     {
-      "id": 50566841,
-      "name": null,
-      "highway": "trunk_link",
-      "line": [
-       {"lat":38.8972011,"lng":-77.0677278},
-       {"lat":38.8974581,"lng":-77.0677605},
-       {"lat":38.897759,"lng":-77.0678565},
-       {"lat":38.8977853,"lng":-77.0678545},
-       {"lat":38.8978156,"lng":-77.0678376},
-       {"lat":38.8978342,"lng":-77.0678107},
-       {"lat":38.8978458,"lng":-77.0677787},
-       {"lat":38.8978528,"lng":-77.0677356},
-       {"lat":38.8978507,"lng":-77.06767}
       ]
      },
      {

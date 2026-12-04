@@ -14,16 +14,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -95,6 +97,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 490,
+            "at_m": 0
           },
           {
             "kind": "junction",
@@ -201,38 +209,50 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 1,
-      "lap_m": 9884.3,
+      "lap_m": 9859.9,
       "lead_in_m": 115.9,
-      "start_line_from_lead_in_start_m": 58,
+      "start_line_from_lead_in_start_m": 45.8,
       "start_finish": {
-        "lat": 34.524614,
-        "lng": -93.037729
+        "lat": 34.524666,
+        "lng": -93.037836
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/626283164,way/626283165,way/626283167,way/626283168,way/626283169,way/626283170,way/982266800,way/982266801,way/982266804,way/982266806,way/982266809",
+      "source_ref": "way/626283164,way/626283165,way/626283167,way/626283168,way/626283169,way/626283170,way/982266800,way/982266801,way/982266804,way/982266806",
       "source_checked_at": "2026-12-02",
       "geojson": "hot-springs-gulpha-gorge-10k.geojson",
-      "elevation_m": 386,
+      "elevation_m": 381,
       "checkpoints": [
         {
-          "lat": 34.527691,
-          "lng": -93.041721
+          "lat": 34.527647,
+          "lng": -93.041843
         },
         {
-          "lat": 34.518401,
-          "lng": -93.048087
+          "lat": 34.518334,
+          "lng": -93.048192
         },
         {
-          "lat": 34.523905,
-          "lng": -93.042019
+          "lat": 34.523828,
+          "lng": -93.041923
         },
         {
-          "lat": 34.513833,
-          "lng": -93.049824
+          "lat": 34.513866,
+          "lng": -93.049697
         }
       ],
-      "waypoint_count": 313,
+      "start_gate": {
+        "lat": 34.524666,
+        "lng": -93.037836,
+        "bearing_deg": 110.8,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 34.524666,
+        "lng": -93.037836,
+        "bearing_deg": 290.8,
+        "half_width_m": 15
+      },
+      "waypoint_count": 315,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -249,22 +269,22 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 129,
+            "length_m": 1510,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "straight",
             "name": "Goat Rock Trail",
-            "at_m": 349
-          },
-          {
-            "kind": "climb",
-            "gain_m": 59,
-            "length_m": 830,
-            "at_m": 696
+            "at_m": 361
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Upper Dogwood Trail",
-            "at_m": 1842
+            "at_m": 1830
           },
           {
             "kind": "checkpoint",
@@ -276,31 +296,31 @@
             "kind": "junction",
             "turn": "right",
             "name": "Lower Dogwood Trail",
-            "at_m": 3028
+            "at_m": 3016
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Floral Trail",
-            "at_m": 3296
+            "at_m": 3284
           },
           {
             "kind": "crossing",
             "crossing": "road",
             "name": "Fountain Street",
-            "at_m": 3504
+            "at_m": 3492
           },
           {
             "kind": "climb",
             "gain_m": 45,
             "length_m": 350,
-            "at_m": 3510
+            "at_m": 3498
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Honeysuckle Trail",
-            "at_m": 3865
+            "at_m": 3852
           },
           {
             "kind": "checkpoint",
@@ -312,31 +332,31 @@
             "kind": "climb",
             "gain_m": 74,
             "length_m": 630,
-            "at_m": 4169
+            "at_m": 4157
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Peak Trail",
-            "at_m": 4467
+            "at_m": 4454
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Hot Springs Mountain Trail",
-            "at_m": 4795
+            "at_m": 4782
           },
           {
             "kind": "crossing",
             "crossing": "road",
             "name": "Fountain Street",
-            "at_m": 5513
+            "at_m": 5501
           },
           {
             "kind": "climb",
             "gain_m": 34,
             "length_m": 530,
-            "at_m": 5513
+            "at_m": 5501
           },
           {
             "kind": "checkpoint",
@@ -347,35 +367,35 @@
           {
             "kind": "crossing",
             "crossing": "road",
-            "at_m": 6048
+            "at_m": 6036
           },
           {
             "kind": "climb",
             "gain_m": 33,
             "length_m": 710,
-            "at_m": 6385
+            "at_m": 6372
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Short Cut Trail",
-            "at_m": 7308
+            "at_m": 7296
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Oertel Trail",
-            "at_m": 7610
+            "at_m": 7598
           },
           {
             "kind": "climb",
             "gain_m": 29,
             "length_m": 170,
-            "at_m": 7785
+            "at_m": 7773
           },
           {
             "kind": "turnaround",
-            "at_m": 7785
+            "at_m": 7773
           },
           {
             "kind": "checkpoint",
@@ -387,19 +407,19 @@
             "kind": "climb",
             "gain_m": 18,
             "length_m": 410,
-            "at_m": 9159
+            "at_m": 9147
           },
           {
             "kind": "climb",
             "gain_m": 13,
             "length_m": 170,
-            "at_m": 9751
+            "at_m": 9739
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Gulpha Gorge Trail",
-            "at_m": 9942
+            "at_m": 9930
           },
           {
             "kind": "finish",

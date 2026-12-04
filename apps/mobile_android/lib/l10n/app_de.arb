@@ -6350,6 +6350,7 @@
   "parkGuideCrossRoadNamed": "{at}: überquere die Straße {name}. Achte auf Autos.",
   "parkGuideCrossRoadSignal": "{at}: überquere die Straße an der Ampel.",
   "parkGuideCrossRoadNamedSignal": "{at}: überquere die Straße {name} an der Ampel.",
+  "parkGuideRail": "{at}: überquere die Bahngleise. Bleib stehen, schau und hör, ob ein Zug kommt.",
   "parkGuideSurfacePaved": "{at}: ab hier asphaltiert.",
   "parkGuideSurfaceGravel": "{at}: ab hier Schotter.",
   "parkGuideSurfaceDirt": "{at}: ab hier Erdweg.",

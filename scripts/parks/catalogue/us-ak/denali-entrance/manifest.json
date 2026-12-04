@@ -14,16 +14,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -101,6 +103,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 430,
+            "at_m": 0
+          },
+          {
             "kind": "junction",
             "turn": "right",
             "name": "Taiga Loop",
@@ -122,6 +130,10 @@
             "turn": "right",
             "name": "Horseshoe Lake Trail",
             "at_m": 1353
+          },
+          {
+            "kind": "rail",
+            "at_m": 1446
           },
           {
             "kind": "crossing",
@@ -280,6 +292,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 270,
+            "at_m": 0
+          },
+          {
             "kind": "surface",
             "surface": "dirt",
             "at_m": 309
@@ -289,6 +307,10 @@
             "turn": "left",
             "name": "Horseshoe Lake Trail",
             "at_m": 1193
+          },
+          {
+            "kind": "rail",
+            "at_m": 1198
           },
           {
             "kind": "junction",
@@ -351,6 +373,14 @@
             "at_m": 4000,
             "order": 2,
             "of": 4
+          },
+          {
+            "kind": "rail",
+            "at_m": 4259
+          },
+          {
+            "kind": "rail",
+            "at_m": 4357
           },
           {
             "kind": "crossing",
@@ -551,6 +581,12 @@
             "rotation": "clockwise"
           },
           {
+            "kind": "climb",
+            "gain_m": 20,
+            "length_m": 410,
+            "at_m": 0
+          },
+          {
             "kind": "surface",
             "surface": "dirt",
             "at_m": 450
@@ -560,6 +596,10 @@
             "turn": "left",
             "name": "Horseshoe Lake Trail",
             "at_m": 1334
+          },
+          {
+            "kind": "rail",
+            "at_m": 1339
           },
           {
             "kind": "junction",
@@ -616,6 +656,14 @@
             "kind": "surface",
             "surface": "dirt",
             "at_m": 3982
+          },
+          {
+            "kind": "rail",
+            "at_m": 4400
+          },
+          {
+            "kind": "rail",
+            "at_m": 4498
           },
           {
             "kind": "crossing",

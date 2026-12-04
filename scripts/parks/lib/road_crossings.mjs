@@ -206,6 +206,23 @@ function clockwiseBetween(from, to, x) {
 }
 
 /**
+ * Whether `arms` (neighbouring nodes of a line through `here`) lie on both
+ * sides of the course's path through `here`, entering from `prev` and leaving
+ * to `next`: whether the course crosses that line rather than meeting it.
+ *
+ * @param {{ lat: number, lon: number }} here
+ * @param {{ lat: number, lon: number }} prev
+ * @param {{ lat: number, lon: number }} next
+ * @param {Array<{ lat: number, lon: number }>} arms
+ */
+export function pathSpans(here, prev, next, arms) {
+	const inB = bearing(here, prev);
+	const outB = bearing(here, next);
+	const sides = new Set(arms.map((a) => clockwiseBetween(inB, outB, bearing(here, a))));
+	return sides.size === 2;
+}
+
+/**
  * The sequence indices `roadCrossingAt` reads as the course's way into and out
  * of point `i`. A `trail_review` join is a near-miss junction, often two trail
  * dead ends on two nodes of the road they cross (Shenandoah's Appalachian

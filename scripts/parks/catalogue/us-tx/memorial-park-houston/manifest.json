@@ -1,0 +1,419 @@
+{
+  "park": {
+    "slug": "memorial-park-houston",
+    "name": "Memorial Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-TX",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.memorialparkconservancy.org/",
+    "osm_boundary": "way/88873795"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 5,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "stub",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [
+    {
+      "slug": "seymour-lieberman-trail",
+      "name": "Seymour Lieberman Trail",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "trail",
+      "difficulty": "easy",
+      "geometry_source": "osm",
+      "source_ref": "way/184036113,way/379737513,way/379737516,way/379737518,way/379737522,way/379737525,way/379737526,way/379737527,way/379737529,way/379737530,way/1025324976,way/1220401314,way/1220401315,way/1220401316,way/1266640533,way/1266640534",
+      "source_checked_at": "2026-12-04",
+      "geojson": "seymour-lieberman-trail.geojson",
+      "distance_m": 4882,
+      "elevation_m": 3,
+      "published_distance_m": 4860,
+      "published_deviation_pct": 0.4,
+      "published_source": "https://map.memorialparkconservancy.org/data/trails.json",
+      "checkpoints": [
+        {
+          "lat": 29.77184,
+          "lng": -95.431823
+        },
+        {
+          "lat": 29.777326,
+          "lng": -95.437994
+        },
+        {
+          "lat": 29.770847,
+          "lng": -95.443909
+        },
+        {
+          "lat": 29.765753,
+          "lng": -95.440149
+        }
+      ],
+      "waypoint_count": 151,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the paid Eastern Glades lots off East Memorial Loop Drive ($2 an hour, $10 a day on the Conservancy's map). The start line is on the gravel Seymour Lieberman Trail where the short path from the Eastern Glades meets it, on the south side by Memorial Drive; run the loop counterclockwise. The trail is pedestrian only: no bikes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Seymour Lieberman Exercise Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 976,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1953,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2929,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3905,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4224
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4304
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4411
+          },
+          {
+            "kind": "finish",
+            "at_m": 4882
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ],
+  "race_courses": [
+    {
+      "slug": "memorial-park-5k",
+      "name": "Memorial Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4881.5,
+      "lead_in_m": 205.6,
+      "start_line_from_lead_in_start_m": 146.3,
+      "start_finish": {
+        "lat": 29.769172,
+        "lng": -95.445434
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/184036113,way/203366551,way/379737513,way/379737516,way/379737518,way/379737522,way/379737525,way/379737526,way/379737527,way/379737529,way/379737530,way/1025324976,way/1220401314,way/1220401315,way/1220401316,way/1266640533,way/1266640534",
+      "source_checked_at": "2026-12-04",
+      "geojson": "memorial-park-5k.geojson",
+      "elevation_m": 3,
+      "checkpoints": [
+        {
+          "lat": 29.76585,
+          "lng": -95.440355
+        },
+        {
+          "lat": 29.765438,
+          "lng": -95.432099
+        },
+        {
+          "lat": 29.769432,
+          "lng": -95.430326
+        },
+        {
+          "lat": 29.776109,
+          "lng": -95.43365
+        },
+        {
+          "lat": 29.775616,
+          "lng": -95.441183
+        }
+      ],
+      "waypoint_count": 146,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free parking the Conservancy's map marks on West Memorial Loop Drive beside the Seymour Lieberman Trail, or in the paid Cullen Running Trails Center lots. The start line is on the paved path between the Cullen Running Trails Center and the Seymour Lieberman Trail, about 60 m from the trail. Run to the trail, go round it counterclockwise, and come back down the same path to finish. The trail is pedestrian only: no bikes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Seymour Lieberman Exercise Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 833,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1175
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1255
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1361
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4167,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "memorial-park-10k",
+      "name": "Memorial Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4881.5,
+      "lead_in_m": 205.6,
+      "start_line_from_lead_in_start_m": 87.1,
+      "start_finish": {
+        "lat": 29.768797,
+        "lng": -95.445863
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/184036113,way/203366551,way/379737513,way/379737516,way/379737518,way/379737522,way/379737525,way/379737526,way/379737527,way/379737529,way/379737530,way/1025324976,way/1220401314,way/1220401315,way/1220401316,way/1266640533,way/1266640534",
+      "source_checked_at": "2026-12-04",
+      "geojson": "memorial-park-10k.geojson",
+      "elevation_m": 6,
+      "checkpoints": [
+        {
+          "lat": 29.765777,
+          "lng": -95.440206
+        },
+        {
+          "lat": 29.765445,
+          "lng": -95.43125
+        },
+        {
+          "lat": 29.770783,
+          "lng": -95.431037
+        },
+        {
+          "lat": 29.776976,
+          "lng": -95.435916
+        },
+        {
+          "lat": 29.773085,
+          "lng": -95.442725
+        },
+        {
+          "lat": 29.768136,
+          "lng": -95.442136
+        },
+        {
+          "lat": 29.765578,
+          "lng": -95.434444
+        },
+        {
+          "lat": 29.768295,
+          "lng": -95.429393
+        },
+        {
+          "lat": 29.775509,
+          "lng": -95.432996
+        },
+        {
+          "lat": 29.775734,
+          "lng": -95.441079
+        }
+      ],
+      "waypoint_count": 300,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free parking the Conservancy's map marks on West Memorial Loop Drive beside the Seymour Lieberman Trail, or in the paid Cullen Running Trails Center lots. The start line is on the paved path between the Cullen Running Trails Center and the Seymour Lieberman Trail, about 120 m from the trail. Run to the trail, go round it counterclockwise twice, and come back down the same path to finish. The trail is pedestrian only: no bikes.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Seymour Lieberman Exercise Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 909,
+            "order": 1,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1234
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1314
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1421
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1818,
+            "order": 2,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2727,
+            "order": 3,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3636,
+            "order": 4,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4545,
+            "order": 5,
+            "of": 10
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5455,
+            "order": 6,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6364,
+            "order": 7,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7273,
+            "order": 8,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8182,
+            "order": 9,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9091,
+            "order": 10,
+            "of": 10
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

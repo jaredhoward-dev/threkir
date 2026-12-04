@@ -13,16 +13,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -97,6 +99,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "counterclockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 54,
+            "length_m": 740,
+            "at_m": 0
           },
           {
             "kind": "junction",
@@ -450,6 +458,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 42,
+            "length_m": 530,
+            "at_m": 0
           },
           {
             "kind": "junction",
@@ -840,6 +854,12 @@
             "kind": "direction",
             "at_m": 0,
             "rotation": "clockwise"
+          },
+          {
+            "kind": "climb",
+            "gain_m": 44,
+            "length_m": 550,
+            "at_m": 0
           },
           {
             "kind": "junction",

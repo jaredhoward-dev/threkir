@@ -1,0 +1,507 @@
+{
+  "park": {
+    "slug": "papago-park",
+    "name": "Papago Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-AZ",
+    "country_code": "US",
+    "timezone": "America/Phoenix",
+    "website_url": "https://www.phoenix.gov/administration/departments/parks/activities-facilities/trails/papago-park.html"
+  },
+  "release": {
+    "status": "live"
+  },
+  "gate": {
+    "version": 5,
+    "checks": [
+      "source_data",
+      "foot_access",
+      "major_road_crossing",
+      "rail_crossing",
+      "road_connector",
+      "road_share",
+      "join_gap",
+      "lead_in",
+      "backtrack",
+      "stub",
+      "laps",
+      "parking",
+      "end_runout"
+    ],
+    "park_failures": []
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
+  "snapshot_fetched_at": "2026-12-04",
+  "courses": [],
+  "race_courses": [
+    {
+      "slug": "papago-park-5k",
+      "name": "Papago Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "distance_m": 5000,
+      "laps": 1,
+      "lap_m": 4949.8,
+      "lead_in_m": 199,
+      "start_line_from_lead_in_start_m": 174,
+      "start_finish": {
+        "lat": 33.455326,
+        "lng": -111.95464
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/51990841,way/102012923,way/102014271,way/102016474,way/102016478,way/276158560,way/455706893,way/455706894,way/455706895,way/455706896,way/455706898,way/649005121,way/750232546,way/959872023,way/959872024,way/959872025,way/959907112,way/1311638297,way/1487785953,way/1487785957,way/1487785958,way/1487785959,way/1487785977",
+      "source_checked_at": "2026-12-04",
+      "geojson": "papago-park-5k.geojson",
+      "elevation_m": 76,
+      "checkpoints": [
+        {
+          "lat": 33.460872,
+          "lng": -111.950839
+        },
+        {
+          "lat": 33.464138,
+          "lng": -111.949626
+        },
+        {
+          "lat": 33.465249,
+          "lng": -111.954384
+        },
+        {
+          "lat": 33.463522,
+          "lng": -111.954246
+        },
+        {
+          "lat": 33.459606,
+          "lng": -111.955627
+        }
+      ],
+      "start_gate": {
+        "lat": 33.455326,
+        "lng": -111.95464,
+        "bearing_deg": 22.6,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 33.455326,
+        "lng": -111.95464,
+        "bearing_deg": 202.6,
+        "half_width_m": 15
+      },
+      "waypoint_count": 204,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free lot the city's Papago Park trail map marks as West Park Dr Parking (Papago West Park, off North Galvin Parkway). The start is on the 5K Fitness Trail at the lot's north end, about 25 m from where it meets the loop. Run the lap once and come back down the same trail to finish. The trails are shared with bicycles and horses; there is no shade, so carry water. This side of the park is open sunrise to sunset.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "5k Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 833,
+            "order": 1,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 1005
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1450
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Butte Loop",
+            "at_m": 1532
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1667,
+            "order": 2,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "5k Trail",
+            "at_m": 2116
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 2394
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 3,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2563
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "5k Trail",
+            "at_m": 2648
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Elliot Ramada Loop",
+            "at_m": 2998
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 2998
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3333,
+            "order": 4,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 3517
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3517
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3591
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3642
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Little Butte Loop",
+            "at_m": 3818
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4167,
+            "order": 5,
+            "of": 5
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 4390
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "5k Trail",
+            "at_m": 4975
+          },
+          {
+            "kind": "finish",
+            "at_m": 5000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "papago-park-10k",
+      "name": "Papago Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "distance_m": 10000,
+      "laps": 2,
+      "lap_m": 4949.8,
+      "lead_in_m": 199,
+      "start_line_from_lead_in_start_m": 148.9,
+      "start_finish": {
+        "lat": 33.455253,
+        "lng": -111.954807
+      },
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/51990841,way/102012923,way/102014271,way/102016474,way/102016478,way/276158560,way/455706893,way/455706894,way/455706895,way/455706896,way/455706898,way/649005121,way/750232546,way/959872023,way/959872024,way/959872025,way/959907112,way/1311638297,way/1487785953,way/1487785957,way/1487785958,way/1487785959,way/1487785977",
+      "source_checked_at": "2026-12-04",
+      "geojson": "papago-park-10k.geojson",
+      "elevation_m": 148,
+      "checkpoints": [
+        {
+          "lat": 33.461324,
+          "lng": -111.950768
+        },
+        {
+          "lat": 33.463048,
+          "lng": -111.949896
+        },
+        {
+          "lat": 33.465399,
+          "lng": -111.955085
+        },
+        {
+          "lat": 33.462678,
+          "lng": -111.954027
+        },
+        {
+          "lat": 33.459187,
+          "lng": -111.953815
+        },
+        {
+          "lat": 33.458342,
+          "lng": -111.952095
+        },
+        {
+          "lat": 33.464866,
+          "lng": -111.949366
+        },
+        {
+          "lat": 33.46377,
+          "lng": -111.954732
+        },
+        {
+          "lat": 33.464052,
+          "lng": -111.955451
+        },
+        {
+          "lat": 33.460014,
+          "lng": -111.95587
+        }
+      ],
+      "start_gate": {
+        "lat": 33.455253,
+        "lng": -111.954807,
+        "bearing_deg": 25.5,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 33.455253,
+        "lng": -111.954807,
+        "bearing_deg": 205.5,
+        "half_width_m": 15
+      },
+      "waypoint_count": 411,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the free lot the city's Papago Park trail map marks as West Park Dr Parking (Papago West Park, off North Galvin Parkway). The start is on the 5K Fitness Trail at the lot's north end, about 50 m from where it meets the loop. Run the lap twice and come back down the same trail to finish. The trails are shared with bicycles and horses; there is no shade, so carry water. This side of the park is open sunrise to sunset.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "5k Trail"
+          },
+          {
+            "kind": "direction",
+            "at_m": 0,
+            "rotation": "counterclockwise"
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 909,
+            "order": 1,
+            "of": 10
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 1030
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1475
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Big Butte Loop",
+            "at_m": 1557
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1818,
+            "order": 2,
+            "of": 10
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "5k Trail",
+            "at_m": 2142
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 2419
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 2588
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "5k Trail",
+            "at_m": 2674
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2727,
+            "order": 3,
+            "of": 10
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "Elliot Ramada Loop",
+            "at_m": 3023
+          },
+          {
+            "kind": "surface",
+            "surface": "paved",
+            "at_m": 3023
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 3542
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 3542
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3616
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3636,
+            "order": 4,
+            "of": 10
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3667
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Little Butte Loop",
+            "at_m": 3843
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Double Butte Loop",
+            "at_m": 4415
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 4545,
+            "order": 5,
+            "of": 10
+          },
+          {
+            "kind": "lap",
+            "at_m": 5000,
+            "lap": 2,
+            "of": 2
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "name": "5k Trail",
+            "at_m": 5000
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5455,
+            "order": 6,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6364,
+            "order": 7,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7273,
+            "order": 8,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 8182,
+            "order": 9,
+            "of": 10
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 9091,
+            "order": 10,
+            "of": 10
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "5k Trail",
+            "at_m": 9950
+          },
+          {
+            "kind": "finish",
+            "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    }
+  ]
+}

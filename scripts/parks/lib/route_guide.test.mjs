@@ -16,6 +16,7 @@ import {
 	TURNAROUND_MIN_M,
 	bearingDeg,
 	buildRouteGuide,
+	climbOnCourse,
 	climbs,
 	loopLandmark,
 	pointInRing,
@@ -316,9 +317,49 @@ test('offsetM and lengthM cut the guide to the published course', () => {
 	const g = guide({ offsetM: 150, lengthM: 200, checkpointAtM: [] });
 	assert.deepEqual(
 		g.steps.map((s) => `${s.kind}@${s.at_m}`),
-		['start@0', 'direction@0', 'junction@72', 'surface@72', 'finish@200'],
+		['start@0', 'direction@0', 'climb@0', 'junction@72', 'surface@72', 'finish@200'],
 	);
 	assert.deepEqual(g.steps[0], { kind: 'start', at_m: 0, name: 'Alpha Trail' });
+});
+
+test('a climb that begins on the lead-in is given from the start line, measured from there', () => {
+	// The climb runs node 2 (111 m, 10 m) to node 3 (222 m, 30 m). From a line
+	// at 150 m the runner climbs from about 17 m to 30 m over 72 m.
+	const g = guide({ offsetM: 150, lengthM: 200, checkpointAtM: [] });
+	assert.deepEqual(g.steps.find((s) => s.kind === 'climb'), { kind: 'climb', gain_m: 13, length_m: 70, at_m: 0 });
+	// From 170 m only about 9 m of it is left: under the threshold, so no step.
+	const late = guide({ offsetM: 170, lengthM: 200, checkpointAtM: [] });
+	assert.equal(late.steps.filter((s) => s.kind === 'climb').length, 0);
+	// A line past the top leaves nothing to climb.
+	const past = guide({ offsetM: 230, lengthM: 200, checkpointAtM: [] });
+	assert.equal(past.steps.filter((s) => s.kind === 'climb').length, 0);
+});
+
+test('climbOnCourse keeps a climb on the course as found and cuts one across either line', () => {
+	const pts = [{ ele: 0 }, { ele: null }, { ele: 10 }, { ele: 40 }];
+	const cum = [0, 50, 100, 400];
+	const found = { from: 0, to: 3, gainM: 40 };
+	assert.deepEqual(climbOnCourse(pts, cum, found, 0), { atM: 0, gainM: 40, lengthM: 400 });
+	assert.deepEqual(climbOnCourse(pts, cum, found, 0, 400), { atM: 0, gainM: 40, lengthM: 400 });
+	// The line falls between node 0 and node 2 (node 1 has no elevation): 5 m there.
+	assert.deepEqual(climbOnCourse(pts, cum, found, 50), { atM: 50, gainM: 35, lengthM: 350 });
+	assert.equal(climbOnCourse(pts, cum, found, 400), null, 'over by the line');
+	assert.equal(climbOnCourse(pts, cum, found, 390), null, 'what is left is too small');
+	// A finish at 250 m sits halfway up the last leg: 25 m there.
+	assert.deepEqual(climbOnCourse(pts, cum, found, 0, 250), { atM: 0, gainM: 25, lengthM: 250 });
+	assert.deepEqual(climbOnCourse(pts, cum, found, 50, 250), { atM: 50, gainM: 20, lengthM: 200 });
+	assert.equal(climbOnCourse(pts, cum, found, 0, 20), null, 'what is run before the finish is too small');
+	assert.equal(climbOnCourse(pts, cum, found, -100, 0), null, 'begins at the finish');
+});
+
+test('a climb that tops out past the finish is given to the finish line, measured to there', () => {
+	// The climb runs node 2 (111 m, 10 m) to node 3 (222 m, 30 m). A finish at
+	// 200 m leaves about 16 m over 89 m of it on the course.
+	const g = guide({ lengthM: 200, checkpointAtM: [] });
+	assert.deepEqual(g.steps.find((s) => s.kind === 'climb'), { kind: 'climb', gain_m: 16, length_m: 90, at_m: 111 });
+	// A finish at 150 m leaves about 7 m: under the threshold, so no step.
+	const early = guide({ lengthM: 150, checkpointAtM: [] });
+	assert.equal(early.steps.filter((s) => s.kind === 'climb').length, 0);
 });
 
 test('getting_there is carried trimmed, and refused when too long', () => {
@@ -757,4 +798,125 @@ test('the lap-boundary rule starts at lap 2: a turn at lap 1 start keeps its tur
 	assert.deepEqual(turnarounds(g), [{ kind: 'turnaround', at_m: Math.round(firstStartM) }]);
 	assert.ok(g.steps.some((s) => s.kind === 'lap' && Math.abs(Number(s.at_m) - (firstStartM + lapM)) <= 1));
 	assert.equal(routeGuideRefusal(g), null);
+});
+
+/** A railway through `at` on the `linear` fixture, north to south, with the crossing node's own tags. */
+const railThrough = (/** @type {number} */ at, /** @type {Record<string, string>} */ tags, /** @type {Record<string, string>} */ nodeTags = { railway: 'crossing' }) => ({
+	[at]: {
+		tags: nodeTags,
+		lines: [
+			{
+				id: 700 + at,
+				tags,
+				arms: [
+					{ node: 3000 + at, lat: 0.0003, lon: (at - 1) * 0.0002 },
+					{ node: 4000 + at, lat: -0.0003, lon: (at - 1) * 0.0002 },
+				],
+			},
+		],
+	},
+});
+/** @param {{ steps: Array<Record<string, unknown>> }} g */
+const railSteps = (g) => g.steps.filter((s) => s.kind === 'rail');
+
+test('a railway crossed at grade is a rail step; two tracks close together are one', () => {
+	const g = linear({
+		railCrossings: { ...railThrough(3, { railway: 'rail', usage: 'main' }), ...railThrough(4, { railway: 'rail', usage: 'main' }), ...railThrough(7, { railway: 'light_rail' }, {}) },
+	});
+	assert.deepEqual(railSteps(g), [
+		{ kind: 'rail', at_m: 44 },
+		{ kind: 'rail', at_m: 133 },
+	]);
+	assert.equal(routeGuideRefusal(g), null);
+	// Beside a road crossing at the same node, the road comes first.
+	const both = linear({ railCrossings: railThrough(3, { railway: 'rail' }), roadCrossings: roadThrough(3, { highway: 'residential', name: 'Depot Road' }) });
+	assert.deepEqual(both.steps.filter((s) => s.at_m === 44).map((s) => s.kind), ['crossing', 'rail']);
+});
+
+test('no rail data, a railway on a bridge, or a course on its own bridge gives no rail step', () => {
+	const before = linear();
+	assert.deepEqual(linear({ railCrossings: {} }), before);
+	assert.deepEqual(linear({ railCrossings: railThrough(3, { railway: 'rail', bridge: 'yes' }) }), before);
+	const overpass = { id: 31, nodes: [2, 3, 4], tags: { highway: 'footway', bridge: 'yes' } };
+	const pieces = [{ ...trail, nodes: [1, 2] }, overpass, { ...trail, id: 32, nodes: [4, 5, 6, 7, 8] }];
+	const g = linear({ ways: pieces, allWays: pieces, railCrossings: railThrough(3, { railway: 'rail' }) });
+	assert.deepEqual(railSteps(g), []);
+});
+
+test('routeGuideRefusal takes a bare rail step and refuses one with a field', () => {
+	const guide = (/** @type {Record<string, unknown>} */ step) => ({
+		version: 1,
+		lang: 'en',
+		steps: [{ kind: 'start', at_m: 0, way: 'path' }, step, { kind: 'finish', at_m: 100 }],
+	});
+	assert.equal(routeGuideRefusal(guide({ kind: 'rail', at_m: 40 })), null);
+	assert.match(String(routeGuideRefusal(guide({ kind: 'rail', at_m: 40, name: 'Main Line' }))), /unknown field name/);
+	assert.match(String(routeGuideRefusal(guide({ kind: 'crossing', at_m: 40, crossing: 'rail' }))), /crossing rail is not one of/);
+});
+
+test('an out-and-back that turns just past the tracks crosses them twice; parallel tracks in one pass are one step', () => {
+	// Node 9 is 11 m past node 4; the course runs out to it and back.
+	const spurNodes = { ...line, 9: { lat: 0, lon: 3 * 0.0002 + 0.0001, ele: 10 } };
+	const spur = { id: 31, nodes: [4, 9], tags: { highway: 'path', name: 'Rail Trail' } };
+	const outAndBack = (/** @type {Record<string, any>} */ railCrossings) =>
+		buildRouteGuide({
+			sequence: [1, 2, 3, 4, 9, 4, 3, 2, 1],
+			nodes: spurNodes,
+			ways: [trail, spur],
+			allWays: [trail, spur],
+			lengthM: 155,
+			checkpointAtM: [],
+			loop: false,
+			lang: 'en',
+			railCrossings,
+		});
+	// One line at node 4, crossed out (66 m) and back (89 m), 22 m apart: two steps.
+	const once = outAndBack(railThrough(4, { railway: 'rail', usage: 'main' }));
+	assert.deepEqual(railSteps(once), [
+		{ kind: 'rail', at_m: 67 },
+		{ kind: 'rail', at_m: 89 },
+	]);
+	assert.equal(routeGuideRefusal(once), null);
+	// Two tracks (ways 703 and 704) at nodes 3 and 4: one step each way.
+	const twin = outAndBack({ ...railThrough(3, { railway: 'rail' }), ...railThrough(4, { railway: 'rail' }) });
+	assert.deepEqual(railSteps(twin), [
+		{ kind: 'rail', at_m: 44 },
+		{ kind: 'rail', at_m: 89 },
+	]);
+});
+
+test('a railway crossed across a trail_review join is one rail step, not one at each end', () => {
+	// Two trail dead ends 4 m apart (A west of the line, B north of it), joined across the tracks.
+	const A = 60;
+	const B = 61;
+	const pts = {
+		1: { lat: 0, lon: 0, ele: 10 },
+		2: { lat: 0, lon: 0.0002, ele: 10 },
+		[A]: { lat: 0, lon: 0.0004, ele: 10 },
+		[B]: { lat: 0.00004, lon: 0.0004, ele: 10 },
+		5: { lat: 0, lon: 0.0006, ele: 10 },
+		6: { lat: 0, lon: 0.0008, ele: 10 },
+	};
+	/** @type {import('./course_geometry.mjs').SnapshotWay[]} */
+	const pieces = [
+		{ id: 41, nodes: [1, 2, A], tags: { highway: 'path', name: 'Rail Trail' } },
+		{ id: -1, nodes: [A, B], tags: {}, join: /** @type {true} */ (true) },
+		{ id: 42, nodes: [B, 5, 6], tags: { highway: 'path', name: 'Rail Trail' } },
+	];
+	const main = { railway: 'rail', usage: 'main' };
+	const g = buildRouteGuide({
+		sequence: [1, 2, A, B, 5, 6],
+		nodes: pts,
+		ways: pieces,
+		allWays: pieces,
+		lengthM: 89,
+		checkpointAtM: [],
+		loop: false,
+		lang: 'en',
+		railCrossings: {
+			[A]: { tags: {}, lines: [{ id: 77, tags: main, arms: [{ node: B, lat: 0.00004, lon: 0.0004 }, { node: 70, lat: -0.0003, lon: 0.0004 }] }] },
+			[B]: { tags: {}, lines: [{ id: 77, tags: main, arms: [{ node: A, lat: 0, lon: 0.0004 }, { node: 71, lat: 0.0003, lon: 0.0004 }] }] },
+		},
+	});
+	assert.deepEqual(railSteps(g), [{ kind: 'rail', at_m: 44 }]);
 });

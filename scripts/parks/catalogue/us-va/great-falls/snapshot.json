@@ -1014,6 +1014,13 @@
    }
   }
  },
+ "rail_crossings": {
+  "fetched_at": "2026-12-04",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-04T02:34:49Z",
+  "nodes": {}
+ },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",

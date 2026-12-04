@@ -14,16 +14,18 @@
     "status": "live"
   },
   "gate": {
-    "version": 2,
+    "version": 5,
     "checks": [
       "source_data",
       "foot_access",
       "major_road_crossing",
+      "rail_crossing",
       "road_connector",
       "road_share",
       "join_gap",
       "lead_in",
       "backtrack",
+      "stub",
       "laps",
       "parking",
       "end_runout"
@@ -154,12 +156,6 @@
             "turn": "left",
             "name": "Kings Creek Horse Trail",
             "at_m": 4674
-          },
-          {
-            "kind": "climb",
-            "gain_m": 28,
-            "length_m": 670,
-            "at_m": 4972
           },
           {
             "kind": "finish",

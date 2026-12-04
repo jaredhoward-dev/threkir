@@ -9163,6 +9163,33 @@
    }
   }
  },
+ "rail_crossings": {
+  "fetched_at": "2026-12-04",
+  "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
+  "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "osm_base": "2026-12-04T02:34:49Z",
+  "nodes": {
+   "2838812323": {
+    "tags": {
+     "railway": "crossing"
+    },
+    "lines": [
+     {
+      "id": 463588989,
+      "tags": {
+       "name": "Richmond District",
+       "railway": "rail",
+       "usage": "branch"
+      },
+      "arms": [
+       {"node":1293402642,"lat":37.5267829,"lon":-77.4215486},
+       {"node":4588542634,"lat":37.5267692,"lon":-77.4210941}
+      ]
+     }
+    ]
+   }
+  }
+ },
  "course_ends": {
   "fetched_at": "2026-12-03",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
