@@ -11,13 +11,7 @@
     "website_url": "https://www.nps.gov/this/planyourvisit/hiking.htm"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "theodore-roosevelt-island-5k",
-        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 5,
@@ -49,12 +43,12 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 3654.7,
+      "lap_m": 3638.2,
       "lead_in_m": 749.5,
-      "start_line_from_lead_in_start_m": 76.9,
+      "start_line_from_lead_in_start_m": 68.6,
       "start_finish": {
-        "lat": 38.898156,
-        "lng": -77.068368
+        "lat": 38.898165,
+        "lng": -77.068459
       },
       "surface": "trail",
       "geometry_source": "osm",
@@ -64,19 +58,31 @@
       "elevation_m": 34,
       "checkpoints": [
         {
-          "lat": 38.892452,
-          "lng": -77.061352
+          "lat": 38.892434,
+          "lng": -77.061261
         },
         {
-          "lat": 38.899627,
-          "lng": -77.065686
+          "lat": 38.89962,
+          "lng": -77.065781
         },
         {
-          "lat": 38.892749,
-          "lng": -77.062022
+          "lat": 38.892814,
+          "lng": -77.062067
         }
       ],
-      "waypoint_count": 169,
+      "start_gate": {
+        "lat": 38.898165,
+        "lng": -77.068459,
+        "bearing_deg": 97.2,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 38.898165,
+        "lng": -77.068459,
+        "bearing_deg": 277.2,
+        "half_width_m": 15
+      },
+      "waypoint_count": 170,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -93,31 +99,36 @@
             "rotation": "counterclockwise"
           },
           {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8
+          },
+          {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 448
+            "at_m": 456
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 482
+            "at_m": 491
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 673
+            "at_m": 681
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1016
+            "at_m": 1008
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 1027
+            "at_m": 1018
           },
           {
             "kind": "checkpoint",
@@ -128,18 +139,18 @@
           {
             "kind": "surface",
             "surface": "boardwalk",
-            "at_m": 1325
+            "at_m": 1317
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 2220
+            "at_m": 2212
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2269
+            "at_m": 2260
           },
           {
             "kind": "checkpoint",
@@ -151,18 +162,18 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2610
+            "at_m": 2601
           },
           {
             "kind": "surface",
             "surface": "gravel",
-            "at_m": 2725
+            "at_m": 2717
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2833
+            "at_m": 2825
           },
           {
             "kind": "checkpoint",
@@ -174,28 +185,28 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4254
+            "at_m": 4246
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4380
+            "at_m": 4372
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Mount Vernon Trail",
-            "at_m": 4518
+            "at_m": 4509
           },
           {
             "kind": "surface",
             "surface": "paved",
-            "at_m": 4518
+            "at_m": 4509
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4870
+            "at_m": 4862
           },
           {
             "kind": "finish",
@@ -204,12 +215,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 7143729493 and straight back (8.2 m each way, at 335 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "theodore-roosevelt-island-10k",
