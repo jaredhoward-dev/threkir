@@ -758,3 +758,57 @@ test('the lap-boundary rule starts at lap 2: a turn at lap 1 start keeps its tur
 	assert.ok(g.steps.some((s) => s.kind === 'lap' && Math.abs(Number(s.at_m) - (firstStartM + lapM)) <= 1));
 	assert.equal(routeGuideRefusal(g), null);
 });
+
+/** A railway through `at` on the `linear` fixture, north to south, with the crossing node's own tags. */
+const railThrough = (/** @type {number} */ at, /** @type {Record<string, string>} */ tags, nodeTags = { railway: 'crossing' }) => ({
+	[at]: {
+		tags: nodeTags,
+		lines: [
+			{
+				id: 700 + at,
+				tags,
+				arms: [
+					{ node: 3000 + at, lat: 0.0003, lon: (at - 1) * 0.0002 },
+					{ node: 4000 + at, lat: -0.0003, lon: (at - 1) * 0.0002 },
+				],
+			},
+		],
+	},
+});
+/** @param {{ steps: Array<Record<string, unknown>> }} g */
+const railSteps = (g) => g.steps.filter((s) => s.kind === 'rail');
+
+test('a railway crossed at grade is a rail step; two tracks close together are one', () => {
+	const g = linear({
+		railCrossings: { ...railThrough(3, { railway: 'rail', usage: 'main' }), ...railThrough(4, { railway: 'rail', usage: 'main' }), ...railThrough(7, { railway: 'light_rail' }, {}) },
+	});
+	assert.deepEqual(railSteps(g), [
+		{ kind: 'rail', at_m: 44 },
+		{ kind: 'rail', at_m: 133 },
+	]);
+	assert.equal(routeGuideRefusal(g), null);
+	// Beside a road crossing at the same node, the road comes first.
+	const both = linear({ railCrossings: railThrough(3, { railway: 'rail' }), roadCrossings: roadThrough(3, { highway: 'residential', name: 'Depot Road' }) });
+	assert.deepEqual(both.steps.filter((s) => s.at_m === 44).map((s) => s.kind), ['crossing', 'rail']);
+});
+
+test('no rail data, a railway on a bridge, or a course on its own bridge gives no rail step', () => {
+	const before = linear();
+	assert.deepEqual(linear({ railCrossings: {} }), before);
+	assert.deepEqual(linear({ railCrossings: railThrough(3, { railway: 'rail', bridge: 'yes' }) }), before);
+	const overpass = { id: 31, nodes: [2, 3, 4], tags: { highway: 'footway', bridge: 'yes' } };
+	const pieces = [{ ...trail, nodes: [1, 2] }, overpass, { ...trail, id: 32, nodes: [4, 5, 6, 7, 8] }];
+	const g = linear({ ways: pieces, allWays: pieces, railCrossings: railThrough(3, { railway: 'rail' }) });
+	assert.deepEqual(railSteps(g), []);
+});
+
+test('routeGuideRefusal takes a bare rail step and refuses one with a field', () => {
+	const guide = (/** @type {Record<string, unknown>} */ step) => ({
+		version: 1,
+		lang: 'en',
+		steps: [{ kind: 'start', at_m: 0, way: 'path' }, step, { kind: 'finish', at_m: 100 }],
+	});
+	assert.equal(routeGuideRefusal(guide({ kind: 'rail', at_m: 40 })), null);
+	assert.match(String(routeGuideRefusal(guide({ kind: 'rail', at_m: 40, name: 'Main Line' }))), /unknown field name/);
+	assert.match(String(routeGuideRefusal(guide({ kind: 'crossing', at_m: 40, crossing: 'rail' }))), /crossing rail is not one of/);
+});

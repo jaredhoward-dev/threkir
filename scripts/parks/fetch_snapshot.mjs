@@ -22,6 +22,12 @@
 //     overrides the list), recorded with the field as `overpass_endpoint`
 //     and `osm_base` (the instance's OSM data date).
 //
+//   - Overpass API: the running railways (`railway=rail|light_rail|
+//     narrow_gauge`) through the course's nodes, written as `rail_crossings`
+//     with the same provenance, so the route guide gives a `rail` step at
+//     each at-grade crossing and the gate can hold an unmapped main-line one
+//     (`lib/rail_crossings.mjs`, decisions § 2827). One request per park.
+//
 //   - Overpass API, for a park whose `trail_review.fords` lists ways: the
 //     streams and rivers within 25 m of those ways, written as `waterways` so
 //     the route guide can place a ford step where a listed way crosses one
@@ -33,6 +39,11 @@
 // snapshot and leaves its ways, nodes and elevations exactly as they are, so a
 // park's course geometry does not move with whatever OSM holds today:
 //   node scripts/parks/fetch_snapshot.mjs --road-crossings-only scripts/parks/catalogue/us-va/pocahontas
+//
+// `--rail-crossings-only` fetches `rail_crossings` alone, the same way:
+//   node scripts/parks/fetch_snapshot.mjs --rail-crossings-only scripts/parks/catalogue/us-ak/denali-entrance
+// Add `--report` to print the crossings and write nothing, which is how to
+// find the parks a railway crosses without touching their snapshots.
 //
 // `--course-ends-only` fetches `course_ends` (`lib/course_ends.mjs`) alone: the
 // car parks (with the grounds each lies inside) and motor roads around every
@@ -52,6 +63,7 @@ import { compactJson } from './lib/compact_json.mjs';
 import { parseWayFull } from './lib/osm_response.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { parseRoadCrossings } from './lib/road_crossings.mjs';
+import { RAIL_FETCH_PATTERN, parseRailCrossings } from './lib/rail_crossings.mjs';
 import { ROAD_FETCH_PATTERN } from './lib/road_proximity.mjs';
 import { courseEndsQuery, parseCourseEnds } from './lib/course_ends.mjs';
 import { courseEndPoints } from './lib/golive_gate.mjs';
@@ -139,6 +151,63 @@ async function fetchRoadCrossings(nodeIds) {
 		...provenance,
 		nodes: parseRoadCrossings(body, nodeIds),
 	};
+}
+
+/**
+ * The snapshot's `rail_crossings`: every running railway through one of the
+ * course nodes, from one Overpass query. `nodes` is `{}` for a park no
+ * railway crosses, so a fetched park says so rather than leaving the field out.
+ *
+ * @param {number[]} nodeIds
+ */
+async function fetchRailCrossings(nodeIds) {
+	const query = [
+		'[out:json][timeout:180];',
+		`node(id:${nodeIds.join(',')})->.course;`,
+		`way(bn.course)[railway~"${RAIL_FETCH_PATTERN}"]->.rails;`,
+		'.rails out body;',
+		'node(w.rails);',
+		'out body;',
+	].join('\n');
+	const { body, provenance } = await overpass(query);
+	return {
+		fetched_at: new Date().toISOString().slice(0, 10),
+		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
+		...provenance,
+		nodes: parseRailCrossings(body, nodeIds),
+	};
+}
+
+/**
+ * Fetch `rail_crossings` into an existing snapshot, after `road_crossings`
+ * and before the fields that follow it in a full fetch; with `report`, print
+ * them and write nothing.
+ *
+ * @param {string} snapshotPath @param {boolean} report
+ */
+async function railCrossingsOnly(snapshotPath, report) {
+	const text = readIfExists(snapshotPath);
+	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --rail-crossings-only first`);
+	const { rail_crossings: _old, ...snapshot } = JSON.parse(text);
+	const rail = await fetchRailCrossings(Object.keys(snapshot.nodes).map(Number));
+	const ids = Object.keys(rail.nodes);
+	if (report) {
+		for (const id of ids) {
+			const e = rail.nodes[id];
+			console.log(`${snapshotPath}: node ${id} (${e.tags.railway ?? 'no railway tag'}) on ${e.lines.map((l) => `way ${l.id} ${l.tags.usage ?? ''} ${l.tags.name ?? ''}`.trim()).join('; ')}`);
+		}
+		console.log(`${snapshotPath}: ${ids.length} course nodes on a railway (osm_base ${rail.osm_base}), not written`);
+		return;
+	}
+	/** @type {Record<string, unknown>} */
+	const out = {};
+	for (const [k, v] of Object.entries(snapshot)) {
+		out[k] = v;
+		if (k === 'road_crossings') out.rail_crossings = rail;
+	}
+	if (!('rail_crossings' in out)) out.rail_crossings = rail;
+	writeSnapshot(snapshotPath, out);
+	console.log(`${snapshotPath}: ${ids.length} course nodes on a railway`);
 }
 
 /**
@@ -269,14 +338,18 @@ async function courseEndsOnly(dir) {
 
 async function main() {
 	const args = process.argv.slice(2);
-	const flags = ['--road-crossings-only', '--course-ends-only', '--waterways-only', '--join-roads-only'];
+	const flags = ['--road-crossings-only', '--rail-crossings-only', '--report', '--course-ends-only', '--waterways-only', '--join-roads-only'];
 	const dir = args.find((a) => !flags.includes(a));
 	if (!dir) {
-		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --course-ends-only | --waterways-only | --join-roads-only] <catalogue/park dir>');
+		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --rail-crossings-only [--report] | --course-ends-only | --waterways-only | --join-roads-only] <catalogue/park dir>');
 		process.exit(2);
 	}
 	if (args.includes('--road-crossings-only')) {
 		await roadCrossingsOnly(path.join(dir, 'snapshot.json'));
+		return;
+	}
+	if (args.includes('--rail-crossings-only')) {
+		await railCrossingsOnly(path.join(dir, 'snapshot.json'), args.includes('--report'));
 		return;
 	}
 	if (args.includes('--course-ends-only')) {
@@ -358,6 +431,7 @@ async function main() {
 		ways,
 		nodes: sortedNodes,
 		road_crossings: await fetchRoadCrossings(Object.keys(sortedNodes).map(Number)),
+		rail_crossings: await fetchRailCrossings(Object.keys(sortedNodes).map(Number)),
 		...(waterways ? { waterways } : {}),
 		...(joinRoads ? { join_roads: joinRoads } : {}),
 		// Kept, not re-fetched: the ends come from the built manifest, and the
