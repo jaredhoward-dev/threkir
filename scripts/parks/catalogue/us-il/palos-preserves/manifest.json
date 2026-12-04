@@ -51,7 +51,7 @@
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/393905786,way/393905787,way/393905791,way/511889144,way/623143511,way/623143512,way/936986333,way/936986334,way/1119605424,way/1155305585,way/1184672578,way/1257000559,way/1257000560,way/1277633613,way/1381530828,way/1381530830,way/1381530831,way/1381530832,way/1466314887,way/1494427467",
+      "source_ref": "way/393905786,way/393905787,way/393905791,way/511889144,way/623143511,way/623143512,way/936986333,way/936986334,way/1119605424,way/1155305585,way/1184672578,way/1257000560,way/1277633613,way/1381530828,way/1381530830,way/1381530831,way/1381530832,way/1466314887,way/1494427467",
       "source_checked_at": "2026-12-04",
       "geojson": "palos-preserves-5k.geojson",
       "elevation_m": 38,
@@ -83,7 +83,7 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in a Forest Preserves lot off Wolf Road south of 95th Street: Pulaski Woods (the nearest, about 250 m north-east of the start) or Wolf Road Woods (about 350 m south-east). The start line is about 20 m before the Orange and Green trails meet, west of the lots. The trails are unpaved in places and shared with bikes.",
+        "getting_there": "Park in a Forest Preserves lot off Wolf Road south of 95th Street: Pulaski Woods (the nearest, about 250 m north-east of the start) or Wolf Road Woods (about 350 m south-east). The start line is about 30 m before the Orange and Green trails meet, west of the lots. The trails are unpaved in places and shared with bikes.",
         "steps": [
           {
             "kind": "start",
@@ -223,7 +223,7 @@
       },
       "surface": "trail",
       "geometry_source": "osm",
-      "source_ref": "way/393905786,way/393905787,way/393905791,way/393905799,way/393905808,way/511889144,way/623143511,way/623143512,way/936986333,way/936986334,way/1119605424,way/1184672578,way/1257000559,way/1257000560,way/1277633613,way/1381530828,way/1381530830,way/1381530831,way/1381530832,way/1466314887,way/1494427467",
+      "source_ref": "way/393905786,way/393905787,way/393905791,way/393905799,way/393905808,way/511889144,way/623143511,way/623143512,way/936986333,way/936986334,way/1119605424,way/1184672578,way/1257000560,way/1277633613,way/1381530828,way/1381530830,way/1381530831,way/1381530832,way/1466314887,way/1494427467",
       "source_checked_at": "2026-12-04",
       "geojson": "palos-preserves-10k.geojson",
       "elevation_m": 73,
@@ -265,7 +265,7 @@
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in a Forest Preserves lot off Wolf Road south of 95th Street: Pulaski Woods (the nearest, about 250 m north-east of the start) or Wolf Road Woods (about 350 m south-east). The start line is about 20 m before the Orange and Green trails meet, west of the lots. The trails are unpaved in places and shared with bikes.",
+        "getting_there": "Park in a Forest Preserves lot off Wolf Road south of 95th Street: Pulaski Woods (the nearest, about 250 m north-east of the start) or Wolf Road Woods (about 350 m south-east). The start line is about 30 m before the Orange and Green trails meet, west of the lots. The trails are unpaved in places and shared with bikes.",
         "steps": [
           {
             "kind": "start",
