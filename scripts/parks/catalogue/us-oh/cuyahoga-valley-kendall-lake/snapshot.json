@@ -866,20 +866,20 @@
   "nodes": {}
  },
  "course_ends": {
-  "fetched_at": "2026-12-03",
+  "fetched_at": "2026-12-04",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T23:43:35Z",
+  "osm_base": "2026-12-04T05:29:17Z",
   "ends": [
    {
-    "lat": 41.21666,
-    "lng": -81.523561,
+    "lat": 41.216672,
+    "lng": -81.523619,
     "parking": [
      {
       "id": "relation/15554323",
       "lat": 41.2178536,
       "lng": -81.5247807,
-      "m": 167,
+      "m": 163,
       "tags": {
        "access": "yes",
        "amenity": "parking",
@@ -892,7 +892,7 @@
       "id": "way/764575551",
       "lat": 41.2211891,
       "lng": -81.5277364,
-      "m": 613,
+      "m": 609,
       "tags": {
        "amenity": "parking"
       },
@@ -902,7 +902,7 @@
       "id": "way/406599913",
       "lat": 41.2134564,
       "lng": -81.5312802,
-      "m": 737,
+      "m": 734,
       "tags": {
        "amenity": "parking",
        "name": "Pine Hollow",
