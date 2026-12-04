@@ -920,3 +920,11 @@ test('a railway crossed across a trail_review join is one rail step, not one at 
 	});
 	assert.deepEqual(railSteps(g), [{ kind: 'rail', at_m: 44 }]);
 });
+
+test('a land-manager connector reads as the trail the layer names: a junction onto it, no road step', () => {
+	const connector = { id: -100000, nodes: [3, 4, 1], tags: { highway: 'path', name: 'Garnet Hill Loop Trail' }, connector: /** @type {true} */ (true) };
+	const g = guide({ ways: [alpha, connector], allWays: [alpha, connector] });
+	assert.deepEqual(g.steps.find((s) => s.kind === 'junction'), { kind: 'junction', turn: 'left', name: 'Garnet Hill Loop Trail', at_m: 222 });
+	assert.equal(g.steps.some((s) => s.kind === 'road'), false);
+	assert.equal(routeGuideRefusal(g), null);
+});

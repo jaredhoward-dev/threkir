@@ -5,7 +5,7 @@
 // rule is unit-tested in `course_geometry.test.mjs`.
 
 /** @typedef {{ lat: number, lon: number, ele?: number | null }} SnapshotNode */
-/** @typedef {{ id: number, nodes: number[], tags?: Record<string, string>, join?: true }} SnapshotWay */
+/** @typedef {{ id: number, nodes: number[], tags?: Record<string, string>, join?: true, connector?: true }} SnapshotWay */
 /** @typedef {{ lat: number, lng: number, ele?: number | null }} LatLng */
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -399,6 +399,7 @@ export function assertFootAccess(sequence, ways, footConfirmed = {}) {
  *   foot_confirmed?: Record<string, string>,
  *   road_connectors?: Record<string, string>,
  *   joins?: Array<{ nodes: number[], reason: string }>,
+ *   land_manager_connectors?: Array<{ nodes: number[], layer_url: string, feature_id: number, reason: string }>,
  *   access_notes?: string[],
  * }} TrailReview
  */
@@ -456,7 +457,8 @@ export function assertTrailReview(sequence, ways, review) {
 	/** @type {string[]} */
 	const problems = [];
 	for (const way of walked) {
-		if (way.join) continue;
+		// A join or a land-manager connector is reviewed as its own trail_review entry.
+		if (way.join || way.connector) continue;
 		const reason = review.refused[String(way.id)];
 		if (reason !== undefined) problems.push(`way ${way.id} was refused on review (${reason})`);
 		else if (!designated.has(way.id) && !connectors.has(way.id)) problems.push(`way ${way.id} has not been checked against the land manager's trail map`);

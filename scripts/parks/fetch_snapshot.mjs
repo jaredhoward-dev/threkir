@@ -33,6 +33,13 @@
 //     the route guide can place a ford step where a listed way crosses one
 //     (`lib/waterways.mjs`, decisions § 2664). One request per park.
 //
+//   - The land manager's ArcGIS FeatureServer (the NPS Public Trails layer,
+//     public domain), for a park whose `trail_review.land_manager_connectors`
+//     lists any: each cited feature's line, written as `land_manager_lines`
+//     with the date it was queried (`lib/land_manager_connectors.mjs`,
+//     decisions § 2863). One request per cited feature. Each connector is
+//     also fetched into `join_roads`, so the gate sees a road across it.
+//
 // Run: node scripts/parks/fetch_snapshot.mjs scripts/parks/catalogue/us-va/pocahontas
 //
 // `--road-crossings-only` fetches `road_crossings` alone into an existing
@@ -54,6 +61,10 @@
 // than a few metres needs a fresh fetch, or the gate stages the park:
 //   node scripts/parks/fetch_snapshot.mjs --course-ends-only scripts/parks/catalogue/us-va/pocahontas
 //
+// `--land-manager-lines-only` fetches `land_manager_lines` and then
+// `join_roads` alone, leaving the ways, nodes and elevations as they are:
+//   node scripts/parks/fetch_snapshot.mjs --land-manager-lines-only scripts/parks/catalogue/us-wy/yellowstone-tower-roosevelt
+//
 // `--waterways-only` fetches `waterways` alone, leaving the ways, nodes and
 // elevations as they are:
 //   node scripts/parks/fetch_snapshot.mjs --waterways-only scripts/parks/catalogue/us-va/shenandoah-elkwallow
@@ -73,6 +84,7 @@ import { haversineM } from './lib/course_geometry.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fetchOverpass } from './lib/overpass.mjs';
 import { joinKey, joinRoadsQuery, parseJoinRoads } from './lib/join_roads.mjs';
+import { connectorSpecs, connectorWays, featureQueryUrl, lineKey, parseLandManagerLine } from './lib/land_manager_connectors.mjs';
 import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
@@ -236,30 +248,88 @@ function writeRailCrossings(snapshotPath, snapshot, rail, report) {
 /**
  * The snapshot's `join_roads`: every way that may be a motor road around each
  * of the park's `trail_review.joins`, from one Overpass query, for the gate's
- * join check (`lib/join_roads.mjs`); null when the park lists no joins.
+ * join check (`lib/join_roads.mjs`), and around each land-manager
+ * connector drawn from `lines`; null when the park lists neither.
  *
- * @param {{ trail_review?: { joins?: Array<{ nodes: number[] }> } }} spec
+ * @param {any} spec
  * @param {Record<string, { lat: number, lon: number }>} nodes
+ * @param {Record<string, import('./lib/land_manager_connectors.mjs').LandManagerLine>} [lines] the snapshot's `land_manager_lines`
  */
-async function fetchJoinRoads(spec, nodes) {
+async function fetchJoinRoads(spec, nodes, lines = undefined) {
+	/** @type {Array<{ nodes: number[] }>} */
 	const joins = spec.trail_review?.joins ?? [];
-	if (joins.length === 0) return null;
 	const geo = joins.map((j) => {
-		const [a, b] = j.nodes.map((id) => {
+		const [a, b] = j.nodes.map((/** @type {number} */ id) => {
 			const n = nodes[String(id)];
 			if (!n) throw new Error(`join node ${id} is missing from the snapshot`);
 			return { lat: n.lat, lon: n.lon };
 		});
 		return { a, b, gapM: haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon }) };
 	});
+	// A land-manager connector bends along its line, so its search circle is
+	// sized to reach its farthest point from the midpoint of its two ends.
+	const specs = connectorSpecs(spec.trail_review);
+	const built = specs.length > 0 ? connectorWays(specs, nodes, lines) : { ways: [], nodes: {}, unsourced: [] };
+	const all = { ...nodes, ...built.nodes };
+	for (const w of built.ways) {
+		const [a, b] = [all[String(w.nodes[0])], all[String(w.nodes[w.nodes.length - 1])]];
+		const mid = { lat: (a.lat + b.lat) / 2, lng: (a.lon + b.lon) / 2 };
+		const reach = Math.max(...w.nodes.map((id) => haversineM(mid, { lat: all[String(id)].lat, lng: all[String(id)].lon })));
+		geo.push({ a: { lat: a.lat, lon: a.lon }, b: { lat: b.lat, lon: b.lon }, gapM: reach * 2 });
+	}
+	if (geo.length === 0) return null;
 	const { body, provenance } = await overpass(joinRoadsQuery(geo, ROAD_FETCH_PATTERN));
 	return {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		source: 'OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0',
 		...provenance,
-		joins: joins.map((j) => joinKey(j.nodes)),
+		joins: [...joins.map((j) => joinKey(j.nodes)), ...built.ways.map((w) => joinKey(w.spec.nodes))],
 		roads: parseJoinRoads(body),
 	};
+}
+
+/**
+ * The snapshot's `land_manager_lines`: each feature a
+ * `trail_review.land_manager_connectors` entry cites, from the land manager's
+ * layer, keyed `<layer url>#<feature id>`; null when the park lists none.
+ * An entry naming no source is skipped here and refused by the gate.
+ *
+ * @param {any} spec
+ */
+async function fetchLandManagerLines(spec) {
+	const specs = connectorSpecs(spec.trail_review);
+	if (specs.length === 0) return null;
+	const queriedAt = new Date().toISOString().slice(0, 10);
+	/** @type {Record<string, import('./lib/land_manager_connectors.mjs').LandManagerLine>} */
+	const out = {};
+	for (const c of specs) {
+		if (typeof c.layer_url !== 'string' || !Number.isInteger(c.feature_id)) continue;
+		const key = lineKey(c.layer_url, c.feature_id);
+		if (out[key]) continue;
+		out[key] = parseLandManagerLine(await getJson(featureQueryUrl(c.layer_url, c.feature_id)), c.layer_url, c.feature_id, queriedAt);
+	}
+	return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** @param {string} dir */
+async function landManagerLinesOnly(dir) {
+	const snapshotPath = path.join(dir, 'snapshot.json');
+	const text = readIfExists(snapshotPath);
+	if (text === null) throw new Error(`${snapshotPath} does not exist; run without --land-manager-lines-only first`);
+	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
+	const parsed = JSON.parse(text);
+	const lines = await fetchLandManagerLines(spec);
+	delete parsed.land_manager_lines;
+	delete parsed.join_roads;
+	const { course_ends: courseEnds, ...rest } = parsed;
+	const joinRoads = await fetchJoinRoads(spec, rest.nodes, lines ?? undefined);
+	writeSnapshot(snapshotPath, {
+		...rest,
+		...(joinRoads ? { join_roads: joinRoads } : {}),
+		...(lines ? { land_manager_lines: lines } : {}),
+		...(courseEnds ? { course_ends: courseEnds } : {}),
+	});
+	console.log(`${snapshotPath}: ${lines ? Object.keys(lines).length : 0} land-manager lines`);
 }
 
 /** @param {string} dir */
@@ -271,7 +341,7 @@ async function joinRoadsOnly(dir) {
 	const parsed = JSON.parse(text);
 	delete parsed.join_roads;
 	const { course_ends: courseEnds, ...rest } = parsed;
-	const joinRoads = await fetchJoinRoads(spec, rest.nodes);
+	const joinRoads = await fetchJoinRoads(spec, rest.nodes, rest.land_manager_lines);
 	// The same field order a full fetch writes: join_roads before course_ends.
 	writeSnapshot(snapshotPath, {
 		...rest,
@@ -363,10 +433,10 @@ async function courseEndsOnly(dir) {
 
 async function main() {
 	const args = process.argv.slice(2);
-	const flags = ['--road-crossings-only', '--rail-crossings-only', '--report', '--course-ends-only', '--waterways-only', '--join-roads-only'];
+	const flags = ['--road-crossings-only', '--rail-crossings-only', '--report', '--course-ends-only', '--waterways-only', '--join-roads-only', '--land-manager-lines-only'];
 	const dir = args.find((a) => !flags.includes(a));
 	if (!dir) {
-		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --rail-crossings-only [--report] (one or more dirs) | --course-ends-only | --waterways-only | --join-roads-only] <catalogue/park dir>');
+		console.error('usage: node scripts/parks/fetch_snapshot.mjs [--road-crossings-only | --rail-crossings-only [--report] (one or more dirs) | --course-ends-only | --waterways-only | --join-roads-only | --land-manager-lines-only] <catalogue/park dir>');
 		process.exit(2);
 	}
 	if (args.includes('--road-crossings-only')) {
@@ -384,6 +454,10 @@ async function main() {
 	}
 	if (args.includes('--join-roads-only')) {
 		await joinRoadsOnly(dir);
+		return;
+	}
+	if (args.includes('--land-manager-lines-only')) {
+		await landManagerLinesOnly(dir);
 		return;
 	}
 	if (args.includes('--waterways-only')) {
@@ -445,7 +519,8 @@ async function main() {
 		Object.entries(nodes).sort(([a], [b]) => Number(a) - Number(b)),
 	);
 	const waterways = await fetchWaterways(spec);
-	const joinRoads = await fetchJoinRoads(spec, sortedNodes);
+	const landManagerLines = await fetchLandManagerLines(spec);
+	const joinRoads = await fetchJoinRoads(spec, sortedNodes, landManagerLines ?? undefined);
 	const snapshot = {
 		fetched_at: new Date().toISOString().slice(0, 10),
 		sources: {
@@ -460,6 +535,7 @@ async function main() {
 		rail_crossings: await fetchRailCrossings(Object.keys(sortedNodes).map(Number)),
 		...(waterways ? { waterways } : {}),
 		...(joinRoads ? { join_roads: joinRoads } : {}),
+		...(landManagerLines ? { land_manager_lines: landManagerLines } : {}),
 		// Kept, not re-fetched: the ends come from the built manifest, and the
 		// gate stages any end that no longer sits where they were fetched.
 		...(previousSnapshot.course_ends ? { course_ends: previousSnapshot.course_ends } : {}),
