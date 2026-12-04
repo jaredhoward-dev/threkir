@@ -23,7 +23,7 @@ import { railCrossingAt } from './rail_crossings.mjs';
 import { TURNAROUND_MIN_M } from './route_guide.mjs';
 import { distanceToLineM, endReport } from './road_proximity.mjs';
 import { joinKey, joinRoadCrossings } from './join_roads.mjs';
-import { connectorShareFailure } from './land_manager_connectors.mjs';
+import { connectorRunFailures, connectorShareFailure } from './land_manager_connectors.mjs';
 
 /** Bumped when a check or a limit changes, so a manifest says which gate passed it. */
 export const GATE_VERSION = 5;
@@ -345,7 +345,9 @@ export function gateCourse(input) {
 	}
 
 	// A land-manager connector stands in for trail OSM does not map, so only
-	// a small share of a course may rest on them (decisions § 2863).
+	// a short stretch in one go, and a small share of a course, may rest on
+	// them (decisions § 2863).
+	failures.push(...connectorRunFailures(sequence, nodes, ways));
 	const connectorShare = connectorShareFailure(sequence, nodes, ways, lengthM);
 	if (connectorShare) failures.push(connectorShare);
 

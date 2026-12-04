@@ -14,6 +14,8 @@ import {
 	NPS_PUBLIC_TRAILS_URL,
 	ON_LINE_MAX_M,
 	connectorMetres,
+	connectorRunFailures,
+	connectorRuns,
 	connectorShareFailure,
 	connectorSpecs,
 	connectorWays,
@@ -200,4 +202,96 @@ test('the trail review passes a connector as its own entry, not an unchecked way
 	const sequence = [...built.ways[0].nodes, 3, 1];
 	assert.deepEqual(assertTrailReview(sequence, [trail, ...built.ways], { checked_at: '2026-12-04', source_urls: [], designated: [10], refused: {} }), []);
 	assert.ok(haversineM({ lat: 0, lng: 0 }, { lat: 0, lng: 60 * M }) > 59);
+});
+
+/**
+ * Connectors along the equator, each on its own straight cited line: `ends`
+ * are [from, to] in metres east of node 1's spot, one connector per pair.
+ *
+ * @param {Array<[number, number]>} ends
+ */
+function straightConnectors(ends) {
+	/** @type {Record<string, { lat: number, lon: number, ele?: number | null }>} */
+	const at = {};
+	/** @type {Record<string, any>} */
+	const lines = {};
+	const specs = ends.map(([from, to], i) => {
+		const [a, b] = [Math.round(from) + 1, Math.round(to) + 1];
+		at[String(a)] = { lat: 0, lon: from * M, ele: 100 };
+		at[String(b)] = { lat: 0, lon: to * M, ele: 100 };
+		const featureId = 100 + i;
+		lines[lineKey(NPS_PUBLIC_TRAILS_URL, featureId)] = {
+			layer_url: NPS_PUBLIC_TRAILS_URL,
+			feature_id: featureId,
+			name: null,
+			queried_at: '2026-12-04',
+			coordinates: [[(from - 5) * M, 0], [(to + 5) * M, 0]],
+		};
+		return { nodes: [a, b], layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: featureId, reason: 'NPS draws the trail across the gap' };
+	});
+	const built = connectorWays(specs, at, lines);
+	assert.deepEqual(built.unsourced, []);
+	return { built, all: { ...at, ...built.nodes } };
+}
+
+test('two connectors chained at a node are one stretch, and over the cap together they are refused', () => {
+	const { built, all } = straightConnectors([[0, 140], [140, 280]]);
+	assert.ok(built.ways.every((w) => w.lengthM <= LAND_MANAGER_CONNECTOR_MAX_M));
+	// Each connector passes the park gate alone.
+	const joins = { joins: built.ways.map((w) => joinKey(w.spec.nodes)), roads: [] };
+	assert.deepEqual(gateParkConnectors(built, all, joins), []);
+	const sequence = [1, 141, 281];
+	const runs = connectorRuns(sequence, all, built.ways);
+	assert.equal(runs.length, 1);
+	assert.ok(Math.abs(runs[0].lengthM - 280) < 0.5, `${runs[0].lengthM}`);
+	assert.deepEqual(connectorRunFailures(sequence, all, built.ways), [
+		{ check: 'join_gap', detail: `runs 280 m on land-manager connectors 1-141, 141-281 in one go at 0 m, over ${LAND_MANAGER_CONNECTOR_MAX_M} m` },
+	]);
+});
+
+test('two connectors chained at a node pass when together they are under the cap', () => {
+	const { built, all } = straightConnectors([[0, 120], [120, 240]]);
+	const sequence = [1, 121, 241];
+	assert.ok(Math.abs(connectorRuns(sequence, all, built.ways)[0].lengthM - 240) < 0.5);
+	assert.deepEqual(connectorRunFailures(sequence, all, built.ways), []);
+});
+
+test('two connectors with mapped trail between them are two stretches, each held to the cap alone', () => {
+	const { built, all } = straightConnectors([[0, 200], [210, 410]]);
+	const sequence = [1, 201, 211, 411];
+	const runs = connectorRuns(sequence, all, built.ways);
+	assert.deepEqual(runs.map((r) => [Math.round(r.fromM), Math.round(r.lengthM), r.connectors]), [
+		[0, 200, [[1, 201]]],
+		[210, 200, [[211, 411]]],
+	]);
+	assert.deepEqual(connectorRunFailures(sequence, all, built.ways), []);
+	assert.ok(Math.abs(connectorMetres(sequence, all, built.ways) - 400) < 0.5);
+});
+
+test('one connector walked out and back is one stretch of both ways', () => {
+	const { built, all } = straightConnectors([[0, 200]]);
+	const f = connectorRunFailures([1, 201, 1], all, built.ways);
+	assert.deepEqual(f.map((x) => x.check), ['join_gap']);
+	assert.match(f[0].detail, /^runs 400 m on land-manager connector 1-201 in one go/);
+});
+
+test('the go-live gate refuses a course that chains connectors over the cap', () => {
+	const { built, all } = straightConnectors([[0, 140], [140, 280]]);
+	all['2000'] = { lat: -1000 * M, lon: 140 * M, ele: 100 };
+	const trail = { id: 10, nodes: [281, 2000, 1], tags: { highway: 'path', name: 'Loop' } };
+	const sequence = [1, 141, 281, 2000, 1];
+	const failures = gateCourse({
+		shape: 'loop',
+		raceDistance: null,
+		laps: null,
+		lapM: null,
+		sequence,
+		lapSequence: null,
+		nodes: all,
+		ways: [trail, ...built.ways],
+		line: sequence.map((id) => ({ lat: all[String(id)].lat, lng: all[String(id)].lon })),
+		review: { checked_at: '2026-12-04', source_urls: [], designated: [10], refused: {} },
+		snapshot: { road_crossings: { nodes: {} }, rail_crossings: { nodes: {} }, course_ends: { ends: [] } },
+	});
+	assert.ok(failures.some((f) => f.check === 'join_gap' && /^runs 280 m on land-manager connectors 1-141, 141-281 in one go/.test(f.detail)), JSON.stringify(failures));
 });

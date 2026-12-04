@@ -12,11 +12,12 @@
 // between the points nearest each end, the other OSM end node. Its geometry is
 // the land manager's, never a straight step drawn here.
 //
-// The gate holds every connector to `LAND_MANAGER_CONNECTOR_MAX_M` in one go,
-// to a source that was fetched, to both ends lying within `ON_LINE_MAX_M` of
-// the cited line, and to no motor road running across it; and each course to
-// `LAND_MANAGER_SHARE_MAX` of its length on connectors. Failures stage the
-// park under `join_gap`, the check a too-wide join already fails: a connector
+// The gate holds every connector, and every stretch a course walks on
+// connectors chained end to end, to `LAND_MANAGER_CONNECTOR_MAX_M` in one go;
+// every connector to a source that was fetched, to both ends lying within
+// `ON_LINE_MAX_M` of the cited line, and to no motor road running across it;
+// and each course to `LAND_MANAGER_SHARE_MAX` of its length on connectors.
+// Failures fail `join_gap`, the check a too-wide join already fails: a connector
 // is the general case of a join.
 
 import { haversineM } from './course_geometry.mjs';
@@ -312,6 +313,49 @@ export function gateParkConnectors(built, nodes, joinRoads) {
 }
 
 /**
+ * The stretches of `sequence` on connector ways, each the consecutive
+ * connector edges walked in one go: two connectors that meet at a node, or
+ * one walked out and back, are one stretch, as `roadConnectorRuns` measures a
+ * road.
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, Node>} nodes
+ * @param {Array<{ id: number, nodes: number[], connector?: true }>} ways
+ * @returns {Array<{ fromM: number, lengthM: number, connectors: number[][] }>}
+ */
+export function connectorRuns(sequence, nodes, ways) {
+	/** @type {Map<string, { id: number, nodes: number[], spec?: ConnectorSpec }>} */
+	const byEdge = new Map();
+	for (const w of ways) {
+		if (!w.connector) continue;
+		for (let i = 1; i < w.nodes.length; i++) byEdge.set(joinKey([w.nodes[i - 1], w.nodes[i]]), w);
+	}
+	/** @type {Array<{ fromM: number, lengthM: number, connectors: number[][], ids: Set<number> }>} */
+	const runs = [];
+	let walked = 0;
+	let open = false;
+	for (let i = 1; i < sequence.length; i++) {
+		const [a, b] = [nodes[String(sequence[i - 1])], nodes[String(sequence[i])]];
+		const step = haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
+		const way = byEdge.get(joinKey([sequence[i - 1], sequence[i]]));
+		if (way) {
+			const ends = way.spec?.nodes ?? [way.nodes[0], way.nodes[way.nodes.length - 1]];
+			const last = runs[runs.length - 1];
+			if (open && last) last.lengthM += step;
+			else runs.push({ fromM: walked, lengthM: step, connectors: [], ids: new Set() });
+			const run = runs[runs.length - 1];
+			if (!run.ids.has(way.id)) {
+				run.ids.add(way.id);
+				run.connectors.push(ends);
+			}
+		}
+		open = way !== undefined;
+		walked += step;
+	}
+	return runs.map(({ fromM, lengthM, connectors }) => ({ fromM, lengthM, connectors }));
+}
+
+/**
  * Metres of `sequence` on connector ways.
  *
  * @param {number[]} sequence
@@ -319,19 +363,27 @@ export function gateParkConnectors(built, nodes, joinRoads) {
  * @param {Array<{ id: number, nodes: number[], connector?: true }>} ways
  */
 export function connectorMetres(sequence, nodes, ways) {
-	/** @type {Set<string>} */
-	const edges = new Set();
-	for (const w of ways) {
-		if (!w.connector) continue;
-		for (let i = 1; i < w.nodes.length; i++) edges.add(joinKey([w.nodes[i - 1], w.nodes[i]]));
-	}
-	let m = 0;
-	for (let i = 1; i < sequence.length; i++) {
-		if (!edges.has(joinKey([sequence[i - 1], sequence[i]]))) continue;
-		const [a, b] = [nodes[String(sequence[i - 1])], nodes[String(sequence[i])]];
-		m += haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon });
-	}
-	return m;
+	return connectorRuns(sequence, nodes, ways).reduce((m, r) => m + r.lengthM, 0);
+}
+
+/**
+ * The course failures for each stretch on connectors longer than
+ * `LAND_MANAGER_CONNECTOR_MAX_M` in one go. The park gate holds each connector
+ * to the cap alone; this holds the walked run, so two connectors chained at a
+ * node cannot together bridge what neither may alone.
+ *
+ * @param {number[]} sequence
+ * @param {Record<string, Node>} nodes
+ * @param {Array<{ id: number, nodes: number[], connector?: true }>} ways
+ * @returns {Array<{ check: string, detail: string }>}
+ */
+export function connectorRunFailures(sequence, nodes, ways) {
+	return connectorRuns(sequence, nodes, ways)
+		.filter((r) => r.lengthM > LAND_MANAGER_CONNECTOR_MAX_M)
+		.map((r) => ({
+			check: 'join_gap',
+			detail: `runs ${Math.round(r.lengthM)} m on land-manager connector${r.connectors.length > 1 ? 's' : ''} ${r.connectors.map((c) => c.join('-')).join(', ')} in one go at ${Math.round(r.fromM)} m, over ${LAND_MANAGER_CONNECTOR_MAX_M} m`,
+		}));
 }
 
 /**
