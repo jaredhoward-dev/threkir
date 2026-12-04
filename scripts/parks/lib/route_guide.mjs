@@ -291,32 +291,21 @@ export function climbs(points, cum) {
 }
 
 /**
- * A climb as the runner meets it once the course starts `lineM` along the
- * traced path. A climb wholly past the line is as `climbs` found it. One
- * whose up-leg begins on the lead-in and tops out past the line is measured
- * from the line: the gain from the elevation there (interpolated between the
- * nodes either side) to the top, over the distance from the line, and is
- * kept only when that part alone still clears the climb thresholds. The
- * lead-in is not run as part of the course, so its metres are not the
- * runner's to climb. Null for a climb that is over by the line.
+ * Elevation at `atM` along the path, interpolated between the nodes of
+ * `from..to` either side of it that have one.
  *
  * @param {{ ele?: number | null }[]} points
  * @param {number[]} cum
- * @param {{ from: number, to: number, gainM: number }} climb
- * @param {number} lineM
- * @returns {{ atM: number, gainM: number, lengthM: number } | null}
+ * @param {number} from
+ * @param {number} to
+ * @param {number} atM
  */
-export function climbFromLine(points, cum, climb, lineM) {
-	const topEle = /** @type {number} */ (points[climb.to].ele);
-	if (cum[climb.from] >= lineM) {
-		return { atM: cum[climb.from], gainM: climb.gainM, lengthM: cum[climb.to] - cum[climb.from] };
-	}
-	if (cum[climb.to] <= lineM) return null;
-	let before = climb.from;
-	let after = climb.to;
-	for (let i = climb.from; i <= climb.to; i++) {
+function eleAt(points, cum, from, to, atM) {
+	let before = from;
+	let after = to;
+	for (let i = from; i <= to; i++) {
 		if (points[i].ele == null) continue;
-		if (cum[i] <= lineM) before = i;
+		if (cum[i] <= atM) before = i;
 		else {
 			after = i;
 			break;
@@ -325,11 +314,39 @@ export function climbFromLine(points, cum, climb, lineM) {
 	const e0 = /** @type {number} */ (points[before].ele);
 	const e1 = /** @type {number} */ (points[after].ele);
 	const span = cum[after] - cum[before];
-	const lineEle = span > 0 ? e0 + ((e1 - e0) * (lineM - cum[before])) / span : e0;
-	const gainM = topEle - lineEle;
-	const lengthM = cum[climb.to] - lineM;
+	return span > 0 ? e0 + ((e1 - e0) * (atM - cum[before])) / span : e0;
+}
+
+/**
+ * A climb as the runner meets it on a course that starts `lineM` and
+ * finishes `finishM` along the traced path. A climb wholly between the two
+ * is as `climbs` found it. One whose up-leg begins on the lead-in is
+ * measured from the start line, and one that tops out past the finish is
+ * measured to the finish line: the gain between the elevations at its two
+ * ends on the course (interpolated between the nodes either side), over the
+ * distance between them, kept only when that part alone still clears the
+ * climb thresholds. The lead-in and the run-out are not run as part of the
+ * course, so their metres are not the runner's to climb. Null for a climb
+ * that is over by the start line or begins at or past the finish.
+ *
+ * @param {{ ele?: number | null }[]} points
+ * @param {number[]} cum
+ * @param {{ from: number, to: number, gainM: number }} climb
+ * @param {number} lineM
+ * @param {number} [finishM]
+ * @returns {{ atM: number, gainM: number, lengthM: number } | null}
+ */
+export function climbOnCourse(points, cum, climb, lineM, finishM = Infinity) {
+	const fromM = cum[climb.from];
+	const toM = cum[climb.to];
+	if (toM <= lineM || fromM >= finishM) return null;
+	if (fromM >= lineM && toM <= finishM) return { atM: fromM, gainM: climb.gainM, lengthM: toM - fromM };
+	const startM = Math.max(fromM, lineM);
+	const endM = Math.min(toM, finishM);
+	const gainM = eleAt(points, cum, climb.from, climb.to, endM) - eleAt(points, cum, climb.from, climb.to, startM);
+	const lengthM = endM - startM;
 	if (gainM < CLIMB_MIN_GAIN_M || lengthM <= 0 || gainM / lengthM < CLIMB_MIN_GRADE) return null;
-	return { atM: lineM, gainM, lengthM };
+	return { atM: startM, gainM, lengthM };
 }
 
 /**
@@ -685,7 +702,7 @@ export function buildRouteGuide(input) {
 	}
 
 	for (const found of climbs(points, cum)) {
-		const c = climbFromLine(points, cum, found, offsetM);
+		const c = climbOnCourse(points, cum, found, offsetM, offsetM + lengthM);
 		if (!c) continue;
 		raw.push({
 			kind: 'climb',
