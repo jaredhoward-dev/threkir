@@ -1,0 +1,206 @@
+{
+  "park": {
+    "slug": "memorial-park-houston",
+    "name": "Memorial Park",
+    "kind": "park",
+    "agency": "other",
+    "region_code": "US-TX",
+    "country_code": "US",
+    "timezone": "America/Chicago",
+    "website_url": "https://www.memorialparkconservancy.org/",
+    "osm_boundary": "way/88873795"
+  },
+  "trail_review": {
+    "checked_at": "2026-12-03",
+    "source_urls": [
+      "https://www.memorialparkconservancy.org/visit/places_to_see/seymour-lieberman-trail/",
+      "https://www.memorialparkconservancy.org/trail-status",
+      "https://www.memorialparkconservancy.org/visit/places-to-see",
+      "https://map.memorialparkconservancy.org/",
+      "https://map.memorialparkconservancy.org/data/trails.json",
+      "https://www.openstreetmap.org/way/88873795"
+    ],
+    "designated": [
+      184036113,
+      203366551,
+      379737513,
+      379737516,
+      379737518,
+      379737522,
+      379737525,
+      379737526,
+      379737527,
+      379737529,
+      379737530,
+      1025324976,
+      1220401314,
+      1220401315,
+      1220401316,
+      1266640533,
+      1266640534
+    ],
+    "refused": {},
+    "fords": [],
+    "access_notes": [
+      "The park is open 5 am to 11 pm daily (https://www.memorialparkconservancy.org/visit/places-to-see, checked 2026-12-03).",
+      "The Seymour Lieberman Trail is pedestrian only: no bikes, scooters, skateboards or motor vehicles; strollers and dogs on leash are allowed, and visitors are asked to stay on designated trails (https://www.memorialparkconservancy.org/visit/places_to_see/seymour-lieberman-trail/ and https://www.memorialparkconservancy.org/trail-status, checked 2026-12-03).",
+      "The western portion of the Outer Loop Trail is closed until 2027 for the Memorial Groves construction; the Seymour Lieberman Trail is not part of that closure (https://www.memorialparkconservancy.org/trail-status, checked 2026-12-03)."
+    ]
+  },
+  "courses": [
+    {
+      "slug": "seymour-lieberman-trail",
+      "name": "Seymour Lieberman Trail",
+      "course_shape": "loop",
+      "direction": "counterclockwise",
+      "surface": "trail",
+      "difficulty": "easy",
+      "osm_ways": [
+        184036113,
+        379737513,
+        379737516,
+        379737518,
+        379737522,
+        379737525,
+        379737526,
+        379737527,
+        379737529,
+        379737530,
+        1025324976,
+        1220401314,
+        1220401315,
+        1220401316,
+        1266640533,
+        1266640534
+      ],
+      "start_node": 6528486906,
+      "start_note": "Once round the Seymour Lieberman Trail, the park's pedestrian-only gravel running loop, from its junction with the Eastern Glades path on the south-east side, where the Conservancy's mile markers start and end at the Clay Family Eastern Glades entrance. The 16 ways follow the Conservancy's own Seymour Lieberman Trail lines (map data trails.json) within 16 m all the way.",
+      "route_guide": {
+        "getting_there": "Park in the paid Eastern Glades lots off East Memorial Loop Drive ($2 an hour, $10 a day on the Conservancy's map). The start line is on the gravel Seymour Lieberman Trail where the short path from the Eastern Glades meets it, on the south side by Memorial Drive; run the loop counterclockwise. The trail is pedestrian only: no bikes.",
+        "ground_checked_at": null
+      },
+      "checkpoint_count": 4,
+      "published": {
+        "distance_mi": 3.02,
+        "source": "https://map.memorialparkconservancy.org/data/trails.json",
+        "note": "Memorial Park Conservancy's interactive park map gives the Seymour Lieberman Trail as 3.02 miles, pedestrian only, gravel path; its trail page says approximately 3 miles (https://www.memorialparkconservancy.org/visit/places_to_see/seymour-lieberman-trail/)."
+      }
+    }
+  ],
+  "race_courses": [
+    {
+      "slug": "memorial-park-5k",
+      "name": "Memorial Park, 5 km",
+      "race_distance": "5k",
+      "course_shape": "loop",
+      "laps": 1,
+      "surface": "trail",
+      "osm_ways": [
+        184036113,
+        203366551,
+        379737513,
+        379737516,
+        379737518,
+        379737522,
+        379737525,
+        379737526,
+        379737527,
+        379737529,
+        379737530,
+        1025324976,
+        1220401314,
+        1220401315,
+        1220401316,
+        1266640533,
+        1266640534
+      ],
+      "lead_in_via": [
+        5375541832,
+        1944724293
+      ],
+      "loop_via": [
+        1944724293,
+        9453878573,
+        11308614405,
+        10000705974,
+        11764939293,
+        1944724297,
+        6528486906,
+        6528486912,
+        13452324032,
+        1944724244,
+        2157524035,
+        2157524075,
+        3830663442,
+        1944724352,
+        1944724280,
+        2419925837,
+        1944724294,
+        1944724293
+      ],
+      "start_note": "One lap of the Seymour Lieberman Trail, with a lead-in on the paved path the Conservancy's map draws from the trail to the Cullen Running Trails Center (OSM tags it as the trail's own west branch).",
+      "route_guide": {
+        "getting_there": "Park in the free parking the Conservancy's map marks on West Memorial Loop Drive beside the Seymour Lieberman Trail, or in the paid Cullen Running Trails Center lots. The start line is on the paved path between the Cullen Running Trails Center and the Seymour Lieberman Trail, about 60 m from the trail. Run to the trail, go round it counterclockwise, and come back down the same path to finish. The trail is pedestrian only: no bikes.",
+        "ground_checked_at": null
+      },
+      "checkpoints_per_lap": 5
+    },
+    {
+      "slug": "memorial-park-10k",
+      "name": "Memorial Park, 10 km",
+      "race_distance": "10k",
+      "course_shape": "loop",
+      "laps": 2,
+      "surface": "trail",
+      "osm_ways": [
+        184036113,
+        203366551,
+        379737513,
+        379737516,
+        379737518,
+        379737522,
+        379737525,
+        379737526,
+        379737527,
+        379737529,
+        379737530,
+        1025324976,
+        1220401314,
+        1220401315,
+        1220401316,
+        1266640533,
+        1266640534
+      ],
+      "lead_in_via": [
+        5375541832,
+        1944724293
+      ],
+      "loop_via": [
+        1944724293,
+        9453878573,
+        11308614405,
+        10000705974,
+        11764939293,
+        1944724297,
+        6528486906,
+        6528486912,
+        13452324032,
+        1944724244,
+        2157524035,
+        2157524075,
+        3830663442,
+        1944724352,
+        1944724280,
+        2419925837,
+        1944724294,
+        1944724293
+      ],
+      "start_note": "Two laps of the Seymour Lieberman Trail, with a lead-in on the paved path the Conservancy's map draws from the trail to the Cullen Running Trails Center (OSM tags it as the trail's own west branch).",
+      "route_guide": {
+        "getting_there": "Park in the free parking the Conservancy's map marks on West Memorial Loop Drive beside the Seymour Lieberman Trail, or in the paid Cullen Running Trails Center lots. The start line is on the paved path between the Cullen Running Trails Center and the Seymour Lieberman Trail, about 120 m from the trail. Run to the trail, go round it counterclockwise twice, and come back down the same path to finish. The trail is pedestrian only: no bikes.",
+        "ground_checked_at": null
+      },
+      "checkpoints_per_lap": 5
+    }
+  ]
+}
