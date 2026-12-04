@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { JOIN_MAX_M } from './course_geometry.mjs';
-import { LINK_MAX_M, NEAR_MISS_MAX_M, buildNetwork, classifyWay, overpassQuery, parseOverpass } from './scout_network.mjs';
+import { NPS_PUBLIC_TRAILS_URL, lineKey } from './land_manager_connectors.mjs';
+import { LINK_MAX_M, NEAR_MISS_MAX_M, addLandManagerConnectors, buildNetwork, classifyWay, overpassQuery, parseOverpass } from './scout_network.mjs';
 import { bestLap } from './scout_routes.mjs';
 import { graph } from './scout_test_graphs.mjs';
 
@@ -243,4 +244,59 @@ test('two ways over the same nodes are one piece of ground, so an out-and-back n
 	assert.notEqual(net.edges[0].a, net.edges[0].b);
 	assert.ok(Math.abs(net.trailM - 2000) < 1);
 	assert.equal(bestLap(net, 5000).lap, null);
+});
+
+test("a park's land-manager connector joins the scout network as trail across the gap", () => {
+	const D = 1 / 111320;
+	// Two trail pieces 60 m apart; the land manager draws the trail across.
+	const nodes = /** @type {Record<string, { lat: number, lon: number }>} */ ({
+		1: { lat: 0, lon: -100 * D },
+		2: { lat: 0, lon: 0 },
+		3: { lat: 0, lon: 60 * D },
+		4: { lat: 0, lon: 160 * D },
+	});
+	const ways = [
+		{ id: 10, nodes: [1, 2], tags: { highway: 'path' } },
+		{ id: 11, nodes: [3, 4], tags: { highway: 'path' } },
+	];
+	const ref = lineKey(NPS_PUBLIC_TRAILS_URL, 42);
+	const line = { layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 42, name: 'Ryan Ranch Trail', queried_at: '2026-12-04', coordinates: /** @type {Array<[number, number]>} */ ([[0, 0], [30 * D, 10 * D], [60 * D, 0]]) };
+	const review = { land_manager_connectors: [{ nodes: [2, 3], layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 42, reason: 'NPS draws it' }] };
+	const before = buildNetwork({ ways: [...ways], nodes: { ...nodes } });
+	assert.equal(before.edges.length, 2, 'two pieces, no join over 10 m');
+	let reads = 0;
+	const built = addLandManagerConnectors(ways, nodes, review, () => {
+		reads++;
+		return { [ref]: line };
+	});
+	assert.equal(reads, 1);
+	assert.ok(built);
+	assert.equal(built.ways.length, 1);
+	assert.deepEqual(built.unsourced, []);
+	const added = ways.find((w) => w.id === built.ways[0].id);
+	assert.deepEqual(added, { id: built.ways[0].id, nodes: built.ways[0].nodes, tags: { highway: 'path', name: 'Ryan Ranch Trail' } });
+	for (const id of added?.nodes ?? []) assert.ok(String(id) in nodes, `node ${id} added`);
+	const after = buildNetwork({ ways, nodes });
+	assert.equal(after.edges.length, 1, 'one edge from 1 to 4 across the connector');
+	assert.ok(after.trailM > before.trailM + 60);
+});
+
+test('a connector is left out of the scout network when an end is outside the area or its line was not fetched', () => {
+	const nodes = /** @type {Record<string, { lat: number, lon: number }>} */ ({ 2: { lat: 0, lon: 0 }, 3: { lat: 0, lon: 0.0005 } });
+	const conn = { nodes: [2, 3], layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 42, reason: 'NPS draws it' };
+	/** @type {Array<{ id: number, nodes: number[], tags?: Record<string, string> }>} */
+	const ways = [];
+	let reads = 0;
+	const read = () => {
+		reads++;
+		return undefined;
+	};
+	assert.equal(addLandManagerConnectors(ways, nodes, undefined, read), null);
+	assert.equal(addLandManagerConnectors(ways, nodes, { land_manager_connectors: [{ ...conn, nodes: [2, 99] }] }, read), null);
+	assert.equal(reads, 0, 'the snapshot is not read when no connector is in the area');
+	const built = addLandManagerConnectors(ways, nodes, { land_manager_connectors: [conn] }, read);
+	assert.equal(built?.ways.length, 0);
+	assert.match(built?.unsourced[0].why ?? '', /has no fetched line/);
+	assert.deepEqual(ways, []);
+	assert.deepEqual(Object.keys(nodes), ['2', '3']);
 });

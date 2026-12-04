@@ -84,7 +84,7 @@ import { haversineM } from './lib/course_geometry.mjs';
 import { fetchJsonWithRetry } from './lib/fetch_retry.mjs';
 import { fetchOverpass } from './lib/overpass.mjs';
 import { joinKey, joinRoadsQuery, parseJoinRoads } from './lib/join_roads.mjs';
-import { connectorSpecs, connectorWays, featureQueryUrl, lineKey, parseLandManagerLine } from './lib/land_manager_connectors.mjs';
+import { connectorSearchCircles, connectorSpecs, connectorWays, featureQueryUrl, landManagerLineRequests, parseLandManagerLine, snapshotWithLandManagerLines } from './lib/land_manager_connectors.mjs';
 import { parseWaterways, waterwaysQuery } from './lib/waterways.mjs';
 import { fillElevations, openElevationCache } from './lib/elevation_cache.mjs';
 import { GET_SAMPLES_BATCH, threeDepFetcher } from './lib/elevation_3dep.mjs';
@@ -266,17 +266,9 @@ async function fetchJoinRoads(spec, nodes, lines = undefined) {
 		});
 		return { a, b, gapM: haversineM({ lat: a.lat, lng: a.lon }, { lat: b.lat, lng: b.lon }) };
 	});
-	// A land-manager connector bends along its line, so its search circle is
-	// sized to reach its farthest point from the midpoint of its two ends.
 	const specs = connectorSpecs(spec.trail_review);
 	const built = specs.length > 0 ? connectorWays(specs, nodes, lines) : { ways: [], nodes: {}, unsourced: [] };
-	const all = { ...nodes, ...built.nodes };
-	for (const w of built.ways) {
-		const [a, b] = [all[String(w.nodes[0])], all[String(w.nodes[w.nodes.length - 1])]];
-		const mid = { lat: (a.lat + b.lat) / 2, lng: (a.lon + b.lon) / 2 };
-		const reach = Math.max(...w.nodes.map((id) => haversineM(mid, { lat: all[String(id)].lat, lng: all[String(id)].lon })));
-		geo.push({ a: { lat: a.lat, lon: a.lon }, b: { lat: b.lat, lon: b.lon }, gapM: reach * 2 });
-	}
+	geo.push(...connectorSearchCircles(built.ways, { ...nodes, ...built.nodes }));
 	if (geo.length === 0) return null;
 	const { body, provenance } = await overpass(joinRoadsQuery(geo, ROAD_FETCH_PATTERN));
 	return {
@@ -302,11 +294,8 @@ async function fetchLandManagerLines(spec) {
 	const queriedAt = new Date().toISOString().slice(0, 10);
 	/** @type {Record<string, import('./lib/land_manager_connectors.mjs').LandManagerLine>} */
 	const out = {};
-	for (const c of specs) {
-		if (typeof c.layer_url !== 'string' || !Number.isInteger(c.feature_id)) continue;
-		const key = lineKey(c.layer_url, c.feature_id);
-		if (out[key]) continue;
-		out[key] = parseLandManagerLine(await getJson(featureQueryUrl(c.layer_url, c.feature_id)), c.layer_url, c.feature_id, queriedAt);
+	for (const r of landManagerLineRequests(specs)) {
+		out[r.key] = parseLandManagerLine(await getJson(featureQueryUrl(r.layer_url, r.feature_id)), r.layer_url, r.feature_id, queriedAt);
 	}
 	return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
@@ -319,16 +308,8 @@ async function landManagerLinesOnly(dir) {
 	const spec = JSON.parse(fs.readFileSync(path.join(dir, 'park.json'), 'utf8'));
 	const parsed = JSON.parse(text);
 	const lines = await fetchLandManagerLines(spec);
-	delete parsed.land_manager_lines;
-	delete parsed.join_roads;
-	const { course_ends: courseEnds, ...rest } = parsed;
-	const joinRoads = await fetchJoinRoads(spec, rest.nodes, lines ?? undefined);
-	writeSnapshot(snapshotPath, {
-		...rest,
-		...(joinRoads ? { join_roads: joinRoads } : {}),
-		...(lines ? { land_manager_lines: lines } : {}),
-		...(courseEnds ? { course_ends: courseEnds } : {}),
-	});
+	const joinRoads = await fetchJoinRoads(spec, parsed.nodes, lines ?? undefined);
+	writeSnapshot(snapshotPath, snapshotWithLandManagerLines(parsed, lines, joinRoads));
 	console.log(`${snapshotPath}: ${lines ? Object.keys(lines).length : 0} land-manager lines`);
 }
 

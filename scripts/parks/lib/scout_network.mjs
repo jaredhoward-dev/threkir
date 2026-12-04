@@ -26,6 +26,7 @@
 // Unit tests: scout_network.test.mjs.
 
 import { JOIN_MAX_M, MOTOR_ACCESS_KEYS, MOTOR_ROADS, footAccessRefusal, footAccessWarning, haversineM, motorRoadClass, pedestrianMotorAccess } from './course_geometry.mjs';
+import { connectorSpecs, connectorWays } from './land_manager_connectors.mjs';
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
 export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
@@ -112,6 +113,30 @@ export function parseOverpass(body) {
 		}
 	}
 	return { ways, nodes };
+}
+
+/**
+ * Adds a park's land-manager connectors (decisions § 2863) to the scout's
+ * ways and nodes in place, each as a trail way along the land manager's line,
+ * so a lap across one is rated like any other; the gate still holds each to
+ * its caps. A connector whose end node is outside the scouted area is left
+ * out; one with no fetched line is left out and returned in `unsourced`.
+ * Null when no connector has both ends in the area.
+ *
+ * @param {OsmWay[]} ways
+ * @param {Record<string, OsmNode>} nodes
+ * @param {any} review the park's `trail_review`
+ * @param {() => Record<string, import('./land_manager_connectors.mjs').LandManagerLine> | undefined} readLines the snapshot's
+ *   `land_manager_lines`, read only when the park has a connector in the area
+ * @returns {ReturnType<typeof connectorWays> | null}
+ */
+export function addLandManagerConnectors(ways, nodes, review, readLines) {
+	const specs = connectorSpecs(review).filter((c) => c.nodes.every((id) => String(id) in nodes));
+	if (specs.length === 0) return null;
+	const built = connectorWays(specs, nodes, readLines());
+	Object.assign(nodes, built.nodes);
+	for (const w of built.ways) ways.push({ id: w.id, nodes: w.nodes, tags: w.tags });
+	return built;
 }
 
 /**

@@ -17,13 +17,16 @@ import {
 	connectorRunFailures,
 	connectorRuns,
 	connectorShareFailure,
+	connectorSearchCircles,
 	connectorSpecs,
 	connectorWays,
 	featureQueryUrl,
 	gateParkConnectors,
+	landManagerLineRequests,
 	lineKey,
 	nearestOnLine,
 	parseLandManagerLine,
+	snapshotWithLandManagerLines,
 } from './land_manager_connectors.mjs';
 
 // At the equator a degree of longitude is ~111.3 km: 0.0001 deg is ~11 m.
@@ -294,4 +297,58 @@ test('the go-live gate refuses a course that chains connectors over the cap', ()
 		snapshot: { road_crossings: { nodes: {} }, rail_crossings: { nodes: {} }, course_ends: { ends: [] } },
 	});
 	assert.ok(failures.some((f) => f.check === 'join_gap' && /^runs 280 m on land-manager connectors 1-141, 141-281 in one go/.test(f.detail)), JSON.stringify(failures));
+});
+
+test('the features to fetch: one per cited layer and feature, in the order first cited, none for an unsourced entry', () => {
+	const other = 'https://example.org/arcgis/rest/services/Trails/FeatureServer/3';
+	const specs = connectorSpecs(
+		review([
+			{ ...spec, nodes: [1, 2] },
+			{ ...spec, nodes: [3, 4], layer_url: other, feature_id: 7 },
+			{ ...spec, nodes: [5, 6] },
+			{ nodes: [7, 8], reason: 'no source named' },
+			{ ...spec, nodes: [9, 10], feature_id: 'x' },
+		]),
+	);
+	assert.deepEqual(landManagerLineRequests(specs), [
+		{ key: ref, layer_url: NPS_PUBLIC_TRAILS_URL, feature_id: 42 },
+		{ key: lineKey(other, 7), layer_url: other, feature_id: 7 },
+	]);
+	assert.deepEqual(landManagerLineRequests([]), []);
+});
+
+test('the motor-road search circle reaches the farthest point of a connector that bends away from its ends', () => {
+	const built = connectorWays([spec], nodes, { [ref]: bent });
+	const [circle] = connectorSearchCircles(built.ways, { ...nodes, ...built.nodes });
+	assert.deepEqual(circle.a, { lat: 0, lon: 0 });
+	assert.deepEqual(circle.b, { lat: 0, lon: 60 * M });
+	// The ends' midpoint is 30 m from each; the line's corners 20 m north of
+	// the ends lie sqrt(30^2 + 20^2) = 36.1 m from it, so the circle is 72.1 m
+	// across, wider than the 60 m straight gap.
+	assert.ok(Math.abs(circle.gapM - 2 * Math.hypot(30, 20)) < 0.5, `gapM ${circle.gapM}`);
+	const corner = built.nodes[String(built.ways[0].nodes[1])];
+	const mid = { lat: 0, lng: 30 * M };
+	assert.ok(circle.gapM / 2 >= haversineM(mid, { lat: corner.lat, lng: corner.lon }) - 1e-9);
+});
+
+test('a straight connector gets the circle a join of the same gap would', () => {
+	const straight = { ...bent, coordinates: /** @type {Array<[number, number]>} */ ([[-10 * M, 0], [70 * M, 0]]) };
+	const built = connectorWays([spec], nodes, { [ref]: straight });
+	const [circle] = connectorSearchCircles(built.ways, { ...nodes, ...built.nodes });
+	assert.ok(Math.abs(circle.gapM - haversineM({ lat: 0, lng: 0 }, { lat: 0, lng: 60 * M })) < 0.5, `gapM ${circle.gapM}`);
+	assert.deepEqual(connectorSearchCircles([], nodes), []);
+});
+
+test('--land-manager-lines-only replaces the lines and join roads, keeps the rest in order and course_ends last', () => {
+	const before = { fetched_at: '2026-01-01', nodes: { 1: nodes[1] }, join_roads: { joins: ['old'] }, land_manager_lines: { old: bent }, course_ends: { x: 1 }, ways: [] };
+	const lines = { [ref]: bent };
+	const roads = { joins: [joinKey([1, 2])], roads: [] };
+	const after = snapshotWithLandManagerLines(before, lines, roads);
+	assert.deepEqual(Object.keys(after), ['fetched_at', 'nodes', 'ways', 'join_roads', 'land_manager_lines', 'course_ends']);
+	assert.equal(after.join_roads, roads);
+	assert.equal(after.land_manager_lines, lines);
+	assert.deepEqual(before.land_manager_lines, { old: bent }, 'the input is not changed');
+	// A park whose connectors were removed loses both keys; one with no course ends gets none.
+	const cleared = snapshotWithLandManagerLines({ nodes: {}, join_roads: {}, land_manager_lines: {} }, null, null);
+	assert.deepEqual(Object.keys(cleared), ['nodes']);
 });
