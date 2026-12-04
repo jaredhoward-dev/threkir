@@ -2009,7 +2009,7 @@ park out. The checks and their limits (`GATE_VERSION` 5):
 | `road_connector` | one stretch along a road connector runs over 250 m | `ROAD_CONNECTOR_MAX_M` (§ 2592) |
 | `road_share` | road stretches make up over 15 % of the course | The longest committed share is Cold Harbor's 10.1 % a lap |
 | `join_gap` (park) | a `trail_review.joins` entry spans over 10 m, or a motor road (any class, named or not, open to motors, not on a bridge or in a tunnel) runs across its step between its two nodes; a `trail_review.land_manager_connectors` entry names no layer and feature or its line was not fetched, runs over 250 m, has an end node over 10 m from the cited line, or has a motor road across it | `JOIN_MAX_M` (§ 2592); a road across the step touches no course node, so no crossing read can see it (§ 2817); `LAND_MANAGER_CONNECTOR_MAX_M` and `ON_LINE_MAX_M` (§ 2863) |
-| `join_gap` (course) | land-manager connectors make up over 5 % of the course | `LAND_MANAGER_SHARE_MAX`: OSM sees nothing of a connector's ground (§ 2863) |
+| `join_gap` (course) | the course runs over 250 m on land-manager connectors in one go (two chained at a node, or one walked out and back, count as one stretch), or connectors make up over 5 % of it | `LAND_MANAGER_CONNECTOR_MAX_M`, measured per stretch as `ROAD_CONNECTOR_MAX_M` is; `LAND_MANAGER_SHARE_MAX`: OSM sees nothing of a connector's ground (§ 2863) |
 | `lead_in` | a lapped race course's start line sits on a lead-in edge its lap also walks, under 10 m up the lead-in, or within 10 m of any part of the lap in a straight line; out-and-back and point-to-point races are exempt | `LEAD_IN_MIN_M`, a phone's GPS error: a start nearer the lap than that is on the lap to a recorded run (§ 2817) |
 | `backtrack` | a lap (for a loop or point-to-point course, the whole course) re-runs over 15 % of ground it already covered; an out-and-back is exempt | The owner's 15 % per-lap cap (#1430) |
 | `stub` | a lap (for a course with no laps, the whole course) runs out to a node and straight back for under 60 m each way | The route guide gives a turnaround step only from 60 m (`TURNAROUND_MIN_M`, § 2655), so a shorter stub is one a runner skips and runs short; § 2735 refused it at Cades Cove by hand. A longer out-and-back is a guide turnaround and counts toward `backtrack` (§ 2827) |
@@ -2077,7 +2077,10 @@ for the path to be mapped (decisions § 2863). OSM is never edited from here.
   a whole trail), one whose end node lies over 10 m from the cited line
   (`ON_LINE_MAX_M`, a phone's GPS error), or one a motor road crosses; on
   `source_data` when its `join_roads` were not fetched; and a course stages on
-  `join_gap` when connectors make up over 5 % of it (`LAND_MANAGER_SHARE_MAX`,
+  `join_gap` when it runs over 250 m on connectors in one go (consecutive
+  connector edges in its walked sequence are one stretch, as a road
+  connector's are, so two connectors chained at a node cannot together bridge
+  what neither may alone), or when connectors make up over 5 % of it (`LAND_MANAGER_SHARE_MAX`,
   a third of `ROAD_SHARE_MAX`, because OSM sees nothing of a connector's
   ground: no surface, access, crossing or stream).
 - **Manifest, payload, guide.** Each course lists the connectors it walks as
