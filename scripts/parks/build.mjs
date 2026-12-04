@@ -61,6 +61,7 @@ import { SHARED_USES } from './lib/catalogue_payload.mjs';
 import { compactJson } from './lib/compact_json.mjs';
 import { GATE_CHECKS, GATE_VERSION, gateCourse, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
+import { connectorSpecs, connectorWays, gateParkConnectors } from './lib/land_manager_connectors.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
 import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
@@ -133,7 +134,19 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	} catch (err) {
 		throw new Error(`${spec.park?.slug}: ${/** @type {Error} */ (err).message}`);
 	}
-	const allWays = [...Object.values(snapshot.ways), ...joins];
+	/** @type {ReturnType<typeof connectorWays>} */
+	let connectors;
+	try {
+		connectors = connectorWays(connectorSpecs(spec.trail_review), snapshot.nodes, snapshot.land_manager_lines);
+	} catch (err) {
+		throw new Error(`${spec.park?.slug}: ${/** @type {Error} */ (err).message}`);
+	}
+	// The snapshot's text is already in `outputs`, so the connectors' synthetic
+	// nodes join the in-memory node table only.
+	Object.assign(snapshot.nodes, connectors.nodes);
+	/** @type {import('./lib/course_geometry.mjs').SnapshotWay[]} */
+	const synthetic = [...joins, ...connectors.ways];
+	const allWays = [...Object.values(snapshot.ways), ...synthetic];
 
 	for (const course of spec.courses) {
 		if (course.course_shape !== 'loop') {
@@ -143,7 +156,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			const way = snapshot.ways[String(id)];
 			if (!way) throw new Error(`${course.slug}: way ${id} is not in the snapshot; re-run fetch_snapshot.mjs`);
 			return way;
-		}).concat(joins);
+		}).concat(synthetic);
 		const sequence = traceLoop({
 			ways,
 			nodes: snapshot.nodes,
@@ -236,8 +249,9 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			...closuresOf(course.slug),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(sequence, ways),
+			...walkedConnectors(sequence, ways),
 			geometry_source: 'osm',
-			source_ref: course.osm_ways.map((/** @type {number} */ id) => `way/${id}`).join(','),
+			source_ref: sourceRef(course.osm_ways, sequence, ways),
 			source_checked_at: snapshot.fetched_at,
 			geojson: `${course.slug}.geojson`,
 			distance_m: Math.round(distanceM),
@@ -261,7 +275,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			const way = snapshot.ways[String(id)];
 			if (!way) throw new Error(`${race.slug}: way ${id} is not in the snapshot; re-run fetch_snapshot.mjs`);
 			return way;
-		}).concat(joins);
+		}).concat(synthetic);
 		if (!RACE_COURSE_SHAPES.includes(race.course_shape)) {
 			throw new Error(`${race.slug}: course_shape ${race.course_shape} is not one of ${RACE_COURSE_SHAPES.join(', ')}`);
 		}
@@ -372,8 +386,9 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			...closuresOf(race.slug),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(sequence, ways),
+			...walkedConnectors(sequence, ways),
 			geometry_source: 'osm',
-			source_ref: race.osm_ways.map((/** @type {number} */ id) => `way/${id}`).join(','),
+			source_ref: sourceRef(race.osm_ways, sequence, ways),
 			source_checked_at: snapshot.fetched_at,
 			geojson: `${race.slug}.geojson`,
 			elevation_m: gainM,
@@ -385,12 +400,16 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		});
 	}
 
-	const parkFailures = gateParkJoins(joins, snapshot.nodes, snapshot.join_roads);
+	const parkFailures = [
+		...gateParkJoins(joins, snapshot.nodes, snapshot.join_roads),
+		...gateParkConnectors(connectors, snapshot.nodes, snapshot.join_roads),
+	];
+	const usesConnector = [...courses, ...raceCourses].some((c) => 'land_manager_connectors' in c);
 	const manifest = {
 		park: spec.park,
 		release: releaseFromGate(parkFailures, gated),
 		gate: { version: GATE_VERSION, checks: GATE_CHECKS, park_failures: parkFailures },
-		attribution: '© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP',
+		attribution: `© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP${usesConnector ? '; trail connectors: the land manager\'s trail map, cited per course' : ''}`,
 		snapshot_fetched_at: snapshot.fetched_at,
 		courses,
 		...(raceCourses.length > 0 ? { race_courses: raceCourses } : {}),
@@ -539,8 +558,9 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 			...sharedUseOrThrow(race),
 			...(fords.length > 0 ? { fords } : {}),
 			...walkedJoins(cut.sequence, cut.ways),
+			...walkedConnectors(cut.sequence, cut.ways),
 			geometry_source: 'osm',
-			source_ref: race.osm_ways.map((/** @type {number} */ id) => `way/${id}`).join(','),
+			source_ref: sourceRef(race.osm_ways, cut.sequence, cut.ways),
 			source_checked_at: snapshot.fetched_at,
 			geojson: `${race.slug}.geojson`,
 			elevation_m: gainM,
@@ -622,6 +642,46 @@ function walkedJoins(sequence, ways) {
 			.map((w) => ({ nodes: w.nodes.filter((n) => n > 0), gap_m: Math.round(/** @type {any} */ (w).gapM * 10) / 10 }))
 			.sort((a, b) => a.nodes[0] - b.nodes[0]),
 	};
+}
+
+/**
+ * The land-manager connectors a course walks (decisions § 2863), each with the
+ * line it is drawn from, for its manifest entry.
+ *
+ * @param {number[]} sequence
+ * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} ways
+ */
+function walkedConnectors(sequence, ways) {
+	const walked = /** @type {import('./lib/land_manager_connectors.mjs').ConnectorWay[]} */ (
+		/** @type {unknown} */ (walkedWays(sequence, ways).filter((w) => w.connector))
+	);
+	if (walked.length === 0) return {};
+	return {
+		land_manager_connectors: walked
+			.map((w) => ({
+				nodes: w.spec.nodes,
+				length_m: Math.round(w.lengthM * 10) / 10,
+				layer_url: w.spec.layer_url,
+				feature_id: w.spec.feature_id,
+			}))
+			.sort((a, b) => a.nodes[0] - b.nodes[0]),
+	};
+}
+
+/**
+ * A course's `source_ref`: its OSM ways, then each land-manager feature a
+ * connector it walks is drawn from, so the catalogue row cites both sources.
+ *
+ * @param {number[]} osmWays
+ * @param {number[]} sequence
+ * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} ways
+ */
+function sourceRef(osmWays, sequence, ways) {
+	const refs = osmWays.map((id) => `way/${id}`);
+	for (const w of walkedWays(sequence, ways)) {
+		if (w.connector) refs.push(`land_manager/${/** @type {any} */ (w).lineRef}`);
+	}
+	return [...new Set(refs)].join(',');
 }
 
 /** @param {import('./lib/course_geometry.mjs').TrailReview | undefined} review */
