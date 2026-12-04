@@ -76,9 +76,11 @@ create function pg_temp.today() returns date language sql as $$
   select (now() at time zone 'America/New_York')::date;
 $$;
 
-create function pg_temp.load(p_j jsonb) returns void language sql as $$
-  select count(*) from private.load_park_catalogue(
+create function pg_temp.load(p_j jsonb) returns void language plpgsql as $$
+begin
+  perform private.load_park_catalogue(
     p_j, '00000000-0000-0000-0000-0000000c5b5a', '00000000-0000-0000-0000-0000000c5a5a', false);
+end;
 $$;
 
 create function pg_temp.state() returns text language sql as $$
