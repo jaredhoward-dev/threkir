@@ -1,6 +1,6 @@
 {
   "park": {
-    "slug": "washington-park",
+    "slug": "washington-park-denver",
     "name": "Washington Park",
     "kind": "park",
     "agency": "other",
@@ -71,7 +71,7 @@
   },
   "courses": [
     {
-      "slug": "washington-park-outer-loop",
+      "slug": "washington-park-denver-outer-loop",
       "name": "Washington Park Outer Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",

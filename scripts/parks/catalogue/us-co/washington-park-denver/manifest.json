@@ -1,6 +1,6 @@
 {
   "park": {
-    "slug": "washington-park",
+    "slug": "washington-park-denver",
     "name": "Washington Park",
     "kind": "park",
     "agency": "other",
@@ -35,7 +35,7 @@
   "snapshot_fetched_at": "2026-12-04",
   "courses": [
     {
-      "slug": "washington-park-outer-loop",
+      "slug": "washington-park-denver-outer-loop",
       "name": "Washington Park Outer Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
@@ -44,7 +44,7 @@
       "geometry_source": "osm",
       "source_ref": "way/16981498,way/51370316,way/51370317,way/51380895,way/51380906,way/51380919,way/51422409,way/51423179,way/60724274,way/73078297,way/73078781,way/73078783,way/192832949,way/192832951,way/192832954,way/231242719,way/234948443,way/234948445,way/234948449,way/385382545,way/385382552,way/385382555,way/385382557,way/385382559,way/385382560,way/385382562,way/1175366817,way/1175366819,way/1301576917,way/1452358922,way/1452358924,way/1452358925,way/1452360733,way/1452360734,way/1452933018,way/1452933021,way/1452933023",
       "source_checked_at": "2026-12-04",
-      "geojson": "washington-park-outer-loop.geojson",
+      "geojson": "washington-park-denver-outer-loop.geojson",
       "distance_m": 4043,
       "elevation_m": 6,
       "published_distance_m": 4023,

@@ -5,8 +5,8 @@
    "type": "Feature",
    "properties": {
     "kind": "course",
-    "park": "washington-park",
-    "course": "washington-park-outer-loop",
+    "park": "washington-park-denver",
+    "course": "washington-park-denver-outer-loop",
     "name": "Washington Park Outer Loop"
    },
    "geometry": {
