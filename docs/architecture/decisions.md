@@ -1846,7 +1846,7 @@ Trade-offs we accept:
 - **Smaller driver ecosystem.** Zephyr ships in-tree drivers for the Sharp MIP display, BMP390, BMI270, and BLE host stack. Embassy doesn't — we'll write the Sharp MIP driver from scratch (~100 lines of SPI), pull a community `bmp388-rs` crate for the BMP390 (or wrap the C driver via `bindgen` if it doesn't extend cleanly), and use `nrf-softdevice` for BLE. Each of these is a couple of days of work; net loss is maybe a month of project time vs Zephyr.
 - **The Maxim MAX86177 optical-HR algorithm is a proprietary C library.** Both languages have to FFI it via `bindgen`; this is a wash.
 - **LVGL is C-only.** Slint is the Rust-native equivalent and is genuinely usable on MCUs as small as 320 KB flash, but it's less mature than LVGL for outdoor-watch use cases. If Slint becomes a blocker, fallback is hand-rolled SPI display routines plus a small framebuffer abstraction — we are not introducing a Zephyr port mid-project just to use LVGL.
-- **Hireability narrows slightly.** Rust embedded is a minority skill in the wearable industry; if tier-1 eventually leads to ODM partnership conversations (per [`custom_watch/competitive_landscape.md`](../custom_watch/competitive_landscape.md)) the ODM almost certainly works in C/C++. The firmware-architecture rules in `performance_path.md` are language-agnostic, so a future port is real work but not a redo of design decisions.
+- **Hireability narrows slightly.** Rust embedded is a minority skill in the wearable industry; if tier-1 eventually leads to ODM partnership conversations (per the competitive analysis kept in the private companion repo) the ODM almost certainly works in C/C++. The firmware-architecture rules in `performance_path.md` are language-agnostic, so a future port is real work but not a redo of design decisions.
 
 What this commits us to:
 
@@ -1865,7 +1865,7 @@ If tier-1 reveals that Embassy + Rust + nRF52840 is genuinely intractable for ou
 
 **Amendment (2026-05-28) under [§ 92](#92-custom-watch-decisions-optimise-for-tier-3-production-quality-period--scope-and-effort-are-not-constraints) Resolution.** § 92 codified "optimise for tier-3, period" as the new decision-making rule and flagged § 80's tier-1 nRF52840 choice as a candidate for revision (Apollo510B EVB direct would be the § 92-optimal pick at tier 1). The user's 2026-05-28 Resolution kept § 80 as-is, framing the nRF52840 choice as a deliberate first-prototype compromise to "keep costs down and get a working version first." Tier-2 migrates to Apollo510B per [§ 90](#90-bom-refresh-2026-05-28--apollo510b--bmp581-swap-ins-supply-alternates-qualified); the full optimal road from tier-2 onward follows § 92's Phase 0–5 timeline. § 80's original reasoning (memory safety + tooling + async ergonomics) still holds; this amendment adds an explicit "and pragmatic first-prototype scope" frame so a future reader doesn't wonder why § 92 didn't supersede § 80.
 
-Pinning: [`apps/custom_watch/README.md`](../../apps/custom_watch/README.md), [`apps/custom_watch/CLAUDE.md`](../../apps/custom_watch/CLAUDE.md), [`docs/custom_watch/parts.md`](../custom_watch/parts.md), [`docs/custom_watch/performance_path.md`](../custom_watch/performance_path.md), [`docs/custom_watch/competitive_landscape.md`](../custom_watch/competitive_landscape.md).
+Pinning: [`apps/custom_watch/README.md`](../../apps/custom_watch/README.md), [`apps/custom_watch/CLAUDE.md`](../../apps/custom_watch/CLAUDE.md), [`docs/custom_watch/parts.md`](../custom_watch/parts.md), [`docs/custom_watch/performance_path.md`](../custom_watch/performance_path.md).
 
 ---
 
@@ -1965,7 +1965,7 @@ These five datapoints map directly to the tier-2 / tier-3 power-budget table in 
 Why this over alternatives:
 
 - **Whole-device measurement on the DK is misleading.** The dev board itself draws ~30 mA at idle from non-firmware sources; you'd be measuring the dev board rather than the firmware. Useless as a forward-looking baseline.
-- **"Defer to tier-2"** trades $120 now against the risk of discovering an architecture problem after $15–40k of tier-2 spend. Bad odds for an investigation whose explicit deliverable (per [`competitive_landscape.md`](../custom_watch/competitive_landscape.md)) is "credible technical story for ODM conversations" — power data is the language vendors speak.
+- **"Defer to tier-2"** trades $120 now against the risk of discovering an architecture problem after $15–40k of tier-2 spend. Bad odds for an investigation whose explicit deliverable (per the competitive analysis kept in the private companion repo) is "credible technical story for ODM conversations" — power data is the language vendors speak.
 - **Bench multimeter** (already on the parts list) reads down to ~10 µA on cheap units; sub-µA sleep measurement needs the PPK2's dedicated current-source channels.
 
 What this commits us to:
@@ -2024,13 +2024,13 @@ Pinning: [`apps/custom_watch/app/memory.x`](../../apps/custom_watch/app/memory.x
 
 Open question OQ5 from [`docs/custom_watch/roadmap.md`](../custom_watch/roadmap.md) and the related open Q#1 in [`docs/custom_watch/firmware.md`](../custom_watch/firmware.md) resolved.
 
-`firmware.md` flagged that vector map rendering on a Cortex-M4F is a multi-month firmware project — MapLibre Native + Mapbox GL Native assume an MMU-class CPU and tens of MB of RAM. Realistic options were: build a constrained-subset PMTiles renderer (multi-month), pre-bake into a simpler intermediate (medium effort), or punt to raster (lowest effort, worst UX). [`competitive_landscape.md`](../custom_watch/competitive_landscape.md) explicitly called out vector map quality on-watch as one of the few areas where we can credibly beat Garmin / COROS / Suunto.
+`firmware.md` flagged that vector map rendering on a Cortex-M4F is a multi-month firmware project — MapLibre Native + Mapbox GL Native assume an MMU-class CPU and tens of MB of RAM. Realistic options were: build a constrained-subset PMTiles renderer (multi-month), pre-bake into a simpler intermediate (medium effort), or punt to raster (lowest effort, worst UX). The competitive analysis kept in the private companion repo explicitly called out vector map quality on-watch as one of the few areas where we can credibly beat Garmin / COROS / Suunto.
 
 **Decision.** Tier-2/3 firmware ships a constrained-subset PMTiles parser + minimal vector renderer running on the MCU. Reads PMTiles archives directly from external flash; renders lines, polygons, and label features at the active view transform. **16 GB external SPI NAND flash in the tier-2/3 BOM** (Macronix MX25R / Winbond W25Q / equivalent). Multi-month tier-2 firmware project; reference implementations to port from include MapLibre Native (too big as-is, but the algorithm shape carries) and the small-scale PMTiles readers in the Embassy / embedded-rust community.
 
 Why PMTiles + on-MCU vector rendering (rather than the easier middle options):
 
-- **Vector quality at every zoom level is the win.** Pre-baked intermediates trade flexibility for renderer simplicity; raster trades quality outright. Both options voluntarily concede the map-UX lever [`competitive_landscape.md`](../custom_watch/competitive_landscape.md) flagged as winnable.
+- **Vector quality at every zoom level is the win.** Pre-baked intermediates trade flexibility for renderer simplicity; raster trades quality outright. Both options voluntarily concede the map-UX lever the competitive analysis kept in the private companion repo flagged as winnable.
 - **Per [§ 86](#86-custom-watch-decisions-optimise-for-end-state-product-performance-even-at-small-margins)**, small quality compromises compound across the dozens of decisions that make up a competitive product. The map-UX edge is exactly the kind of margin § 86 says to take.
 - **Production PMTiles support is portable.** Tile generation happens server-side using existing open-source tooling (Protomaps, tippecanoe); the on-watch renderer reads a well-documented format. No proprietary pipeline to maintain.
 
@@ -2081,7 +2081,7 @@ The decisions for custom_watch so far (§ 71 + amendment, § 80 – § 85) have 
 
 Why this rule for custom_watch specifically:
 
-- **The watch competes in the ultra-marathon niche** against established players (Garmin Fenix / Enduro, COROS Vertix, Suunto Vertical) with multi-year head starts on hardware quality. Per [`competitive_landscape.md`](../custom_watch/competitive_landscape.md), the only credible play is being *better on the things they're weak at* — UI polish, map UX, software-update cadence, community, AI coach quality. "Better" doesn't survive accepting easier-but-worse compromises during build.
+- **The watch competes in the ultra-marathon niche** against established players (Garmin Fenix / Enduro, COROS Vertix, Suunto Vertical) with multi-year head starts on hardware quality. Per the competitive analysis kept in the private companion repo, the only credible play is being *better on the things they're weak at* — UI polish, map UX, software-update cadence, community, AI coach quality. "Better" doesn't survive accepting easier-but-worse compromises during build.
 - **Small margins compound.** The watch has roughly a dozen end-state quality dimensions. A 5% concession on each compounds to a ~40–50% gap by tier-3 launch. The compounding is invisible at any single decision point — which is why this rule has to be explicit.
 - **The asymmetric play depends on it.** Each "did we accept the lazy option here?" call is small in isolation but accumulates. Going easy on the small ones is how you end up with a Garmin clone that's worse than Garmin.
 
@@ -2107,7 +2107,7 @@ Pinning: First application in [§ 85](#85-map-renderer-full-pmtiles-vector-rende
 
 Open question OQ6 from [`docs/custom_watch/roadmap.md`](../custom_watch/roadmap.md) resolved.
 
-[`competitive_landscape.md`](../custom_watch/competitive_landscape.md) identified vector 1 — a Garmin Connect IQ app or data field targeting existing Garmin owners — as the cheapest possible market test of the custom_watch software-differentiation thesis. Distribution free via Garmin's marketplace, engineering cost a few weeks of Monkey C, downside risk near zero. OQ6 asked whether to start it sequentially after tier 1, in parallel with tier 1, or before tier 1.
+The competitive analysis kept in the private companion repo identified vector 1 — a Garmin Connect IQ app or data field targeting existing Garmin owners — as the cheapest possible market test of the custom_watch software-differentiation thesis. Distribution free via Garmin's marketplace, engineering cost a few weeks of Monkey C, downside risk near zero. OQ6 asked whether to start it sequentially after tier 1, in parallel with tier 1, or before tier 1.
 
 **Decision.** Vector 1 runs **in parallel** with tier-1 firmware bring-up. Both are active simultaneously on owner-personal evenings/weekends time per the [§ 71 amendment](#71-own-hardware-an-ultra-marathon-watch-stays-research-only-watch-development-is-deferred-indefinitely). Per-surface evening time halves; two simultaneous learning loops produce more information per calendar week than serial single-loop work.
 
@@ -2136,7 +2136,7 @@ What this does NOT commit us to:
 Don't re-litigate by:
 
 - **Pausing vector 1 because "tier 1 is taking longer than expected."** Schedule slippage isn't a quality argument; the surfaces are independent learning loops, sequencing them just delays learning.
-- **Pausing tier 1 because "vector 1 is getting traction."** Tier 1 is owner-personal investigation, not a project that's only justified by external validation; the firmware path has its own learning goal (domain credibility for the eventual ODM conversation per [`competitive_landscape.md`](../custom_watch/competitive_landscape.md)).
+- **Pausing tier 1 because "vector 1 is getting traction."** Tier 1 is owner-personal investigation, not a project that's only justified by external validation; the firmware path has its own learning goal (domain credibility for the eventual ODM conversation per the competitive analysis kept in the private companion repo).
 - **Adding vector 2 or 3 alongside.** Per [§ 86](#86-custom-watch-decisions-optimise-for-end-state-product-performance-even-at-small-margins), end-state-quality-first ≠ everything-in-parallel. Vector 1 produces signal first; subsequent vectors get sequenced on that signal.
 
 Pinning: [`docs/custom_watch/roadmap.md`](../custom_watch/roadmap.md) "Strategic vectors" Vector 1 status flipped; OQ6 removed from open questions.
@@ -2200,7 +2200,7 @@ Pinning: [`docs/custom_watch/roadmap.md`](../custom_watch/roadmap.md) replaces t
 
 Open question OQ8 from [`docs/custom_watch/roadmap.md`](../custom_watch/roadmap.md) resolved.
 
-OQ8 asked whether to interview 5–10 ultra runners about their Garmin / COROS pain points to validate the product vision in [`competitive_landscape.md`](../custom_watch/competitive_landscape.md), which is currently built from public forums + reviews + pattern-matching rather than first-hand conversations. The [§ 86](#86-custom-watch-decisions-optimise-for-end-state-product-performance-even-at-small-margins) lens leans toward running the interviews — ~10 hours for thesis validation is cheap on paper.
+OQ8 asked whether to interview 5–10 ultra runners about their Garmin / COROS pain points to validate the product vision in the competitive analysis kept in the private companion repo, which is currently built from public forums + reviews + pattern-matching rather than first-hand conversations. The [§ 86](#86-custom-watch-decisions-optimise-for-end-state-product-performance-even-at-small-margins) lens leans toward running the interviews — ~10 hours for thesis validation is cheap on paper.
 
 **Decision.** Skip the interview round. Validation of the differentiation thesis comes from vector 1 (the Garmin Connect IQ app per [§ 87](#87-strategic-vector-1-connect-iq-app-runs-in-parallel-with-tier-1-firmware)) install rate + organic feedback instead.
 
@@ -2304,7 +2304,7 @@ Why this supersedes § 86 (rather than sitting alongside it):
 
 - **§ 86's exception clause was the loophole.** "Tier-current-only choice that gets rewritten anyway" is the rationale that was used to defer the harder option in [§ 80](#80-tier-1-firmware-uses-embassy-on-rust-on-the-nordic-nrf52840--chosen-for-memory-safety-tooling-and-async-ergonomics-not-for-performance) (nRF52840 vs Apollo510B), [§ 84](#84-tier-1-firmware-ships-no-ota-tier-2-obligated-to-a-production-grade-dual-bank-bootloader-mcuboot-default) (no OTA at tier-1 vs MCUboot day one), and [§ 88](#88-vendor-engagement-is-tiered-across-project-maturity) Layer 3 (ANT+ Alliance deferred). Closing the loophole forces those decisions to be revisited.
 - **Tier-1 / tier-2 / tier-3 become validation phases, not commitment gates.** Under § 92, tier-1 is "the production firmware running on production-silicon class, possibly without the final case" — not "easier prototype on different silicon."
-- **The asymmetric play in [`competitive_landscape.md`](../custom_watch/competitive_landscape.md) still holds**, but it's no longer a hedge. We're not "competing on software wins because hardware competition is unwinnable" — we're "competing on EVERY dimension, with software wins on top of hardware perf parity."
+- **The asymmetric play in the competitive analysis kept in the private companion repo still holds**, but it's no longer a hedge. We're not "competing on software wins because hardware competition is unwinnable" — we're "competing on EVERY dimension, with software wins on top of hardware perf parity."
 
 **Tension with [§ 71](#71-own-hardware-an-ultra-marathon-watch-stays-research-only-watch-development-is-deferred-indefinitely) — flagged for explicit resolution.** § 71's 2026-05-28 amendment scoped tier-1 as "owner-personal evenings/weekends investigation." § 92 is incompatible with that framing — the optimal-path-regardless-of-effort rule doesn't fit "investigate in spare time." Two interpretations:
 
@@ -35700,3 +35700,11 @@ Scope. Pipeline only: the step keeps its shape (`kind`, `at_m`, `gain_m`, `lengt
 Effect. Rebuilding all 128 park manifests changed 37 of them, every change one added `climb` step at 0 m on a race course (60 courses), nothing removed and nothing else in any manifest moved. The Gulpha Gorge 10K now opens with a climb of 129 m over 1,510 m (186.3 m at the line to 315.2 m at 1,512 m in the published geojson). Every park's `release` and `gate`, and every course's `gate_failures`, are identical before and after (123 live, 5 staged, measured on this PR's final head, after the Grand Canyon re-pin put that park live).
 
 The finish end, the same day. A course's traced path often runs past the finish (a race course's lead-in walked back to the car park), and a climb that topped out there was given its full length and gain, though the runner stops at the line. The rule now clips both ends (`climbOnCourse(points, cum, climb, startM, finishM)`, the finish at `offsetM + lengthM`): a climb that tops out past the finish is measured to the finish line, its gain from the elevation where it starts on the course to the elevation at the finish (interpolated as at the start) over that distance, and kept only when that part clears the same thresholds; a climb that begins at or past the finish gives nothing, as before. A climb wholly on the course is still exactly as `climbs` found it. Rebuilding all 128 manifests again changed 17, all race courses: 25 closing climbs were cut short or dropped, none added, no other step or field moved. Five were dropped as under the thresholds once clipped (Lassen Kings Creek 5K, Yosemite Valley half, Umstead half, Guadalupe Pine Springs 10K, Shenandoah River half); the largest cut is Shenandoah Big Meadows, whose 5K's last climb goes from 52 m over 1,000 m to 29 m over 440 m (962.5 m at 4,559 m to 991.8 m at the finish in the published geojson). Every park's `release` and `gate` and every course's `gate_failures` are again identical before and after (123 live, 5 staged).
+
+## 2866. The custom watch competitive landscape moves to the private companion repo, and the public docs keep a bare pointer
+
+Date 2026-12-04. Tracked in the private companion repo.
+
+`docs/custom_watch/competitive_landscape.md` was business material rather than a description of how the watch works: a read on Garmin, COROS and Suunto, and the strategic vectors it argues for. This repo's business material lives in its private companion repo, so the file moved there unchanged. Every reference here now reads "the competitive analysis kept in the private companion repo", or is gone where it was only an entry in a list of files (the `docs/custom_watch/README.md` table row, the product roadmap's custom-watch reading list, the custom-watch roadmap's reference list, one pinning list in this log, and `DOC_FILES` in `scripts/check_watch_doc_counts.mjs`).
+
+Older entries in this log linked the file. `scripts/check_doc_links.mjs` requires every relative link to resolve, so those links became the same plain-text pointer; nothing else in those entries changed. § 71's list of what `docs/custom_watch/` held, which names the file without linking it, is left as it was written. Earlier versions of the file remain in this repo's git history; that is accepted, and nothing is rewritten.

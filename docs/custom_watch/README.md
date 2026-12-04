@@ -8,7 +8,6 @@ The bench-prototype firmware workspace lives at [`apps/custom_watch/`](../../app
 |---|---|
 | [roadmap.md](roadmap.md) | Current status across tier 1 / tier 2 / tier 3, the three strategic vectors (Connect IQ / Wear OS / ODM), the per-step bring-up checklist, and the open planning questions still to resolve. **Read this first to orient.** |
 | [vision.md](vision.md) | Why ultra (not road / triathlon / smartwatch general-purpose), the product requirements that fall out of that niche, and what we'd be competing against |
-| [competitive_landscape.md](competitive_landscape.md) | Frank read on Garmin / COROS / Suunto (+ Polar / Amazfit) — what they're unbeatable on, what their real faults are, where you can credibly win, and the three asymmetric strategic vectors (Connect IQ app, Wear OS app, ODM partnership) that beat "build your own watch" |
 | [bom.md](bom.md) | Concrete component picks per subsystem (MCU, GNSS, optical HR, baro, display, battery, case) with the reasoning for each, plus the rejected alternatives |
 | [tier2_scope.md](tier2_scope.md) | What the tier-2 **software** actually costs — every T2 item sized (S/M/L/XL), what each is blocked on, the three prerequisites that gate most of it (the Apollo510B silicon migration, four missing BOM parts, the external-flash store), a six-phase sequence, and five open questions for tier-2 design time. Planning only; tier 2 stays §71-gated |
 | [prototyping.md](prototyping.md) | Three honest cost tiers — DIY bench prototype, wearable prototype, "VC demo" prototype — with dollar ranges, timelines, and what "working" means at each |
@@ -23,7 +22,7 @@ The bench-prototype firmware workspace lives at [`apps/custom_watch/`](../../app
 
 ## Status
 
-Strategic content (vision, competitive landscape, BOM, prototyping cost tiers, performance path, firmware architecture) is **research, not commitment**. Numbers come from vendor datasheets + public teardowns + cost ranges quoted by EE/ID consultants — not from any quote we've requested. Before this becomes a project, every number needs a real quote and every component needs a sourcing path verified at the quantity we'd actually buy.
+Strategic content (vision, BOM, prototyping cost tiers, performance path, firmware architecture) is **research, not commitment**. Numbers come from vendor datasheets + public teardowns + cost ranges quoted by EE/ID consultants — not from any quote we've requested. Before this becomes a project, every number needs a real quote and every component needs a sourcing path verified at the quantity we'd actually buy.
 
 What counts as *verified* in these docs — and what the bench phase has to demonstrate the day the parts arrive — is defined in [`quality_standards.md`](quality_standards.md) ([decisions § 314](../architecture/decisions.md)). Read it before writing "verified" anywhere in this directory or in the workspace README.
 
