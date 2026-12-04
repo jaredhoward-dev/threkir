@@ -11,13 +11,7 @@
     "osm_boundary": "relation/10175521"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "douthat-5k",
-        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 5,
@@ -49,50 +43,38 @@
       "course_shape": "loop",
       "distance_m": 5000,
       "laps": 1,
-      "lap_m": 4893.5,
+      "lap_m": 4856.3,
       "lead_in_m": 116.9,
-      "start_line_from_lead_in_start_m": 63.7,
+      "start_line_from_lead_in_start_m": 45.1,
       "start_finish": {
-        "lat": 37.907232,
-        "lng": -79.800866
+        "lat": 37.907083,
+        "lng": -79.80077
       },
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/389905228,way/442749214,way/442749216,way/442749217,way/442749222,way/1086817103,way/1086817104,way/1105302611,way/1105302612,way/1105302613,way/1441982613,way/1441982615,way/1441982616,way/1441982617,way/1441982618,way/1441982619,way/1457566383,way/1457592815,way/1457592816",
       "source_checked_at": "2026-12-03",
       "geojson": "douthat-5k.geojson",
-      "elevation_m": 215,
+      "elevation_m": 216,
       "checkpoints": [
         {
-          "lat": 37.910598,
-          "lng": -79.812751
+          "lat": 37.910558,
+          "lng": -79.812546
         },
         {
-          "lat": 37.904325,
-          "lng": -79.820282
+          "lat": 37.904387,
+          "lng": -79.820471
         },
         {
-          "lat": 37.904362,
-          "lng": -79.809861
+          "lat": 37.904395,
+          "lng": -79.810069
         }
       ],
-      "start_gate": {
-        "lat": 37.907232,
-        "lng": -79.800866,
-        "bearing_deg": 325.4,
-        "half_width_m": 15
-      },
-      "end_gate": {
-        "lat": 37.907232,
-        "lng": -79.800866,
-        "bearing_deg": 145.4,
-        "half_width_m": 15
-      },
-      "waypoint_count": 275,
+      "waypoint_count": 274,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the lot about 330 m from the start and walk onto the Heron Run Trail; the start line is on it.",
+        "getting_there": "Park in the lot about 310 m from the start and walk onto the Heron Run Trail; the start line is on it.",
         "steps": [
           {
             "kind": "start",
@@ -107,18 +89,18 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 45
+            "at_m": 63
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Middle Hollow Trail",
-            "at_m": 53
+            "at_m": 72
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 695
+            "at_m": 713
           },
           {
             "kind": "checkpoint",
@@ -130,29 +112,29 @@
             "kind": "junction",
             "turn": "left",
             "name": "Pine Tree Trail",
-            "at_m": 1326
+            "at_m": 1344
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 1326
+            "at_m": 1344
           },
           {
             "kind": "climb",
             "gain_m": 57,
             "length_m": 520,
-            "at_m": 1633
+            "at_m": 1651
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Blue Suck Falls Trail",
-            "at_m": 2151
+            "at_m": 2170
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 2462
+            "at_m": 2480
           },
           {
             "kind": "checkpoint",
@@ -163,7 +145,7 @@
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 3521
+            "at_m": 3539
           },
           {
             "kind": "checkpoint",
@@ -174,39 +156,39 @@
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 3919
-          },
-          {
-            "kind": "climb",
-            "gain_m": 18,
-            "length_m": 190,
-            "at_m": 4123
+            "at_m": 3938
           },
           {
             "kind": "junction",
-            "turn": "right",
+            "turn": "left",
             "name": "Heron Run Trail",
-            "at_m": 4142
+            "at_m": 4123
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 4142
+            "at_m": 4123
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 180,
+            "at_m": 4123
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4145
+            "at_m": 4126
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4918
+            "at_m": 4899
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 4948
+            "at_m": 4930
           },
           {
             "kind": "finish",
@@ -215,12 +197,7 @@
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 13367761684 and straight back (18.6 m each way, at 4070 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        }
-      ]
+      "gate_failures": []
     },
     {
       "slug": "douthat-10k",

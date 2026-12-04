@@ -11,13 +11,7 @@
     "osm_boundary": "relation/16251608"
   },
   "release": {
-    "status": "live",
-    "held": [
-      {
-        "course": "sweet-run-half",
-        "reason": "Go-live gate failed: stub. Details in the manifest gate_failures."
-      }
-    ]
+    "status": "live"
   },
   "gate": {
     "version": 5,
@@ -577,12 +571,12 @@
       "course_shape": "loop",
       "distance_m": 21097.5,
       "laps": 3,
-      "lap_m": 6422.9,
-      "lead_in_m": 924.9,
-      "start_line_from_lead_in_start_m": 10.5,
+      "lap_m": 6411.3,
+      "lead_in_m": 961.5,
+      "start_line_from_lead_in_start_m": 29.6,
       "start_finish": {
-        "lat": 39.289721,
-        "lng": -77.727237
+        "lat": 39.289678,
+        "lng": -77.727422
       },
       "surface": "trail",
       "fords": [
@@ -591,61 +585,61 @@
         949421111
       ],
       "geometry_source": "osm",
-      "source_ref": "way/321290458,way/933749526,way/933749527,way/933749529,way/933749531,way/933749532,way/933749534,way/949421081,way/949421082,way/949421083,way/949421085,way/949421086,way/949421091,way/949421098,way/949421100,way/949421101,way/949421102,way/949421106,way/949421107,way/949421108,way/949421110,way/949421111,way/1222817664,way/1222819116,way/1222819117,way/1336966080",
+      "source_ref": "way/321290458,way/933749526,way/933749527,way/933749529,way/933749531,way/933749532,way/933749534,way/949421081,way/949421082,way/949421083,way/949421085,way/949421086,way/949421091,way/949421098,way/949421100,way/949421101,way/949421102,way/949421106,way/949421107,way/949421108,way/949421110,way/949421111,way/1222819116,way/1222819117,way/1336966080",
       "source_checked_at": "2026-11-30",
       "geojson": "sweet-run-half.geojson",
       "elevation_m": 475,
       "checkpoints": [
         {
-          "lat": 39.293275,
-          "lng": -77.733811
+          "lat": 39.293225,
+          "lng": -77.73383
         },
         {
-          "lat": 39.284251,
-          "lng": -77.746357
+          "lat": 39.284301,
+          "lng": -77.746375
         },
         {
-          "lat": 39.286207,
-          "lng": -77.736693
+          "lat": 39.286214,
+          "lng": -77.73676
         },
         {
-          "lat": 39.292596,
-          "lng": -77.733964
+          "lat": 39.292646,
+          "lng": -77.733983
         },
         {
-          "lat": 39.284788,
-          "lng": -77.745763
+          "lat": 39.284785,
+          "lng": -77.74583
         },
         {
-          "lat": 39.285777,
-          "lng": -77.736039
+          "lat": 39.285805,
+          "lng": -77.736096
         },
         {
-          "lat": 39.292698,
-          "lng": -77.733226
+          "lat": 39.292617,
+          "lng": -77.733397
         },
         {
-          "lat": 39.285211,
-          "lng": -77.744995
+          "lat": 39.285185,
+          "lng": -77.745193
         },
         {
-          "lat": 39.285278,
-          "lng": -77.7362
+          "lat": 39.285399,
+          "lng": -77.736154
         }
       ],
       "start_gate": {
-        "lat": 39.289721,
-        "lng": -77.727237,
-        "bearing_deg": 102.3,
+        "lat": 39.289678,
+        "lng": -77.727422,
+        "bearing_deg": 62.7,
         "half_width_m": 15
       },
       "end_gate": {
-        "lat": 39.289721,
-        "lng": -77.727237,
-        "bearing_deg": 282.3,
+        "lat": 39.289678,
+        "lng": -77.727422,
+        "bearing_deg": 242.7,
         "half_width_m": 15
       },
-      "waypoint_count": 950,
+      "waypoint_count": 944,
       "route_guide": {
         "version": 1,
         "lang": "en",
@@ -665,49 +659,49 @@
             "kind": "climb",
             "gain_m": 15,
             "length_m": 370,
-            "at_m": 729
+            "at_m": 746
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Farmstead Loop",
-            "at_m": 914
+            "at_m": 932
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Farmstead Loop Trail",
-            "at_m": 1004
+            "at_m": 1022
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Mountain View Trail",
-            "at_m": 1182
+            "at_m": 1200
           },
           {
             "kind": "climb",
             "gain_m": 23,
-            "length_m": 530,
-            "at_m": 1182
+            "length_m": 520,
+            "at_m": 1200
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 1632
+            "at_m": 1638
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Farmstead Loop",
-            "at_m": 1738
+            "at_m": 1744
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Piney Run Trail",
-            "at_m": 1923
+            "at_m": 1929
           },
           {
             "kind": "checkpoint",
@@ -719,51 +713,51 @@
             "kind": "climb",
             "gain_m": 29,
             "length_m": 550,
-            "at_m": 2811
+            "at_m": 2817
           },
           {
             "kind": "crossing",
             "crossing": "ford",
-            "at_m": 2876
+            "at_m": 2882
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Arnold Trail",
-            "at_m": 3258
+            "at_m": 3264
           },
           {
             "kind": "junction",
             "turn": "straight",
             "name": "Lower Sweet Run Trail",
-            "at_m": 3347
+            "at_m": 3353
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Arnold Trail",
-            "at_m": 3491
+            "at_m": 3497
           },
           {
             "kind": "climb",
             "gain_m": 34,
             "length_m": 660,
-            "at_m": 3536
+            "at_m": 3542
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 3544
+            "at_m": 3549
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Wood Thrush Trail",
-            "at_m": 3761
+            "at_m": 3766
           },
           {
             "kind": "checkpoint",
-            "at_m": 4220,
+            "at_m": 4219,
             "order": 2,
             "of": 9
           },
@@ -771,52 +765,52 @@
             "kind": "junction",
             "turn": "left",
             "name": "Butterfly Alley Trail",
-            "at_m": 4627
+            "at_m": 4633
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Bypass Trail",
-            "at_m": 4905
+            "at_m": 4910
           },
           {
             "kind": "crossing",
             "crossing": "ford",
-            "at_m": 5046
+            "at_m": 5051
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Lower Sweet Run Trail",
-            "at_m": 5177
+            "at_m": 5183
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Butterfly Alley Trail",
-            "at_m": 5365
+            "at_m": 5371
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 5365
+            "at_m": 5371
           },
           {
             "kind": "climb",
             "gain_m": 42,
             "length_m": 670,
-            "at_m": 5377
+            "at_m": 5383
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Upper Sweet Run Trail",
-            "at_m": 5687
+            "at_m": 5693
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 5687
+            "at_m": 5693
           },
           {
             "kind": "checkpoint",
@@ -828,44 +822,44 @@
             "kind": "junction",
             "turn": "right",
             "name": "Arnold Lane",
-            "at_m": 6383
+            "at_m": 6389
           },
           {
             "kind": "surface",
             "surface": "unpaved",
-            "at_m": 6383
+            "at_m": 6389
           },
           {
             "kind": "junction",
             "turn": "left",
             "name": "Old Bridge Trail",
-            "at_m": 6757
+            "at_m": 6763
           },
           {
             "kind": "surface",
             "surface": "dirt",
-            "at_m": 6757
+            "at_m": 6763
           },
           {
             "kind": "crossing",
             "crossing": "bridge",
-            "at_m": 6943
+            "at_m": 6949
           },
           {
             "kind": "climb",
             "gain_m": 23,
             "length_m": 580,
-            "at_m": 6943
+            "at_m": 6949
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Farmstead Loop",
-            "at_m": 7009
+            "at_m": 7014
           },
           {
             "kind": "lap",
-            "at_m": 7337,
+            "at_m": 7343,
             "lap": 2,
             "of": 3
           },
@@ -883,13 +877,13 @@
           },
           {
             "kind": "checkpoint",
-            "at_m": 12659,
+            "at_m": 12658,
             "order": 6,
             "of": 9
           },
           {
             "kind": "lap",
-            "at_m": 13760,
+            "at_m": 13754,
             "lap": 3,
             "of": 3
           },
@@ -915,33 +909,28 @@
             "kind": "climb",
             "gain_m": 15,
             "length_m": 390,
-            "at_m": 19789
+            "at_m": 19771
           },
           {
             "kind": "junction",
             "turn": "right",
             "name": "Derry Loop",
-            "at_m": 20183
+            "at_m": 20166
           },
           {
             "kind": "climb",
             "gain_m": 26,
             "length_m": 440,
-            "at_m": 20369
+            "at_m": 20351
           },
           {
             "kind": "finish",
-            "at_m": 21098
+            "at_m": 21097
           }
         ]
       },
       "route_guide_checked_at": null,
-      "gate_failures": [
-        {
-          "check": "stub",
-          "detail": "each lap runs out to node 11341985574 and straight back (5.8 m each way, at 426 m), under the route guide's 60 m turnaround, so no step tells a runner to turn there"
-        }
-      ]
+      "gate_failures": []
     }
   ]
 }

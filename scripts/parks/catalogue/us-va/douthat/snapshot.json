@@ -2933,20 +2933,20 @@
   "nodes": {}
  },
  "course_ends": {
-  "fetched_at": "2026-12-03",
+  "fetched_at": "2026-12-04",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-03T23:36:36Z",
+  "osm_base": "2026-12-04T05:31:22Z",
   "ends": [
    {
-    "lat": 37.907232,
-    "lng": -79.800866,
+    "lat": 37.907083,
+    "lng": -79.80077,
     "parking": [
      {
       "id": "way/1086810380",
       "lat": 37.9054624,
       "lng": -79.7979032,
-      "m": 326,
+      "m": 309,
       "tags": {
        "amenity": "parking",
        "parking": "surface"
@@ -2957,7 +2957,7 @@
       "id": "way/1086810379",
       "lat": 37.9039079,
       "lng": -79.7999554,
-      "m": 378,
+      "m": 360,
       "tags": {
        "amenity": "parking"
       },
