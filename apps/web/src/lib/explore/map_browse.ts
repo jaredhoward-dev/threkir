@@ -116,12 +116,12 @@ const DISTANCES: readonly DistanceBucket[] = ['any', 'short', 'medium', 'long', 
 const SURFACES: readonly string[] = ['road', 'trail', 'mixed'];
 export const LENSES: readonly DiscoverFilter[] = ['popular', 'official', 'featured', 'friends', 'hidden_gems'];
 
-/** The facets a URL carries (`?distance=`, `?surface=`, `?lens=`, `?heat=`,
+/** The facets a URL carries (`?distance=`, `?surface=`, `?route_lens=`, `?heat=`,
  *  `?clubs=`); anything unknown is the default. */
-export function parseFacets(params: URLSearchParams): MapFacets {
+export function parseFacets(params: Pick<URLSearchParams, 'get'>): MapFacets {
 	const d = params.get('distance');
 	const s = params.get('surface');
-	const l = params.get('lens');
+	const l = params.get('route_lens');
 	return {
 		distance: d && (DISTANCES as readonly string[]).includes(d) ? (d as DistanceBucket) : 'any',
 		surface: s && SURFACES.includes(s) ? s : null,
@@ -209,16 +209,16 @@ export function buildRouteHref(at: MapAt): string {
  */
 export function browseHref(
 	path: string,
-	current: URLSearchParams,
+	current: { toString(): string },
 	state: { layers: readonly MapLayerId[]; facets: MapFacets; query: string; list: boolean; sort?: ExploreSort },
 	fallback: readonly MapLayerId[] = DEFAULT_LAYERS,
 ): string {
-	const p = new URLSearchParams(current);
+	const p = new URLSearchParams(current.toString());
 	const set = (key: string, value: string | null) => (value === null ? p.delete(key) : p.set(key, value));
 	set('show', layersParam(state.layers, fallback));
 	set('distance', state.facets.distance === 'any' ? null : state.facets.distance);
 	set('surface', state.facets.surface);
-	set('lens', state.facets.lens === 'popular' ? null : state.facets.lens);
+	set('route_lens', state.facets.lens === 'popular' ? null : state.facets.lens);
 	set('heat', state.facets.heat === 'popular' ? null : state.facets.heat);
 	set('clubs', state.facets.clubs ? '1' : null);
 	set('sort', !state.sort || state.sort === 'nearest' ? null : state.sort);

@@ -203,7 +203,7 @@ test.describe('Explore does what the old map pages did', () => {
 			bodies.push(route.request().postDataJSON() as Record<string, unknown>);
 			await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
 		});
-		await page.goto('/explore?show=routes&lens=featured&distance=medium');
+		await page.goto('/explore?show=routes&route_lens=featured&distance=medium');
 		await expect.poll(() => bodies.length, { timeout: 15_000 }).toBeGreaterThan(0);
 		const last = bodies[bodies.length - 1];
 		expect(last.p_filter).toBe('featured');

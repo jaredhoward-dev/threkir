@@ -57,7 +57,7 @@ the template's control stack; `onparkpick` opens a park's card instead of follow
 link; `onready` hands the map over), with the other layers painted onto it by
 `lib/explore/explore_overlays.ts`.
 
-**Facets.** Routes: the lens (`?lens=`, Popular by default; Friends only signed in), distance (`?distance=`) and surface (`?surface=`), the last two also narrowing Segments. Heat: the source (`?heat=mine`, signed in only) and club pins (`?clubs=1`). Each group shows only while its layer is on. The list sorts by nearest to the map's centre, most run or name (`?sort=`).
+**Facets.** Routes: the lens (`?route_lens=`, not `?lens=` because the icon-font scanner reads a quoted `'lens'` as an icon; Popular by default; Friends only signed in), distance (`?distance=`) and surface (`?surface=`), the last two also narrowing Segments. Heat: the source (`?heat=mine`, signed in only) and club pins (`?clubs=1`). Each group shows only while its layer is on. The list sorts by nearest to the map's centre, most run or name (`?sort=`).
 
 **Empty view.** The closest item per layer with its distance: parks and segments from the loaded catalogues, routes and races from `explore_nearest` (migration `20280126100000`, same visibility and lens as the viewport reads), and "Build a route here", which opens `/routes/new?at=lat,lng,zoom`.
 

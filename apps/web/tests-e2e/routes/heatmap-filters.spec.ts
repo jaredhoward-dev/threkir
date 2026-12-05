@@ -301,7 +301,7 @@ test.describe('Explore Filters: lens and distance (web)', () => {
 		// so its count is >=1 and never exceeds the popular count.
 		await setFacet(page, 'explore-filter-lens', 'featured');
 		await expect(lens).toHaveValue('featured');
-		await expect(page).toHaveURL(/lens=featured/);
+		await expect(page).toHaveURL(/route_lens=featured/);
 		await expect(page.getByTestId('explore-filter-count')).toHaveText('1');
 		await expect.poll(() => routeRows(page).count(), { timeout: 6000 }).toBeLessThanOrEqual(popularN);
 		expect(await routeRows(page).count()).toBeGreaterThanOrEqual(1);

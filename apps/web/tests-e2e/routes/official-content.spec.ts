@@ -156,7 +156,7 @@ test.describe('official content (web)', () => {
 
 		await page.getByTestId('explore-filters-toggle').click();
 		await page.getByTestId('explore-filter-lens').selectOption('official');
-		await expect(page).toHaveURL(/lens=official/);
+		await expect(page).toHaveURL(/route_lens=official/);
 		await page.getByTestId('explore-filters-done').click();
 		await expect(personalRow).toHaveCount(0, { timeout: 10_000 });
 		await expect(officialRow).toHaveCount(1);

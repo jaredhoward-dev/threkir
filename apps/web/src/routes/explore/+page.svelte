@@ -132,7 +132,7 @@
 			list: next.list ?? listOpen,
 			sort: next.sort ?? sort,
 		});
-		void goto(href, { replaceState: !push, keepFocus: true, noScroll: true });
+		void goto(href, { replaceState: !push, noScroll: true });
 	}
 
 	let queryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -555,19 +555,6 @@
 		}
 	}
 
-	const isEmpty = $derived(sheet === 'empty');
-	$effect(() => {
-		const c = center;
-		const r = read;
-		clearTimeout(nearestTimer);
-		if (!isEmpty || !c) {
-			closest = [];
-			return;
-		}
-		nearestTimer = setTimeout(() => void findClosest(c, r), 300);
-		return () => clearTimeout(nearestTimer);
-	});
-
 	// --- Selection: pushed, so back closes the card before leaving ------------
 
 	let pick = $state<Item[] | null>(null);
@@ -759,6 +746,19 @@
 			? ('selected' as const)
 			: sheetState({ selected: selected !== null, layersOn: on.length, failed, loading, inView: inView.length }),
 	);
+	const isEmpty = $derived(sheet === 'empty');
+	$effect(() => {
+		const c = center;
+		const r = read;
+		clearTimeout(nearestTimer);
+		if (!isEmpty || !c) {
+			closest = [];
+			return;
+		}
+		nearestTimer = setTimeout(() => void findClosest(c, r), 300);
+		return () => clearTimeout(nearestTimer);
+	});
+
 	const summary = $derived(layerSummary(on, (id) => layerLabel[id](), m('mapBrowse.nothingShown')));
 	const countLine = $derived(
 		capped ? m('mapBrowse.inViewCapped', { count: inView.length }) : m('mapBrowse.inView', { count: inView.length }),

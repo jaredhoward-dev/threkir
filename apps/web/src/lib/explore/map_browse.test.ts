@@ -73,14 +73,14 @@ test('filtersBadgeCount counts the narrowing facets, never the layers, the heat 
 });
 
 test('parseFacets reads every facet and ignores unknown values', () => {
-	assert.deepEqual(parseFacets(new URLSearchParams('distance=medium&surface=trail&lens=hidden_gems&heat=mine&clubs=1')), {
+	assert.deepEqual(parseFacets(new URLSearchParams('distance=medium&surface=trail&route_lens=hidden_gems&heat=mine&clubs=1')), {
 		distance: 'medium',
 		surface: 'trail',
 		lens: 'hidden_gems',
 		heat: 'mine',
 		clubs: true,
 	});
-	assert.deepEqual(parseFacets(new URLSearchParams('distance=far&surface=lava&lens=secret&heat=all&clubs=yes')), ANY_FACETS);
+	assert.deepEqual(parseFacets(new URLSearchParams('distance=far&surface=lava&route_lens=secret&heat=all&clubs=yes')), ANY_FACETS);
 });
 
 test('browseHref writes only what differs from the defaults and keeps other params', () => {
@@ -98,15 +98,15 @@ test('browseHref writes only what differs from the defaults and keeps other para
 	);
 	assert.equal(browseHref('/explore', new URLSearchParams('view=list'), { ...base, layers: [] }), '/explore?show=none');
 	assert.equal(
-		browseHref('/explore', new URLSearchParams('lens=official&sort=name'), {
+		browseHref('/explore', new URLSearchParams('route_lens=official&sort=name'), {
 			...base,
 			layers: ['routes', 'heat'],
 			facets: { ...ANY_FACETS, lens: 'featured', heat: 'mine', clubs: true },
 			sort: 'most_run',
 		}),
-		'/explore?lens=featured&sort=most_run&show=routes%2Cheat&heat=mine&clubs=1',
+		'/explore?route_lens=featured&sort=most_run&show=routes%2Cheat&heat=mine&clubs=1',
 	);
-	assert.equal(browseHref('/explore', new URLSearchParams('sort=name&lens=friends'), { ...base, sort: 'nearest' }), '/explore');
+	assert.equal(browseHref('/explore', new URLSearchParams('sort=name&route_lens=friends'), { ...base, sort: 'nearest' }), '/explore');
 });
 
 test('parseSort: the three orders, nearest by default', () => {

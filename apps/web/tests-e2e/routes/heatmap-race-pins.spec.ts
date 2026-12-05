@@ -112,7 +112,7 @@ test.describe.serial('Heatmap upcoming race pins (web)', () => {
 		await expect.poll(visibility).toBe('visible');
 
 		await page.getByTestId('explore-filter-lens').selectOption('official');
-		await expect(page).toHaveURL(/lens=official/);
+		await expect(page).toHaveURL(/route_lens=official/);
 		await page.getByTestId('explore-filters-done').click();
 		await expect(page.getByTestId(`explore-row-races-${VERIFIED_ID}`)).toHaveCount(0, { timeout: 15_000 });
 	});
