@@ -275,6 +275,12 @@ class Preferences extends ChangeNotifier {
   // must get its own wizard decision).
   static const _kSetupWizardDismissed = 'setup_wizard_dismissed';
 
+  // The recommended app version whose update prompt this device has already
+  // shown (decisions § 2874), so the prompt appears once per recommended
+  // version rather than on every launch. Device-local, not account-scoped.
+  static const _kUpdatePromptDismissedVersion =
+      'update_prompt_dismissed_version';
+
   // Legacy key — a single weekly distance goal in km. Migrated into the
   // richer [goals] list on first launch of the new build, then removed.
   static const _kLegacyWeeklyGoalKm = 'weekly_goal_km';
@@ -315,6 +321,7 @@ class Preferences extends ChangeNotifier {
   bool _showRawTrack = false;
   bool _sentryOptOut = false;
   bool _setupWizardDismissed = false;
+  String? _updatePromptDismissedVersion;
 
   /// The Apple Watch mirror seam. Injectable so a test can observe the push
   /// without a platform channel; see [_pushAppleWatchPrefs].
@@ -454,6 +461,15 @@ class Preferences extends ChangeNotifier {
     _setupWizardDismissed = v;
     await _prefs.setBool(_kSetupWizardDismissed, v);
     notifyListeners();
+  }
+
+  /// The recommended app version whose update prompt was already shown on
+  /// this device (decisions § 2874); null when none was.
+  String? get updatePromptDismissedVersion => _updatePromptDismissedVersion;
+
+  Future<void> setUpdatePromptDismissedVersion(String version) async {
+    _updatePromptDismissedVersion = version;
+    await _prefs.setString(_kUpdatePromptDismissedVersion, version);
   }
 
   /// Convenience: should newly-saved runs be marked `is_public=true`?
@@ -783,6 +799,8 @@ class Preferences extends ChangeNotifier {
     _showRawTrack = _prefs.getBool(_kShowRawTrack) ?? false;
     _sentryOptOut = _prefs.getBool(_kSentryOptOut) ?? false;
     _setupWizardDismissed = _prefs.getBool(_kSetupWizardDismissed) ?? false;
+    _updatePromptDismissedVersion =
+        _prefs.getString(_kUpdatePromptDismissedVersion);
 
     final existingDeviceId = _prefs.getString(_kDeviceId);
     if (existingDeviceId != null && existingDeviceId.isNotEmpty) {

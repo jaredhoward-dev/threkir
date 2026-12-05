@@ -14,6 +14,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'active_plan_cache.dart';
 import 'apple_watch_route_bridge.dart';
 import 'audio_cues.dart';
+import 'app_update_gate.dart';
 import 'auth_stream_error.dart';
 import 'background_sync.dart';
 import 'crash_context.dart';
@@ -912,12 +913,23 @@ class _RunAppState extends State<RunApp> {
     // dependency stays app → widget.
     _syncUndoWindow();
     widget.preferences.addListener(_syncUndoWindow);
+    final api = widget.apiClient;
+    if (api != null) {
+      _updateGate = AppUpdateGate.forApi(
+        api,
+        navigatorKey: appNavigatorKey,
+        preferences: widget.preferences,
+      )..start();
+    }
   }
+
+  AppUpdateGate? _updateGate;
 
   void _syncUndoWindow() => setUndoWindowS(widget.preferences.undoWindowS);
 
   @override
   void dispose() {
+    _updateGate?.dispose();
     widget.preferences.removeListener(_syncUndoWindow);
     super.dispose();
   }
