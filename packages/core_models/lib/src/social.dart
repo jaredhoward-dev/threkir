@@ -448,7 +448,7 @@ class ParkCourseSummary {
   /// (`global_segments`) as an embed, never `waypoints`.
   static const String select =
       'id, park_id, slug, status, laps, course_shape, '
-      'global_segments(id, name, distance_m, preview)';
+      'global_segments(id, name, distance_m, surface, preview)';
 
   final String id;
   final String parkId;
@@ -459,6 +459,10 @@ class ParkCourseSummary {
   final String segmentId;
   final String name;
   final double distanceM;
+
+  /// `road`, `trail` or `mixed` for a catalogue course; null when the segment
+  /// has none. Read by the Races & courses course filter.
+  final String? surface;
 
   /// `global_segments.preview` as stored, `{line, box}`; the app reads it with
   /// `parseCoursePreview`.
@@ -474,6 +478,7 @@ class ParkCourseSummary {
     required this.segmentId,
     required this.name,
     required this.distanceM,
+    this.surface,
     this.preview,
   });
 
@@ -495,6 +500,10 @@ class ParkCourseSummary {
       distanceM: distance is num
           ? distance.toDouble()
           : double.tryParse('$distance') ?? double.nan,
+      surface: switch (segment['surface']) {
+        final String s when s.trim().isNotEmpty => s,
+        _ => null,
+      },
       preview: segment['preview'],
     );
   }
