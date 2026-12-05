@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show AppIconSize, PageHeader, PushedPage;
 
 import '../l10n/gen/app_localizations.dart';
-import '../screen_names.dart';
 import '../widgets/top_banner.dart';
 
 /// The page an installed build below the policy's minimum version sees
@@ -51,6 +50,8 @@ class _AppUpdateRequiredScreenState extends State<AppUpdateRequiredScreen> {
       canPop: false,
       child: PushedPage(
         title: l10n.updateRequiredTitle,
+        // No back button: the page cannot be left until the app is updated.
+        leading: const SizedBox.shrink(),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
@@ -97,17 +98,4 @@ class _AppUpdateRequiredScreenState extends State<AppUpdateRequiredScreen> {
       ),
     );
   }
-}
-
-/// The route the blocking page is pushed on. It reports no way back, so the
-/// page's bar shows no back button.
-class AppUpdateRequiredRoute extends MaterialPageRoute<void> {
-  AppUpdateRequiredRoute({required Future<void> Function() onUpdate})
-      : super(
-          builder: (_) => AppUpdateRequiredScreen(onUpdate: onUpdate),
-          settings: ScreenName.appUpdateRequired.settings,
-        );
-
-  @override
-  bool get impliesAppBarDismissal => false;
 }

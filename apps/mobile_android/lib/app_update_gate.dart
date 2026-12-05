@@ -11,6 +11,7 @@ import 'app_version_policy.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'preferences.dart';
 import 'review_prompt.dart' as review;
+import 'screen_names.dart';
 import 'screens/app_update_required_screen.dart';
 import 'screens/run_screen.dart' show runSessionBusy;
 import 'widgets/top_banner.dart';
@@ -137,7 +138,7 @@ class AppUpdateGate with WidgetsBindingObserver {
 
   bool _checking = false;
   DateTime? _backgroundedAt;
-  AppUpdateRequiredRoute? _blocking;
+  MaterialPageRoute<void>? _blocking;
   ({AppUpdateRequirement requirement, String? recommended})? _waiting;
 
   /// Whether the blocking page is up.
@@ -236,7 +237,10 @@ class AppUpdateGate with WidgetsBindingObserver {
     if (blocking) return;
     final navigator = navigatorKey.currentState;
     if (navigator == null) return;
-    final route = AppUpdateRequiredRoute(onUpdate: requiredUpdate);
+    final route = MaterialPageRoute<void>(
+      settings: ScreenName.appUpdateRequired.settings,
+      builder: (_) => AppUpdateRequiredScreen(onUpdate: requiredUpdate),
+    );
     _blocking = route;
     try {
       unawaited(navigator.push(route));
