@@ -600,12 +600,14 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
               AppBarAction(
                 icon: const Icon(Icons.replay),
                 label: l10n.gymRoutineRepeatLast,
+                description: l10n.gymRoutineRepeatLastDescription,
                 onPressed: busy ? null : () => _repeatLast(w),
               ),
               if (_routineStoreReady)
                 AppBarAction(
                   icon: const Icon(Icons.list_alt),
                   label: l10n.gymRoutineSaveAsRoutine,
+                  description: l10n.gymRoutineSaveAsRoutineDescription,
                   onPressed: busy ? null : () => _saveAsRoutine(w),
                 ),
               AppBarAction(

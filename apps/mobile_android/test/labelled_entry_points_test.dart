@@ -230,7 +230,7 @@ void main() {
       final block = today.substring(start, end);
       expect('IconButton('.allMatches(block).length, 0);
       expect(block.contains('NotificationBell('), isFalse);
-      expect(block.contains('PopupMenuButton'), isTrue,
+      expect(block.contains('AppMenuButton('), isTrue,
           reason: 'Add run and Import stay in the overflow (decisions § 2281)');
     });
 

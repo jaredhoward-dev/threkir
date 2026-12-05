@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSpace, IdentityAvatar, ListCard, LoadingState, PageHeader, PushedPage;
+    show AppBarAction, AppMenuButton, AppSpace, IdentityAvatar, ListCard, LoadingState, PageHeader, PushedPage;
 import 'package:flutter/services.dart';
 
 import '../auth_error.dart';
@@ -550,17 +550,20 @@ class _CoachingScreenState extends State<CoachingScreen> {
       title: Text(a.displayName ?? l10n.coachingRunner,
           maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(l10n.coachingCoachingSince(_sinceLabel(a.acceptedAt))),
-      trailing: PopupMenuButton<String>(
-        onSelected: (v) {
-          if (v == 'review') {
-            _openAthlete(a);
-          } else if (v == 'remove') {
-            _removeAthlete(a);
-          }
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(value: 'review', child: Text(l10n.coachingReview)),
-          PopupMenuItem(value: 'remove', child: Text(l10n.coachingRemove)),
+      trailing: AppMenuButton(
+        actions: [
+          AppBarAction(
+            icon: const Icon(Icons.insights_outlined),
+            label: l10n.coachingReview,
+            description: l10n.coachingReviewDescription,
+            onPressed: () => _openAthlete(a),
+          ),
+          AppBarAction(
+            icon: const Icon(Icons.person_remove_outlined),
+            label: l10n.coachingRemove,
+            destructive: true,
+            onPressed: () => _removeAthlete(a),
+          ),
         ],
       ),
       onTap: () => _openAthlete(a),

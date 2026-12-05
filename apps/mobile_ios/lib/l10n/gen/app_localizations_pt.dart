@@ -25070,6 +25070,261 @@ class AppLocalizationsPt extends AppLocalizations {
   String listAndEnd(String first, String second) {
     return '$first e $second';
   }
+
+  @override
+  String get coachingReviewDescription =>
+      'Ver as corridas e o progresso do plano';
+
+  @override
+  String get gearRotationManageDescription =>
+      'Escolher o equipamento desta rotação';
+
+  @override
+  String get gearRotationRenameDescription => 'Dar um novo nome a esta rotação';
+
+  @override
+  String get gearRetireDescription => 'Deixar de o sugerir para novas corridas';
+
+  @override
+  String get gearRestoreDescription => 'Voltar a sugeri-lo para novas corridas';
+
+  @override
+  String get planDetailDuplicateWeekDescription =>
+      'Inserir uma cópia e adiar as semanas seguintes';
+
+  @override
+  String get planDetailMarkRecoveryDescription =>
+      'Aliviar esta semana para recuperar';
+
+  @override
+  String get planDetailRepeatWeekDescription =>
+      'Repetir os treinos desta semana na próxima';
+
+  @override
+  String get integrationsSyncNowDescription =>
+      'Obter as atividades mais recentes do Strava';
+
+  @override
+  String get integrationsStravaSyncHistoryDescription =>
+      'Trazer atividades mais antigas';
+
+  @override
+  String get integrationsDisconnectDescription =>
+      'Deixar de sincronizar com o Strava';
+
+  @override
+  String get devicesRenameDescription => 'Dar um novo nome a este dispositivo';
+
+  @override
+  String get devicesEditOverridesDescription =>
+      'Definições só para este dispositivo';
+
+  @override
+  String get routeDetailShareLinkDescription =>
+      'Um link que qualquer pessoa pode abrir';
+
+  @override
+  String get routeDetailSendToFollowerDescription =>
+      'Enviar por mensagem direta';
+
+  @override
+  String get routeDetailShareAsImageDescription =>
+      'Uma imagem do mapa e das estatísticas';
+
+  @override
+  String get routeDetailShareAsGpxDescription =>
+      'Um ficheiro para um relógio ou outra app';
+
+  @override
+  String get routeDetailShareAsGpxMarkersDescription =>
+      'GPX com os seus marcadores como pontos de passagem';
+
+  @override
+  String get routeDetailShareAsKmlDescription =>
+      'Para o Google Earth e ferramentas de mapas';
+
+  @override
+  String get routeDetailSendToWatchDescription => 'Segui-la no seu relógio';
+
+  @override
+  String get routeDetailSendToAppleWatchDescription =>
+      'Segui-la no seu Apple Watch';
+
+  @override
+  String get eventResultApproveDescription =>
+      'Marcar este tempo como verificado';
+
+  @override
+  String get eventResultUnverifyDescription =>
+      'Retirar a verificação deste tempo';
+
+  @override
+  String get eventResultEditDescription => 'Corrigir o tempo ou os detalhes';
+
+  @override
+  String get messagesMuteDescription => 'Sem notificações desta conversa';
+
+  @override
+  String get messagesUnmuteDescription =>
+      'Voltar a receber notificações desta conversa';
+
+  @override
+  String get messagesArchiveDescription => 'Retirar da caixa de entrada';
+
+  @override
+  String get messagesUnarchiveDescription => 'Voltar a pôr na caixa de entrada';
+
+  @override
+  String get messagesMarkUnreadDescription =>
+      'Manter assinalada para voltar mais tarde';
+
+  @override
+  String get groupsMakeAdminDescription =>
+      'Passa a poder gerir os membros do grupo';
+
+  @override
+  String get groupsRemoveAdminDescription => 'Continua no grupo como membro';
+
+  @override
+  String get groupsMakeOwnerDescription => 'Passar o grupo para esta pessoa';
+
+  @override
+  String get historyAddPastRunDescription => 'Uma corrida feita sem a app';
+
+  @override
+  String get dashboardImportRunsDescription =>
+      'Do Strava, Garmin, Saúde ou ficheiros GPX';
+
+  @override
+  String get coachHistoryDescription => 'As suas conversas anteriores';
+
+  @override
+  String get guidedRunsDescription => 'Corridas com um treinador ao ouvido';
+
+  @override
+  String get coachingDescription =>
+      'Treinar outros corredores ou encontrar um treinador';
+
+  @override
+  String get gymRoutineRepeatLastDescription =>
+      'Registar este treino outra vez hoje';
+
+  @override
+  String get gymRoutineSaveAsRoutineDescription =>
+      'Reutilizar estes exercícios da próxima vez';
+
+  @override
+  String get routeBuilderGenerateLoopDescription =>
+      'Criar um circuito com a distância escolhida';
+
+  @override
+  String get routeBuilderPointListDescription =>
+      'Ver e editar cada ponto por ordem';
+
+  @override
+  String get routeDetailBookmarkRouteDescription =>
+      'Guardá-la com as suas rotas guardadas';
+
+  @override
+  String get routeDetailRemoveBookmarkDescription =>
+      'Retirá-la das suas rotas guardadas';
+
+  @override
+  String get routeDetailSaveForOfflineDescription =>
+      'Guardar o mapa neste telemóvel para quando não houver rede';
+
+  @override
+  String get routeDetailRemoveOfflineSaveDescription =>
+      'Libertar o espaço que ocupa neste telemóvel';
+
+  @override
+  String get courseDriveDescription =>
+      'Conduzir até cada ponto com notas faladas';
+
+  @override
+  String get routeDetailStarForWatchDescription =>
+      'Pô-la na lista de rotas do seu relógio';
+
+  @override
+  String get routeDetailUnstarRouteDescription =>
+      'Retirá-la da lista de rotas do seu relógio';
+
+  @override
+  String get routeDetailMakePublicDescription =>
+      'Qualquer pessoa pode encontrá-la e corrê-la';
+
+  @override
+  String get routeDetailMakePrivateDescription => 'Fica visível só para si';
+
+  @override
+  String get routeDetailTransferToClubDescription =>
+      'Passá-la para um dos seus clubes';
+
+  @override
+  String get routeDetailManageClubDescription => 'Mudar o clube a que pertence';
+
+  @override
+  String get runDetailSharePrDescription =>
+      'Um cartão para o seu novo recorde pessoal';
+
+  @override
+  String get runDetailSaveAsRouteDescription =>
+      'Voltar a correr o mesmo percurso mais tarde';
+
+  @override
+  String get runDetailMakePublicDescription =>
+      'Os outros podem ver esta corrida';
+
+  @override
+  String get runDetailMakePrivateDescription =>
+      'Esta corrida fica visível só para si';
+
+  @override
+  String get runDetailRecalculateDistanceDescription =>
+      'Medi-la de novo a partir do trajeto GPS';
+
+  @override
+  String get simWatchPushWorkoutDescription =>
+      'Enviar o treino de hoje para o relógio';
+
+  @override
+  String get simWatchPushCourseDescription => 'Enviar um percurso para seguir';
+
+  @override
+  String get simWatchPushRoadbookDescription => 'Enviar as notas de cada troço';
+
+  @override
+  String get watchScreensDescription => 'Escolher o que cada ecrã mostra';
+
+  @override
+  String get planDetailAdjustPlanDescription =>
+      'Mudar os dias, o volume ou o objetivo';
+
+  @override
+  String get planDetailEditDetailsDescription => 'O nome, as notas e a prova';
+
+  @override
+  String get planDetailShiftDatesDescription =>
+      'Antecipar ou adiar todos os treinos';
+
+  @override
+  String get planDetailChangeRaceDateDescription =>
+      'Ajustar o plano a uma nova data de prova';
+
+  @override
+  String get planDetailExportMarkdownDescription =>
+      'Um ficheiro de texto para ler ou imprimir';
+
+  @override
+  String get planDetailExportJsonDescription =>
+      'Um ficheiro de dados para outras apps';
+
+  @override
+  String get planDetailRestartPlanDescription => 'Recomeçar na primeira semana';
+
+  @override
+  String get planDetailAssignedByDescription =>
+      'Ver o treinador que definiu este plano';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -50116,4 +50371,259 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String listAndEnd(String first, String second) {
     return '$first e $second';
   }
+
+  @override
+  String get coachingReviewDescription =>
+      'Ver as corridas e o progresso do plano';
+
+  @override
+  String get gearRotationManageDescription =>
+      'Escolher o equipamento desta rotação';
+
+  @override
+  String get gearRotationRenameDescription => 'Dar um novo nome a esta rotação';
+
+  @override
+  String get gearRetireDescription => 'Parar de sugerir para novas corridas';
+
+  @override
+  String get gearRestoreDescription => 'Voltar a sugerir para novas corridas';
+
+  @override
+  String get planDetailDuplicateWeekDescription =>
+      'Inserir uma cópia e adiar as semanas seguintes';
+
+  @override
+  String get planDetailMarkRecoveryDescription =>
+      'Aliviar esta semana para se recuperar';
+
+  @override
+  String get planDetailRepeatWeekDescription =>
+      'Repetir os treinos desta semana na próxima';
+
+  @override
+  String get integrationsSyncNowDescription =>
+      'Buscar as atividades mais recentes do Strava';
+
+  @override
+  String get integrationsStravaSyncHistoryDescription =>
+      'Trazer atividades mais antigas';
+
+  @override
+  String get integrationsDisconnectDescription =>
+      'Parar de sincronizar com o Strava';
+
+  @override
+  String get devicesRenameDescription => 'Dar um novo nome a este dispositivo';
+
+  @override
+  String get devicesEditOverridesDescription =>
+      'Configurações só para este dispositivo';
+
+  @override
+  String get routeDetailShareLinkDescription =>
+      'Um link que qualquer pessoa pode abrir';
+
+  @override
+  String get routeDetailSendToFollowerDescription =>
+      'Enviar por mensagem direta';
+
+  @override
+  String get routeDetailShareAsImageDescription =>
+      'Uma imagem do mapa e das estatísticas';
+
+  @override
+  String get routeDetailShareAsGpxDescription =>
+      'Um arquivo para um relógio ou outro app';
+
+  @override
+  String get routeDetailShareAsGpxMarkersDescription =>
+      'GPX com seus marcadores como pontos de passagem';
+
+  @override
+  String get routeDetailShareAsKmlDescription =>
+      'Para o Google Earth e ferramentas de mapas';
+
+  @override
+  String get routeDetailSendToWatchDescription => 'Seguir no seu relógio';
+
+  @override
+  String get routeDetailSendToAppleWatchDescription =>
+      'Seguir no seu Apple Watch';
+
+  @override
+  String get eventResultApproveDescription =>
+      'Marcar este tempo como verificado';
+
+  @override
+  String get eventResultUnverifyDescription =>
+      'Retirar a verificação deste tempo';
+
+  @override
+  String get eventResultEditDescription => 'Corrigir o tempo ou os detalhes';
+
+  @override
+  String get messagesMuteDescription => 'Sem notificações desta conversa';
+
+  @override
+  String get messagesUnmuteDescription =>
+      'Voltar a receber notificações desta conversa';
+
+  @override
+  String get messagesArchiveDescription => 'Tirar da caixa de entrada';
+
+  @override
+  String get messagesUnarchiveDescription => 'Voltar para a caixa de entrada';
+
+  @override
+  String get messagesMarkUnreadDescription =>
+      'Manter marcada para voltar depois';
+
+  @override
+  String get groupsMakeAdminDescription =>
+      'Passa a poder gerenciar os membros do grupo';
+
+  @override
+  String get groupsRemoveAdminDescription => 'Continua no grupo como membro';
+
+  @override
+  String get groupsMakeOwnerDescription => 'Passar o grupo para essa pessoa';
+
+  @override
+  String get historyAddPastRunDescription => 'Uma corrida feita sem o app';
+
+  @override
+  String get dashboardImportRunsDescription =>
+      'Do Strava, Garmin, Saúde ou arquivos GPX';
+
+  @override
+  String get coachHistoryDescription => 'Suas conversas anteriores';
+
+  @override
+  String get guidedRunsDescription => 'Corridas com um treinador no ouvido';
+
+  @override
+  String get coachingDescription =>
+      'Treinar outros corredores ou encontrar um treinador';
+
+  @override
+  String get gymRoutineRepeatLastDescription =>
+      'Registrar este treino de novo hoje';
+
+  @override
+  String get gymRoutineSaveAsRoutineDescription =>
+      'Reutilizar estes exercícios na próxima vez';
+
+  @override
+  String get routeBuilderGenerateLoopDescription =>
+      'Criar um circuito com a distância escolhida';
+
+  @override
+  String get routeBuilderPointListDescription =>
+      'Ver e editar cada ponto em ordem';
+
+  @override
+  String get routeDetailBookmarkRouteDescription =>
+      'Guardar com suas rotas salvas';
+
+  @override
+  String get routeDetailRemoveBookmarkDescription =>
+      'Tirar das suas rotas salvas';
+
+  @override
+  String get routeDetailSaveForOfflineDescription =>
+      'Guardar o mapa neste celular para quando não houver sinal';
+
+  @override
+  String get routeDetailRemoveOfflineSaveDescription =>
+      'Liberar o espaço que ocupa neste celular';
+
+  @override
+  String get courseDriveDescription =>
+      'Dirigir até cada ponto com notas faladas';
+
+  @override
+  String get routeDetailStarForWatchDescription =>
+      'Colocar na lista de rotas do seu relógio';
+
+  @override
+  String get routeDetailUnstarRouteDescription =>
+      'Tirar da lista de rotas do seu relógio';
+
+  @override
+  String get routeDetailMakePublicDescription =>
+      'Qualquer pessoa pode encontrar e correr';
+
+  @override
+  String get routeDetailMakePrivateDescription => 'Só você pode ver';
+
+  @override
+  String get routeDetailTransferToClubDescription =>
+      'Passar para um dos seus clubes';
+
+  @override
+  String get routeDetailManageClubDescription => 'Mudar o clube a que pertence';
+
+  @override
+  String get runDetailSharePrDescription =>
+      'Um cartão para seu novo recorde pessoal';
+
+  @override
+  String get runDetailSaveAsRouteDescription =>
+      'Correr o mesmo percurso de novo depois';
+
+  @override
+  String get runDetailMakePublicDescription =>
+      'Outras pessoas podem ver esta corrida';
+
+  @override
+  String get runDetailMakePrivateDescription => 'Só você pode ver esta corrida';
+
+  @override
+  String get runDetailRecalculateDistanceDescription =>
+      'Medir de novo a partir do trajeto GPS';
+
+  @override
+  String get simWatchPushWorkoutDescription =>
+      'Enviar o treino de hoje para o relógio';
+
+  @override
+  String get simWatchPushCourseDescription => 'Enviar um percurso para seguir';
+
+  @override
+  String get simWatchPushRoadbookDescription =>
+      'Enviar as notas de cada trecho';
+
+  @override
+  String get watchScreensDescription => 'Escolher o que cada tela mostra';
+
+  @override
+  String get planDetailAdjustPlanDescription =>
+      'Mudar os dias, o volume ou o objetivo';
+
+  @override
+  String get planDetailEditDetailsDescription => 'O nome, as notas e a prova';
+
+  @override
+  String get planDetailShiftDatesDescription =>
+      'Antecipar ou adiar todos os treinos';
+
+  @override
+  String get planDetailChangeRaceDateDescription =>
+      'Ajustar o plano a uma nova data de prova';
+
+  @override
+  String get planDetailExportMarkdownDescription =>
+      'Um arquivo de texto para ler ou imprimir';
+
+  @override
+  String get planDetailExportJsonDescription =>
+      'Um arquivo de dados para outros apps';
+
+  @override
+  String get planDetailRestartPlanDescription => 'Recomeçar na primeira semana';
+
+  @override
+  String get planDetailAssignedByDescription =>
+      'Ver o treinador que definiu este plano';
 }

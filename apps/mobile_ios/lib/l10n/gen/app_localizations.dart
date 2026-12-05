@@ -38723,6 +38723,420 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first}, and {second}'**
   String listAndEnd(String first, String second);
+
+  /// Menu row description under Review on an athlete row
+  ///
+  /// In en, this message translates to:
+  /// **'See their runs and how their plan is going'**
+  String get coachingReviewDescription;
+
+  /// Menu row description under Edit gear on a gear rotation
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the gear in this rotation'**
+  String get gearRotationManageDescription;
+
+  /// Menu row description under Rename on a gear rotation
+  ///
+  /// In en, this message translates to:
+  /// **'Give this rotation a new name'**
+  String get gearRotationRenameDescription;
+
+  /// Menu row description under Retire on a piece of gear
+  ///
+  /// In en, this message translates to:
+  /// **'Stop suggesting it for new runs'**
+  String get gearRetireDescription;
+
+  /// Menu row description under Restore on a retired piece of gear
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest it for new runs again'**
+  String get gearRestoreDescription;
+
+  /// Week menu row description under Duplicate week
+  ///
+  /// In en, this message translates to:
+  /// **'Insert a copy and move later weeks back'**
+  String get planDetailDuplicateWeekDescription;
+
+  /// Week menu row description under Make recovery week
+  ///
+  /// In en, this message translates to:
+  /// **'Ease this week off so you can recover'**
+  String get planDetailMarkRecoveryDescription;
+
+  /// Week menu row description under Repeat week
+  ///
+  /// In en, this message translates to:
+  /// **'Do this week\'s workouts again next week'**
+  String get planDetailRepeatWeekDescription;
+
+  /// Strava menu row description under Sync now
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch your latest Strava activities'**
+  String get integrationsSyncNowDescription;
+
+  /// Strava menu row description under Sync older history
+  ///
+  /// In en, this message translates to:
+  /// **'Bring in activities from further back'**
+  String get integrationsStravaSyncHistoryDescription;
+
+  /// Strava menu row description under Disconnect
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing with Strava'**
+  String get integrationsDisconnectDescription;
+
+  /// Device menu row description under Rename
+  ///
+  /// In en, this message translates to:
+  /// **'Give this device a new name'**
+  String get devicesRenameDescription;
+
+  /// Device menu row description under Edit overrides
+  ///
+  /// In en, this message translates to:
+  /// **'Settings that apply only on this device'**
+  String get devicesEditOverridesDescription;
+
+  /// Route share menu row description under Share link
+  ///
+  /// In en, this message translates to:
+  /// **'A link anyone can open'**
+  String get routeDetailShareLinkDescription;
+
+  /// Route share menu row description under Send to a follower
+  ///
+  /// In en, this message translates to:
+  /// **'Send it in a direct message'**
+  String get routeDetailSendToFollowerDescription;
+
+  /// Route share menu row description under Share as image
+  ///
+  /// In en, this message translates to:
+  /// **'A picture of the map and its stats'**
+  String get routeDetailShareAsImageDescription;
+
+  /// Route share menu row description under Share as GPX
+  ///
+  /// In en, this message translates to:
+  /// **'A file for a watch or another app'**
+  String get routeDetailShareAsGpxDescription;
+
+  /// Route share menu row description under Share as GPX + markers
+  ///
+  /// In en, this message translates to:
+  /// **'GPX with your markers as waypoints'**
+  String get routeDetailShareAsGpxMarkersDescription;
+
+  /// Route share menu row description under Share as KML
+  ///
+  /// In en, this message translates to:
+  /// **'For Google Earth and mapping tools'**
+  String get routeDetailShareAsKmlDescription;
+
+  /// Route share menu row description under Send to watch
+  ///
+  /// In en, this message translates to:
+  /// **'Follow it on your watch'**
+  String get routeDetailSendToWatchDescription;
+
+  /// Route share menu row description under Send to Apple Watch
+  ///
+  /// In en, this message translates to:
+  /// **'Follow it on your Apple Watch'**
+  String get routeDetailSendToAppleWatchDescription;
+
+  /// Result menu row description under Approve
+  ///
+  /// In en, this message translates to:
+  /// **'Mark this time as verified'**
+  String get eventResultApproveDescription;
+
+  /// Result menu row description under Unverify
+  ///
+  /// In en, this message translates to:
+  /// **'Take the verified mark off this time'**
+  String get eventResultUnverifyDescription;
+
+  /// Result menu row description under Edit
+  ///
+  /// In en, this message translates to:
+  /// **'Correct the time or its details'**
+  String get eventResultEditDescription;
+
+  /// Conversation menu row description under Mute
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications from this chat'**
+  String get messagesMuteDescription;
+
+  /// Conversation menu row description under Unmute
+  ///
+  /// In en, this message translates to:
+  /// **'Get notifications from this chat again'**
+  String get messagesUnmuteDescription;
+
+  /// Conversation menu row description under Archive
+  ///
+  /// In en, this message translates to:
+  /// **'Move it out of your inbox'**
+  String get messagesArchiveDescription;
+
+  /// Conversation menu row description under Unarchive
+  ///
+  /// In en, this message translates to:
+  /// **'Move it back to your inbox'**
+  String get messagesUnarchiveDescription;
+
+  /// Conversation menu row description under Mark as unread
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it flagged to come back to'**
+  String get messagesMarkUnreadDescription;
+
+  /// Group member menu row description under Make admin
+  ///
+  /// In en, this message translates to:
+  /// **'They can manage the group\'s members'**
+  String get groupsMakeAdminDescription;
+
+  /// Group member menu row description under Remove as admin
+  ///
+  /// In en, this message translates to:
+  /// **'They stay in the group as a member'**
+  String get groupsRemoveAdminDescription;
+
+  /// Group member menu row description under Make owner
+  ///
+  /// In en, this message translates to:
+  /// **'Hand the group over to them'**
+  String get groupsMakeOwnerDescription;
+
+  /// Menu row description under Add past run
+  ///
+  /// In en, this message translates to:
+  /// **'A run you did without the app'**
+  String get historyAddPastRunDescription;
+
+  /// Menu row description under Import runs
+  ///
+  /// In en, this message translates to:
+  /// **'From Strava, Garmin, Health or GPX files'**
+  String get dashboardImportRunsDescription;
+
+  /// Coach menu row description under Chat history
+  ///
+  /// In en, this message translates to:
+  /// **'Your earlier conversations'**
+  String get coachHistoryDescription;
+
+  /// Coach menu row description under Guided runs
+  ///
+  /// In en, this message translates to:
+  /// **'Runs with a coach in your ear'**
+  String get guidedRunsDescription;
+
+  /// Coach menu row description under Athletes & coaches
+  ///
+  /// In en, this message translates to:
+  /// **'Coach other runners or find a coach'**
+  String get coachingDescription;
+
+  /// Workout menu row description under Repeat last
+  ///
+  /// In en, this message translates to:
+  /// **'Log this workout again today'**
+  String get gymRoutineRepeatLastDescription;
+
+  /// Workout menu row description under Save as routine
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse these exercises next time'**
+  String get gymRoutineSaveAsRoutineDescription;
+
+  /// Route builder menu row description under Generate loop
+  ///
+  /// In en, this message translates to:
+  /// **'Make a loop of the distance you pick'**
+  String get routeBuilderGenerateLoopDescription;
+
+  /// Route builder menu row description under Route points
+  ///
+  /// In en, this message translates to:
+  /// **'See and edit each point in order'**
+  String get routeBuilderPointListDescription;
+
+  /// Route menu row description under Bookmark route
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it with your saved routes'**
+  String get routeDetailBookmarkRouteDescription;
+
+  /// Route menu row description under Remove bookmark
+  ///
+  /// In en, this message translates to:
+  /// **'Take it out of your saved routes'**
+  String get routeDetailRemoveBookmarkDescription;
+
+  /// Route menu row description under Save for offline use
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the map on this phone for when there is no signal'**
+  String get routeDetailSaveForOfflineDescription;
+
+  /// Route menu row description under Remove offline save
+  ///
+  /// In en, this message translates to:
+  /// **'Free the space it takes on this phone'**
+  String get routeDetailRemoveOfflineSaveDescription;
+
+  /// Route menu row description under Drive this course
+  ///
+  /// In en, this message translates to:
+  /// **'Drive to each point with spoken course notes'**
+  String get courseDriveDescription;
+
+  /// Route menu row description under Star to show on watch
+  ///
+  /// In en, this message translates to:
+  /// **'Put it in your watch\'s route list'**
+  String get routeDetailStarForWatchDescription;
+
+  /// Route menu row description under Unstar route
+  ///
+  /// In en, this message translates to:
+  /// **'Take it off your watch\'s route list'**
+  String get routeDetailUnstarRouteDescription;
+
+  /// Route menu row description under Make public
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can find and run it'**
+  String get routeDetailMakePublicDescription;
+
+  /// Route menu row description under Make private
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see it'**
+  String get routeDetailMakePrivateDescription;
+
+  /// Route menu row description under Transfer to club
+  ///
+  /// In en, this message translates to:
+  /// **'Let one of your clubs own it'**
+  String get routeDetailTransferToClubDescription;
+
+  /// Route menu row description under Detach or move to another club
+  ///
+  /// In en, this message translates to:
+  /// **'Change which club owns it'**
+  String get routeDetailManageClubDescription;
+
+  /// Run menu row description under Share PR card
+  ///
+  /// In en, this message translates to:
+  /// **'A card for your new personal record'**
+  String get runDetailSharePrDescription;
+
+  /// Run menu row description under Save as route
+  ///
+  /// In en, this message translates to:
+  /// **'Run the same way again later'**
+  String get runDetailSaveAsRouteDescription;
+
+  /// Run menu row description under Make public
+  ///
+  /// In en, this message translates to:
+  /// **'Others can see this run'**
+  String get runDetailMakePublicDescription;
+
+  /// Run menu row description under Make private
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this run'**
+  String get runDetailMakePrivateDescription;
+
+  /// Run menu row description under Recalculate distance
+  ///
+  /// In en, this message translates to:
+  /// **'Measure it again from the GPS track'**
+  String get runDetailRecalculateDistanceDescription;
+
+  /// Watch menu row description under Push workout to watch
+  ///
+  /// In en, this message translates to:
+  /// **'Send today\'s workout to the watch'**
+  String get simWatchPushWorkoutDescription;
+
+  /// Watch menu row description under Push course to watch
+  ///
+  /// In en, this message translates to:
+  /// **'Send a course to follow'**
+  String get simWatchPushCourseDescription;
+
+  /// Watch menu row description under Push roadbook to watch
+  ///
+  /// In en, this message translates to:
+  /// **'Send the notes for each stretch'**
+  String get simWatchPushRoadbookDescription;
+
+  /// Watch menu row description under Compose watch screens
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what each screen shows'**
+  String get watchScreensDescription;
+
+  /// Plan menu row description under Adjust plan
+  ///
+  /// In en, this message translates to:
+  /// **'Change your days, volume or goal'**
+  String get planDetailAdjustPlanDescription;
+
+  /// Plan menu row description under Edit plan details
+  ///
+  /// In en, this message translates to:
+  /// **'Its name, notes and race'**
+  String get planDetailEditDetailsDescription;
+
+  /// Plan menu row description under Shift dates
+  ///
+  /// In en, this message translates to:
+  /// **'Move every workout earlier or later'**
+  String get planDetailShiftDatesDescription;
+
+  /// Plan menu row description under Change race date
+  ///
+  /// In en, this message translates to:
+  /// **'Fit the plan around a new race day'**
+  String get planDetailChangeRaceDateDescription;
+
+  /// Plan menu row description under Export as Markdown
+  ///
+  /// In en, this message translates to:
+  /// **'A text file to read or print'**
+  String get planDetailExportMarkdownDescription;
+
+  /// Plan menu row description under Export as JSON
+  ///
+  /// In en, this message translates to:
+  /// **'A data file for other apps'**
+  String get planDetailExportJsonDescription;
+
+  /// Plan menu row description under Restart plan
+  ///
+  /// In en, this message translates to:
+  /// **'Start again from the first week'**
+  String get planDetailRestartPlanDescription;
+
+  /// Plan menu row description under Assigned by (the coach who set the plan)
+  ///
+  /// In en, this message translates to:
+  /// **'See the coach who set this plan'**
+  String get planDetailAssignedByDescription;
 }
 
 class _AppLocalizationsDelegate

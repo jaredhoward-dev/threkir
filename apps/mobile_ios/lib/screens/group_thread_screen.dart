@@ -805,17 +805,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
             icon: const Icon(Icons.group),
             onPressed: _openMembers,
           ),
-          PopupMenuButton<String>(
+          AppMenuButton(
             key: const ValueKey('group-menu'),
-            onSelected: (v) {
-              if (v == 'leave') _leave();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
+            actions: [
+              AppBarAction(
                 key: const ValueKey('group-leave'),
-                value: 'leave',
-                enabled: !_busy,
-                child: Text(l10n.groupsLeave),
+                icon: const Icon(Icons.logout),
+                label: l10n.groupsLeave,
+                destructive: true,
+                onPressed: _busy ? null : _leave,
               ),
             ],
           ),

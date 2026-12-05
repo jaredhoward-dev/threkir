@@ -3,7 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppSemanticColors,
+        AppMenuButton, AppSemanticColors,
         AsyncView,
         EmptyState,
         AppBarAction,
@@ -332,18 +332,29 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
             title: Text(r.name, style: theme.textTheme.titleSmall),
             subtitle: Text(l10n.gearRotationMemberCount(r.gearIds.length)),
             onTap: () => _editMembers(r),
-            trailing: PopupMenuButton<String>(
-              onSelected: (v) {
-                if (v == 'members') _editMembers(r);
-                if (v == 'rename') _rename(r);
-                if (v == 'delete') _delete(r);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: 'members', child: Text(l10n.gearRotationManage)),
-                PopupMenuItem(
-                    value: 'rename', child: Text(l10n.gearRotationRename)),
-                PopupMenuItem(value: 'delete', child: Text(l10n.gearDelete)),
+            trailing: AppMenuButton(
+              actions: [
+                AppBarAction(
+                  key: const ValueKey('gear-rotation-members'),
+                  icon: const Icon(Icons.checklist),
+                  label: l10n.gearRotationManage,
+                  description: l10n.gearRotationManageDescription,
+                  onPressed: () => _editMembers(r),
+                ),
+                AppBarAction(
+                  key: const ValueKey('gear-rotation-rename'),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: l10n.gearRotationRename,
+                  description: l10n.gearRotationRenameDescription,
+                  onPressed: () => _rename(r),
+                ),
+                AppBarAction(
+                  key: const ValueKey('gear-rotation-delete'),
+                  icon: const Icon(Icons.delete_outline),
+                  label: l10n.gearDelete,
+                  destructive: true,
+                  onPressed: () => _delete(r),
+                ),
               ],
             ),
           ),

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage, SheetScaffold;
+import 'package:ui_kit/ui_kit.dart' show AppBarAction, AppMenuButton, PageHeader, PushedPage, SheetScaffold;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../fitness_surface_requests.dart';
@@ -495,21 +495,28 @@ class _SettingsIntegrationsScreenState
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : connected
-              ? PopupMenuButton<String>(
-                  onSelected: (v) {
-                    if (v == 'sync') _syncStrava();
-                    if (v == 'history') _pickStravaLookback();
-                    if (v == 'disconnect') _disconnectStrava();
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                        value: 'sync', child: Text(l10n.integrationsSyncNow)),
-                    PopupMenuItem(
-                        value: 'history',
-                        child: Text(l10n.integrationsStravaSyncHistory)),
-                    PopupMenuItem(
-                        value: 'disconnect',
-                        child: Text(l10n.integrationsDisconnect)),
+              ? AppMenuButton(
+                  key: const ValueKey('strava-menu'),
+                  actions: [
+                    AppBarAction(
+                      icon: const Icon(Icons.sync),
+                      label: l10n.integrationsSyncNow,
+                      description: l10n.integrationsSyncNowDescription,
+                      onPressed: _syncStrava,
+                    ),
+                    AppBarAction(
+                      icon: const Icon(Icons.history),
+                      label: l10n.integrationsStravaSyncHistory,
+                      description:
+                          l10n.integrationsStravaSyncHistoryDescription,
+                      onPressed: _pickStravaLookback,
+                    ),
+                    AppBarAction(
+                      icon: const Icon(Icons.link_off),
+                      label: l10n.integrationsDisconnect,
+                      description: l10n.integrationsDisconnectDescription,
+                      onPressed: _disconnectStrava,
+                    ),
                   ],
                 )
               : const Icon(Icons.chevron_right),

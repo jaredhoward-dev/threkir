@@ -11,7 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppSemanticColors,
+        AppMenuButton, AppSemanticColors,
         ConversationPage,
         AppRadius,
         ListSkeleton,
@@ -1350,6 +1350,7 @@ class _CoachScreenState extends State<CoachScreen> {
         key: const Key('coach-menu-history'),
         icon: const Icon(Icons.history),
         label: l10n.coachHistoryTooltip,
+        description: l10n.coachHistoryDescription,
         onPressed: onHistory,
         menuOnly: true,
       ),
@@ -1357,6 +1358,7 @@ class _CoachScreenState extends State<CoachScreen> {
         key: const Key('coach-menu-guided-runs'),
         icon: const Icon(Icons.headset_mic_outlined),
         label: l10n.guidedRunsTitle,
+        description: l10n.guidedRunsDescription,
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             settings: ScreenName.guidedRuns.settings,
@@ -1370,6 +1372,7 @@ class _CoachScreenState extends State<CoachScreen> {
           key: const Key('coach-menu-coaching'),
           icon: const Icon(Icons.groups_outlined),
           label: l10n.coachingTitle,
+          description: l10n.coachingDescription,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               settings: ScreenName.coaching.settings,
@@ -1539,25 +1542,14 @@ class _CoachScreenState extends State<CoachScreen> {
                       subtitle: Text(l10n.coachArchiveTapToView),
                       selected: _viewingArchiveAt == t,
                       onTap: () => _viewArchive(t),
-                      trailing: PopupMenuButton<String>(
+                      trailing: AppMenuButton(
                         tooltip: l10n.coachArchiveActions,
-                        onSelected: (v) {
-                          if (v == 'delete') _confirmDeleteArchive(t);
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.delete_outline,
-                                  color: AppSemanticColors.of(context).danger),
-                              title: Text(
-                                l10n.coachArchiveDelete,
-                                style: TextStyle(
-                                    color:
-                                        AppSemanticColors.of(context).danger),
-                              ),
-                            ),
+                        actions: [
+                          AppBarAction(
+                            icon: const Icon(Icons.delete_outline),
+                            label: l10n.coachArchiveDelete,
+                            destructive: true,
+                            onPressed: () => _confirmDeleteArchive(t),
                           ),
                         ],
                       ),
