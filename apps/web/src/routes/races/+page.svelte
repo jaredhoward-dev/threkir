@@ -34,7 +34,21 @@
 	import ListCard from '#lib/components/ListCard.svelte';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { fmtCompactDistance } from '#lib/format/units.svelte.ts';
-	import { anyTimeSearchHits, orderAnyTimeCourses, orderAnyTimeParks, parkSearchTerms } from '#lib/parks/any_time_courses.ts';
+	import {
+		COURSE_DISTANCE_BANDS,
+		COURSE_SHAPES,
+		COURSE_SURFACES,
+		NO_COURSE_FILTERS,
+		anyTimeSearchHits,
+		courseFilterCount,
+		courseMatchesFilters,
+		orderAnyTimeCourses,
+		orderAnyTimeParks,
+		parkSearchTerms,
+		type CourseDistanceBand,
+		type CourseFilters,
+	} from '#lib/parks/any_time_courses.ts';
+	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { anyTimeCourseLimit, parseRacesShow, racesShowSearch, type RacesShow } from '#lib/races/races_show.ts';
 	import { regionName, regionSlug } from '#lib/parks/park_courses.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
@@ -124,9 +138,31 @@
 		{ v: 'ultra', k: 'races.distanceUltra' }
 	];
 
+	// The park course filters (issue #1556). Every course is loaded, so they
+	// narrow the list here, before the search and the order.
+	let courseFilters = $state<CourseFilters>({ ...NO_COURSE_FILTERS });
+	const COURSE_BAND_LABEL: Record<CourseDistanceBand, MessageKey> = {
+		upTo5k: 'races.courseDistanceUpTo5k',
+		'5kTo10k': 'races.courseDistance5kTo10k',
+		'10kToHalf': 'races.courseDistance10kToHalf',
+		overHalf: 'races.courseDistanceOverHalf',
+	};
+	const racesShown = $derived(show !== 'courses');
+	const coursesShown = $derived(show !== 'races');
+	const courseFilterOn = $derived(courseFilterCount(courseFilters));
+
+	function setCourseFilter(change: Partial<CourseFilters>) {
+		courseFilters = { ...courseFilters, ...change };
+	}
+
+	function clearCourseFilters() {
+		courseFilters = { ...NO_COURSE_FILTERS };
+	}
+
 	// The search stays on the toolbar, so only what is tucked behind Filters
-	// counts towards its badge.
-	let activeCount = $derived((distance ? 1 : 0) + (when === 'recent' ? 1 : 0) + (nearLabel ? 1 : 0));
+	// counts towards its badge, and only the filters of the sections showing.
+	let raceFilterCount = $derived((distance ? 1 : 0) + (when === 'recent' ? 1 : 0) + (nearLabel ? 1 : 0));
+	let activeCount = $derived((racesShown ? raceFilterCount : 0) + (coursesShown ? courseFilterOn : 0));
 	let distanceLabel = $derived.by(() => {
 		const band = DISTANCES.find((d) => d.v === distance && d.v !== '');
 		return band ? m(band.k) : '';
@@ -142,10 +178,36 @@
 		})),
 	);
 
-	// The race filters that are on, as removable chips on the bar's line. The
-	// Courses view hides the race calendar, so it hides them with it.
+	// The filters that are on, as removable chips on the bar's line: the race
+	// filters while the race calendar shows, the course filters while the park
+	// courses do.
 	const activeFilters = $derived.by<ActiveFilter[]>(() => {
-		if (show === 'courses') return [];
+		const out: ActiveFilter[] = [];
+		if (racesShown) out.push(...raceActiveFilters());
+		if (coursesShown) out.push(...courseActiveFilters());
+		return out;
+	});
+
+	function courseActiveFilters(): ActiveFilter[] {
+		const out: ActiveFilter[] = [];
+		const f = courseFilters;
+		if (f.distance) {
+			out.push({ key: 'course-distance', label: m(COURSE_BAND_LABEL[f.distance]), onRemove: () => setCourseFilter({ distance: null }), testid: 'races-chip-course-distance' });
+		}
+		if (f.surface) {
+			out.push({ key: 'course-surface', label: routeSurfaceLabel(f.surface), onRemove: () => setCourseFilter({ surface: null }), testid: 'races-chip-course-surface' });
+		}
+		const shapeKey = labelKey(SHAPE_LABEL, f.shape);
+		if (f.shape && shapeKey) {
+			out.push({ key: 'course-shape', label: m(shapeKey), onRemove: () => setCourseFilter({ shape: null }), testid: 'races-chip-course-shape' });
+		}
+		if (f.hideClosed) {
+			out.push({ key: 'course-closed', label: m('races.courseHideClosed'), onRemove: () => setCourseFilter({ hideClosed: false }), testid: 'races-chip-course-closed' });
+		}
+		return out;
+	}
+
+	function raceActiveFilters(): ActiveFilter[] {
 		const out: ActiveFilter[] = [];
 		if (when === 'recent') {
 			out.push({ key: 'when', label: m('races.whenRecent'), onRemove: () => (when = 'upcoming'), testid: 'races-chip-when' });
@@ -157,7 +219,7 @@
 			out.push({ key: 'near', label: nearChipLabel, onRemove: clearNear, testid: 'races-near-clear' });
 		}
 		return out;
-	});
+	}
 
 	// Each search counts itself, and only the latest one's answer is shown:
 	// typing on while a search is out sends another, and the first can answer
@@ -239,9 +301,25 @@
 	// The section lists parks, each opening its page of courses; a course is
 	// listed on its own only when a search finds it by its own name
 	// (decisions § 2550).
+	const filteredCourses = $derived(
+		courseFilterOn === 0
+			? courses
+			: courses.filter((c) =>
+					courseMatchesFilters(
+						{
+							distanceM: Number(c.segment.distance_m),
+							surface: c.segment.surface ?? null,
+							shape: c.course_shape,
+							status: c.status,
+						},
+						courseFilters,
+					),
+				),
+	);
+
 	const coursesByPark = $derived.by(() => {
 		const byPark = new Map<string, ListedCourse[]>();
-		for (const c of courses) {
+		for (const c of filteredCourses) {
 			const list = byPark.get(c.park_id);
 			if (list) list.push(c);
 			else byPark.set(c.park_id, [c]);
@@ -251,7 +329,7 @@
 
 	const anyTimeHits = $derived(
 		anyTimeSearchHits(
-			courses,
+			filteredCourses,
 			(c) => ({ parkId: c.park_id, courseName: c.segment.name, parkName: c.park.name, regionCode: c.park.region_code }),
 			courseTerms,
 		),
@@ -571,7 +649,7 @@
 	<dl class="sheet-notes" data-testid="races-sheet-notes">
 		<div>
 			<dt>{m('filterBar.search')}</dt>
-			<dd>{m('races.searchHint')}</dd>
+			<dd>{m(show === 'courses' ? 'races.searchCoursesHint' : 'races.searchHint')}</dd>
 		</div>
 		<div>
 			<dt>{m('races.showGroup')}</dt>
@@ -579,6 +657,7 @@
 		</div>
 	</dl>
 
+	{#if racesShown}
 	<section class="sheet-field" aria-labelledby="races-near-heading">
 		<h3 id="races-near-heading">{m('discover.nearLabel')}</h3>
 		<div class="near-row">
@@ -649,7 +728,118 @@
 		</div>
 		<p class="filter-hint" id="races-distance-hint">{m('races.distanceFilterHint')}</p>
 	</section>
+	{/if}
+
+	<!-- The park course filters (issue #1556): the Courses view shows them
+	     alone, All shows them after the race filters. Each facet is one
+	     choice, and its "Any" chip turns it off. -->
+	{#if coursesShown}
+		<section class="sheet-field" aria-labelledby="races-course-distance-heading">
+			<h3 id="races-course-distance-heading">{m('races.courseDistanceGroup')}</h3>
+			<div class="chip-row" role="group" aria-labelledby="races-course-distance-heading" aria-describedby="races-course-distance-hint">
+				<button
+					type="button"
+					class="chip"
+					class:active={courseFilters.distance === null}
+					aria-pressed={courseFilters.distance === null}
+					onclick={() => setCourseFilter({ distance: null })}
+					data-testid="races-course-dist-any"
+				>
+					{m('races.courseDistanceAny')}
+				</button>
+				{#each COURSE_DISTANCE_BANDS as band (band)}
+					<button
+						type="button"
+						class="chip"
+						class:active={courseFilters.distance === band}
+						aria-pressed={courseFilters.distance === band}
+						onclick={() => setCourseFilter({ distance: band })}
+						data-testid="races-course-dist-{band}"
+					>
+						{m(COURSE_BAND_LABEL[band])}
+					</button>
+				{/each}
+			</div>
+			<p class="filter-hint" id="races-course-distance-hint">{m('races.courseDistanceHint')}</p>
+		</section>
+
+		<section class="sheet-field" aria-labelledby="races-course-surface-heading">
+			<h3 id="races-course-surface-heading">{m('races.courseSurfaceGroup')}</h3>
+			<div class="chip-row" role="group" aria-labelledby="races-course-surface-heading" aria-describedby="races-course-surface-hint">
+				<button
+					type="button"
+					class="chip"
+					class:active={courseFilters.surface === null}
+					aria-pressed={courseFilters.surface === null}
+					onclick={() => setCourseFilter({ surface: null })}
+					data-testid="races-course-surface-any"
+				>
+					{m('races.courseSurfaceAny')}
+				</button>
+				{#each COURSE_SURFACES as surface (surface)}
+					<button
+						type="button"
+						class="chip"
+						class:active={courseFilters.surface === surface}
+						aria-pressed={courseFilters.surface === surface}
+						onclick={() => setCourseFilter({ surface })}
+						data-testid="races-course-surface-{surface}"
+					>
+						{routeSurfaceLabel(surface)}
+					</button>
+				{/each}
+			</div>
+			<p class="filter-hint" id="races-course-surface-hint">{m('races.courseSurfaceHint')}</p>
+		</section>
+
+		<section class="sheet-field" aria-labelledby="races-course-shape-heading">
+			<h3 id="races-course-shape-heading">{m('races.courseShapeGroup')}</h3>
+			<div class="chip-row" role="group" aria-labelledby="races-course-shape-heading" aria-describedby="races-course-shape-hint">
+				<button
+					type="button"
+					class="chip"
+					class:active={courseFilters.shape === null}
+					aria-pressed={courseFilters.shape === null}
+					onclick={() => setCourseFilter({ shape: null })}
+					data-testid="races-course-shape-any"
+				>
+					{m('races.courseShapeAny')}
+				</button>
+				{#each COURSE_SHAPES as shape (shape)}
+					<button
+						type="button"
+						class="chip"
+						class:active={courseFilters.shape === shape}
+						aria-pressed={courseFilters.shape === shape}
+						onclick={() => setCourseFilter({ shape })}
+						data-testid="races-course-shape-{shape}"
+					>
+						{m(SHAPE_LABEL[shape])}
+					</button>
+				{/each}
+			</div>
+			<p class="filter-hint" id="races-course-shape-hint">{m('races.courseShapeHint')}</p>
+		</section>
+
+		<section class="sheet-field" aria-labelledby="races-course-closed-heading">
+			<h3 id="races-course-closed-heading">{m('races.courseClosedGroup')}</h3>
+			<div class="chip-row" role="group" aria-labelledby="races-course-closed-heading" aria-describedby="races-course-closed-hint">
+				<button
+					type="button"
+					class="chip"
+					class:active={courseFilters.hideClosed}
+					aria-pressed={courseFilters.hideClosed}
+					onclick={() => setCourseFilter({ hideClosed: !courseFilters.hideClosed })}
+					data-testid="races-course-hide-closed"
+				>
+					{m('races.courseHideClosed')}
+				</button>
+			</div>
+			<p class="filter-hint" id="races-course-closed-hint">{m('races.courseClosedHint')}</p>
+		</section>
+	{/if}
 {/snippet}
+
 
 <div class="races-page">
 	<RunSurfaceTabs active="races">
@@ -666,8 +856,8 @@
 		{/snippet}
 	</RunSurfaceTabs>
 
-	<!-- Filters belong to the race calendar, so the Courses view, which hides
-	     it, keeps the search and the Show chips. -->
+	<!-- One Filters sheet: the race filters while the race calendar shows, the
+	     course filters while the park courses do (issue #1556). -->
 	<div class="races-filter-bar" data-testid="races-filter-bar">
 		<FilterBar
 			idPrefix="races"
@@ -675,7 +865,7 @@
 			chips={showChips}
 			chipsLabel={m('races.showGroup')}
 			{activeFilters}
-			filters={show === 'courses' ? undefined : raceFilters}
+			filters={raceFilters}
 			activeFilterCount={activeCount}
 			bind:filtersOpen
 		/>
@@ -715,7 +905,7 @@
 					data-testid="races-empty"
 				>
 					{#snippet actions()}
-						{#if activeCount > 0 || query.trim() !== ''}
+						{#if raceFilterCount > 0 || query.trim() !== ''}
 							<button type="button" class="btn btn-outline" onclick={clearFilters}>
 								{m('races.clearFilters')}
 							</button>
@@ -755,8 +945,9 @@
 			</div>
 
 			<!-- The race filters are hidden here. The search above finds places
-			     too, so all this view adds is the way to use the reader's own
-			     location, and the chip saying what the courses are ordered by. -->
+			     too, so all this view adds beside the course filters is the way to
+			     use the reader's own location, and the chip saying what the
+			     courses are ordered by. -->
 			{#if show === 'courses'}
 				<div class="filters" data-testid="races-any-time-near" bind:this={nearControls}>
 					<div class="active-filters">
@@ -783,6 +974,19 @@
 				<p class="state-msg" data-testid="races-any-time-no-name-match">
 					{m('races.anyTimeNoNameMatch', { query: courseQuery.trim() })}
 				</p>
+			{:else if anyTimeCount === 0 && courseFilterOn > 0}
+				<EmptyState icon="filter_alt_off" title={m('races.anyTimeNoFilterMatch')} data-testid="races-any-time-no-filter-match">
+					{#snippet actions()}
+						<button type="button" class="btn btn-outline" onclick={clearCourseFilters} data-testid="races-any-time-clear-filters">
+							{m('races.clearCourseFilters')}
+						</button>
+						{#if courseTerms.length > 0}
+							<button type="button" class="btn btn-outline" onclick={clearSearch}>
+								{m('filterBar.clearSearch')}
+							</button>
+						{/if}
+					{/snippet}
+				</EmptyState>
 			{:else if anyTimeCount === 0 && courseTerms.length > 0}
 				<EmptyState
 					icon="search_off"
