@@ -21563,12 +21563,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksMapLabel => '公園コースの地図';
 
   @override
-  String parksMapGroupNoun(int n) {
-    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '公園');
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -21597,17 +21591,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksPlaceUs => 'アメリカ合衆国';
-
-  @override
-  String parksMapPlaceMore(String place, int n) {
-    return '$place +$n';
-  }
-
-  @override
-  String parksMapPlaceMoreSpoken(String place, int n) {
-    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$nか所');
-    return '$placeほか$_temp0';
-  }
 
   @override
   String parksMapPlaceGroupLabel(int n, String place) {
@@ -21646,6 +21629,16 @@ class AppLocalizationsJa extends AppLocalizations {
       n,
       locale: localeName,
       other: 'ここに公園$nか所',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInPlace(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$placeの公園$nか所',
     );
     return '$_temp0';
   }

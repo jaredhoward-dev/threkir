@@ -1018,7 +1018,10 @@ class ParkMapPin {
 class ParksMap extends StatefulWidget {
   final List<ParkMapPin> pins;
   final ValueChanged<String> onOpen;
-  final ValueChanged<ParkMapBounds>? onView;
+
+  /// Every settled view, and whether the reader moved the map to it (a drag,
+  /// pinch or fling) rather than a fit or a tap.
+  final void Function(ParkMapBounds view, bool byReader)? onView;
 
   /// A tap on a group of parks on one spot, which no zoom parts.
   final ValueChanged<List<String>>? onSpot;
@@ -1044,6 +1047,9 @@ class ParksMapState extends State<ParksMap> {
   final MapController _map = MapController();
   bool _ready = false;
   bool _readerMoved = false;
+
+  /// Whether the reader has moved the map since the last report.
+  bool _gestured = false;
 
   /// Centres the map on a place the reader asked for (Near me).
   void showPlace(ParkMapPoint point) {
@@ -1159,7 +1165,12 @@ class ParksMapState extends State<ParksMap> {
       final onView = widget.onView;
       if (!mounted || onView == null) return;
       final b = _map.camera.visibleBounds;
-      onView((south: b.south, west: b.west, north: b.north, east: b.east));
+      final byReader = _gestured;
+      _gestured = false;
+      onView(
+        (south: b.south, west: b.west, north: b.north, east: b.east),
+        byReader,
+      );
     });
   }
 
@@ -1207,7 +1218,10 @@ class ParksMapState extends State<ParksMap> {
             _report();
           },
           onPositionChanged: (_, hasGesture) {
-            if (hasGesture) _readerMoved = true;
+            if (hasGesture) {
+              _readerMoved = true;
+              _gestured = true;
+            }
           },
           onMapEvent: (e) {
             if (e is MapEventMoveEnd ||
@@ -1338,8 +1352,8 @@ bool parkPinNearView(Offset offset, Size size) =>
 /// The parks' markers at the map's current zoom: a chip per park where it has
 /// room, and where chips would overlap, one chip per place (a country, a US
 /// census region, a state, or nearby parks inside one state) that zooms in
-/// on it ([groupByPlace], issue #1548). Each sits on its lead park, the one
-/// with the most courses, never on an average of its parks. Rebuilds with the
+/// on it ([groupByPlace], issue #1548). Each sits on its anchor, the park
+/// nearest the middle of its parks, never on an average of them. Rebuilds with the
 /// camera, so only the parks near the view are grouped ([parkPinNearView]).
 class _ParkPinsLayer extends StatelessWidget {
   final List<ParkMapPin> pins;
@@ -1385,12 +1399,13 @@ class _ParkPinsLayer extends StatelessWidget {
           (p, at),
     ];
     final ordered = [for (final (p, _) in near) p];
-    // Grouped on where the chips are drawn once slid in from the edges,
-    // each taken at the widest a chip may be (decisions § 2663).
+    // Grouped where each marker is drawn once slid in from the edges, a
+    // park's chip taken at the widest a chip may be and a group at its
+    // bubble's width (decisions § 2663, issue #1556).
     final List<PlaceGroup> groups = camera.zoom >= _kParkPinsUngroupZoom
         ? [
             for (var i = 0; i < ordered.length; i++)
-              (level: PlaceLevel.park, key: null, members: [i], more: 0),
+              (level: PlaceLevel.park, key: null, members: [i], anchor: i),
           ]
         : groupByPlace(
             [
@@ -1400,20 +1415,20 @@ class _ParkPinsLayer extends StatelessWidget {
                   name: p.name,
                   regionCode: p.regionCode,
                   courses: p.courseCount,
-                  at: (
-                    x: at.dx +
-                        parkChipShift(
-                          at.dx,
-                          chipMax,
-                          viewWidth,
-                          chipHeight: chipHeight,
-                        ),
-                    y: at.dy,
-                  ),
+                  at: (x: at.dx, y: at.dy),
                 ),
             ],
-            width: chipMax + _kParkChipGap,
-            height: markerHeight + 2,
+            (
+              width: chipMax + _kParkChipGap,
+              height: markerHeight + 2,
+              groupWidth: chipHeight + _kParkChipGap,
+            ),
+            slide: (x, width) => parkChipShift(
+              x,
+              width - _kParkChipGap,
+              viewWidth,
+              chipHeight: chipHeight,
+            ),
           );
     Marker marker(LatLng point, Widget chip, Color dot) => Marker(
           point: point,
@@ -1454,13 +1469,13 @@ class _ParkPinsLayer extends StatelessWidget {
             () {
               final members = [for (final i in g.members) ordered[i]];
               final lead = members.first;
+              final at = ordered[g.anchor];
               return marker(
-                LatLng(lead.point.lat, lead.point.lng),
+                LatLng(at.point.lat, at.point.lng),
                 _ParkGroupChip(
                   key: ValueKey('parks-map-group-${lead.id}'),
                   count: members.length,
                   place: placeName(l10n, g.level, g.key),
-                  more: g.more,
                   spot: members.every((p) => p.point == lead.point),
                   onTap: () => onOpenGroup(members),
                 ),
@@ -1710,14 +1725,15 @@ String? placeName(AppLocalizations l10n, PlaceLevel level, String? key) {
   }
 }
 
-/// Parks too close to label at this zoom: the count in a primary disc, then
-/// the place they share ("Virginia", "South", "Virginia +1") or, for nearby
-/// parks inside one state, "parks", and a zoom-in glyph; a tap zooms in on
-/// them. Parks on one [spot] show a list glyph, since their tap lists them.
+/// Parks too close to draw apart at this zoom: a count bubble, the count in a
+/// primary disc on a 48 dp chip, whose name says the place they share; a tap
+/// zooms in on them, or lists them when they are on one [spot]. A bubble, not
+/// a pill named by its place: a pill as wide as a park's name let only two
+/// markers across a phone, so neighbouring states merged and their parks went
+/// unmarked (issue #1556).
 class _ParkGroupChip extends StatelessWidget {
   final int count;
   final String? place;
-  final int more;
   final bool spot;
   final VoidCallback onTap;
 
@@ -1725,7 +1741,6 @@ class _ParkGroupChip extends StatelessWidget {
     super.key,
     required this.count,
     required this.place,
-    required this.more,
     required this.spot,
     required this.onTap,
   });
@@ -1735,69 +1750,33 @@ class _ParkGroupChip extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final base = theme.textTheme.labelLarge;
     final place = this.place;
-    final spoken = place != null && more > 0
-        ? l10n.parksMapPlaceMoreSpoken(place, more)
-        : place;
-    final noun = place == null
-        ? l10n.parksMapGroupNoun(count)
-        : more > 0
-            ? l10n.parksMapPlaceMore(place, more)
-            : place;
     return _MarkerChip(
       fill: scheme.surface,
       edge: parkChipEdge(scheme),
-      padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       label: spot
           ? l10n.parksMapGroupListLabel(count)
-          : spoken != null
-              ? l10n.parksMapPlaceGroupLabel(count, spoken)
+          : place != null
+              ? l10n.parksMapPlaceGroupLabel(count, place)
               : l10n.parksMapGroupLabel(count),
       onTap: onTap,
-      child: Flexible(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              alignment: Alignment.center,
-              decoration: ShapeDecoration(
-                color: scheme.primary,
-                shape: const StadiumBorder(),
-              ),
-              child: Text(
-                '$count',
-                maxLines: 1,
-                style: base?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                noun,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: base?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.14,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Icon(
-              spot ? Icons.list : Icons.zoom_in,
-              size: 16,
-              color: scheme.onSurfaceVariant,
-            ),
-          ],
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        alignment: Alignment.center,
+        decoration: ShapeDecoration(
+          color: scheme.primary,
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          '$count',
+          maxLines: 1,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: scheme.onPrimary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     );

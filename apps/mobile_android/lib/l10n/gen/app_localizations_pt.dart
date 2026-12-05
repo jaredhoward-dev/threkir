@@ -23188,18 +23188,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksMapLabel => 'Mapa de percursos de parques';
 
   @override
-  String parksMapGroupNoun(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'parques',
-      one: 'parque',
-      zero: 'parques',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -23229,22 +23217,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksPlaceUs => 'Estados Unidos';
-
-  @override
-  String parksMapPlaceMore(String place, int n) {
-    return '$place +$n';
-  }
-
-  @override
-  String parksMapPlaceMoreSpoken(String place, int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'mais $n locais',
-      one: 'mais $n local',
-    );
-    return '$place e $_temp0';
-  }
 
   @override
   String parksMapPlaceGroupLabel(int n, String place) {
@@ -23287,6 +23259,17 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$n parques aqui',
       one: '$n parque aqui',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInPlace(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques em $place',
+      one: '$n parque em $place',
     );
     return '$_temp0';
   }
@@ -48237,18 +48220,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksMapLabel => 'Mapa de percursos de parques';
 
   @override
-  String parksMapGroupNoun(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'parques',
-      one: 'parque',
-      zero: 'parques',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -48278,22 +48249,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksPlaceUs => 'Estados Unidos';
-
-  @override
-  String parksMapPlaceMore(String place, int n) {
-    return '$place +$n';
-  }
-
-  @override
-  String parksMapPlaceMoreSpoken(String place, int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'mais $n locais',
-      one: 'mais $n local',
-    );
-    return '$place e $_temp0';
-  }
 
   @override
   String parksMapPlaceGroupLabel(int n, String place) {
@@ -48336,6 +48291,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other: '$n parques aqui',
       one: '$n parque aqui',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInPlace(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques em $place',
+      one: '$n parque em $place',
     );
     return '$_temp0';
   }

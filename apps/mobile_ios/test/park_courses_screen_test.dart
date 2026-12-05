@@ -910,7 +910,7 @@ void main() {
     );
 
     testWidgets('the sheet counts the parks in view by state, and a state '
-        'row fits the map to that state, whose parks it then lists',
+        'row lists that state\'s parks and fits the map to them',
         (tester) async {
       phoneView(tester);
       await tester.pumpWidget(_host(ParksScreen(api: statesApi)));
@@ -938,12 +938,11 @@ void main() {
       );
       await tester.tap(carolina);
       await _settle(tester);
-      // The sheet follows the map: Umstead alone is in view now.
-      expect(find.text('1 park in view'), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.byKey(const Key('parks-sheet-place'))).data,
-        'North Carolina',
-      );
+      // The row lists that state's parks, whatever else the fitted view
+      // shows, and the fit does not count as the reader moving the map
+      // (issue #1556: the row only moved the map, and read as nothing).
+      expect(find.text('1 park in North Carolina'), findsOneWidget);
+      expect(find.byKey(const Key('parks-sheet-all')), findsOneWidget);
       final umstead = find.byKey(const ValueKey('parks-sheet-park-c1'));
       expect(umstead, findsOneWidget);
       // And on the map, above the sheet over its foot.
@@ -961,6 +960,29 @@ void main() {
       await tester.tap(umstead);
       await _settle(tester);
       expect(find.byType(ParkScreen), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a state picked from the sheet stays listed until the reader '
+        'moves the map', (tester) async {
+      phoneView(tester);
+      await tester.pumpWidget(_host(ParksScreen(api: statesApi)));
+      await _settle(tester);
+      await tester.drag(
+        find.byKey(const Key('parks-sheet-title')),
+        const Offset(0, -200),
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('parks-sheet-region-US-NC')));
+      await _settle(tester);
+      expect(find.text('1 park in North Carolina'), findsOneWidget);
+      await tester.dragFrom(
+        tester.getTopLeft(find.byType(FlutterMap)) + const Offset(40, 40),
+        const Offset(-30, 0),
+      );
+      await _settle(tester);
+      expect(find.text('1 park in North Carolina'), findsNothing);
+      expect(find.textContaining('in view'), findsOneWidget);
       await _unmount(tester);
     });
 

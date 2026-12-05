@@ -36032,12 +36032,6 @@ abstract class AppLocalizations {
   /// **'Map of park courses'**
   String get parksMapLabel;
 
-  /// Parks map (issue #1508, decisions § 2663): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {park} other {parks}}'**
-  String parksMapGroupNoun(int n);
-
   /// Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.
   ///
   /// In en, this message translates to:
@@ -36080,18 +36074,6 @@ abstract class AppLocalizations {
   /// **'United States'**
   String get parksPlaceUs;
 
-  /// Parks map (issue #1548): a group marker for a place whose marker overlapped n neighbouring places of the same kind and took them in, e.g. "Virginia +1". place is the first place's name. Web key parks.mapPlaceMore.
-  ///
-  /// In en, this message translates to:
-  /// **'{place} +{n}'**
-  String parksMapPlaceMore(String place, int n);
-
-  /// Parks map (issue #1548): the screen-reader form of parksMapPlaceMore, e.g. "Virginia and 1 more place". Web key parks.mapPlaceMoreSpoken.
-  ///
-  /// In en, this message translates to:
-  /// **'{place} and {n, plural, one {{n} more place} other {{n} more places}}'**
-  String parksMapPlaceMoreSpoken(String place, int n);
-
   /// Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.
   ///
   /// In en, this message translates to:
@@ -36115,6 +36097,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, one {{n} park here} other {{n} parks here}}'**
   String parksSheetHere(int n);
+
+  /// Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}'**
+  String parksSheetInPlace(int n, String place);
 
   /// Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView.
   ///

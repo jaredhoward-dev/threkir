@@ -29554,15 +29554,6 @@
   "@parksMapLabel": {
     "description": "Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel."
   },
-  "parksMapGroupNoun": "{n, plural, one {park} other {parks}}",
-  "@parksMapGroupNoun": {
-    "description": "Parks map (issue #1508, decisions § 2663): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "parksMapGroupLabel": "{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}",
   "@parksMapGroupLabel": {
     "description": "Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.",
@@ -29604,30 +29595,6 @@
   "@parksPlaceUs": {
     "description": "Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US."
   },
-  "parksMapPlaceMore": "{place} +{n}",
-  "@parksMapPlaceMore": {
-    "description": "Parks map (issue #1548): a group marker for a place whose marker overlapped n neighbouring places of the same kind and took them in, e.g. \"Virginia +1\". place is the first place's name. Web key parks.mapPlaceMore.",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksMapPlaceMoreSpoken": "{place} and {n, plural, one {{n} more place} other {{n} more places}}",
-  "@parksMapPlaceMoreSpoken": {
-    "description": "Parks map (issue #1548): the screen-reader form of parksMapPlaceMore, e.g. \"Virginia and 1 more place\". Web key parks.mapPlaceMoreSpoken.",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "parksMapPlaceGroupLabel": "{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}",
   "@parksMapPlaceGroupLabel": {
     "description": "Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.",
@@ -29659,11 +29626,23 @@
     }
   },
   "parksSheetHere": "{n, plural, one {{n} park here} other {{n} parks here}}",
+  "parksSheetInPlace": "{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}",
   "@parksSheetHere": {
     "description": "Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.",
     "placeholders": {
       "n": {
         "type": "int"
+      }
+    }
+  },
+  "@parksSheetInPlace": {
+    "description": "Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "place": {
+        "type": "String"
       }
     }
   },
