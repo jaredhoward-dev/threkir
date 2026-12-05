@@ -494,7 +494,7 @@ becomes an **action button**, not a tab.
 > **Web matches since the same day:** `DashboardWeekLead.svelte` carries no
 > actions, and both sit at the top of every loaded `/dashboard` state
 > (`DashboardActionsMenu.svelte`), as two labelled buttons since issue #1561
-> ([decisions § 2878](../architecture/decisions.md)): the web header has room
+> ([decisions § 2879](../architecture/decisions.md)): the web header has room
 > for them, where Home's mobile title row keeps the ⋮. `test/today_week_lead_test.dart`,
 > `tests-e2e/dashboard/week-lead.spec.ts`.
 
