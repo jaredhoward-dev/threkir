@@ -7,7 +7,7 @@ import { USER_A } from '../fixtures/users';
 /**
  * Accessible-name pins for icon-only controls surfaced by a UX-hunt round:
  *   - the shared Modal close button (was a hardcoded English aria-label)
- *   - the RouteExplorer clear-search button (was unlabelled)
+ *   - the Explore search's clear button (unlabelled on the old routes explorer)
  * Both must expose a localized accessible name so screen-reader users can
  * find them.
  */
@@ -23,10 +23,9 @@ test.describe('icon-only control accessible names', () => {
 		await expect(modal.getByRole('button', { name: 'Close' })).toBeVisible();
 	});
 
-	test('the RouteExplorer clear-search button has an accessible name', async ({ page }) => {
-		await page.goto('/routes?tab=explore');
-		await page.getByTestId('explore-search-open').click();
-		const search = page.getByPlaceholder(/Search routes by name/);
+	test("the Explore search's clear button has an accessible name", async ({ page }) => {
+		await page.goto('/explore');
+		const search = page.getByRole('searchbox', { name: 'Search routes, parks and races', exact: true });
 		await expect(search).toBeVisible({ timeout: 10_000 });
 		await search.fill('park');
 		const clear = page.getByRole('button', { name: 'Clear search' });
@@ -56,14 +55,12 @@ const ONE_PIXEL_PNG = Buffer.from([
 test.describe('placeholder-only text inputs now expose accessible names', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('RouteExplorer search input has an accessible name', async ({ page }) => {
-		await page.goto('/routes?tab=explore');
-		// Search is a button on the map that opens the field (decisions § 2611).
-		await page.getByRole('button', { name: 'Search routes', exact: true }).click();
+	test('the Explore search input has an accessible name', async ({ page }) => {
+		await page.goto('/explore');
 		// AppSearchField is an `<input type="search">`, whose role is searchbox.
-		const search = page.getByRole('searchbox', { name: 'Search routes', exact: true });
+		const search = page.getByRole('searchbox', { name: 'Search routes, parks and races', exact: true });
 		await expect(search).toBeVisible({ timeout: 10_000 });
-		await expect(search).toHaveAttribute('placeholder', /Search routes by name/);
+		await expect(search).toHaveAttribute('placeholder', 'Search routes, parks and races');
 	});
 
 	test('RouteBuilder place-search input has an accessible name', async ({ page }) => {

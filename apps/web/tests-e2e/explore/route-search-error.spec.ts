@@ -4,13 +4,13 @@ import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 
 /**
- * /routes?tab=explore — when the public-route search read fails, the search
- * panel says the read failed instead of "no routes match", which a reader
+ * Explore — when the public-route search read fails, the search results in
+ * the sheet say the read failed instead of "no routes match", which a reader
  * cannot tell from a real empty result (searchPublicRoutes used to swallow
  * the error to []).
  */
 
-test.describe('/routes?tab=explore — search failure', () => {
+test.describe('Explore — route search failure', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	test.beforeEach(async ({ context }) => {
@@ -32,11 +32,10 @@ test.describe('/routes?tab=explore — search failure', () => {
 			});
 		});
 
-		await page.goto('/routes?tab=explore');
-		await page.getByTestId('explore-search-open').click();
+		await page.goto('/explore?show=routes');
 		await page.getByTestId('explore-search').fill('park');
 
-		const panel = page.getByTestId('explore-search-panel');
+		const panel = page.getByTestId('explore-results');
 		await expect(panel.getByText("Couldn't load routes", { exact: true })).toBeVisible({ timeout: 10_000 });
 		await expect(panel.getByText('No routes match your search')).toHaveCount(0);
 	});
