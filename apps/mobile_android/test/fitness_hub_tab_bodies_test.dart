@@ -110,8 +110,9 @@ void main() {
     'Nutrition': 'Log food',
   };
 
-  // The tabs whose menu the hub's ⋮ opens, by an entry in it.
-  const menus = {
+  // The tabs whose one or two occasional actions are labelled buttons under
+  // their controls rather than a ⋮ (issue #1561), by one of them.
+  const buttons = {
     'Runs': 'Add past run',
     'Races & courses': 'Add a race',
   };
@@ -159,23 +160,13 @@ void main() {
       } else {
         expect(fab, findsNothing, reason: '$label has no primary action');
       }
-      final menu = find.byKey(const Key('hub-menu'));
-      if (menus[label] case final entry?) {
-        expect(menu, findsOneWidget, reason: '$label\'s menu is the hub\'s ⋮');
-        expect(tester.getRect(menu).bottom,
-            lessThanOrEqualTo(tester.getRect(find.byType(TabBar)).top + 0.5),
-            reason: '$label\'s ⋮ sits on the title row, above the strip');
-        await tester.tap(menu);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text(entry), findsOneWidget, reason: '$label\'s menu');
+      expect(find.byKey(const Key('hub-menu')), findsNothing,
+          reason: '$label has fewer than three occasional actions');
+      if (buttons[label] case final entry?) {
+        expect(find.widgetWithText(OutlinedButton, entry), findsOneWidget,
+            reason: '$label shows $entry as a labelled button');
         expect(tester.takeException(), isNull,
-            reason: '$label\'s menu overflowed');
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-      } else {
-        expect(menu, findsNothing, reason: '$label has no menu');
+            reason: '$label\'s buttons overflowed');
       }
     }
   });

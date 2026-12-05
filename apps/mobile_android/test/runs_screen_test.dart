@@ -250,19 +250,16 @@ void main() {
     });
 
     // The shell's centre button, a thumb away, is the one that records; this
-    // list's add only ever adds a run that already happened, so it says so,
-    // and like importing it is occasional, so both wait in the ⋮ (as on
-    // Today) rather than holding a FAB over the list.
-    testWidgets('Add past run and Import runs are in the ⋮, with no FAB',
-        (tester) async {
+    // list's add only ever adds a run that already happened, so it says so.
+    // Like importing it is occasional, so neither holds a FAB over the list;
+    // two actions are labelled buttons under the controls, not a ⋮
+    // (issue #1561).
+    testWidgets('Add past run and Import runs are labelled buttons, with no '
+        'FAB and no ⋮', (tester) async {
       final s = await _makeStores();
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
       expect(find.byType(FloatingActionButton), findsNothing);
-      final menu = find.byKey(const Key('hub-menu'));
-      expect(find.descendant(of: find.byType(AppBar), matching: menu),
-          findsOneWidget);
-      await tester.tap(menu);
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hub-menu')), findsNothing);
       expect(
         find.descendant(
             of: find.byKey(const Key('runsMenuAddRun')),
@@ -275,23 +272,25 @@ void main() {
             matching: find.text('Import runs')),
         findsOneWidget,
       );
+      expect(
+        find.ancestor(
+            of: find.text('Import runs'),
+            matching: find.byType(OutlinedButton)),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('the ⋮\'s Add past run opens AddRunScreen', (tester) async {
+    testWidgets('Add past run opens AddRunScreen', (tester) async {
       final s = await _makeStores();
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
-      await tester.tap(find.byKey(const Key('hub-menu')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('runsMenuAddRun')));
       await tester.pumpAndSettle();
       expect(find.byType(AddRunScreen), findsOneWidget);
     });
 
-    testWidgets('the ⋮\'s Import runs opens ImportScreen', (tester) async {
+    testWidgets('Import runs opens ImportScreen', (tester) async {
       final s = await _makeStores();
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
-      await tester.tap(find.byKey(const Key('hub-menu')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('runsMenuImport')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

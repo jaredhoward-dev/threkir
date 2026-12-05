@@ -811,18 +811,9 @@ void main() {
     expect(tester.getRect(lastCard).bottom, lessThanOrEqualTo(700 - 48),
         reason: 'the last card must end above the 3-button nav bar');
 
-    // Pushed on its own, Add a race is the app bar's ⋮, which stays put
-    // while the controls scroll away with the page's heading.
-    final menu = find.descendant(
-        of: find.byType(AppBar), matching: find.byKey(const Key('hub-menu')));
-    expect(menu, findsOneWidget);
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
-    expect(
-        find.descendant(
-            of: find.byKey(const Key('racesMenuSubmit')),
-            matching: find.text('Add a race')),
-        findsOneWidget);
+    // One occasional action is a labelled button under the controls, not a
+    // ⋮ (issue #1561), so it scrolls away with them.
+    expect(find.byKey(const Key('hub-menu')), findsNothing);
   });
 
   group('RacesScreen — the runner\'s distance unit', () {
