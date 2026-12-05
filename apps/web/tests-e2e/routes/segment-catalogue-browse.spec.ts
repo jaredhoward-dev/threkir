@@ -19,9 +19,9 @@ import { USER_A } from '../fixtures/users';
  *   4. Sorting by longest reorders the pair; the region filter narrows to one.
  *   5. A query that matches nothing shows the filtered-empty copy, NOT the
  *      empty-catalogue copy — the two states are distinct on purpose.
- *   6. A card shows its segment on the map, whose Details opens
- *      /segments/[id]; its back-link returns to the catalogue rather than the
- *      dashboard.
+ *   6. The Map button opens Explore's Segments layer with the search.
+ *   7. A card opens /segments/[id]; its back-link returns to the catalogue
+ *      rather than the dashboard.
  *
  * Teardown removes both catalogue rows.
  */
@@ -80,9 +80,8 @@ test.describe('famous-segment catalogue browse', () => {
 				longId = rows.find((r) => r.name === longName)!.id;
 			});
 
-			// Explore segments is map first (decisions § 2611): the list holds the
-			// segments in the map's view (all of them until the map has framed),
-			// and a card shows its segment on the map, whose card opens the page.
+			// The catalogue is a list; its map is Explore's Segments layer (issue
+			// #1558), and a card opens the segment's page.
 			const list = () => page.getByTestId('segment-catalogue-list');
 			const cards = () => list().locator('[data-testid^="segment-card-"]');
 			const order = () => cards().evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
@@ -98,6 +97,13 @@ test.describe('famous-segment catalogue browse', () => {
 				await page.getByTestId('segment-catalogue-search').fill(token);
 				await expect(cards()).toHaveCount(2);
 				await expect(page.getByTestId('segment-catalogue-count')).toHaveText('2 segments');
+			});
+
+			await test.step('the Map button opens Explore with Segments on and the search', async () => {
+				await expect(page.getByTestId('segment-catalogue-map')).toHaveAttribute(
+					'href',
+					`/explore?show=segments&q=${token}`
+				);
 			});
 
 			await test.step('the query folds accents — an ASCII spelling reaches Côte', async () => {
@@ -139,11 +145,9 @@ test.describe('famous-segment catalogue browse', () => {
 				await expect(page.getByTestId(`segment-card-${longId}`)).toBeVisible();
 			});
 
-			await test.step('a card shows the segment on the map, and its Details opens the page', async () => {
+			await test.step('a card opens the segment, whose back-link returns to the catalogue', async () => {
+				await expect(page.getByTestId(`segment-card-${shortId}`)).toHaveAttribute('href', `/segments/${shortId}`);
 				await page.getByTestId(`segment-card-${shortId}`).click();
-				const card = page.getByTestId('explore-segment-card');
-				await expect(card.getByRole('heading', { name: shortName })).toBeVisible();
-				await card.getByTestId('explore-card-details').click();
 				await page.waitForURL(`**/segments/${shortId}`);
 				await expect(page.locator('h1', { hasText: shortName })).toBeVisible({ timeout: 10_000 });
 

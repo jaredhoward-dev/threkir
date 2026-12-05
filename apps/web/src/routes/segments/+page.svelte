@@ -193,6 +193,10 @@
 				<span class="material-symbols" aria-hidden="true">map</span>
 				{m('parks.showMap')}
 			</a>
+			<a class="btn btn-outline btn-sm" href="/races?show=courses" data-testid="segments-parks-link">
+				<span class="material-symbols" aria-hidden="true">park</span>
+				{m('parks.browseLink')}
+			</a>
 		</div>
 		<div class="list-search">
 			<AppSearchField
