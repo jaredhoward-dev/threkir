@@ -28,13 +28,14 @@ test.describe('/routes', () => {
 		const myCount = await page.locator('.route-card').count();
 		const nav = page.getByTestId('routes-view-nav');
 
+		// Explore is the Explore map with Routes on (issue #1558).
 		const explore = nav.getByRole('link', { name: 'Explore', exact: true });
+		await expect(explore).toHaveAttribute('href', '/explore?show=routes');
 		await explore.click();
-		await expect(page).toHaveURL(/\/routes\?tab=explore$/);
-		await expect(explore).toHaveClass(/active/);
-		await expect(nav.getByRole('link', { name: 'Mine', exact: true })).not.toHaveClass(/active/);
+		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 10_000 });
 
-		await nav.getByRole('link', { name: 'Mine', exact: true }).click();
+		await page.goBack();
 		await expect(page).toHaveURL(/\/routes$/);
 		await expect(page.locator('.route-card')).toHaveCount(myCount);
 	});
@@ -53,8 +54,8 @@ test.describe('/routes', () => {
 		await page.keyboard.press('Tab');
 		await expect(explore).toBeFocused();
 		await page.keyboard.press('Enter');
-		await expect(page).toHaveURL(/\/routes\?tab=explore$/);
-		await expect(page.getByTestId('routes-explore-kind')).toBeVisible();
+		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await expect(page.getByTestId('explore-summary')).toBeVisible({ timeout: 10_000 });
 	});
 
 	test('Surface filter narrows by surface (road)', async ({ page }) => {
@@ -212,15 +213,11 @@ test.describe('/routes', () => {
 			'aria-current',
 			'page'
 		);
-		await expect(page.getByTestId('routes-explore-map')).toHaveCount(0);
-
-		await nav.getByRole('link', { name: 'Explore', exact: true }).click();
-		const kind = page.getByTestId('routes-explore-kind');
-		await expect(kind.getByRole('link', { name: 'Routes', exact: true })).toHaveAttribute(
-			'aria-current',
-			'page'
+		// The heatmaps are Explore's Heat layer now, not a view (issue #1558).
+		await expect(nav.getByRole('link', { name: 'Explore', exact: true })).toHaveAttribute(
+			'href',
+			'/explore?show=routes'
 		);
-		await expect(page.getByTestId('routes-explore-map')).toHaveAttribute('href', '/routes/heatmap');
 	});
 
 	test('filters-too-narrow empty state is a card with icon + h3 + Clear-filters CTA', async ({
