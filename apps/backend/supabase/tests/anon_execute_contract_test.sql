@@ -72,6 +72,7 @@ select plan(8);
 create temporary table anon_callable (fn name, why text);
 
 insert into anon_callable (fn, why) values
+  ('app_version_policy',              'an app asks at launch, before any sign-in, whether its build is still supported'),
   ('browse_public_challenges',        'logged-out challenge discovery'),
   ('challenge_leaderboard',           'public challenge board'),
   ('challenge_invite_links_enabled',  'the logged-out join page asks whether invite links are live'),

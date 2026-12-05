@@ -23,14 +23,6 @@ ParkMapPoint? _point(Object? p) {
   return (lat: (m['lat'] as num).toDouble(), lng: (m['lng'] as num).toDouble());
 }
 
-({double width, double height}) _box(Object? raw) {
-  final b = raw as Map<String, dynamic>;
-  return (
-    width: (b['width'] as num).toDouble(),
-    height: (b['height'] as num).toDouble(),
-  );
-}
-
 PlaceBox _placeBox(Object? raw) {
   final b = raw as Map<String, dynamic>;
   return (

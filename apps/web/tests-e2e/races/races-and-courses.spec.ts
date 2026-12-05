@@ -386,7 +386,8 @@ test.describe('races & courses', () => {
 		await expect(courses).toHaveAttribute('aria-pressed', 'true');
 		await expect(all).toHaveAttribute('aria-pressed', 'false');
 		await expect(page.getByTestId('races-upcoming')).toHaveCount(0);
-		await expect(page.getByTestId('races-filters-toggle')).toHaveCount(0);
+		// Courses have filters of their own now (issue #1556), so Filters stays.
+		await expect(page.getByTestId('races-filters-toggle')).toBeVisible();
 		const anyTime = page.getByTestId('races-any-time');
 		await expect(anyTime).toBeVisible();
 		// One search box: the place field lives only in the race Filters sheet.

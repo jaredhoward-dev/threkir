@@ -789,8 +789,9 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('parks whose pills would overlap share one pill for their '
-        'state, which zooms in until each park has its own', (tester) async {
+    testWidgets('parks whose chips would overlap share one count bubble for '
+        'their state, which zooms in until each park has its own',
+        (tester) async {
       phoneView(tester);
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(ParksScreen(
@@ -803,15 +804,14 @@ void main() {
         ),
       )));
       await _settle(tester);
-      // Framed at zoom 12 the two sit ~30 px apart: one pill for both.
+      // Framed at zoom 12 the two sit ~30 px apart: one bubble for both.
       expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsNothing);
       expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsNothing);
       final group = find.byKey(const ValueKey('parks-map-group-n1'));
       expect(group, findsOneWidget);
-      expect(
-        find.descendant(of: group, matching: find.text('Virginia')),
-        findsOneWidget,
-      );
+      // The bubble shows the count; its place is in its name (issue #1556).
+      expect(find.descendant(of: group, matching: find.text('2')),
+          findsOneWidget);
       expect(
         find.bySemanticsLabel('2 parks in Virginia. Zoom in to see them'),
         findsOneWidget,
