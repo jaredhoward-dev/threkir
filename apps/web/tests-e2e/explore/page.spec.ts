@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
-import { acceptCookieConsent } from '../fixtures/helpers';
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 
 /**
  * Explore (issue #1558) is one map with layers on the shared MapBrowsePage
@@ -140,7 +140,7 @@ test.describe('Explore on a phone', () => {
 	});
 
 	test('zoom + and − sit with the locate button in one stack, and each changes the zoom by a step', async ({ context, page }) => {
-		await context.addInitScript(() => localStorage.setItem('explore_map_last_view', '36.45,-79.65,10'));
+		await setStorageOnLoad(context, { local: { explore_map_last_view: '36.45,-79.65,10' } });
 		await page.goto('/explore?show=parks');
 		const controls = page.getByTestId('explore-controls');
 		await expect(controls.getByRole('button', { name: 'Zoom in' })).toBeVisible({ timeout: 10_000 });
@@ -165,7 +165,7 @@ test.describe('Explore on a phone', () => {
 
 	test('an empty view says so in the sheet and offers the closest park', async ({ context, page }) => {
 		// Open over the open Atlantic, where nothing is planted.
-		await context.addInitScript(() => localStorage.setItem('explore_map_last_view', '30,-45,9'));
+		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
 		await page.goto(`/explore?show=parks&q=${encodeURIComponent(TAG)}`);
 		const sheet = page.getByTestId('explore-sheet');
 		await expect(sheet).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
@@ -194,12 +194,12 @@ test.describe('Explore does what the old map pages did', () => {
 	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
 
 	test.beforeEach(async ({ context }) => {
-		await context.addInitScript(([lat, lng]) => localStorage.setItem('explore_map_last_view', `${lat},${lng},12`), [LAT, LNG]);
+		await setStorageOnLoad(context, { local: { explore_map_last_view: `${LAT},${LNG},12` } });
 	});
 
-	test('the routes read sends the lens and the distance to the server', async ({ page }) => {
+	test('the routes read sends the lens and the distance to the server', async ({ page, mockRoute }) => {
 		const bodies: Record<string, unknown>[] = [];
-		await page.route('**/rest/v1/rpc/discoverable_routes_in_bbox*', async (route) => {
+		await mockRoute(page, '**/rest/v1/rpc/discoverable_routes_in_bbox*', async (route) => {
 			bodies.push(route.request().postDataJSON() as Record<string, unknown>);
 			await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
 		});
@@ -231,7 +231,7 @@ test.describe('Explore does what the old map pages did', () => {
 		await expect(page.getByTestId('explore-count')).toHaveText('100+ in view', { timeout: 15_000 });
 	});
 
-	test('search finds a route anywhere, flies to it, and its card saves it', async ({ page }) => {
+	test('search finds a route anywhere, flies to it, and its card saves it', async ({ page, mockRoute }) => {
 		await page.route('**/rest/v1/public_routes*', (route) =>
 			route.fulfill({
 				status: 200,
@@ -250,7 +250,7 @@ test.describe('Explore does what the old map pages did', () => {
 			}),
 		);
 		let saved = false;
-		await page.route('**/rest/v1/saved_routes*', async (route) => {
+		await mockRoute(page, '**/rest/v1/saved_routes*', async (route) => {
 			if (route.request().method() === 'POST') saved = true;
 			await route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
 		});
@@ -310,7 +310,7 @@ test.describe('Explore does what the old map pages did', () => {
 	});
 
 	test('an empty view names the closest route from the server and offers to build a route here', async ({ context, page }) => {
-		await context.addInitScript(() => localStorage.setItem('explore_map_last_view', '30,-45,9'));
+		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
 		await page.route('**/rest/v1/rpc/explore_nearest*', (route) =>
 			route.fulfill({
 				status: 200,

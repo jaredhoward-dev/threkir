@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import { setStorageOnLoad } from './helpers';
+
 /**
  * The only way an e2e spec moves the Explore map's camera (`/explore`, which
  * took over `/routes/heatmap`, `/runs/heatmap` and the routes explorer in
@@ -81,10 +83,7 @@ export async function waitForExploreSettled(page: Page) {
  * The remembered view is set on every load of this page, a reload included.
  */
 export async function openExploreAt(page: Page, url: string, center: [number, number], zoom: number) {
-	await page.addInitScript(
-		([key, value]) => localStorage.setItem(key, value),
-		[EXPLORE_VIEW_KEY, `${center[1]},${center[0]},${zoom}`] as const,
-	);
+	await setStorageOnLoad(page, { local: { [EXPLORE_VIEW_KEY]: `${center[1]},${center[0]},${zoom}` } });
 	const read = viewRead(page, url);
 	await page.goto(url);
 	await read;

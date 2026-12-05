@@ -116,9 +116,9 @@ test.describe('Explore place-search feedback', () => {
 		});
 	});
 
-	test('a genuinely empty result set lists no places and does not claim a failure', async ({ page }) => {
+	test('a genuinely empty result set lists no places and does not claim a failure', async ({ page, mockRoute }) => {
 		let answered = false;
-		await page.route(GEOCODER_GLOB, (route) => {
+		await mockRoute(page, GEOCODER_GLOB, (route) => {
 			answered = true;
 			return route.fulfill({
 				status: 200,

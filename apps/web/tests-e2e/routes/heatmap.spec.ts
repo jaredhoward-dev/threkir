@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { loadSupabaseEnv } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { setStorageOnLoad } from '../fixtures/helpers';
 
 /**
  * The popular-routes heatmap is Explore's Heat layer now (issue #1558):
@@ -142,7 +143,7 @@ test.describe("Explore opens on the reader's location", () => {
 	});
 
 	test('with location granted and no remembered view, the map opens on it', async ({ page }) => {
-		await page.addInitScript(() => localStorage.removeItem('explore_map_last_view'));
+		await setStorageOnLoad(page, { local: { explore_map_last_view: null } });
 		await page.goto(POPULAR);
 		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
 		await page.waitForFunction(
