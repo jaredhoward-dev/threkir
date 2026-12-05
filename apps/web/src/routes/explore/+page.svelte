@@ -26,7 +26,7 @@
 	import { regionName, regionSlug } from '#lib/parks/park_courses.ts';
 	import { parkSearchMatches, parkSearchTerms } from '#lib/parks/any_time_courses.ts';
 	import { fold } from '#lib/segments/catalogue_browse.ts';
-	import { filterViewport, type DistanceBucket, type ExplorePin } from '#lib/routes/explore_viewport.ts';
+	import { filterViewport, type DistanceBucket, type ExplorePin, type ExploreSort } from '#lib/routes/explore_viewport.ts';
 	import { basemapIsDarkFromEnv } from '#lib/routes/map-style.svelte.ts';
 	import { mapLayerColour } from '#lib/routes/basemap_contrast.ts';
 	import { haversineMetres } from '#lib/geo/haversine.ts';
@@ -40,7 +40,9 @@
 		locateAction,
 		parseFacets,
 		parseLayers,
+		parseSort,
 		sheetState,
+		type MapFacets,
 		type LocatePermission,
 		type MapLayerId,
 	} from '#lib/explore/map_browse.ts';
@@ -65,6 +67,7 @@
 	const on = $derived(parseLayers(page.url.searchParams.get('show')));
 	const narrowed = $derived(parseFacets(page.url.searchParams));
 	const listOpen = $derived(page.url.searchParams.get('view') === 'list');
+	const sort = $derived(parseSort(page.url.searchParams.get('sort')));
 	let query = $state(page.url.searchParams.get('q') ?? '');
 	let filtersOpen = $state(false);
 
@@ -83,15 +86,13 @@
 		{ id: 'heat', label: layerLabel.heat(), note: m('explore.layerHeatNote'), colour: mapLayerColour('heat', dark) },
 	]);
 
-	function go(next: { layers?: MapLayerId[]; distance?: DistanceBucket; surface?: string | null; list?: boolean }, push = false) {
+	function go(next: { layers?: MapLayerId[]; facets?: Partial<MapFacets>; list?: boolean; sort?: ExploreSort }, push = false) {
 		const href = browseHref('/explore', page.url.searchParams, {
 			layers: next.layers ?? on,
-			facets: {
-				distance: next.distance ?? narrowed.distance,
-				surface: next.surface === undefined ? narrowed.surface : next.surface,
-			},
+			facets: { ...narrowed, ...next.facets },
 			query,
 			list: next.list ?? listOpen,
+			sort: next.sort ?? sort,
 		});
 		void goto(href, { replaceState: !push, keepFocus: true, noScroll: true });
 	}
@@ -529,7 +530,7 @@
 			<span>{m('routeExplorer.filterDistance')}</span>
 			<select
 				value={narrowed.distance}
-				onchange={(e) => go({ distance: e.currentTarget.value as DistanceBucket })}
+				onchange={(e) => go({ facets: { distance: e.currentTarget.value as DistanceBucket } })}
 				data-testid="explore-filter-distance"
 			>
 				{#each distanceOptions as [key, label] (key)}
@@ -541,7 +542,7 @@
 			<span>{m('routeExplorer.filterSurface')}</span>
 			<select
 				value={narrowed.surface ?? ''}
-				onchange={(e) => go({ surface: e.currentTarget.value || null })}
+				onchange={(e) => go({ facets: { surface: e.currentTarget.value || null } })}
 				data-testid="explore-filter-surface"
 			>
 				<option value="">{m('routeExplorer.surfaceAny')}</option>

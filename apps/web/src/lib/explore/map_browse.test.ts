@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
 	ANY_FACETS,
 	browseHref,
+	buildRouteHref,
 	canonicalLayers,
 	DEFAULT_LAYERS,
 	filtersBadgeCount,
@@ -13,7 +14,12 @@ import {
 	openCamera,
 	parseFacets,
 	parseLayers,
+	parseMapAt,
+	parseSort,
+	ROUTES_CAP,
+	routesCapped,
 	sheetState,
+	sortBrowseItems,
 	withLayer,
 	type MapLayerId,
 } from './map_browse.ts';
@@ -58,18 +64,23 @@ test('layerSummary names the layers on, in order, or says nothing is shown', () 
 	assert.equal(layerSummary(['races', 'heat'], label, 'x', '・'), 'Races・Heat');
 });
 
-test('filtersBadgeCount counts the narrowed facets, never the layers', () => {
+test('filtersBadgeCount counts the narrowing facets, never the layers, the heat source or club pins', () => {
 	assert.equal(filtersBadgeCount(ANY_FACETS), 0);
-	assert.equal(filtersBadgeCount({ distance: 'short', surface: null }), 1);
-	assert.equal(filtersBadgeCount({ distance: 'long', surface: 'trail' }), 2);
+	assert.equal(filtersBadgeCount({ ...ANY_FACETS, distance: 'short' }), 1);
+	assert.equal(filtersBadgeCount({ ...ANY_FACETS, distance: 'long', surface: 'trail' }), 2);
+	assert.equal(filtersBadgeCount({ ...ANY_FACETS, lens: 'featured' }), 1);
+	assert.equal(filtersBadgeCount({ ...ANY_FACETS, heat: 'mine', clubs: true }), 0);
 });
 
-test('parseFacets ignores unknown values', () => {
-	assert.deepEqual(parseFacets(new URLSearchParams('distance=medium&surface=trail')), {
+test('parseFacets reads every facet and ignores unknown values', () => {
+	assert.deepEqual(parseFacets(new URLSearchParams('distance=medium&surface=trail&lens=hidden_gems&heat=mine&clubs=1')), {
 		distance: 'medium',
 		surface: 'trail',
+		lens: 'hidden_gems',
+		heat: 'mine',
+		clubs: true,
 	});
-	assert.deepEqual(parseFacets(new URLSearchParams('distance=far&surface=lava')), ANY_FACETS);
+	assert.deepEqual(parseFacets(new URLSearchParams('distance=far&surface=lava&lens=secret&heat=all&clubs=yes')), ANY_FACETS);
 });
 
 test('browseHref writes only what differs from the defaults and keeps other params', () => {
@@ -79,13 +90,57 @@ test('browseHref writes only what differs from the defaults and keeps other para
 		browseHref('/explore', new URLSearchParams('ref=x&show=heat'), {
 			...base,
 			layers: ['parks', 'races'],
-			facets: { distance: 'short', surface: 'road' },
+			facets: { ...ANY_FACETS, distance: 'short', surface: 'road' },
 			query: '  oak ',
 			list: true,
 		}),
 		'/explore?ref=x&show=parks%2Craces&distance=short&surface=road&q=oak&view=list',
 	);
 	assert.equal(browseHref('/explore', new URLSearchParams('view=list'), { ...base, layers: [] }), '/explore?show=none');
+	assert.equal(
+		browseHref('/explore', new URLSearchParams('lens=official&sort=name'), {
+			...base,
+			layers: ['routes', 'heat'],
+			facets: { ...ANY_FACETS, lens: 'featured', heat: 'mine', clubs: true },
+			sort: 'most_run',
+		}),
+		'/explore?lens=featured&sort=most_run&show=routes%2Cheat&heat=mine&clubs=1',
+	);
+	assert.equal(browseHref('/explore', new URLSearchParams('sort=name&lens=friends'), { ...base, sort: 'nearest' }), '/explore');
+});
+
+test('parseSort: the three orders, nearest by default', () => {
+	assert.equal(parseSort(null), 'nearest');
+	assert.equal(parseSort('most_run'), 'most_run');
+	assert.equal(parseSort('name'), 'name');
+	assert.equal(parseSort('newest'), 'nearest');
+});
+
+test('sortBrowseItems: nearest to the centre, most run with other layers after, name; ties by name then id', () => {
+	const items = [
+		{ id: 'r1', name: 'Oak', lat: 0, lng: 0.2, runCount: 3 },
+		{ id: 'p1', name: 'Birch Park', lat: 0, lng: 0.1 },
+		{ id: 'r2', name: 'Ash', lat: 0, lng: 0.3, runCount: 9 },
+		{ id: 'r3', name: 'ash', lat: 0, lng: 0.3, runCount: 9 },
+	];
+	const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+	assert.deepEqual(ids(sortBrowseItems(items, 'nearest', { lat: 0, lng: 0 })), ['p1', 'r1', 'r2', 'r3']);
+	assert.deepEqual(ids(sortBrowseItems(items, 'most_run', null)), ['r2', 'r3', 'r1', 'p1']);
+	assert.deepEqual(ids(sortBrowseItems(items, 'name', null)), ['r2', 'r3', 'p1', 'r1']);
+	// Nearest with no centre yet falls back to the name order.
+	assert.deepEqual(ids(sortBrowseItems(items, 'nearest', null)), ['r2', 'r3', 'p1', 'r1']);
+});
+
+test('routesCapped: a read that came back full may have left some out', () => {
+	assert.equal(routesCapped(ROUTES_CAP - 1), false);
+	assert.equal(routesCapped(ROUTES_CAP), true);
+});
+
+test('parseMapAt and buildRouteHref round-trip a view; anything not a place is null', () => {
+	const href = buildRouteHref({ lat: 36.4512345678, lng: -79.65, zoom: 12.3456 });
+	assert.equal(href, '/routes/new?at=36.45123%2C-79.65%2C12.35');
+	assert.deepEqual(parseMapAt(new URL(href, 'https://x').searchParams.get('at')), { lat: 36.45123, lng: -79.65, zoom: 12.35 });
+	for (const bad of [null, '', '1,2', 'a,b,c', '91,0,3', '0,181,3', '0,0,30']) assert.equal(parseMapAt(bad), null);
 });
 
 test('openCamera: remembered, then here when granted, else fit', () => {
