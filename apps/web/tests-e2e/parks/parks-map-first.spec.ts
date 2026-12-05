@@ -266,9 +266,12 @@ test.describe('park courses on a phone', () => {
 		await page.goto(`/parks?q=${PAIR}`);
 		const group = page.getByTestId('parks-map-group');
 		await expect(group).toHaveCount(1, { timeout: 15_000 });
-		await expect(group.locator('.park-group-count')).toHaveText('2');
-		await expect(group.locator('.park-group-noun')).toHaveText('Virginia');
+		// A count bubble (issue #1556): the place is in its name, not its face.
+		await expect(group.locator('.park-marker-chip')).toHaveText('2');
 		await expect(group).toHaveAccessibleName('2 parks in Virginia. Zoom in to see them');
+		await expect(group).toHaveAttribute('title', '2 parks in Virginia. Zoom in to see them');
+		const bubble = (await group.locator('.park-marker-chip').boundingBox())!;
+		expect(bubble.width, 'the bubble is no wider than a tap target needs').toBeLessThanOrEqual(56);
 		// The marker sits on one of its parks, never between them (issue #1548):
 		// its dot is where the sheet's first park, the lead, is.
 		await expect(page.getByTestId('parks-sheet-park')).toHaveCount(2);
@@ -284,7 +287,7 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByTestId('parks-map-group')).toHaveCount(0);
 	});
 
-	test('the sheet counts the parks in view by state, and a state row fits the map to that state', async ({ page }) => {
+	test('the sheet counts the parks in view by state, and a state row lists that state and fits the map to it', async ({ page }) => {
 		await page.goto(`/parks?q=${STATES}`);
 		await expect(page.getByTestId('parks-sheet-title')).toHaveText('2 parks in view', { timeout: 15_000 });
 		await expect(page.getByTestId('parks-sheet-place')).toHaveText('South');
@@ -293,10 +296,14 @@ test.describe('park courses on a phone', () => {
 		const carolina = rows.filter({ hasText: 'North Carolina' });
 		await expect(carolina).toContainText('1 park');
 		await carolina.click();
-		// The sheet follows the map: once it settles on North Carolina it lists
-		// that state's park, which opens its page.
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('1 park in view', { timeout: 15_000 });
-		await expect(page.getByTestId('parks-sheet-place')).toHaveText('North Carolina');
+		// The row lists that state's parks at once, whatever else the fitted
+		// view still shows (issue #1556: the row only moved the map, so the
+		// sheet went on counting states and the tap read as nothing).
+		await expect(page.getByTestId('parks-sheet-title')).toHaveText('1 park in North Carolina');
+		await expect(page.getByTestId('parks-sheet-all')).toBeVisible();
+		// The fit is not the reader moving the map: the list stays.
+		await page.waitForTimeout(1_000);
+		await expect(page.getByTestId('parks-sheet-title')).toHaveText('1 park in North Carolina');
 		const park = page.getByTestId('parks-sheet-park');
 		await expect(park).toHaveCount(1);
 		await expect(park).toContainText(STATE_PARKS[1].name);
@@ -321,10 +328,9 @@ test.describe('park courses on a phone', () => {
 				{ message: 'zooming out merges the two parks into one marker', intervals: [700], timeout: 15_000 },
 			)
 			.toBe(1);
-		await expect(group.locator('.park-group-noun')).toHaveText('South');
 		await expect(group).toHaveAccessibleName('2 parks in South. Zoom in to see them');
-		// On the Virginia park, which leads by name with no course counts, not on
-		// the empty ground between the two.
+		// On one of its parks (two are equally near their middle, so the one
+		// that leads by name), not on the empty ground between the two.
 		const dot = await group.locator('.park-marker-dot').boundingBox();
 		await group.click();
 		for (const p of STATE_PARKS) {

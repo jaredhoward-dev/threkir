@@ -23,7 +23,7 @@
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { fitView, groupByPlace, type FitFrame, type LatLng, type MapBounds, type PlaceGroup } from '#lib/parks/park_map.ts';
 	import { placeName } from '#lib/parks/place_names.svelte.ts';
-	import { chipEdgeShift, clampedCentres, markerBox, stemInset } from '#lib/parks/map_marker_clamp.ts';
+	import { chipEdgeShift, MARKER_SIZES, markerBox, stemInset } from '#lib/parks/map_marker_clamp.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -50,7 +50,9 @@
 	interface Props {
 		parks: ParkPin[];
 		label: string;
-		onview?: (bounds: MapBounds) => void;
+		/** Every settled view, and whether the reader moved the map to it
+		 *  (a drag, pinch or wheel) rather than a fit or a tap. */
+		onview?: (bounds: MapBounds, byReader: boolean) => void;
 		/** A tap on a group of parks on one spot, which no zoom parts. */
 		onspot?: (ids: string[]) => void;
 		/** How far the page's own controls (the search, the list sheet) cover
@@ -179,28 +181,19 @@
 		const place = placeName(group.level, group.key);
 		// Parks on one spot cannot part by zooming, so their tap lists them.
 		const spot = groupCamera(members) === null;
-		const spoken = place && group.more > 0 ? m('parks.mapPlaceMoreSpoken', { place, n: group.more }) : place;
-		b.setAttribute(
-			'aria-label',
-			spot
-				? m('parks.mapGroupListLabel', { n })
-				: spoken
-					? m('parks.mapPlaceGroupLabel', { n, place: spoken })
-					: m('parks.mapGroupLabel', { n }),
-		);
+		const label = spot
+			? m('parks.mapGroupListLabel', { n })
+			: place
+				? m('parks.mapPlaceGroupLabel', { n, place })
+				: m('parks.mapGroupLabel', { n });
+		b.setAttribute('aria-label', label);
+		b.title = label;
+		// A count bubble rather than a named pill: a pill as wide as a park's
+		// name let only two markers across a phone, so neighbouring states
+		// merged and their parks went unmarked (issue #1556). The place is in
+		// the label and in the sheet.
 		const chip = span('park-marker-chip park-group-chip');
-		const glyph = span('material-symbols park-group-zoom', spot ? 'list' : 'zoom_in');
-		glyph.setAttribute('aria-hidden', 'true');
-		chip.append(
-			span('park-group-count', String(n)),
-			place
-				? span(
-						'park-group-noun park-group-place',
-						group.more > 0 ? m('parks.mapPlaceMore', { place, n: group.more }) : place,
-					)
-				: span('park-group-noun', m('parks.mapGroupNoun', { n })),
-			glyph,
-		);
+		chip.append(span('park-group-count', String(n)));
 		b.append(chip, ...foot('park-marker-dot-group'));
 		b.addEventListener('click', () => {
 			const camera = groupCamera(members);
@@ -247,28 +240,33 @@
 		chipWidths = [];
 		chipHeights = [];
 		if (!map) return;
-		// Grouped on where the chips will be once slid in from the edges, with
-		// boxes sized from the reader's text size (decisions § 2663).
+		// Grouped where the markers will be drawn once slid in from the edges,
+		// with boxes sized from the reader's text size (decisions § 2663).
 		const box = markerBox(rootFontPx());
-		const centres = clampedCentres(
-			parks.map((p) => map!.project([p.point.lng, p.point.lat])),
-			box.chipWidth,
-			map.getContainer().clientWidth,
-			EDGE_MARGIN,
-			stemInset(box.chipHeight),
-		);
+		const width = map.getContainer().clientWidth;
+		const inset = stemInset(box.chipHeight);
 		const groups: PlaceGroup[] =
 			map.getZoom() >= UNGROUP_ZOOM
-				? parks.map((_, i) => ({ level: 'park', key: null, members: [i], more: 0 }))
+				? parks.map((_, i) => ({ level: 'park', key: null, members: [i], anchor: i }))
 				: groupByPlace(
-						parks.map((p, i) => ({ id: p.id, name: p.name, regionCode: p.regionCode, courses: p.count, at: centres[i] })),
+						parks.map((p) => ({
+							id: p.id,
+							name: p.name,
+							regionCode: p.regionCode,
+							courses: p.count,
+							at: map!.project([p.point.lng, p.point.lat]),
+						})),
 						box,
+						(x, w) => {
+							const chip = w - MARKER_SIZES.airPx;
+							return chipEdgeShift(x, chip, width, EDGE_MARGIN, chip / 2 - inset);
+						},
 					);
 		for (const g of groups) {
 			const members = g.members.map((i) => parks[i]);
-			const lead = members[0];
-			const element = members.length === 1 ? pill(lead) : groupButton(members, g);
-			markers.push(new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([lead.point.lng, lead.point.lat]).addTo(map));
+			const at = parks[g.anchor];
+			const element = members.length === 1 ? pill(at) : groupButton(members, g);
+			markers.push(new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([at.point.lng, at.point.lat]).addTo(map));
 		}
 		relayoutChips();
 		// The first measure can run before the icon font has loaded, when the
@@ -312,10 +310,15 @@
 		);
 	}
 
+	// Whether the reader has moved the map since the last report.
+	let gestured = false;
+
 	function report() {
 		if (!map || !onview) return;
 		const b = map.getBounds();
-		onview({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
+		const byReader = gestured;
+		gestured = false;
+		onview({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }, byReader);
 	}
 
 	/** Fits the map to some parks (a list row's state); one spot is centred. */
@@ -345,7 +348,10 @@
 		stopResize = watchMapResize(container, map);
 		for (const kind of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
 			map.on(kind, (e: { originalEvent?: Event }) => {
-				if (e.originalEvent) readerMoved = true;
+				if (e.originalEvent) {
+					readerMoved = true;
+					gestured = true;
+				}
 			});
 		}
 		map.on('resize', () => {
@@ -511,8 +517,9 @@
 		font-variant-numeric: tabular-nums;
 	}
 	:global(.park-group-chip) {
-		gap: 0.625rem;
-		padding-inline: 0.375rem var(--space-md);
+		justify-content: center;
+		min-width: 48px;
+		padding-inline: 0.25rem;
 	}
 	:global(.park-group-count) {
 		display: inline-flex;
@@ -528,9 +535,5 @@
 		color: var(--color-on-primary);
 		font-weight: 800;
 		font-variant-numeric: tabular-nums;
-	}
-	:global(.park-group-zoom) {
-		color: var(--color-text-tertiary);
-		font-size: 1rem;
 	}
 </style>
