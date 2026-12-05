@@ -1161,8 +1161,9 @@ grouping and count bubbles. There a park marker opens the park's card first
 (back closes it) and the card opens the park page. A park-course route is
 never shown as an anonymous route on Explore's Routes layer, nor a
 park-course segment on its Segments layer. Races & courses' **Map** opens
-Explore with Park courses and Races on; `/parks`, its list view and the region
-and park pages stay as below until Explore carries the index's functions.
+Explore with Park courses and Races on. The parks map itself is Explore now:
+`/parks` redirects to `/explore?show=parks` (keeping `q`), while the list
+(`/parks?view=list`), the region and park pages stay (decisions § 2878).
 
 ### Map first (decisions § 2612)
 
