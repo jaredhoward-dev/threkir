@@ -25282,7 +25282,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get planDetailAdjustPlanDescription => 'Tage, Umfang oder Ziel ändern';
 
   @override
-  String get planDetailEditDetailsDescription => 'Name, Notizen und Wettkampf';
+  String get planDetailEditDetailsDescription => 'Name, Notizen und Rennen';
 
   @override
   String get planDetailShiftDatesDescription =>

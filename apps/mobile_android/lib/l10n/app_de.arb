@@ -6680,7 +6680,7 @@
   "simWatchPushRoadbookDescription": "Die Hinweise zu jedem Abschnitt senden",
   "watchScreensDescription": "Festlegen, was jeder Bildschirm zeigt",
   "planDetailAdjustPlanDescription": "Tage, Umfang oder Ziel ändern",
-  "planDetailEditDetailsDescription": "Name, Notizen und Wettkampf",
+  "planDetailEditDetailsDescription": "Name, Notizen und Rennen",
   "planDetailShiftDatesDescription": "Alle Einheiten früher oder später legen",
   "planDetailChangeRaceDateDescription": "Den Plan an einen neuen Wettkampftag anpassen",
   "planDetailExportMarkdownDescription": "Eine Textdatei zum Lesen oder Drucken",
