@@ -1088,7 +1088,7 @@ because a course is something you go and do, not a stretch you happen to run.
   ranked near the courses but not held to their countries. Mobile has never
   had a place field on this tab (it orders by the phone's fix), so it shares
   only the matching rule.
-- **Course filters** (issue #1556, both platforms): the tab's Filters sheet
+- **Course filters** (issue #1556, decisions § 2873, both platforms): the tab's Filters sheet
   opens in every view. While Run any time shows (All, Courses) it holds four
   course facets, each one choice with an "Any" chip that turns it off:
   **Course length** (up to 5K, 5K to 10K, 10K to half, longer than a half:
