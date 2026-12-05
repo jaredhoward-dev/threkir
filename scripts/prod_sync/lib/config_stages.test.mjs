@@ -12,6 +12,7 @@ import test from 'node:test';
 
 import {
 	allowListedDigests,
+	appVersionsStage,
 	cronArmSql,
 	cronUrlsStage,
 	featureFlagsStage,
@@ -24,7 +25,7 @@ import {
 	webEnvStage,
 } from './config_stages.mjs';
 
-const EMPTY = { feature_flags: {}, function_env: {}, web_env: {}, cron_urls: [], retired_functions: [], retired_function_env: [] };
+const EMPTY = { feature_flags: {}, function_env: {}, web_env: {}, cron_urls: [], retired_functions: [], retired_function_env: [], app_versions: {} };
 const REF = 'abcdefghijklmnopqrst';
 const ISSUE = 'https://github.com/jaredhoward-dev/threkir/issues/1097#issuecomment-1';
 
@@ -78,6 +79,28 @@ test('feature flags: each declared flag goes through the definer function as ser
 	assert.ok(sql.includes("('live_overlay', true, 'https://github.com/jaredhoward-dev/threkir/issues/1#it''s'),\n  ('signup_source', false, null)"));
 	assert.ok(sql.includes('private.apply_feature_flag(f.name, f.enabled) as action'));
 	assert.ok(sql.trimEnd().endsWith('order by flag;'));
+});
+
+test('app versions: an empty section selects nothing and calls nothing', () => {
+	const stage = appVersionsStage(EMPTY);
+	assert.ok(stage.sql?.includes('where false'));
+	assert.ok(!stage.sql?.includes('apply_app_version_policy'));
+	assert.match(stage.note ?? '', /0 platform\(s\) declared; a platform absent from prod_config\.json is left untouched/);
+});
+
+test('app versions: each declared platform goes through the definer function as service_role, nulls as null', () => {
+	const stage = appVersionsStage({
+		...EMPTY,
+		app_versions: {
+			ios: { minimum: null, recommended: '1.0.36', signoff: null },
+			android: { minimum: '1.30.0', recommended: '1.37.0', signoff: ISSUE },
+		},
+	});
+	const sql = stage.sql ?? '';
+	assert.ok(sql.startsWith('set local role service_role;\n'));
+	assert.ok(sql.includes(`('android', '1.30.0', '1.37.0', '${ISSUE}'),\n  ('ios', null::text, '1.0.36', null::text)`));
+	assert.ok(sql.includes('private.apply_app_version_policy(v.platform, v.minimum, v.recommended) as action'));
+	assert.ok(sql.trimEnd().endsWith('order by platform;'));
 });
 
 test('function env: only allow-listed digests are kept from the listing', () => {

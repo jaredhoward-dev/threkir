@@ -6615,5 +6615,11 @@
   "boardFlagErrorFailed": "報告を送信できませんでした。もう一度お試しください。",
   "listAndPair": "{first}、{second}",
   "listAndMiddle": "{first}、{second}",
-  "listAndEnd": "{first}、{second}"
+  "listAndEnd": "{first}、{second}",
+  "updateRequiredTitle": "アップデートが必要です",
+  "updateRequiredBody": "このバージョンの Threkir はサポートが終了しました。アクティビティの記録と同期を続けるには、アプリをアップデートしてください。保存済みのアクティビティはこの端末に残ります。",
+  "updateRequiredAction": "Threkir をアップデート",
+  "updateRecommendedMessage": "Threkir の新しいバージョンがあります。",
+  "updateRecommendedAction": "アップデート",
+  "updateStoreFailed": "ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。"
 }

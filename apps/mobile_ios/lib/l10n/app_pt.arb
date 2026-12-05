@@ -6615,5 +6615,11 @@
   "boardFlagErrorFailed": "Não foi possível enviar. Tente novamente.",
   "listAndPair": "{first} e {second}",
   "listAndMiddle": "{first}, {second}",
-  "listAndEnd": "{first} e {second}"
+  "listAndEnd": "{first} e {second}",
+  "updateRequiredTitle": "Atualização necessária",
+  "updateRequiredBody": "Esta versão do Threkir já não é suportada. Atualize a aplicação para continuar a registar e sincronizar as suas atividades. As atividades guardadas ficam neste telemóvel.",
+  "updateRequiredAction": "Atualizar o Threkir",
+  "updateRecommendedMessage": "Está disponível uma nova versão do Threkir.",
+  "updateRecommendedAction": "Atualizar",
+  "updateStoreFailed": "Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja."
 }

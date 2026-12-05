@@ -38711,6 +38711,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first}, and {second}'**
   String listAndEnd(String first, String second);
+
+  /// Title of the blocking page shown when the installed app is older than the minimum supported version
+  ///
+  /// In en, this message translates to:
+  /// **'Update required'**
+  String get updateRequiredTitle;
+
+  /// Body of the blocking update-required page; the installed version can no longer be used
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Threkir is no longer supported. Update to keep recording and syncing your activities. Your saved activities stay on this phone.'**
+  String get updateRequiredBody;
+
+  /// Button on the update-required page that opens the in-app update or the store listing
+  ///
+  /// In en, this message translates to:
+  /// **'Update Threkir'**
+  String get updateRequiredAction;
+
+  /// Dismissible top banner shown once when a newer recommended version exists
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of Threkir is available.'**
+  String get updateRecommendedMessage;
+
+  /// Action on the update-available banner that starts the update
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateRecommendedAction;
+
+  /// Banner shown when neither the in-app update nor the store listing could be opened
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the store. Update Threkir from the store app.'**
+  String get updateStoreFailed;
 }
 
 class _AppLocalizationsDelegate

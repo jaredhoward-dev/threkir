@@ -13,6 +13,7 @@ import {
 	FUNCTION_ENV_ALLOW,
 	checkAgainstRepo,
 	checkTasks,
+	compareAppVersions,
 	cronFunctionsFromMigrations,
 	flagNamesFromMigrations,
 	functionEnvReads,
@@ -22,7 +23,7 @@ import {
 	webFlagsFrom,
 } from './prod_config.mjs';
 
-const EMPTY = { feature_flags: {}, function_env: {}, web_env: {}, cron_urls: [], retired_functions: [], retired_function_env: [] };
+const EMPTY = { feature_flags: {}, function_env: {}, web_env: {}, cron_urls: [], retired_functions: [], retired_function_env: [], app_versions: {} };
 const ISSUE = 'https://github.com/jaredhoward-dev/threkir/issues/1097#issuecomment-1234567';
 
 /** @param {Record<string, unknown>} over */
@@ -50,7 +51,7 @@ const repoCheck = (over, repo = REPO, allow = ALLOW) => {
 	return checkAgainstRepo(/** @type {any} */ (config), repo, allow);
 };
 
-test('the committed shape: four sections, all required, nothing else', () => {
+test('the committed shape: every section required, nothing else, all required, nothing else', () => {
 	assert.deepEqual(parseProdConfig(EMPTY), { config: EMPTY, problems: [] });
 	assert.match(parseProdConfig({ ...EMPTY, extra: {} }).problems[0], /unknown section\(s\) extra/);
 	assert.match(parseProdConfig({ feature_flags: {} }).problems[0], /missing section\(s\) function_env, web_env, cron_urls/);
@@ -219,6 +220,38 @@ test('task files are named, unique, plain SQL and leave the transaction alone', 
 
 test('the allow-list holds only boolean toggles', () => {
 	for (const name of FUNCTION_ENV_ALLOW) assert.match(name, /_ENABLED$|_GATE$/);
+});
+
+test('app versions: a platform holds a minimum and a recommended version, each a version or null', () => {
+	assert.deepEqual(parse({ app_versions: { android: { minimum: '1.30.0', recommended: '1.37.0' } } }).config?.app_versions, {
+		android: { minimum: '1.30.0', recommended: '1.37.0', signoff: null },
+	});
+	assert.deepEqual(parse({ app_versions: { ios: { minimum: null, recommended: null, signoff: ISSUE } } }).problems, []);
+	assert.match(parse({ app_versions: { windows: { minimum: null, recommended: null } } }).problems[0], /not a platform; the platforms are android, ios/);
+	assert.match(parse({ app_versions: { android: { minimum: '1.30.0' } } }).problems[0], /recommended is missing; write null for none/);
+	assert.match(parse({ app_versions: { android: { minimum: 'v1.30', recommended: null } } }).problems[0], /"v1\.30" is not a version like 1\.37\.0/);
+	assert.match(parse({ app_versions: { android: { minimum: '1.2.3.4', recommended: null } } }).problems[0], /is not a version/);
+	assert.match(parse({ app_versions: { android: { minimum: null, recommended: null, by: 'me' } } }).problems[0], /unknown key\(s\) by/);
+	assert.match(parse({ app_versions: { android: { minimum: null, recommended: null, signoff: 'ok' } } }).problems[0], /neither a GitHub issue/);
+	assert.match(parse({ app_versions: [] }).problems[0], /app_versions must be an object keyed by platform/);
+});
+
+test('app versions: the recommended version may not sit below the minimum, compared as numbers', () => {
+	assert.match(
+		parse({ app_versions: { android: { minimum: '1.37.0', recommended: '1.36.9' } } }).problems[0],
+		/recommended 1\.36\.9 is below its minimum 1\.37\.0/,
+	);
+	assert.deepEqual(parse({ app_versions: { android: { minimum: '1.9.0', recommended: '1.10.0' } } }).problems, []);
+	assert.equal(compareAppVersions('1.10.0', '1.9.0'), 1);
+	assert.equal(compareAppVersions('1.37', '1.37.0'), 0);
+	assert.equal(compareAppVersions('1', '1.0.1'), -1);
+});
+
+test('app versions: a docs/ sign-off must exist', () => {
+	assert.match(
+		repoCheck({ app_versions: { android: { minimum: null, recommended: '1.37.0', signoff: 'docs/ops/missing.md' } } }).problems[0],
+		/app_versions\.android\.signoff names docs\/ops\/missing\.md, which does not exist/,
+	);
 });
 
 test('the committed config and tasks pass the guard', () => {

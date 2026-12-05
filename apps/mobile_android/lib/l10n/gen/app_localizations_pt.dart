@@ -25053,6 +25053,27 @@ class AppLocalizationsPt extends AppLocalizations {
   String listAndEnd(String first, String second) {
     return '$first e $second';
   }
+
+  @override
+  String get updateRequiredTitle => 'Atualização necessária';
+
+  @override
+  String get updateRequiredBody =>
+      'Esta versão do Threkir já não é suportada. Atualize a aplicação para continuar a registar e sincronizar as suas atividades. As atividades guardadas ficam neste telemóvel.';
+
+  @override
+  String get updateRequiredAction => 'Atualizar o Threkir';
+
+  @override
+  String get updateRecommendedMessage =>
+      'Está disponível uma nova versão do Threkir.';
+
+  @override
+  String get updateRecommendedAction => 'Atualizar';
+
+  @override
+  String get updateStoreFailed =>
+      'Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -50082,4 +50103,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String listAndEnd(String first, String second) {
     return '$first e $second';
   }
+
+  @override
+  String get updateRequiredTitle => 'Atualização necessária';
+
+  @override
+  String get updateRequiredBody =>
+      'Esta versão do Threkir não é mais compatível. Atualize o app para continuar registrando e sincronizando suas atividades. As atividades salvas continuam neste celular.';
+
+  @override
+  String get updateRequiredAction => 'Atualizar o Threkir';
+
+  @override
+  String get updateRecommendedMessage =>
+      'Uma nova versão do Threkir está disponível.';
+
+  @override
+  String get updateRecommendedAction => 'Atualizar';
+
+  @override
+  String get updateStoreFailed =>
+      'Não foi possível abrir a loja. Atualize o Threkir pelo app da loja.';
 }

@@ -6615,5 +6615,11 @@
   "boardFlagErrorFailed": "Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.",
   "listAndPair": "{first} und {second}",
   "listAndMiddle": "{first}, {second}",
-  "listAndEnd": "{first} und {second}"
+  "listAndEnd": "{first} und {second}",
+  "updateRequiredTitle": "Update erforderlich",
+  "updateRequiredBody": "Diese Version von Threkir wird nicht mehr unterstützt. Aktualisiere die App, um deine Aktivitäten weiter aufzuzeichnen und zu synchronisieren. Deine gespeicherten Aktivitäten bleiben auf diesem Telefon.",
+  "updateRequiredAction": "Threkir aktualisieren",
+  "updateRecommendedMessage": "Eine neue Version von Threkir ist verfügbar.",
+  "updateRecommendedAction": "Aktualisieren",
+  "updateStoreFailed": "Der Store konnte nicht geöffnet werden. Aktualisiere Threkir über die Store-App."
 }

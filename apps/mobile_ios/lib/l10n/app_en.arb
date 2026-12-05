@@ -32199,5 +32199,29 @@
         "type": "String"
       }
     }
+  },
+  "updateRequiredTitle": "Update required",
+  "@updateRequiredTitle": {
+    "description": "Title of the blocking page shown when the installed app is older than the minimum supported version"
+  },
+  "updateRequiredBody": "This version of Threkir is no longer supported. Update to keep recording and syncing your activities. Your saved activities stay on this phone.",
+  "@updateRequiredBody": {
+    "description": "Body of the blocking update-required page; the installed version can no longer be used"
+  },
+  "updateRequiredAction": "Update Threkir",
+  "@updateRequiredAction": {
+    "description": "Button on the update-required page that opens the in-app update or the store listing"
+  },
+  "updateRecommendedMessage": "A new version of Threkir is available.",
+  "@updateRecommendedMessage": {
+    "description": "Dismissible top banner shown once when a newer recommended version exists"
+  },
+  "updateRecommendedAction": "Update",
+  "@updateRecommendedAction": {
+    "description": "Action on the update-available banner that starts the update"
+  },
+  "updateStoreFailed": "Couldn't open the store. Update Threkir from the store app.",
+  "@updateStoreFailed": {
+    "description": "Banner shown when neither the in-app update nor the store listing could be opened"
   }
 }
