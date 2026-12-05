@@ -2,7 +2,7 @@ import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, ProgressBar;
+import 'package:ui_kit/ui_kit.dart' show AppBarAction, AppMenuButton, AppSemanticColors, ProgressBar;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -91,8 +91,6 @@ class WorkoutBandState {
     abandoned: false,
   );
 }
-
-enum _BandAction { abandon }
 
 class _Band extends StatelessWidget {
   final WorkoutBandState state;
@@ -233,29 +231,15 @@ class _Band extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              PopupMenuButton<_BandAction>(
+              AppMenuButton(
                 key: const Key('workoutBandMore'),
                 tooltip: l10n.runWorkoutMoreActions,
-                icon: const Icon(Icons.more_vert),
-                onSelected: (action) => switch (action) {
-                  _BandAction.abandon => onAbandon(),
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem<_BandAction>(
-                    value: _BandAction.abandon,
-                    child: Row(
-                      children: [
-                        Icon(Icons.cancel_outlined,
-                            color: theme.colorScheme.error),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            l10n.runWorkoutAbandon,
-                            style: TextStyle(color: theme.colorScheme.error),
-                          ),
-                        ),
-                      ],
-                    ),
+                actions: [
+                  AppBarAction(
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: l10n.runWorkoutAbandon,
+                    destructive: true,
+                    onPressed: onAbandon,
                   ),
                 ],
               ),

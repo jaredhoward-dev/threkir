@@ -251,15 +251,13 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
 
-    // Runs chip → no FAB: adding a past run waits in the ⋮.
+    // Runs chip → no FAB: adding a past run is a labelled button.
     await tester.tap(find.text('Runs'));
     await tester.pumpAndSettle();
     expect(fab, findsNothing);
-    await tester.tap(find.byKey(const Key('hub-menu')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hub-menu')), findsNothing);
+    expect(find.byKey(const Key('runsMenuAddRun')), findsOneWidget);
     expect(find.text(l10n.historyAddPastRun), findsOneWidget);
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
 
     // Lifts chip → adds a lift straight away.
     await tester.tap(find.text('Lifts'));
@@ -290,13 +288,12 @@ void main() {
         fabScrollClearance(context));
   });
 
-  testWidgets('run-only history adds a past run from the ⋮, not a FAB',
-      (tester) async {
+  testWidgets('run-only history adds a past run from a labelled button, not '
+      'a FAB', (tester) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     await pump(tester, runs: [runRow('r1')], withGym: false);
     expect(find.byType(FloatingActionButton), findsNothing);
-    await tester.tap(find.byKey(const Key('hub-menu')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hub-menu')), findsNothing);
     expect(find.text(l10n.historyAddPastRun), findsOneWidget);
   });
 

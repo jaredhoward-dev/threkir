@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppInsets,
+        AppBarAction, AppMenuButton, AppInsets,
         AppSemanticColors,
         AppSpace,
         ChartCardHeader,
@@ -163,8 +163,6 @@ class TodayScreen extends StatefulWidget {
   @override
   State<TodayScreen> createState() => _TodayScreenState();
 }
-
-enum _HomeMenuAction { addRun, importRuns }
 
 /// What the SERVER says about this account's history — the one thing the
 /// runless welcome state is a claim about and local disk cannot answer. A
@@ -1137,32 +1135,25 @@ class _TodayScreenState extends State<TodayScreen>
       // jobs, so they sit in the overflow rather than on the week lead, where
       // they took the lead's whole bottom row on every visit (decisions
       // § 2281). Neither needs a session: both work offline and signed out.
-      PopupMenuButton<_HomeMenuAction>(
+      // The title row has no room for labelled buttons, so these two stay
+      // a menu here where the Runs tab shows them as buttons (issue #1561).
+      AppMenuButton(
         key: const Key('dashboardMoreMenu'),
         tooltip: l10n.commonMore,
-        icon: const Icon(Icons.more_vert),
-        onSelected: (a) => switch (a) {
-          _HomeMenuAction.addRun => _openAddRun(),
-          _HomeMenuAction.importRuns => _openImport(),
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(
+        actions: [
+          AppBarAction(
             key: const Key('dashboardMenuAddRun'),
-            value: _HomeMenuAction.addRun,
-            child: ListTile(
-              leading: const Icon(Icons.add),
-              title: Text(l10n.historyAddPastRun),
-              contentPadding: EdgeInsets.zero,
-            ),
+            icon: const Icon(Icons.add),
+            label: l10n.historyAddPastRun,
+            description: l10n.historyAddPastRunDescription,
+            onPressed: _openAddRun,
           ),
-          PopupMenuItem(
+          AppBarAction(
             key: const Key('dashboardMenuImport'),
-            value: _HomeMenuAction.importRuns,
-            child: ListTile(
-              leading: const Icon(Icons.file_download_outlined),
-              title: Text(l10n.dashboardImportRuns),
-              contentPadding: EdgeInsets.zero,
-            ),
+            icon: const Icon(Icons.file_download_outlined),
+            label: l10n.dashboardImportRuns,
+            description: l10n.dashboardImportRunsDescription,
+            onPressed: _openImport,
           ),
         ],
       ),

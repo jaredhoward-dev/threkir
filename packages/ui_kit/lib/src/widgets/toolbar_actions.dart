@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart' show AppSemanticColors;
+import 'app_menu.dart';
 
 /// One toolbar action, renderable either as a visible [IconButton] or as a
 /// row in the overflow menu: the same action, two presentations, so the
@@ -12,6 +12,7 @@ class AppBarAction {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.description,
     this.iconColor,
     this.destructive = false,
     this.menuOnly = false,
@@ -26,6 +27,10 @@ class AppBarAction {
   /// separate short form: an action whose name only works as a tooltip has
   /// no name a user can act on.
   final String label;
+
+  /// One line under [label] once the action is a menu row, saying what it
+  /// does. Unused while the action is a visible button.
+  final String? description;
 
   /// Null disables the action in both presentations.
   final VoidCallback? onPressed;
@@ -58,7 +63,9 @@ class AppBarAction {
 /// [pinned] widgets always render (a share `PopupMenuButton` cannot fold into
 /// another menu without nesting one) and count against [maxVisible]; the
 /// first of [actions] fill whatever budget is left, in the order given, and
-/// the rest go to a single overflow menu. Order [actions] by how often the
+/// the rest go to a single [AppMenuButton]. A toolbar has no room for a
+/// label beside the title, so an action here is an icon or a menu row, never
+/// a [LabelledActionButtons] row. Order [actions] by how often the
 /// screen's user reaches for them: the head of the list is what earns a
 /// toolbar slot.
 ///
@@ -92,8 +99,6 @@ class ToolbarActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final semantic = Theme.of(context).extension<AppSemanticColors>();
-    final danger = semantic?.danger ?? Theme.of(context).colorScheme.error;
     // The overflow button costs a slot of its own, unless every action fits
     // without one.
     final free = maxVisible - pinned.length;
@@ -141,41 +146,11 @@ class ToolbarActions extends StatelessWidget {
             ),
           )
         else if (overflow.isNotEmpty)
-          PopupMenuButton<int>(
+          AppMenuButton(
             key: moreKey,
             tooltip: moreTooltip ??
                 MaterialLocalizations.of(context).moreButtonTooltip,
-            onSelected: (i) => overflow[i].onPressed?.call(),
-            itemBuilder: (_) => [
-              for (var i = 0; i < overflow.length; i++) ...[
-                if (overflow[i].destructive &&
-                    i > 0 &&
-                    !overflow[i - 1].destructive)
-                  const PopupMenuDivider(),
-                PopupMenuItem<int>(
-                  key: overflow[i].key,
-                  value: i,
-                  enabled: overflow[i].onPressed != null,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: IconTheme.merge(
-                      data: IconThemeData(
-                        color: overflow[i].destructive
-                            ? danger
-                            : overflow[i].iconColor,
-                      ),
-                      child: overflow[i].icon,
-                    ),
-                    title: Text(
-                      overflow[i].label,
-                      style: overflow[i].destructive
-                          ? TextStyle(color: danger)
-                          : null,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+            actions: overflow,
           ),
       ],
     );

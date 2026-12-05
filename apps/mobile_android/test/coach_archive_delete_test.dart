@@ -90,7 +90,7 @@ Future<void> _openRowMenuAndChooseDelete(WidgetTester tester) async {
   // The menu item and the confirm dialog's confirm button carry the same
   // label, so scope the finder to the menu item before the dialog exists.
   await tester.tap(
-    find.widgetWithText(PopupMenuItem<String>, 'Delete conversation'),
+    find.widgetWithText(PopupMenuItem<int>, 'Delete conversation'),
   );
   await tester.pumpAndSettle();
 }

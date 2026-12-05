@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/ble_heart_rate.dart';
@@ -233,7 +234,7 @@ void main() {
     ));
     final l10n = await _pump(tester, api.result, api: api);
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byType(AppMenuButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.integrationsStravaSyncHistory));
     await tester.pumpAndSettle();

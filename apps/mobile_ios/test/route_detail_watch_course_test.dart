@@ -335,8 +335,17 @@ Future<void> _settleStore(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _sendToWatch(WidgetTester tester) async {
+/// Taps Send to watch in the open share menu. Each row carries a description
+/// now, so the menu is taller than the 600 dp test view and the row is
+/// scrolled to first, as a reader would.
+Future<void> _tapSendToWatch(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Send to watch'));
+  await tester.pump();
   await tester.tap(find.text('Send to watch'));
+}
+
+Future<void> _sendToWatch(WidgetTester tester) async {
+  await _tapSendToWatch(tester);
   await tester.pump();
   await _settleStore(tester);
   await tester.pump(const Duration(milliseconds: 400));
@@ -707,7 +716,7 @@ void main() {
         plan: null,
       );
       await _openShareMenu(tester);
-      await tester.tap(find.text('Send to watch'));
+      await _tapSendToWatch(tester);
       await tester.pump();
       await _settleStore(tester);
       await tester.pump(const Duration(milliseconds: 400));
@@ -764,7 +773,7 @@ void main() {
         plan: null,
       );
       await _openShareMenu(tester);
-      await tester.tap(find.text('Send to watch'));
+      await _tapSendToWatch(tester);
       await tester.pump();
       await _settleStore(tester);
       await tester.pump(const Duration(milliseconds: 400));
@@ -798,7 +807,7 @@ void main() {
         plan: null,
       );
       await _openShareMenu(tester);
-      await tester.tap(find.text('Send to watch'));
+      await _tapSendToWatch(tester);
       await tester.pump();
       await _settleStore(tester);
       await tester.pump(const Duration(milliseconds: 400));
