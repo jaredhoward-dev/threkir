@@ -15145,6 +15145,51 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesDistanceUltra => 'ウルトラ';
 
   @override
+  String get racesCourseDistanceGroup => 'コースの長さ';
+
+  @override
+  String get racesCourseDistanceAny => 'すべての長さ';
+
+  @override
+  String get racesCourseDistanceUpTo5k => '5Kまで';
+
+  @override
+  String get racesCourseDistance5kTo10k => '5K〜10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => '10K〜ハーフ';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'ハーフより長い';
+
+  @override
+  String get racesCourseSurfaceGroup => 'コースの路面';
+
+  @override
+  String get racesCourseSurfaceAny => 'すべての路面';
+
+  @override
+  String get racesCourseShapeGroup => 'コースの形';
+
+  @override
+  String get racesCourseShapeAny => 'すべての形';
+
+  @override
+  String get racesCourseClosedGroup => '閉鎖中のコース';
+
+  @override
+  String get racesCourseHideClosed => '閉鎖中のコースを隠す';
+
+  @override
+  String get racesCourseClosedHint => '現在閉鎖中のコースを除きます。季節限定のコースは表示されたままです。';
+
+  @override
+  String get racesAnyTimeNoFilterMatch => 'この絞り込みに合う公園コースはありません。';
+
+  @override
+  String get racesClearCourseFilters => 'コースの絞り込みを解除';
+
+  @override
   String get racesRacePage => '大会ページ';
 
   @override
