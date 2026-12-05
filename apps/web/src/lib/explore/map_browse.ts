@@ -32,7 +32,7 @@ export function canonicalLayers(ids: Iterable<MapLayerId>): MapLayerId[] {
 }
 
 /**
- * The layers a `?layers=` value turns on. Absent means the defaults; `none`
+ * The layers a `?show=` value turns on. Absent means the defaults; `none`
  * means every layer off; unknown names are dropped, and a value naming no
  * known layer falls back to the defaults rather than an empty map nobody
  * asked for.
@@ -48,7 +48,7 @@ export function parseLayers(raw: string | null, fallback: readonly MapLayerId[] 
 	return known.length === 0 ? [...fallback] : canonicalLayers(known);
 }
 
-/** The `?layers=` value for a set of layers: null when it is the defaults,
+/** The `?show=` value for a set of layers: null when it is the defaults,
  *  so the plain URL stays the plain page. */
 export function layersParam(on: readonly MapLayerId[], fallback: readonly MapLayerId[] = DEFAULT_LAYERS): string | null {
 	const ids = canonicalLayers(on);
@@ -124,7 +124,7 @@ export function browseHref(
 ): string {
 	const p = new URLSearchParams(current);
 	const set = (key: string, value: string | null) => (value === null ? p.delete(key) : p.set(key, value));
-	set('layers', layersParam(state.layers, fallback));
+	set('show', layersParam(state.layers, fallback));
 	set('distance', state.facets.distance === 'any' ? null : state.facets.distance);
 	set('surface', state.facets.surface);
 	const q = state.query.trim();

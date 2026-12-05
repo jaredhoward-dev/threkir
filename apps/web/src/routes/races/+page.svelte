@@ -20,6 +20,7 @@
 		type RaceDistanceBand
 	} from '#lib/core/data.ts';
 	import { joinCourseParks } from '#lib/parks/course_parks.ts';
+	import { ANY_FACETS, browseHref } from '#lib/explore/map_browse.ts';
 	import { raceImportLegFor } from '#lib/integrations/race_import_providers.ts';
 	import { addDays, formatISO } from '#lib/training/training.ts';
 	import { probeRaceLeg } from '#lib/integrations/race_import_probe.svelte.ts';
@@ -383,7 +384,16 @@
 
 	// The way to the parks map, whenever there is a park to put on it: a cut
 	// list and a whole one alike (decisions § 2613).
-	const parksMapHref = $derived(courseQuery.trim() ? `/parks?q=${encodeURIComponent(courseQuery.trim())}` : '/parks');
+	// The map is Explore with Park courses and Races on (issue #1558), carrying
+	// the course search.
+	const parksMapHref = $derived(
+		browseHref('/explore', new URLSearchParams(), {
+			layers: ['parks', 'races'],
+			facets: ANY_FACETS,
+			query: courseQuery,
+			list: false,
+		}),
+	);
 
 	async function loadCourses() {
 		coursesLoading = true;

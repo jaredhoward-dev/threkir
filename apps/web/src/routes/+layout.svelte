@@ -388,6 +388,9 @@
 		// before it reads them.
 		path === '/parks' ||
 		path.startsWith('/parks/') ||
+		// Explore (issue #1558) is the parks map with the public routes, races,
+		// segments and route heat over it, every one of them readable by anon.
+		path === '/explore' ||
 		// A fundraiser page is a share target a logged-out stranger follows in
 		// order to donate — the anchor-visibility RLS and the donations
 		// checkout both admit anon (fundraising.md). Without the prefix the

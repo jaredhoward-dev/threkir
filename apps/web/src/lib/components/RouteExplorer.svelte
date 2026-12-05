@@ -477,6 +477,7 @@
 	{/snippet}
 
 	{#snippet mapButtons()}
+		<ExploreMapButton href="/explore?show=routes%2Cparks%2Craces" icon="map" label={t('explore.allLayers')} testid="explore-all-layers" />
 		<ExploreMapButton href="/routes/heatmap" icon="local_fire_department" label={t('exploreMap.popularRoutes')} testid="explore-popular" />
 		<ExploreMapButton href="/runs/heatmap" icon="person_pin_circle" label={t('exploreMap.whereYouRan')} testid="explore-where-run" />
 		<ExploreMapButton icon="near_me" label={t('discover.nearMe')} pressed={origin !== null && !locating} onclick={locate} testid="explore-near-me" />

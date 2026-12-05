@@ -435,11 +435,11 @@ test.describe('races & courses', () => {
 			const map = page.getByTestId('races-any-time-map');
 			await expect(map).toHaveText(/Map$/);
 			await expect(map).toHaveAccessibleName('Map of park courses');
-			await expect(map).toHaveAttribute('href', '/parks');
+			await expect(map).toHaveAttribute('href', '/explore?show=parks%2Craces');
 
 			// The whole list keeps its way to the map (decisions § 2613).
 			await page.getByTestId('races-show-courses').click();
-			await expect(map).toHaveAttribute('href', '/parks');
+			await expect(map).toHaveAttribute('href', '/explore?show=parks%2Craces');
 			for (const p of planted) {
 				await expect(cards.filter({ hasText: p.parkName })).toHaveCount(1, { timeout: 10_000 });
 			}
@@ -495,7 +495,7 @@ test.describe('races & courses', () => {
 		}
 	});
 
-	test('/parks is reachable from Run any time in either view and directly, with no strip of its own', async ({
+	test('Run any time opens Explore with Park courses and Races on, and /parks still loads directly', async ({
 		page,
 	}) => {
 		let planted: Planted[] = [];
@@ -503,13 +503,13 @@ test.describe('races & courses', () => {
 			planted = await plantCourses(1);
 			await page.goto('/races?show=courses');
 			await page.getByTestId('races-any-time-map').click({ timeout: 10_000 });
-			await page.waitForURL(/\/parks$/);
-			await expect(page.getByRole('heading', { level: 1, name: 'Park courses' })).toBeVisible();
-			await expect(page.locator('nav.surface-tabs')).toHaveCount(0);
-			await expect(page.getByTestId('parks-back-to-races')).toHaveAttribute('href', '/races');
+			await page.waitForURL(/\/explore\?show=parks%2Craces$/);
+			await expect(page.getByTestId('explore-summary')).toHaveText('Park courses · Races');
 
 			await page.goto('/parks');
 			await expect(page.getByRole('heading', { level: 1, name: 'Park courses' })).toBeVisible();
+			await expect(page.locator('nav.surface-tabs')).toHaveCount(0);
+			await expect(page.getByTestId('parks-back-to-races')).toHaveAttribute('href', '/races');
 		} finally {
 			for (const p of planted) await teardown(p);
 		}

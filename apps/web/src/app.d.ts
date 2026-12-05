@@ -19,6 +19,8 @@ declare global {
 			stacked?: number;
 			/// The parks index's list view was opened from its map, so Map goes back rather than forward.
 			fromMap?: boolean;
+			/// Explore's selected item (`<layer>:<id>`), pushed so back closes its card first.
+			exploreSel?: string;
 		}
 		// interface Platform {}
 	}

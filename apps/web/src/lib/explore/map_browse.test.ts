@@ -76,16 +76,16 @@ test('browseHref writes only what differs from the defaults and keeps other para
 	const base = { layers: DEFAULT_LAYERS, facets: ANY_FACETS, query: '', list: false };
 	assert.equal(browseHref('/explore', new URLSearchParams(), base), '/explore');
 	assert.equal(
-		browseHref('/explore', new URLSearchParams('ref=x&layers=heat'), {
+		browseHref('/explore', new URLSearchParams('ref=x&show=heat'), {
 			...base,
 			layers: ['parks', 'races'],
 			facets: { distance: 'short', surface: 'road' },
 			query: '  oak ',
 			list: true,
 		}),
-		'/explore?ref=x&layers=parks%2Craces&distance=short&surface=road&q=oak&view=list',
+		'/explore?ref=x&show=parks%2Craces&distance=short&surface=road&q=oak&view=list',
 	);
-	assert.equal(browseHref('/explore', new URLSearchParams('view=list'), { ...base, layers: [] }), '/explore?layers=none');
+	assert.equal(browseHref('/explore', new URLSearchParams('view=list'), { ...base, layers: [] }), '/explore?show=none');
 });
 
 test('openCamera: remembered, then here when granted, else fit', () => {
