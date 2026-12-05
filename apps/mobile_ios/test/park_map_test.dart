@@ -40,6 +40,25 @@ PlaceBox _placeBox(Object? raw) {
   );
 }
 
+/// The edge clamp a case's `slide` describes, as the maps hand it to
+/// [groupByPlace]: a marker `w` wide less its air slides as a chip that wide.
+double Function(double, double) _slideOf(Map<String, dynamic> s) {
+  final viewWidth = (s['viewWidth'] as num).toDouble();
+  final margin = (s['margin'] as num).toDouble();
+  final air = (s['air'] as num).toDouble();
+  final stemInset = (s['stemInset'] as num).toDouble();
+  return (x, w) {
+    final chip = w - air;
+    final left = x - chip / 2;
+    final hi = viewWidth - margin - chip;
+    final target = hi < margin
+        ? (viewWidth - chip) / 2
+        : math.min(hi, math.max(margin, left));
+    final limit = math.max(0.0, chip / 2 - stemInset);
+    return math.min(limit, math.max(-limit, target - left));
+  };
+}
+
 PlacePark _placePark(Map<String, dynamic> p, ParkScreenPoint at) => (
   id: p['id'] as String,
   name: p['name'] as String,
@@ -217,7 +236,12 @@ void main() {
         for (final p in (c['parks'] as List).cast<Map<String, dynamic>>())
           _placePark(p, _screen(p['at'])),
       ];
-      final got = groupByPlace(parks, box);
+      final slide = c['slide'] as Map<String, dynamic>?;
+      final got = groupByPlace(
+        parks,
+        box,
+        slide: slide == null ? null : _slideOf(slide),
+      );
       expect([for (final g in got) _groupJson(g)], c['groups']);
       expect(
         [for (final g in got) ...g.members]..sort(),
