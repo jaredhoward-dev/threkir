@@ -35921,3 +35921,9 @@ Each rule changed. A group is a count bubble (48 px, its place in its semantics 
 The pill's place name was the trade. A bubble cannot show "Virginia" on its face, and the name moved to the accessible label and the sheet, which already names the place every view shares. A pill measured to its own name would still have been about 130 px for "Arizona", which merges the same neighbours.
 
 A state's row in the sheet only fitted the map. The fit's view still held other states, so the sheet went on counting states and the tap read as nothing. The row now lists that state's parks under "12 parks in California", fits the map to them, and keeps the list until the reader moves the map (`onView`/`onview` now report whether a gesture moved it) or taps All parks in view.
+
+## 2877. The web code ceiling moves 2794 -> 2801 KB for the Courses filters and the parks map round
+
+Date 2026-12-05. PR #1557, issue #1556.
+
+CI measured the branch's web code at 2795 KB against 2793 KB across 651 files on main, one over the 2794 ceiling, which main's own growth had left 1 KB of cover. The 2 KB are route-level code this PR adds: the Courses filters on /races (the `any_time_courses` facet rules, the Filters sheet's course groups and their active chips, § 2873) and the parks map's count bubbles, anchors and state pick (§ 2875). No dependency changed and the shell did not grow. Following the rule every raise since § 2215 has kept, the ceiling moves by what was measured and keeps the same 6 KB of cover.
