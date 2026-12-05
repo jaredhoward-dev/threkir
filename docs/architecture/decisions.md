@@ -35940,7 +35940,7 @@ Date 2026-12-05. PR #1557, issue #1556.
 
 CI measured the branch's web code at 2795 KB against 2793 KB across 651 files on main, one over the 2794 ceiling, which main's own growth had left 1 KB of cover. The 2 KB are route-level code this PR adds: the Courses filters on /races (the `any_time_courses` facet rules, the Filters sheet's course groups and their active chips, § 2873) and the parks map's count bubbles, anchors and state pick (§ 2875). No dependency changed and the shell did not grow. Following the rule every raise since § 2215 has kept, the ceiling moves by what was measured and keeps the same 6 KB of cover.
 
-## 2879. Explore takes over the separate map pages, with zoom buttons, server filters and a server nearest, and the old pages redirect to it
+## 2881. Explore takes over the separate map pages, with zoom buttons, server filters and a server nearest, and the old pages redirect to it
 
 Date 2026-12-05. Issue #1558, owner direction "do what the users would like the most", one reusable design for similar pages.
 
