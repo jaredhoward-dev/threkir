@@ -113,7 +113,7 @@ test('topLevelEntries — the four top-level surfaces, landing first', () => {
 	assert.equal(entries.length, 4);
 	assert.equal(entries[0].loc, 'https://threkir.com/');
 	assert.equal(entries[1].loc, 'https://threkir.com/feed');
-	assert.equal(entries[2].loc, 'https://threkir.com/routes?tab=explore');
+	assert.equal(entries[2].loc, 'https://threkir.com/explore');
 	assert.equal(entries[3].loc, 'https://threkir.com/segments');
 	assert.equal(entries[0].priority, 1.0);
 });

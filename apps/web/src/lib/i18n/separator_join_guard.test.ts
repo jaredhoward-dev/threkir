@@ -50,7 +50,6 @@ const DART_RULES: [string, RegExp][] = [
 /// counted so a new join in the same file still fails.
 const LIST_JOIN_EXEMPT: Record<string, [number, string]> = {
 	'lib/billing/donate_link.ts': [1, 'the operator config check, English by design'],
-	'lib/components/PersonalHeatmap.svelte': [1, 'a CSS colour ramp'],
 	'lib/components/RunMap.svelte': [1, 'a CSS gradient'],
 	'lib/core/method_gate.ts': [1, 'the HTTP Allow header'],
 	'lib/help/illustration.ts': [2, "the guide illustration validator's developer messages"],

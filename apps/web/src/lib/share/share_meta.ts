@@ -300,7 +300,7 @@ export function buildRouteJsonLd(
 					'@type': 'ListItem',
 					position: 2,
 					name: 'Explore routes',
-					item: `${base}/routes?tab=explore`,
+					item: `${base}/explore?show=routes`,
 				},
 				{ '@type': 'ListItem', position: 3, name },
 			],

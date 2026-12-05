@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { EXPLORE_ROUTES, POPULAR_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import RoutesViewMenu from './RoutesViewMenu.svelte';
 
 	// Routes' views, under the run-surface strip: Mine · Explore, and in Explore
@@ -7,7 +8,7 @@
 	// was a run-surface tab of its own; it is Explore's Segments view now, as on
 	// mobile, where the same two rows are the Routes tab's view row and
 	// Explore's chips. Explore leads with the map: the routes heatmap is its
-	// first entry. Each view is its own URL (`/routes`, `/routes?tab=explore`,
+	// first entry. Each view is its own URL (`/routes`, Explore with Routes on,
 	// `/segments`), so these are links, like RunSurfaceTabs, not an ARIA
 	// tablist. At phone width the two rows give way to one menu
 	// (RoutesViewMenu): over Mine's list here, and on Explore's map, which
@@ -34,7 +35,7 @@
 	<a
 		class="view-tab"
 		class:active={explore}
-		href="/routes?tab=explore"
+		href={EXPLORE_ROUTES}
 		aria-current={explore ? 'true' : undefined}
 	>
 		{m('routesPage.tabExplore')}
@@ -47,7 +48,7 @@
 			<a
 				class="seg-btn"
 				class:active={view === 'routes'}
-				href="/routes?tab=explore"
+				href={EXPLORE_ROUTES}
 				aria-current={view === 'routes' ? 'page' : undefined}
 			>
 				{m('runSurface.tabRoutes')}
@@ -63,7 +64,7 @@
 			</a>
 		</nav>
 		{#if view === 'routes'}
-			<a class="btn btn-outline map-link" href="/routes/heatmap" data-testid="routes-explore-map">
+			<a class="btn btn-outline map-link" href={POPULAR_ROUTES} data-testid="routes-explore-map">
 				<span class="material-symbols" aria-hidden="true">local_fire_department</span>
 				{m('routesPage.tabHeatmap')}
 			</a>

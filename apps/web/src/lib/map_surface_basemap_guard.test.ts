@@ -46,8 +46,6 @@ const srcRoot = resolve(libRoot, '..');
 const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 	'lib/components/RunMap.svelte': ['shared', 'the recorded-track map'],
 	'lib/components/RouteBuilder.svelte': ['shared', 'own slug table, shared classifier'],
-	'lib/components/RouteHeatmap.svelte': ['shared', 'the routes-discovery heatmap'],
-	'lib/components/PersonalHeatmap.svelte': ['shared', 'the personal run heatmap'],
 	'routes/live/[id]/+page.svelte': ['shared', 'the spectator live map'],
 	'routes/live/event/[id]/[instance]/+page.svelte': ['shared', 'the event live hub map'],
 	// The privacy-zone circle WAS one fixed `#dc2626` on both grounds, on the
@@ -270,7 +268,7 @@ test('a map surface resolves its style URL through the shared precedence', () =>
 	}
 	assert.equal(
 		Object.keys(MAP_SURFACES).length,
-		13,
+		11,
 		'the population this scan ran over — a shrinking register would let it pass over nothing',
 	);
 	assert.deepEqual(

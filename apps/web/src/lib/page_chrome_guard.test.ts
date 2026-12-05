@@ -41,7 +41,7 @@ const ALLOW: { file: string; kind: Kind; why: string }[] = [
 	},
 	...searchAllow(
 		'a place-search combobox over the map: its results dropdown opens on focus and stays open while focus moves into it (`onfocusin` / `onfocusout`), which AppSearchField does not carry',
-		['lib/components/RouteBuilder.svelte', 'lib/components/RouteHeatmap.svelte'],
+		['lib/components/RouteBuilder.svelte'],
 	),
 	...h1Allow(
 		'the marketing landing and comparison pages: a hero headline, not an app title block',
