@@ -23,6 +23,7 @@ final class ScreenName {
   static const confirmAge = ScreenName._('account/confirm_age');
   static const signIn = ScreenName._('account/sign_in');
   static const signUp = ScreenName._('account/sign_up');
+  static const appUpdateRequired = ScreenName._('app/update_required');
   static const challengeDetail = ScreenName._('challenge/detail');
   static const challengeForm = ScreenName._('challenge/form');
   static const challengeInvite = ScreenName._('challenge/invite');

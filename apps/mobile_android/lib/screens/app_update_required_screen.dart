@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage;
+import 'package:ui_kit/ui_kit.dart' show AppIconSize, PageHeader, PushedPage;
 
 import '../l10n/gen/app_localizations.dart';
+import '../screen_names.dart';
 import '../widgets/top_banner.dart';
 
 /// The page an installed build below the policy's minimum version sees
@@ -62,7 +63,7 @@ class _AppUpdateRequiredScreenState extends State<AppUpdateRequiredScreen> {
                   children: [
                     Icon(
                       Icons.system_update,
-                      size: 48,
+                      size: AppIconSize.illustration,
                       color: theme.colorScheme.primary,
                     ),
                     const SizedBox(height: 16),
@@ -104,7 +105,7 @@ class AppUpdateRequiredRoute extends MaterialPageRoute<void> {
   AppUpdateRequiredRoute({required Future<void> Function() onUpdate})
       : super(
           builder: (_) => AppUpdateRequiredScreen(onUpdate: onUpdate),
-          settings: const RouteSettings(name: 'app-update-required'),
+          settings: ScreenName.appUpdateRequired.settings,
         );
 
   @override
