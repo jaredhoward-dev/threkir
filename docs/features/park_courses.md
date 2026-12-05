@@ -1157,14 +1157,21 @@ platforms:
   inside one state the parks whose chips overlap (`groupOverlapping`, most
   courses first). From the countries down, a marker splits into its
   children only when their markers overlap neither one another nor any
-  other marker; children that overlap only some siblings merge into the
-  first ("Virginia +1"), which then stays whole, and a state whose parks
-  all overlap stays the state. Each group's chip (the count in a primary
-  disc, the place name, or "parks" for an area inside one state, and a
-  zoom-in glyph) sits on its **lead park**, the one with the most courses
-  (ties by name, then id), never on an average of its members: the first
-  cut placed each crowd at its mean point and, zoomed out at large text,
-  put "84 parks" in southern Illinois, where there are none. A tap on a
+  other marker; children that overlap only some siblings merge, and the
+  merged marker is **named by the one place all its parks share** (a census
+  region, a country), never by one of the merged places, and a state whose
+  parks all overlap stays the state. A group is a **count bubble** (the
+  count in a primary disc on a 48 px chip, its place in its accessible name
+  and tooltip), not a named pill, so its overlap box is the bubble's width
+  and a park's is its chip's: with every marker as wide as a park's name
+  only two fit across a phone, so neighbouring states merged and a West
+  Coast view showed California's twelve parks with no marker (issue #1556,
+  decisions § 2875). Each group sits on its **anchor**, the member nearest
+  the middle of its members on screen, never on an average of them (the
+  first cut placed each crowd at its mean point and, zoomed out at large
+  text, put "84 parks" in southern Illinois, where there are none) and no
+  longer on its lead park, which pinned a whole West group on a Colorado
+  park and the United States on Virginia. A tap on a
   group **fits exactly its parks** (`fitView`: their box inside the map,
   padded so the chips clear the edges, the search and the sheet), always at
   least one zoom step closer and at most zoom 14, from which every park
@@ -1183,10 +1190,13 @@ platforms:
   (ICU plural, "No parks in view" at none) and the place they all share
   (`summarisePlaces`: a state, else a census region, else a country); with
   parks in several states a row per state with its count, most first, whose
-  tap fits the map to that state's parks; inside one state the parks
-  themselves (name and course count), each opening its page; it follows
-  the map view, and a one-spot tap lists that spot's parks until the map
-  moves or All parks in view. The cards list opens from **Full list** (web:
+  tap lists that state's parks ("12 parks in California") and fits the map
+  to them, the list staying until the reader moves the map or taps All
+  parks in view (issue #1556: the row only fitted the map, whose view still
+  held other states, so the sheet went on counting states and the tap read
+  as nothing); inside one state the parks themselves (name and course
+  count), each opening its page; it follows the map view, and a one-spot
+  tap lists that spot's parks the same way. The cards list opens from **Full list** (web:
   the sheet's button, or a drag up on its grip, `/parks?view=list`, so the
   browser's back returns to the map, and its own Map button; from 64rem the
   sheet heads the list beside the map; mobile: the sheet is a draggable
@@ -1496,10 +1506,10 @@ ellipsis, and a "{n} courses" tag in a soft success tint (success at 12 %
 over the surface, `AppSemanticColors.success` ink); it is at most 168 dp wide
 at 1.0x text and grows with the text size only up to the map's width less
 8 dp each side, so at 2x the name gives way first and the chip never leaves
-the screen; the tag shrinks only once the name is gone. A crowd is one chip
-with the count in a primary disc, the place it stands for (a state, a census
-region, a country, or "parks", `parksMapGroupNoun`, for an area inside one
-state) and a zoom-in glyph, on its lead park (issue #1548). Each chip slides sideways
+the screen; the tag shrinks only once the name is gone. A crowd is a count
+bubble, the count in a primary disc on a 48 dp chip, whose semantics label
+names the place it stands for, on the park nearest its middle (issues #1548,
+#1556). Each chip slides sideways
 to stay 8 dp inside the map's edges while its stem and dot stay on the
 point, never more than half the chip less a third of its height (16 dp on
 the 48 dp chip; `parkChipShift`, the twin of web's `chipEdgeShift`), so a
