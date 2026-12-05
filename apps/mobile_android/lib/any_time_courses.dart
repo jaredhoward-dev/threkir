@@ -288,13 +288,6 @@ String? courseDistanceBand(double distanceM) {
   return 'overHalf';
 }
 
-/// The Courses filter's surfaces, the catalogue's `global_segments.surface`
-/// vocabulary.
-const courseSurfaces = ['road', 'trail', 'mixed'];
-
-/// The Courses filter's shapes, `park_courses.course_shape`.
-const courseShapes = ['loop', 'out_and_back', 'point_to_point'];
-
 /// What the Courses filter is set to; null is any, and every facet is ANDed.
 class CourseFilters {
   final String? distance;

@@ -15,6 +15,8 @@ import '../race_provider_labels.dart';
 import '../provenance.dart';
 import '../race_service.dart';
 import '../any_time_courses.dart';
+import '../catalogue_browse.dart' show kRouteSurfaceVocabulary;
+import '../park_courses.dart' show kCourseShapes;
 import '../route_surface_label.dart';
 import 'park_courses_screen.dart' show courseShapeLabel;
 import '../training.dart' show toIsoDate;
@@ -602,14 +604,14 @@ class _RacesScreenState extends State<RacesScreen> {
       group(l.racesCourseSurfaceGroup, [
         choice('races-course-surface-any', l.racesCourseSurfaceAny,
             f.surface == null, () => f.copyWith(surface: () => null)),
-        for (final surface in courseSurfaces)
+        for (final surface in kRouteSurfaceVocabulary)
           choice('races-course-surface-$surface', routeSurfaceLabel(l, surface),
               f.surface == surface, () => f.copyWith(surface: () => surface)),
       ]),
       group(l.racesCourseShapeGroup, [
         choice('races-course-shape-any', l.racesCourseShapeAny,
             f.shape == null, () => f.copyWith(shape: () => null)),
-        for (final shape in courseShapes)
+        for (final shape in kCourseShapes)
           choice('races-course-shape-$shape', courseShapeLabel(l, shape),
               f.shape == shape, () => f.copyWith(shape: () => shape)),
       ]),

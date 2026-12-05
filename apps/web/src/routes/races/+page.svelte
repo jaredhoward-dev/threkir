@@ -36,8 +36,6 @@
 	import { fmtCompactDistance } from '#lib/format/units.svelte.ts';
 	import {
 		COURSE_DISTANCE_BANDS,
-		COURSE_SHAPES,
-		COURSE_SURFACES,
 		NO_COURSE_FILTERS,
 		anyTimeSearchHits,
 		courseFilterCount,
@@ -49,8 +47,9 @@
 		type CourseFilters,
 	} from '#lib/parks/any_time_courses.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
+	import { ENUM_VOCABULARIES } from '#lib/i18n/enum_labels.ts';
 	import { anyTimeCourseLimit, parseRacesShow, racesShowSearch, type RacesShow } from '#lib/races/races_show.ts';
-	import { regionName, regionSlug } from '#lib/parks/park_courses.ts';
+	import { COURSE_SHAPES, regionName, regionSlug } from '#lib/parks/park_courses.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
 	import { SHAPE_LABEL, STATUS_LABEL, labelKey } from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
@@ -776,7 +775,7 @@
 				>
 					{m('races.courseSurfaceAny')}
 				</button>
-				{#each COURSE_SURFACES as surface (surface)}
+				{#each ENUM_VOCABULARIES.routeSurface as surface (surface)}
 					<button
 						type="button"
 						class="chip"

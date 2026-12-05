@@ -246,12 +246,6 @@ export function courseDistanceBand(distanceM: number): CourseDistanceBand | null
 	return 'overHalf';
 }
 
-/** The Courses filter's surfaces, the catalogue's `global_segments.surface` vocabulary. */
-export const COURSE_SURFACES = ['road', 'trail', 'mixed'] as const;
-
-/** The Courses filter's shapes, `park_courses.course_shape`. */
-export const COURSE_SHAPES = ['loop', 'out_and_back', 'point_to_point'] as const;
-
 /** What the Courses filter is set to; null is any, and every facet is ANDed. */
 export interface CourseFilters {
 	distance: CourseDistanceBand | null;
