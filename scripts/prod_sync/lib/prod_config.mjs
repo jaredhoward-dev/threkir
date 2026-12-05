@@ -9,6 +9,7 @@
 
 /**
  * @typedef {{ enabled: boolean, signoff: string | null }} Toggle
+ * @typedef {{ minimum: string | null, recommended: string | null, signoff: string | null }} AppVersion
  * @typedef {{
  *   feature_flags: Record<string, Toggle>,
  *   function_env: Record<string, Toggle>,
@@ -16,10 +17,32 @@
  *   cron_urls: string[],
  *   retired_functions: string[],
  *   retired_function_env: string[],
+ *   app_versions: Partial<Record<'android' | 'ios', AppVersion>>,
  * }} ProdConfig
  */
 
-export const SECTIONS = ['feature_flags', 'function_env', 'web_env', 'cron_urls', 'retired_functions', 'retired_function_env'];
+export const SECTIONS = ['feature_flags', 'function_env', 'web_env', 'cron_urls', 'retired_functions', 'retired_function_env', 'app_versions'];
+
+/** The platforms the mobile app reads a version policy for (decisions § 2874). */
+export const APP_PLATFORMS = /** @type {const} */ (['android', 'ios']);
+
+const APP_VERSION = /^[0-9]{1,6}(\.[0-9]{1,6}){0,2}$/;
+
+/**
+ * Compares two versions as numbers, part by part, a missing part reading 0.
+ *
+ * @param {string} a
+ * @param {string} b
+ */
+export function compareAppVersions(a, b) {
+	const pa = a.split('.').map(Number);
+	const pb = b.split('.').map(Number);
+	for (let i = 0; i < 3; i++) {
+		const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+		if (d !== 0) return Math.sign(d);
+	}
+	return 0;
+}
 
 /**
  * Edge Function env toggles the backend release may set with `supabase
@@ -139,7 +162,7 @@ export function parseProdConfig(json) {
 	if (missing.length > 0) problems.push(`missing section(s) ${missing.join(', ')}; an empty one is {} or []`);
 
 	/** @type {ProdConfig} */
-	const config = { feature_flags: {}, function_env: {}, web_env: {}, cron_urls: [], retired_functions: [], retired_function_env: [] };
+	const config = { feature_flags: {}, function_env: {}, web_env: {}, cron_urls: [], retired_functions: [], retired_function_env: [], app_versions: {} };
 	for (const [section, nameRe] of /** @type {const} */ ([
 		['feature_flags', FLAG_NAME],
 		['function_env', ENV_NAME],
@@ -196,7 +219,67 @@ export function parseProdConfig(json) {
 			}
 		}
 	}
+	const versions = obj.app_versions;
+	if (versions !== undefined) {
+		if (!versions || typeof versions !== 'object' || Array.isArray(versions)) {
+			problems.push('app_versions must be an object keyed by platform');
+		} else {
+			for (const [platform, value] of Object.entries(versions)) {
+				if (!APP_PLATFORMS.includes(/** @type {any} */ (platform))) {
+					problems.push(`app_versions.${platform} is not a platform; the platforms are ${APP_PLATFORMS.join(', ')}`);
+					continue;
+				}
+				const parsedVersion = parseAppVersion(value, `app_versions.${platform}`, problems);
+				if (parsedVersion) config.app_versions[/** @type {'android' | 'ios'} */ (platform)] = parsedVersion;
+			}
+		}
+	}
 	return { config: problems.length === 0 ? config : null, problems };
+}
+
+/**
+ * @param {unknown} value
+ * @param {string} where
+ * @param {string[]} problems
+ * @returns {AppVersion | null}
+ */
+function parseAppVersion(value, where, problems) {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		problems.push(`${where} must be an object { minimum, recommended }`);
+		return null;
+	}
+	const v = /** @type {Record<string, unknown>} */ (value);
+	const extra = Object.keys(v).filter((k) => k !== 'minimum' && k !== 'recommended' && k !== 'signoff');
+	if (extra.length > 0) problems.push(`${where} has unknown key(s) ${extra.join(', ')}`);
+	const before = problems.length;
+	/** @type {(string | null)[]} */
+	const read = [];
+	for (const key of ['minimum', 'recommended']) {
+		const x = v[key];
+		if (x === undefined) {
+			problems.push(`${where}.${key} is missing; write null for none`);
+		} else if (x !== null && (typeof x !== 'string' || !APP_VERSION.test(x))) {
+			problems.push(`${where}.${key} ${JSON.stringify(x)} is not a version like 1.37.0, or null`);
+		}
+		read.push(typeof x === 'string' ? x : null);
+	}
+	const [minimum, recommended] = read;
+	let signoff = null;
+	if (v.signoff !== undefined) {
+		if (typeof v.signoff !== 'string' || v.signoff.trim() === '') {
+			problems.push(`${where}.signoff must be a non-empty string`);
+		} else {
+			const problem = signoffProblem(v.signoff);
+			if (problem) problems.push(`${where}.signoff ${v.signoff} ${problem}`);
+			signoff = v.signoff;
+		}
+	}
+	if (problems.length > before) return null;
+	if (minimum && recommended && compareAppVersions(recommended, minimum) < 0) {
+		problems.push(`${where}.recommended ${recommended} is below its minimum ${minimum}`);
+		return null;
+	}
+	return { minimum, recommended, signoff };
 }
 
 /**
@@ -219,6 +302,10 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 	const problems = [];
 	/** @type {string[]} */
 	const notices = [];
+
+	for (const [platform, version] of Object.entries(config.app_versions)) {
+		if (version) checkSignoffPath(`app_versions.${platform}`, version, repo, problems);
+	}
 
 	for (const [name, toggle] of Object.entries(config.feature_flags)) {
 		if (!repo.flagNames.has(name)) {
@@ -292,7 +379,7 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 
 /**
  * @param {string} where
- * @param {Toggle} toggle
+ * @param {{ signoff: string | null }} toggle
  * @param {{ docExists: (path: string) => boolean }} repo
  * @param {string[]} problems
  */
