@@ -1080,7 +1080,7 @@
 		<p class="search-note" role="alert">{m('explore.searchPlacesFailed')}</p>
 	{:else}
 		<ul class="rows">
-			{#each foundPlaces as p (`${p.name}:${p.lat}:${p.lng}`)}
+			{#each foundPlaces as p, i (i)}
 				<li>
 					<button type="button" class="row" onclick={() => openPlace(p)} data-testid="explore-place-result">
 						<span class="material-symbols place" aria-hidden="true">place</span>
