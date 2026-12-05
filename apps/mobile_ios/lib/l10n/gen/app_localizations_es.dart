@@ -16291,6 +16291,53 @@ class AppLocalizationsEs extends AppLocalizations {
   String get racesDistanceUltra => 'Ultra';
 
   @override
+  String get racesCourseDistanceGroup => 'Longitud del recorrido';
+
+  @override
+  String get racesCourseDistanceAny => 'Cualquier longitud';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Hasta 5K';
+
+  @override
+  String get racesCourseDistance5kTo10k => 'De 5K a 10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => 'De 10K a media';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Más larga que una media';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Superficie del recorrido';
+
+  @override
+  String get racesCourseSurfaceAny => 'Cualquier superficie';
+
+  @override
+  String get racesCourseShapeGroup => 'Forma del recorrido';
+
+  @override
+  String get racesCourseShapeAny => 'Cualquier forma';
+
+  @override
+  String get racesCourseClosedGroup => 'Recorridos cerrados';
+
+  @override
+  String get racesCourseHideClosed => 'Ocultar recorridos cerrados';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Quita los recorridos que están cerrados ahora. Los de temporada siguen en la lista.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'Ningún recorrido de parque coincide con estos filtros.';
+
+  @override
+  String get racesClearCourseFilters => 'Borrar filtros de recorrido';
+
+  @override
   String get racesRacePage => 'Página de la prueba';
 
   @override

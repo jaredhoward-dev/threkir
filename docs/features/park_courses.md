@@ -1088,9 +1088,32 @@ because a course is something you go and do, not a stretch you happen to run.
   ranked near the courses but not held to their countries. Mobile has never
   had a place field on this tab (it orders by the phone's fix), so it shares
   only the matching rule.
+- **Course filters** (issue #1556, decisions § 2873, both platforms): the tab's Filters sheet
+  opens in every view. While Run any time shows (All, Courses) it holds four
+  course facets, each one choice with an "Any" chip that turns it off:
+  **Course length** (up to 5K, 5K to 10K, 10K to half, longer than a half:
+  contiguous bands cut at 5.5, 11 and 22 km, the race bands' upper
+  tolerances, so a 7 km course is in a band where the race calendar's 5K and
+  10K bands would miss it), **Course surface** (road, trail, mixed, from the
+  segment's `surface`, which `fetchAllParkCourses` / `ParkCourseSummary` now
+  read), **Course shape** (loop, out and back, point to point) and **Hide
+  closed courses** (`status = 'closed'`; seasonal courses stay). While the
+  races show (All, Races) it holds the race filters too; each section's
+  filters show as removable chips and count on the badge only while that
+  section is showing. The facets narrow the loaded courses before the search
+  and the order, so a park is listed when any of its courses passes, and its
+  card counts only those. A course with no surface, or a distance that cannot
+  be read, fails that facet. Filters that leave nothing say "No park courses
+  match these filters." with Clear course filters. The rule is
+  `courseDistanceBand` / `courseMatchesFilters` / `courseFilterCount` in the
+  `any_time_courses` pair, the cases shared in
+  `fixtures/course_filter_cases.json`. Near a place stays where it was: the
+  Courses search's place rows and Use my location on web, the phone's fix on
+  mobile.
 - **Show switch.** A switch under the intro, **All · Races · Courses**, shows both or
   either alone (decisions § 2480). Courses hides the race calendar and its
-  filters and lists every course rather than eight. On web
+  filters (its Filters sheet holds the course filters instead, issue #1556)
+  and lists every course rather than eight. On web
   the choice is `?show=races|courses` (none, or an unknown value, is All),
   written by a shallow navigation, so a link, a refresh and back from a course
   page reopen it; on mobile it is the tab's own state and the courses are
@@ -2443,6 +2466,18 @@ These gate going live, not the code:
   to the Courses view, Use my location inside it, a searched course's park
   link, the search finding parks and courses, Segments' Park courses opening
   the Courses view);
+- Course filters (issue #1556): `any_time_courses.test.ts` and its Dart twin
+  (the length bands and their edges, every facet against
+  `fixtures/course_filter_cases.json`, the badge count);
+  `packages/core_models/test/park_course_summary_test.dart` (the surface read);
+  Playwright `apps/web/tests-e2e/races/course-filters.spec.ts` (each facet
+  narrowing a planted park, its chip, the no-match state and its Clear course
+  filters, hiding a closed course) and `races-filter-sheet.spec.ts` (the
+  Courses sheet holding the course facets and not the race ones, All holding
+  both, each view counting its own); Flutter
+  `races_courses_screen_test.dart` group *the course filters* (a band and its
+  removable chip, surface and shape together, the empty state's Clear, hiding
+  closed, All against Races) and the worst-case Filters sheet;
   `apps/web/src/lib/races/races_show.test.ts`
   (parsing, the query string, the course limit per view); Flutter
   `apps/mobile_android/test/races_courses_screen_test.dart` (the switch hides

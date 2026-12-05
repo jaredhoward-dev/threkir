@@ -16137,6 +16137,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get racesDistanceUltra => 'Ultra';
 
   @override
+  String get racesCourseDistanceGroup => 'Course length';
+
+  @override
+  String get racesCourseDistanceAny => 'Any length';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Up to 5K';
+
+  @override
+  String get racesCourseDistance5kTo10k => '5K to 10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => '10K to half';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Longer than a half';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Course surface';
+
+  @override
+  String get racesCourseSurfaceAny => 'Any surface';
+
+  @override
+  String get racesCourseShapeGroup => 'Course shape';
+
+  @override
+  String get racesCourseShapeAny => 'Any shape';
+
+  @override
+  String get racesCourseClosedGroup => 'Closed courses';
+
+  @override
+  String get racesCourseHideClosed => 'Hide closed courses';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Leaves out courses that are closed now. Seasonal courses stay listed.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'No park courses match these filters.';
+
+  @override
+  String get racesClearCourseFilters => 'Clear course filters';
+
+  @override
   String get racesRacePage => 'Race page';
 
   @override

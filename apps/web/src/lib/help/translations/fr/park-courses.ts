@@ -8,7 +8,7 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Qu'est-ce qu'un parcours de parc",
 			blocks: [
-				{ type: 'p', text: "Un parcours de parc est un parcours de contre-la-montre fixe sur un sentier d'un parc d'État ou d'un parc national. Il n'y a ni organisateur ni jour de compétition : courez-le quand le parc est ouvert, et toute course qui couvre l'ensemble du parcours est chronométrée. Retrouvez-les sous **À courir quand vous voulez** dans [[route:/races|Épreuves et parcours]], les plus proches d'abord dès que vous indiquez un lieu, ou parcourez-les tous dans [[route:/parks|Parcours des parcs]]. Sélectionnez **Parcours** en haut d'Épreuves et parcours pour afficher tous les parcours seuls, sans le calendrier des épreuves." },
+				{ type: 'p', text: "Un parcours de parc est un parcours de contre-la-montre fixe sur un sentier d'un parc d'État ou d'un parc national. Il n'y a ni organisateur ni jour de compétition : courez-le quand le parc est ouvert, et toute course qui couvre l'ensemble du parcours est chronométrée. Retrouvez-les sous **À courir quand vous voulez** dans [[route:/races|Épreuves et parcours]], les plus proches d'abord dès que vous indiquez un lieu, ou parcourez-les tous dans [[route:/parks|Parcours des parcs]]. Sélectionnez **Parcours** en haut d'Épreuves et parcours pour afficher tous les parcours seuls, sans le calendrier des épreuves. Sélectionne **Filtres** pour les trier par longueur, revêtement (route, sentier ou mixte) et forme, ou pour masquer les parcours fermés." },
 				{
 					type: 'list',
 					items: [
@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 		title: "80ff9e4c22672c3e",
 		summary: "a8d0d3cdf47ef5c6",
 		"s0.heading": "216fc084817bfda9",
-		"s0.b0": "c202f382c7f5c297",
+		"s0.b0": "b80de9704a9f2c74",
 		"s0.b1.i0": "a8567bc2512800d1",
 		"s0.b1.i1": "420575263613791d",
 		"s0.b1.i2": "cdd14254d41b3936",

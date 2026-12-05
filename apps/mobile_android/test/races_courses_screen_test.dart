@@ -7,7 +7,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSearchField, FilterBar;
+import 'package:ui_kit/ui_kit.dart'
+    show AppSearchField, FilterBar, SheetScaffold;
 
 import '../lib/geocoding.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -92,18 +93,21 @@ ParkCourseSummary _course(
   String name, {
   double distanceM = 5000,
   int? laps,
+  String surface = 'trail',
+  String status = 'open',
   required double lat,
 }) =>
     ParkCourseSummary(
       id: id,
       parkId: parkId,
       slug: id,
-      status: 'open',
+      status: status,
       laps: laps,
       courseShape: 'loop',
       segmentId: 's-$id',
       name: name,
       distanceM: distanceM,
+      surface: surface,
       preview: {
         'line': [
           [lat, -77.5],
@@ -119,12 +123,16 @@ class _ParksApi extends ApiClient {
     this.failCourses = false,
     this.failRecords = false,
     this.extraParks = 0,
+    this.closed = const {},
   });
 
   final String? viewer;
   final bool failCourses;
   final bool failRecords;
   final int extraParks;
+
+  /// Course ids listed as closed.
+  final Set<String> closed;
   int recordCalls = 0;
 
   /// Holds the records read until completed.
@@ -161,8 +169,10 @@ class _ParksApi extends ApiClient {
   Future<List<ParkCourseSummary>> fetchAllParkCourses() async {
     if (failCourses) throw StateError('courses down');
     return [
-      _course('far', 'p1', 'Far Loop', lat: 38.5),
-      _course('near', 'p2', 'Near Loop', distanceM: 10000, laps: 2, lat: 37.51),
+      _course('far', 'p1', 'Far Loop',
+          lat: 38.5, status: closed.contains('far') ? 'closed' : 'open'),
+      _course('near', 'p2', 'Near Loop',
+          distanceM: 10000, laps: 2, surface: 'road', lat: 37.51),
       // A course whose park the reader cannot see is not listed.
       _course('hidden', 'p-gone', 'Hidden Loop', lat: 37.5),
       for (var i = 0; i < extraParks; i++)
@@ -458,7 +468,8 @@ void main() {
     await tester.pump();
     expect(find.text('Upcoming races'), findsNothing);
     expect(find.text('Richmond 10K'), findsNothing);
-    expect(find.byKey(const Key('filter-bar-filters')), findsNothing);
+    // Its Filters holds the course filters (issue #1556).
+    expect(find.byKey(const Key('filter-bar-filters')), findsOneWidget);
     // The section is kept, not rebuilt, so every park is listed, and the
     // whole list still has its way to the map (decisions § 2613).
     expect(listedParks(), hasLength(10));
@@ -1007,5 +1018,154 @@ void main() {
       );
       await walkScrollable(tester, primaryScrollable(), 'Park courses, no match');
     });
+  });
+
+  // Issue #1556: the Courses view had a search and no filters.
+  group('the course filters', () {
+    Future<void> openFilters(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('filter-bar-filters')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> closeFilters(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('filter-sheet-done')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> pick(WidgetTester tester, String key) async {
+      await openFilters(tester);
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pump();
+      await closeFilters(tester);
+    }
+
+    Future<void> showCourses(WidgetTester tester, _ParksApi api) async {
+      tallView(tester);
+      await tester.pumpWidget(_app(RacesScreen(service: _Races(), api: api)));
+      await coursesListed(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Courses'));
+      await tester.pump();
+    }
+
+    const both = {'races-any-time-park-p1', 'races-any-time-park-p2'};
+
+    testWidgets(
+        'a length band narrows the parks and shows as a chip that removes it',
+        (tester) async {
+      await showCourses(tester, _ParksApi());
+      expect(listedParks(), both);
+
+      // Far Loop is 5 km, Near Loop 10 km.
+      await pick(tester, 'races-course-dist-upTo5k');
+      expect(listedParks(), {'races-any-time-park-p1'});
+      final chip = find.widgetWithText(InputChip, 'Up to 5K');
+      expect(chip, findsOneWidget);
+      expect(
+          find.descendant(of: find.byType(FilterBar), matching: find.text('1')),
+          findsOneWidget,
+          reason: 'the Filters badge');
+
+      tester.widget<InputChip>(chip).onDeleted!();
+      await tester.pump();
+      expect(listedParks(), both);
+      expect(find.byType(InputChip), findsNothing);
+    });
+
+    testWidgets(
+        'surface and shape narrow together, and a filter that leaves nothing '
+        'says so with a way to clear them', (tester) async {
+      await showCourses(tester, _ParksApi());
+
+      await pick(tester, 'races-course-surface-road');
+      expect(listedParks(), {'races-any-time-park-p2'});
+      expect(find.widgetWithText(InputChip, 'Road'), findsOneWidget);
+
+      await pick(tester, 'races-course-shape-point_to_point');
+      expect(find.byKey(const Key('races-any-time-no-filter-match')),
+          findsOneWidget);
+      expect(find.text('No park courses match these filters.'), findsOneWidget);
+
+      await tester.tap(find.text('Clear course filters'));
+      await tester.pump();
+      expect(listedParks(), both);
+      expect(find.byType(InputChip), findsNothing);
+    });
+
+    testWidgets('Hide closed courses drops a park whose courses are all closed',
+        (tester) async {
+      await showCourses(tester, _ParksApi(closed: {'far'}));
+      expect(listedParks(), both);
+      await pick(tester, 'races-course-hide-closed');
+      expect(listedParks(), {'races-any-time-park-p2'});
+      expect(find.widgetWithText(InputChip, 'Hide closed courses'),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'All holds both sets of filters; Races drops the course ones and '
+        'their chips', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(_app(RacesScreen(
+        service: _Races(results: [_race('r1', 'Richmond 10K')]),
+        api: _ParksApi(),
+      )));
+      await coursesListed(tester);
+
+      await openFilters(tester);
+      expect(find.text('Distance'), findsOneWidget);
+      expect(find.text('Course length'), findsOneWidget);
+      await tester.ensureVisible(
+          find.byKey(const Key('races-course-surface-trail')));
+      await tester.tap(find.byKey(const Key('races-course-surface-trail')));
+      await tester.pump();
+      await closeFilters(tester);
+      expect(listedParks(), {'races-any-time-park-p1'});
+      expect(find.widgetWithText(InputChip, 'Trail'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Races'));
+      await tester.pump();
+      expect(find.widgetWithText(InputChip, 'Trail'), findsNothing);
+      await openFilters(tester);
+      expect(find.text('Distance'), findsOneWidget);
+      expect(find.byKey(const Key('races-course-dist-any')), findsNothing);
+      await closeFilters(tester);
+
+      // Back to Courses, the filter set in All still narrows the parks.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Courses'));
+      await tester.pump();
+      await coursesListed(tester);
+      expect(listedParks(), {'races-any-time-park-p1'});
+      expect(find.widgetWithText(InputChip, 'Trail'), findsOneWidget);
+    });
+  });
+
+  worstCaseTestWidgets('the Filters sheet with the race and course filters',
+      (tester, locale) async {
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: RacesScreen(service: _Races(), api: _ParksApi()),
+    ));
+    await pumpUntil(
+      tester,
+      () => find.byKey(const Key('filter-bar-filters')).evaluate().isNotEmpty,
+      describe: 'the Filters button',
+    );
+    await tester.tap(find.byKey(const Key('filter-bar-filters')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('races-course-hide-closed')), findsOneWidget);
+    await walkScrollable(
+      tester,
+      find
+          .descendant(
+            of: find.byType(SheetScaffold),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      'Races & courses Filters sheet',
+    );
   });
 }

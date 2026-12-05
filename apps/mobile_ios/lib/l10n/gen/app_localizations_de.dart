@@ -16285,6 +16285,53 @@ class AppLocalizationsDe extends AppLocalizations {
   String get racesDistanceUltra => 'Ultra';
 
   @override
+  String get racesCourseDistanceGroup => 'Streckenlänge';
+
+  @override
+  String get racesCourseDistanceAny => 'Beliebige Länge';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Bis 5 km';
+
+  @override
+  String get racesCourseDistance5kTo10k => '5 bis 10 km';
+
+  @override
+  String get racesCourseDistance10kToHalf => '10 km bis Halbmarathon';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Länger als ein Halbmarathon';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Untergrund';
+
+  @override
+  String get racesCourseSurfaceAny => 'Beliebiger Untergrund';
+
+  @override
+  String get racesCourseShapeGroup => 'Streckenform';
+
+  @override
+  String get racesCourseShapeAny => 'Beliebige Form';
+
+  @override
+  String get racesCourseClosedGroup => 'Gesperrte Strecken';
+
+  @override
+  String get racesCourseHideClosed => 'Gesperrte Strecken ausblenden';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Lässt Strecken weg, die gerade gesperrt sind. Saisonale Strecken bleiben in der Liste.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'Keine Parkstrecke passt zu diesen Filtern.';
+
+  @override
+  String get racesClearCourseFilters => 'Streckenfilter zurücksetzen';
+
+  @override
   String get racesRacePage => 'Rennseite';
 
   @override

@@ -20864,6 +20864,66 @@
   "@racesDistanceUltra": {
     "description": "Distance-band chip: ultra"
   },
+  "racesCourseDistanceGroup": "Course length",
+  "@racesCourseDistanceGroup": {
+    "description": "Filters sheet heading over the park course length bands on Races & courses"
+  },
+  "racesCourseDistanceAny": "Any length",
+  "@racesCourseDistanceAny": {
+    "description": "Course length chip that turns the length filter off"
+  },
+  "racesCourseDistanceUpTo5k": "Up to 5K",
+  "@racesCourseDistanceUpTo5k": {
+    "description": "Course length band chip: courses up to about 5 km"
+  },
+  "racesCourseDistance5kTo10k": "5K to 10K",
+  "@racesCourseDistance5kTo10k": {
+    "description": "Course length band chip: courses from about 5 km to about 10 km"
+  },
+  "racesCourseDistance10kToHalf": "10K to half",
+  "@racesCourseDistance10kToHalf": {
+    "description": "Course length band chip: courses from about 10 km to a half marathon"
+  },
+  "racesCourseDistanceOverHalf": "Longer than a half",
+  "@racesCourseDistanceOverHalf": {
+    "description": "Course length band chip: courses longer than a half marathon"
+  },
+  "racesCourseSurfaceGroup": "Course surface",
+  "@racesCourseSurfaceGroup": {
+    "description": "Filters sheet heading over the park course surface chips (road, trail, mixed)"
+  },
+  "racesCourseSurfaceAny": "Any surface",
+  "@racesCourseSurfaceAny": {
+    "description": "Course surface chip that turns the surface filter off"
+  },
+  "racesCourseShapeGroup": "Course shape",
+  "@racesCourseShapeGroup": {
+    "description": "Filters sheet heading over the park course shape chips (loop, out and back, point to point)"
+  },
+  "racesCourseShapeAny": "Any shape",
+  "@racesCourseShapeAny": {
+    "description": "Course shape chip that turns the shape filter off"
+  },
+  "racesCourseClosedGroup": "Closed courses",
+  "@racesCourseClosedGroup": {
+    "description": "Filters sheet heading over the hide-closed-courses chip"
+  },
+  "racesCourseHideClosed": "Hide closed courses",
+  "@racesCourseHideClosed": {
+    "description": "Chip that hides park courses that are closed now; also the active filter chip's label"
+  },
+  "racesCourseClosedHint": "Leaves out courses that are closed now. Seasonal courses stay listed.",
+  "@racesCourseClosedHint": {
+    "description": "Explains the hide-closed-courses chip in the Filters sheet"
+  },
+  "racesAnyTimeNoFilterMatch": "No park courses match these filters.",
+  "@racesAnyTimeNoFilterMatch": {
+    "description": "Run any time empty state when the course filters leave no park course"
+  },
+  "racesClearCourseFilters": "Clear course filters",
+  "@racesClearCourseFilters": {
+    "description": "Button on the Run any time empty state that turns every course filter off"
+  },
   "racesRacePage": "Race page",
   "@racesRacePage": {
     "description": "Opens the race's own page on the site that lists it, which carries the race details and, before race day, registration. Kept short so it fits beside Import my result on a phone-width race card"

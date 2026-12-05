@@ -25418,6 +25418,96 @@ abstract class AppLocalizations {
   /// **'Ultra'**
   String get racesDistanceUltra;
 
+  /// Filters sheet heading over the park course length bands on Races & courses
+  ///
+  /// In en, this message translates to:
+  /// **'Course length'**
+  String get racesCourseDistanceGroup;
+
+  /// Course length chip that turns the length filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Any length'**
+  String get racesCourseDistanceAny;
+
+  /// Course length band chip: courses up to about 5 km
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 5K'**
+  String get racesCourseDistanceUpTo5k;
+
+  /// Course length band chip: courses from about 5 km to about 10 km
+  ///
+  /// In en, this message translates to:
+  /// **'5K to 10K'**
+  String get racesCourseDistance5kTo10k;
+
+  /// Course length band chip: courses from about 10 km to a half marathon
+  ///
+  /// In en, this message translates to:
+  /// **'10K to half'**
+  String get racesCourseDistance10kToHalf;
+
+  /// Course length band chip: courses longer than a half marathon
+  ///
+  /// In en, this message translates to:
+  /// **'Longer than a half'**
+  String get racesCourseDistanceOverHalf;
+
+  /// Filters sheet heading over the park course surface chips (road, trail, mixed)
+  ///
+  /// In en, this message translates to:
+  /// **'Course surface'**
+  String get racesCourseSurfaceGroup;
+
+  /// Course surface chip that turns the surface filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Any surface'**
+  String get racesCourseSurfaceAny;
+
+  /// Filters sheet heading over the park course shape chips (loop, out and back, point to point)
+  ///
+  /// In en, this message translates to:
+  /// **'Course shape'**
+  String get racesCourseShapeGroup;
+
+  /// Course shape chip that turns the shape filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Any shape'**
+  String get racesCourseShapeAny;
+
+  /// Filters sheet heading over the hide-closed-courses chip
+  ///
+  /// In en, this message translates to:
+  /// **'Closed courses'**
+  String get racesCourseClosedGroup;
+
+  /// Chip that hides park courses that are closed now; also the active filter chip's label
+  ///
+  /// In en, this message translates to:
+  /// **'Hide closed courses'**
+  String get racesCourseHideClosed;
+
+  /// Explains the hide-closed-courses chip in the Filters sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves out courses that are closed now. Seasonal courses stay listed.'**
+  String get racesCourseClosedHint;
+
+  /// Run any time empty state when the course filters leave no park course
+  ///
+  /// In en, this message translates to:
+  /// **'No park courses match these filters.'**
+  String get racesAnyTimeNoFilterMatch;
+
+  /// Button on the Run any time empty state that turns every course filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Clear course filters'**
+  String get racesClearCourseFilters;
+
   /// Opens the race's own page on the site that lists it, which carries the race details and, before race day, registration. Kept short so it fits beside Import my result on a phone-width race card
   ///
   /// In en, this message translates to:

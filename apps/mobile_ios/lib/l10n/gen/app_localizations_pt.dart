@@ -16318,6 +16318,53 @@ class AppLocalizationsPt extends AppLocalizations {
   String get racesDistanceUltra => 'Ultra';
 
   @override
+  String get racesCourseDistanceGroup => 'Extensão do percurso';
+
+  @override
+  String get racesCourseDistanceAny => 'Qualquer extensão';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Até 5K';
+
+  @override
+  String get racesCourseDistance5kTo10k => 'De 5K a 10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => 'De 10K a meia';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Mais longa que uma meia';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Piso do percurso';
+
+  @override
+  String get racesCourseSurfaceAny => 'Qualquer piso';
+
+  @override
+  String get racesCourseShapeGroup => 'Formato do percurso';
+
+  @override
+  String get racesCourseShapeAny => 'Qualquer formato';
+
+  @override
+  String get racesCourseClosedGroup => 'Percursos fechados';
+
+  @override
+  String get racesCourseHideClosed => 'Ocultar percursos fechados';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Retira os percursos que estão fechados agora. Os sazonais continuam na lista.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearCourseFilters => 'Limpar filtros de percurso';
+
+  @override
   String get racesRacePage => 'Página da prova';
 
   @override
@@ -41371,6 +41418,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get racesDistanceUltra => 'Ultra';
+
+  @override
+  String get racesCourseDistanceGroup => 'Extensão do percurso';
+
+  @override
+  String get racesCourseDistanceAny => 'Qualquer extensão';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Até 5K';
+
+  @override
+  String get racesCourseDistance5kTo10k => 'De 5K a 10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => 'De 10K a meia';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Mais longa que uma meia';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Piso do percurso';
+
+  @override
+  String get racesCourseSurfaceAny => 'Qualquer piso';
+
+  @override
+  String get racesCourseShapeGroup => 'Formato do percurso';
+
+  @override
+  String get racesCourseShapeAny => 'Qualquer formato';
+
+  @override
+  String get racesCourseClosedGroup => 'Percursos fechados';
+
+  @override
+  String get racesCourseHideClosed => 'Ocultar percursos fechados';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Tira os percursos que estão fechados agora. Os sazonais continuam na lista.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearCourseFilters => 'Limpar filtros de percurso';
 
   @override
   String get racesRacePage => 'Página da prova';
