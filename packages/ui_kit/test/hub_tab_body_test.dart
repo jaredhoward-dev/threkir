@@ -779,6 +779,29 @@ void main() {
       expect(imported, 1);
     });
 
+    testWidgets('at twice the text size the same two entries stay behind the '
+        '⋮, where they cost no height', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: _Hub(bodies: [
+            HubTabBody(
+              title: 'Runs',
+              menu: [item('Add past run', () {}), item('Import', () {})],
+              body: const Text('runs'),
+            ),
+          ]),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(menuButton, findsOneWidget);
+      expect(find.byType(OutlinedButton), findsNothing);
+    });
+
     testWidgets('a hub can name its ⋮', (tester) async {
       final actions = HubPrimaryActions()
         ..publishMenu(0, [item('Import', () {})]);

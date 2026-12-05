@@ -785,8 +785,8 @@ void main() {
   // Issue #666 C5: the list reserved nothing at all for the Submit-race FAB,
   // so the last card sat under it — worst on a 3-button nav bar, which lifts
   // the button another ~48dp into the list.
-  testWidgets('the last race card clears the nav bar, and Add a race waits '
-      'in the ⋮ rather than holding a FAB', (tester) async {
+  testWidgets('the last race card clears the nav bar, and Add a race is a '
+      'labelled button rather than a FAB', (tester) async {
     tester.view.physicalSize = const Size(360, 700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

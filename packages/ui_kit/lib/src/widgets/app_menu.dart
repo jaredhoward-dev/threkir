@@ -183,19 +183,68 @@ class _AppMenuButtonState extends State<AppMenuButton> {
   }
 }
 
+/// Whether [actions] can be [LabelledActionButtons] across [width]: they
+/// pass [fitsAsLabelledButtons], the text is at most [maxTextScale], and each
+/// label fits its button on one line. A row of buttons is height the content
+/// below it no longer has: a label that wraps makes it taller still, and at a
+/// large text size even one line of it pushed a 320 dp phone's list off the
+/// screen, while a ⋮ costs no height at all. So past either limit the
+/// actions go to the menu.
+bool labelledButtonsFit(
+  BuildContext context,
+  List<AppBarAction> actions,
+  double width,
+) {
+  if (!fitsAsLabelledButtons(actions)) return false;
+  final scaler = MediaQuery.textScalerOf(context);
+  if (scaler.scale(14) / 14 > LabelledActionButtons.maxTextScale) {
+    return false;
+  }
+  final gaps = LabelledActionButtons.gap * (actions.length - 1);
+  final each = (width - gaps) / actions.length - LabelledActionButtons.chrome;
+  if (each <= 0) return false;
+  final style = Theme.of(context).textTheme.labelLarge;
+  final direction = Directionality.of(context);
+  for (final a in actions) {
+    final painter = TextPainter(
+      text: TextSpan(text: a.label, style: style),
+      textScaler: scaler,
+      textDirection: direction,
+      maxLines: 1,
+    )..layout();
+    final fits = painter.width <= each;
+    painter.dispose();
+    if (!fits) return false;
+  }
+  return true;
+}
+
 /// One or two actions as labelled buttons (icon and label) side by side,
-/// sharing the width, where a page has the room: what [fitsAsLabelledButtons]
-/// keeps out of a menu.
+/// sharing the width, where a page has the room: what
+/// [labelledButtonsFit] keeps out of a menu.
 class LabelledActionButtons extends StatelessWidget {
   const LabelledActionButtons({super.key, required this.actions});
 
   final List<AppBarAction> actions;
+
+  /// The space between two buttons.
+  static const double gap = 8;
+
+  /// The largest text scale at which a page still spends a row on them.
+  static const double maxTextScale = 1.5;
+
+  /// What a button spends around its label: 12 dp of padding each side,
+  /// the 18 dp icon, the 8 dp between icon and label, and the outline.
+  static const double chrome = 12 + 12 + 18 + 8 + 4;
 
   @override
   Widget build(BuildContext context) {
     Widget button(AppBarAction a) => OutlinedButton.icon(
           key: a.key,
           onPressed: a.onPressed,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+          ),
           icon: IconTheme.merge(
             data: IconThemeData(color: a.iconColor),
             child: a.icon,
@@ -205,7 +254,7 @@ class LabelledActionButtons extends StatelessWidget {
     return Row(
       children: [
         for (var i = 0; i < actions.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
+          if (i > 0) const SizedBox(width: gap),
           if (actions.length == 1)
             Flexible(child: button(actions[i]))
           else

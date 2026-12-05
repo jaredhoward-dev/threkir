@@ -110,8 +110,6 @@ bool _menusLookAlike(List<HubMenuItem>? a, List<HubMenuItem>? b) {
   return true;
 }
 
-bool _menuAsButtons(List<HubMenuItem> menu) =>
-    fitsAsLabelledButtons([for (final m in menu) m.toAction()]);
 
 /// A ⋮ button opening the entries [read] returns. It reads them again when
 /// the menu opens and when an entry is picked, so a hub calls the newest
@@ -629,8 +627,19 @@ class _HubTabBodyState extends State<HubTabBody>
 
   /// What goes behind the hub's ⋮: nothing while rows are selected, as the
   /// primary action hides, nor when the entries show as buttons.
+  /// Whether this tab's menu shows as labelled buttons under its controls:
+  /// one or two entries whose labels each fit a button on one line, and
+  /// never over a map, whose row lies on the map rather than above it.
+  bool get _menuAsButtons =>
+      !widget.collapsesHubTitle &&
+      labelledButtonsFit(
+        context,
+        [for (final m in widget.menu) m.toAction()],
+        MediaQuery.sizeOf(context).width - 2 * AppInsets.gutter,
+      );
+
   List<HubMenuItem> get _hubMenu =>
-      widget.selection == null && !_menuAsButtons(widget.menu)
+      widget.selection == null && !_menuAsButtons
           ? widget.menu
           : const <HubMenuItem>[];
 
@@ -685,7 +694,7 @@ class _HubTabBodyState extends State<HubTabBody>
   Widget? _controls() {
     final row = _controlRow();
     final menu = widget.menu;
-    if (!_menuAsButtons(menu)) return row;
+    if (!_menuAsButtons) return row;
     final buttons = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
           AppInsets.gutter, AppSpace.xs, AppInsets.gutter, AppSpace.xs),
