@@ -182,6 +182,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('labelledButtonsFit', () {
+    Future<bool> fits(WidgetTester tester, List<AppBarAction> actions,
+        {double width = 328, double textScale = 1}) async {
+      late bool result;
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: Builder(builder: (context) {
+            result = labelledButtonsFit(context, actions, width);
+            return const SizedBox();
+          }),
+        ),
+      ));
+      return result;
+    }
+
+    testWidgets('two short labels fit side by side at normal text',
+        (tester) async {
+      expect(await fits(tester, [action('Add'), action('Import')]), isTrue);
+    });
+
+    testWidgets('a label that would wrap sends them to the menu',
+        (tester) async {
+      expect(
+          await fits(tester, [
+            action('Vergangenen Lauf hinzufügen'),
+            action('Läufe importieren'),
+          ]),
+          isFalse);
+    });
+
+    testWidgets('past the text-scale ceiling they go to the menu',
+        (tester) async {
+      expect(
+          await fits(tester, [action('Add')],
+              width: 600, textScale: LabelledActionButtons.maxTextScale + 0.5),
+          isFalse);
+    });
+
+    testWidgets('a destructive action is never a button', (tester) async {
+      expect(await fits(tester, [action('Delete', destructive: true)]),
+          isFalse);
+    });
+  });
+
   group('LabelledActionButtons', () {
     testWidgets('two actions share the width as labelled buttons',
         (tester) async {
