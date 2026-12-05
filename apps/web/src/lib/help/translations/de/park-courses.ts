@@ -8,7 +8,7 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Was eine Parkstrecke ist",
 			blocks: [
-				{ type: 'p', text: "Eine Parkstrecke ist eine feste Zeitlaufstrecke auf einem Weg in einem State Park oder Nationalpark. Es gibt keinen Veranstalter und keinen Wettkampftag: Lauf sie, wann immer der Park geöffnet ist, und ein Lauf, der die ganze Strecke abdeckt, bekommt eine Zeit. Du findest sie unter **Jederzeit laufen** auf [[route:/races|Rennen & Strecken]], die nächstgelegenen zuerst, sobald du einen Ort festlegst, oder alle unter [[route:/parks|Parkstrecken]]. Wähle oben auf der Seite Rennen & Strecken **Strecken**, um alle Strecken für sich zu sehen, ohne den Rennkalender." },
+				{ type: 'p', text: "Eine Parkstrecke ist eine feste Zeitlaufstrecke auf einem Weg in einem State Park oder Nationalpark. Es gibt keinen Veranstalter und keinen Wettkampftag: Lauf sie, wann immer der Park geöffnet ist, und ein Lauf, der die ganze Strecke abdeckt, bekommt eine Zeit. Du findest sie unter **Jederzeit laufen** auf [[route:/races|Rennen & Strecken]], die nächstgelegenen zuerst, sobald du einen Ort festlegst, oder alle unter [[route:/parks|Parkstrecken]]. Wähle oben auf der Seite Rennen & Strecken **Strecken**, um alle Strecken für sich zu sehen, ohne den Rennkalender. Wähle **Filter**, um sie nach Länge, Untergrund (Straße, Trail oder gemischt) und Form einzugrenzen oder gesperrte Strecken auszublenden." },
 				{
 					type: 'list',
 					items: [
@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 		title: "80ff9e4c22672c3e",
 		summary: "a8d0d3cdf47ef5c6",
 		"s0.heading": "216fc084817bfda9",
-		"s0.b0": "c202f382c7f5c297",
+		"s0.b0": "b80de9704a9f2c74",
 		"s0.b1.i0": "a8567bc2512800d1",
 		"s0.b1.i1": "420575263613791d",
 		"s0.b1.i2": "cdd14254d41b3936",

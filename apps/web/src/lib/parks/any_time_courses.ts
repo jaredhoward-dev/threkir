@@ -4,7 +4,9 @@
  * measure from, otherwise a stable order that does not depend on where the
  * reader is. Either way what cannot be run sinks below what can. The section
  * lists parks; a course is listed on its own only when a search finds it by
- * its own name (decisions § 2550).
+ * its own name (decisions § 2550). The Courses filter (distance band,
+ * surface, shape, closed courses) narrows the courses before either
+ * (issue #1556).
  *
  * Parity pair with `apps/mobile_android/lib/any_time_courses.dart`
  * (docs/architecture/parity_pairs.md).
@@ -223,4 +225,66 @@ export function parkSearchMatches(
 		[target.courseName ?? '', target.parkName, regionName(target.regionCode), target.regionCode].join(' '),
 	);
 	return terms.every((t) => startsAWord(text, t));
+}
+
+/**
+ * A course's length as the Courses filter groups it. Contiguous, unlike the
+ * race calendar's bands (a 7 km course is in no race band), and cut at the
+ * race bands' upper tolerances so a 5K, 10K or half course sits in the band
+ * named after it.
+ */
+export type CourseDistanceBand = 'upTo5k' | '5kTo10k' | '10kToHalf' | 'overHalf';
+
+export const COURSE_DISTANCE_BANDS: readonly CourseDistanceBand[] = ['upTo5k', '5kTo10k', '10kToHalf', 'overHalf'];
+
+/** The band a course distance falls in; null for one that is not a finite, non-negative number. */
+export function courseDistanceBand(distanceM: number): CourseDistanceBand | null {
+	if (!Number.isFinite(distanceM) || distanceM < 0) return null;
+	if (distanceM < 5500) return 'upTo5k';
+	if (distanceM < 11000) return '5kTo10k';
+	if (distanceM < 22000) return '10kToHalf';
+	return 'overHalf';
+}
+
+/** What the Courses filter is set to; null is any, and every facet is ANDed. */
+export interface CourseFilters {
+	distance: CourseDistanceBand | null;
+	surface: string | null;
+	shape: string | null;
+	hideClosed: boolean;
+}
+
+export const NO_COURSE_FILTERS: CourseFilters = { distance: null, surface: null, shape: null, hideClosed: false };
+
+/** The course fields the filter reads. */
+export interface CourseFacets {
+	distanceM: number;
+	/** Null when the catalogue has no surface for the course. */
+	surface: string | null;
+	shape: string;
+	status: string;
+}
+
+/**
+ * Whether a course passes every facet that is set. A course whose distance
+ * cannot be read, or that has no surface, fails a distance or surface filter
+ * rather than slipping through it. The cases are
+ * `fixtures/course_filter_cases.json`, read on both sides.
+ */
+export function courseMatchesFilters(course: CourseFacets, filters: CourseFilters): boolean {
+	if (filters.distance !== null && courseDistanceBand(course.distanceM) !== filters.distance) return false;
+	if (filters.surface !== null && course.surface !== filters.surface) return false;
+	if (filters.shape !== null && course.shape !== filters.shape) return false;
+	if (filters.hideClosed && course.status === 'closed') return false;
+	return true;
+}
+
+/** How many facets are set, for the Filters button's badge. */
+export function courseFilterCount(filters: CourseFilters): number {
+	return (
+		(filters.distance !== null ? 1 : 0) +
+		(filters.surface !== null ? 1 : 0) +
+		(filters.shape !== null ? 1 : 0) +
+		(filters.hideClosed ? 1 : 0)
+	);
 }

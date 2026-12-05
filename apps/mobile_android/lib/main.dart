@@ -14,6 +14,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'active_plan_cache.dart';
 import 'apple_watch_route_bridge.dart';
 import 'audio_cues.dart';
+import 'app_update_gate.dart';
 import 'auth_stream_error.dart';
 import 'background_sync.dart';
 import 'crash_context.dart';
@@ -42,6 +43,7 @@ import 'race_controller.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/run_screen.dart' show runResumePending;
 import 'settings_cache.dart';
 import 'settings_sync.dart';
 import 'challenge_invite_link.dart';
@@ -912,12 +914,26 @@ class _RunAppState extends State<RunApp> {
     // dependency stays app → widget.
     _syncUndoWindow();
     widget.preferences.addListener(_syncUndoWindow);
+    // Before the gate's first check: the Run page that asks about a
+    // recovered run may not be built yet, and the gate must not cover it.
+    if (widget.resumablePartial != null) runResumePending.value = true;
+    final api = widget.apiClient;
+    if (api != null) {
+      _updateGate = AppUpdateGate.forApi(
+        api,
+        navigatorKey: appNavigatorKey,
+        preferences: widget.preferences,
+      )..start();
+    }
   }
+
+  AppUpdateGate? _updateGate;
 
   void _syncUndoWindow() => setUndoWindowS(widget.preferences.undoWindowS);
 
   @override
   void dispose() {
+    _updateGate?.dispose();
     widget.preferences.removeListener(_syncUndoWindow);
     super.dispose();
   }

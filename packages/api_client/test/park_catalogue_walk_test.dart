@@ -168,7 +168,7 @@ void main() {
     expect(
       fake.to(_coursesPath).single.url.queryParameters['select'],
       'id,park_id,slug,status,laps,course_shape,'
-      'global_segments(id,name,distance_m,preview)',
+      'global_segments(id,name,distance_m,surface,preview)',
     );
     expect(courses, hasLength(1));
     final c = courses.single;

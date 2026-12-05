@@ -8,7 +8,7 @@ export const translation: GuideTranslation = {
 		{
 			heading: "O que é um percurso de parque",
 			blocks: [
-				{ type: 'p', text: "Um percurso de parque é um percurso fixo de contrarrelógio num trilho de um parque estadual ou nacional. Não há organizador nem dia de prova: corra-o quando o parque estiver aberto, e uma corrida que cubra o percurso completo é cronometrada nele. Encontre-os em **Corra quando quiser**, em [[route:/races|Provas e percursos]], com os mais próximos primeiro quando define um lugar, ou veja todos em [[route:/parks|Percursos de parques]]. Selecione **Percursos** no topo de Provas e percursos para listar todos os percursos à parte, sem o calendário de provas." },
+				{ type: 'p', text: "Um percurso de parque é um percurso fixo de contrarrelógio num trilho de um parque estadual ou nacional. Não há organizador nem dia de prova: corra-o quando o parque estiver aberto, e uma corrida que cubra o percurso completo é cronometrada nele. Encontre-os em **Corra quando quiser**, em [[route:/races|Provas e percursos]], com os mais próximos primeiro quando define um lugar, ou veja todos em [[route:/parks|Percursos de parques]]. Selecione **Percursos** no topo de Provas e percursos para listar todos os percursos à parte, sem o calendário de provas. Selecione **Filtros** para filtrar por extensão, piso (estrada, trilho ou misto) e formato, ou para ocultar os percursos fechados." },
 				{
 					type: 'list',
 					items: [
@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 		title: "80ff9e4c22672c3e",
 		summary: "a8d0d3cdf47ef5c6",
 		"s0.heading": "216fc084817bfda9",
-		"s0.b0": "c202f382c7f5c297",
+		"s0.b0": "b80de9704a9f2c74",
 		"s0.b1.i0": "a8567bc2512800d1",
 		"s0.b1.i1": "420575263613791d",
 		"s0.b1.i2": "cdd14254d41b3936",
