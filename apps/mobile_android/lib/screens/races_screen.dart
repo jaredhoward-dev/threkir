@@ -14,6 +14,9 @@ import '../race_plan_preset.dart';
 import '../race_provider_labels.dart';
 import '../provenance.dart';
 import '../race_service.dart';
+import '../any_time_courses.dart';
+import '../route_surface_label.dart';
+import 'park_courses_screen.dart' show courseShapeLabel;
 import '../training.dart' show toIsoDate;
 import '../training_service.dart';
 import '../widgets/error_state.dart';
@@ -108,6 +111,10 @@ class _RacesScreenState extends State<RacesScreen> {
   String _distance = '';
   bool _recent = false;
   String _nearPlace = '';
+
+  /// The park course filters (issue #1556). Every course is loaded, so they
+  /// narrow Run any time on the phone; nothing is asked of the server.
+  CourseFilters _courseFilters = CourseFilters.none;
   late final ValueNotifier<RacesShow> _show =
       widget.show ?? ValueNotifier(widget.initialShow);
 
@@ -311,6 +318,9 @@ class _RacesScreenState extends State<RacesScreen> {
                   : kRunAnyTimeLimit,
               query: _settledQuery,
               onClearQuery: _clearSearch,
+              filters: _courseFilters,
+              onClearFilters: () =>
+                  setState(() => _courseFilters = CourseFilters.none),
             ),
           SliverToBoxAdapter(
             child: SizedBox(height: fabScrollClearance(context)),
@@ -322,9 +332,10 @@ class _RacesScreenState extends State<RacesScreen> {
 
   /// The search, which finds races by name and park courses by name, park and
   /// place, so it stays in every view (issue #1374: with it gone from Courses
-  /// the help and overflow sat alone on a row); Filters, which only the race
-  /// calendar has, so Courses hides it; the All · Races · Courses view on the
-  /// one chip line; and the filters that are on as removable chips after it.
+  /// the help and overflow sat alone on a row); Filters, holding the race
+  /// filters while the races show and the course filters while the courses
+  /// do (issue #1556); the All · Races · Courses view on the one chip line;
+  /// and the filters that are on as removable chips after it.
   FilterBar _filterBar(AppLocalizations l,
       {required ApiClient? api, required bool racesShown}) {
     ActiveFilter active(String label, VoidCallback onRemove) => ActiveFilter(
@@ -361,22 +372,56 @@ class _RacesScreenState extends State<RacesScreen> {
             buildChoiceChip<RacesShow>(
                 context, o, _show.value, (v) => _show.value = v),
       ],
-      activeFilters: racesShown
-          ? [
-              if (_recent) active(l.racesWhenRecent, () => _setRecent(false)),
-              if (_distance.isNotEmpty)
-                active(_bandLabel(l, _distance), () => _setDistance('')),
-              if (_nearPlace.trim().isNotEmpty)
-                active(l.racesNearChip(_nearPlace.trim()), _clearNear),
-            ]
-          : const [],
-      filtersLabel: racesShown ? l.filterBarFilters : null,
+      activeFilters: [
+        if (racesShown) ...[
+          if (_recent) active(l.racesWhenRecent, () => _setRecent(false)),
+          if (_distance.isNotEmpty)
+            active(_bandLabel(l, _distance), () => _setDistance('')),
+          if (_nearPlace.trim().isNotEmpty)
+            active(l.racesNearChip(_nearPlace.trim()), _clearNear),
+        ],
+        if (_coursesFiltered) ...[
+          if (_courseFilters.distance case final band?)
+            active(_courseBandLabel(l, band),
+                () => _setCourseFilters(
+                    _courseFilters.copyWith(distance: () => null))),
+          if (_courseFilters.surface case final surface?)
+            active(routeSurfaceLabel(l, surface),
+                () => _setCourseFilters(
+                    _courseFilters.copyWith(surface: () => null))),
+          if (_courseFilters.shape case final shape?)
+            active(courseShapeLabel(l, shape),
+                () => _setCourseFilters(
+                    _courseFilters.copyWith(shape: () => null))),
+          if (_courseFilters.hideClosed)
+            active(l.racesCourseHideClosed,
+                () => _setCourseFilters(
+                    _courseFilters.copyWith(hideClosed: false))),
+        ],
+      ],
+      filtersLabel: racesShown || _coursesFiltered ? l.filterBarFilters : null,
       filtersSemanticLabel:
           _activeCount > 0 ? l.filterBarFiltersCount(_activeCount) : null,
       activeFilterCount: _activeCount,
-      onOpenFilters: racesShown ? _openFilters : null,
+      onOpenFilters: racesShown || _coursesFiltered ? _openFilters : null,
     );
   }
+
+  /// Whether the course filters apply: Run any time is showing, which it can
+  /// only with a client to read the courses through.
+  bool get _coursesFiltered =>
+      widget.api != null && _show.value != RacesShow.races;
+
+  void _setCourseFilters(CourseFilters next) =>
+      setState(() => _courseFilters = next);
+
+  String _courseBandLabel(AppLocalizations l, String band) => switch (band) {
+        'upTo5k' => l.racesCourseDistanceUpTo5k,
+        '5kTo10k' => l.racesCourseDistance5kTo10k,
+        '10kToHalf' => l.racesCourseDistance10kToHalf,
+        'overHalf' => l.racesCourseDistanceOverHalf,
+        _ => band,
+      };
 
   List<Widget> _raceSlivers(AppLocalizations l, ThemeData theme) => [
         SliverToBoxAdapter(
@@ -394,9 +439,12 @@ class _RacesScreenState extends State<RacesScreen> {
       ];
 
   int get _activeCount =>
-      (_distance.isEmpty ? 0 : 1) +
-      (_recent ? 1 : 0) +
-      (_nearPlace.trim().isEmpty ? 0 : 1);
+      (_show.value == RacesShow.courses
+          ? 0
+          : (_distance.isEmpty ? 0 : 1) +
+              (_recent ? 1 : 0) +
+              (_nearPlace.trim().isEmpty ? 0 : 1)) +
+      (_coursesFiltered ? courseFilterCount(_courseFilters) : 0);
 
   void _setRecent(bool recent) {
     setState(() => _recent = recent);
@@ -416,87 +464,165 @@ class _RacesScreenState extends State<RacesScreen> {
 
   Future<void> _openFilters() {
     final l = AppLocalizations.of(context);
+    final racesShown = _show.value != RacesShow.courses;
+    final coursesShown = _coursesFiltered;
     return showFilterSheet(
       context: context,
       title: l.filterBarFilters,
       doneLabel: l.filterBarDone,
       builder: (sheetContext, setSheet) {
-          // Each change applies at once, so the list behind the sheet and the
-          // chips above it are already right when it closes.
-          void apply(VoidCallback change) {
-            change();
-            setSheet(() {});
-          }
+        // Each change applies at once, so the list behind the sheet and the
+        // chips above it are already right when it closes.
+        void apply(VoidCallback change) {
+          change();
+          setSheet(() {});
+        }
 
-          final theme = Theme.of(sheetContext);
-          return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _placeCtl,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.place),
-                      hintText: l.racesNearPlace,
-                      isDense: true,
-                    ),
-                    onChanged: (v) => apply(() {
-                      setState(() => _nearPlace = v);
-                      _schedule();
-                    }),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(l.racesWhenGroup, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  // semantics-children: a group name, read once before the controls inside it
-                  Semantics(
-                    container: true,
-                    label: l.racesWhenGroup,
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: Text(l.racesWhenUpcoming),
-                          selected: !_recent,
-                          onSelected: (_) => apply(() => _setRecent(false)),
-                        ),
-                        ChoiceChip(
-                          label: Text(l.racesWhenRecent),
-                          selected: _recent,
-                          onSelected: (_) => apply(() => _setRecent(true)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_recent)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        l.racesWhenHint(recentWindowDays),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  Text(l.racesDistanceGroup, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  // A Wrap, not a fixed-height lane: a chip needs 58 px at 2x
-                  // OS text scale and a 40 px lane cropped its label (and stole
-                  // its 48 dp tap target at 1.0x).
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final band in _distanceBands)
-                        ChoiceChip(
-                          label: Text(_bandLabel(l, band)),
-                          selected: _distance == band,
-                          onSelected: (_) => apply(() => _setDistance(band)),
-                        ),
-                    ],
-                  ),
-                ],
-              );
+        final theme = Theme.of(sheetContext);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (racesShown) ..._raceFilterControls(l, theme, apply),
+            if (racesShown && coursesShown) const SizedBox(height: 16),
+            if (coursesShown) ..._courseFilterControls(l, theme, apply),
+          ],
+        );
       },
     );
+  }
+
+  List<Widget> _raceFilterControls(AppLocalizations l, ThemeData theme,
+          void Function(VoidCallback) apply) =>
+      [
+        TextField(
+          controller: _placeCtl,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.place),
+            hintText: l.racesNearPlace,
+            isDense: true,
+          ),
+          onChanged: (v) => apply(() {
+            setState(() => _nearPlace = v);
+            _schedule();
+          }),
+        ),
+        const SizedBox(height: 16),
+        Text(l.racesWhenGroup, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        // semantics-children: a group name, read once before the controls inside it
+        Semantics(
+          container: true,
+          label: l.racesWhenGroup,
+          child: Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(l.racesWhenUpcoming),
+                selected: !_recent,
+                onSelected: (_) => apply(() => _setRecent(false)),
+              ),
+              ChoiceChip(
+                label: Text(l.racesWhenRecent),
+                selected: _recent,
+                onSelected: (_) => apply(() => _setRecent(true)),
+              ),
+            ],
+          ),
+        ),
+        if (_recent)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l.racesWhenHint(recentWindowDays),
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        const SizedBox(height: 16),
+        Text(l.racesDistanceGroup, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        // A Wrap, not a fixed-height lane: a chip needs 58 px at 2x
+        // OS text scale and a 40 px lane cropped its label (and stole
+        // its 48 dp tap target at 1.0x).
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final band in _distanceBands)
+              ChoiceChip(
+                label: Text(_bandLabel(l, band)),
+                selected: _distance == band,
+                onSelected: (_) => apply(() => _setDistance(band)),
+              ),
+          ],
+        ),
+      ];
+
+  /// The course facets (issue #1556): one choice per facet, its "Any" chip
+  /// turning it off, as web's Filters sheet lays them out.
+  List<Widget> _courseFilterControls(
+      AppLocalizations l, ThemeData theme, void Function(VoidCallback) apply) {
+    final f = _courseFilters;
+    Widget group(String title, List<Widget> chips, {String? hint}) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              // semantics-children: a group name, read once before the controls inside it
+              Semantics(
+                container: true,
+                label: title,
+                child: Wrap(spacing: 8, runSpacing: 4, children: chips),
+              ),
+              if (hint != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(hint, style: theme.textTheme.bodySmall),
+                ),
+            ],
+          ),
+        );
+    Widget choice(String key, String label, bool selected,
+            CourseFilters Function() next) =>
+        ChoiceChip(
+          key: Key(key),
+          label: Text(label),
+          selected: selected,
+          onSelected: (_) => apply(() => _setCourseFilters(next())),
+        );
+    return [
+      group(l.racesCourseDistanceGroup, [
+        choice('races-course-dist-any', l.racesCourseDistanceAny,
+            f.distance == null, () => f.copyWith(distance: () => null)),
+        for (final band in courseDistanceBands)
+          choice('races-course-dist-$band', _courseBandLabel(l, band),
+              f.distance == band, () => f.copyWith(distance: () => band)),
+      ]),
+      group(l.racesCourseSurfaceGroup, [
+        choice('races-course-surface-any', l.racesCourseSurfaceAny,
+            f.surface == null, () => f.copyWith(surface: () => null)),
+        for (final surface in courseSurfaces)
+          choice('races-course-surface-$surface', routeSurfaceLabel(l, surface),
+              f.surface == surface, () => f.copyWith(surface: () => surface)),
+      ]),
+      group(l.racesCourseShapeGroup, [
+        choice('races-course-shape-any', l.racesCourseShapeAny,
+            f.shape == null, () => f.copyWith(shape: () => null)),
+        for (final shape in courseShapes)
+          choice('races-course-shape-$shape', courseShapeLabel(l, shape),
+              f.shape == shape, () => f.copyWith(shape: () => shape)),
+      ]),
+      group(l.racesCourseClosedGroup, [
+        FilterChip(
+          key: const Key('races-course-hide-closed'),
+          label: Text(l.racesCourseHideClosed),
+          selected: f.hideClosed,
+          onSelected: (on) => apply(
+              () => _setCourseFilters(f.copyWith(hideClosed: on))),
+        ),
+      ], hint: l.racesCourseClosedHint),
+    ];
   }
 
   Widget _buildResults(AppLocalizations l) {
