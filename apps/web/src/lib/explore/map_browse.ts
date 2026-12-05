@@ -2,9 +2,8 @@
 // (issue #1558, owner decision 2026-12-05, "direction C"): which layers are
 // on and how the URL carries them, the one-line summary the search bar shows,
 // the Filters button's badge, where a map opens and what its locate button
-// does. Pure, so the phone can mirror it: the intended Dart twin is
-// apps/mobile_android/lib/map_browse.dart, registered as a parity pair once
-// it exists.
+// does. Pure, so the phone can mirror it. The mobile half is owed on #1558;
+// it is registered as a parity pair in the same change that writes it.
 
 import type { DiscoverFilter } from '#lib/core/data.ts';
 import { compareFoldedNames } from '#lib/segments/catalogue_browse.ts';
