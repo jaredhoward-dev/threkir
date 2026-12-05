@@ -19,6 +19,7 @@ import {
 	type FitFrame,
 	type LatLng,
 	type MapBounds,
+	type PlaceBox,
 	type PlaceGroup,
 	type PlacePark,
 	type PlaceSummary,
@@ -36,13 +37,13 @@ const fx = JSON.parse(readFileSync(join(REPO, 'fixtures', 'park_map_cases.json')
 	viewCases: { name: string; bounds: MapBounds; points: (LatLng | null)[]; inView: boolean[] }[];
 	overlapCases: { name: string; box: Box; points: ScreenPoint[]; groups: number[][] }[];
 	previewCases: { name: string; raw: unknown; preview: CoursePreview | null; extent: LatLng[] }[];
-	placeBox: Box;
+	placeBox: PlaceBox;
 	placeCases: { name: string; parks: PlacePark[]; groups: PlaceGroup[] }[];
 	censusCases: { regionCode: string; region: string | null }[];
 	summaryCases: ({ name: string; regionCodes: string[] } & PlaceSummary)[];
 	fitFrame: Omit<FitFrame, 'minZoom'>;
 	fitCases: { name: string; points: LatLng[]; minZoom: number; camera: Camera | null }[];
-	tapBox: Box;
+	tapBox: PlaceBox;
 	tapCases: {
 		name: string;
 		tap: string;
@@ -106,17 +107,29 @@ for (const c of fx.placeCases) {
 		);
 		for (const g of got) {
 			const members = g.members.map((i) => c.parks[i]);
-			// The marker sits on its lead, the park listed first, which outranks the rest.
+			// Members are listed most courses first.
 			for (const m of members.slice(1)) assert.ok(before(members[0], m), `${members[0].id} leads ${m.id}`);
+			// The marker sits on its anchor, the member nearest the members' middle.
+			assert.ok(g.members.includes(g.anchor), 'the anchor is one of the group');
+			const mid = {
+				x: members.reduce((t, m) => t + m.at.x, 0) / members.length,
+				y: members.reduce((t, m) => t + m.at.y, 0) / members.length,
+			};
+			const dist = (p: PlacePark) => (p.at.x - mid.x) ** 2 + (p.at.y - mid.y) ** 2;
+			for (const m of members) assert.ok(dist(c.parks[g.anchor]) <= dist(m), `${c.parks[g.anchor].id} is nearest the middle`);
 			const codes = members.map((m) => m.regionCode);
 			if (g.level === 'park') assert.equal(members.length, 1);
-			if (g.level === 'country' && g.more === 0) assert.ok(codes.every((r) => countryOf(r) === g.key));
-			if (g.level === 'censusRegion') {
-				assert.ok(codes.every((r) => countryOf(r) === 'US'), 'census regions are for the US only');
-				if (g.more === 0) assert.ok(codes.every((r) => usCensusRegion(r) === g.key));
+			// A group is named by a place every member is in, never by one of several.
+			if (g.level === 'country') assert.ok(codes.every((r) => countryOf(r) === g.key));
+			if (g.level === 'censusRegion') assert.ok(codes.every((r) => usCensusRegion(r) === g.key));
+			if (g.level === 'region') assert.ok(codes.every((r) => r === g.key));
+			if (g.level === 'area') {
+				assert.equal(g.key, null);
+				assert.ok(
+					codes.every((r) => r === codes[0]) || !codes.every((r) => countryOf(r) === countryOf(codes[0])),
+					'an area is nearby parks in one state, or neighbours in no one country',
+				);
 			}
-			if (g.level === 'region' && g.more === 0) assert.ok(codes.every((r) => r === g.key));
-			if (g.level === 'area') assert.ok(codes.every((r) => r === codes[0]));
 		}
 	});
 }
