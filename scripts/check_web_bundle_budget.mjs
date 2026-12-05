@@ -421,7 +421,14 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // 46902054340), against 2783 across 646 on main itself (run 46876262430);
 // the entry plus the root layout node grew 81.42 -> 81.67 KB, so the shell
 // is not what grew. 2788 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2794;
+// Raised for the shared action menu (PR #1562, issue #1561, decisions
+// § 2880): ActionMenu.svelte and its pure helper, and the dashboard, History
+// and plan Export menus moved onto it with a description per row. Route-level
+// code only, no dependency change. CI measured 2795 KB across 652 files on the
+// branch (job 145742279701) against 2793 on main, so this PR adds 2 KB.
+// 2793 + 2 + the same 6 KB of cover = 2801, the value PR #1557 also
+// lands on independently in its own entry, so the two merge to one number.
+export const MAX_CODE_KB = 2801;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
