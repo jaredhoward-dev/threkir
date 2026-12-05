@@ -1,12 +1,22 @@
 import 'package:api_client/api_client.dart' show AppVersionPolicy;
+import 'package:core_models/core_models.dart' show Run, RunSource;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/app_update_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/orphaned_recording.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/app_update_required_screen.dart';
+import '../lib/screens/run_screen.dart'
+    show
+        runCountdownShowing,
+        runRecordingActive,
+        runResumePending,
+        runSessionBusy,
+        runStartPending,
+        runSummaryShowing;
 import 'worst_case_layout.dart';
 
 const _requiredTitle = 'Update required';
@@ -326,5 +336,49 @@ void main() {
     );
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Update required');
+  });
+
+  group('a run in progress', () {
+    // The gate waits on runSessionBusy, not only on a recording: a page
+    // pushed over the countdown cancels the start, and one over the summary
+    // or the recovered-run prompt leaves a run unsaved (decisions § 2874).
+    final parts = <String, ValueNotifier<bool>>{
+      'a start under way': runStartPending,
+      'the countdown': runCountdownShowing,
+      'the recording': runRecordingActive,
+      'the summary': runSummaryShowing,
+      'a recovered run awaiting its prompt': runResumePending,
+    };
+    for (final MapEntry(key: name, value: part) in parts.entries) {
+      test('$name keeps the gate waiting', () {
+        var heard = 0;
+        void listener() => heard++;
+        runSessionBusy.addListener(listener);
+        addTearDown(() {
+          part.value = false;
+          runSessionBusy.removeListener(listener);
+        });
+        expect(runSessionBusy.value, isFalse);
+        part.value = true;
+        expect(runSessionBusy.value, isTrue);
+        part.value = false;
+        expect(runSessionBusy.value, isFalse);
+        expect(heard, 2);
+      });
+    }
+
+    test('a recording handed on by a torn-down run screen keeps it waiting',
+        () {
+      addTearDown(() => orphanedRecording.value = null);
+      expect(runSessionBusy.value, isFalse);
+      orphanedRecording.value = Run(
+        id: 'orphan',
+        startedAt: DateTime.utc(2026, 12, 5),
+        duration: Duration.zero,
+        distanceMetres: 0,
+        source: RunSource.app,
+      );
+      expect(runSessionBusy.value, isTrue);
+    });
   });
 }

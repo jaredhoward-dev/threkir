@@ -12,7 +12,7 @@ import 'l10n/gen/app_localizations.dart';
 import 'preferences.dart';
 import 'review_prompt.dart' as review;
 import 'screens/app_update_required_screen.dart';
-import 'screens/run_screen.dart' show runRecordingActive;
+import 'screens/run_screen.dart' show runSessionBusy;
 import 'widgets/top_banner.dart';
 
 /// The platform name the version policy is kept under.
@@ -86,8 +86,10 @@ Future<void> defaultRecommendedUpdate(ValueListenable<bool> recording) async {
 /// banner offering the update, once per recommended version.
 ///
 /// Fail-open: a failed or empty read, or a version it cannot parse, asks for
-/// nothing. Nothing is shown while a run is recording; the decision waits for
-/// the recording to end.
+/// nothing. Nothing is shown while any part of a run is on screen or owed
+/// ([runSessionBusy]: a start under way, the countdown, the recording, its
+/// summary, or a recovered run awaiting its prompt); the decision waits for
+/// the run to be done with.
 class AppUpdateGate with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> navigatorKey;
   final Preferences preferences;
@@ -114,9 +116,9 @@ class AppUpdateGate with WidgetsBindingObserver {
     this.resumeAfter = const Duration(minutes: 30),
   })  : installedVersion = installedVersion ?? _installedVersion,
         requiredUpdate = requiredUpdate ?? defaultRequiredUpdate,
-        recording = recording ?? runRecordingActive,
+        recording = recording ?? runSessionBusy,
         recommendedUpdate = recommendedUpdate ??
-            (() => defaultRecommendedUpdate(recording ?? runRecordingActive)),
+            (() => defaultRecommendedUpdate(recording ?? runSessionBusy)),
         now = now ?? DateTime.now;
 
   /// The gate for this platform over [api].

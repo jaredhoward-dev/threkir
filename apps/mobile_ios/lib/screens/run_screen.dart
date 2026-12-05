@@ -179,6 +179,48 @@ final ValueNotifier<bool> runCountdownShowing = ValueNotifier<bool>(false);
 /// to say the start is pending rather than offering a second one.
 final ValueNotifier<bool> runStartPending = ValueNotifier<bool>(false);
 
+/// Whether a process-killed run recovered at cold start still waits on the
+/// runner's Resume / Finish / Discard. Set before the first frame by the app
+/// when a resumable partial is found, since the Run page may not be built yet,
+/// and cleared once the prompt is answered.
+final ValueNotifier<bool> runResumePending = ValueNotifier<bool>(false);
+
+/// Whether any part of a run is on screen or owed: a start under way, the
+/// countdown, the recording, its summary, or a recovered run awaiting its
+/// prompt. What must never be covered by an app-level page such as the
+/// required-update page (decisions § 2874).
+final ValueListenable<bool> runSessionBusy = _RunSessionBusy([
+  runStartPending,
+  runCountdownShowing,
+  runRecordingActive,
+  runSummaryShowing,
+  runResumePending,
+]);
+
+class _RunSessionBusy extends ChangeNotifier implements ValueListenable<bool> {
+  final List<ValueListenable<bool>> _parts;
+  bool _last = false;
+
+  _RunSessionBusy(this._parts) {
+    for (final part in _parts) {
+      part.addListener(_changed);
+    }
+    orphanedRecording.addListener(_changed);
+    _last = value;
+  }
+
+  @override
+  bool get value =>
+      _parts.any((p) => p.value) || orphanedRecording.value != null;
+
+  void _changed() {
+    final now = value;
+    if (now == _last) return;
+    _last = now;
+    notifyListeners();
+  }
+}
+
 /// How far the live pace may sit from the target before the pace cue speaks.
 /// Held against both watches by `scripts/check_shared_constants.mjs`
 /// (decisions § 1716): a ~200 m look-back moves by ~15 s/km on GNSS noise
@@ -3322,6 +3364,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// instead of being split into two disjoint records. The prompt is modal
   /// (no barrier-dismiss) so the partial isn't silently left in limbo.
   Future<void> _promptResume(cm.Run partial) async {
+    try {
+      await _askResume(partial);
+    } finally {
+      runResumePending.value = false;
+    }
+  }
+
+  Future<void> _askResume(cm.Run partial) async {
     if (!mounted || _state != _ScreenState.idle) return;
     final stats = inProgressStats(partial, _unit);
     final choice = await showDialog<_ResumeChoice>(

@@ -196,6 +196,8 @@
 		chip.append(span('park-group-count', String(n)));
 		b.append(chip, ...foot('park-marker-dot-group'));
 		b.addEventListener('click', () => {
+			// The reader's own move: a list the sheet was holding gives way.
+			gestured = true;
 			const camera = groupCamera(members);
 			if (camera) show(camera);
 			else onspot?.(members.map((p) => p.id));
@@ -333,6 +335,7 @@
 	export function showPlace(point: LatLng) {
 		if (!map) return;
 		readerMoved = true;
+		gestured = true;
 		map.flyTo({ center: [point.lng, point.lat], zoom: 9, duration: reducedMotion ? 0 : 800 });
 	}
 

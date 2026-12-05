@@ -1,5 +1,5 @@
 {
- "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. placeCases group parks by place (groupByPlace, screen pixels in a placeBox) into markers whose members index the parks given, lead first, drawn on their anchor (the member nearest the members' middle) and named by the one place every member shares; a single park's chip is placeBox.width wide and a group's count bubble placeBox.groupWidth (issue #1556); censusCases map a region_code to its US census region; summaryCases say what the list sheet names for the parks in a view (summarisePlaces); fitCases give the camera fitView picks in fitFrame; tapCases replay a tap on a group marker end to end: group at the camera (tapBox, Web Mercator at fitFrame's size and tileSize, chips centred on their points), fit the tapped group's parks with minZoom one step closer (capped at maxZoom), then group again; after says whether it then splits, reaches maxZoom (where every park is drawn alone) or has no fit and opens a list (issue #1548). Points and zooms compare to 1e-9.",
+ "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. placeCases group parks by place (groupByPlace, screen pixels in a placeBox) into markers whose members index the parks given, lead first, drawn on their anchor (the member nearest the members' middle) and named by the one place every member shares; a single park's chip is placeBox.width wide and a group's count bubble placeBox.groupWidth, and a case's slide gives the edge clamp groupByPlace is handed (a marker w wide less air slides as a chip that wide, kept margin inside viewWidth and never more than half the chip less stemInset) (issue #1556); censusCases map a region_code to its US census region; summaryCases say what the list sheet names for the parks in a view (summarisePlaces); fitCases give the camera fitView picks in fitFrame; tapCases replay a tap on a group marker end to end: group at the camera (tapBox, Web Mercator at fitFrame's size and tileSize, chips centred on their points), fit the tapped group's parks with minZoom one step closer (capped at maxZoom), then group again; after says whether it then splits, reaches maxZoom (where every park is drawn alone) or has no fit and opens a list (issue #1548). Points and zooms compare to 1e-9.",
  "markerCases": [
   {
    "name": "a park with a centroid sits on it, whatever its courses",
@@ -280,6 +280,15 @@
    "name": "a group of one is the park itself",
    "parks": [{ "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } }],
    "groups": [{ "level": "park", "key": null, "members": [0], "anchor": 0 }]
+  },
+  {
+   "name": "a park slid in from the map's edge is grouped where its chip is drawn: apart on their points, together once slid",
+   "slide": { "viewWidth": 300, "margin": 8, "air": 8, "stemInset": 16 },
+   "parks": [
+    { "id": "edge", "name": "Edge Park", "regionCode": "US-VA", "courses": 1, "at": { "x": 10, "y": 0 } },
+    { "id": "near", "name": "Near Park", "regionCode": "US-VA", "courses": 1, "at": { "x": 125, "y": 0 } }
+   ],
+   "groups": [{ "level": "region", "key": "US-VA", "members": [0, 1], "anchor": 0 }]
   },
   { "name": "no parks, no markers", "parks": [], "groups": [] }
  ],

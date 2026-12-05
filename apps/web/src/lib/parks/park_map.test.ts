@@ -32,13 +32,27 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..
 type Pt = { lat: number | null; lng: number | null };
 type Box = { width: number; height: number };
 type Camera = { center: LatLng; zoom: number };
+type Slide = { viewWidth: number; margin: number; air: number; stemInset: number };
+
+/** The edge clamp a case's `slide` describes, as the maps hand it to
+ *  `groupByPlace`: a marker `w` wide less its air slides as a chip that wide. */
+function slideOf(s: Slide) {
+	return (x: number, w: number) => {
+		const chip = w - s.air;
+		const left = x - chip / 2;
+		const hi = s.viewWidth - s.margin - chip;
+		const target = hi < s.margin ? (s.viewWidth - chip) / 2 : Math.min(hi, Math.max(s.margin, left));
+		const limit = Math.max(0, chip / 2 - s.stemInset);
+		return Math.min(limit, Math.max(-limit, target - left));
+	};
+}
 const fx = JSON.parse(readFileSync(join(REPO, 'fixtures', 'park_map_cases.json'), 'utf-8')) as {
 	markerCases: { name: string; centroid: Pt | null; lines: Pt[][]; point: LatLng | null }[];
 	viewCases: { name: string; bounds: MapBounds; points: (LatLng | null)[]; inView: boolean[] }[];
 	overlapCases: { name: string; box: Box; points: ScreenPoint[]; groups: number[][] }[];
 	previewCases: { name: string; raw: unknown; preview: CoursePreview | null; extent: LatLng[] }[];
 	placeBox: PlaceBox;
-	placeCases: { name: string; parks: PlacePark[]; groups: PlaceGroup[] }[];
+	placeCases: { name: string; slide?: Slide; parks: PlacePark[]; groups: PlaceGroup[] }[];
 	censusCases: { regionCode: string; region: string | null }[];
 	summaryCases: ({ name: string; regionCodes: string[] } & PlaceSummary)[];
 	fitFrame: Omit<FitFrame, 'minZoom'>;
@@ -99,7 +113,7 @@ const before = (a: PlacePark, b: PlacePark) => {
 
 for (const c of fx.placeCases) {
 	test(`place: ${c.name}`, () => {
-		const got = groupByPlace(c.parks, fx.placeBox);
+		const got = groupByPlace(c.parks, fx.placeBox, c.slide ? slideOf(c.slide) : undefined);
 		assert.deepEqual(got, c.groups);
 		assert.deepEqual(
 			got.flatMap((g) => g.members).sort((a, b) => a - b),

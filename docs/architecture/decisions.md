@@ -35908,6 +35908,7 @@ The values are release-applied config, a new `app_versions` section of `apps/bac
 
 Operator rule (`docs/ops/releasing.md` § Asking old builds to update): name only a version every user can already install. Android ships as a 1% staged rollout and iOS as a 7-day phased release, so `recommended` is raised once a release reaches 100%, and `minimum` later still; a blocked build whose update the store does not yet serve would have no way on.
 
+Review before merge widened "mid-run". The gate first waited only on `runRecordingActive`, which is true only while recording, so the required-update page could still land on the countdown (cancelling the start), the finished run's summary, or the cold-start Resume / Finish / Discard prompt for a recovered run. It now waits on `runSessionBusy`, which is true for a start under way, the countdown, the recording, the summary, a recording handed on by a torn-down run screen, and a recovered run awaiting its prompt. The app sets that last flag before the first frame, because the Run page may not be built when the gate first reads.
 
 ## 2875. A park group is a count bubble on the park nearest its middle, named by the place its parks share, and a state row lists its state
 

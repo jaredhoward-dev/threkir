@@ -1055,6 +1055,7 @@ class ParksMapState extends State<ParksMap> {
   void showPlace(ParkMapPoint point) {
     if (!_ready) return;
     _readerMoved = true;
+    _gestured = true;
     _centre(point, 9);
     _report();
   }
@@ -1191,6 +1192,8 @@ class ParksMapState extends State<ParksMap> {
       return;
     }
     _readerMoved = true;
+    // The reader's own move: a list the sheet was holding gives way.
+    _gestured = true;
     _map.move(LatLng(camera.center.lat, camera.center.lng), camera.zoom);
     _report();
   }

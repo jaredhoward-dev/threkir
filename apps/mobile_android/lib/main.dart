@@ -43,6 +43,7 @@ import 'race_controller.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/run_screen.dart' show runResumePending;
 import 'settings_cache.dart';
 import 'settings_sync.dart';
 import 'challenge_invite_link.dart';
@@ -913,6 +914,9 @@ class _RunAppState extends State<RunApp> {
     // dependency stays app → widget.
     _syncUndoWindow();
     widget.preferences.addListener(_syncUndoWindow);
+    // Before the gate's first check: the Run page that asks about a
+    // recovered run may not be built yet, and the gate must not cover it.
+    if (widget.resumablePartial != null) runResumePending.value = true;
     final api = widget.apiClient;
     if (api != null) {
       _updateGate = AppUpdateGate.forApi(
