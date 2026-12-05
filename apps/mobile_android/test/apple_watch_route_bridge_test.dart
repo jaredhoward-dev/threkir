@@ -790,8 +790,10 @@ void main() {
               'native bridge.');
       expect(screen, contains('AppleWatchRouteBridge.push('),
           reason: 'route_detail_screen must reach the bridge.');
-      expect(screen, contains("value: 'apple_watch'"),
+      expect(screen, contains('label: l10n.routeDetailSendToAppleWatch'),
           reason: 'The share menu must carry the Send-to-Apple-Watch row.');
+      expect(screen, contains('onPressed: _sendRouteToAppleWatch'),
+          reason: 'and that row must start the push.');
       expect(screen, contains('routeDetailAppleWatchRouteTooShort'),
           reason: 'A refused route must tell the runner why, not fail '
               'silently.');

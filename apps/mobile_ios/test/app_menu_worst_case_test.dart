@@ -53,7 +53,8 @@ void main() {
             title: l10n.routeDetailBookmarkRoute,
             moreKey: const Key('more'),
             actions: routeActions(l10n),
-            body: const SizedBox(),
+            // A pushed page says its title in its body, where it wraps.
+            body: PageHeader(title: l10n.routeDetailBookmarkRoute),
           );
         },
       ),
