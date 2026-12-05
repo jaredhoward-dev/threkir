@@ -2136,6 +2136,16 @@ What the backend release's "Sync production state" calls to apply `apps/backend/
 
 Pinned by `prod_config_sync_test.sql` (37 assertions).
 
+#### App version policy — `private.app_version_policy` + `public.app_version_policy` (migration `20280124100000`, [decisions § 2874](../architecture/decisions.md))
+
+Per platform, the oldest store build the phone app may still run and the build it recommends (issue #1556). Set in `apps/backend/ops/prod_config.json` (`app_versions`) and written by the same release sync.
+
+- `private.app_version_policy (platform text pk check in ('android', 'ios'), minimum_version text, recommended_version text, updated_at timestamptz)` — both versions nullable (null = no floor / no prompt) and CHECKed to `major[.minor[.patch]]`. RLS on with no policy; no role holds a grant.
+- `private.apply_app_version_policy(p_platform, p_minimum, p_recommended)` → text — `created` / `updated` / `unchanged`, and an unchanged row writes nothing. Refuses (`22023`) an unknown platform, a malformed version and a recommended version below the minimum, compared part by part as numbers (`private.app_version_parts`). Service role only.
+- `public.app_version_policy(p_platform text)` → `table (minimum_version text, recommended_version text)` — the one platform's row, or none. SECURITY DEFINER, `search_path = ''`, EXECUTE to `anon`, `authenticated` and `service_role`: an old build must be told before anyone signs in. `ApiClient.fetchAppVersionPolicy` reads it; the app treats a failed or empty read as no policy.
+
+Pinned by `app_version_policy_test.sql` (19 assertions).
+
 ---
 
 #### pg_cron schedules
