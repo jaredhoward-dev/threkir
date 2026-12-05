@@ -891,8 +891,8 @@
 						<option value={lens.id}>{lens.label}</option>
 					{/each}
 				</select>
-				<small id="explore-lens-hint" class="field-hint">{lensOptions.find((l) => l.id === narrowed.lens)?.hint ?? ''}</small>
 			</label>
+			<small id="explore-lens-hint" class="field-hint">{lensOptions.find((l) => l.id === narrowed.lens)?.hint ?? ''}</small>
 		{/if}
 		{#if on.includes('routes') || on.includes('segments')}
 			<label class="field">
