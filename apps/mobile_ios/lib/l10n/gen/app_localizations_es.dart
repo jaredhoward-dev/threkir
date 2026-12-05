@@ -25046,4 +25046,25 @@ class AppLocalizationsEs extends AppLocalizations {
   String listAndEnd(String first, String second) {
     return '$first y $second';
   }
+
+  @override
+  String get updateRequiredTitle => 'Actualización necesaria';
+
+  @override
+  String get updateRequiredBody =>
+      'Esta versión de Threkir ya no es compatible. Actualiza la app para seguir registrando y sincronizando tus actividades. Tus actividades guardadas se quedan en este teléfono.';
+
+  @override
+  String get updateRequiredAction => 'Actualizar Threkir';
+
+  @override
+  String get updateRecommendedMessage =>
+      'Hay una nueva versión de Threkir disponible.';
+
+  @override
+  String get updateRecommendedAction => 'Actualizar';
+
+  @override
+  String get updateStoreFailed =>
+      'No se pudo abrir la tienda. Actualiza Threkir desde la app de la tienda.';
 }

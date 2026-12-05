@@ -24784,4 +24784,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String listAndEnd(String first, String second) {
     return '$first, and $second';
   }
+
+  @override
+  String get updateRequiredTitle => 'Update required';
+
+  @override
+  String get updateRequiredBody =>
+      'This version of Threkir is no longer supported. Update to keep recording and syncing your activities. Your saved activities stay on this phone.';
+
+  @override
+  String get updateRequiredAction => 'Update Threkir';
+
+  @override
+  String get updateRecommendedMessage =>
+      'A new version of Threkir is available.';
+
+  @override
+  String get updateRecommendedAction => 'Update';
+
+  @override
+  String get updateStoreFailed =>
+      'Couldn\'t open the store. Update Threkir from the store app.';
 }

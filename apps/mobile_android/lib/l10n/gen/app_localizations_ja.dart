@@ -23342,4 +23342,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String listAndEnd(String first, String second) {
     return '$first、$second';
   }
+
+  @override
+  String get updateRequiredTitle => 'アップデートが必要です';
+
+  @override
+  String get updateRequiredBody =>
+      'このバージョンの Threkir はサポートが終了しました。アクティビティの記録と同期を続けるには、アプリをアップデートしてください。保存済みのアクティビティはこの端末に残ります。';
+
+  @override
+  String get updateRequiredAction => 'Threkir をアップデート';
+
+  @override
+  String get updateRecommendedMessage => 'Threkir の新しいバージョンがあります。';
+
+  @override
+  String get updateRecommendedAction => 'アップデート';
+
+  @override
+  String get updateStoreFailed =>
+      'ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。';
 }

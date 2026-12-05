@@ -6617,5 +6617,11 @@
   "boardFlagErrorFailed": "Impossible d'envoyer le signalement. Réessayez.",
   "listAndPair": "{first} et {second}",
   "listAndMiddle": "{first}, {second}",
-  "listAndEnd": "{first} et {second}"
+  "listAndEnd": "{first} et {second}",
+  "updateRequiredTitle": "Mise à jour requise",
+  "updateRequiredBody": "Cette version de Threkir n'est plus prise en charge. Mettez l'application à jour pour continuer à enregistrer et synchroniser vos activités. Vos activités enregistrées restent sur ce téléphone.",
+  "updateRequiredAction": "Mettre à jour Threkir",
+  "updateRecommendedMessage": "Une nouvelle version de Threkir est disponible.",
+  "updateRecommendedAction": "Mettre à jour",
+  "updateStoreFailed": "Impossible d'ouvrir la boutique. Mettez Threkir à jour depuis l'application de la boutique."
 }
