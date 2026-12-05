@@ -1,6 +1,7 @@
 // Explore's layers drawn over the parks map (issue #1558): a clustered pin
-// source per point layer (routes, races, segments), the selected item's line,
-// and the popular-routes heat. Park courses are the parks map's own markers;
+// source per point layer (routes, races, segments, and the Heat layer's club
+// pins), the selected item's line, and the Heat layer's two sources (the
+// popular-routes heat, or the reader's own runs with their tracks close in). Park courses are the parks map's own markers;
 // this draws everything else on the same map, so there is one camera, one
 // attribution and one set of gestures. MapLibre-bound, so it is exercised by
 // the Explore Playwright specs rather than a unit test; the choices it draws
@@ -9,11 +10,25 @@
 
 import type * as GeoJSON from 'geojson';
 import type * as maplibregl from 'maplibre-gl';
-import { MAP_HEAT_OPACITY, mapHeatRamp, mapLabelInk, mapLayerColour, mapOverlayOutline } from '#lib/routes/basemap_contrast.ts';
+import {
+	MAP_HEAT_OPACITY,
+	mapHeatRamp,
+	mapLabelInk,
+	mapLayerColour,
+	mapOverlayOutline,
+	mapTrackLine,
+} from '#lib/routes/basemap_contrast.ts';
+import { MAX_CELL_WEIGHT } from '#lib/routes/run_heatmap.ts';
 import type { MapLayerId } from './map_browse.ts';
+import type { PersonalHeat } from './personal_heat.ts';
 
-export type PinLayer = Extract<MapLayerId, 'routes' | 'races' | 'segments'>;
-export const PIN_LAYERS: readonly PinLayer[] = ['routes', 'races', 'segments'];
+/** Club pins are part of the Heat layer, so they wear its colour. */
+export type PinLayer = Extract<MapLayerId, 'routes' | 'races' | 'segments'> | 'clubs';
+export const PIN_LAYERS: readonly PinLayer[] = ['routes', 'races', 'segments', 'clubs'];
+
+export function pinColour(layer: PinLayer | 'parks', dark: boolean): string {
+	return mapLayerColour(layer === 'clubs' ? 'heat' : layer, dark);
+}
 
 export interface OverlayPin {
 	id: string;
@@ -29,7 +44,12 @@ export interface OverlayHit {
 /** A cluster this small opens as a "Which one?" list; a bigger one zooms in. */
 const PICK_CLUSTER_MAX = 6;
 const HEAT = 'explore-heat';
+const MINE_HEAT = 'explore-mine-heat';
+const MINE_LINES = 'explore-mine-lines';
 const LINE = 'explore-selected-line';
+/** Close in, the reader's own heat fades into their tracks. */
+const FADE_MIN = 13;
+const FADE_MAX = 15.5;
 
 const src = (l: PinLayer) => `explore-${l}`;
 const pinLayer = (l: PinLayer) => `explore-${l}-pin`;
@@ -94,6 +114,46 @@ export class ExploreOverlays {
 				'heatmap-opacity': MAP_HEAT_OPACITY,
 			},
 		});
+		map.addSource(MINE_HEAT, { type: 'geojson', data: points([]) });
+		map.addLayer({
+			id: MINE_HEAT,
+			type: 'heatmap',
+			source: MINE_HEAT,
+			layout: { visibility: 'none' },
+			paint: {
+				'heatmap-weight': ['interpolate', ['linear'], ['get', 'weight'], 0, 0, MAX_CELL_WEIGHT, 1],
+				'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 6, 3, 11, 7, 14, 12, 17, 18],
+				'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 14, 1.3],
+				'heatmap-color': [
+					'interpolate',
+					['linear'],
+					['heatmap-density'],
+					0,
+					'rgba(0,0,0,0)',
+					0.2,
+					ramp[0],
+					0.4,
+					ramp[1],
+					0.6,
+					ramp[2],
+					1,
+					ramp[3],
+				],
+				'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], FADE_MIN, MAP_HEAT_OPACITY, FADE_MAX, 0],
+			},
+		});
+		map.addSource(MINE_LINES, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+		map.addLayer({
+			id: MINE_LINES,
+			type: 'line',
+			source: MINE_LINES,
+			layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
+			paint: {
+				'line-color': mapTrackLine(dark),
+				'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3, 18, 4],
+				'line-opacity': ['interpolate', ['linear'], ['zoom'], FADE_MIN, 0, FADE_MAX, MAP_HEAT_OPACITY],
+			},
+		});
 		map.addSource(LINE, { type: 'geojson', data: line([]) });
 		map.addLayer({
 			id: LINE,
@@ -103,7 +163,7 @@ export class ExploreOverlays {
 			paint: { 'line-color': mapLayerColour('routes', dark), 'line-width': 5 },
 		});
 		for (const l of PIN_LAYERS) {
-			const colour = mapLayerColour(l, dark);
+			const colour = pinColour(l, dark);
 			map.addSource(src(l), { type: 'geojson', data: points([]), cluster: true, clusterRadius: 40, clusterMaxZoom: 14 });
 			map.addLayer({
 				id: clusterLayer(l),
@@ -209,6 +269,14 @@ export class ExploreOverlays {
 		this.#map.setLayoutProperty(HEAT, 'visibility', visible ? 'visible' : 'none');
 	}
 
+	/** The reader's own runs; null clears them. */
+	setMineHeat(mine: PersonalHeat | null, visible: boolean) {
+		const empty = { type: 'FeatureCollection' as const, features: [] };
+		(this.#map.getSource(MINE_HEAT) as maplibregl.GeoJSONSource | undefined)?.setData(visible && mine ? mine.heat : empty);
+		(this.#map.getSource(MINE_LINES) as maplibregl.GeoJSONSource | undefined)?.setData(visible && mine ? mine.lines : empty);
+		for (const id of [MINE_HEAT, MINE_LINES]) this.#map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+	}
+
 	/** The selected item stands out; the line is its route or segment. */
 	select(hit: OverlayHit | null, coords: readonly [number, number][] = []) {
 		this.#selected = hit;
@@ -218,7 +286,7 @@ export class ExploreOverlays {
 			this.#map.setPaintProperty(pinLayer(l), 'circle-radius', ['case', isSel, 11, 8]);
 			this.#map.setPaintProperty(pinLayer(l), 'circle-stroke-width', ['case', isSel, 3, 2]);
 		}
-		this.#map.setPaintProperty(LINE, 'line-color', mapLayerColour(hit?.layer ?? 'routes', this.#dark));
+		this.#map.setPaintProperty(LINE, 'line-color', pinColour(hit?.layer ?? 'routes', this.#dark));
 		(this.#map.getSource(LINE) as maplibregl.GeoJSONSource | undefined)?.setData(line(coords));
 	}
 

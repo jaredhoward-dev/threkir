@@ -10642,9 +10642,9 @@ export async function fetchExploreNearest(at: {
 		p_lng: at.lng,
 		p_layers: at.layers,
 		p_filter: at.filter ?? 'popular',
-		p_dist_min: at.range?.min ?? null,
-		p_dist_max: at.range?.max ?? null,
-	}, { get: true });
+		p_dist_min: at.range?.min ?? undefined,
+		p_dist_max: at.range?.max ?? undefined,
+	});
 	if (error) {
 		console.warn('fetchExploreNearest failed', error);
 		throw dbError(error);

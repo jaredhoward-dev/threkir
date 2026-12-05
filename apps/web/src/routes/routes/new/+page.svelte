@@ -31,6 +31,7 @@
 	} from '#lib/routes/route_request_client.ts';
 	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
 	import type { ArtFidelity, FidelityVerdict } from '#lib/routes/route_art.ts';
+	import { parseMapAt } from '#lib/explore/map_browse.ts';
 
 	// True when the local Protomaps tile-style override is set —
 	// in that mode all three map-style buttons (streets/satellite/
@@ -48,6 +49,8 @@
 	// Routes tab links here with this param so route creation lands the
 	// row directly under the club rather than the user.
 	let clubId = $derived(page.url.searchParams.get('club'));
+	// Explore's "Build a route here" opens the builder at the map's view.
+	const initialView = parseMapAt(page.url.searchParams.get('at'));
 
 	let routeName = $state('');
 	let routeDescription = $state('');
@@ -1261,6 +1264,7 @@
 	<main class="map-area">
 		<RouteBuilder
 			bind:this={builder}
+			{initialView}
 			{mode}
 			drawing={drawMode}
 			onartmatch={(f) => (artFidelity = f)}

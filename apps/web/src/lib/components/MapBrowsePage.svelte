@@ -38,12 +38,14 @@
 		badgeCount,
 		filtersOpen = $bindable(false),
 		inView,
+		capped = false,
 		sheet,
 		listOpen,
 		onlist,
 		card,
 		list,
 		empty,
+		results,
 		onretry,
 		resetLabel,
 		onresetlayers,
@@ -69,6 +71,9 @@
 		badgeCount: number;
 		filtersOpen?: boolean;
 		inView: number;
+		/// A read came back full, so more may be in view than were counted:
+		/// the count reads "100+".
+		capped?: boolean;
 		sheet: SheetState;
 		listOpen: boolean;
 		onlist: (open: boolean) => void;
@@ -76,6 +81,9 @@
 		list?: Snippet;
 		/// The empty view's content: what is closest, a way to it.
 		empty?: Snippet;
+		/// What the search found beyond the map (routes anywhere, places),
+		/// leading the sheet while there is a query.
+		results?: Snippet;
 		onretry?: () => void;
 		/// The every-layer-off note's button: back to the page's defaults.
 		resetLabel: string;
@@ -176,7 +184,7 @@
 		</div>
 	</div>
 
-	<section class="sheet" bind:offsetHeight={sheetHeight} class:expanded={listOpen || sheet === 'selected'} aria-label={heading} data-testid="{idPrefix}-sheet" data-state={sheet}>
+	<section class="sheet" bind:offsetHeight={sheetHeight} class:expanded={listOpen || sheet === 'selected' || !!results} aria-label={heading} data-testid="{idPrefix}-sheet" data-state={sheet}>
 		{#if sheet !== 'selected'}
 			<button
 				type="button"
@@ -199,6 +207,9 @@
 				{/if}
 			</div>
 		{/if}
+		{#if results && sheet !== 'selected'}
+			<div class="results" data-testid="{idPrefix}-results">{@render results()}</div>
+		{/if}
 		{#if sheet === 'selected' && card}
 			<div class="card" data-testid="{idPrefix}-card">{@render card()}</div>
 		{:else if sheet === 'nothing'}
@@ -216,7 +227,9 @@
 			</div>
 		{:else}
 			<button type="button" class="peek" onclick={() => onlist(!listOpen)} data-testid="{idPrefix}-peek">
-				<span class="count">{m('mapBrowse.inView', { count: inView })}</span>
+				<span class="count" data-testid="{idPrefix}-count"
+					>{capped ? m('mapBrowse.inViewCapped', { count: inView }) : m('mapBrowse.inView', { count: inView })}</span
+				>
 				<span class="meta">
 					{summary}{#if badgeCount > 0}{' · '}{m('mapBrowse.filtersOn', { count: badgeCount })}{/if}
 				</span>
@@ -453,6 +466,10 @@
 	}
 	.card {
 		padding-block-start: var(--space-md);
+	}
+	.results {
+		padding-block: var(--space-xs);
+		border-bottom: 1px solid var(--color-border);
 	}
 
 	/* Wide: the sheet is a column beside the map, its list always open. */

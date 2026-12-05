@@ -175,6 +175,156 @@ test.describe('Explore on a phone', () => {
 	});
 });
 
+const ROUTE_ID = '00000000-0000-4000-8000-0000000e1001';
+const ROUTE_ROW = {
+	id: ROUTE_ID,
+	name: `Explore Search Loop ${TAG}`,
+	slug: null,
+	is_featured: false,
+	distance_m: 6200,
+	elevation_m: 40,
+	surface: 'trail',
+	run_count: 4,
+	lng: LNG + 0.01,
+	lat: LAT + 0.01,
+	is_official: false,
+};
+
+test.describe('Explore does what the old map pages did', () => {
+	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
+
+	test.beforeEach(async ({ context }) => {
+		await context.addInitScript(([lat, lng]) => localStorage.setItem('explore_map_last_view', `${lat},${lng},12`), [LAT, LNG]);
+	});
+
+	test('the routes read sends the lens and the distance to the server', async ({ page }) => {
+		const bodies: Record<string, unknown>[] = [];
+		await page.route('**/rest/v1/rpc/discoverable_routes_in_bbox*', async (route) => {
+			bodies.push(route.request().postDataJSON() as Record<string, unknown>);
+			await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+		});
+		await page.goto('/explore?show=routes&lens=featured&distance=medium');
+		await expect.poll(() => bodies.length, { timeout: 15_000 }).toBeGreaterThan(0);
+		const last = bodies[bodies.length - 1];
+		expect(last.p_filter).toBe('featured');
+		expect(last.p_limit).toBe(100);
+		expect(Array.isArray(last.p_dist_min)).toBe(true);
+		expect(Array.isArray(last.p_dist_max)).toBe(true);
+		// The lens narrows, so it counts on the badge with the distance.
+		await expect(page.getByTestId('explore-filter-count')).toHaveText('2');
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-lens')).toHaveValue('featured');
+	});
+
+	test('a full routes read reads as 100+', async ({ page }) => {
+		const rows = Array.from({ length: 100 }, (_, i) => ({
+			...ROUTE_ROW,
+			id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+			name: `Capped ${i}`,
+			lng: LNG + (i % 10) * 0.001,
+			lat: LAT + Math.floor(i / 10) * 0.001,
+		}));
+		await page.route('**/rest/v1/rpc/discoverable_routes_in_bbox*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }),
+		);
+		await page.goto('/explore?show=routes');
+		await expect(page.getByTestId('explore-count')).toHaveText('100+ in view', { timeout: 15_000 });
+	});
+
+	test('search finds a route anywhere, flies to it, and its card saves it', async ({ page }) => {
+		await page.route('**/rest/v1/public_routes*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([{ ...ROUTE_ROW, user_id: null, description: null, tags: [], created_at: new Date().toISOString() }]),
+			}),
+		);
+		await page.route(/\/rest\/v1\/rpc\/clip_route_for_viewer/, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([
+					{ lat: ROUTE_ROW.lat, lng: ROUTE_ROW.lng },
+					{ lat: ROUTE_ROW.lat + 0.01, lng: ROUTE_ROW.lng + 0.01 },
+				]),
+			}),
+		);
+		let saved = false;
+		await page.route('**/rest/v1/saved_routes*', async (route) => {
+			if (route.request().method() === 'POST') saved = true;
+			await route.fulfill({ status: 201, contentType: 'application/json', body: '[]' });
+		});
+		await page.goto('/explore?show=routes');
+		await page.getByTestId('explore-search').fill('Explore Search Loop');
+		const result = page.getByTestId('explore-search-result').filter({ hasText: ROUTE_ROW.name });
+		await expect(result).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('explore-results')).toContainText('Places');
+		await result.click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText(ROUTE_ROW.name);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${ROUTE_ID}?from=explore`);
+		const save = page.getByTestId('explore-card-save');
+		await expect(save).toHaveAttribute('aria-pressed', 'false');
+		await save.click();
+		await expect(save).toHaveAttribute('aria-pressed', 'true');
+		expect(saved).toBe(true);
+	});
+
+	test('the list sorts by nearest, most run or name, kept in the URL', async ({ page }) => {
+		await page.route('**/rest/v1/rpc/discoverable_routes_in_bbox*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([
+					{ ...ROUTE_ROW, id: `${ROUTE_ID.slice(0, -1)}a`, name: 'Zed loop', run_count: 9 },
+					{ ...ROUTE_ROW, id: `${ROUTE_ID.slice(0, -1)}b`, name: 'Alpha loop', run_count: 1, lat: LAT + 0.02 },
+				]),
+			}),
+		);
+		await page.goto('/explore?show=routes&view=list');
+		const list = page.getByTestId('explore-list');
+		await expect(list.getByRole('button')).toHaveCount(2, { timeout: 15_000 });
+		await page.getByTestId('explore-sort').selectOption('name');
+		await expect(page).toHaveURL(/sort=name/);
+		await expect(list.locator('.row-name').first()).toHaveText('Alpha loop');
+		await page.getByTestId('explore-sort').selectOption('most_run');
+		await expect(page).toHaveURL(/sort=most_run/);
+		await expect(list.locator('.row-name').first()).toHaveText('Zed loop');
+	});
+
+	test('Heat offers "Where you\'ve run" when signed in, and club pins', async ({ page }) => {
+		const clubReads: string[] = [];
+		page.on('request', (r) => {
+			if (r.url().includes('/rpc/clubs_in_bbox')) clubReads.push(r.url());
+		});
+		await page.goto('/explore?show=heat');
+		await page.getByTestId('explore-filters-toggle').click();
+		const source = page.getByTestId('explore-filter-heat');
+		await expect(source).toHaveValue('popular');
+		await source.selectOption('mine');
+		await expect(page).toHaveURL(/heat=mine/);
+		await page.getByTestId('explore-filter-clubs').check();
+		await expect(page).toHaveURL(/clubs=1/);
+		await expect.poll(() => clubReads.length, { timeout: 10_000 }).toBeGreaterThan(0);
+		// Neither narrows what is shown, so the badge stays empty.
+		await expect(page.getByTestId('explore-filter-count')).toHaveCount(0);
+	});
+
+	test('an empty view names the closest route from the server and offers to build a route here', async ({ context, page }) => {
+		await context.addInitScript(() => localStorage.setItem('explore_map_last_view', '30,-45,9'));
+		await page.route('**/rest/v1/rpc/explore_nearest*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([{ layer: 'routes', id: ROUTE_ID, name: 'Far Loop', lng: -44, lat: 30, distance_m: 96_000 }]),
+			}),
+		);
+		await page.goto('/explore?show=routes');
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
+		await expect(page.getByTestId('explore-closest-routes')).toContainText('Far Loop');
+		await expect(page.getByTestId('explore-build-here')).toHaveAttribute('href', /^\/routes\/new\?at=30%2C-45%2C9$/);
+	});
+});
+
 test.describe('Explore signed out', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -186,5 +336,13 @@ test.describe('Explore signed out', () => {
 		await page.goto('/explore?show=parks');
 		await expect(page.getByTestId('explore-summary')).toHaveText('Park courses', { timeout: 10_000 });
 		await expect(page).toHaveURL(/\/explore\?show=parks$/);
+	});
+
+	test('signed out, Heat has no "Where you\'ve run" and the lens has no Friends', async ({ page }) => {
+		await page.goto('/explore?show=routes,heat');
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-clubs')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('explore-filter-heat')).toHaveCount(0);
+		await expect(page.getByTestId('explore-filter-lens').locator('option[value="friends"]')).toHaveCount(0);
 	});
 });

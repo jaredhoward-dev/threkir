@@ -370,6 +370,21 @@
 		map.easeTo({ zoom: map.getZoom() + delta, duration: reducedMotion ? 0 : 300 });
 	}
 
+	/** Frames a box ([[west, south], [east, north]]), as close as street level. */
+	export function fitBox(box: [[number, number], [number, number]]) {
+		if (!map) return;
+		readerMoved = true;
+		gestured = true;
+		map.fitBounds(box, { padding: 48, maxZoom: 14, duration: reducedMotion ? 0 : 800 });
+	}
+
+	/** Where the map looks now, for a link that opens another map there. */
+	export function camera(): { lat: number; lng: number; zoom: number } | null {
+		if (!map) return null;
+		const c = map.getCenter();
+		return { lat: c.lat, lng: c.lng, zoom: map.getZoom() };
+	}
+
 	/** Centres the map on a place the reader asked for (Near me). */
 	export function showPlace(point: LatLng) {
 		if (!map) return;
