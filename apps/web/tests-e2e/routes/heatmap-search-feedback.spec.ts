@@ -3,17 +3,18 @@ import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
 /**
- * Place search must distinguish "no such place" from "the search failed".
+ * Explore's place search (issue #1558; it was the heatmap's) must
+ * distinguish "no such place" from "the search failed".
  *
- * Both used to collapse into an empty array in `searchPlacesWithKey`, and
- * because the dropdown only opened on a non-empty result set, a failed
- * geocoder lookup produced NO feedback at all — a runner typing a real
+ * Both used to collapse into an empty array in `searchPlacesWithKey`, and a
+ * failed geocoder lookup produced NO feedback at all — a runner typing a real
  * place name on a flaky connection was told nothing whatsoever.
  *
  * These tests force each provider outcome at the network boundary and
- * assert the three states the dropdown now has: results, no-results, and
- * unavailable-with-retry — plus that a result page whose hits share a
- * coordinate renders every row instead of crashing the keyed list.
+ * assert the states the Places part of Explore's search results has:
+ * results, none, and unavailable — plus that a result page whose hits share
+ * a coordinate renders every row instead of crashing the keyed list, and
+ * that searching again once the geocoder recovers shows the results.
  */
 
 // Both providers are intercepted regardless of which one the build
@@ -72,95 +73,101 @@ function emptyBody(url: string): string {
 	return isMapTiler(url) ? JSON.stringify({ features: [] }) : '[]';
 }
 
-test.describe('heatmap place-search feedback', () => {
+test.describe('Explore place-search feedback', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	// Deliberately does NOT wait on `.maplibregl-map`: the search box lives
-	// in the discovery sidebar and its feedback contract holds whether or
-	// not the tile layer came up, so gating on the canvas would couple this
-	// spec to whether a tile key / local Protomaps stack is configured.
-	async function openHeatmapAndSearch(page: import('@playwright/test').Page) {
-		await page.goto('/routes/heatmap');
-		const input = page.getByTestId('heatmap-search').getByRole('textbox');
+	const UNAVAILABLE = "Place search isn't available right now.";
+
+	// Deliberately does NOT wait on `.maplibregl-map`: the search lives in
+	// the bar over the map and its results in the sheet, and their contract
+	// holds whether or not the tile layer came up.
+	async function openExploreAndSearch(page: import('@playwright/test').Page, query = 'Richmond') {
+		await page.goto('/explore');
+		const input = page.getByTestId('explore-search');
 		await expect(input).toBeVisible({ timeout: 15_000 });
-		await input.fill('Richmond');
-		return input;
+		await input.fill(query);
+		const results = page.getByTestId('explore-results');
+		await expect(results).toBeVisible({ timeout: 10_000 });
+		return { input, results };
 	}
 
-	test('a failed geocoder lookup says the search is unavailable and offers a retry',
-		async ({ page }) => {
-			await page.route(GEOCODER_GLOB, (route) => route.abort('failed'));
+	test('a failed geocoder lookup says place search is unavailable', async ({ page }) => {
+		await page.route(GEOCODER_GLOB, (route) => route.abort('failed'));
 
-			await openHeatmapAndSearch(page);
+		const { results } = await openExploreAndSearch(page);
 
-			const status = page.getByTestId('heatmap-search-unavailable');
-			await expect(status).toBeVisible({ timeout: 10_000 });
-			// The failure must never be dressed up as an empty result set.
-			await expect(page.getByTestId('heatmap-search-empty')).toHaveCount(0);
-			await expect(status.getByRole('button')).toBeVisible();
+		await expect(results.getByRole('alert').filter({ hasText: UNAVAILABLE })).toBeVisible({
+			timeout: 10_000,
+		});
+		// The failure must never be dressed up as an empty result set.
+		await expect(page.getByTestId('explore-place-result')).toHaveCount(0);
+	});
+
+	test('a 429 from the geocoder reads as unavailable, not as no-results', async ({ page }) => {
+		// The rate-limited case is the one most likely to be hit in
+		// production, and the one an empty-list fallback misrepresents most
+		// badly: a throttled search claiming the place does not exist.
+		await page.route(GEOCODER_GLOB, (route) => route.fulfill({ status: 429, body: 'rate limited' }));
+
+		const { results } = await openExploreAndSearch(page);
+
+		await expect(results.getByRole('alert').filter({ hasText: UNAVAILABLE })).toBeVisible({
+			timeout: 10_000,
+		});
+	});
+
+	test('a genuinely empty result set lists no places and does not claim a failure', async ({ page, mockRoute }) => {
+		let answered = false;
+		await mockRoute(page, GEOCODER_GLOB, (route) => {
+			answered = true;
+			return route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: emptyBody(route.request().url()),
+			});
 		});
 
-	test('a 429 from the geocoder reads as unavailable, not as no-results',
-		async ({ page }) => {
-			// The rate-limited case is the one most likely to be hit in
-			// production, and the one an empty-list fallback misrepresents most
-			// badly: a throttled search claiming the place does not exist.
-			await page.route(GEOCODER_GLOB, (route) =>
-				route.fulfill({ status: 429, body: 'rate limited' }));
+		const { results } = await openExploreAndSearch(page);
 
-			await openHeatmapAndSearch(page);
+		await expect.poll(() => answered, { timeout: 10_000 }).toBe(true);
+		await expect(results).toContainText('Places');
+		await expect(page.getByTestId('explore-place-result')).toHaveCount(0);
+		await expect(results.getByText(UNAVAILABLE)).toHaveCount(0);
+	});
 
-			await expect(page.getByTestId('heatmap-search-unavailable'))
-				.toBeVisible({ timeout: 10_000 });
+	test('two hits on the same coordinates both render without crashing the page', async ({ page }) => {
+		// The heatmap's dropdown keyed each hit on `lat:lng`, so this response
+		// threw Svelte's each_key_duplicate and took the page into the 500
+		// boundary mid-search.
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		page.on('console', (m) => {
+			if (m.type() === 'error' && m.text().includes('each_key_duplicate')) {
+				errors.push(m.text());
+			}
 		});
-
-	test('a genuinely empty result set says no places were found', async ({ page }) => {
 		await page.route(GEOCODER_GLOB, (route) =>
 			route.fulfill({
 				status: 200,
 				contentType: 'application/json',
-				body: emptyBody(route.request().url()),
-			}));
+				body: twoHitsOnOnePointBody(route.request().url()),
+			}),
+		);
 
-		await openHeatmapAndSearch(page);
+		await openExploreAndSearch(page);
 
-		await expect(page.getByTestId('heatmap-search-empty'))
-			.toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('heatmap-search-unavailable')).toHaveCount(0);
+		const rows = page.getByTestId('explore-place-result');
+		await expect(rows).toHaveCount(2, { timeout: 10_000 });
+		await expect(rows.nth(0)).toHaveText(/Richmond, Virginia/);
+		await expect(rows.nth(1)).toHaveText(/Richmond City, Virginia/);
+		await expect(page.getByText('Internal Error')).toHaveCount(0);
+		expect(errors, `page errors during search: ${errors.join(' | ')}`).toEqual([]);
 	});
 
-	test('two hits on the same coordinates both render without crashing the page',
-		async ({ page }) => {
-			// The dropdown used to key each hit on `lat:lng`, so this response
-			// threw Svelte's each_key_duplicate and took /routes/heatmap into the
-			// 500 boundary mid-search.
-			const errors: string[] = [];
-			page.on('pageerror', (e) => errors.push(e.message));
-			page.on('console', (m) => {
-				if (m.type() === 'error' && m.text().includes('each_key_duplicate')) {
-					errors.push(m.text());
-				}
-			});
-			await page.route(GEOCODER_GLOB, (route) =>
-				route.fulfill({
-					status: 200,
-					contentType: 'application/json',
-					body: twoHitsOnOnePointBody(route.request().url()),
-				}));
-
-			await openHeatmapAndSearch(page);
-
-			const rows = page.getByTestId('heatmap-search').getByRole('listitem');
-			await expect(rows).toHaveCount(2, { timeout: 10_000 });
-			await expect(rows.nth(0)).toHaveText('Richmond, Virginia');
-			await expect(rows.nth(1)).toHaveText('Richmond City, Virginia');
-			await expect(page.getByText('Internal Error')).toHaveCount(0);
-			expect(errors, `page errors during search: ${errors.join(' | ')}`).toEqual([]);
-		});
-
-	test('retrying after the geocoder recovers shows the results', async ({ page }) => {
-		// Proves the retry control actually re-runs the lookup rather than
-		// only clearing the banner.
+	test('searching again after the geocoder recovers shows the results', async ({ page }) => {
+		// Explore has no Retry button on the note: the next search is the
+		// retry. Proves the unavailable state does not stick once the
+		// geocoder answers again.
 		let failNext = true;
 		await page.route(GEOCODER_GLOB, (route) => {
 			if (failNext) {
@@ -174,15 +181,15 @@ test.describe('heatmap place-search feedback', () => {
 			});
 		});
 
-		await openHeatmapAndSearch(page);
+		const { input, results } = await openExploreAndSearch(page);
+		const unavailable = results.getByRole('alert').filter({ hasText: UNAVAILABLE });
+		await expect(unavailable).toBeVisible({ timeout: 10_000 });
 
-		const status = page.getByTestId('heatmap-search-unavailable');
-		await expect(status).toBeVisible({ timeout: 10_000 });
+		await input.fill('Richmond VA');
 
-		await status.getByRole('button').click();
-
-		await expect(page.getByRole('button', { name: /Richmond, Virginia/ }))
-			.toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('heatmap-search-unavailable')).toHaveCount(0);
+		await expect(page.getByTestId('explore-place-result').filter({ hasText: 'Richmond, Virginia' })).toBeVisible({
+			timeout: 10_000,
+		});
+		await expect(unavailable).toHaveCount(0);
 	});
 });

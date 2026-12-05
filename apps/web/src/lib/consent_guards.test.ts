@@ -77,7 +77,6 @@ test('interactive MapTiler maps gate maplibregl init on consent (authed surfaces
 	// from `hasAcceptedConsent()`, not unconditionally true.
 	for (const file of [
 		'src/lib/components/RunMap.svelte',
-		'src/lib/components/PersonalHeatmap.svelte',
 	]) {
 		const source = read(file);
 		assert.match(

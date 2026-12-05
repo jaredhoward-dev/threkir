@@ -6,9 +6,9 @@ import { USER_A } from '../fixtures/users';
 /**
  * Issue #1374, owner decision 1: the segment catalogue is no longer a
  * run-surface tab. Routes is Mine · Explore, Explore has Routes · Segments,
- * and `/segments` stays its own URL, reached from Routes → Explore and shown
- * with Routes marked in the strip, the same tab names and order as the mobile
- * Fitness hub.
+ * and `/segments` stays its own URL, the catalogue as a list, shown with
+ * Routes marked in the strip, the same tab names and order as the mobile
+ * Fitness hub. Explore's Routes is the Explore map (issue #1558).
  */
 test.describe('Routes → Explore → Segments', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -32,21 +32,19 @@ test.describe('Routes → Explore → Segments', () => {
 			'true'
 		);
 		await expect(page.getByTestId('routes-explore-segments')).toHaveAttribute('aria-current', 'page');
-		await expect(page.getByTestId('routes-explore-map')).toHaveCount(0);
 	});
 
-	test('Explore → Segments opens /segments, and Routes goes back to public routes', async ({ page }) => {
-		await page.goto('/routes?tab=explore');
-		await page.getByTestId('routes-explore-segments').click();
-		await page.waitForURL(/\/segments$/, { timeout: 10_000 });
-		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	test('Routes on /segments opens the Explore map with Routes on, and ?view=list is the same list', async ({ page }) => {
+		await page.goto('/segments?view=list');
+		await expect(page).toHaveURL(/\/segments\?view=list$/);
+		await expect(page.getByTestId('segment-catalogue-search')).toBeVisible({ timeout: 10_000 });
 
 		await page
 			.getByTestId('routes-explore-kind')
 			.getByRole('link', { name: 'Routes', exact: true })
 			.click();
-		await page.waitForURL(/\/routes\?tab=explore$/, { timeout: 10_000 });
-		await expect(page.getByTestId('routes-explore-map')).toBeVisible();
+		await page.waitForURL(/\/explore\?show=routes$/, { timeout: 10_000 });
+		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 10_000 });
 	});
 
 	test('Mine from /segments returns to the route library', async ({ page }) => {
@@ -61,10 +59,13 @@ test.describe('Routes → Explore → Segments', () => {
 
 	test('at a phone width the view menu and the strip stay inside the page', async ({ page }) => {
 		await page.setViewportSize({ width: 360, height: 740 });
-		await page.goto('/routes?tab=explore');
-		// The two view rows give way to one menu on the map (decisions § 2611).
+		await page.goto('/segments');
+		// The two view rows give way to one menu (decisions § 2611).
 		await expect(page.getByTestId('routes-view-menu-button')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('routes-explore-kind')).toBeHidden();
+		await page.getByTestId('routes-view-menu-button').click();
+		await expect(page.getByTestId('routes-view-menu-routes')).toHaveAttribute('href', '/explore?show=routes');
+		await expect(page.getByTestId('routes-view-menu-segments')).toHaveAttribute('aria-current', 'page');
 		const overflow = await page.evaluate(
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 		);

@@ -3,8 +3,7 @@
 	import { routeDisplayDistanceM } from '#lib/routes/official_distance.ts';
 	import { onMount } from 'svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
-	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { fetchRoutesWithError, setRouteStar } from '#lib/core/data.ts';
@@ -21,17 +20,11 @@
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import RunSurfaceTabs from '#lib/components/RunSurfaceTabs.svelte';
 	import RoutesViewNav from '#lib/components/RoutesViewNav.svelte';
-	import RouteExplorer from '#lib/components/RouteExplorer.svelte';
 	import RouteTrackPreview from '#lib/components/RouteTrackPreview.svelte';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
 	import type { Snapshot } from './$types';
 	import { isListStale, listToken } from '#lib/core/list_freshness.ts';
 
-	// Mine or Explore, read from the URL: the view row is links
-	// (RoutesViewNav), so a link, a refresh and back all reopen the same view.
-	const tab = $derived<'mine' | 'explore'>(
-		page.url.searchParams.get('tab') === 'explore' ? 'explore' : 'mine',
-	);
 	let routes = $state<RouteListItem[]>([]);
 	let loading = $state(true);
 	let fetchError = $state<string | null>(null);
@@ -88,13 +81,6 @@
 	}
 
 	onMount(() => {
-		if (page.url.searchParams.get('tab') === 'heatmap') {
-			// Deep-link compat: `/routes?tab=heatmap` now bounces to
-			// the standalone `/routes/heatmap` page. Use replaceState
-			// so the back button skips the redirect hop.
-			void goto('/routes/heatmap', { replace: true });
-			return;
-		}
 		// Snapshot restore (SvelteKit back-nav) runs BEFORE onMount and
 		// will have already flipped filtersHydrated. Skip the localStorage
 		// read in that case — the snapshot is authoritative for this paint.
@@ -405,148 +391,139 @@
 			</a>
 		{/snippet}
 	</RunSurfaceTabs>
-	<RoutesViewNav view={tab === 'explore' ? 'routes' : 'mine'} />
+	<RoutesViewNav view="mine" />
 
-	{#if tab === 'mine'}
-		{#if loading}
-			<div class="filter-row filter-row-skel" aria-hidden="true">
-				<span class="skel-search"><SkeletonBlock height="2.25rem" radius="var(--radius-md)" /></span>
-				<SkeletonBlock height="2rem" width="7rem" radius="var(--radius-md)" />
-				<SkeletonBlock height="2rem" width="7rem" radius="var(--radius-md)" />
-				<SkeletonBlock height="2rem" width="7rem" radius="var(--radius-md)" />
-			</div>
-			<div class="route-grid" aria-hidden="true">
-				{#each Array(6) as _, i (i)}
-					<div class="skel-card">
-						<SkeletonBlock height="9rem" radius="0" />
-						<div class="skel-card-body">
-							<SkeletonBlock height="0.75rem" width="60%" />
-							<SkeletonBlock height="0.75rem" width="40%" />
-						</div>
+	{#if loading}
+		<div class="filter-row filter-row-skel" aria-hidden="true">
+			<span class="skel-search"><SkeletonBlock height="2.25rem" radius="var(--radius-md)" /></span>
+			<SkeletonBlock height="2rem" width="7rem" radius="var(--radius-md)" />
+			<SkeletonBlock height="2rem" width="7rem" radius="var(--radius-md)" />
+			<SkeletonBlock height="2rem" width="7rem" radius="var(--radius-md)" />
+		</div>
+		<div class="route-grid" aria-hidden="true">
+			{#each Array(6) as _, i (i)}
+				<div class="skel-card">
+					<SkeletonBlock height="9rem" radius="0" />
+					<div class="skel-card-body">
+						<SkeletonBlock height="0.75rem" width="60%" />
+						<SkeletonBlock height="0.75rem" width="40%" />
 					</div>
-				{/each}
-			</div>
-			<p class="sr-only" role="status">{m('routesPage.loadingRoutes')}</p>
-		{:else if fetchError}
-			<div class="error-banner" role="alert">
-				<span class="material-symbols" aria-hidden="true">error</span>
-				<div>
-					<strong>{m('routesPage.loadError')}</strong>
-					<span class="error-detail">{fetchError}</span>
 				</div>
-				<button class="btn btn-outline" onclick={load}>{m('routesPage.retry')}</button>
+			{/each}
+		</div>
+		<p class="sr-only" role="status">{m('routesPage.loadingRoutes')}</p>
+	{:else if fetchError}
+		<div class="error-banner" role="alert">
+			<span class="material-symbols" aria-hidden="true">error</span>
+			<div>
+				<strong>{m('routesPage.loadError')}</strong>
+				<span class="error-detail">{fetchError}</span>
 			</div>
-		{:else if routes.length === 0}
-			<EmptyState icon="route" title={m('routesPage.emptyTitle')} text={m('routesPage.emptyText')} mascot data-testid="routes-empty">
+			<button class="btn btn-outline" onclick={load}>{m('routesPage.retry')}</button>
+		</div>
+	{:else if routes.length === 0}
+		<EmptyState icon="route" title={m('routesPage.emptyTitle')} text={m('routesPage.emptyText')} mascot data-testid="routes-empty">
+			{#snippet actions()}
+				<a href="/routes/new" class="btn btn-primary">
+					<span class="material-symbols" aria-hidden="true">add</span>
+					{m('routesPage.buildRoute')}
+				</a>
+				<button class="btn btn-outline" type="button" onclick={() => (showImport = true)}>
+					<span class="material-symbols" aria-hidden="true">upload_file</span>
+					{m('routesPage.importFile')}
+				</button>
+				<a class="btn btn-outline" href={EXPLORE_ROUTES}>
+					<span class="material-symbols" aria-hidden="true">explore</span>
+					{m('routesPage.browseCommunity')}
+				</a>
+			{/snippet}
+		</EmptyState>
+	{:else}
+		<!-- The list's control row is FilterBar (conventions.md § Web lists):
+		     the search, the Starred toggle (a lone chip, so it sits in the
+		     search row as a toggle button rather than on a line of its own),
+		     Import, and a Filters sheet holding surface, distance and sort.
+		     New route is the page's primary action, on the title row. -->
+		<FilterBar
+			idPrefix="routes"
+			search={routeSearch}
+			trailing={routeActions}
+			chips={starredChip}
+			{activeFilters}
+			filters={routeFilters}
+			activeFilterCount={activeCount}
+			bind:filtersOpen
+		/>
+
+		<div class="filter-meta">
+			<span>
+				{m('routesPage.routeCount', { shown: filteredRoutes.length, total: routes.length })}
+				{#if filtersActive}<span class="meta-sep"> · </span>{m('routesPage.filtered')}{/if}
+			</span>
+			{#if filtersActive}
+				<button type="button" class="link-btn" onclick={clearFilters}>{m('routesPage.clearFilters')}</button>
+			{/if}
+		</div>
+
+		{#if filteredRoutes.length === 0}
+			<EmptyState
+				icon="filter_alt_off"
+				title={m('routesPage.noMatchTitle')}
+				text={m('routesPage.noMatchText')}
+			>
 				{#snippet actions()}
-					<a href="/routes/new" class="btn btn-primary">
-						<span class="material-symbols" aria-hidden="true">add</span>
-						{m('routesPage.buildRoute')}
-					</a>
-					<button class="btn btn-outline" type="button" onclick={() => (showImport = true)}>
-						<span class="material-symbols" aria-hidden="true">upload_file</span>
-						{m('routesPage.importFile')}
+					<button type="button" class="btn btn-primary" onclick={clearFilters}>
+						{m('routesPage.clearFilters')}
 					</button>
-					<a class="btn btn-outline" href="/routes?tab=explore">
-						<span class="material-symbols" aria-hidden="true">explore</span>
-						{m('routesPage.browseCommunity')}
-					</a>
 				{/snippet}
 			</EmptyState>
 		{:else}
-			<!-- The list's control row is FilterBar (conventions.md § Web lists):
-			     the search, the Starred toggle (a lone chip, so it sits in the
-			     search row as a toggle button rather than on a line of its own),
-			     Import, and a Filters sheet holding surface, distance and sort.
-			     New route is the page's primary action, on the title row. -->
-			<FilterBar
-				idPrefix="routes"
-				search={routeSearch}
-				trailing={routeActions}
-				chips={starredChip}
-				{activeFilters}
-				filters={routeFilters}
-				activeFilterCount={activeCount}
-				bind:filtersOpen
-			/>
-
-			<div class="filter-meta">
-				<span>
-					{m('routesPage.routeCount', { shown: filteredRoutes.length, total: routes.length })}
-					{#if filtersActive}<span class="meta-sep"> · </span>{m('routesPage.filtered')}{/if}
-				</span>
-				{#if filtersActive}
-					<button type="button" class="link-btn" onclick={clearFilters}>{m('routesPage.clearFilters')}</button>
-				{/if}
-			</div>
-
-			{#if filteredRoutes.length === 0}
-				<EmptyState
-					icon="filter_alt_off"
-					title={m('routesPage.noMatchTitle')}
-					text={m('routesPage.noMatchText')}
-				>
-					{#snippet actions()}
-						<button type="button" class="btn btn-primary" onclick={clearFilters}>
-							{m('routesPage.clearFilters')}
-						</button>
-					{/snippet}
-				</EmptyState>
-			{:else}
-				<div class="route-grid">
-					{#each filteredRoutes as route (route.id)}
-						<a href="/routes/{route.id}" class="route-card">
-							<div class="route-map-placeholder">
-								<RouteTrackPreview
-									routeId={route.id}
-									waypoints={route.waypoints ?? []}
-									ownerUserId={route.user_id}
-								/>
-								{#if auth.user?.id === route.user_id}
-									<button
-										type="button"
-										class="star-btn"
-										class:starred={route.is_starred}
-										title={route.is_starred
-											? m('routesPage.unstarTitle')
-											: m('routesPage.starTitle')}
-										aria-label={route.is_starred
-											? m('routesPage.unstarRouteLabel', { name: route.name ?? m('routesPage.routeFallback') })
-											: m('routesPage.starRouteLabel', { name: route.name ?? m('routesPage.routeFallback') })}
-										aria-pressed={route.is_starred}
-										onclick={(e) => toggleStar(e, route.id)}
-									>
-										<span class="material-symbols" aria-hidden="true">star</span>
-									</button>
+			<div class="route-grid">
+				{#each filteredRoutes as route (route.id)}
+					<a href="/routes/{route.id}" class="route-card">
+						<div class="route-map-placeholder">
+							<RouteTrackPreview
+								routeId={route.id}
+								waypoints={route.waypoints ?? []}
+								ownerUserId={route.user_id}
+							/>
+							{#if auth.user?.id === route.user_id}
+								<button
+									type="button"
+									class="star-btn"
+									class:starred={route.is_starred}
+									title={route.is_starred
+										? m('routesPage.unstarTitle')
+										: m('routesPage.starTitle')}
+									aria-label={route.is_starred
+										? m('routesPage.unstarRouteLabel', { name: route.name ?? m('routesPage.routeFallback') })
+										: m('routesPage.starRouteLabel', { name: route.name ?? m('routesPage.routeFallback') })}
+									aria-pressed={route.is_starred}
+									onclick={(e) => toggleStar(e, route.id)}
+								>
+									<span class="material-symbols" aria-hidden="true">star</span>
+								</button>
+							{/if}
+						</div>
+						<div class="route-info">
+							<h3>{route.name}</h3>
+							<div class="route-meta">
+								<span>{formatDistance(shown(route))}</span>
+								{#if route.elevation_m}
+									<span class="meta-sep">&middot;</span>
+									<span>{m('routesPage.elevation', { elevation: formatElevation(route.elevation_m) })}</span>
+								{/if}
+								{#if route.surface}
+									<span class="meta-sep">&middot;</span>
+									<span class="surface-tag">{routeSurfaceLabel(route.surface)}</span>
 								{/if}
 							</div>
-							<div class="route-info">
-								<h3>{route.name}</h3>
-								<div class="route-meta">
-									<span>{formatDistance(shown(route))}</span>
-									{#if route.elevation_m}
-										<span class="meta-sep">&middot;</span>
-										<span>{m('routesPage.elevation', { elevation: formatElevation(route.elevation_m) })}</span>
-									{/if}
-									{#if route.surface}
-										<span class="meta-sep">&middot;</span>
-										<span class="surface-tag">{routeSurfaceLabel(route.surface)}</span>
-									{/if}
-								</div>
-							</div>
-						</a>
-					{/each}
-				</div>
-			{/if}
+						</div>
+					</a>
+				{/each}
+			</div>
 		{/if}
-	{:else if tab === 'explore'}
-		<RouteExplorer />
 	{/if}
-	<!-- `tab === 'heatmap'` was a fall-through here pre-May-2026.
-		 The heatmap moved to its own /routes/heatmap route to
-		 escape this page's flex chain; onMount() now redirects
-		 the legacy ?tab=heatmap URL via goto() before this
-		 template paints. -->
 </div>
 
 <style>

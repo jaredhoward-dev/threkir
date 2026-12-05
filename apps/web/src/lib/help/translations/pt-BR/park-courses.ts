@@ -8,7 +8,7 @@ export const translation: GuideTranslation = {
 		{
 			heading: "O que é um percurso de parque",
 			blocks: [
-				{ type: 'p', text: "Um percurso de parque é um percurso fixo de contrarrelógio em uma trilha de um parque estadual ou nacional. Não há organizador nem dia de prova: corra sempre que o parque estiver aberto, e uma corrida que cobre o percurso inteiro é cronometrada. Encontre-os em **Corra quando quiser**, em [[route:/races|Provas e percursos]], com os mais próximos primeiro quando você define um lugar, ou veja todos em [[route:/parks|Percursos de parques]]. Selecione **Percursos** no topo de Provas e percursos para listar só os percursos, um a um, sem o calendário de provas. Selecione **Filtros** para filtrar por extensão, piso (estrada, trilha ou misto) e formato, ou para ocultar os percursos fechados." },
+				{ type: 'p', text: "Um percurso de parque é um percurso fixo de contrarrelógio em uma trilha de um parque estadual ou nacional. Não há organizador nem dia de prova: corra sempre que o parque estiver aberto, e uma corrida que cobre o percurso inteiro é cronometrada. Encontre-os em **Corra quando quiser**, em [[route:/races|Provas e percursos]], com os mais próximos primeiro quando você define um lugar, ou veja todos em [[route:/parks|Percursos de parques]]. Para vê-los em um mapa ao lado de rotas e corridas, selecione **Mapa** ao lado de Corra quando quiser: isso abre [[route:/explore|Explorar]] com os percursos de parque e as corridas visíveis. Selecione **Percursos** no topo de Provas e percursos para listar só os percursos, um a um, sem o calendário de provas. Selecione **Filtros** para filtrar por extensão, piso (estrada, trilha ou misto) e formato, ou para ocultar os percursos fechados." },
 				{
 					type: 'list',
 					items: [
@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 		title: "80ff9e4c22672c3e",
 		summary: "a8d0d3cdf47ef5c6",
 		"s0.heading": "216fc084817bfda9",
-		"s0.b0": "b80de9704a9f2c74",
+		"s0.b0": "948ba3f995a9f25f",
 		"s0.b1.i0": "a8567bc2512800d1",
 		"s0.b1.i1": "420575263613791d",
 		"s0.b1.i2": "cdd14254d41b3936",

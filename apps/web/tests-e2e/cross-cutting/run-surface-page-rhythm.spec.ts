@@ -73,9 +73,8 @@ test.describe('run-surface pages share one page rhythm', () => {
 			.getByRole('heading', { level: 1 })
 			.evaluate((el) => Math.round(el.getBoundingClientRect().x));
 
-		// A list card shows its segment on the map; the card there opens the page.
-		await page.getByTestId('segment-catalogue-list').getByRole('button').first().click();
-		await page.getByTestId('explore-card-details').click();
+		// A list card opens the segment's page.
+		await page.getByTestId('segment-catalogue-list').locator('[data-testid^="segment-card-"]').first().click();
 		await page.waitForURL(/\/segments\/[0-9a-f-]{36}$/, { timeout: 10_000 });
 		await expect(page.locator('nav.sidebar')).toBeVisible({ timeout: 10_000 });
 

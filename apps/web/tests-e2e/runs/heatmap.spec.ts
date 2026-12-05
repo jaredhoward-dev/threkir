@@ -17,29 +17,45 @@ const HEATMAP_TRACK = Array.from({ length: 12 }, (_, i) => ({
 	ts: new Date(Date.UTC(2026, 0, 1, 8, i)).toISOString()
 }));
 
-test.describe('/runs/heatmap — anon visitor', () => {
+const WHERE_YOU_RAN = '/explore?show=heat&heat=mine';
+
+type MiniMap = {
+	getLayer(id: string): unknown;
+	getLayoutProperty(layer: string, prop: string): unknown;
+	getPaintProperty(layer: string, prop: string): unknown;
+	getSource(id: string): { serialize?(): { data?: { features?: unknown[] } } } | undefined;
+};
+
+/**
+ * "Where you've run" is Explore's Heat layer drawn from the runner's own
+ * tracks (issue #1558); `/runs/heatmap` opens it.
+ */
+test.describe("Where you've run — signed out", () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test.beforeEach(async ({ context }) => {
 		await acceptCookieConsent(context);
 	});
 
-	test('anon is bounced to sign-in by the runs auth guard, no map', async ({ page }) => {
+	test('/runs/heatmap opens Explore, which offers no personal heat to a visitor', async ({ page }) => {
 		await page.goto('/runs/heatmap');
-		await expect(page.getByRole('heading', { name: /Sign in/i })).toBeVisible({
-			timeout: 10_000
-		});
-		await expect(page.getByTestId('personal-heatmap-map')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/explore\?show=heat&heat=mine$/);
+		await expect(page.getByTestId('explore-summary')).toHaveText('Heat', { timeout: 10_000 });
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-clubs')).toBeVisible();
+		await expect(page.getByTestId('explore-filter-heat')).toHaveCount(0);
+		await expect(page.getByTestId('explore-note')).toHaveCount(0);
 	});
 });
 
-test.describe('/runs/heatmap — signed-in seed user', () => {
+test.describe("Where you've run — signed-in seed user", () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	let heatRunId: string | null = null;
+
 	test.beforeEach(async () => {
-		// Stage one run with a real (uploaded) track so the heatmap resolves
-		// to data — the seed runs' track blobs aren't present in local Storage.
+		// Stage one run with a real (uploaded) track so the heat resolves to
+		// data — the seed runs' track blobs aren't present in local Storage.
 		heatRunId = await insertRun({
 			user_id: USER_A.id,
 			duration_s: 1800,
@@ -47,122 +63,68 @@ test.describe('/runs/heatmap — signed-in seed user', () => {
 			track: HEATMAP_TRACK
 		});
 	});
+
 	test.afterEach(async () => {
 		if (heatRunId) await deleteRun(heatRunId);
 		heatRunId = null;
 	});
 
-	test('renders the heading + map and resolves loading to legend or empty', async ({ page }) => {
+	test('/runs/heatmap opens Explore on your own heat, and the sheet says how many runs it drew', async ({ page }) => {
 		await page.goto('/runs/heatmap');
-		await expect(page.getByRole('heading', { name: 'Your heatmap' })).toBeVisible({
-			timeout: 10_000
-		});
-		await expect(page.getByTestId('personal-heatmap-map')).toBeVisible();
-
-		// The component downloads the user's tracks then either renders a
-		// legend (data present) or an empty state (no mapped runs). Either
-		// is a pass. Wait on that terminal state, not on the spinner's
-		// absence: "no spinner" is also true before the component mounts
-		// and while a cold dev server reloads the document, so it can pass
-		// early and leave the real wait on a short budget.
-		const legend = page.getByTestId('personal-heatmap-legend');
-		const empty = page.getByTestId('personal-heatmap-empty');
-		await expect(legend.or(empty)).toBeVisible({ timeout: 20_000 });
-		await expect(page.getByTestId('personal-heatmap-loading')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/explore\?show=heat&heat=mine$/);
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-heat')).toHaveValue('mine', { timeout: 10_000 });
+		await page.getByTestId('explore-filters-done').click();
+		// The tracks download, then the note names the runs drawn.
+		await expect(page.getByTestId('explore-note')).toContainText(/mapped runs?/, { timeout: 20_000 });
 	});
 
-	test('crossfades from a heat cloud (zoomed out) to track lines (zoomed in)', async ({
-		page
-	}) => {
-		await page.goto('/runs/heatmap');
-		await expect(page.getByTestId('personal-heatmap-map')).toBeVisible();
-		await expect(page.getByTestId('personal-heatmap-loading')).toHaveCount(0, {
-			timeout: 20_000
-		});
-		// The seed user owns mapped runs, so data must resolve to the legend.
-		await expect(page.getByTestId('personal-heatmap-legend')).toBeVisible();
-		// The legend marks the DATA resolving, which races the basemap
-		// style: before the style's `load` the component stashes the data
-		// and has added no layers, and `getPaintProperty` on a style that
-		// isn't loaded throws. Wait for the layers the load handler adds.
+	test('crossfades from a heat cloud (zoomed out) to track lines (zoomed in)', async ({ page }) => {
+		await page.goto(WHERE_YOU_RAN);
+		await expect(page.getByTestId('explore-note')).toContainText(/mapped runs?/, { timeout: 20_000 });
 		await page.waitForFunction(() => {
-			const map = (
-				window as { __personalHeatmap?: { getLayer(id: string): unknown } }
-			).__personalHeatmap;
-			return !!map?.getLayer('personal-heat-layer') && !!map.getLayer('personal-lines-layer');
+			const map = (window as { __exploreMap?: MiniMap }).__exploreMap;
+			return !!map?.getLayer('explore-mine-heat') && map.getLayoutProperty('explore-mine-heat', 'visibility') === 'visible';
 		});
-
 		const state = await page.evaluate(() => {
-			type MiniMap = {
-				getLayer(id: string): unknown;
-				getPaintProperty(layer: string, prop: string): unknown;
-				getSource(id: string):
-					| { serialize?(): { data?: { features?: unknown[] } } }
-					| undefined;
-			};
-			const map = (window as { __personalHeatmap?: MiniMap }).__personalHeatmap;
+			const map = (window as { __exploreMap?: MiniMap }).__exploreMap;
 			if (!map) return null;
-			const lineSrc = map.getSource('personal-lines-src');
-			const data = lineSrc?.serialize?.().data;
+			const data = map.getSource('explore-mine-lines')?.serialize?.().data;
 			return {
-				hasHeatLayer: !!map.getLayer('personal-heat-layer'),
-				hasLineLayer: !!map.getLayer('personal-lines-layer'),
-				heatOpacity: map.getPaintProperty('personal-heat-layer', 'heatmap-opacity'),
-				heatColor: map.getPaintProperty('personal-heat-layer', 'heatmap-color'),
-				lineOpacity: map.getPaintProperty('personal-lines-layer', 'line-opacity'),
+				lineVisible: map.getLayoutProperty('explore-mine-lines', 'visibility'),
+				heatOpacity: map.getPaintProperty('explore-mine-heat', 'heatmap-opacity'),
+				heatColor: map.getPaintProperty('explore-mine-heat', 'heatmap-color'),
+				lineOpacity: map.getPaintProperty('explore-mine-lines', 'line-opacity'),
 				lineFeatureCount: Array.isArray(data?.features) ? data!.features!.length : 0
 			};
 		});
-
 		expect(state).not.toBeNull();
-		// Both halves of the crossfade are present.
-		expect(state!.hasHeatLayer).toBe(true);
-		expect(state!.hasLineLayer).toBe(true);
-		// The line layer is actually fed the runner's own tracks.
+		expect(state!.lineVisible).toBe('visible');
+		// The line layer is fed the runner's own tracks.
 		expect(state!.lineFeatureCount).toBeGreaterThan(0);
-		// Both opacities must be zoom-interpolated expressions (the
-		// crossfade), not the old constant `heatmap-opacity: 0.85` — that
-		// constant is exactly what made the heat dissolve with nothing
-		// taking its place when zooming in.
-		expect(Array.isArray(state!.heatOpacity)).toBe(true);
+		// Both opacities are zoom-interpolated (the crossfade), resting at the
+		// opacity their contrast was graded at.
 		expect((state!.heatOpacity as unknown[])[0]).toBe('interpolate');
-		expect(Array.isArray(state!.lineOpacity)).toBe(true);
 		expect((state!.lineOpacity as unknown[])[0]).toBe('interpolate');
-		// Both halves rest at the opacity their contrast was graded at, and
-		// the cloud paints one basemap's ramp opaque at every stop past its
-		// soft edge, not the old fixed set at 0.45-0.9 alpha.
-		expect((state!.heatOpacity as unknown[]).slice(3)).toEqual([
-			13, MAP_HEAT_OPACITY, 15.5, 0
-		]);
-		expect((state!.lineOpacity as unknown[]).slice(3)).toEqual([
-			13, 0, 15.5, MAP_HEAT_OPACITY
-		]);
+		expect((state!.heatOpacity as unknown[]).slice(3)).toEqual([13, MAP_HEAT_OPACITY, 15.5, 0]);
+		expect((state!.lineOpacity as unknown[]).slice(3)).toEqual([13, 0, 15.5, MAP_HEAT_OPACITY]);
 		const stops = (state!.heatColor as unknown[]).slice(5).filter((_, i) => i % 2 === 1);
 		expect([[...mapHeatRamp(false)], [...mapHeatRamp(true)]]).toContainEqual(stops);
-		await expect(page.getByTestId('personal-heatmap-legend-scale')).toHaveCSS(
-			'opacity',
-			String(MAP_HEAT_OPACITY)
-		);
 	});
 
-	test('Heatmap link on the runs page navigates here', async ({ page }) => {
+	test('the Heatmap link on the runs page opens it', async ({ page }) => {
 		await page.goto('/runs');
 		await page.getByRole('link', { name: 'Heatmap' }).click();
-		await expect(page).toHaveURL(/\/runs\/heatmap/);
-		await expect(page.getByRole('heading', { name: 'Your heatmap' })).toBeVisible({
-			timeout: 10_000
-		});
+		await expect(page).toHaveURL(/\/explore\?show=heat&heat=mine$/);
 	});
 });
 
-test.describe('/runs/heatmap — load failure', () => {
+test.describe("Where you've run — load failure", () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('a failed runs fetch shows a retryable error, NOT the empty state', async ({ page }) => {
-		// A network/server failure loading the runs must surface a distinct
-		// error + retry — not the "No mapped runs yet" empty state, which
-		// would tell an active runner they've never run anywhere. Pins the
-		// errored-vs-empty split in PersonalHeatmap.build().
+	test('a failed runs read says so with Try again, NOT the empty state', async ({ page }) => {
+		// A failed read must not tell an active runner they've never run
+		// anywhere: the note is the error with a retry, not "No mapped runs".
 		let failNext = true;
 		await page.route('**/rest/v1/runs**', async (route) => {
 			if (route.request().method() === 'GET' && failNext) {
@@ -177,28 +139,18 @@ test.describe('/runs/heatmap — load failure', () => {
 			await route.fallback();
 		});
 
-		await page.goto('/runs/heatmap');
-		await expect(page.getByTestId('personal-heatmap-map')).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('personal-heatmap-loading')).toHaveCount(0, {
-			timeout: 20_000
-		});
-		// Error state, not empty.
-		await expect(page.getByTestId('personal-heatmap-error')).toBeVisible();
-		await expect(page.getByTestId('personal-heatmap-empty')).toHaveCount(0);
+		await page.goto(WHERE_YOU_RAN);
+		const note = page.getByTestId('explore-note');
+		await expect(note).toContainText("Couldn't load your heatmap", { timeout: 20_000 });
+		await expect(note).not.toContainText('No mapped runs yet');
 
-		// Retry recovers — the second runs fetch is allowed through, so the
-		// load resolves to legend or empty (never stuck on the error).
-		await page.getByRole('button', { name: 'Try again' }).click();
-		await expect(page.getByTestId('personal-heatmap-error')).toHaveCount(0, {
-			timeout: 20_000
-		});
-		await expect(
-			page.getByTestId('personal-heatmap-legend').or(page.getByTestId('personal-heatmap-empty'))
-		).toBeVisible();
+		await page.getByTestId('explore-note-action').click();
+		await expect(note).not.toContainText("Couldn't load your heatmap", { timeout: 20_000 });
+		await expect(note).toContainText(/mapped runs?|No mapped runs yet/);
 	});
 });
 
-test.describe('/runs/heatmap — signed-in, consent NOT accepted', () => {
+test.describe("Where you've run — signed in, consent NOT accepted", () => {
 	// The persisted USER_A storageState bakes accepted consent; clear it
 	// before each navigation so we exercise the not-yet-consented path.
 	test.use({ storageState: USER_A.storageStatePath });
@@ -207,33 +159,23 @@ test.describe('/runs/heatmap — signed-in, consent NOT accepted', () => {
 		await setStorageOnLoad(context, { local: { cookie_consent: null } });
 	});
 
-	test('gates the MapTiler map behind a Load-map tap (no auto-init before consent)', async ({
-		page
-	}) => {
-		await page.goto('/runs/heatmap');
-
-		// The consent card must show; the map must NOT auto-initialise
-		// (MapTiler would log the IP per tile fetch before consent).
-		const card = page.getByTestId('personal-heatmap-consent');
+	test('gates the MapTiler map behind a Load map tap, and reads no tracks before it', async ({ page }) => {
+		const trackReads: string[] = [];
+		page.on('request', (r) => {
+			if (r.url().includes('/storage/v1/object/') && r.url().includes('/runs/')) trackReads.push(r.url());
+		});
+		await page.goto(WHERE_YOU_RAN);
+		// The consent card shows; the map must NOT initialise (MapTiler would
+		// log the IP per tile fetch before consent).
+		const card = page.getByTestId('explore-map-consent');
 		await expect(card).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('personal-heatmap-legend')).toHaveCount(0);
-		await expect(page.getByTestId('personal-heatmap-loading')).toHaveCount(0);
-		const beforeInit = await page.evaluate(
-			() => (window as { __personalHeatmap?: unknown }).__personalHeatmap ?? null
-		);
-		expect(beforeInit).toBeNull();
+		expect(await page.evaluate(() => (window as { __exploreMap?: unknown }).__exploreMap ?? null)).toBeNull();
+		expect(trackReads).toEqual([]);
 
 		// Tapping Load map is the affirmative act — the map initialises.
-		await page.getByRole('button', { name: 'Load map' }).click();
+		await card.getByRole('button', { name: 'Load map' }).click();
 		await expect(card).toHaveCount(0);
-		await expect(page.getByTestId('personal-heatmap-map')).toBeVisible();
-		await expect(page.getByTestId('personal-heatmap-loading')).toHaveCount(0, {
-			timeout: 20_000
-		});
-		await expect(
-			page
-				.getByTestId('personal-heatmap-legend')
-				.or(page.getByTestId('personal-heatmap-empty'))
-		).toBeVisible();
+		await expect(page.getByTestId('explore-map')).toBeVisible();
+		await expect(page.getByTestId('explore-note')).toContainText(/mapped runs?|No mapped runs yet/, { timeout: 20_000 });
 	});
 });

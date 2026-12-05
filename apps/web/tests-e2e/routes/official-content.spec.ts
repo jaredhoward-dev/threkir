@@ -2,13 +2,14 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
-import { jumpAndSettle } from '../fixtures/heatmap';
+import { openExploreAt } from '../fixtures/heatmap';
 
 /**
  * Official content (issue #1190, migration 20271021000030 + 031): a route
- * published by a verified club's owner reads as official. The heatmap's
- * Official lens lists it with the badge, and the route page carries the
- * badge; a public route by the same person outside the club does not.
+ * published by a verified club's owner reads as official. Explore's Official
+ * lens keeps it and its card says Official (issue #1558), and the route page
+ * carries the badge; a public route by the same person outside the club does
+ * not.
  *
  * The fixtures live at (10, 50), a spot no seed route or other spec's
  * fixture touches, inside a club this spec creates and verifies with the
@@ -138,30 +139,27 @@ test.describe('official content (web)', () => {
 		await admin.from('clubs').delete().eq('id', CLUB_ID);
 	});
 
-	test('the Official lens lists the verified club route with its badge', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpAndSettle(page, [10.015, 50.015], 12);
+	test('the Official lens keeps the verified club route, and its card says Official', async ({ page }) => {
+		await openExploreAt(page, '/explore?show=routes', [10.015, 50.015], 12);
 
-		const list = page.getByTestId('discover-list');
-		const officialRow = list.locator('.result-li', { hasText: OFFICIAL_NAME });
-		const personalRow = list.locator('.result-li', { hasText: PERSONAL_NAME });
+		const officialRow = page.getByTestId(`explore-row-routes-${OFFICIAL_ID}`);
+		const personalRow = page.getByTestId(`explore-row-routes-${PERSONAL_ID}`);
+		await expect(officialRow).toHaveCount(1, { timeout: 10_000 });
+		await expect(personalRow).toHaveCount(1);
 
-		// The default lens pins the un-run official route, ranked first.
-		await expect(officialRow).toBeVisible({ timeout: 10_000 });
-		await expect(officialRow.getByTestId('official-badge')).toBeVisible();
-		await expect(personalRow).toBeVisible();
-		await expect(personalRow.getByTestId('official-badge')).toHaveCount(0);
-		// Two un-run official routes share this view (the park course route too), so
-		// either may rank first; what matters is that an official one outranks the personal one.
-		await expect(list.locator('.result-li').first().getByTestId('official-badge')).toBeVisible();
+		await officialRow.click();
+		await expect(page.getByTestId('explore-card-official')).toHaveText('Official course');
+		await page.getByTestId('explore-card-close').click();
+		await personalRow.click();
+		await expect(page.getByTestId('explore-card-official')).toHaveCount(0);
+		await page.getByTestId('explore-card-close').click();
 
-		await page.getByTestId('filters-button').click();
-		const officialChip = page.getByTestId('filters-panel').locator('[data-filter="official"]');
-		await officialChip.click();
-		await expect(officialChip).toHaveAttribute('aria-pressed', 'true');
+		await page.getByTestId('explore-filters-toggle').click();
+		await page.getByTestId('explore-filter-lens').selectOption('official');
+		await expect(page).toHaveURL(/route_lens=official/);
+		await page.getByTestId('explore-filters-done').click();
 		await expect(personalRow).toHaveCount(0, { timeout: 10_000 });
-		await expect(officialRow).toBeVisible();
+		await expect(officialRow).toHaveCount(1);
 	});
 
 	test('the route page carries the badge only on official content', async ({ page }) => {
@@ -180,17 +178,13 @@ test.describe('official content (web)', () => {
 		await expect(page.locator('.detail-header').getByTestId('official-badge')).toHaveCount(0);
 	});
 
-	test('a park course route reads "Official Threkir course", never just "Official"', async ({
+	test('a park course route is its park on Explore, and reads "Official Threkir course" on its page', async ({
 		page,
 	}) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpAndSettle(page, [10.045, 50.045], 12);
-		const row = page.getByTestId('discover-list').locator('.result-li', { hasText: PARK_ROUTE_NAME });
-		await expect(row.getByTestId('official-badge').locator('.provenance-label')).toHaveText(
-			'Official Threkir course',
-			{ timeout: 10_000 },
-		);
+		// Explore draws a park course as its park, never as a route (issue #1558).
+		await openExploreAt(page, '/explore?show=routes', [10.045, 50.045], 12);
+		await expect(page.getByTestId('explore-sheet')).not.toHaveAttribute('data-state', 'error');
+		await expect(page.getByTestId(`explore-row-routes-${PARK_ROUTE_ID}`)).toHaveCount(0);
 
 		await page.goto(`/routes/${PARK_ROUTE_ID}`);
 		await expect(page.getByRole('heading', { level: 1, name: PARK_ROUTE_NAME })).toBeVisible({

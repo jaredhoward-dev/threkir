@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 
 	// One button naming the view on screen, opening the three views: My routes,
 	// Explore routes, Explore segments (decisions § 2611). At phone width it
-	// stands in for the two rows of RoutesViewNav, so the map keeps the page.
+	// stands in for the two rows of RoutesViewNav.
 	// The views are URLs, so the options are links and the menu is a disclosure,
 	// not an ARIA menu.
-	let { view, floating = false }: { view: 'mine' | 'routes' | 'segments'; floating?: boolean } = $props();
+	let { view }: { view: 'mine' | 'segments' } = $props();
 
 	const options = $derived([
 		{ view: 'mine', href: '/routes', label: m('exploreMap.viewMine'), icon: 'bookmarks' },
-		{ view: 'routes', href: '/routes?tab=explore', label: m('exploreMap.viewRoutes'), icon: 'route' },
+		{ view: 'routes', href: EXPLORE_ROUTES, label: m('exploreMap.viewRoutes'), icon: 'route' },
 		{ view: 'segments', href: '/segments', label: m('exploreMap.viewSegments'), icon: 'timeline' },
 	] as const);
 	const current = $derived(options.find((o) => o.view === view) ?? options[0]);
@@ -38,7 +39,7 @@
 	});
 </script>
 
-<div class="view-menu" class:floating bind:this={root} data-testid="routes-view-menu">
+<div class="view-menu" bind:this={root} data-testid="routes-view-menu">
 	<button
 		type="button"
 		class="trigger"
@@ -90,9 +91,6 @@
 		font-size: 1rem;
 		font-weight: 600;
 		cursor: pointer;
-	}
-	.floating .trigger {
-		box-shadow: var(--shadow-md);
 	}
 	.label {
 		overflow-wrap: anywhere;

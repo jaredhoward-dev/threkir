@@ -6,7 +6,7 @@ import { USER_A, USER_B } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
 
 /**
- * Park courses (issue #1313, decisions § 2383): the /parks index, a park,
+ * Park courses (issue #1313, decisions § 2383): the parks list, a park,
  * and a course with its fastest and most-completions boards, this season and
  * all time; the signed-out view; and the checkpoint rule on the scorer.
  *
@@ -130,7 +130,7 @@ test.describe('park courses', () => {
 				await plantEffort(planted, USER_A.id, 500, new Date(now.getTime() - 400 * DAY_MS));
 				await plantEffort(planted, USER_B.id, 550, now);
 
-				await page.goto('/parks');
+				await page.goto('/parks?view=list');
 				await expect(page.getByRole('heading', { level: 1, name: 'Park courses' })).toBeVisible();
 				// The intro is behind the title's How park courses work tip (decisions § 2612),
 				// which answers once the page has hydrated and loaded the parks.

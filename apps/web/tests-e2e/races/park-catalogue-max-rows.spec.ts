@@ -6,7 +6,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
- * Races & courses and /parks read the whole park catalogue and search, order
+ * Races & courses and the parks list read the whole park catalogue and search, order
  * and count it in the browser. PostgREST stops an unranged read at
  * `db.max-rows` (1000, the CLI default `apps/backend/supabase/config.toml`
  * keeps) with a 200 and no flag, so one read past that many courses lost the
@@ -131,9 +131,9 @@ test.describe('park catalogue past db.max-rows', () => {
 		await expect(cards.first()).toContainText('Max Rows Loop 1000');
 	});
 
-	test('/parks counts every course of a park past one read', async ({ page }) => {
+	test('the parks list counts every course of a park past one read', async ({ page }) => {
 		const p = planted!;
-		await page.goto(`/parks?q=${encodeURIComponent(p.tag)}`);
+		await page.goto(`/parks?view=list&q=${encodeURIComponent(p.tag)}`);
 		const card = page.getByTestId('park-card').filter({ hasText: p.parkName });
 		await expect(card).toHaveCount(1, { timeout: 30_000 });
 		await expect(card.getByTestId('park-card-facts')).toContainText(/1,?001 courses/);

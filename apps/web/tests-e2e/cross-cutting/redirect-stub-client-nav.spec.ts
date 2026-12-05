@@ -4,10 +4,11 @@ import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
 
 /**
- * `/settings` and `/explore` are redirect stubs: an onMount `goto()` for the
+ * `/settings` is a redirect stub (`/explore` was one until it became the
+ * Explore map, issue #1558): an onMount `goto()` for the
  * SPA, plus a `<meta http-equiv="refresh">` for a no-JS cold load. The meta
  * lives in `<svelte:head>`, which also renders on a client-side navigation,
- * and a browser obeys a refresh meta inserted by script -- so reaching either
+ * and a browser obeys a refresh meta inserted by script -- so reaching the
  * stub from inside the app was a full page reload. Wrapping the meta in
  * `<noscript>` keeps the fallback in the prerendered HTML and out of the live
  * DOM.
@@ -53,7 +54,6 @@ test.describe('redirect stubs navigate client-side', () => {
 
 	for (const [stub, landing] of [
 		['/settings', /\/settings\/account$/],
-		['/explore', /\/routes\?tab=explore$/],
 	] as const) {
 		test(`${stub} redirects without a document reload`, async ({ page }) => {
 			await page.goto('/dashboard');

@@ -1,0 +1,98 @@
+# Explore map and the shared browse-map template
+
+Issue #1558. Owner decision 2026-12-05: map pages follow **direction C**, one
+Explore map with layers, the layer choices **inside Filters**, built as **one
+template** every similar page reuses ([decisions § 2876](../architecture/decisions.md)).
+
+## Why
+
+A UX critique of Explore routes, Races & courses and the parks map found the
+three map pages opening, locating, filtering and handling empty results three
+different ways, covering the map with notes, and showing a park course as an
+anonymous public route.
+
+## The template contract (`MapBrowsePage`)
+
+Web: `apps/web/src/lib/components/MapBrowsePage.svelte`, with
+`MapLayersSection.svelte` for the layer switches. Its pure rules are in
+`apps/web/src/lib/explore/map_browse.ts` (unit tests beside it). The mobile
+twin (`ui_kit`'s `MapBrowsePage` over `MapFirstPage`, and
+`apps/mobile_android/lib/map_browse.dart`) is owed; `map_browse` becomes a
+declared parity pair in [parity_pairs.md](../architecture/parity_pairs.md)
+when both sides exist.
+
+| Part | Contract |
+|---|---|
+| Search bar | Floats on the map's top edge. A query of two letters or more also lists, at the top of the sheet, routes anywhere (`public_routes`) and places (the geocoder); a pick flies there and opens the route's card. The query, one line naming the layers that are on (`layerSummary`: "Routes · Park courses", or "Nothing shown"), and one Filters button. It is `FilterBar`, so the button, its badge and the sheet are the list pages' own. |
+| Filters badge | Counts the page's facets narrowed away from "any" (`filtersBadgeCount`): distance, surface, a lens other than Popular. Layers, the heat source and club pins are never counted: they choose what is drawn rather than narrow it. |
+| Filters sheet | "Show on the map" first: a switch per layer (`ListRow` toggle), its colour as a dot that matches the map (`mapLayerColour`), and a one-line note. The page's facets follow. Every change applies at once. |
+| Controls | One stack on the map's trailing edge: zoom + and − (WCAG 2.5.7's single-pointer zoom; decisions § 2881) above the round locate button. |
+| Locate | One round button. A refused or impossible location (`locateAction`) is a note at the top of the sheet saying how to allow it, never a toast or a card over the map. |
+| Opening camera | `openCamera`: the last view this browser kept, else the reader's place when location is already granted (opening never asks), else a frame round everything shown. |
+| Bottom sheet | Everything that is not the map. Collapsed (the peek): the count in view and the layer line. Expanded: the list. A tapped pin or line turns it into that item's card, with at most two actions. Every-layer-off, error and empty notes (with the closest item) are sheet content (`sheetState`). From 64rem the sheet stands beside the map with the list open. |
+| Back | A selected card is a pushed history entry (`page.state.exploreSel`), so back closes the card before it leaves the page. |
+| Credit | The locate button and the basemap credit sit above the sheet on a phone. |
+| Announce | One aria-live line: the count in view and the layers. |
+
+## Explore (`/explore`)
+
+`apps/web/src/routes/explore/+page.svelte`, anon-reachable (every layer's read
+admits anon).
+
+| Layer | Source | Drawn as | Card opens |
+|---|---|---|---|
+| Routes | `discoverable_routes_in_bbox` per view, with the lens and the distance range, at most 100 ("100+" when full) | coral start pins, clustered | `/routes/[id]`; signed in, the card saves the route |
+| Park courses | `fetchParks` + `fetchAllParkCourses` once | the parks map's own markers: grouped by place, count bubbles (`groupByPlace`, decisions § 2875) | the park page |
+| Races | `upcoming_races_in_bbox` per view | violet pins, clustered | `/races/[id]` |
+| Segments | `fetchGlobalSegmentSummaries` once (previews only) | cyan start pins; the selected one's preview line | `/segments/[id]` |
+| Heat | `heatmap_points_in_bbox` per view, or signed in "Where you've run" (the runner's own tracks, `lib/explore/personal_heat.ts`); club pins (`clubs_in_bbox`) when on | a heatmap layer on the personal-heatmap ramp; own tracks fade into lines close in; club pins in the Heat colour | a club's page |
+
+A park course is never an anonymous route: an official route whose id is a
+`park_courses.route_id` (`ParkCourseRouteLookup`) is left out of Routes (an
+official route is held back until that check answers), and a catalogue
+segment that is a park course is left out of Segments.
+
+The map is `ParksMap` (`memoryKey` gives it the shared opening and leaves zoom to
+the template's control stack; `onparkpick` opens a park's card instead of following its
+link; `onready` hands the map over), with the other layers painted onto it by
+`lib/explore/explore_overlays.ts`.
+
+**Facets.** Routes: the lens (`?route_lens=`, not `?lens=` because the icon-font scanner reads a quoted `'lens'` as an icon; Popular by default; Friends only signed in), distance (`?distance=`) and surface (`?surface=`), the last two also narrowing Segments. Heat: the source (`?heat=mine`, signed in only) and club pins (`?clubs=1`). Each group shows only while its layer is on. The list sorts by nearest to the map's centre, most run or name (`?sort=`).
+
+**Empty view.** The closest item per layer with its distance: parks and segments from the loaded catalogues, routes and races from `explore_nearest` (migration `20280126100000`, same visibility and lens as the viewport reads), and "Build a route here", which opens `/routes/new?at=lat,lng,zoom`.
+
+**URL.** `?show=` the layers (`routes,parks` is the default and is left out;
+`none` is every layer off), `?distance=` and `?surface=` the facets, `?q=` the
+search (it filters every layer by name; parks also by place and course name),
+`?view=list` the expanded list. `browseHref` writes it, so back, forward and a
+shared link reopen the same map. The param is `show`, not `layers`, because
+the icon-font scanner reads any quoted bare word in the ligature vocabulary as
+an icon.
+
+**Entry points.** Races & courses' **Map** opens `/explore?show=parks,races`
+(with its course search as `q`). Routes' Explore view, the run list's
+heatmap link and the learn pages open Explore with their layers; the old URLs
+redirect (Page list below).
+
+## Page list
+
+| Page | Status |
+|---|---|
+| `/explore` | On the template. |
+| `/routes?tab=explore`, `/routes/heatmap`, `/runs/heatmap`, `/parks` | Redirect to Explore with the layers and facets each showed (`lib/explore/legacy_redirects.ts`, decisions § 2881): `?show=routes`; `?show=routes,races,heat&clubs=1`; `?show=heat&heat=mine`; `?show=parks`, keeping `q` and `view=list`. |
+| `/segments`, `/parks?view=list` | Lists (the catalogue is in the sitemap); their Map opens Explore. |
+| Tool maps: route builder, privacy zones, live tracking, course pages | Owed: adopt the shared control stack, search bar style, credit placement and sheet without changing what they do. |
+| Mobile | Owed: `MapBrowsePage` in `ui_kit`, the Explore screen replacing the Routes tab's Explore views and `ParksScreen`. |
+
+## Tests
+
+- Unit: `apps/web/src/lib/explore/map_browse.test.ts`, `legacy_redirects.test.ts`; `mapLayerColour` in
+  `apps/web/src/lib/routes/basemap_contrast.test.ts`.
+- Playwright: `apps/web/tests-e2e/explore/page.spec.ts` (layer switches in
+  Filters, the summary, the badge, the URL across a reload, a park pin's card
+  and back, every layer off, the empty view's closest park, anon access) and
+  the Map link in `tests-e2e/races/races-and-courses.spec.ts`; the zoom
+  stack, the lens and distance sent to the server, "100+", search anywhere
+  with save, sort, Heat's source and club pins, and the empty view's server
+  nearest and "Build a route here" in the same `page.spec.ts`.
+- pgtap: `apps/backend/supabase/tests/explore_nearest_test.sql`.

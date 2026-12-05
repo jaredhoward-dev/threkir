@@ -14,7 +14,7 @@ import { allSitemapLocs, sitemapChildPaths } from '../fixtures/sitemap';
  *   - The index exists at /sitemap.xml and every child it lists is a
  *     valid <urlset> on the same canonical origin.
  *   - Content-Type is application/xml.
- *   - Top-level surfaces (/, /feed, /routes?tab=explore, /segments) appear.
+ *   - Top-level surfaces (/, /feed, /explore, /segments) appear.
  *   - At least one seeded public run + route appear via their share URLs.
  *   - robots.txt advertises the sitemap by an absolute URL so crawlers find it.
  */
@@ -60,7 +60,7 @@ test.describe('/sitemap.xml — prerendered SEO sitemap', () => {
 		// to threkir.com); match the path suffix to stay env-agnostic.
 		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/<\/loc>/);
 		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/feed<\/loc>/);
-		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/routes\?tab=explore<\/loc>/);
+		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/explore<\/loc>/);
 		// The segment catalogue — world-readable curated content that was
 		// crawl-invisible until decisions.md § 677.
 		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/segments<\/loc>/);

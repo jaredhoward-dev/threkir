@@ -12,27 +12,23 @@ import { USER_A } from '../fixtures/users';
  * for the captured scroll to be re-applied. The Source dropdown offered 4 of
  * the 8 values
  * `runs_source_check` allows, so a Wear OS runner saw a "Watch" badge on every
- * card and had no Watch option to filter by. And `/runs/heatmap`'s
- * "Back to runs" button pointed at `/history` — the
- * cross-modal timeline, not the run list its only entry point came from. It is
- * also a BACK navigation now when the runner arrived from /runs, because a
- * soft-nav forward creates a new history entry and drops the /runs snapshot
- * (filters + scroll) the runner had built up.
+ * card and had no Watch option to filter by. The run heatmap once had a
+ * "Back to runs" button that pointed at `/history`; it is Explore's
+ * "Where you've run" now (issue #1558), and the browser's back from it
+ * returns to the run list.
  */
 
 test.describe('/runs — navigation and toolbar', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('the heatmap Back button returns to /runs, not /history', async ({ page }) => {
+	test("the Heatmap link opens Where you've run, and back returns to /runs", async ({ page }) => {
 		await page.goto('/runs');
 		await expect(page.getByTestId('runs-surface')).toBeVisible({ timeout: 15_000 });
 
 		await page.getByRole('link', { name: 'Heatmap' }).click();
-		await expect(page).toHaveURL(/\/runs\/heatmap$/);
+		await expect(page).toHaveURL(/\/explore\?show=heat&heat=mine$/);
 
-		const back = page.getByRole('link', { name: 'Back to runs' });
-		await expect(back).toHaveAttribute('href', '/runs');
-		await back.click();
+		await page.goBack();
 		await expect(page).toHaveURL(/\/runs$/);
 		await expect(page.getByTestId('runs-surface')).toBeVisible();
 	});

@@ -8,7 +8,7 @@ import { USER_A, USER_B } from '../fixtures/users';
 /**
  * The park course pages as the owner reviewed them (issue #1352): a park's
  * courses sorted by distance with readable distances and a laps chip, the
- * index card's course count and distance range, the course page's map key,
+ * list card's course count and distance range, the course page's map key,
  * its one credit line, its one primary action, an empty board that invites a
  * first run with its filters hidden, and the notices callout: the times
  * notice on every course and the give-way note on a course an organised group
@@ -162,15 +162,15 @@ test.afterAll(async () => {
 test.describe('park course pages', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('the index card carries the course count and distance range', async ({ page }) => {
-		await page.goto('/parks');
+	test('the list card carries the course count and distance range', async ({ page }) => {
+		await page.goto('/parks?view=list');
 		const card = page.getByTestId('park-card').filter({ hasText: PARK_NAME });
 		await expect(card).toBeVisible({ timeout: 15_000 });
 		await expect(card.getByTestId('park-card-facts')).toHaveText('5 courses · 5–50 km');
 	});
 
 	test('a trail reads Trail on its card and its page, a park its agency', async ({ page }) => {
-		await page.goto('/parks');
+		await page.goto('/parks?view=list');
 		const trailCard = page.getByTestId('park-card').filter({ hasText: TRAIL_NAME });
 		await expect(trailCard).toBeVisible({ timeout: 15_000 });
 		await expect(trailCard.locator('.park-agency')).toHaveText('Trail');

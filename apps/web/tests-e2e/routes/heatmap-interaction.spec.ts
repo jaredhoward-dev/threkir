@@ -2,87 +2,54 @@ import { expect, test } from '../fixtures/test';
 
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openExploreAt, waitForExploreSettled } from '../fixtures/heatmap';
 
 /**
- * /routes/heatmap — interactive surface beyond the bare "mounts"
- * pin in routes/heatmap.spec.ts. The component is render-only
- * (RouteHeatmap.svelte: a MapLibre canvas with a `heatmap` paint
- * layer + a legend card; no click handler on density cells), so this
- * spec asserts:
+ * Explore's map with the heatmap's layers on (issue #1558; this was
+ * `/routes/heatmap`'s interaction spec) — the interactive surface beyond the
+ * bare "mounts" pin in routes/heatmap.spec.ts:
  *
- *   - Legend renders the header + intent copy.
- *   - The MapLibre map container and the NavigationControl mount.
- *   - The "Updated …" timestamp surfaces once the bounded RPC returns
- *     (the load → moveend → fetch path actually fires).
- *   - Dragging the map triggers a refresh (moveend debounce → second
- *     fetch → "Updated" timestamp updates again).
+ *   - The map container, Explore's own zoom buttons and the sheet mount.
+ *   - The sheet's count surfaces once the view read returns (the load →
+ *     view → read path actually fires).
+ *   - Zooming the map triggers a fresh view read, and the sheet returns to
+ *     its count once it lands.
  *
- * If clickable dots / per-effort markers land later (the audit
- * proposed wiring past-effort dots into the heatmap), extend this
- * spec to drive the click + assert the run-detail navigation. For
- * now the markup carries no dot affordances — heatmap layers are
- * density-shaded raster pixels, not DOM elements.
+ * Heat is density-shaded pixels, not DOM elements, so nothing here clicks
+ * a cell; pin clicks live in heatmap-pins.spec.ts.
  */
 
-test.describe('/routes/heatmap — interaction', () => {
+const POPULAR = '/explore?show=routes%2Craces%2Cheat&clubs=1';
+const RICHMOND: [number, number] = [-77.45, 37.53];
+
+test.describe('Explore (heatmap layers) — interaction', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	test.beforeEach(async ({ context }) => {
 		await acceptCookieConsent(context);
 	});
 
-	test('map container + NavigationControl mount; discover sidebar + timestamp surface', async ({
-		page
-	}) => {
-		await page.goto('/routes/heatmap');
+	test('map, zoom controls and sheet mount; the count surfaces once the read lands', async ({ page }) => {
+		await openExploreAt(page, POPULAR, RICHMOND, 12);
 
-		// The discover-sidebar redesign replaced the standalone info-icon
-		// legend with a route-discovery sidebar; the heat scale is now a
-		// toggle chip and the freshness stamp lives in the sidebar's
-		// results header (`.results-updated`).
-		const mapContainer = page.locator('.maplibregl-map');
-		await expect(mapContainer).toBeVisible({ timeout: 15_000 });
-
-		await expect(page.locator('.maplibregl-ctrl-zoom-in')).toBeVisible({
-			timeout: 10_000
-		});
-		await expect(page.locator('.maplibregl-ctrl-zoom-out')).toBeVisible();
-
-		await expect(page.getByTestId('discover-sidebar')).toBeVisible();
-
-		// The "Updated <time>" stamp surfaces once the initial route fetch
-		// resolves (loading shows the spinner instead).
-		await expect(page.locator('.results-updated')).toBeVisible({
-			timeout: 15_000
-		});
+		await expect(page.getByTestId('explore-map')).toHaveClass(/maplibregl-map/);
+		const controls = page.getByTestId('explore-controls');
+		await expect(controls.getByTestId('explore-zoom-in')).toBeVisible();
+		await expect(controls.getByTestId('explore-zoom-out')).toBeVisible();
+		await expect(page.getByTestId('explore-sheet')).toBeVisible();
+		await expect(page.getByTestId('explore-count')).toHaveText(/\d+\+? in view/, { timeout: 15_000 });
 	});
 
-	test('pan → moveend debounce fires a fresh fetch (updated-timestamp ticks)', async ({
-		page
-	}) => {
-		await page.goto('/routes/heatmap');
+	test('zooming fires a fresh view read and the sheet settles back to its count', async ({ page }) => {
+		await openExploreAt(page, POPULAR, RICHMOND, 12);
 
-		// Wait for the initial fetch to settle into the "Updated <time>"
-		// terminal state in the sidebar results header.
-		await expect(page.locator('.results-updated')).toBeVisible({
-			timeout: 15_000
+		const reread = page.waitForRequest((r) => r.url().includes('/rest/v1/rpc/discoverable_routes_in_bbox'), {
+			timeout: 10_000,
 		});
-		const firstStamp = (await page.locator('.results-updated').textContent()) ?? '';
-
-		await page.locator('.maplibregl-ctrl-zoom-in').click();
-		await page.locator('.maplibregl-ctrl-zoom-in').click();
-
-		// moveend is debounced 350ms in RouteHeatmap.svelte. Allow the
-		// fetch to land. The `toLocaleTimeString` granularity is HH:MM so
-		// the stamp may stay stable across two clicks in the same minute —
-		// what matters is the header returns to the terminal "Updated"
-		// state (the loading spinner is gone), proving the refetch resolved.
-		await page.waitForTimeout(1500);
-		await expect(page.locator('.results-spinner')).toHaveCount(0);
-		await expect(page.locator('.results-updated')).toBeVisible();
-
-		const secondStamp = (await page.locator('.results-updated').textContent()) ?? '';
-		expect(secondStamp.length).toBeGreaterThan(0);
-		expect(firstStamp.length).toBeGreaterThan(0);
+		await page.getByTestId('explore-zoom-in').click();
+		await reread;
+		await waitForExploreSettled(page);
+		await expect(page.getByTestId('explore-sheet')).not.toHaveAttribute('data-state', 'error');
+		await expect(page.getByTestId('explore-count')).toHaveText(/\d+\+? in view/);
 	});
 });

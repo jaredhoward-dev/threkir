@@ -1,11 +1,10 @@
-// Guard-rail: the explore list draws a card's thumbnail only as the card nears
+// Guard-rail: the segment list draws a card's thumbnail only as the card nears
 // the viewport, and renders every card's name and stats at once.
 //
-// `/segments`' list holds every catalogue segment in the map's view, and each
-// card drew an SVG of its 60-point preview at once: at 1,500 segments that is
-// about 90,000 points drawn together on a phone browser, the shape § 2733
-// fixed on the park lists. The card is shared with the routes explorer, so the
-// wait lives in the card, not in each page (decisions § 2756).
+// `/segments`' list holds every catalogue segment, and each card drew an SVG
+// of its 60-point preview at once: at 1,500 segments that is about 90,000
+// points drawn together on a phone browser, the shape § 2733 fixed on the
+// park lists. The wait lives in the card (decisions § 2756).
 //
 // Invocation:
 //   npx tsx --test src/lib/components/explore_list_lazy.test.ts

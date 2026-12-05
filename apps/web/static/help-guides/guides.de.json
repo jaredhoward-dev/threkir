@@ -3766,6 +3766,7 @@
     ],
     "routes": [
       "/races",
+      "/explore",
       "/parks",
       "/parks/[region]/[park]",
       "/parks/[region]/[park]/[course]"
@@ -3776,7 +3777,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Eine Parkstrecke ist eine feste Zeitlaufstrecke auf einem Weg in einem State Park oder Nationalpark. Es gibt keinen Veranstalter und keinen Wettkampftag: Lauf sie, wann immer der Park geöffnet ist, und ein Lauf, der die ganze Strecke abdeckt, bekommt eine Zeit. Du findest sie unter **Jederzeit laufen** auf [[route:/races|Rennen & Strecken]], die nächstgelegenen zuerst, sobald du einen Ort festlegst, oder alle unter [[route:/parks|Parkstrecken]]. Wähle oben auf der Seite Rennen & Strecken **Strecken**, um alle Strecken für sich zu sehen, ohne den Rennkalender. Wähle **Filter**, um sie nach Länge, Untergrund (Straße, Trail oder gemischt) und Form einzugrenzen oder gesperrte Strecken auszublenden."
+            "text": "Eine Parkstrecke ist eine feste Zeitlaufstrecke auf einem Weg in einem State Park oder Nationalpark. Es gibt keinen Veranstalter und keinen Wettkampftag: Lauf sie, wann immer der Park geöffnet ist, und ein Lauf, der die ganze Strecke abdeckt, bekommt eine Zeit. Du findest sie unter **Jederzeit laufen** auf [[route:/races|Rennen & Strecken]], die nächstgelegenen zuerst, sobald du einen Ort festlegst, oder alle unter [[route:/parks|Parkstrecken]]. Um sie auf einer Karte neben Strecken und Rennen zu sehen, wähle **Karte** neben Jederzeit laufen: Das öffnet [[route:/explore|Entdecken]] mit Parkstrecken und Rennen. Wähle oben auf der Seite Rennen & Strecken **Strecken**, um alle Strecken für sich zu sehen, ohne den Rennkalender. Wähle **Filter**, um sie nach Länge, Untergrund (Straße, Trail oder gemischt) und Form einzugrenzen oder gesperrte Strecken auszublenden."
           },
           {
             "type": "list",

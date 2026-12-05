@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { WHERE_YOU_RAN } from '#lib/explore/legacy_redirects.ts';
 	import { localStore } from '#lib/core/browser_storage.ts';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { onMount } from 'svelte';
@@ -856,7 +857,7 @@
 					<button class="link-btn" onclick={selectAllVisible} type="button">{m('runs.selectAll')}</button>
 					<button class="link-btn" onclick={exitSelectMode} type="button">{m('runs.done')}</button>
 				{:else}
-					<a class="link-btn" href="/runs/heatmap">{m('runs.heatmap')}</a>
+					<a class="link-btn" href={WHERE_YOU_RAN}>{m('runs.heatmap')}</a>
 					<button class="link-btn" onclick={() => (selecting = true)} type="button">{m('runs.select')}</button>
 				{/if}
 			</div>

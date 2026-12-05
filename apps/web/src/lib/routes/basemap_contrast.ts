@@ -235,3 +235,24 @@ export function mapLabelInk(darkBasemap: boolean): string {
 export function mapLabelHalo(darkBasemap: boolean): string {
 	return darkBasemap ? '#0F172A' : '#FFFFFF';
 }
+
+/// Each Explore layer's colour (issue #1558): its pins and lines on the map
+/// and the dot beside its switch in the Filters sheet, so the sheet's key and
+/// the map agree. Every one is a rung already held to the floor above.
+export function mapLayerColour(
+	layer: 'routes' | 'parks' | 'races' | 'segments' | 'heat',
+	darkBasemap: boolean,
+): string {
+	switch (layer) {
+		case 'routes':
+			return mapTrackLine(darkBasemap);
+		case 'parks':
+			return mapStartColour(darkBasemap);
+		case 'races':
+			return mapPinnedLine(darkBasemap);
+		case 'segments':
+			return mapHoverLine(darkBasemap);
+		case 'heat':
+			return mapHeatRamp(darkBasemap)[3];
+	}
+}

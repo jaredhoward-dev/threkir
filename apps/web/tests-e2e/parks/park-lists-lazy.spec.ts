@@ -7,7 +7,7 @@ import { USER_A } from '../fixtures/users';
 /**
  * The park lists draw each card's course lines only as the card nears the
  * viewport, while every card's link and name are in the page from the start
- * (decisions § 2733): `/parks`' list and Races & courses' Courses view.
+ * (decisions § 2733): the parks list and Races & courses' Courses view.
  *
  * Planted (service role): twenty parks under one tag, each with a course whose
  * stored preview has a line, in the `ZZ-ZZZ` region no seed row uses, so a

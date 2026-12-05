@@ -24,6 +24,8 @@
 	import { fitView, groupByPlace, type FitFrame, type LatLng, type MapBounds, type PlaceGroup } from '#lib/parks/park_map.ts';
 	import { placeName } from '#lib/parks/place_names.svelte.ts';
 	import { chipEdgeShift, MARKER_SIZES, markerBox, stemInset } from '#lib/parks/map_marker_clamp.ts';
+	import { loadMapView, quietFix, saveMapView } from '#lib/routes/map_view_memory.ts';
+	import { openCamera } from '#lib/explore/map_browse.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -60,6 +62,17 @@
 		cover?: () => { top: number; bottom: number };
 		consented?: boolean;
 		testid?: string;
+		/** A park's tap, in place of following its link: Explore opens the
+		 *  park's card first (issue #1558). The marker stays a real link. */
+		onparkpick?: (id: string) => void;
+		/** The map, once its style has loaded, for a page that draws its own
+		 *  layers over the parks (Explore's routes, races, segments, heat). */
+		onready?: (map: maplibregl.Map) => void;
+		/** Where this map keeps its last view. With one, it opens as every
+		 *  browse map does (`openCamera`): the kept view, else the reader's
+		 *  place when location is already granted, else a frame round the
+		 *  parks. Without one it frames the parks. */
+		memoryKey?: string;
 	}
 
 	let {
@@ -70,6 +83,9 @@
 		cover,
 		consented = $bindable(untrack(() => hasAcceptedConsent())),
 		testid,
+		onparkpick,
+		onready,
+		memoryKey,
 	}: Props = $props();
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -119,6 +135,13 @@
 			chip.append(span('park-pin-name', p.name), span('park-pin-count', courses));
 		}
 		a.append(chip, ...foot('park-marker-dot-park'));
+		if (onparkpick) {
+			a.addEventListener('click', (e) => {
+				if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+				e.preventDefault();
+				onparkpick(p.id);
+			});
+		}
 		return a;
 	}
 
@@ -331,6 +354,37 @@
 		show(camera ?? { center: points[0], zoom: Math.max(map.getZoom(), ROW_FIT_MAX_ZOOM - 2) });
 	}
 
+	/** Centres the map on one thing the reader picked, close enough to see it. */
+	export function focus(point: LatLng, zoom = 14) {
+		if (!map) return;
+		readerMoved = true;
+		gestured = true;
+		map.flyTo({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), zoom), duration: reducedMotion ? 0 : 800 });
+	}
+
+	/** One zoom step in or out, for a browse page's own + / − buttons. */
+	export function zoomBy(delta: number) {
+		if (!map) return;
+		readerMoved = true;
+		gestured = true;
+		map.easeTo({ zoom: map.getZoom() + delta, duration: reducedMotion ? 0 : 300 });
+	}
+
+	/** Frames a box ([[west, south], [east, north]]), as close as street level. */
+	export function fitBox(box: [[number, number], [number, number]]) {
+		if (!map) return;
+		readerMoved = true;
+		gestured = true;
+		map.fitBounds(box, { padding: 48, maxZoom: 14, duration: reducedMotion ? 0 : 800 });
+	}
+
+	/** Where the map looks now, for a link that opens another map there. */
+	export function camera(): { lat: number; lng: number; zoom: number } | null {
+		if (!map) return null;
+		const c = map.getCenter();
+		return { lat: c.lat, lng: c.lng, zoom: map.getZoom() };
+	}
+
 	/** Centres the map on a place the reader asked for (Near me). */
 	export function showPlace(point: LatLng) {
 		if (!map) return;
@@ -341,13 +395,34 @@
 
 	$effect(() => {
 		if (!consented || !container || map) return;
+		const kept = memoryKey ? loadMapView(memoryKey) : null;
+		const opening = openCamera({ remembered: kept !== null, locationGranted: false });
 		map = new maplibregl.Map({
 			container,
 			style: mapStyleUrl(PUBLIC_MAPTILER_KEY, prefersDark),
-			center: [-78, 38],
-			zoom: 4,
+			center: kept ? [kept.lng, kept.lat] : [-78, 38],
+			zoom: kept ? kept.zoom : 4,
 		});
-		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+		// A browse map's zoom buttons are the template's own control stack.
+		if (!memoryKey) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+		if (opening === 'remembered') readerMoved = true;
+		else if (memoryKey) {
+			// Location is only read when already granted, so opening never asks;
+			// it wins over the frame unless the reader has moved the map.
+			void quietFix().then((at) => {
+				if (!at || !map || readerMoved) return;
+				readerMoved = true;
+				map.jumpTo({ center: [at.lng, at.lat], zoom: 12 });
+			});
+		}
+		if (memoryKey) {
+			const key = memoryKey;
+			map.on('moveend', () => {
+				if (!map) return;
+				const c = map.getCenter();
+				saveMapView(key, { lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+			});
+		}
 		stopResize = watchMapResize(container, map);
 		for (const kind of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
 			map.on(kind, (e: { originalEvent?: Event }) => {
@@ -369,8 +444,9 @@
 		map.on('load', () => {
 			ready = true;
 			placePins();
-			frame(false);
+			if (!readerMoved) frame(false);
 			report();
+			if (map) onready?.(map);
 		});
 	});
 
