@@ -498,6 +498,7 @@
 	resetLabel={m('explore.resetLayers')}
 	onresetlayers={() => go({ layers: [...DEFAULT_LAYERS] })}
 	onlocate={locate}
+	onzoom={(delta) => mapRef?.zoomBy(delta)}
 	{locating}
 	{note}
 	ondismissnote={() => (note = null)}

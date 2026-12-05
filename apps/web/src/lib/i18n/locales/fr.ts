@@ -4058,6 +4058,8 @@ export const messages = {
 	"mapBrowse.locationFailed": "Impossible de trouver votre position. Réessayez dehors ou dans un instant.",
 	"mapBrowse.loadFailed": "Impossible de charger le contenu de la carte.",
 	"mapBrowse.retry": "Réessayer",
+	"mapBrowse.zoomIn": "Zoom avant",
+	"mapBrowse.zoomOut": "Zoom arrière",
 	"explore.pageTitle": "Explorer",
 	"explore.searchLabel": "Rechercher des parcours, des parcs et des courses",
 	"explore.mapLabel": "Carte Explorer",

@@ -4053,6 +4053,8 @@ export const messages = {
 	"mapBrowse.locationFailed": "現在地が見つかりませんでした。屋外で、または少し待ってからもう一度お試しください。",
 	"mapBrowse.loadFailed": "地図の内容を読み込めませんでした。",
 	"mapBrowse.retry": "再試行",
+	"mapBrowse.zoomIn": "拡大",
+	"mapBrowse.zoomOut": "縮小",
 	"explore.pageTitle": "探す",
 	"explore.searchLabel": "ルート・公園・レースを検索",
 	"explore.mapLabel": "探すマップ",

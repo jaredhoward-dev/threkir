@@ -14,7 +14,8 @@
 	//   the layers that are on, and one Filters button whose badge counts the
 	//   page's facets. It is FilterBar, so the sheet is the list pages' sheet;
 	//   "Show on the map" (MapLayersSection) leads it, the page's facets follow;
-	// - one round locate button, whose behaviour the page supplies through
+	// - one control stack on the map's trailing edge: zoom in, zoom out and the
+	//   round locate button, whose behaviour the page supplies through
 	//   `onlocate` and whose refusal is a note in the sheet;
 	// - a bottom sheet for everything that is not the map: collapsed, the count
 	//   in view and the layer line; expanded, the list; a selected item's card;
@@ -47,6 +48,7 @@
 		resetLabel,
 		onresetlayers,
 		onlocate,
+		onzoom,
 		locating = false,
 		note = null,
 		ondismissnote,
@@ -79,6 +81,9 @@
 		resetLabel: string;
 		onresetlayers: () => void;
 		onlocate: () => void;
+		/// One zoom step: +1 in, -1 out. The buttons are the single-pointer
+		/// way to zoom (WCAG 2.5.7) a mouse or trackpad reader expects.
+		onzoom: (delta: 1 | -1) => void;
 		locating?: boolean;
 		/// A note from the page (a refused location) shown at the sheet's top.
 		note?: string | null;
@@ -135,18 +140,40 @@
 				{/snippet}
 			</FilterBar>
 		</div>
-		<button
-			type="button"
-			class="locate"
-			class:busy={locating}
-			aria-label={m('mapBrowse.locate')}
-			aria-busy={locating}
-			title={m('mapBrowse.locate')}
-			onclick={onlocate}
-			data-testid="{idPrefix}-locate"
-		>
-			<span class="material-symbols" aria-hidden="true">near_me</span>
-		</button>
+		<div class="controls" data-testid="{idPrefix}-controls">
+			<div class="zoom">
+				<button
+					type="button"
+					aria-label={m('mapBrowse.zoomIn')}
+					title={m('mapBrowse.zoomIn')}
+					onclick={() => onzoom(1)}
+					data-testid="{idPrefix}-zoom-in"
+				>
+					<span class="material-symbols" aria-hidden="true">add</span>
+				</button>
+				<button
+					type="button"
+					aria-label={m('mapBrowse.zoomOut')}
+					title={m('mapBrowse.zoomOut')}
+					onclick={() => onzoom(-1)}
+					data-testid="{idPrefix}-zoom-out"
+				>
+					<span class="material-symbols" aria-hidden="true">remove</span>
+				</button>
+			</div>
+			<button
+				type="button"
+				class="locate"
+				class:busy={locating}
+				aria-label={m('mapBrowse.locate')}
+				aria-busy={locating}
+				title={m('mapBrowse.locate')}
+				onclick={onlocate}
+				data-testid="{idPrefix}-locate"
+			>
+				<span class="material-symbols" aria-hidden="true">near_me</span>
+			</button>
+		</div>
 	</div>
 
 	<section class="sheet" bind:offsetHeight={sheetHeight} class:expanded={listOpen || sheet === 'selected'} aria-label={heading} data-testid="{idPrefix}-sheet" data-state={sheet}>
@@ -261,11 +288,38 @@
 		gap: var(--space-md);
 		margin-top: var(--space-md);
 	}
-	.locate {
+	.controls {
 		position: absolute;
 		inset-inline-end: var(--space-md);
 		inset-block-end: calc(var(--sheet-cover, 0px) + var(--space-md));
 		z-index: 2;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-sm);
+	}
+	.zoom {
+		display: flex;
+		flex-direction: column;
+		border-radius: var(--radius-xl);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-lg);
+		overflow: hidden;
+	}
+	.zoom button {
+		display: grid;
+		place-items: center;
+		width: 3.25rem;
+		height: var(--tap-target-min);
+		border: none;
+		background: none;
+		color: var(--color-text);
+		cursor: pointer;
+	}
+	.zoom button + button {
+		border-top: 1px solid var(--color-border);
+	}
+	.locate {
 		display: grid;
 		place-items: center;
 		width: 3.25rem;
@@ -280,6 +334,10 @@
 	.map-pane :global(.maplibregl-ctrl-bottom-left),
 	.map-pane :global(.maplibregl-ctrl-bottom-right) {
 		bottom: var(--sheet-cover, 0px);
+	}
+	.zoom button:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: -3px;
 	}
 	.locate.busy .material-symbols {
 		opacity: 0.5;
@@ -423,7 +481,7 @@
 		.hint {
 			display: none;
 		}
-		.locate {
+		.controls {
 			inset-block-end: var(--space-xl);
 		}
 		.map-pane :global(.maplibregl-ctrl-bottom-left),

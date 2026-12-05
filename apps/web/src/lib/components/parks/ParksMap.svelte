@@ -354,7 +354,6 @@
 		show(camera ?? { center: points[0], zoom: Math.max(map.getZoom(), ROW_FIT_MAX_ZOOM - 2) });
 	}
 
-	/** Centres the map on a place the reader asked for (Near me). */
 	/** Centres the map on one thing the reader picked, close enough to see it. */
 	export function focus(point: LatLng, zoom = 14) {
 		if (!map) return;
@@ -363,6 +362,15 @@
 		map.flyTo({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), zoom), duration: reducedMotion ? 0 : 800 });
 	}
 
+	/** One zoom step in or out, for a browse page's own + / − buttons. */
+	export function zoomBy(delta: number) {
+		if (!map) return;
+		readerMoved = true;
+		gestured = true;
+		map.easeTo({ zoom: map.getZoom() + delta, duration: reducedMotion ? 0 : 300 });
+	}
+
+	/** Centres the map on a place the reader asked for (Near me). */
 	export function showPlace(point: LatLng) {
 		if (!map) return;
 		readerMoved = true;
@@ -380,8 +388,7 @@
 			center: kept ? [kept.lng, kept.lat] : [-78, 38],
 			zoom: kept ? kept.zoom : 4,
 		});
-		// A browse map's own controls (the template's locate button and sheet)
-		// hold the corners; wheel, pinch and the keyboard still zoom it.
+		// A browse map's zoom buttons are the template's own control stack.
 		if (!memoryKey) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 		if (opening === 'remembered') readerMoved = true;
 		else if (memoryKey) {

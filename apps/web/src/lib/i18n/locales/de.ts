@@ -4058,6 +4058,8 @@ export const messages = {
 	"mapBrowse.locationFailed": "Dein Standort wurde nicht gefunden. Versuche es draußen oder gleich noch einmal.",
 	"mapBrowse.loadFailed": "Die Inhalte der Karte konnten nicht geladen werden.",
 	"mapBrowse.retry": "Erneut versuchen",
+	"mapBrowse.zoomIn": "Vergrößern",
+	"mapBrowse.zoomOut": "Verkleinern",
 	"explore.pageTitle": "Entdecken",
 	"explore.searchLabel": "Strecken, Parks und Rennen suchen",
 	"explore.mapLabel": "Entdecken-Karte",

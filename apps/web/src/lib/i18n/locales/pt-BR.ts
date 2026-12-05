@@ -4057,6 +4057,8 @@ export const messages = {
 	"mapBrowse.locationFailed": "Não foi possível encontrar sua localização. Tente ao ar livre ou daqui a pouco.",
 	"mapBrowse.loadFailed": "Não foi possível carregar o conteúdo do mapa.",
 	"mapBrowse.retry": "Tentar de novo",
+	"mapBrowse.zoomIn": "Aproximar",
+	"mapBrowse.zoomOut": "Afastar",
 	"explore.pageTitle": "Explorar",
 	"explore.searchLabel": "Buscar rotas, parques e corridas",
 	"explore.mapLabel": "Mapa Explorar",

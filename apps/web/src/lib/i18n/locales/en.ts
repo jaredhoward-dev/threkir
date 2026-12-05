@@ -4074,6 +4074,8 @@ export const en = {
 	"mapBrowse.locationFailed": "Couldn't find your location. Try again outdoors or in a moment.",
 	"mapBrowse.loadFailed": "Couldn't load what's on the map.",
 	"mapBrowse.retry": "Try again",
+	"mapBrowse.zoomIn": "Zoom in",
+	"mapBrowse.zoomOut": "Zoom out",
 	"explore.pageTitle": "Explore",
 	"explore.searchLabel": "Search routes, parks and races",
 	"explore.mapLabel": "Explore map",

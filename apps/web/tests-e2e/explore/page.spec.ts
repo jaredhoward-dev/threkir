@@ -139,6 +139,21 @@ test.describe('Explore on a phone', () => {
 		await page.waitForURL(`**${PARK_PATH}`);
 	});
 
+	test('zoom + and − sit with the locate button in one stack, and each changes the zoom by a step', async ({ context, page }) => {
+		await context.addInitScript(() => localStorage.setItem('explore_map_last_view', '36.45,-79.65,10'));
+		await page.goto('/explore?show=parks');
+		const controls = page.getByTestId('explore-controls');
+		await expect(controls.getByRole('button', { name: 'Zoom in' })).toBeVisible({ timeout: 10_000 });
+		await expect(controls.getByRole('button', { name: 'Zoom out' })).toBeVisible();
+		await expect(controls.getByTestId('explore-locate')).toBeVisible();
+		const kept = () => page.evaluate(() => Number((localStorage.getItem('explore_map_last_view') ?? '').split(',')[2]));
+		await page.getByTestId('explore-zoom-in').click();
+		await expect.poll(kept, { timeout: 5_000 }).toBeCloseTo(11, 1);
+		await page.getByTestId('explore-zoom-out').click();
+		await page.getByTestId('explore-zoom-out').click();
+		await expect.poll(kept, { timeout: 5_000 }).toBeCloseTo(9, 1);
+	});
+
 	test('every layer off is a note in the sheet with a way back', async ({ page }) => {
 		await page.goto('/explore?show=none');
 		await expect(page.getByTestId('explore-summary')).toHaveText('Nothing shown', { timeout: 10_000 });
