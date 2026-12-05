@@ -846,6 +846,7 @@
 	onzoom={(delta) => mapRef?.zoomBy(delta)}
 	{locating}
 	note={locateNote ?? mineNote}
+	noteAction={!locateNote && mineNote && mineState === 'failed' ? { label: m('mapBrowse.retry'), run: () => void loadMine() } : null}
 	ondismissnote={() => {
 		if (locateNote) locateNote = null;
 		else mineNoteShown = false;

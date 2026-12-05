@@ -53,6 +53,7 @@
 		onzoom,
 		locating = false,
 		note = null,
+		noteAction = null,
 		ondismissnote,
 		announce,
 	}: {
@@ -95,6 +96,8 @@
 		locating?: boolean;
 		/// A note from the page (a refused location) shown at the sheet's top.
 		note?: string | null;
+		/// A button beside the note (Try again after a failed read).
+		noteAction?: { label: string; run: () => void } | null;
 		ondismissnote?: () => void;
 		announce: string;
 	} = $props();
@@ -200,6 +203,11 @@
 		{#if note}
 			<div class="note" role="status" data-testid="{idPrefix}-note">
 				<p>{note}</p>
+				{#if noteAction}
+					<button type="button" class="btn btn-secondary btn-sm" onclick={noteAction.run} data-testid="{idPrefix}-note-action">
+						{noteAction.label}
+					</button>
+				{/if}
 				{#if ondismissnote}
 					<button type="button" class="close" aria-label={m('modal.close')} onclick={ondismissnote}>
 						<span class="material-symbols" aria-hidden="true">close</span>
