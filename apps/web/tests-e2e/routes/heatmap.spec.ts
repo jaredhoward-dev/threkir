@@ -4,144 +4,90 @@ import { loadSupabaseEnv } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
- * /routes/heatmap — the popular-route discovery map, Routes → Explore's
- * map entry (it was a third /routes tab until issue #1374 made Routes
- * Mine · Explore).
+ * The popular-routes heatmap is Explore's Heat layer now (issue #1558):
+ * `/routes/heatmap` and `/routes?tab=heatmap` open Explore with routes,
+ * races, the heat and club pins, and `/routes?tab=explore` opens Explore
+ * with Routes on.
  *
- * Backed by the `heatmap_points_in_bbox` PostGIS RPC (migration
- * 20260828_001) which returns lat/lng of densified points from every
- * intersecting public route. The web mounts a MapLibre canvas with a
- * `heatmap` paint layer in `RouteHeatmap.svelte`.
+ * Heat is backed by the `heatmap_points_in_bbox` PostGIS RPC (migration
+ * 20260828_001), drawn as a `heatmap` paint layer over Explore's map.
  *
- * Real MapTiler tile rendering needs a key; these tests pin the
- * *control surface* + the underlying RPC plumbing without driving
- * the canvas:
+ * Real MapTiler tile rendering needs a key; these tests pin the control
+ * surface and the RPC plumbing without driving the canvas:
  *
- *   - Explore's map link reaches it.
- *   - URL query `?tab=heatmap` still deep-links onto it.
- *   - The PostGIS RPC returns a non-error response (the migration
- *     fix from earlier this session — search_path = public,
- *     extensions — is the load-bearing precondition).
- *   - The component mounts the map container.
+ *   - The old URLs reach Explore with the layers their page showed.
+ *   - The map container mounts, with the search and the locate button.
+ *   - The PostGIS RPC returns a non-error response (the migration's
+ *     `search_path = public, extensions` fix is the load-bearing
+ *     precondition).
  */
 
-test.describe('/routes — heatmap', () => {
+const POPULAR = '/explore?show=routes%2Craces%2Cheat&clubs=1';
+
+test.describe('the routes heatmap opens Explore', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('the heatmap leads Explore, not Mine', async ({ page }) => {
-		await page.goto('/routes');
-		await expect(page.getByTestId('routes-view-nav')).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('routes-explore-map')).toHaveCount(0);
+	test('/routes?tab=explore opens Explore with Routes on', async ({ page }) => {
 		await page.goto('/routes?tab=explore');
-		await expect(page.getByTestId('routes-explore-map')).toBeVisible({ timeout: 10_000 });
+		await page.waitForURL(/\/explore\?show=routes$/, { timeout: 10_000 });
+		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 10_000 });
 	});
 
-	test('Explore\'s Heatmap link opens the standalone /routes/heatmap page',
-		async ({ page }) => {
-			// May 2026 layout fix: the heatmap has its own route so the
-			// MapLibre canvas can own the layout column without fighting the
-			// routes-page flex chain.
-			await page.goto('/routes?tab=explore');
-			await page.getByTestId('routes-explore-map').click();
-			await page.waitForURL(/\/routes\/heatmap$/, { timeout: 10_000 });
-			await expect(page.locator('.maplibregl-map')).toBeVisible({
-				timeout: 15_000,
-			});
-		});
-
-	test('legacy ?tab=heatmap URL bounces to /routes/heatmap',
-		async ({ page }) => {
-			// Deep-link compat: pre-May-2026 URLs continue to work,
-			// they just redirect to the standalone page via onMount.
-			await page.goto('/routes?tab=heatmap');
-			await page.waitForURL(/\/routes\/heatmap$/, { timeout: 10_000 });
-			await expect(page.locator('.maplibregl-map')).toBeVisible({
-				timeout: 15_000,
-			});
-		});
-
-	test('Heatmap page mounts a maplibregl canvas', async ({ page }) => {
-		// Standalone /routes/heatmap route — RouteHeatmap mounts
-		// directly inside a `position: fixed` container that owns
-		// the layout column. The canvas only renders once MapLibre's
-		// load event fires.
-		// MapLibre injects `<canvas class="maplibregl-canvas">` once
-		// the map's load event fires; we tolerate the canvas-missing
-		// case (no MapTiler key in CI) by accepting either the canvas
-		// or the .maplibregl-map container div.
+	test('/routes/heatmap opens Explore with routes, races, heat and club pins', async ({ page }) => {
 		await page.goto('/routes/heatmap');
-		const mapContainer = page.locator('.maplibregl-map');
-		await expect(mapContainer).toBeVisible({ timeout: 15_000 });
+		await page.waitForURL(/\/explore\?show=routes%2Craces%2Cheat&clubs=1$/, { timeout: 10_000 });
+		await expect(page.getByTestId('explore-summary')).toHaveText('Routes · Races · Heat', {
+			timeout: 10_000,
+		});
+		await expect(page.getByTestId('explore-map')).toBeVisible({ timeout: 15_000 });
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filter-clubs')).toBeChecked();
 	});
 
-	test('Heatmap shows a search box + locate-me button', async ({ page }) => {
-		// May 2026: the heatmap shipped without nav affordances. A user
-		// who landed on /routes/heatmap could only see a blank map
-		// when the default centre (London) was outside the tile data
-		// they had on disk. Both controls were added in the same pass:
-		//
-		//   - Search box (top-center, always rendered — uses MapTiler
-		//     when its key is set, falls back to Nominatim for the
-		//     local Protomaps dev stack).
-		//   - MapLibre's built-in GeolocateControl (top-right, no
-		//     MapTiler dep — always available).
-		//
-		// Pin both as rendered DOM. The actual geocoding round-trip is
-		// covered by node-tests on `searchPlacesWithKey` (the env-free
-		// dispatcher) — this test is the wire-into-the-component check.
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map'))
-			.toBeVisible({ timeout: 15_000 });
-
-		// Search box: testid-tagged + the input's aria-label is stable.
-		const search = page.getByTestId('heatmap-search');
-		await expect(search).toBeVisible();
-		await expect(
-			search.getByRole('textbox', { name: /search for a place/i }),
-		).toBeVisible();
-
-		// Locate-me: MapLibre's GeolocateControl renders a button with
-		// class `.maplibregl-ctrl-geolocate`. Stable across MapLibre
-		// versions; the upstream test suite uses the same selector.
-		await expect(page.locator('.maplibregl-ctrl-geolocate'))
-			.toBeVisible({ timeout: 15_000 });
+	test('the legacy ?tab=heatmap URL opens the same Explore map', async ({ page }) => {
+		await page.goto('/routes?tab=heatmap');
+		await page.waitForURL(/\/explore\?show=routes%2Craces%2Cheat&clubs=1$/, { timeout: 10_000 });
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
 	});
 
-	test('typing in the heatmap search box does not throw', async ({ page }) => {
-		// Smoke: the search input wires through to searchPlaces. When
-		// MapTiler is unconfigured (dev with the local Protomaps
-		// stack), the Nominatim fallback fires. We don't assert on
-		// the result list (rate-limited public endpoint, flaky in
-		// CI) — just that typing doesn't throw an uncaught exception
-		// and the input retains the typed value.
+	test('Explore mounts a maplibregl map', async ({ page }) => {
+		// MapLibre adds `.maplibregl-map` to the container once the map is
+		// constructed, with or without a MapTiler key.
+		await page.goto(POPULAR);
+		await expect(page.getByTestId('explore-map')).toHaveClass(/maplibregl-map/, { timeout: 15_000 });
+	});
+
+	test('Explore shows a search box and a locate button', async ({ page }) => {
+		await page.goto(POPULAR);
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+
+		await expect(page.getByRole('searchbox', { name: 'Search routes, parks and races' })).toBeVisible();
+		const locate = page.getByTestId('explore-locate');
+		await expect(locate).toBeVisible();
+		await expect(locate).toHaveAccessibleName('Show my location');
+	});
+
+	test('typing in the search box does not throw', async ({ page }) => {
+		// Smoke: the search wires through to the public-route search and the
+		// place geocoder. The result rows are not asserted (the public
+		// geocoder is rate-limited), only that typing throws nothing and the
+		// results open in the sheet.
 		const errors: string[] = [];
 		page.on('pageerror', (e) => errors.push(e.message));
 
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map'))
-			.toBeVisible({ timeout: 15_000 });
+		await page.goto(POPULAR);
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
 
-		const input = page
-			.getByTestId('heatmap-search')
-			.getByRole('textbox');
+		const input = page.getByTestId('explore-search');
 		await input.fill('Richmond');
 		await expect(input).toHaveValue('Richmond');
-
-		// Wait past the 300ms debounce so the fetch has a chance to fire.
-		await page.waitForTimeout(500);
-		expect(
-			errors,
-			`page errors during search-input flow: ${errors.join(' | ')}`,
-		).toHaveLength(0);
+		await expect(page.getByTestId('explore-results')).toBeVisible({ timeout: 10_000 });
+		expect(errors, `page errors during search-input flow: ${errors.join(' | ')}`).toHaveLength(0);
 	});
 
 	test('heatmap_points_in_bbox RPC returns a 2xx for a sane bbox', async ({ page }) => {
-		// Direct PostGIS-RPC smoke: the migration's
-		// `set search_path = public, extensions` fix (this session's
-		// d39296f) made this RPC actually run. A regression that
-		// dropped the extensions schema would 500 here. Drive via
-		// the running Supabase REST endpoint with the seeded anon
-		// session.
+		// Direct PostGIS-RPC smoke: a regression that dropped the extensions
+		// schema from the function's search_path would 500 here.
 		const { url, anonKey } = loadSupabaseEnv();
 		const res = await page.evaluate(
 			async ({ url, anonKey }) => {
@@ -161,80 +107,73 @@ test.describe('/routes — heatmap', () => {
 				});
 				return { status: r.status, body: await r.text() };
 			},
-			{ url, anonKey }
+			{ url, anonKey },
 		);
-		// 200 = success; 401 acceptable only if the local stack is
-		// gating anon on this RPC (which it should not — the function
-		// has no SECURITY DEFINER + no auth check; the migration grants
-		// EXECUTE to anon). Anything in the 5xx range = regression in
-		// the migration's search_path fix.
+		// The function has no auth check and the migration grants EXECUTE to
+		// anon; anything in the 5xx range is a regression.
 		expect(res.status).toBeGreaterThanOrEqual(200);
 		expect(res.status).toBeLessThan(500);
 	});
 
-	test('Mine ↔ Explore marks exactly one view as current', async ({ page }) => {
-		// The views are links (issue #1374) marked with aria-current: Mine
-		// with "page", Explore with "true" (its own Routes · Segments row
-		// carries "page"). A regression that marked both current would
-		// visually confuse the page but not error — pin the count both ways.
+	test('Mine is the current view on /routes, and Explore links out to the map', async ({ page }) => {
+		// The views are links: Mine is this page (aria-current="page"), Explore
+		// opens Explore with Routes on, and back returns to Mine.
 		await page.goto('/routes');
 		const nav = page.getByTestId('routes-view-nav');
 		const current = nav.locator('[aria-current]');
+		await expect(current).toHaveCount(1, { timeout: 10_000 });
+		await expect(current).toHaveText('Mine');
 		await nav.getByRole('link', { name: 'Explore', exact: true }).click();
-		await expect(page).toHaveURL(/\/routes\?tab=explore$/);
-		await expect(current).toHaveCount(1);
-		await expect(current).toHaveText('Explore');
-		await nav.getByRole('link', { name: 'Mine', exact: true }).click();
+		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await page.goBack();
 		await expect(page).toHaveURL(/\/routes$/);
 		await expect(current).toHaveCount(1);
 		await expect(current).toHaveText('Mine');
 	});
 });
 
-test.describe('/routes/heatmap — auto-locate on load', () => {
-	// Granting geolocation + a fixed position lets the GeolocateControl
-	// resolve a fix the moment the page auto-triggers it on load.
+test.describe("Explore opens on the reader's location", () => {
+	// Granted geolocation + a fixed position: Explore reads the location only
+	// when it is already granted, so opening never asks.
 	test.use({
 		storageState: USER_A.storageStatePath,
 		permissions: ['geolocation'],
 		geolocation: { latitude: 37.5407, longitude: -77.436 },
 	});
 
-	test('user-location dot renders without pressing the locate button', async ({
-		page,
-	}) => {
-		// Regression: the dot used to appear only after the user clicked
-		// the "locate me" button, because the on-load geolocation was a
-		// bare getCurrentPosition that just recentred the map. The dot is
-		// owned by the GeolocateControl, so we now trigger the control
-		// itself on load — which renders `.maplibregl-user-location-dot`.
-		// We never touch `.maplibregl-ctrl-geolocate` in this test; the
-		// dot must show on its own.
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({
-			timeout: 15_000,
-		});
-		await expect(page.locator('.maplibregl-user-location-dot')).toBeVisible({
-			timeout: 15_000,
-		});
+	test('with location granted and no remembered view, the map opens on it', async ({ page }) => {
+		await page.addInitScript(() => localStorage.removeItem('explore_map_last_view'));
+		await page.goto(POPULAR);
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+		await page.waitForFunction(
+			() => {
+				const m = (
+					window as unknown as {
+						__exploreMap?: { getCenter: () => { lng: number; lat: number }; getZoom: () => number };
+					}
+				).__exploreMap;
+				if (!m) return false;
+				const c = m.getCenter();
+				return Math.abs(c.lat - 37.5407) < 0.01 && Math.abs(c.lng + 77.436) < 0.01 && m.getZoom() >= 11;
+			},
+			undefined,
+			{ timeout: 15_000 },
+		);
 	});
 });
 
-test.describe('/routes/heatmap — geolocation failure fallback', () => {
+test.describe('Explore — a failed locate', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	// Force the GeolocateControl's getCurrentPosition to fail with
-	// POSITION_UNAVAILABLE (code 2) — the real-world Brave/VPN case where
-	// the browser has a geolocation API but no backend that can resolve a
-	// fix. Deterministic, and independent of Playwright's permission state.
+	// Force getCurrentPosition to fail with POSITION_UNAVAILABLE (code 2), the
+	// real-world Brave/VPN case where the browser has a geolocation API but no
+	// backend that can resolve a fix. Deterministic, and independent of
+	// Playwright's permission state.
 	test.beforeEach(async ({ context }) => {
 		await context.addInitScript(() => {
 			const geo = navigator.geolocation;
 			if (geo) {
-				geo.getCurrentPosition = (
-					_success: PositionCallback,
-					error?: PositionErrorCallback | null,
-				) => {
+				geo.getCurrentPosition = (_success: PositionCallback, error?: PositionErrorCallback | null) => {
 					error?.({
 						code: 2,
 						message: 'forced unavailable (test)',
@@ -247,58 +186,13 @@ test.describe('/routes/heatmap — geolocation failure fallback', () => {
 		});
 	});
 
-	test('failed locate shows a toast and frames the map on the route data', async ({
-		page,
-	}) => {
-		// Three sequential map milestones at 15s each cannot all be honoured
-		// inside the 30s default, so a slow run used to abort mid-assertion
-		// and report an ambiguous test timeout. The budget now covers them.
-		test.setTimeout(60_000);
-
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({
+	test('the failure is surfaced in the sheet, not swallowed', async ({ page }) => {
+		await page.goto(POPULAR);
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+		await page.getByTestId('explore-locate').click();
+		const note = page.getByTestId('explore-sheet').getByTestId('explore-note');
+		await expect(note).toHaveText("Couldn't find your location. Try again outdoors or in a moment.", {
 			timeout: 15_000,
 		});
-
-		// 1) The failure is surfaced, not swallowed. (code 2 → locateFailed)
-		await expect(page.getByText("Couldn't find your location.")).toBeVisible({
-			timeout: 15_000,
-		});
-
-		// 2) Instead of stranding the user at the [0, 30] world view, the map
-		//    frames the whole discoverable set. The seed spans two clusters —
-		//    Denver and Virginia — so a correct fit contains BOTH, and its
-		//    centre lands between them. That rules out all three wrong
-		//    outcomes at once: the world view (centre 0), a Denver-only fit
-		//    (~-105) and a Virginia-only fit (~-77).
-		await page.waitForFunction(
-			() => {
-				const m = (
-					window as unknown as {
-						__heatmapMap?: {
-							getCenter: () => { lng: number; lat: number };
-							getBounds: () => {
-								getWest: () => number;
-								getEast: () => number;
-								getSouth: () => number;
-								getNorth: () => number;
-							};
-						};
-					}
-				).__heatmapMap;
-				if (!m) return false;
-				const b = m.getBounds();
-				const contains = (lng: number, lat: number) =>
-					lng >= b.getWest() &&
-					lng <= b.getEast() &&
-					lat >= b.getSouth() &&
-					lat <= b.getNorth();
-				// Wash Park (Denver) and Belle Isle (Richmond) start points.
-				if (!contains(-105.0, 39.74) || !contains(-77.452, 37.5311)) return false;
-				const c = m.getCenter();
-				return c.lng > -100 && c.lng < -80 && c.lat > 36 && c.lat < 41;
-			},
-			{ timeout: 15_000 },
-		);
 	});
 });
