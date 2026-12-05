@@ -35913,4 +35913,3 @@ Each rule changed. A group is a count bubble (48 px, its place in its semantics 
 The pill's place name was the trade. A bubble cannot show "Virginia" on its face, and the name moved to the accessible label and the sheet, which already names the place every view shares. A pill measured to its own name would still have been about 130 px for "Arizona", which merges the same neighbours.
 
 A state's row in the sheet only fitted the map. The fit's view still held other states, so the sheet went on counting states and the tap read as nothing. The row now lists that state's parks under "12 parks in California", fits the map to them, and keeps the list until the reader moves the map (`onView`/`onview` now report whether a gesture moved it) or taps All parks in view.
-||||||| 34560d338
