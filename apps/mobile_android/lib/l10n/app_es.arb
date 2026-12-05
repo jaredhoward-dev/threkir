@@ -785,7 +785,7 @@
   "historyDeleteTooltip": "Eliminar",
   "historyCancelTooltip": "Cancelar",
   "historyAddRun": "Añadir carrera",
-  "historyAddPastRun": "Añadir carrera pasada",
+  "historyAddPastRun": "Registrar carrera",
   "historyEmptyBodyRunPrimary": "Toca {button} para grabar una o añade una que ya hayas hecho",
   "historyLogTooltip": "Registrar una carrera, entreno o comida",
   "historyLoadMore": "Cargar {count} más",

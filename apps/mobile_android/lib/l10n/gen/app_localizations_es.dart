@@ -2978,7 +2978,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get historyAddRun => 'Añadir carrera';
 
   @override
-  String get historyAddPastRun => 'Añadir carrera pasada';
+  String get historyAddPastRun => 'Registrar carrera';
 
   @override
   String historyEmptyBodyRunPrimary(String button) {

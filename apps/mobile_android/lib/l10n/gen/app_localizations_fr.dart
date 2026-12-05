@@ -2988,7 +2988,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get historyAddRun => 'Ajouter une course';
 
   @override
-  String get historyAddPastRun => 'Ajouter une course passée';
+  String get historyAddPastRun => 'Saisir une course';
 
   @override
   String historyEmptyBodyRunPrimary(String button) {

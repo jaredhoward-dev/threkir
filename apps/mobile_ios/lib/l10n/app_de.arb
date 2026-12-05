@@ -785,7 +785,7 @@
   "historyDeleteTooltip": "Löschen",
   "historyCancelTooltip": "Abbrechen",
   "historyAddRun": "Lauf hinzufügen",
-  "historyAddPastRun": "Vergangenen Lauf hinzufügen",
+  "historyAddPastRun": "Lauf nachtragen",
   "historyEmptyBodyRunPrimary": "Tippe auf {button}, um einen aufzuzeichnen, oder füge einen bereits absolvierten hinzu",
   "historyLogTooltip": "Lauf, Training oder Mahlzeit erfassen",
   "historyLoadMore": "{count} weitere laden",

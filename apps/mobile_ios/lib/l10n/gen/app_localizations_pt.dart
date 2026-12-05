@@ -2985,7 +2985,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get historyAddRun => 'Adicionar corrida';
 
   @override
-  String get historyAddPastRun => 'Adicionar corrida anterior';
+  String get historyAddPastRun => 'Registar corrida';
 
   @override
   String historyEmptyBodyRunPrimary(String button) {
@@ -28307,7 +28307,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get historyAddRun => 'Adicionar corrida';
 
   @override
-  String get historyAddPastRun => 'Adicionar corrida anterior';
+  String get historyAddPastRun => 'Registrar corrida';
 
   @override
   String historyEmptyBodyRunPrimary(String button) {

@@ -2982,7 +2982,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get historyAddRun => 'Lauf hinzufügen';
 
   @override
-  String get historyAddPastRun => 'Vergangenen Lauf hinzufügen';
+  String get historyAddPastRun => 'Lauf nachtragen';
 
   @override
   String historyEmptyBodyRunPrimary(String button) {
