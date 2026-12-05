@@ -3,7 +3,8 @@
 /// otherwise a stable order that does not depend on where the reader is.
 /// Either way what cannot be run sinks below what can. The section lists
 /// parks; a course is listed on its own only when a search finds it by its
-/// own name (decisions § 2550).
+/// own name (decisions § 2550). The Courses filter (distance band, surface,
+/// shape, closed courses) narrows the courses before either (issue #1556).
 ///
 /// Parity pair with `apps/web/src/lib/parks/any_time_courses.ts`
 /// (docs/architecture/parity_pairs.md).
@@ -270,3 +271,108 @@ bool parkSearchMatches(
       [courseName, parkName, regionName(regionCode), regionCode].join(' '));
   return terms.every((t) => _startsAWord(text, t));
 }
+
+/// The bands the Courses filter groups a course's length into. Contiguous,
+/// unlike the race calendar's bands (a 7 km course is in no race band), and
+/// cut at the race bands' upper tolerances so a 5K, 10K or half course sits
+/// in the band named after it. The names are the wire values shared with web.
+const courseDistanceBands = ['upTo5k', '5kTo10k', '10kToHalf', 'overHalf'];
+
+/// The band [distanceM] falls in; null for one that is not a finite,
+/// non-negative number.
+String? courseDistanceBand(double distanceM) {
+  if (!distanceM.isFinite || distanceM < 0) return null;
+  if (distanceM < 5500) return 'upTo5k';
+  if (distanceM < 11000) return '5kTo10k';
+  if (distanceM < 22000) return '10kToHalf';
+  return 'overHalf';
+}
+
+/// The Courses filter's surfaces, the catalogue's `global_segments.surface`
+/// vocabulary.
+const courseSurfaces = ['road', 'trail', 'mixed'];
+
+/// The Courses filter's shapes, `park_courses.course_shape`.
+const courseShapes = ['loop', 'out_and_back', 'point_to_point'];
+
+/// What the Courses filter is set to; null is any, and every facet is ANDed.
+class CourseFilters {
+  final String? distance;
+  final String? surface;
+  final String? shape;
+  final bool hideClosed;
+
+  const CourseFilters({
+    this.distance,
+    this.surface,
+    this.shape,
+    this.hideClosed = false,
+  });
+
+  static const none = CourseFilters();
+
+  CourseFilters copyWith({
+    String? Function()? distance,
+    String? Function()? surface,
+    String? Function()? shape,
+    bool? hideClosed,
+  }) =>
+      CourseFilters(
+        distance: distance != null ? distance() : this.distance,
+        surface: surface != null ? surface() : this.surface,
+        shape: shape != null ? shape() : this.shape,
+        hideClosed: hideClosed ?? this.hideClosed,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CourseFilters &&
+      other.distance == distance &&
+      other.surface == surface &&
+      other.shape == shape &&
+      other.hideClosed == hideClosed;
+
+  @override
+  int get hashCode => Object.hash(distance, surface, shape, hideClosed);
+}
+
+/// The course fields the filter reads.
+class CourseFacets {
+  final double distanceM;
+
+  /// Null when the catalogue has no surface for the course.
+  final String? surface;
+  final String shape;
+  final String status;
+
+  const CourseFacets({
+    required this.distanceM,
+    required this.surface,
+    required this.shape,
+    required this.status,
+  });
+}
+
+/// Whether a course passes every facet that is set. A course whose distance
+/// cannot be read, or that has no surface, fails a distance or surface filter
+/// rather than slipping through it. The cases are
+/// `fixtures/course_filter_cases.json`, read on both sides.
+bool courseMatchesFilters(CourseFacets course, CourseFilters filters) {
+  if (filters.distance != null &&
+      courseDistanceBand(course.distanceM) != filters.distance) {
+    return false;
+  }
+  if (filters.surface != null && course.surface != filters.surface) {
+    return false;
+  }
+  if (filters.shape != null && course.shape != filters.shape) return false;
+  if (filters.hideClosed && course.status == 'closed') return false;
+  return true;
+}
+
+/// How many facets are set, for the Filters button's badge.
+int courseFilterCount(CourseFilters filters) =>
+    (filters.distance != null ? 1 : 0) +
+    (filters.surface != null ? 1 : 0) +
+    (filters.shape != null ? 1 : 0) +
+    (filters.hideClosed ? 1 : 0);
