@@ -130,8 +130,10 @@ void main() {
     final primary = AppTheme.light.colorScheme.primary;
     expect(button().style!.side?.resolve({})?.color, primary);
 
-    await tester.tapAt(const Offset(10, 600));
+    // Dismiss by tapping the barrier, inside the 800 x 600 test view.
+    await tester.tapAt(const Offset(10, 300));
     await tester.pumpAndSettle();
+    expect(find.byType(AppMenuRow), findsNothing);
     expect(button().style, isNull, reason: 'closing the menu lets it go');
   });
 
