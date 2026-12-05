@@ -26,7 +26,7 @@ when both sides exist.
 | Search bar | Floats on the map's top edge. A query of two letters or more also lists, at the top of the sheet, routes anywhere (`public_routes`) and places (the geocoder); a pick flies there and opens the route's card. The query, one line naming the layers that are on (`layerSummary`: "Routes · Park courses", or "Nothing shown"), and one Filters button. It is `FilterBar`, so the button, its badge and the sheet are the list pages' own. |
 | Filters badge | Counts the page's facets narrowed away from "any" (`filtersBadgeCount`): distance, surface, a lens other than Popular. Layers, the heat source and club pins are never counted: they choose what is drawn rather than narrow it. |
 | Filters sheet | "Show on the map" first: a switch per layer (`ListRow` toggle), its colour as a dot that matches the map (`mapLayerColour`), and a one-line note. The page's facets follow. Every change applies at once. |
-| Controls | One stack on the map's trailing edge: zoom + and − (WCAG 2.5.7's single-pointer zoom; decisions § 2878) above the round locate button. |
+| Controls | One stack on the map's trailing edge: zoom + and − (WCAG 2.5.7's single-pointer zoom; decisions § 2879) above the round locate button. |
 | Locate | One round button. A refused or impossible location (`locateAction`) is a note at the top of the sheet saying how to allow it, never a toast or a card over the map. |
 | Opening camera | `openCamera`: the last view this browser kept, else the reader's place when location is already granted (opening never asks), else a frame round everything shown. |
 | Bottom sheet | Everything that is not the map. Collapsed (the peek): the count in view and the layer line. Expanded: the list. A tapped pin or line turns it into that item's card, with at most two actions. Every-layer-off, error and empty notes (with the closest item) are sheet content (`sheetState`). From 64rem the sheet stands beside the map with the list open. |
@@ -79,7 +79,7 @@ redirect (Page list below).
 | Page | Status |
 |---|---|
 | `/explore` | On the template. |
-| `/routes?tab=explore`, `/routes/heatmap`, `/runs/heatmap`, `/parks` | Redirect to Explore with the layers and facets each showed (`lib/explore/legacy_redirects.ts`, decisions § 2878): `?show=routes`; `?show=routes,races,heat&clubs=1`; `?show=heat&heat=mine`; `?show=parks`, keeping `q` and `view=list`. |
+| `/routes?tab=explore`, `/routes/heatmap`, `/runs/heatmap`, `/parks` | Redirect to Explore with the layers and facets each showed (`lib/explore/legacy_redirects.ts`, decisions § 2879): `?show=routes`; `?show=routes,races,heat&clubs=1`; `?show=heat&heat=mine`; `?show=parks`, keeping `q` and `view=list`. |
 | `/segments`, `/parks?view=list` | Lists (the catalogue is in the sitemap); their Map opens Explore. |
 | Tool maps: route builder, privacy zones, live tracking, course pages | Owed: adopt the shared control stack, search bar style, credit placement and sheet without changing what they do. |
 | Mobile | Owed: `MapBrowsePage` in `ui_kit`, the Explore screen replacing the Routes tab's Explore views and `ParksScreen`. |

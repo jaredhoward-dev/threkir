@@ -35934,7 +35934,7 @@ Explore is drawn on `ParksMap` rather than a new map, because the parks' place g
 
 Folding the parks map, Explore routes, Explore segments and the two heatmaps into Explore with preset layers waits for Explore to carry their functions (route search anywhere, save, sort, the Featured filter, the heatmap lenses and club pins, the runner's own heat, an indexable segment list); redirecting them first would have removed working features. Races & courses' Map already opens Explore with Park courses and Races on. The tool maps and the mobile twin are owed on #1558; [explore_map.md](../features/explore_map.md) keeps the page list.
 
-## 2878. Explore takes over the separate map pages, with zoom buttons, server filters and a server nearest, and the old pages redirect to it
+## 2879. Explore takes over the separate map pages, with zoom buttons, server filters and a server nearest, and the old pages redirect to it
 
 Date 2026-12-05. Issue #1558, owner direction "do what the users would like the most", one reusable design for similar pages.
 

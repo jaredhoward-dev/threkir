@@ -1163,7 +1163,7 @@ never shown as an anonymous route on Explore's Routes layer, nor a
 park-course segment on its Segments layer. Races & courses' **Map** opens
 Explore with Park courses and Races on. The parks map itself is Explore now:
 `/parks` redirects to `/explore?show=parks` (keeping `q`), while the list
-(`/parks?view=list`), the region and park pages stay (decisions § 2878).
+(`/parks?view=list`), the region and park pages stay (decisions § 2879).
 
 ### Map first (decisions § 2612)
 
