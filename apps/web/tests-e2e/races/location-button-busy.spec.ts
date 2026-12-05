@@ -5,10 +5,11 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * A location fix can take up to its 15 s timeout. Until it answers, Use my
- * location on /races and Near me on /parks are busy: disabled, with
- * aria-busy, so a second tap neither starts another request nor reads as
- * ignored. The browser's geolocation is replaced by one that holds every
- * request until the test answers it, and counts them.
+ * location on /races is busy: disabled, with aria-busy, so a second tap
+ * neither starts another request nor reads as ignored; the parks map's locate
+ * button (Explore's, issue #1558) reads busy too. The browser's geolocation
+ * is replaced by one that holds every request until the test answers it, and
+ * counts them.
  */
 
 declare global {
@@ -63,17 +64,15 @@ test('Use my location on /races is busy until the fix answers', async ({ page })
 	await expect(button).toBeEnabled();
 });
 
-test('Near me on /parks is busy until the fix answers', async ({ page }) => {
+test("the parks map's locate button reads busy until the fix answers", async ({ page }) => {
 	await holdGeolocation(page);
-	await page.goto('/parks');
-	const button = page.getByTestId('parks-near-me');
+	await page.goto('/explore?show=parks');
+	const button = page.getByTestId('explore-locate');
 	await expect(button).toBeVisible({ timeout: 15_000 });
 	await button.click();
-	await expect(button).toBeDisabled();
 	await expect(button).toHaveAttribute('aria-busy', 'true');
-	await button.click({ force: true });
-	expect(await page.evaluate(() => window.__geoCalls)).toBe(1);
+	await expect.poll(() => page.evaluate(() => window.__geoCalls)).toBe(1);
 
 	await page.evaluate(() => window.__geoAnswer());
-	await expect(button).toBeEnabled();
+	await expect(button).toHaveAttribute('aria-busy', 'false');
 });

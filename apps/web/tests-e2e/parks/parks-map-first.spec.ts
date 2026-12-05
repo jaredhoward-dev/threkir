@@ -4,12 +4,12 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
- * Park courses are map-first at phone width (decisions § 2612): the index is
- * a map of parks with a list sheet over its foot naming the parks in view by
- * place (issue #1548), whose Full list is its own view (back returns to the
- * map), and a park page opens on its map, with roomy
- * course cards under it; a card previews its course in a floating card with
- * See the route and Board, and the notices sit in About this park.
+ * Park courses are map-first at phone width (decisions § 2612): the parks map
+ * is Explore with Park courses on (issue #1558), which plain `/parks` opens,
+ * and the parks list is `/parks?view=list`, whose Map button opens Explore
+ * with its search. A park page opens on its map, with roomy course cards
+ * under it; a card previews its course in a floating card with See the route
+ * and Board, and the notices sit in About this park.
  *
  * Planted (service role) in one park under a unique slug at (36.4, -79.6),
  * which no seed row or other spec uses, and removed afterwards. Two more
@@ -177,93 +177,87 @@ test.afterAll(async () => {
 test.describe('park courses on a phone', () => {
 	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
 
-	test('the index is a map with a list sheet; Full list opens the parks as a list and back returns to the map', async ({
+	test('/parks opens Explore with Park courses on; the list is its own URL and its Map button carries the search', async ({
 		page,
 	}) => {
 		await page.goto('/parks');
-		const sheet = page.getByTestId('parks-sheet');
-		await expect(sheet).toBeVisible({ timeout: 15_000 });
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText(/\d+ parks? in view|No parks in view/);
-		await expect(page.getByTestId('parks-search')).toBeVisible();
-		await expect(page.getByTestId('parks-list')).toBeHidden();
+		await expect(page).toHaveURL(/\/explore\?show=parks$/);
+		await expect(page.getByTestId('explore-summary')).toHaveText('Park courses', { timeout: 15_000 });
+
+		await page.goto(`/parks?view=list&q=${encodeURIComponent(TAG)}`);
+		await expect(page.getByTestId('parks-list')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-card').filter({ hasText: PARK_NAME })).toHaveCount(1);
+		await expect(page.getByTestId('explore-map')).toHaveCount(0);
 		// The intro is one tap away, behind How park courses work.
 		await expect(page.getByText('Standing time-trial courses')).toHaveCount(0);
 
-		await page.getByTestId('parks-full-list').click();
-		await expect(page).toHaveURL(/\/parks\?view=list$/);
-		await expect(page.getByTestId('parks-list')).toBeVisible();
-		await expect(sheet).toBeHidden();
-
-		await page.goBack();
-		await expect(page).toHaveURL(/\/parks$/);
-		await expect(sheet).toBeVisible();
-		await expect(page.getByTestId('parks-list')).toBeHidden();
-
-		// A drag up on the sheet's grip opens the full list too.
-		const grip = await page.getByTestId('parks-sheet-grip').boundingBox();
-		await page.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
-		await page.mouse.down();
-		await page.mouse.move(grip!.x + grip!.width / 2, grip!.y - 80, { steps: 5 });
-		await page.mouse.up();
-		await expect(page).toHaveURL(/\/parks\?view=list$/);
-		await page.getByTestId('parks-map-button').click();
-		await expect(page).toHaveURL(/\/parks$/);
-		await expect(sheet).toBeVisible();
+		const map = page.getByTestId('parks-map-button');
+		await expect(map).toHaveAttribute('href', `/explore?show=parks&q=${encodeURIComponent(TAG)}`);
+		await map.click();
+		await page.waitForURL(/\/explore\?show=parks&q=/);
+		await expect(page.getByTestId('explore-search')).toHaveValue(TAG);
 	});
 
-	test("a park's pin names it with its course count and opens it", async ({ page }) => {
-		await page.goto(`/parks?q=${encodeURIComponent(TAG)}`);
+	test("a park's pin names it with its course count, and its card opens it", async ({ page }) => {
+		await page.goto(`/explore?show=parks&q=${encodeURIComponent(TAG)}`);
 		// The signed-in reader accepted the cookie notice, so the map draws at once.
-		await expect(page.getByTestId('parks-map-consent')).toHaveCount(0);
-		await expect(page.getByTestId('parks-near-me')).toBeVisible();
+		await expect(page.getByTestId('explore-map-consent')).toHaveCount(0);
 		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
 		await expect(pin).toHaveCount(1, { timeout: 15_000 });
 		await expect(pin).toHaveAccessibleName(`${PARK_NAME}, 2 courses`);
 		// The count says what it counts (issue #1508), in a tag on the chip.
 		await expect(pin.locator('.park-pin-count')).toHaveText('2 courses');
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('1 park in view');
-		await expect(page.getByTestId('parks-sheet-place')).toHaveText('Virginia');
+		await expect(page.getByTestId('explore-count')).toHaveText('1 in view');
 		// The basemap credit MapTiler and OpenStreetMap require stays on screen,
-		// above the list sheet rather than under it (issue #1484).
-		const credit = page.getByTestId('parks-map').locator('.maplibregl-ctrl-attrib');
+		// above the sheet rather than under it (issue #1484).
+		const credit = page.getByTestId('explore-map').locator('.maplibregl-ctrl-attrib');
 		await expect(credit).toBeVisible();
 		const creditBox = await credit.boundingBox();
-		const sheetBox = await page.getByTestId('parks-sheet').boundingBox();
+		const sheetBox = await page.getByTestId('explore-sheet').boundingBox();
 		expect(creditBox && sheetBox && !overlaps(creditBox, sheetBox), 'the sheet covers the map credit').toBe(true);
 		await pin.click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText(PARK_NAME);
+		await page.getByTestId('explore-card-open').click();
 		await page.waitForURL(`**${PARK_PATH}`);
 	});
 
-	test('a failed course read leaves the count off the pins, says so, and its retry reads them', async ({ page }) => {
+	test('a failed course read leaves the count off the pins', async ({ page }) => {
+		await page.route('**/rest/v1/park_courses?*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' }),
+		);
+		// The planted park has no centroid; the far one with a stored centroid
+		// is pinned without its courses, and says nothing about how many.
+		await page.goto(`/explore?show=parks&q=${WIDE}`);
+		const wide = page.getByTestId('parks-map-pin').filter({ hasText: WIDE_NAME });
+		await expect(wide).toHaveCount(1, { timeout: 15_000 });
+		await expect(wide).toHaveAccessibleName(WIDE_NAME);
+		await expect(wide.locator('.park-pin-count')).toHaveCount(0);
+	});
+
+	test('a failed course read on the list says so, and its retry reads them', async ({ page }) => {
 		let failCourses = true;
 		await page.route('**/rest/v1/park_courses?*', (route) =>
 			failCourses
 				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"down"}' })
 				: route.continue(),
 		);
-		await page.goto(`/parks?q=${encodeURIComponent(TAG)}`);
+		await page.goto(`/parks?view=list&q=${encodeURIComponent(TAG)}`);
 		const failed = page.getByTestId('parks-courses-failed');
 		await expect(failed).toBeVisible({ timeout: 15_000 });
-		// The planted park has no centroid; the far one with a stored centroid
-		// is pinned without its courses, and says nothing about how many.
-		await page.getByTestId('parks-search').fill(WIDE);
-		const wide = page.getByTestId('parks-map-pin').filter({ hasText: WIDE_NAME });
-		await expect(wide).toHaveCount(1, { timeout: 15_000 });
-		await expect(wide).toHaveAccessibleName(WIDE_NAME);
-		await expect(wide.locator('.park-pin-count')).toHaveCount(0);
+		const card = page.getByTestId('park-card').filter({ hasText: PARK_NAME });
+		await expect(card).toHaveCount(1);
+		await expect(card).not.toContainText('2 courses');
 
 		failCourses = false;
-		await page.getByTestId('parks-search').fill(TAG);
 		await page.getByTestId('parks-courses-retry').click();
 		await expect(failed).toHaveCount(0);
-		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
-		await expect(pin).toHaveAccessibleName(`${PARK_NAME}, 2 courses`);
+		await expect(card).toContainText('2 courses');
 	});
 
 	test('parks whose pills would overlap share one marker for their state that zooms in until each has its own', async ({
 		page,
 	}) => {
-		await page.goto(`/parks?q=${PAIR}`);
+		await page.goto(`/explore?show=parks&q=${PAIR}`);
 		const group = page.getByTestId('parks-map-group');
 		await expect(group).toHaveCount(1, { timeout: 15_000 });
 		// A count bubble (issue #1556): the place is in its name, not its face.
@@ -272,14 +266,11 @@ test.describe('park courses on a phone', () => {
 		await expect(group).toHaveAttribute('title', '2 parks in Virginia. Zoom in to see them');
 		const bubble = (await group.locator('.park-marker-chip').boundingBox())!;
 		expect(bubble.width, 'the bubble is no wider than a tap target needs').toBeLessThanOrEqual(56);
-		// The marker sits on one of its parks, never between them (issue #1548):
-		// its dot is where the sheet's first park, the lead, is.
-		await expect(page.getByTestId('parks-sheet-park')).toHaveCount(2);
 		// Filled opaque, so the map's labels do not read through it (issue #1485).
 		const fill = await group.locator('.park-marker-chip').evaluate((el) => getComputedStyle(el).backgroundColor);
 		expect(fill, 'the group chip is see-through').toMatch(/^rgb\(/);
 		await expect(page.getByTestId('parks-map-pin')).toHaveCount(0);
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('2 parks in view');
+		await expect(page.getByTestId('explore-count')).toHaveText('2 in view');
 		await group.click();
 		for (const name of PAIR_NAMES) {
 			await expect(page.getByTestId('parks-map-pin').filter({ hasText: name })).toHaveCount(1, { timeout: 15_000 });
@@ -287,36 +278,12 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByTestId('parks-map-group')).toHaveCount(0);
 	});
 
-	test('the sheet counts the parks in view by state, and a state row lists that state and fits the map to it', async ({ page }) => {
-		await page.goto(`/parks?q=${STATES}`);
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('2 parks in view', { timeout: 15_000 });
-		await expect(page.getByTestId('parks-sheet-place')).toHaveText('South');
-		const rows = page.getByTestId('parks-sheet-region');
-		await expect(rows).toHaveCount(2);
-		const carolina = rows.filter({ hasText: 'North Carolina' });
-		await expect(carolina).toContainText('1 park');
-		await carolina.click();
-		// The row lists that state's parks at once, whatever else the fitted
-		// view still shows (issue #1556: the row only moved the map, so the
-		// sheet went on counting states and the tap read as nothing).
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('1 park in North Carolina');
-		await expect(page.getByTestId('parks-sheet-all')).toBeVisible();
-		// The fit is not the reader moving the map: the list stays.
-		await page.waitForTimeout(1_000);
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('1 park in North Carolina');
-		const park = page.getByTestId('parks-sheet-park');
-		await expect(park).toHaveCount(1);
-		await expect(park).toContainText(STATE_PARKS[1].name);
-		await park.click();
-		await page.waitForURL(`**/parks/us-nc/e2e-state-row-1-${STATES}`);
-	});
-
 	test('a place marker zoomed out stands on one of its parks, and its tap fits exactly them until they part', async ({
 		page,
 	}) => {
-		await page.goto(`/parks?q=${STATES}`);
+		await page.goto(`/explore?show=parks&q=${STATES}`);
 		await expect(page.getByTestId('parks-map-pin')).toHaveCount(2, { timeout: 15_000 });
-		const zoomOut = page.getByTestId('parks-map').getByRole('button', { name: 'Zoom out' });
+		const zoomOut = page.getByTestId('explore-zoom-out');
 		const group = page.getByTestId('parks-map-group');
 		// Out until the two states' chips meet: one marker names the census region.
 		await expect
@@ -337,35 +304,32 @@ test.describe('park courses on a phone', () => {
 			await expect(page.getByTestId('parks-map-pin').filter({ hasText: p.name })).toHaveCount(1, { timeout: 15_000 });
 		}
 		await expect(group).toHaveCount(0);
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('2 parks in view');
-		// Both parks landed inside the map, clear of the sheet over its foot.
-		const sheetTop = (await page.getByTestId('parks-sheet').boundingBox())!.y;
-		const mapBox = (await page.getByTestId('parks-map').boundingBox())!;
+		await expect(page.getByTestId('explore-count')).toHaveText('2 in view');
+		// Both parks landed inside the map.
+		const mapBox = (await page.getByTestId('explore-map').boundingBox())!;
 		for (const p of STATE_PARKS) {
 			const d = (await page.getByTestId('parks-map-pin').filter({ hasText: p.name }).locator('.park-marker-dot').boundingBox())!;
-			expect(d.y + d.height, `${p.name} sits above the sheet`).toBeLessThanOrEqual(sheetTop);
 			expect(d.x).toBeGreaterThanOrEqual(mapBox.x);
 			expect(d.x + d.width).toBeLessThanOrEqual(mapBox.x + mapBox.width);
 		}
 		expect(dot, 'the group marker had a dot').not.toBeNull();
 	});
 
-	test('parks on one spot, which no zoom parts, list in the sheet when their marker is tapped', async ({ page }) => {
-		await page.goto(`/parks?q=${SPOT}`);
+	test('parks on one spot, which no zoom parts, are offered as a pick when their marker is tapped', async ({ page }) => {
+		await page.goto(`/explore?show=parks&q=${SPOT}`);
 		const group = page.getByTestId('parks-map-group');
 		await expect(group).toHaveCount(1, { timeout: 15_000 });
 		await expect(group).toHaveAccessibleName('2 parks here. Show them in the list');
 		await group.click();
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('2 parks here');
-		const parks = page.getByTestId('parks-sheet-park');
+		const parks = page.locator('[data-testid^="explore-pick-parks-"]');
 		await expect(parks).toHaveCount(2);
 		for (const name of SPOT_NAMES) await expect(parks.filter({ hasText: name })).toHaveCount(1);
-		await page.getByTestId('parks-sheet-all').click();
-		await expect(page.getByTestId('parks-sheet-title')).toHaveText('2 parks in view');
+		await parks.filter({ hasText: SPOT_NAMES[0] }).click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText(SPOT_NAMES[0]);
 	});
 
 	test('a long park name is cut on one line and its chip stays on screen at the edge', async ({ page }) => {
-		await page.goto(`/parks?q=${WIDE}`);
+		await page.goto(`/explore?show=parks&q=${WIDE}`);
 		const pin = page.getByTestId('parks-map-pin').filter({ hasText: WIDE_NAME });
 		await expect(pin).toHaveCount(1, { timeout: 15_000 });
 		await expect(pin).toHaveAccessibleName(`${WIDE_NAME}, 0 courses`);
@@ -498,7 +462,7 @@ test.describe('park courses on a phone', () => {
 
 	test('nothing scrolls sideways at 320 px', async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 640 });
-		for (const path of ['/parks', '/parks?view=list', PARK_PATH]) {
+		for (const path of ['/parks?view=list', PARK_PATH]) {
 			await page.goto(path);
 			await expect(page.getByTestId('park-back').or(page.getByTestId('parks-back-to-races'))).toBeVisible({ timeout: 15_000 });
 			const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

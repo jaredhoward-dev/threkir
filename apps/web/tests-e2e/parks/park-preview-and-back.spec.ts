@@ -132,12 +132,22 @@ test.describe('park preview and back', () => {
 		);
 	});
 
-	test('from the parks index, back names the index', async ({ page }) => {
-		await page.goto('/parks');
+	test('from the parks list, back names the list and returns to it', async ({ page }) => {
+		await page.goto('/parks?view=list');
 		await page.getByTestId('park-card').filter({ hasText: PARK_NAME }).click({ timeout: 15_000 });
 		await page.waitForURL(`**${PARK_PATH}`);
 		await expect(page.getByTestId('park-back')).toHaveAccessibleName('All park courses');
-		await expect(page.getByTestId('park-back')).toHaveAttribute('href', '/parks');
+		await expect(page.getByTestId('park-back')).toHaveAttribute('href', '/parks?view=list');
+	});
+
+	test('from the parks map on Explore, back returns to the map', async ({ page }) => {
+		await page.goto(`/explore?show=parks&q=${encodeURIComponent(TAG)}`);
+		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
+		await pin.click({ timeout: 15_000 });
+		await page.getByTestId('explore-card-open').click();
+		await page.waitForURL(`**${PARK_PATH}`);
+		await expect(page.getByTestId('park-back')).toHaveAccessibleName('Back');
+		await expect(page.getByTestId('park-back')).toHaveAttribute('href', /^\/explore\?show=parks/);
 	});
 
 	test('a direct link falls back: the park to Races & courses, the course to its park showing it', async ({ page }) => {
