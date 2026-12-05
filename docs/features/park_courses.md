@@ -1153,6 +1153,17 @@ list, `park_courses_screen.dart` for a park and a course). The OS and
 app-bar back pop the Navigator stack, so they already return to the screen
 the runner came from.
 
+### On Explore (decisions § 2876, issue #1558)
+
+Park courses are also a layer of the Explore map (`/explore`,
+[explore_map.md](explore_map.md)), drawn by the same `ParksMap` with the same
+grouping and count bubbles. There a park marker opens the park's card first
+(back closes it) and the card opens the park page. A park-course route is
+never shown as an anonymous route on Explore's Routes layer, nor a
+park-course segment on its Segments layer. Races & courses' **Map** opens
+Explore with Park courses and Races on; `/parks`, its list view and the region
+and park pages stay as below until Explore carries the index's functions.
+
 ### Map first (decisions § 2612)
 
 The owner reads at a large OS text size and found the list and the park page

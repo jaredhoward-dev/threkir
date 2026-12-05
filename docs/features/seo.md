@@ -70,6 +70,7 @@ module that carries English prose a reader would see.
 | `/nutrition/fuel` | CSR (app shell, **anon-reachable** so a Coach fuelling link opens in the phone's browser) | inline `<svelte:head>` title + `noindex` | — (`Disallow: /nutrition`, not in the sitemap) |
 | `/clubs/[slug]`, `/clubs/[slug]/events/[id]`, `/events/[id]`, `/live/[id]`, `/recap/[year]` | CSR (app shell) | generic shell + canonical | — (anon-reachable, shell-only) |
 | `/parks`, `/parks/[region]/[park]` | CSR (app shell, **anon-reachable**) | inline `<svelte:head>` title | — (not in the sitemap; see below) |
+| `/explore` | CSR (app shell, **anon-reachable**) | inline `<svelte:head>` title | — (not in the sitemap: a map whose content is the viewport and the `?show=` layers; the indexable pages stay the park, course and route pages it links to. Issue #1558, [explore_map.md](explore_map.md)) |
 | `/parks/[region]/[park]/[course]` | CSR (app shell, **anon-reachable**) | inline `<svelte:head>` title + canonical | — (folds onto `/share/course/…`) |
 | dashboard / feed / settings / … | CSR (app shell) | generic shell | — (auth-gated) |
 
