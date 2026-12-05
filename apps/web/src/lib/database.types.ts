@@ -8469,6 +8469,24 @@ export type Database = {
       }
       exercise_fold_case: { Args: { p_name: string }; Returns: string }
       expire_stale_export_jobs: { Args: never; Returns: number }
+      explore_nearest: {
+        Args: {
+          p_dist_max?: number
+          p_dist_min?: number
+          p_filter?: string
+          p_lat: number
+          p_layers?: string[]
+          p_lng: number
+        }
+        Returns: {
+          distance_m: number
+          id: string
+          lat: number
+          layer: string
+          lng: number
+          name: string
+        }[]
+      }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
       fetch_checkpoint_crossings_for_organiser: {
         Args: { p_event_id: string; p_instance_start: string }

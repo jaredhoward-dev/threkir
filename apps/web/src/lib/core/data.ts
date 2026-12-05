@@ -10545,8 +10545,15 @@ export async function fetchDiscoverableRoutesInBbox(bbox: {
 	/// filter. Ranges are resolved via `bandsToRanges` so the band
 	/// numbers stay owned by `distance_bands.ts`.
 	bands?: DistanceBandKey[];
+	/// One length range (`min` inclusive, `max` exclusive, null open-ended),
+	/// for a single-choice distance filter such as Explore's. Ignored when
+	/// bands are given.
+	range?: { min: number | null; max: number | null };
 }): Promise<DiscoverableRoutePin[]> {
-	const ranges = bandsToRanges(bbox.bands ?? []);
+	const ranges =
+		(bbox.bands?.length ?? 0) === 0 && bbox.range && (bbox.range.min !== null || bbox.range.max !== null)
+			? { min: [bbox.range.min ?? 0], max: [bbox.range.max] }
+			: bandsToRanges(bbox.bands ?? []);
 	const { data, error } = await supabase.rpc('discoverable_routes_in_bbox', {
 		p_min_lng: bbox.minLng,
 		p_min_lat: bbox.minLat,
@@ -10607,6 +10614,42 @@ export async function fetchUpcomingRacesInBbox(bbox: {
 	}
 	if (!data) return [];
 	return data as UpcomingRacePin[];
+}
+
+/// The closest route and the closest race to a point, for Explore's empty
+/// view (`explore_nearest`, migration 20280126100000). Each layer keeps its
+/// viewport read's visibility; routes follow the same lens and length range.
+/// At most one row per layer asked for, with its distance in metres.
+export interface ExploreNearest {
+	layer: 'routes' | 'races';
+	id: string;
+	name: string;
+	lng: number;
+	lat: number;
+	distance_m: number;
+}
+
+export async function fetchExploreNearest(at: {
+	lat: number;
+	lng: number;
+	layers: ('routes' | 'races')[];
+	filter?: DiscoverFilter;
+	range?: { min: number | null; max: number | null };
+}): Promise<ExploreNearest[]> {
+	if (at.layers.length === 0) return [];
+	const { data, error } = await supabase.rpc('explore_nearest', {
+		p_lat: at.lat,
+		p_lng: at.lng,
+		p_layers: at.layers,
+		p_filter: at.filter ?? 'popular',
+		p_dist_min: at.range?.min ?? null,
+		p_dist_max: at.range?.max ?? null,
+	}, { get: true });
+	if (error) {
+		console.warn('fetchExploreNearest failed', error);
+		throw dbError(error);
+	}
+	return ((data ?? []) as ExploreNearest[]).filter((r) => r.layer === 'routes' || r.layer === 'races');
 }
 
 // --- Gear tracking (decisions backlog item #7) ---
