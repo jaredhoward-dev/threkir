@@ -147,7 +147,7 @@ test('checkoutBaseProblem refuses a base whose extra parts would swallow the app
 		'https://pay.rev.cat/abc123#pro',
 		'https://pay.rev.cat/abc123/extra',
 		'https://pay.rev.cat:8443/abc123',
-		'https://user:pass@pay.rev.cat/abc123',
+		'https://user:pass@pay.rev.cat/abc123', // trufflehog:ignore -- placeholder credentials the test asserts are refused
 	]) {
 		assert.notEqual(checkoutBaseProblem(bad), null, bad);
 		assert.equal(buildCheckoutUrl(bad, 'user-1'), null, `${bad} must not build a URL`);

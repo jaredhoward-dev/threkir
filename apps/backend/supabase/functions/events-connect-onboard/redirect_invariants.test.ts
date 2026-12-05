@@ -75,7 +75,7 @@ Deno.test('validateReturnUrl — the classic origin-confusion payloads are all r
     'https://app.threkir.com./x',
     'http://app.threkir.com/x',
     'https://app.threkir.com:8443/x',
-    'https://app.threkir.com:443@evil.com/x',
+    'https://app.threkir.com:443@evil.com/x', // trufflehog:ignore -- placeholder userinfo the test asserts is rejected
     '//app.threkir.com/x',
     '/settings/payouts',
     'app.threkir.com',
