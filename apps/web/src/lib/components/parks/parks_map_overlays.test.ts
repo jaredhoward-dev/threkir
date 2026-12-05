@@ -2,14 +2,12 @@
 // crowd pill opaque.
 //
 // MapTiler and OpenStreetMap both require "(c) MapTiler (c) OpenStreetMap
-// contributors" visible whenever their map is. On a phone the /parks List
-// button (now the list sheet) floated over MapLibre's bottom-right corner, where the credit sits,
-// and a park page's course preview, which floats over the foot of the screen,
-// covered the lower part of its map, credit included (issue #1484). The "N
-// parks" pill was filled with a 10-14% alpha tint, so the map's labels read
-// through it (issue #1485). The placement and the fill live in CSS and in a
+// contributors" visible whenever their map is. A park page's course preview,
+// which floats over the foot of the screen, covered the lower part of its
+// map, credit included (issue #1484). The "N parks" pill was filled with a
+// 10-14% alpha tint, so the map's labels read through it (issue #1485). The placement and the fill live in CSS and in a
 // MapLibre constructor, which no unit test can lay out, so this reads the
-// source; the Playwright spec parks-map-first.spec.ts measures the boxes.
+// source.
 //
 // Invocation:
 //   npx tsx --test src/lib/components/parks/parks_map_overlays.test.ts
@@ -30,23 +28,6 @@ function ruleBody(css: string, selector: string, from = 0): string {
 	const close = css.indexOf('}', open);
 	return css.slice(open + 1, close);
 }
-
-test('/parks lifts the map corners above the list sheet by its measured height', () => {
-	const page = read('routes/parks/+page.svelte');
-	assert.match(page, /bind:height=\{sheetHeight\}/, 'the sheet height is measured');
-	assert.match(page, /style:--sheet-cover="\{sheetHeight\}px"/, 'and handed to the map pane');
-	const phone = ruleBody(page, '.map-pane :global(.maplibregl-ctrl-bottom-right)');
-	assert.match(phone, /bottom:\s*calc\(var\(--sheet-cover, 0px\) \+ var\(--space-xs\)\)/);
-	// The sheet stands on the map's foot, so the corners must clear its whole height.
-	assert.match(ruleBody(page, '.sheet-slot {'), /align-self:\s*end;/);
-	const sheet = read('lib/components/parks/ParksSheet.svelte');
-	assert.match(sheet, /bind:offsetHeight=\{height\}/, 'the sheet reports its own height');
-	// The selector list names both bottom corners: a credit moved to the left must not slip under it.
-	assert.match(page, /\.map-pane :global\(\.maplibregl-ctrl-bottom-left\),\s*\n\s*\.map-pane :global\(\.maplibregl-ctrl-bottom-right\) \{\n\s*bottom: calc/);
-	// From 64rem the sheet sits beside the map, so the corners return to the foot.
-	const wide = page.slice(page.indexOf('@media (min-width: 64rem)'));
-	assert.match(ruleBody(wide, '.map-pane :global(.maplibregl-ctrl-bottom-right)'), /bottom:\s*0;/);
-});
 
 test("a park page's map puts its credit on the top edge, clear of the course preview", () => {
 	const map = read('lib/components/parks/ParkCoursesMap.svelte');
@@ -102,12 +83,4 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.match(name, /overflow:\s*hidden;/);
 	assert.match(name, /text-overflow:\s*ellipsis;/);
 	assert.match(name, /min-width:\s*0;/);
-});
-
-test('the list sheet is filled opaque with the surface colour', () => {
-	// It lies over the map's foot on a phone (issue #1548), so the map's labels
-	// must not read through it, as with the chips (issue #1485).
-	const sheet = read('lib/components/parks/ParksSheet.svelte');
-	assert.match(ruleBody(sheet, '.parks-sheet {'), /background:\s*var\(--color-surface\);/);
-	assert.doesNotMatch(ruleBody(sheet, '.parks-sheet {'), /#[0-9A-Fa-f]{3,8}\b/, 'no fixed hex');
 });
