@@ -685,6 +685,9 @@ void main() {
           onSelected: onSelected,
           itemKey: Key('item-$label'),
         );
+    // Three entries, so they stay behind the ⋮ rather than show as buttons.
+    List<HubMenuItem> three(HubMenuItem first) =>
+        [first, item('Second', () {}), item('Third', () {})];
 
     testWidgets('the hub shows the active tab\'s menu in its bar, and none on '
         'a tab without one', (tester) async {
@@ -693,7 +696,7 @@ void main() {
         home: _Hub(bodies: [
           HubTabBody(
             title: 'Runs',
-            menu: [item('Add past run', () => added++)],
+            menu: three(item('Add past run', () => added++)),
             body: const Text('runs'),
           ),
           const HubTabBody(title: 'Plans', body: Text('plans')),
@@ -725,6 +728,57 @@ void main() {
       expect(menuButton, findsOneWidget);
     });
 
+    testWidgets('one or two entries are labelled buttons under the controls, '
+        'with no ⋮', (tester) async {
+      var added = 0;
+      var imported = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: _Hub(bodies: [
+          HubTabBody(
+            title: 'Runs',
+            menu: [
+              item('Add past run', () => added++),
+              item('Import', () => imported++),
+            ],
+            body: const Text('runs'),
+          ),
+        ]),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(menuButton, findsNothing);
+      for (final label in ['Add past run', 'Import']) {
+        expect(
+          find.descendant(
+            of: find.byType(OutlinedButton),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.byKey(const Key('item-Add past run')));
+      await tester.tap(find.byKey(const Key('item-Import')));
+      expect((added, imported), (1, 1));
+    });
+
+    testWidgets('on its own, one or two entries are buttons too',
+        (tester) async {
+      var imported = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: HubTabBody(
+          title: 'Runs',
+          menu: [item('Import', () => imported++)],
+          body: const Text('content'),
+        ),
+      ));
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: menuButton),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('item-Import')));
+      expect(imported, 1);
+    });
+
     testWidgets('a hub can name its ⋮', (tester) async {
       final actions = HubPrimaryActions()
         ..publishMenu(0, [item('Import', () {})]);
@@ -743,7 +797,7 @@ void main() {
       final key = GlobalKey<_SelectableState>();
       await tester.pumpWidget(MaterialApp(
         home: _Hub(bodies: [
-          _Selectable(key: key, menu: [item('Import', () {})]),
+          _Selectable(key: key, menu: three(item('Import', () {}))),
         ]),
       ));
       await tester.pump();
@@ -765,7 +819,7 @@ void main() {
       var which = '';
       Widget body(String tag) => HubTabBody(
             title: 't',
-            menu: [item('Go', () => which = tag)],
+            menu: three(item('Go', () => which = tag)),
             body: const SizedBox(),
           );
       final key = GlobalKey<_SwapState>();
@@ -792,7 +846,7 @@ void main() {
             key: key,
             a: HubTabBody(
               title: 't',
-              menu: [item('Go', () {})],
+              menu: three(item('Go', () {})),
               body: const SizedBox(),
             ),
             b: const SizedBox(),
@@ -812,7 +866,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: HubTabBody(
           title: 'Runs',
-          menu: [item('Import', () => imported++)],
+          menu: three(item('Import', () => imported++)),
           body: const Text('content'),
         ),
       ));

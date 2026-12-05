@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox, ScrollDirection;
 
 import '../motion.dart';
+import '../theme/spacing.dart';
+import 'app_menu.dart';
 import 'filter_bar.dart';
 import 'pushed_page.dart';
+import 'toolbar_actions.dart';
 
 /// A page's one primary action, as a value its page template places: the
 /// hub's extended FAB on a hub tab, the extended FAB on a pushed page. A
@@ -60,13 +63,16 @@ class PrimaryAction {
 }
 
 /// One entry in a tab's overflow menu: an action people take now and then,
-/// which would otherwise hold the FAB or a slot in the control row.
+/// which would otherwise hold the FAB or a slot in the control row. With one
+/// or two of them a tab shows them as labelled buttons under its controls
+/// instead of behind a ⋮ ([fitsAsLabelledButtons]).
 @immutable
 class HubMenuItem {
   const HubMenuItem({
     required this.label,
     required this.icon,
     required this.onSelected,
+    this.description,
     this.itemKey,
   });
 
@@ -74,11 +80,25 @@ class HubMenuItem {
   final IconData icon;
   final VoidCallback onSelected;
 
+  /// What the entry does, in one line under its label in the menu.
+  final String? description;
+
   /// The rendered entry's key, for a test to find it by.
   final Key? itemKey;
 
   bool looksLike(HubMenuItem other) =>
-      other.label == label && other.icon == icon && other.itemKey == itemKey;
+      other.label == label &&
+      other.icon == icon &&
+      other.description == description &&
+      other.itemKey == itemKey;
+
+  AppBarAction toAction() => AppBarAction(
+        key: itemKey,
+        icon: Icon(icon),
+        label: label,
+        description: description,
+        onPressed: onSelected,
+      );
 }
 
 bool _menusLookAlike(List<HubMenuItem>? a, List<HubMenuItem>? b) {
@@ -90,6 +110,9 @@ bool _menusLookAlike(List<HubMenuItem>? a, List<HubMenuItem>? b) {
   return true;
 }
 
+bool _menuAsButtons(List<HubMenuItem> menu) =>
+    fitsAsLabelledButtons([for (final m in menu) m.toAction()]);
+
 /// A ⋮ button opening the entries [read] returns. It reads them again when
 /// the menu opens and when an entry is picked, so a hub calls the newest
 /// closures a body has published, not the ones it had when it last built.
@@ -98,29 +121,10 @@ Widget _menuButton(
   List<HubMenuItem> Function() read, {
   String? tooltip,
 }) =>
-    PopupMenuButton<int>(
+    AppMenuButton(
       key: const Key('hub-menu'),
-      icon: const Icon(Icons.more_vert),
-      tooltip: tooltip ?? MaterialLocalizations.of(context).showMenuTooltip,
-      onSelected: (i) {
-        final now = read();
-        if (i < now.length) now[i].onSelected();
-      },
-      itemBuilder: (_) {
-        final items = read();
-        return [
-          for (var i = 0; i < items.length; i++)
-            PopupMenuItem<int>(
-              key: items[i].itemKey,
-              value: i,
-              child: ListTile(
-                leading: Icon(items[i].icon),
-                title: Text(items[i].label),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-        ];
-      },
+      tooltip: tooltip,
+      read: () => [for (final m in read()) m.toAction()],
     );
 
 /// The primary actions a hub's tab bodies have published, by tab. The hub
@@ -623,9 +627,16 @@ class _HubTabBodyState extends State<HubTabBody>
     });
   }
 
+  /// What goes behind the hub's ⋮: nothing while rows are selected, as the
+  /// primary action hides, nor when the entries show as buttons.
+  List<HubMenuItem> get _hubMenu =>
+      widget.selection == null && !_menuAsButtons(widget.menu)
+          ? widget.menu
+          : const <HubMenuItem>[];
+
   /// The menu hides while rows are selected, as the primary action does.
   void _publishMenu(HubTabScope scope) {
-    final menu = widget.selection == null ? widget.menu : const <HubMenuItem>[];
+    final menu = _hubMenu;
     if (_menusLookAlike(menu, scope.actions.menuOf(scope.tab))) {
       // Same entries: keep the newest closures without a rebuild.
       if (menu.isNotEmpty) {
@@ -635,9 +646,7 @@ class _HubTabBodyState extends State<HubTabBody>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(_scope, scope)) return;
-      final next = widget.selection == null
-          ? widget.menu
-          : const <HubMenuItem>[];
+      final next = _hubMenu;
       if (next.isEmpty &&
           !identical(scope.actions.menuOf(scope.tab), _publishedMenu)) {
         return;
@@ -674,6 +683,25 @@ class _HubTabBodyState extends State<HubTabBody>
       );
 
   Widget? _controls() {
+    final row = _controlRow();
+    final menu = widget.menu;
+    if (!_menuAsButtons(menu)) return row;
+    final buttons = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+          AppInsets.gutter, AppSpace.xs, AppInsets.gutter, AppSpace.xs),
+      child: LabelledActionButtons(
+        actions: [for (final m in menu) m.toAction()],
+      ),
+    );
+    if (row == null) return buttons;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [row, buttons],
+    );
+  }
+
+  Widget? _controlRow() {
     final filters = widget.filters;
     final actions = widget.actions;
     if (filters is FilterBar) return filters.withTrailing(actions);
@@ -690,6 +718,7 @@ class _HubTabBodyState extends State<HubTabBody>
       ),
     );
   }
+
 
   /// Always the same tree, refreshable or not, so a tab that turns its
   /// refresh on and off (a view switch) keeps the state under it.
@@ -985,7 +1014,7 @@ class _HubTabBodyState extends State<HubTabBody>
               : AppBar(
                   title: PageBarTitle(widget.title),
                   actions: [
-                    if (widget.menu.isNotEmpty)
+                    if (_hubMenu.isNotEmpty)
                       _menuButton(context, () => widget.menu),
                   ],
                 ),
