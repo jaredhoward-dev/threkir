@@ -510,45 +510,25 @@ class _RacesScreenState extends State<RacesScreen> {
           }),
         ),
         const SizedBox(height: 16),
-        Text(l.racesWhenGroup, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        // semantics-children: a group name, read once before the controls inside it
-        Semantics(
-          container: true,
-          label: l.racesWhenGroup,
-          child: Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: Text(l.racesWhenUpcoming),
-                selected: !_recent,
-                onSelected: (_) => apply(() => _setRecent(false)),
-              ),
-              ChoiceChip(
-                label: Text(l.racesWhenRecent),
-                selected: _recent,
-                onSelected: (_) => apply(() => _setRecent(true)),
-              ),
-            ],
-          ),
-        ),
-        if (_recent)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              l.racesWhenHint(recentWindowDays),
-              style: theme.textTheme.bodySmall,
+        FilterSheetGroup(
+          title: l.racesWhenGroup,
+          hint: _recent ? l.racesWhenHint(recentWindowDays) : null,
+          chips: [
+            ChoiceChip(
+              label: Text(l.racesWhenUpcoming),
+              selected: !_recent,
+              onSelected: (_) => apply(() => _setRecent(false)),
             ),
-          ),
-        const SizedBox(height: 16),
-        Text(l.racesDistanceGroup, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        // A Wrap, not a fixed-height lane: a chip needs 58 px at 2x
-        // OS text scale and a 40 px lane cropped its label (and stole
-        // its 48 dp tap target at 1.0x).
-        Wrap(
-          spacing: 8,
-          children: [
+            ChoiceChip(
+              label: Text(l.racesWhenRecent),
+              selected: _recent,
+              onSelected: (_) => apply(() => _setRecent(true)),
+            ),
+          ],
+        ),
+        FilterSheetGroup(
+          title: l.racesDistanceGroup,
+          chips: [
             for (final band in _distanceBands)
               ChoiceChip(
                 label: Text(_bandLabel(l, band)),
@@ -564,27 +544,8 @@ class _RacesScreenState extends State<RacesScreen> {
   List<Widget> _courseFilterControls(
       AppLocalizations l, ThemeData theme, void Function(VoidCallback) apply) {
     final f = _courseFilters;
-    Widget group(String title, List<Widget> chips, {String? hint}) => Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              // semantics-children: a group name, read once before the controls inside it
-              Semantics(
-                container: true,
-                label: title,
-                child: Wrap(spacing: 8, runSpacing: 4, children: chips),
-              ),
-              if (hint != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(hint, style: theme.textTheme.bodySmall),
-                ),
-            ],
-          ),
-        );
+    Widget group(String title, List<Widget> chips, {String? hint}) =>
+        FilterSheetGroup(title: title, chips: chips, hint: hint);
     Widget choice(String key, String label, bool selected,
             CourseFilters Function() next) =>
         ChoiceChip(
