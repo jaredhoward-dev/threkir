@@ -40,6 +40,7 @@ import {
 	MAP_HEAT_OPACITY,
 	mapHeatRamp,
 	mapZoneBoundary,
+	mapLayerColour,
 } from './basemap_contrast';
 
 function channels(hex: string): [number, number, number] {
@@ -430,5 +431,13 @@ test('a box name tag reads AA: its ink on its own box colour', () => {
 			const ratio = contrast(mapBoxInk(dark), fill);
 			assert.ok(ratio >= 4.5, `ink ${mapBoxInk(dark)} on ${fill}: ${ratio.toFixed(3)}:1`);
 		}
+	}
+});
+
+test('every Explore layer has its own colour on each basemap', () => {
+	const layers = ['routes', 'parks', 'races', 'segments', 'heat'] as const;
+	for (const dark of [true, false]) {
+		const colours = layers.map((l) => mapLayerColour(l, dark));
+		assert.equal(new Set(colours).size, layers.length, colours.join(' '));
 	}
 });
