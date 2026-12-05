@@ -176,7 +176,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<div class="list-controls">
+		<div class="list-controls" data-testid="segment-catalogue-controls">
 			<label class="sort">
 				<span>{m('exploreMap.sortLabel')}</span>
 				<select bind:value={sort} data-testid="segment-catalogue-sort" aria-describedby="segment-search-desc">
@@ -198,7 +198,7 @@
 				{m('parks.browseLink')}
 			</a>
 		</div>
-		<div class="list-search">
+		<div class="list-search" data-testid="segment-catalogue-search-row">
 			<AppSearchField
 				bind:value={query}
 				label={m('segments.browseSearchLabel')}
