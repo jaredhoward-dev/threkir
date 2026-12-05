@@ -553,7 +553,7 @@ class _CoachingScreenState extends State<CoachingScreen> {
       trailing: AppMenuButton(
         actions: [
           AppBarAction(
-            icon: const Icon(Icons.insights_outlined),
+            icon: const Icon(Icons.insights),
             label: l10n.coachingReview,
             description: l10n.coachingReviewDescription,
             onPressed: () => _openAthlete(a),

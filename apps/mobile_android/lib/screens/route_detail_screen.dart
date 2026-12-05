@@ -1031,7 +1031,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             if ((_isPublic || _isOwner) &&
                 widget.apiClient?.userId != null)
               AppBarAction(
-                icon: const Icon(Icons.send_outlined),
+                icon: const Icon(Icons.send),
                 label: l10n.routeDetailSendToFollower,
                 description: l10n.routeDetailSendToFollowerDescription,
                 onPressed: () => _sendToFollower(context),
@@ -1049,7 +1049,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               onPressed: () => _shareAs(context, 'gpx'),
             ),
             AppBarAction(
-              icon: const Icon(Icons.place_outlined),
+              icon: const Icon(Icons.place),
               label: l10n.routeDetailShareAsGpxMarkers,
               description: l10n.routeDetailShareAsGpxMarkersDescription,
               onPressed: () => _shareAs(context, 'gpx_markers'),
@@ -1073,7 +1073,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ),
             if (_appleWatchAvailable && !_appleWatchPushBusy)
               AppBarAction(
-                icon: const Icon(Icons.watch),
+                icon: const Icon(Icons.watch_outlined),
                 label: l10n.routeDetailSendToAppleWatch,
                 description: l10n.routeDetailSendToAppleWatchDescription,
                 onPressed: _sendRouteToAppleWatch,
