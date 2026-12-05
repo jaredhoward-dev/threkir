@@ -31,6 +31,15 @@ ParkMapPoint? _point(Object? p) {
   );
 }
 
+PlaceBox _placeBox(Object? raw) {
+  final b = raw as Map<String, dynamic>;
+  return (
+    width: (b['width'] as num).toDouble(),
+    height: (b['height'] as num).toDouble(),
+    groupWidth: (b['groupWidth'] as num).toDouble(),
+  );
+}
+
 PlacePark _placePark(Map<String, dynamic> p, ParkScreenPoint at) => (
   id: p['id'] as String,
   name: p['name'] as String,
@@ -48,7 +57,7 @@ Map<String, Object?> _groupJson(PlaceGroup g) => {
   'level': g.level.name,
   'key': g.key,
   'members': g.members,
-  'more': g.more,
+  'anchor': g.anchor,
 };
 
 typedef _Camera = ({ParkMapPoint center, double zoom});
@@ -203,12 +212,12 @@ void main() {
 
   for (final c in (_fixture['placeCases'] as List).cast<Map<String, dynamic>>()) {
     test('place: ${c['name']}', () {
-      final box = _box(_fixture['placeBox']);
+      final box = _placeBox(_fixture['placeBox']);
       final parks = [
         for (final p in (c['parks'] as List).cast<Map<String, dynamic>>())
           _placePark(p, _screen(p['at'])),
       ];
-      final got = groupByPlace(parks, width: box.width, height: box.height);
+      final got = groupByPlace(parks, box);
       expect([for (final g in got) _groupJson(g)], c['groups']);
       expect(
         [for (final g in got) ...g.members]..sort(),
@@ -216,28 +225,44 @@ void main() {
       );
       for (final g in got) {
         final members = [for (final i in g.members) parks[i]];
-        // The marker sits on its lead, the park listed first, which outranks the rest.
+        // Members are listed most courses first.
         for (final m in members.skip(1)) {
           expect(_before(members.first, m), isTrue,
               reason: '${members.first.id} leads ${m.id}');
         }
+        // The marker sits on its anchor, the member nearest the middle.
+        expect(g.members, contains(g.anchor));
+        final midX =
+            members.fold<double>(0, (t, m) => t + m.at.x) / members.length;
+        final midY =
+            members.fold<double>(0, (t, m) => t + m.at.y) / members.length;
+        double dist(PlacePark p) =>
+            (math.pow(p.at.x - midX, 2) + math.pow(p.at.y - midY, 2)).toDouble();
+        for (final m in members) {
+          expect(dist(parks[g.anchor]) <= dist(m), isTrue,
+              reason: '${parks[g.anchor].id} is nearest the middle');
+        }
         final codes = [for (final m in members) m.regionCode];
         if (g.level == PlaceLevel.park) expect(members.length, 1);
-        if (g.level == PlaceLevel.country && g.more == 0) {
+        // A group is named by a place every member is in, never by one of several.
+        if (g.level == PlaceLevel.country) {
           expect(codes.every((r) => countryOf(r) == g.key), isTrue);
         }
         if (g.level == PlaceLevel.censusRegion) {
-          expect(codes.every((r) => countryOf(r) == 'US'), isTrue,
-              reason: 'census regions are for the US only');
-          if (g.more == 0) {
-            expect(codes.every((r) => usCensusRegion(r) == g.key), isTrue);
-          }
+          expect(codes.every((r) => usCensusRegion(r) == g.key), isTrue);
         }
-        if (g.level == PlaceLevel.region && g.more == 0) {
+        if (g.level == PlaceLevel.region) {
           expect(codes.every((r) => r == g.key), isTrue);
         }
         if (g.level == PlaceLevel.area) {
-          expect(codes.every((r) => r == codes.first), isTrue);
+          expect(g.key, isNull);
+          expect(
+            codes.every((r) => r == codes.first) ||
+                !codes.every((r) => countryOf(r) == countryOf(codes.first)),
+            isTrue,
+            reason:
+                'an area is nearby parks in one state, or neighbours in no one country',
+          );
         }
       }
     });
@@ -281,7 +306,7 @@ void main() {
 
   for (final c in (_fixture['tapCases'] as List).cast<Map<String, dynamic>>()) {
     test('tap: ${c['name']}', () {
-      final box = _box(_fixture['tapBox']);
+      final box = _placeBox(_fixture['tapBox']);
       final raw = (c['parks'] as List).cast<Map<String, dynamic>>();
       final points = [for (final p in raw) _point(p['point'])!];
       List<PlaceGroup> placed(_Camera camera) => groupByPlace(
@@ -289,8 +314,7 @@ void main() {
               for (var i = 0; i < raw.length; i++)
                 _placePark(raw[i], _screenAt(points[i], camera)),
             ],
-            width: box.width,
-            height: box.height,
+            box,
           );
       final camera = _camera(c['camera'])!;
       final maxZoom = _frame(0).maxZoom;
