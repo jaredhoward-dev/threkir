@@ -97,7 +97,7 @@ async function plantRacePlan(userId: string): Promise<string> {
 async function exportPlan(page: Page, planId: string, item: RegExp): Promise<string> {
 	await page.goto(`/plans/${planId}`);
 	await expect(page.getByRole('heading', { level: 1, name: PLAN_NAME })).toBeVisible({ timeout: 10_000 });
-	await page.locator('.export-menu summary').click();
+	await page.getByTestId('plan-export-trigger').click();
 	const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: item }).click()]);
 	return readFileSync(await download.path(), 'utf-8');
 }

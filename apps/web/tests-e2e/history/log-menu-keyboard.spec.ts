@@ -6,8 +6,8 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 
 /**
- * The /history Log menu keeps the ARIA menu-button contract it shares with
- * the dashboard's Add or import menu (`MenuButton`): ArrowDown / ArrowUp on
+ * The /history Log menu keeps the ARIA menu-button contract every
+ * `ActionMenu` shares (`MenuButton`): ArrowDown / ArrowUp on
  * the trigger open it on the first / last item, Tab or Shift+Tab out closes
  * it, and a click on the trigger while it is open closes it rather than
  * closing and reopening.
@@ -17,7 +17,8 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
  * A clean saga user carries the one lift and one meal this spec plants: the
  * seed user's meals are not a fixed precondition, because the /nutrition
  * specs clear USER_A's recent food_log, and a shard that runs one of them
- * first leaves this menu at two items.
+ * first leaves two Log actions, which show as labelled buttons, not a menu
+ * (issue #1561).
  */
 test.describe('/history — Log menu keyboard and focus', () => {
 	let user: SagaUser;
@@ -57,6 +58,11 @@ test.describe('/history — Log menu keyboard and focus', () => {
 				await page.keyboard.press('ArrowDown');
 				await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 				await expect(run).toBeFocused();
+				// Each row says what it does, and the open menu's trigger is
+				// highlighted (issue #1561).
+				await expect(run).toHaveAccessibleDescription('A run you did without the app');
+				await expect(food).toHaveAccessibleDescription('A meal or snack and what was in it');
+				await expect(trigger).toHaveClass(/\bopen\b/);
 				await page.keyboard.press('ArrowUp');
 				await expect(food).toBeFocused();
 				await page.keyboard.press('Home');
