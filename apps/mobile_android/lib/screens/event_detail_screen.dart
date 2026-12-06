@@ -50,6 +50,7 @@ import '../widgets/gym_routine_picker.dart';
 import '../widgets/help_button.dart';
 import 'help_screen.dart' show openGuide;
 import '../widgets/session_plan_picker.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/race_preflight_dialog.dart';
@@ -243,6 +244,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// is in flight. One flag for both: each write clears the other column
   /// (decisions § 1884), so two in flight at once would race on the same row.
   bool _contentBusy = false;
+  final _open = SingleFlight();
 
   @override
   void initState() {
@@ -427,6 +429,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
     if (!mounted) return;
     setState(() => _contentBusy = false);
+    // single-flight: _contentBusy is set before the read and drops a second tap.
     final picked = await showModalBottomSheet<({String? id})>(
       context: context,
       isScrollControlled: true,
@@ -498,6 +501,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
     if (!mounted) return;
     setState(() => _contentBusy = false);
+    // single-flight: _contentBusy is set before the read and drops a second tap.
     final picked = await showModalBottomSheet<({String? id})>(
       context: context,
       isScrollControlled: true,
@@ -565,7 +569,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
           if (expansion != null && planId != null) ...[
             InkWell(
-              onTap: () => _openSessionPlan(planId),
+              onTap: () => _open.openOnce(() => _openSessionPlan(planId)),
               child: Text(
                 _sessionPlanTitle ?? '',
                 style: theme.textTheme.bodyLarge?.copyWith(
@@ -2626,7 +2630,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 TextButton(
                   onPressed: _raceBusy
                       ? null
-                      : () => _confirmRaceAction(_RaceAction.cancel),
+                      : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.cancel)),
                   child: Text(l10n.eventRaceCancel),
                 ),
               ],
@@ -2649,7 +2653,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 FilledButton.icon(
                   onPressed: _raceBusy
                       ? null
-                      : () => _confirmRaceAction(_RaceAction.end),
+                      : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
                   icon: const Icon(Icons.stop_circle),
                   label: Text(l10n.eventRaceEnd),
                 ),
@@ -2735,7 +2739,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   key: const ValueKey('race-cancel'),
                   onPressed: _raceBusy
                       ? null
-                      : () => _confirmRaceAction(_RaceAction.cancel),
+                      : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.cancel)),
                   child: Text(l10n.eventRaceCancel),
                 ),
               ],
@@ -2768,7 +2772,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   key: const ValueKey('race-end'),
                   onPressed: _raceBusy
                       ? null
-                      : () => _confirmRaceAction(_RaceAction.end),
+                      : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
                   icon: const Icon(Icons.stop_circle),
                   label: Text(selfTimed ? l10n.eventRaceEndEarly : l10n.eventRaceEnd),
                 ),

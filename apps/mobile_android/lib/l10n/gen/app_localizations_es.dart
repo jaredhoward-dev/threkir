@@ -6618,6 +6618,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventNotFound => 'Evento no encontrado.';
 
   @override
+  String get upcomingEventOpenFailed => 'No se pudo abrir este evento.';
+
+  @override
   String get eventLoadError =>
       'No se pudo cargar este evento. Toca Reintentar.';
 

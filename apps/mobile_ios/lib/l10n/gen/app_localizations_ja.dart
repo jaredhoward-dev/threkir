@@ -6115,6 +6115,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventNotFound => 'イベントが見つかりません。';
 
   @override
+  String get upcomingEventOpenFailed => 'このイベントを開けませんでした。';
+
+  @override
   String get eventLoadError => 'このイベントを読み込めませんでした。再試行してください。';
 
   @override

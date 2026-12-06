@@ -58,6 +58,7 @@ Future<PlanOverlapAction?> confirmPlanOverlap(
   // PlanOverlapDialog.
   final single = overlapping.length == 1 ? overlapping.single.name : null;
 
+  // single-flight: a helper; each caller holds a busy flag or openOnce across it.
   return showDialog<PlanOverlapAction>(
     context: context,
     builder: (ctx) {

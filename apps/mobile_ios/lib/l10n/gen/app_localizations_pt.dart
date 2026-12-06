@@ -6629,6 +6629,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventNotFound => 'Evento não encontrado.';
 
   @override
+  String get upcomingEventOpenFailed => 'Não foi possível abrir este evento.';
+
+  @override
   String get eventLoadError =>
       'Não foi possível carregar este evento. Toque em Tentar novamente.';
 
@@ -31696,6 +31699,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventNotFound => 'Evento não encontrado.';
+
+  @override
+  String get upcomingEventOpenFailed => 'Não foi possível abrir este evento.';
 
   @override
   String get eventLoadError =>

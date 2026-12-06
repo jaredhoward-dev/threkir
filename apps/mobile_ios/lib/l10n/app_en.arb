@@ -8621,6 +8621,10 @@
   "@eventNotFound": {
     "description": "Shown when the event does not exist"
   },
+  "upcomingEventOpenFailed": "Couldn't open this event.",
+  "@upcomingEventOpenFailed": {
+    "description": "Banner when tapping the next-event card on Home cannot open the event (its club could not be read, or the runner left it); offers Retry"
+  },
   "eventLoadError": "Couldn't load this event. Tap retry to try again.",
   "@eventLoadError": {
     "description": "Error shown when loading the event fails"

@@ -1740,6 +1740,7 @@
   "clubDetailGymRoutineAdopted": "ルーティンをあなたのジムルーティンに追加しました。",
   "clubDetailRoutineExerciseCount": "{n}種目",
   "eventNotFound": "イベントが見つかりません。",
+  "upcomingEventOpenFailed": "このイベントを開けませんでした。",
   "eventLoadError": "このイベントを読み込めませんでした。再試行してください。",
   "eventTimeoutError": "接続がタイムアウトしました。ネットワークを確認して再試行してください。",
   "eventDurationMin": "· {minutes}分",

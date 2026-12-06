@@ -2114,6 +2114,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final block = await _gpsStartBlock();
     if (block == null) return true;
     if (!mounted) return false;
+    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
     final choice = await showDialog<_NoGpsStartChoice>(
       context: context,
       builder: (ctx) {
@@ -2235,6 +2236,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       debugPrint('setBackgroundLocationNudgeDismissed failed: $e');
     }
     if (!mounted) return false;
+    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
     final choice = await showDialog<_BackgroundLocationChoice>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -2301,6 +2303,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       debugPrint('setBatteryOptHintShown failed: $e');
     }
     if (!mounted) return false;
+    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
     final openSettings = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

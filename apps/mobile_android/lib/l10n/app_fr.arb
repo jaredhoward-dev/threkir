@@ -1740,6 +1740,7 @@
   "clubDetailGymRoutineAdopted": "Routine ajoutée à vos routines de gym.",
   "clubDetailRoutineExerciseCount": "{n, plural, one{{n} exercice} other{{n} exercices}}",
   "eventNotFound": "Événement introuvable.",
+  "upcomingEventOpenFailed": "Impossible d'ouvrir cet événement.",
   "eventLoadError": "Impossible de charger cet événement. Touchez Réessayer.",
   "eventTimeoutError": "Délai de connexion dépassé. Vérifiez votre réseau et réessayez.",
   "eventDurationMin": "· {minutes} min",

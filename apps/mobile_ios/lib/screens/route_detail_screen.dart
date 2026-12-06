@@ -2196,6 +2196,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (!mounted) return;
 
     final eligible = adminClubsForRouteTransfer(myClubs);
+    // single-flight: _transferBusy is set before the clubs read and drops a second tap.
     final result = await showModalBottomSheet<TransferRouteResult>(
       context: context,
       isScrollControlled: true,
@@ -2272,6 +2273,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final body = signedIn
         ? routeDeleteConfirmLines(l10n, impact, isPublic: _isPublic).join(' ')
         : l10n.routeDetailDeleteBody;
+    // single-flight: _confirmDelete holds _deleteBusy across this whole body.
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

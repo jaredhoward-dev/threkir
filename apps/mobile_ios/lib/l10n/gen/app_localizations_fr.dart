@@ -6644,6 +6644,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventNotFound => 'Événement introuvable.';
 
   @override
+  String get upcomingEventOpenFailed => 'Impossible d\'ouvrir cet événement.';
+
+  @override
   String get eventLoadError =>
       'Impossible de charger cet événement. Touchez Réessayer.';
 
