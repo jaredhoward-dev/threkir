@@ -4,7 +4,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+	COURSE_DISTANCE_BANDS,
+	NO_COURSE_FILTERS,
 	anyTimeSearchHits,
+	courseDistanceBand,
+	courseFilterCount,
+	courseMatchesFilters,
 	orderAnyTimeCourses,
 	orderAnyTimeParks,
 	parkSearchMatches,
@@ -12,6 +17,9 @@ import {
 	type AnyTimeCourseKey,
 	type AnyTimeParkKey,
 	type AnyTimeSearchView,
+	type CourseDistanceBand,
+	type CourseFacets,
+	type CourseFilters,
 } from './any_time_courses';
 
 function course(over: Partial<AnyTimeCourseKey> & { slug: string }): AnyTimeCourseKey {
@@ -219,4 +227,52 @@ test('anyTimeSearchHits: a course matched by its own name is listed on its own',
 	assert.deepEqual(lake.courses.map((c) => c.courseName), ['Beaver Lake Trail', 'Lake Trail 5k']);
 	// "creek" names the Swift Creek park, so its loop is not listed again.
 	assert.deepEqual(anyTimeSearchHits(hitCourses, view, parkSearchTerms('creek')), { parkIds: ['swift'], courses: [] });
+});
+
+interface CourseFilterCases {
+	bands: { distanceM: number; band: CourseDistanceBand | null }[];
+	cases: { course: CourseFacets; filters: CourseFilters; expected: boolean }[];
+	counts: { filters: CourseFilters; count: number }[];
+}
+
+// The TS reader of fixtures/course_filter_cases.json, the case table this pair
+// shares with test/any_time_courses_test.dart.
+const courseFilterCases = JSON.parse(
+	readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../../../fixtures/course_filter_cases.json'), 'utf8'),
+) as CourseFilterCases;
+
+test('courseDistanceBand: contiguous bands cut at the race bands upper tolerances (shared fixture)', () => {
+	assert.ok(courseFilterCases.bands.length > 0);
+	for (const c of courseFilterCases.bands) {
+		assert.equal(courseDistanceBand(c.distanceM), c.band, JSON.stringify(c));
+	}
+	assert.equal(courseDistanceBand(Number.NaN), null);
+	assert.equal(courseDistanceBand(Number.POSITIVE_INFINITY), null);
+});
+
+test('courseDistanceBand: every readable distance lands in one of the offered bands', () => {
+	for (const m of [0, 1, 5499.9, 5500, 10999.9, 11000, 21999.9, 22000, 1e6]) {
+		const band = courseDistanceBand(m);
+		assert.ok(band !== null && COURSE_DISTANCE_BANDS.includes(band), String(m));
+	}
+});
+
+test('courseMatchesFilters: every set facet holds (shared fixture)', () => {
+	assert.ok(courseFilterCases.cases.length > 0);
+	for (const c of courseFilterCases.cases) {
+		assert.equal(courseMatchesFilters(c.course, c.filters), c.expected, JSON.stringify(c));
+	}
+});
+
+test('courseMatchesFilters: an unreadable distance fails a distance filter, passes none', () => {
+	const course: CourseFacets = { distanceM: Number.NaN, surface: 'trail', shape: 'loop', status: 'open' };
+	assert.equal(courseMatchesFilters(course, NO_COURSE_FILTERS), true);
+	assert.equal(courseMatchesFilters(course, { ...NO_COURSE_FILTERS, distance: 'upTo5k' }), false);
+});
+
+test('courseFilterCount: one per set facet (shared fixture)', () => {
+	for (const c of courseFilterCases.counts) {
+		assert.equal(courseFilterCount(c.filters), c.count, JSON.stringify(c));
+	}
+	assert.equal(courseFilterCount(NO_COURSE_FILTERS), 0);
 });

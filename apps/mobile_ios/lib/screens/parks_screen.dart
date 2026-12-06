@@ -159,9 +159,14 @@ class _ParksScreenState extends State<ParksScreen> {
   final _map = GlobalKey<ParksMapState>();
   final _sheet = DraggableScrollableController();
 
-  /// The parks of a spot the reader tapped, which no zoom parts; the sheet
-  /// lists them until the map moves.
+  /// The parks the sheet lists in place of the view's: a spot the reader
+  /// tapped, which no zoom parts, or a state whose row they tapped (issue
+  /// #1556: the row only moved the map, so the sheet still counted states).
+  /// Kept until the reader moves the map or goes back to the view.
   List<String>? _spot;
+
+  /// The state [_spot] is, when it came from a state's row.
+  String? _spotRegion;
 
   /// The map's last settled view; null until it reports one, when every park
   /// shown counts as in view.
@@ -434,11 +439,17 @@ class _ParksScreenState extends State<ParksScreen> {
         key: _map,
         pins: pins,
         onOpen: _openPark,
-        onView: (b) => setState(() {
+        onView: (b, byReader) => setState(() {
           _view = b;
-          _spot = null;
+          if (byReader) {
+            _spot = null;
+            _spotRegion = null;
+          }
         }),
-        onSpot: (ids) => setState(() => _spot = ids),
+        onSpot: (ids) => setState(() {
+          _spot = ids;
+          _spotRegion = null;
+        }),
         coveredBottom: _sheetCover,
       ),
       controls: [
@@ -458,12 +469,23 @@ class _ParksScreenState extends State<ParksScreen> {
           context,
           inView: inView,
           spot: spot,
-          onFit: (regionCode) => _map.currentState?.fitParks([
-            for (final p in pins)
-              if (p.regionCode == regionCode) p.point,
-          ]),
+          spotRegion: _spotRegion,
+          onFit: (regionCode) {
+            final parks = [
+              for (final p in pins)
+                if (p.regionCode == regionCode) p,
+            ];
+            setState(() {
+              _spot = [for (final p in parks) p.id];
+              _spotRegion = regionCode;
+            });
+            _map.currentState?.fitParks([for (final p in parks) p.point]);
+          },
           onOpenPark: _openPark,
-          onClearSpot: () => setState(() => _spot = null),
+          onClearSpot: () => setState(() {
+            _spot = null;
+            _spotRegion = null;
+          }),
         ),
       ),
       attribution: MapAttribution(darkBasemap: currentBasemapIsDark(context)),
@@ -473,7 +495,8 @@ class _ParksScreenState extends State<ParksScreen> {
 
 /// The parks list sheet's content (issue #1548), the twin of web's
 /// `ParksSheet`: what the map shows, by place. With parks in several states
-/// it counts each state, and a state's row fits the map to it ([onFit]);
+/// it counts each state, and a state's row lists that state's parks and fits
+/// the map to them ([onFit], issue #1556; [spotRegion] names the state);
 /// inside one state it lists the parks, each opening its page; a spot the
 /// reader tapped ([spot], parks no zoom parts) lists that spot's parks. A
 /// drag up shows every row; the top bar's Full list opens the parks as cards,
@@ -482,6 +505,7 @@ List<Widget> parksViewSheetSlivers(
   BuildContext context, {
   required List<ParkMapPin> inView,
   required List<ParkMapPin>? spot,
+  String? spotRegion,
   required ValueChanged<String> onFit,
   required ValueChanged<String> onOpenPark,
   required VoidCallback onClearSpot,
@@ -535,7 +559,12 @@ List<Widget> parksViewSheetSlivers(
               header: true,
               child: Text(
                 spot != null
-                    ? l10n.parksSheetHere(spot.length)
+                    ? spotRegion != null
+                        ? l10n.parksSheetInPlace(
+                            spot.length,
+                            regionName(spotRegion),
+                          )
+                        : l10n.parksSheetHere(spot.length)
                     : l10n.parksSheetInView(inView.length),
                 key: const Key('parks-sheet-title'),
                 style: theme.textTheme.titleMedium

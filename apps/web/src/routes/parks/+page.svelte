@@ -112,10 +112,12 @@
 	let mapShown = $state(hasAcceptedConsent());
 	const inView = $derived(mapShown && view ? pins.filter((p) => pointInView(p.point, view!)) : pins);
 
-	// The parks of a spot the reader tapped, which no zoom parts; the sheet
-	// lists them until the map moves.
-	let spotIds = $state<string[] | null>(null);
-	const spot = $derived(spotIds ? pins.filter((p) => spotIds!.includes(p.id)) : null);
+	// The parks the sheet lists in place of the view's: a spot the reader
+	// tapped, which no zoom parts, or a state whose row they tapped (issue
+	// #1556: the row only moved the map, so the sheet still counted states).
+	// Kept until the reader moves the map or goes back to the view.
+	let pick = $state<{ ids: string[]; regionCode: string | null } | null>(null);
+	const spot = $derived(pick ? pins.filter((p) => pick!.ids.includes(p.id)) : null);
 
 	const listOpen = $derived(page.url.searchParams.get('view') === 'list');
 	let listHeading = $state<HTMLElement | null>(null);
@@ -146,8 +148,10 @@
 		};
 	}
 
-	function fitRegion(regionCode: string) {
-		mapRef?.fitParks(pins.filter((p) => p.regionCode === regionCode).map((p) => p.point));
+	function pickRegion(regionCode: string) {
+		const parks = pins.filter((p) => p.regionCode === regionCode);
+		pick = { ids: parks.map((p) => p.id), regionCode };
+		mapRef?.fitParks(parks.map((p) => p.point));
 	}
 
 	function withView(list: boolean): string {
@@ -285,11 +289,11 @@
 					bind:this={mapRef}
 					parks={pins}
 					label={m('parks.mapLabel')}
-					onview={(b) => {
+					onview={(b, byReader) => {
 						view = b;
-						spotIds = null;
+						if (byReader) pick = null;
 					}}
-					onspot={(ids) => (spotIds = ids)}
+					onspot={(ids) => (pick = { ids, regionCode: null })}
 					cover={mapCover}
 					bind:consented={mapShown}
 					testid="parks-map"
@@ -306,9 +310,10 @@
 				<ParksSheet
 					{inView}
 					{spot}
+					spotRegion={pick?.regionCode ?? null}
 					rows={mapShown}
-					onfit={fitRegion}
-					onclearspot={() => (spotIds = null)}
+					onfit={pickRegion}
+					onclearspot={() => (pick = null)}
 					onfulllist={() => void openList()}
 					bind:height={sheetHeight}
 				/>

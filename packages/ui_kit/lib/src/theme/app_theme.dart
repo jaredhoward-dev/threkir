@@ -197,6 +197,12 @@ class AppTheme {
       inputDecorationTheme: InputDecorationThemeData(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
+      // A menu opens below the button that opened it, never over it: the
+      // Material 2 default drew it on top of the three dots, hiding what was
+      // just tapped.
+      popupMenuTheme: const PopupMenuThemeData(
+        position: PopupMenuPosition.under,
+      ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
         modalBackgroundColor: Colors.white,
@@ -391,6 +397,12 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationThemeData(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      // A menu opens below the button that opened it, never over it: the
+      // Material 2 default drew it on top of the three dots, hiding what was
+      // just tapped.
+      popupMenuTheme: const PopupMenuThemeData(
+        position: PopupMenuPosition.under,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: nightRaised,

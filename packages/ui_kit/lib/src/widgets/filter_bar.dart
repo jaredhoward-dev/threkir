@@ -918,7 +918,15 @@ Future<void> showFilterSheet({
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setSheet) => SheetScaffold(
         title: Text(title),
-        actions: Row(
+        // An OverflowBar, not a Row: a long reset label beside Done at a
+        // large text size stacks the two rather than overflowing.
+        actions: OverflowBar(
+          alignment: onReset == null
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.spaceBetween,
+          overflowAlignment: OverflowBarAlignment.end,
+          spacing: 8,
+          overflowSpacing: 4,
           children: [
             if (onReset != null)
               TextButton(
@@ -928,7 +936,6 @@ Future<void> showFilterSheet({
                 },
                 child: Text(resetLabel!),
               ),
-            const Spacer(),
             FilledButton(
               key: const Key('filter-sheet-done'),
               onPressed: () => Navigator.of(sheetContext).pop(),
@@ -940,4 +947,51 @@ Future<void> showFilterSheet({
       ),
     ),
   );
+}
+
+/// One group of choices in a Filters sheet ([showFilterSheet]): its title,
+/// the chips wrapping onto as many lines as they need (in a sheet, unlike the
+/// [FilterBar]'s one sideways-scrolling line), and an optional hint under
+/// them. A screen reader hears the title once as the group's name, then the
+/// chips.
+class FilterSheetGroup extends StatelessWidget {
+  final String title;
+  final List<Widget> chips;
+  final String? hint;
+
+  const FilterSheetGroup({
+    super.key,
+    required this.title,
+    required this.chips,
+    this.hint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hint = this.hint;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Text(title, style: theme.textTheme.titleSmall),
+          ),
+          const SizedBox(height: 8),
+          // semantics-children: a group name, read once before the controls inside it
+          Semantics(
+            container: true,
+            label: title,
+            child: Wrap(spacing: 8, runSpacing: 4, children: chips),
+          ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(hint, style: theme.textTheme.bodySmall),
+            ),
+        ],
+      ),
+    );
+  }
 }

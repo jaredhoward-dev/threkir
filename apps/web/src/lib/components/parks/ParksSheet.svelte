@@ -1,8 +1,9 @@
 <script lang="ts">
 	// The parks list sheet (issue #1548): what the map shows, by place. With
-	// parks in several states it counts each state, and a state's row fits the
-	// map to it; inside one state it lists the parks, each opening its page; a
-	// spot the reader tapped (parks no zoom parts) lists that spot's parks. On
+	// parks in several states it counts each state, and a state's row lists
+	// that state's parks and fits the map to them (issue #1556); inside one
+	// state it lists the parks, each opening its page; a spot the reader
+	// tapped (parks no zoom parts) lists that spot's parks. On
 	// a phone it sits over the foot of the map, half open, and a drag up (or
 	// Full list) opens every park as cards; from 64rem it heads the list beside
 	// the map.
@@ -19,8 +20,10 @@
 	interface Props {
 		/** The parks the map shows now. */
 		inView: ParkPin[];
-		/** The parks of a spot the reader tapped, while the sheet lists them. */
+		/** The parks of a spot or a state the reader tapped, while the sheet lists them. */
 		spot: ParkPin[] | null;
+		/** The state `spot` is, when it came from a state's row. */
+		spotRegion?: string | null;
 		/** False while the map waits for consent: the rows' fits need it. */
 		rows: boolean;
 		onfit: (regionCode: string) => void;
@@ -29,7 +32,7 @@
 		height?: number;
 	}
 
-	let { inView, spot, rows, onfit, onclearspot, onfulllist, height = $bindable(0) }: Props = $props();
+	let { inView, spot, spotRegion = null, rows, onfit, onclearspot, onfulllist, height = $bindable(0) }: Props = $props();
 
 	const summary = $derived(summarisePlaces(inView.map((p) => p.regionCode)));
 	const where = $derived(spot ? null : summary.place ? placeName(summary.place.level, summary.place.key) : null);
@@ -62,7 +65,11 @@
 	<div class="sheet-head">
 		<div class="sheet-titles">
 			<h2 id="parks-sheet-title" class="sheet-title" data-testid="parks-sheet-title">
-				{spot ? m('parks.sheetHere', { n: spot.length }) : m('parks.sheetInView', { n: inView.length })}
+				{spot
+					? spotRegion
+						? m('parks.sheetInPlace', { n: spot.length, place: regionName(spotRegion) })
+						: m('parks.sheetHere', { n: spot.length })
+					: m('parks.sheetInView', { n: inView.length })}
 			</h2>
 			{#if where}<span class="sheet-where" data-testid="parks-sheet-place">{where}</span>{/if}
 		</div>

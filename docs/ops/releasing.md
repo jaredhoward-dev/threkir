@@ -303,6 +303,45 @@ production, and each daily run's `promote-pending` step logs *"Version code N
 sent. To send it sooner, once the review clears, re-run the release job's
 failed or deferred promote, or dispatch **Release Android** with the tag.
 
+### Asking old builds to update (minimum and recommended version)
+
+The phone app reads a per-platform version policy on launch and on a resume
+after 30 minutes or more in the background ([decisions § 2874](../architecture/decisions.md)).
+A build below the **recommended** version sees a banner offering the update,
+once per recommended version (a Play flexible update on Android, the App Store
+on iOS). A build below the **minimum** sees a page it cannot leave until it
+updates (a Play immediate update on Android, the App Store on iOS). Neither
+shows while a run is recording, and a failed read shows nothing.
+
+The values live in `apps/backend/ops/prod_config.json`, section
+`app_versions`, and the next `backend@*` release writes them (or a Release
+Backend dispatch from `main`):
+
+```json
+"app_versions": {
+  "android": { "minimum": "1.30.0", "recommended": "1.37.0" },
+  "ios": { "minimum": null, "recommended": "1.0.36", "signoff": "https://github.com/jaredhoward-dev/threkir/issues/<n>" }
+}
+```
+
+- **Only name a version every user can already install.** Android ships as a
+  1% staged rollout widened daily, iOS as a 7-day phased release. Raise
+  `recommended` once the release has reached 100% of users (Play Console's
+  rollout at 100%, App Store Connect's phased release complete), or the banner
+  offers an update the store does not yet show. Raise `minimum` later still,
+  and only to a version that has been fully available for a while: a blocked
+  build whose update the store cannot serve has no way on.
+- The versions are store versions (`1.37.0`, `1.37`), never build numbers.
+  Android and iOS number independently, so each platform names its own.
+  `recommended` may not be below `minimum`; the guard and the database both
+  refuse it.
+- `null` means none: no floor, or no prompt. A platform absent from the
+  section is left as production has it, so deleting a platform does not clear
+  it; write `null` for both versions instead.
+- Raise the minimum for a reason: a build that writes data the server now
+  refuses, or a security fix. Say which in the PR, and link the issue as
+  `signoff`.
+
 ## Required GitHub Secrets
 
 Configure at **Settings → Secrets and variables → Actions**.

@@ -7821,6 +7821,13 @@ export type Database = {
           sign_count: number
         }[]
       }
+      app_version_policy: {
+        Args: { p_platform: string }
+        Returns: {
+          minimum_version: string
+          recommended_version: string
+        }[]
+      }
       appeal_segment_effort: {
         Args: { p_effort_id: string; p_notes: string }
         Returns: string

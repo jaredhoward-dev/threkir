@@ -284,18 +284,21 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('crowded parks of one state share a group chip: the count '
-        'in its disc, then the state, named for a screen reader',
-        (tester) async {
+    testWidgets('crowded parks of one state share a count bubble, its state '
+        'in its name for a screen reader', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpParks(tester, [
         pin('n1', 'North Park', 2, -78.4),
         pin('n2', 'South Park', 3, -78.401),
       ]);
       expect(chip('n1'), findsNothing);
-      expect(find.byKey(const ValueKey('parks-map-group-n2')), findsOneWidget);
+      final group = find.byKey(const ValueKey('parks-map-group-n2'));
+      expect(group, findsOneWidget);
       expect(find.text('2'), findsOneWidget);
-      expect(find.text('Virginia'), findsOneWidget);
+      // A bubble, not a pill named by its place (issue #1556): narrow enough
+      // that neighbouring states keep their own markers on a phone.
+      expect(find.text('Virginia'), findsNothing);
+      expect(tester.getSize(group).width, lessThanOrEqualTo(56));
       expect(
         find.bySemanticsLabel('2 parks in Virginia. Zoom in to see them'),
         findsOneWidget,
@@ -315,7 +318,7 @@ void main() {
           ),
         );
 
-    testWidgets('zoomed out, a census region stands on its lead park, and '
+    testWidgets('zoomed out, a census region stands on one of its parks, and '
         'its tap fits exactly its parks, closer, until they part',
         (tester) async {
       final semantics = tester.ensureSemantics();
@@ -325,11 +328,11 @@ void main() {
         pin('w', 'Yosemite', 2, -119.5, lat: 37.8, region: 'US-CA'),
       ]);
       // Framed across the country, Virginia's and North Carolina's chips
-      // meet: one marker for the South, on Pocahontas (the most courses),
-      // not between the two; Yosemite keeps its own.
+      // meet: one marker for the South, on Pocahontas (both are equally
+      // near their middle, so the one with more courses), not between the
+      // two; Yosemite keeps its own.
       final south = find.byKey(const ValueKey('parks-map-group-v'));
       expect(south, findsOneWidget);
-      expect(find.text('South'), findsOneWidget);
       expect(
         find.bySemanticsLabel('2 parks in South. Zoom in to see them'),
         findsOneWidget,
@@ -358,6 +361,26 @@ void main() {
         expect(d.dy, inInclusiveRange(0, 640), reason: id);
       }
       semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('a group stands on the park nearest its middle, not on the '
+        'one with the most courses (issue #1556)', (tester) async {
+      await pumpParks(tester, [
+        pin('east', 'East Park', 9, -78.396),
+        pin('mid', 'Middle Park', 1, -78.4),
+        pin('west', 'West Park', 1, -78.404),
+        pin('far', 'Far Park', 1, -77.0),
+      ]);
+      final group = find.byKey(const ValueKey('parks-map-group-east'));
+      expect(group, findsOneWidget);
+      final camera = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .mapController!
+          .camera;
+      final middle = camera.latLngToScreenOffset(const LatLng(37.4, -78.4)) -
+          const Offset(0, 5);
+      expect((dotOf(tester, group) - middle).distance, lessThan(1));
       await _unmount(tester);
     });
 

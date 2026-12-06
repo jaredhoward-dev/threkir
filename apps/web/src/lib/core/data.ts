@@ -12074,10 +12074,12 @@ export interface ParkCourseSummary
 	segment: Pick<Database['public']['Tables']['global_segments']['Row'], 'id' | 'name' | 'distance_m'> & {
 		/** Null when the stored preview is missing or unreadable. */
 		preview: CoursePreview | null;
+		/** `road`, `trail` or `mixed` for a catalogue course; null when the row has none. */
+		surface: string | null;
 	};
 }
 
-/// Every listed park course with its segment's name, distance and preview,
+/// Every listed park course with its segment's name, distance, surface and preview,
 /// for the "Run any time" section of `/races` and the `/parks` index,
 /// which search, order and count it on the client. Never the line itself, nor
 /// the course's route guide or checkpoints: at 142 courses those came to about
@@ -12094,7 +12096,7 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 		let q = supabase
 			.from(TABLES.park_courses)
 			.select(
-				'id, park_id, slug, status, laps, course_shape, global_segments(id, name, distance_m, preview)',
+				'id, park_id, slug, status, laps, course_shape, global_segments(id, name, distance_m, surface, preview)',
 			);
 		if (after) q = q.or(after);
 		for (const k of PARK_COURSE_ID_ORDER) {
@@ -12112,6 +12114,7 @@ export async function fetchAllParkCourses(): Promise<ParkCourseSummary[]> {
 					id: segment.id,
 					name: segment.name,
 					distance_m: segment.distance_m,
+					surface: segment.surface || null,
 					preview: parseCoursePreview(segment.preview),
 				},
 			},
