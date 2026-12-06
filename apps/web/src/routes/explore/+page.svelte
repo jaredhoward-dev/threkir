@@ -132,7 +132,7 @@
 			list: next.list ?? listOpen,
 			sort: next.sort ?? sort,
 		});
-		void goto(href, { replaceState: !push, noScroll: true });
+		void goto(href, { replace: !push, reset: false });
 	}
 
 	let queryTimer: ReturnType<typeof setTimeout> | undefined;
