@@ -337,7 +337,12 @@ The other half of the rule above (issue #1374 FS-8, FS-11, FS-14).
   client timeout (the button stays busy until the server answers), or passes a
   client-generated id the server de-duplicates on, so a retry is a no-op. An
   action whose result is already stored (Adopt, Publish) disables itself once
-  it has succeeded.
+  it has succeeded. Where a timeout has to stay because the screen refuses
+  leaving while it writes (the season planner's chain of creates), the retry
+  first reads back what may have landed and skips it, so "create the rest"
+  never writes a plan twice. `architecture_guards_test.dart` fails on a
+  `.timeout(...)` around a write it lists as non-idempotent (clone, publish,
+  duplicate or repeat a week); add a new such write to that list.
 
 ### A read-only RPC goes out as a GET
 
