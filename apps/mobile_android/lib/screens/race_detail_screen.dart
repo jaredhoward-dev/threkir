@@ -31,6 +31,7 @@ import '../web_base_url.dart';
 import '../widgets/error_state.dart';
 import '../widgets/course_alerts_section.dart';
 import '../widgets/provenance_badge.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/undo_bar.dart';
@@ -106,6 +107,7 @@ class RaceDetailScreen extends StatefulWidget {
 }
 
 class _RaceDetailScreenState extends State<RaceDetailScreen> {
+  final _courseFlight = SingleFlight();
   RaceListingView? _race;
   bool _loading = true;
   bool _loadFailed = false;
@@ -557,7 +559,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             if (access.canManage)
               OutlinedButton(
                 key: const Key('race-course-link'),
-                onPressed: _busy ? null : () => _link(race),
+                onPressed: _busy ? null : () => _courseFlight.openOnce(() => _link(race)),
                 child: Text(hasCourse
                     ? l.raceCourseChangeCourse
                     : l.raceCourseLinkCourse),
@@ -571,7 +573,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             if (access.canSuggest)
               OutlinedButton(
                 key: const Key('race-course-suggest'),
-                onPressed: _busy ? null : () => _suggest(race),
+                onPressed: _busy ? null : () => _courseFlight.openOnce(() => _suggest(race)),
                 child: Text(l.raceCourseSuggest),
               ),
           ],
@@ -614,7 +616,8 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
                             key: const Key('race-course-approve'),
                             onPressed: _busy
                                 ? null
-                                : () => _link(race, approving: s),
+                                : () => _courseFlight
+                                    .openOnce(() => _link(race, approving: s)),
                             child: Text(l.raceCourseReviewApprove),
                           ),
                           OutlinedButton(

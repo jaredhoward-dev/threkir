@@ -8,6 +8,7 @@ import '../social_service.dart';
 import '../training_service.dart';
 import '../widgets/activity_waiver_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import 'club_detail_screen.dart';
 import '../screen_names.dart';
@@ -51,6 +52,7 @@ class _ClubInviteScreenState extends State<ClubInviteScreen> {
   late final TextEditingController _tokenCtl;
   bool _busy = false;
   String? _error;
+  final _join = SingleFlight();
 
   @override
   void initState() {
@@ -61,7 +63,7 @@ class _ClubInviteScreenState extends State<ClubInviteScreen> {
     // page without a manual tap. They can still see the form +
     // error state if redemption fails.
     if ((widget.initialToken ?? '').trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _redeem());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _join.openOnce(_redeem));
     }
   }
 
@@ -146,7 +148,7 @@ class _ClubInviteScreenState extends State<ClubInviteScreen> {
       save: EditorSave(
         label: l10n.clubInviteJoinButton,
         busy: _busy,
-        onPressed: _redeem,
+        onPressed: () => _join.openOnce(_redeem),
       ),
       fields: [
         Text(

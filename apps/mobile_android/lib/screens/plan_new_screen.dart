@@ -801,6 +801,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
           )
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
+      // single-flight: _checkingOverlap, then _cloning, keep the button off across both reads.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           settings: ScreenName.planDetail.settings,
@@ -854,6 +855,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
           )
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
+      // single-flight: _checkingOverlap, then _creatingStarter, keep the button off across both reads.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           settings: ScreenName.planDetail.settings,
@@ -1010,6 +1012,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
           )
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
+      // single-flight: _checkingOverlap, then _busy, keep Create off across both reads.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           settings: ScreenName.planDetail.settings,

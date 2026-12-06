@@ -1560,6 +1560,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       final gymStore = LocalGymStore();
       await gymStore.init();
       if (!mounted) return;
+      // single-flight: _adoptingRoutineId is set before the read and drops a second tap.
       Navigator.push(
         context,
         MaterialPageRoute<void>(
@@ -1590,6 +1591,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       final newId = await api.cloneSessionTemplate(s.id);
       if (!mounted) return;
       showTopBanner(context, AppLocalizations.of(context).clubDetailSessionAdopted);
+      // single-flight: _adoptingSessionId is set before the read and drops a second tap.
       Navigator.push(
         context,
         MaterialPageRoute<void>(
@@ -1634,6 +1636,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       if (!mounted) return;
       showTopBanner(
           context, AppLocalizations.of(context).clubDetailTemplateAdded);
+      // single-flight: _adoptingPlanId is set before the overlap read and drops a second tap.
       Navigator.push(
         context,
         MaterialPageRoute<void>(

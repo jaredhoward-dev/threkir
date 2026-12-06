@@ -1461,6 +1461,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     }
     if (!mounted) return;
     showTopBanner(context, l10n.planDetailRestartDone);
+    // single-flight: the date dialog comes first, and _bulkBusy is set before the read.
     unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       settings: ScreenName.planDetail.settings,
       builder: (_) => PlanDetailScreen(
@@ -2080,6 +2081,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       return;
     }
 
+    // single-flight: _publishing is set before the clubs read and drops a second tap.
     final clubId = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,

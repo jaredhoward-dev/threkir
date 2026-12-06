@@ -2,6 +2,8 @@
 // Share with coach (issue #1215 Phase 3): the action under an AI Coach answer,
 // the sheet that sends picked paragraphs, and the card the thread draws.
 
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/gestures.dart';
@@ -52,6 +54,7 @@ class _Api extends ApiClient {
   final List<(String, String, List<int>)> shares = [];
   List<DirectMessageRow> thread = [];
   String? planIdForSource = 'plan-7';
+  Completer<void>? sourceGate;
   final List<String> sourceReads = [];
 
   @override
@@ -111,6 +114,7 @@ class _Api extends ApiClient {
   @override
   Future<String?> fetchCoachMessagePlanId(String coachMessageId) async {
     sourceReads.add(coachMessageId);
+    await sourceGate?.future;
     return planIdForSource;
   }
 
@@ -445,6 +449,31 @@ void main() {
       await tester.pump();
       expect(api.sourceReads, ['cm-1']);
       expect(openedPlan, 'plan-7');
+    });
+
+    // Issue #1374 NS-11: the card reads the source plan before opening the
+    // Coach, and a second tap during that read opened a second Coach.
+    testWidgets('a double tap on the link back reads and opens once', (
+      tester,
+    ) async {
+      final api = _Api()
+        ..thread = [_share('dm-1', from: _me, body: 'Keep the long run easy.')]
+        ..sourceGate = Completer<void>();
+      var opened = 0;
+      await pumpThread(
+        tester,
+        api,
+        onOpenCoachSource: (_, _) => opened++,
+      );
+
+      final source = find.byKey(const ValueKey('dm-coach-share-source'));
+      await tester.tap(source);
+      await tester.tap(source);
+      await tester.pump();
+      api.sourceGate!.complete();
+      await tester.pump();
+      expect(api.sourceReads, ['cm-1']);
+      expect(opened, 1);
     });
 
     testWidgets('the coach sees who shared it and no link back', (

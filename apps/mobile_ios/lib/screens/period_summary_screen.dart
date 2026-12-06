@@ -27,6 +27,7 @@ import '../preferences.dart';
 import '../settings_sync.dart';
 import '../share_sheet.dart';
 import '../widgets/share_canvas.dart';
+import '../widgets/single_flight.dart';
 import 'run_detail_screen.dart';
 import '../widgets/activity_heatmap.dart';
 import '../widgets/run_list_tile.dart';
@@ -246,6 +247,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
   late DateTime _anchor;
 
   List<Run> _periodRuns = const [];
+  final _openRun = SingleFlight();
 
   String get _weekStartDay =>
       widget.settingsSync?.service
@@ -457,7 +459,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
                 run: run,
                 unit: unit,
                 api: null,
-                onTap: () async {
+                onTap: () => _openRun.openOnce(() async {
                   // `run` is a track-less summary; hydrate the full run (track
                   // + complete metadata) before opening detail, falling back to
                   // the summary if it can't be resolved.
@@ -476,7 +478,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
                       ),
                     ),
                   );
-                },
+                }),
               ),
           ],
         ],

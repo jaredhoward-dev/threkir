@@ -150,6 +150,7 @@ class _CourseDriveScreenState extends State<CourseDriveScreen> {
         await (widget.readNoticeAck ?? courseDriveNoticeAcknowledged)();
     if (acked || !mounted) return;
     final l = AppLocalizations.of(context);
+    // single-flight: shown once after the course loads, not from a tap.
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,

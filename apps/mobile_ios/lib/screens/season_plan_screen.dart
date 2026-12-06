@@ -431,6 +431,7 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
       }
       if (!mounted) return;
       final firstId = _created.firstWhere((c) => c.index == 0).id;
+      // single-flight: _creating is set before the first read and drops a second tap.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           settings: ScreenName.planDetail.settings,

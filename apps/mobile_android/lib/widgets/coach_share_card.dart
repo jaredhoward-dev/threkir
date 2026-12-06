@@ -7,7 +7,12 @@ import '../l10n/gen/app_localizations.dart';
 import '../screens/coach_screen.dart';
 import '../training_service.dart';
 import 'ai_tag.dart';
+import 'single_flight.dart';
 import '../screen_names.dart';
+
+/// One source lookup at a time: the card is stateless, and a second tap
+/// during the read opened a second Coach.
+final _sourceFlight = SingleFlight();
 
 /// AI text another user wrote, drawn as plain text spans from typed blocks
 /// (`parseSharedMarkdown`), never through a markdown widget, so nothing in it
@@ -116,7 +121,8 @@ class CoachShareCard extends StatelessWidget {
   /// Opens the Coach on the resolved plan. Defaults to pushing [CoachScreen].
   final void Function(BuildContext context, String? planId)? onOpenSource;
 
-  Future<void> _openSource(BuildContext context) async {
+  Future<void> _openSource(BuildContext context) =>
+      _sourceFlight.openOnce(() async {
     String? planId;
     try {
       planId = await api.fetchCoachMessagePlanId(coachMessageId!);
@@ -139,7 +145,7 @@ class CoachShareCard extends StatelessWidget {
         ),
       ),
     );
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

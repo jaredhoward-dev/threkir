@@ -315,6 +315,7 @@ class _RoutinePublicPreviewScreenState
       showTopBanner(context, l10n.gymLibraryAdoptedNotSynced);
       return;
     }
+    // single-flight: _adopting is set before the clone and drops a second tap.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         settings: ScreenName.routineDetail.settings,

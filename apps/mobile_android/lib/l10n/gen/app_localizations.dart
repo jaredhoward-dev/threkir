@@ -10310,6 +10310,12 @@ abstract class AppLocalizations {
   /// **'Event not found.'**
   String get eventNotFound;
 
+  /// Banner when tapping the next-event card on Home cannot open the event (its club could not be read, or the runner left it); offers Retry
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this event.'**
+  String get upcomingEventOpenFailed;
+
   /// Error shown when loading the event fails
   ///
   /// In en, this message translates to:

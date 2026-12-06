@@ -1739,6 +1739,7 @@
   "clubDetailGymRoutineAdopted": "Routine zu deinen Gym-Routinen hinzugefügt.",
   "clubDetailRoutineExerciseCount": "{n, plural, one{{n} Übung} other{{n} Übungen}}",
   "eventNotFound": "Event nicht gefunden.",
+  "upcomingEventOpenFailed": "Dieses Event konnte nicht geöffnet werden.",
   "eventLoadError": "Dieses Event konnte nicht geladen werden. Tippe auf Wiederholen.",
   "eventTimeoutError": "Zeitüberschreitung. Überprüfe dein Netzwerk und versuche es erneut.",
   "eventDurationMin": "· {minutes} Min",

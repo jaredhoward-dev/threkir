@@ -14,8 +14,8 @@
 // A body that is safe for a reason the scan cannot see opts out with a
 // `// single-flight:` comment on the opener's line or the line above, saying
 // why. The bodies not yet converted are counted per file in `_unconverted`,
-// which may only shrink: a file whose count rises fails, and so does one whose
-// count falls without the map being lowered.
+// which is empty since the last of them were converted or opted out, and may
+// only stay empty.
 
 import 'dart:io';
 
@@ -39,27 +39,9 @@ final _modalAwait = RegExp(
     r'^(show[A-Z]\w*|push|pushReplacement|pushNamed|confirm\w*|prompt\w*|'
     r'pick\w*|maybePop|returnToShell|ensureSignedIn)$');
 
-/// Bodies not yet routed through openOnce, per file. May only shrink.
-const _unconverted = <String, int>{
-  'lib/screens/club_detail_screen.dart': 3,
-  'lib/screens/club_invite_screen.dart': 1,
-  'lib/screens/course_drive_screen.dart': 1,
-  'lib/screens/event_detail_screen.dart': 4,
-  'lib/screens/group_thread_screen.dart': 1,
-  'lib/screens/period_summary_screen.dart': 1,
-  'lib/screens/plan_detail_screen.dart': 2,
-  'lib/screens/plan_library_screen.dart': 1,
-  'lib/screens/plan_new_screen.dart': 3,
-  'lib/screens/race_detail_screen.dart': 2,
-  'lib/screens/route_detail_screen.dart': 2,
-  'lib/screens/routine_public_library_screen.dart': 1,
-  'lib/screens/run_screen.dart': 3,
-  'lib/screens/season_plan_screen.dart': 1,
-  'lib/widgets/coach_share_card.dart': 1,
-  'lib/widgets/plan_overlap_dialog.dart': 1,
-  'lib/widgets/run_park_course_chips.dart': 1,
-  'lib/widgets/upcoming_event_card.dart': 1,
-};
+/// Bodies not yet routed through openOnce, per file. Empty; may only stay
+/// empty.
+const _unconverted = <String, int>{};
 
 String? _calledName(Expression e) {
   final x = e.unParenthesized;

@@ -6,18 +6,24 @@ import '../backend_timeout.dart';
 import '../screens/event_detail_screen.dart';
 import '../social_service.dart';
 import '../screen_names.dart';
+import 'single_flight.dart';
+import 'top_banner.dart';
 
 /// How far ahead Home's Today block looks for the runner's next club event
 /// (decisions § 2285). The Run tab keeps `fetchNextRsvpedEvent`'s own 48 h
 /// default, where the card stands in for the last run just before the event.
 const kHomeEventWindow = Duration(days: 7);
 
+final _eventFlight = SingleFlight();
+
 /// Opens [event]'s detail screen. An event row carries its club's id, not the
-/// slug the detail route needs, so the slug comes from the runner's clubs; a
+/// slug the detail route needs, so the slug comes from the runner's clubs. A
 /// club that cannot be resolved (the read failed, or the runner left it)
-/// leaves the tap doing nothing rather than opening a broken screen.
+/// says so with Retry rather than opening a broken screen or doing nothing.
+/// A second tap while the clubs read is in flight is dropped.
 Future<void> openUpcomingEvent(
-    BuildContext context, SocialService social, EventView event) async {
+        BuildContext context, SocialService social, EventView event) =>
+    _eventFlight.openOnce(() async {
   List<ClubView> clubs = const [];
   try {
     clubs = await social.fetchMyClubs().timeout(kBackendLoadTimeout);
@@ -27,7 +33,19 @@ Future<void> openUpcomingEvent(
   final match = clubs.where((c) => c.row.id == event.row.clubId).toList();
   if (!context.mounted) return;
   final slug = match.isEmpty ? null : match.first.row.slug;
-  if (slug == null) return;
+  if (slug == null) {
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+      context,
+      l10n.upcomingEventOpenFailed,
+      duration: kTopBannerMaxDuration,
+      actionLabel: l10n.errorStateRetry,
+      onAction: () {
+        if (context.mounted) openUpcomingEvent(context, social, event);
+      },
+    );
+    return;
+  }
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       settings: ScreenName.eventDetail.settings,
@@ -38,7 +56,7 @@ Future<void> openUpcomingEvent(
       ),
     ),
   );
-}
+});
 
 /// Small tappable card for the runner's next `going` club event: on the Run
 /// tab's idle state within 48 hours, where it replaces the last-run card so
