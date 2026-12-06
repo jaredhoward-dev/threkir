@@ -265,7 +265,7 @@ else
 	fi
 	log ""
 	log "Now edit the secrets file (in the PRIVATE estate repo) and put the real Anthropic key in:"
-	dim "  sops $(estate_secrets_file preview)"
+	dim "  AWS_PROFILE=$AWS_PROFILE sops $(estate_secrets_file preview)"
 	read -rp "Press Enter once you've added the real Anthropic API key. " _
 	log "Re-applying preview so Lambda picks up the new env vars:"
 	trap estate_tfvars_cleanup EXIT
