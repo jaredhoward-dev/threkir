@@ -149,4 +149,54 @@ test.describe('/routes/[id] elevation', () => {
 			await deleteRoute(routeId);
 		}
 	});
+	/**
+	 * #1374 A11Y-14: the chart was "Elevation profile, image" and nothing else,
+	 * and its readout answered only a pointer. A screen reader hears the
+	 * profile's summary with the page's own climb, and the arrow keys step the
+	 * crosshair along the route.
+	 */
+	test('the chart reads its summary and steps its cursor with the keyboard', async ({ page }) => {
+		const { data, error } = await getAdminClient()
+			.from('routes')
+			.insert({
+				user_id: USER_A.id,
+				name: `Elevation keyboard ${Date.now()}`,
+				waypoints: [
+					{ lat: 39.72, lng: -105.0, ele: 1600 },
+					{ lat: 39.705, lng: -105.025, ele: 1640 },
+					{ lat: 39.695, lng: -105.04, ele: 1680 },
+					{ lat: 39.69, lng: -105.05, ele: 1700 }
+				],
+				distance_m: 6_000,
+				elevation_m: 100,
+				is_public: false
+			})
+			.select('id')
+			.single();
+		if (error || !data) throw new Error(`route insert failed: ${error?.message}`);
+		const routeId = data.id as string;
+		await setUnit('km');
+		try {
+			await page.goto(`/routes/${routeId}`);
+			const chart = page.getByRole('slider', { name: 'Elevation profile' });
+			await expect(chart).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('elevation-profile-summary')).toHaveText(
+				/^Elevation over .+: lowest .+, highest .+, 100 m climbed$/,
+			);
+			await expect(chart).toHaveAttribute('aria-describedby', /-summary$/);
+			await expect(chart).toHaveAttribute('aria-valuenow', '0');
+
+			await chart.focus();
+			await page.keyboard.press('ArrowRight');
+			await expect(chart).toHaveAttribute('aria-valuenow', '1');
+			await expect(chart).toHaveAttribute('aria-valuetext', /^.+ at .+$/);
+			await expect(page.locator('.crosshair-dot')).toBeVisible();
+			await page.keyboard.press('End');
+			await expect(chart).toHaveAttribute('aria-valuenow', '20');
+			await page.keyboard.press('Escape');
+			await expect(page.locator('.crosshair-dot')).toHaveCount(0);
+		} finally {
+			await deleteRoute(routeId);
+		}
+	});
 });
