@@ -1844,9 +1844,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     if (!ok || !mounted) return;
     setState(() => _bulkBusy = true);
     try {
-      await widget.training
-          .repeatPlanWeek(p.id, change, todayIso)
-          .timeout(kBackendLoadTimeout);
+      // No client timeout: the repeat inserts a week a timeout cannot cancel,
+      // so "failed" over one that landed invited a second repeat (issue #1374
+      // FS-8; conventions § Write timeouts).
+      await widget.training.repeatPlanWeek(p.id, change, todayIso);
       if (!mounted) return;
       showTopBanner(
           context, l10n.planDetailRepeatWeekDone(w.weekIndex + 1, start));
@@ -2026,9 +2027,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     if (confirmed != true || !mounted) return;
     setState(() => _bulkBusy = true);
     try {
-      await widget.training
-          .duplicatePlanWeek(plan.id, week.weekIndex)
-          .timeout(kBackendLoadTimeout);
+      // No client timeout, for the same reason as the repeat above.
+      await widget.training.duplicatePlanWeek(plan.id, week.weekIndex);
       if (!mounted) return;
       setState(() => _bulkBusy = false);
       showTopBanner(

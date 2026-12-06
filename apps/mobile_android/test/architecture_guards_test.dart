@@ -4102,6 +4102,39 @@ void main() {
     );
   });
 
+  group('a client timeout is for reads (issue #1374 FS-8)', () {
+    // Reason: a timeout cannot cancel a write the server may still land, so
+    // "failed" over one that succeeded invited a retry that made a second
+    // copy: a second adopted routine, a second club template, a week
+    // duplicated or repeated twice. These writes are not idempotent and
+    // carry no client timeout (conventions.md § A write that failed keeps
+    // what the person typed, and a timeout is for reads).
+    test('no non-idempotent write is wrapped in .timeout(...)', () {
+      const writes = [
+        'cloneGymRoutineTemplate',
+        'publishPlanAsTemplate',
+        'duplicatePlanWeek',
+        'repeatPlanWeek',
+      ];
+      final offenders = <String>[];
+      for (final f in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        final source = f.readAsStringSync();
+        for (final name in writes) {
+          final pattern = RegExp(
+            r'\.' + RegExp.escape(name) + r'\s*\([^;]{0,400}?\)\s*\.timeout\(',
+          );
+          if (pattern.hasMatch(source)) offenders.add('${f.path}: .$name');
+        }
+      }
+      expect(offenders, isEmpty,
+          reason: 'drop the .timeout, or give the write a client-generated '
+              'id the server de-duplicates on');
+    });
+  });
+
   group('route_builder_screen._SaveRouteDialog scrollable content', () {
     // Reason: AlertDialog clips content that exceeds its content area
     // under the actions strip. The 'Save route' dialog has a Name
