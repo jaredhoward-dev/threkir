@@ -1104,76 +1104,61 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
         if (signedIn &&
             !_deleted &&
             (widget.partnerId != null || _conversationId != null))
-          PopupMenuButton<String>(
+          AppMenuButton(
             key: const ValueKey('message-thread-more'),
             tooltip: l10n.commonMore,
-            onSelected: _onMenu,
-            itemBuilder: (context) => [
+            actions: [
               if (_conversationId != null && widget.partnerId != null)
-                PopupMenuItem(
+                AppBarAction(
                   key: const ValueKey('message-thread-mute'),
-                  value: 'mute',
-                  enabled: !_conversationBusy,
-                  child: ListTile(
-                    leading: Icon(_muted
-                        ? Icons.notifications_outlined
-                        : Icons.notifications_off_outlined),
-                    title: Text(
-                        _muted ? l10n.messagesUnmute : l10n.messagesMute),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  icon: Icon(_muted
+                      ? Icons.notifications_outlined
+                      : Icons.notifications_off_outlined),
+                  label: _muted ? l10n.messagesUnmute : l10n.messagesMute,
+                  description: _muted
+                      ? l10n.messagesUnmuteDescription
+                      : l10n.messagesMuteDescription,
+                  onPressed: _conversationBusy ? null : () => _onMenu('mute'),
                 ),
               if (_conversationId != null)
-                PopupMenuItem(
+                AppBarAction(
                   key: const ValueKey('message-thread-archive'),
-                  value: 'archive',
-                  enabled: !_conversationBusy,
-                  child: ListTile(
-                    leading: Icon(_archived
-                        ? Icons.unarchive_outlined
-                        : Icons.archive_outlined),
-                    title: Text(_archived
-                        ? l10n.messagesUnarchive
-                        : l10n.messagesArchive),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  icon: Icon(_archived
+                      ? Icons.unarchive_outlined
+                      : Icons.archive_outlined),
+                  label: _archived
+                      ? l10n.messagesUnarchive
+                      : l10n.messagesArchive,
+                  description: _archived
+                      ? l10n.messagesUnarchiveDescription
+                      : l10n.messagesArchiveDescription,
+                  onPressed:
+                      _conversationBusy ? null : () => _onMenu('archive'),
                 ),
               if (_conversationId != null)
-                PopupMenuItem(
+                AppBarAction(
                   key: const ValueKey('message-thread-mark-unread'),
-                  value: 'unread',
-                  enabled: !_conversationBusy,
-                  child: ListTile(
-                    leading: const Icon(Icons.mark_chat_unread_outlined),
-                    title: Text(l10n.messagesMarkUnread),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  icon: const Icon(Icons.mark_chat_unread_outlined),
+                  label: l10n.messagesMarkUnread,
+                  description: l10n.messagesMarkUnreadDescription,
+                  onPressed:
+                      _conversationBusy ? null : () => _onMenu('unread'),
                 ),
               if (_conversationId != null && _messages.isNotEmpty)
-                PopupMenuItem(
+                AppBarAction(
                   key: const ValueKey('message-thread-delete'),
-                  value: 'delete',
-                  child: ListTile(
-                    leading: const Icon(Icons.delete_outline),
-                    title: Text(l10n.messagesDeleteConversation),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  icon: const Icon(Icons.delete_outline),
+                  label: l10n.messagesDeleteConversation,
+                  destructive: true,
+                  onPressed: () => _onMenu('delete'),
                 ),
               if (widget.partnerId != null)
-                PopupMenuItem(
+                AppBarAction(
                   key: const ValueKey('message-thread-block'),
-                  value: 'block',
-                  enabled: !_blockBusy,
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.block,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      _blocked ? l10n.messagesUnblock : l10n.messagesBlock,
-                    ),
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  icon: const Icon(Icons.block),
+                  label: _blocked ? l10n.messagesUnblock : l10n.messagesBlock,
+                  destructive: !_blocked,
+                  onPressed: _blockBusy ? null : () => _onMenu('block'),
                 ),
             ],
           ),

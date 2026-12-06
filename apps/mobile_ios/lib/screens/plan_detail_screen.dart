@@ -2218,11 +2218,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
     final owns = _isOwner(p) && !p.isTemplate;
     AppBarAction item(_PlanMenu action, String label, IconData icon,
-            {Key? key, bool destructive = false}) =>
+            {String? description, Key? key, bool destructive = false}) =>
         AppBarAction(
           key: key,
           icon: Icon(icon),
           label: label,
+          description: description,
           menuOnly: true,
           destructive: destructive,
           onPressed: _bulkBusy ? null : () => _onPlanMenu(action, p),
@@ -2234,26 +2235,34 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       // A plan's own actions are all occasional, so they stay in the menu.
       actions: [
         if (owns) ...[
-          item(_PlanMenu.adjust, l10n.planDetailAdjustPlan, Icons.tune),
+          item(_PlanMenu.adjust, l10n.planDetailAdjustPlan, Icons.tune,
+              description: l10n.planDetailAdjustPlanDescription),
           item(_PlanMenu.editDetails, l10n.planDetailEditDetails,
-              Icons.edit_outlined),
+              Icons.edit_outlined,
+              description: l10n.planDetailEditDetailsDescription),
           item(_PlanMenu.shift, l10n.planDetailShiftDates,
-              Icons.date_range),
+              Icons.date_range,
+              description: l10n.planDetailShiftDatesDescription),
           if (_raceDateOffer(p) != null)
             item(_PlanMenu.raceDate, l10n.planDetailChangeRaceDate,
                 Icons.event,
+                description: l10n.planDetailChangeRaceDateDescription,
                 key: const Key('planDetailChangeRaceDate')),
           item(_PlanMenu.exportMarkdown, l10n.planDetailExportMarkdown,
-              Icons.description),
+              Icons.description,
+              description: l10n.planDetailExportMarkdownDescription),
           item(_PlanMenu.exportJson, l10n.planDetailExportJson,
-              Icons.data_object),
-          item(_PlanMenu.restart, l10n.planDetailRestartPlan, Icons.replay),
+              Icons.data_object,
+              description: l10n.planDetailExportJsonDescription),
+          item(_PlanMenu.restart, l10n.planDetailRestartPlan, Icons.replay,
+              description: l10n.planDetailRestartPlanDescription),
           if (p.assignedByCoachId != null &&
               p.assignedByCoachId != _viewerId() &&
               _assigningCoachName != null)
             item(_PlanMenu.coach,
                 l10n.planDetailAssignedBy(_assigningCoachName!),
                 Icons.person_outline,
+                description: l10n.planDetailAssignedByDescription,
                 key: const Key('planDetailMenuCoach')),
           if (p.status == 'active' || p.status == 'paused')
             item(_PlanMenu.abandon, l10n.planDetailAbandonPlan,
@@ -3428,30 +3437,34 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                       color: theme.colorScheme.onSurfaceVariant,
                     )),
               if (_isOwner(p) && !p.isTemplate)
-                PopupMenuButton<_WeekMenu>(
+                AppMenuButton(
                   key: ValueKey('planDetailWeekMenu-${w.weekIndex}'),
                   tooltip: l10n.planDetailWeekActions(w.weekIndex + 1),
                   enabled: !_bulkBusy,
                   icon: Icon(Icons.more_vert,
                       size: AppIconSize.standard,
                       color: theme.colorScheme.outline),
-                  onSelected: (a) => switch (a) {
-                    _WeekMenu.duplicate => _duplicateWeek(p, w),
-                    _WeekMenu.recovery => _markWeekRecovery(p, w),
-                    _WeekMenu.repeat => _repeatWeek(p, w),
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                        value: _WeekMenu.duplicate,
-                        child: Text(l10n.planDetailDuplicateWeek)),
-                    PopupMenuItem(
-                        value: _WeekMenu.recovery,
-                        child: Text(l10n.planDetailMarkRecovery)),
+                  actions: [
+                    AppBarAction(
+                      icon: const Icon(Icons.content_copy),
+                      label: l10n.planDetailDuplicateWeek,
+                      description: l10n.planDetailDuplicateWeekDescription,
+                      onPressed: () => _duplicateWeek(p, w),
+                    ),
+                    AppBarAction(
+                      icon: const Icon(Icons.self_improvement),
+                      label: l10n.planDetailMarkRecovery,
+                      description: l10n.planDetailMarkRecoveryDescription,
+                      onPressed: () => _markWeekRecovery(p, w),
+                    ),
                     if (_repeatOffer(p, w) != null)
-                      PopupMenuItem(
-                          key: ValueKey('planDetailRepeatWeek-${w.weekIndex}'),
-                          value: _WeekMenu.repeat,
-                          child: Text(l10n.planDetailRepeatWeekAction)),
+                      AppBarAction(
+                        key: ValueKey('planDetailRepeatWeek-${w.weekIndex}'),
+                        icon: const Icon(Icons.repeat),
+                        label: l10n.planDetailRepeatWeekAction,
+                        description: l10n.planDetailRepeatWeekDescription,
+                        onPressed: () => _repeatWeek(p, w),
+                      ),
                   ],
                 ),
             ],
@@ -3887,8 +3900,6 @@ class _RestartPlanDialogState extends State<_RestartPlanDialog> {
     );
   }
 }
-
-enum _WeekMenu { duplicate, recovery, repeat }
 
 /// Asks how many days to move the plan by. Pops the signed day count, or
 /// nothing on cancel. The RPC's own bound is ±366 and zero is a no-op.

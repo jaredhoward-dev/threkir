@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show
-        AppSemanticColors,
+        AppMenuButton, AppSemanticColors,
         AppTheme,
         ChoiceChipOption,
         ChoiceChipRow,
@@ -483,19 +483,28 @@ class _GearScreenState extends State<GearScreen> {
           ),
         ],
       ),
-      trailing: PopupMenuButton<String>(
-        onSelected: (v) {
-          if (v == 'retire') _retire(row);
-          if (v == 'delete') _delete(row);
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            value: 'retire',
-            child: Text(row['retired_at'] == null
-                ? l10n.gearRetire
-                : l10n.gearRestore),
+      trailing: AppMenuButton(
+        actions: [
+          if (row['retired_at'] == null)
+            AppBarAction(
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: l10n.gearRetire,
+              description: l10n.gearRetireDescription,
+              onPressed: () => _retire(row),
+            )
+          else
+            AppBarAction(
+              icon: const Icon(Icons.unarchive_outlined),
+              label: l10n.gearRestore,
+              description: l10n.gearRestoreDescription,
+              onPressed: () => _retire(row),
+            ),
+          AppBarAction(
+            icon: const Icon(Icons.delete_outline),
+            label: l10n.gearDelete,
+            destructive: true,
+            onPressed: () => _delete(row),
           ),
-          PopupMenuItem(value: 'delete', child: Text(l10n.gearDelete)),
         ],
       ),
     );

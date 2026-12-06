@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart'
     show DirectMessageRow, KeysetPage, UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/group_create_screen.dart';
@@ -866,7 +867,7 @@ void main() {
       await pumpSheet(tester, api);
       expect(find.byKey(const ValueKey('group-rename')), findsNothing);
       expect(find.byKey(const ValueKey('group-invite-more')), findsNothing);
-      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      expect(find.byType(AppMenuButton), findsNothing);
     });
 
     testWidgets('invite picks from the follow graph, minus the group',

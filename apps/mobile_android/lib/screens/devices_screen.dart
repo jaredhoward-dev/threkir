@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        EmptyState,
+        AppBarAction, AppMenuButton, EmptyState,
         ListCard,
         ListSkeleton,
         PageHeader,
@@ -266,30 +266,27 @@ class _DevicesScreenState extends State<DevicesScreen> {
                                 (overrideCount > 0
                                     ? '  •  ${l10n.devicesOverrideCount(overrideCount)}'
                                     : ''),
-                            trailing: PopupMenuButton<String>(
-                              onSelected: (v) async {
-                                switch (v) {
-                                  case 'rename':
-                                    await _rename(d);
-                                    break;
-                                  case 'overrides':
-                                    await _editOverrides(d);
-                                    break;
-                                  case 'remove':
-                                    await _remove(d);
-                                    break;
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                    value: 'rename',
-                                    child: Text(l10n.devicesRename)),
-                                PopupMenuItem(
-                                    value: 'overrides',
-                                    child: Text(l10n.devicesEditOverrides)),
-                                PopupMenuItem(
-                                    value: 'remove',
-                                    child: Text(l10n.devicesRemove)),
+                            trailing: AppMenuButton(
+                              actions: [
+                                AppBarAction(
+                                  icon: const Icon(Icons.edit_outlined),
+                                  label: l10n.devicesRename,
+                                  description: l10n.devicesRenameDescription,
+                                  onPressed: () => _rename(d),
+                                ),
+                                AppBarAction(
+                                  icon: const Icon(Icons.tune),
+                                  label: l10n.devicesEditOverrides,
+                                  description:
+                                      l10n.devicesEditOverridesDescription,
+                                  onPressed: () => _editOverrides(d),
+                                ),
+                                AppBarAction(
+                                  icon: const Icon(Icons.delete_outline),
+                                  label: l10n.devicesRemove,
+                                  destructive: true,
+                                  onPressed: () => _remove(d),
+                                ),
                               ],
                             ),
                           );

@@ -3396,23 +3396,32 @@ class _ResultRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final approve =
         resultApprovalAction(row, myUserId: isMe ? row.userId : null);
-    return PopupMenuButton<String>(
+    return AppMenuButton(
       enabled: !mod.busy,
       tooltip: l10n.eventResultActions(
           row.displayName ?? l10n.eventResultRunner),
       icon: const Icon(Icons.more_vert, size: 20),
-      onSelected: (v) => switch (v) {
-        'approve' => mod.onApprove(row, true),
-        'unverify' => mod.onApprove(row, false),
-        _ => mod.onEdit(row),
-      },
-      itemBuilder: (_) => [
+      actions: [
         if (approve == true)
-          PopupMenuItem(value: 'approve', child: Text(l10n.eventResultApprove)),
+          AppBarAction(
+            icon: const Icon(Icons.verified_outlined),
+            label: l10n.eventResultApprove,
+            description: l10n.eventResultApproveDescription,
+            onPressed: () => mod.onApprove(row, true),
+          ),
         if (approve == false)
-          PopupMenuItem(
-              value: 'unverify', child: Text(l10n.eventResultUnverify)),
-        PopupMenuItem(value: 'edit', child: Text(l10n.eventResultEdit)),
+          AppBarAction(
+            icon: const Icon(Icons.remove_done),
+            label: l10n.eventResultUnverify,
+            description: l10n.eventResultUnverifyDescription,
+            onPressed: () => mod.onApprove(row, false),
+          ),
+        AppBarAction(
+          icon: const Icon(Icons.edit_outlined),
+          label: l10n.eventResultEdit,
+          description: l10n.eventResultEditDescription,
+          onPressed: () => mod.onEdit(row),
+        ),
       ],
     );
   }

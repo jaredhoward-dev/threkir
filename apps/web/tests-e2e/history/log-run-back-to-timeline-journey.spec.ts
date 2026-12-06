@@ -43,8 +43,18 @@ test.describe('/history — log a run, then back to the timeline', () => {
 			});
 
 			await test.step('Log → Log run → save', async () => {
-				await page.getByRole('button', { name: 'Log', exact: true }).click();
-				await page.getByRole('menuitem', { name: 'Log run' }).click();
+				// Three kinds sit behind the Log menu; one or two are labelled
+				// buttons (issue #1561), which a shard that cleared this user's
+				// meals leaves.
+				const menu = page.getByRole('button', { name: 'Log', exact: true });
+				const direct = page.getByRole('button', { name: 'Log run', exact: true });
+				await expect(menu.or(direct)).toBeVisible();
+				if (await menu.isVisible()) {
+					await menu.click();
+					await page.getByRole('menuitem', { name: 'Log run' }).click();
+				} else {
+					await direct.click();
+				}
 				const dialog = page.getByRole('dialog', { name: 'Add a run' });
 				await expect(dialog).toBeVisible({ timeout: 5_000 });
 

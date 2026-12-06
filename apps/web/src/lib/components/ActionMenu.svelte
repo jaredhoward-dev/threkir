@@ -1,0 +1,224 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { MenuButton } from '#lib/util/menu_button.svelte.ts';
+	import { fitsAsButtons, menuOrder, type ActionMenuItem } from '#lib/util/action_menu.ts';
+
+	/// The one overflow menu every page uses (issue #1561). One or two actions
+	/// show as labelled buttons; three or more sit behind a trigger whose menu
+	/// rows carry a tinted icon tile, the label and a line saying what each
+	/// does, with destructive rows last. The trigger stays highlighted while
+	/// its menu is open, and the menu keeps the keyboard and focus contract
+	/// `MenuButton` gives every menu on the web.
+
+	interface Props {
+		items: ActionMenuItem[];
+		/// The trigger's label, and the menu's name.
+		label: string;
+		/// The trigger's Material Symbols ligature.
+		icon?: string;
+		/// Classes for the trigger and for each labelled button.
+		buttonClass?: string;
+		testid?: string;
+	}
+
+	let { items, label, icon = 'add', buttonClass = 'btn btn-outline', testid }: Props = $props();
+
+	const menu = new MenuButton();
+	const uid = $props.id();
+
+	let asButtons = $derived(fitsAsButtons(items));
+	let ordered = $derived(menuOrder(items));
+
+	function pick(item: ActionMenuItem) {
+		menu.open = false;
+		item.onSelect?.();
+	}
+
+	onMount(() => menu.listen());
+</script>
+
+{#if asButtons}
+	<div class="action-buttons" data-testid={testid}>
+		{#each items as item (item.id)}
+			{#if item.href}
+				<a class={buttonClass} href={item.href} data-testid={item.testid} onclick={item.onSelect}>
+					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
+				</a>
+			{:else}
+				<button type="button" class={buttonClass} data-testid={item.testid} onclick={item.onSelect}>
+					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
+				</button>
+			{/if}
+		{/each}
+	</div>
+{:else}
+	<div class="action-menu" data-testid={testid}>
+		<button
+			bind:this={menu.trigger}
+			type="button"
+			class="{buttonClass} action-menu-trigger"
+			class:open={menu.open}
+			aria-haspopup="menu"
+			aria-expanded={menu.open}
+			onmousedown={menu.onTriggerMousedown}
+			onclick={() => void menu.toggle()}
+			onkeydown={menu.onTriggerKeydown}
+			data-testid={testid ? `${testid}-trigger` : undefined}
+		>
+			<span class="material-symbols" aria-hidden="true">{icon}</span>
+			{label}
+			<span class="material-symbols caret" aria-hidden="true">expand_more</span>
+		</button>
+		{#if menu.open}
+			<div
+				bind:this={menu.panel}
+				class="action-menu-panel"
+				role="menu"
+				tabindex="-1"
+				aria-label={label}
+				onkeydown={menu.onPanelKeydown}
+				onfocusout={menu.onPanelFocusout}
+			>
+				{#each ordered as item, i (item.id)}
+					{#if item.destructive && i > 0 && !ordered[i - 1].destructive}
+						<div class="action-menu-sep" role="separator"></div>
+					{/if}
+					{#snippet row()}
+						<span class="action-menu-tile" aria-hidden="true">
+							<span class="material-symbols">{item.icon}</span>
+						</span>
+						<span class="action-menu-text">
+							<span id="{uid}-{item.id}-label">{item.label}</span>
+							{#if item.description}
+								<span class="action-menu-desc" id="{uid}-{item.id}-desc">{item.description}</span>
+							{/if}
+						</span>
+					{/snippet}
+					{#if item.href}
+						<a
+							class="action-menu-item"
+							class:danger={item.destructive}
+							role="menuitem"
+							href={item.href}
+							aria-labelledby="{uid}-{item.id}-label"
+							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
+							data-testid={item.testid}
+							onclick={() => pick(item)}
+						>
+							{@render row()}
+						</a>
+					{:else}
+						<button
+							type="button"
+							class="action-menu-item"
+							class:danger={item.destructive}
+							role="menuitem"
+							aria-labelledby="{uid}-{item.id}-label"
+							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
+							data-testid={item.testid}
+							onclick={() => pick(item)}
+						>
+							{@render row()}
+						</button>
+					{/if}
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.action-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+	}
+	.action-menu {
+		position: relative;
+		display: inline-flex;
+	}
+	.action-menu-trigger .caret {
+		transition: transform var(--transition-fast);
+	}
+	.action-menu-trigger.open {
+		background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface));
+		border-color: var(--color-primary);
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
+	}
+	.action-menu-trigger.open .caret {
+		transform: rotate(180deg);
+	}
+	.action-menu-panel {
+		position: absolute;
+		top: calc(100% + 0.3rem);
+		inset-inline-end: 0;
+		z-index: 60;
+		min-width: 16rem;
+		max-width: min(22rem, calc(100vw - 2rem));
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		box-shadow: var(--shadow-lg);
+		padding: 0.3rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+	}
+	.action-menu-item {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		min-height: var(--tap-target-min);
+		padding: 0.45rem var(--space-sm);
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		font-size: 0.95rem;
+		text-align: start;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.action-menu-item:hover,
+	.action-menu-item:focus-visible {
+		background: var(--color-bg-secondary);
+		outline: none;
+	}
+	.action-menu-tile {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: 0.75rem;
+		background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+		color: var(--color-primary);
+	}
+	.action-menu-tile .material-symbols {
+		font-size: 1.2rem;
+	}
+	.action-menu-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		min-width: 0;
+	}
+	.action-menu-desc {
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
+	}
+	.action-menu-item.danger {
+		color: var(--color-danger-text);
+	}
+	.action-menu-item.danger .action-menu-tile {
+		background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+		color: var(--color-danger-text);
+	}
+	.action-menu-sep {
+		height: 1px;
+		margin: 0.25rem 0.5rem;
+		background: var(--color-border);
+	}
+</style>

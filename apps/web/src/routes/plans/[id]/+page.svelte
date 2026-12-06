@@ -79,6 +79,7 @@
 	import type { MissedPrompt } from '#lib/training/plan_missed_prompt.ts';
 	import { isPlanFinished } from '#lib/training/plan_current.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import PlanAiAdjust from '#lib/components/PlanAiAdjust.svelte';
 	import PlanChangeRequests from '#lib/components/PlanChangeRequests.svelte';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
@@ -297,50 +298,6 @@
 	function downloadJson(): void {
 		const e = buildExport();
 		if (e) downloadFile(planToJson(e), `${planSlug(plan?.name)}.json`, 'application/json');
-	}
-
-	// Export menu keyboard support (ARIA menu pattern over a native <details>).
-	// Mirrors the history route's onLogMenuKeydown so both menus navigate
-	// identically; the <details>/<summary> disclosure (Tab, click) is untouched.
-	let exportMenu = $state<HTMLDetailsElement>();
-	function exportMenuItems(): HTMLButtonElement[] {
-		return exportMenu
-			? Array.from(exportMenu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
-			: [];
-	}
-	function focusExportItem(i: number) {
-		const items = exportMenuItems();
-		if (items.length === 0) return;
-		items[(i + items.length) % items.length]?.focus();
-	}
-	async function onExportToggle() {
-		// Move focus into the menu on open so arrow keys + Escape work immediately.
-		if (exportMenu?.open) {
-			await tick();
-			focusExportItem(0);
-		}
-	}
-	function onExportMenuKeydown(e: KeyboardEvent) {
-		const items = exportMenuItems();
-		if (items.length === 0) return;
-		const cur = items.indexOf(document.activeElement as HTMLButtonElement);
-		if (e.key === 'ArrowDown') {
-			e.preventDefault();
-			focusExportItem(cur + 1);
-		} else if (e.key === 'ArrowUp') {
-			e.preventDefault();
-			focusExportItem(cur - 1);
-		} else if (e.key === 'Home') {
-			e.preventDefault();
-			focusExportItem(0);
-		} else if (e.key === 'End') {
-			e.preventDefault();
-			focusExportItem(items.length - 1);
-		} else if (e.key === 'Escape') {
-			e.preventDefault();
-			if (exportMenu) exportMenu.open = false;
-			exportMenu?.querySelector<HTMLElement>('summary')?.focus();
-		}
 	}
 
 	// ─── Bulk editor ops (owner-only) ───
@@ -1888,23 +1845,35 @@
 						</button>
 					{/if}
 					{#if isOwner && workouts.length > 0}
-						<details class="export-menu" bind:this={exportMenu} ontoggle={onExportToggle}>
-							<summary class="btn btn-outline btn-sm">
-								<span class="material-symbols" aria-hidden="true">ios_share</span>
-								{m('planDetail.export')}
-							</summary>
-							<div class="export-actions" role="menu" tabindex="-1" onkeydown={onExportMenuKeydown}>
-								<button type="button" role="menuitem" onclick={copyMarkdown}>
-									{m('planDetail.exportCopyMarkdown')}
-								</button>
-								<button type="button" role="menuitem" onclick={downloadMarkdown}>
-									{m('planDetail.exportDownloadMarkdown')}
-								</button>
-								<button type="button" role="menuitem" onclick={downloadJson}>
-									{m('planDetail.exportDownloadJson')}
-								</button>
-							</div>
-						</details>
+						<ActionMenu
+							testid="plan-export"
+							label={m('planDetail.export')}
+							icon="ios_share"
+							buttonClass="btn btn-outline btn-sm"
+							items={[
+								{
+									id: 'copy-markdown',
+									label: m('planDetail.exportCopyMarkdown'),
+									description: m('planDetail.exportCopyMarkdownDescription'),
+									icon: 'content_copy',
+									onSelect: copyMarkdown,
+								},
+								{
+									id: 'download-markdown',
+									label: m('planDetail.exportDownloadMarkdown'),
+									description: m('planDetail.exportDownloadMarkdownDescription'),
+									icon: 'description',
+									onSelect: downloadMarkdown,
+								},
+								{
+									id: 'download-json',
+									label: m('planDetail.exportDownloadJson'),
+									description: m('planDetail.exportDownloadJsonDescription'),
+									icon: 'code',
+									onSelect: downloadJson,
+								},
+							]}
+						/>
 					{/if}
 				</div>
 				<div class="hero-chips">
@@ -3142,50 +3111,6 @@
 		font-size: 1rem;
 		vertical-align: -2px;
 		margin-inline-end: 0.2rem;
-	}
-	.export-menu {
-		position: relative;
-		flex-shrink: 0;
-	}
-	.export-menu summary {
-		list-style: none;
-		cursor: pointer;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.2rem;
-	}
-	.export-menu summary::-webkit-details-marker {
-		display: none;
-	}
-	.export-menu summary .material-symbols {
-		font-size: 1rem;
-		vertical-align: -2px;
-	}
-	.export-actions {
-		position: absolute;
-		z-index: 20;
-		top: calc(100% + 0.3rem);
-		inset-inline-end: 0;
-		display: flex;
-		flex-direction: column;
-		min-width: 13rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-md, 0 6px 20px rgba(0, 0, 0, 0.15));
-		overflow: hidden;
-	}
-	.export-actions button {
-		text-align: start;
-		padding: 0.6rem 0.9rem;
-		background: transparent;
-		border: none;
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
-	}
-	.export-actions button:hover {
-		background: var(--color-bg-secondary);
 	}
 	.hero-chips {
 		display: flex;

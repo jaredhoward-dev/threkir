@@ -23382,6 +23382,213 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get coachingReviewDescription => 'ランと計画の進み具合を見る';
+
+  @override
+  String get gearRotationManageDescription => 'このローテーションの用具を選ぶ';
+
+  @override
+  String get gearRotationRenameDescription => 'このローテーションの名前を変える';
+
+  @override
+  String get gearRetireDescription => '新しいランで提案しない';
+
+  @override
+  String get gearRestoreDescription => '新しいランでまた提案する';
+
+  @override
+  String get planDetailDuplicateWeekDescription => 'コピーを挿入し、以降の週を後ろにずらす';
+
+  @override
+  String get planDetailMarkRecoveryDescription => '回復のためにこの週を軽くする';
+
+  @override
+  String get planDetailRepeatWeekDescription => 'この週のワークアウトを翌週も繰り返す';
+
+  @override
+  String get integrationsSyncNowDescription => '最新のStravaアクティビティを取得';
+
+  @override
+  String get integrationsStravaSyncHistoryDescription => 'さらに前のアクティビティを取り込む';
+
+  @override
+  String get integrationsDisconnectDescription => 'Stravaとの同期を停止';
+
+  @override
+  String get devicesRenameDescription => 'このデバイスの名前を変える';
+
+  @override
+  String get devicesEditOverridesDescription => 'このデバイスだけに適用する設定';
+
+  @override
+  String get routeDetailShareLinkDescription => '誰でも開けるリンク';
+
+  @override
+  String get routeDetailSendToFollowerDescription => 'ダイレクトメッセージで送る';
+
+  @override
+  String get routeDetailShareAsImageDescription => '地図と統計の画像';
+
+  @override
+  String get routeDetailShareAsGpxDescription => '時計や他のアプリ用のファイル';
+
+  @override
+  String get routeDetailShareAsGpxMarkersDescription => 'マーカーをウェイポイントにしたGPX';
+
+  @override
+  String get routeDetailShareAsKmlDescription => 'Google Earthや地図ツール向け';
+
+  @override
+  String get routeDetailSendToWatchDescription => '時計でたどる';
+
+  @override
+  String get routeDetailSendToAppleWatchDescription => 'Apple Watchでたどる';
+
+  @override
+  String get eventResultApproveDescription => 'このタイムを確認済みにする';
+
+  @override
+  String get eventResultUnverifyDescription => 'このタイムの確認を外す';
+
+  @override
+  String get eventResultEditDescription => 'タイムや詳細を修正する';
+
+  @override
+  String get messagesMuteDescription => 'このチャットの通知を止める';
+
+  @override
+  String get messagesUnmuteDescription => 'このチャットの通知を再開する';
+
+  @override
+  String get messagesArchiveDescription => '受信箱から移動する';
+
+  @override
+  String get messagesUnarchiveDescription => '受信箱に戻す';
+
+  @override
+  String get messagesMarkUnreadDescription => '後で戻れるよう印を付けておく';
+
+  @override
+  String get groupsMakeAdminDescription => 'グループのメンバーを管理できるようになる';
+
+  @override
+  String get groupsRemoveAdminDescription => 'メンバーとしてグループに残る';
+
+  @override
+  String get groupsMakeOwnerDescription => 'グループをこの人に引き継ぐ';
+
+  @override
+  String get historyAddPastRunDescription => 'アプリなしで走ったラン';
+
+  @override
+  String get dashboardImportRunsDescription => 'Strava、Garmin、ヘルスケア、GPXファイルから';
+
+  @override
+  String get coachHistoryDescription => '以前の会話';
+
+  @override
+  String get guidedRunsDescription => 'コーチの音声付きのラン';
+
+  @override
+  String get coachingDescription => '他のランナーを指導する、またはコーチを探す';
+
+  @override
+  String get gymRoutineRepeatLastDescription => 'このワークアウトを今日もう一度記録する';
+
+  @override
+  String get gymRoutineSaveAsRoutineDescription => '次回もこの種目を使う';
+
+  @override
+  String get routeBuilderGenerateLoopDescription => '選んだ距離の周回ルートを作る';
+
+  @override
+  String get routeBuilderPointListDescription => '各ポイントを順に確認・編集する';
+
+  @override
+  String get routeDetailBookmarkRouteDescription => '保存したルートに加える';
+
+  @override
+  String get routeDetailRemoveBookmarkDescription => '保存したルートから外す';
+
+  @override
+  String get routeDetailSaveForOfflineDescription => '電波がない時のために地図をこの端末に保存';
+
+  @override
+  String get routeDetailRemoveOfflineSaveDescription => 'この端末の空き容量を戻す';
+
+  @override
+  String get courseDriveDescription => '音声の案内付きで各地点へ車で向かう';
+
+  @override
+  String get routeDetailStarForWatchDescription => '時計のルート一覧に表示する';
+
+  @override
+  String get routeDetailUnstarRouteDescription => '時計のルート一覧から外す';
+
+  @override
+  String get routeDetailMakePublicDescription => '誰でも見つけて走れるようにする';
+
+  @override
+  String get routeDetailMakePrivateDescription => '自分だけが見られるようにする';
+
+  @override
+  String get routeDetailTransferToClubDescription => '所属クラブの所有にする';
+
+  @override
+  String get routeDetailManageClubDescription => '所有するクラブを変える';
+
+  @override
+  String get runDetailSharePrDescription => '自己ベスト更新のカード';
+
+  @override
+  String get runDetailSaveAsRouteDescription => '同じコースを後でまた走る';
+
+  @override
+  String get runDetailMakePublicDescription => '他の人がこのランを見られるようにする';
+
+  @override
+  String get runDetailMakePrivateDescription => 'このランを自分だけが見られるようにする';
+
+  @override
+  String get runDetailRecalculateDistanceDescription => 'GPSの軌跡から測り直す';
+
+  @override
+  String get simWatchPushWorkoutDescription => '今日のワークアウトを時計に送る';
+
+  @override
+  String get simWatchPushCourseDescription => 'たどるコースを送る';
+
+  @override
+  String get simWatchPushRoadbookDescription => '各区間のメモを送る';
+
+  @override
+  String get watchScreensDescription => '各画面に表示する内容を選ぶ';
+
+  @override
+  String get planDetailAdjustPlanDescription => '曜日・量・目標を変える';
+
+  @override
+  String get planDetailEditDetailsDescription => '名前・メモ・レース';
+
+  @override
+  String get planDetailShiftDatesDescription => 'すべてのワークアウトを前後にずらす';
+
+  @override
+  String get planDetailChangeRaceDateDescription => '新しいレース日に合わせて計画を調整';
+
+  @override
+  String get planDetailExportMarkdownDescription => '読んだり印刷したりできるテキストファイル';
+
+  @override
+  String get planDetailExportJsonDescription => '他のアプリ用のデータファイル';
+
+  @override
+  String get planDetailRestartPlanDescription => '最初の週からやり直す';
+
+  @override
+  String get planDetailAssignedByDescription => 'この計画を設定したコーチを見る';
+
+  @override
   String get updateRequiredTitle => 'アップデートが必要です';
 
   @override

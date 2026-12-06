@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
@@ -290,7 +291,7 @@ void main() {
     final api = _RotApi(seed: [_rot(name: 'Trail')]);
     try {
       await _pump(tester, _app(api, f.store));
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byType(AppMenuButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Delete').last);
@@ -315,7 +316,7 @@ void main() {
     final api = _RotApi(seed: [_rot(name: 'Trail')])..failDelete = true;
     try {
       await _pump(tester, _app(api, f.store));
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byType(AppMenuButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Delete').last);
