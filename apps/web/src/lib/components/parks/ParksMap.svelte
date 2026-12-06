@@ -363,11 +363,16 @@
 	}
 
 	/** One zoom step in or out, for a browse page's own + / − buttons. */
+	// A tap during the previous step's ease adds to where that step is going,
+	// not to the zoom it has reached so far, so two quick taps are two steps.
+	let zoomTarget: number | null = null;
 	export function zoomBy(delta: number) {
 		if (!map) return;
 		readerMoved = true;
 		gestured = true;
-		map.easeTo({ zoom: map.getZoom() + delta, duration: reducedMotion ? 0 : 300 });
+		const from = zoomTarget !== null && map.isMoving() ? zoomTarget : map.getZoom();
+		zoomTarget = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), from + delta));
+		map.easeTo({ zoom: zoomTarget, duration: reducedMotion ? 0 : 300 });
 	}
 
 	/** Frames a box ([[west, south], [east, north]]), as close as street level. */
