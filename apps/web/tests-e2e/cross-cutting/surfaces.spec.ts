@@ -274,9 +274,10 @@ test.describe('navigation — the segment catalogue under the run surface', () =
 
 	// /segments shipped reachable only from a run-detail effort chip and
 	// its own detail page's back-link — a surface with no door in any
-	// global nav slot (decisions.md § 677). Its door is Routes → Explore →
-	// Segments since issue #1374 dropped its run-surface tab.
-	test('Segments is reachable from /runs through Routes → Explore', async ({
+	// global nav slot (decisions.md § 677). Its door is Routes' Explore row
+	// (Routes · Segments) since issue #1374 dropped its run-surface tab; that
+	// row shows under Mine too, because Explore itself is a map (issue #1558).
+	test('Segments is reachable from /runs through Routes', async ({
 		page
 	}) => {
 		await page.goto('/runs');
@@ -285,10 +286,6 @@ test.describe('navigation — the segment catalogue under the run surface', () =
 			.getByRole('link', { name: /^Routes$/ })
 			.click();
 		await expect(page).toHaveURL(/\/routes$/, { timeout: 10_000 });
-		await page
-			.getByTestId('routes-view-nav')
-			.getByRole('link', { name: 'Explore', exact: true })
-			.click();
 		await page.getByTestId('routes-explore-segments').click();
 		await expect(page).toHaveURL(/\/segments$/, { timeout: 10_000 });
 		await expect(page).toHaveTitle(/Famous segments/, { timeout: 10_000 });

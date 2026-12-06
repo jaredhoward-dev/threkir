@@ -54,7 +54,12 @@ test.describe('Routes → Explore → Segments', () => {
 			.getByRole('link', { name: 'Mine', exact: true })
 			.click();
 		await page.waitForURL(/\/routes$/, { timeout: 10_000 });
-		await expect(page.getByTestId('routes-explore-kind')).toHaveCount(0);
+		await expect(
+			page.getByTestId('routes-view-nav').getByRole('link', { name: 'Mine', exact: true })
+		).toHaveAttribute('aria-current', 'page');
+		// The catalogue keeps its door under Mine: Explore's map has no copy of this nav.
+		await expect(page.getByTestId('routes-explore-segments')).toHaveAttribute('href', '/segments');
+		await expect(page.getByTestId('routes-explore-segments')).not.toHaveAttribute('aria-current', 'page');
 	});
 
 	test('at a phone width the view menu and the strip stay inside the page', async ({ page }) => {

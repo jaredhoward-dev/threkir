@@ -8,7 +8,10 @@
 	// was a run-surface tab of its own; it is Explore's Segments view now, as on
 	// mobile, where the same two rows are the Routes tab's view row and
 	// Explore's chips. Explore's Routes is the Explore map (issue #1558); the
-	// segment catalogue is the list at `/segments`. Each view is its own URL,
+	// segment catalogue is the list at `/segments`. The Routes · Segments row
+	// shows under Mine as well: Explore's map carries no copy of this nav, so
+	// it is the wide screen's only door to the catalogue from the run surface
+	// (decisions § 677), as the phone menu's Segments entry is. Each view is its own URL,
 	// so these are links, like RunSurfaceTabs, not an ARIA tablist. At phone
 	// width the two rows give way to one menu (RoutesViewMenu, decisions
 	// § 2611).
@@ -39,24 +42,22 @@
 	</a>
 </nav>
 
-{#if explore}
-	<div class="explore-row">
-		<nav class="seg-group" aria-label={m('routesPage.tabExplore')} data-testid="routes-explore-kind">
-			<a class="seg-btn" href={EXPLORE_ROUTES}>
-				{m('runSurface.tabRoutes')}
-			</a>
-			<a
-				class="seg-btn"
-				class:active={view === 'segments'}
-				href="/segments"
-				aria-current={view === 'segments' ? 'page' : undefined}
-				data-testid="routes-explore-segments"
-			>
-				{m('runSurface.tabSegments')}
-			</a>
-		</nav>
-	</div>
-{/if}
+<div class="explore-row">
+	<nav class="seg-group" aria-label={m('routesPage.tabExplore')} data-testid="routes-explore-kind">
+		<a class="seg-btn" href={EXPLORE_ROUTES}>
+			{m('runSurface.tabRoutes')}
+		</a>
+		<a
+			class="seg-btn"
+			class:active={view === 'segments'}
+			href="/segments"
+			aria-current={view === 'segments' ? 'page' : undefined}
+			data-testid="routes-explore-segments"
+		>
+			{m('runSurface.tabSegments')}
+		</a>
+	</nav>
+</div>
 </div>
 
 <style>
