@@ -42,13 +42,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -873,6 +879,17 @@ internal fun PreRunScreen(
     LaunchedEffect(Unit) { listFocus.requestFocus() }
     val density = LocalDensity.current
     var startHeight by remember { mutableStateOf(BrandEdgeButtonDefaults.MinHeight) }
+    // Sized from the screen, not fixed: on a round face the first chip must
+    // start low enough that its rounded ends clear the bezel, which a fixed
+    // 30 dp did not on a large watch (Play's watch-shapes check, 2026-12-06).
+    val configuration = LocalConfiguration.current
+    val screenDp = configuration.screenWidthDp.toFloat()
+    val sidePadding = (screenDp * LIST_SIDE_FRACTION).dp
+    val topPadding = if (configuration.isScreenRound) {
+        maxOf(30.dp, roundTopInsetDp(screenDp, sidePadding.value, ChipDefaults.Height.value).dp + 2.dp)
+    } else {
+        30.dp
+    }
     val routeSelected = authed && selectedRouteWaypoints.isNotEmpty()
     val statusChipColors = ChipDefaults.secondaryChipColors(
         backgroundColor = MaterialTheme.colors.surface,
@@ -897,8 +914,26 @@ internal fun PreRunScreen(
     )
     Box(modifier = Modifier.fillMaxSize()) {
         ScalingLazyColumn(
+            // The list ends where Start begins rather than running underneath
+            // it, and fades out over its last stretch: a hard cut there left
+            // half a chip's text showing beside Start's curved top, which
+            // reads as content cut off at the bezel (Play, 2026-12-06).
             modifier = Modifier
                 .fillMaxSize()
+                .padding(bottom = startHeight)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fade = (PRE_RUN_LIST_FADE.toPx() / size.height).coerceIn(0f, 1f)
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black,
+                            1f - fade to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
                 .rotaryScrollable(
                     RotaryScrollableDefaults.behavior(scrollableState = listState),
                     focusRequester = listFocus,
@@ -910,10 +945,10 @@ internal fun PreRunScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding = PaddingValues(
-                start = 10.dp,
-                end = 10.dp,
-                top = 30.dp,
-                bottom = startHeight + 8.dp,
+                start = sidePadding,
+                end = sidePadding,
+                top = topPadding,
+                bottom = 8.dp,
             ),
         ) {
             if (syncSlot != SyncChipState.Silent) item(key = "sync") {
@@ -1435,6 +1470,9 @@ internal fun PreRunScreen(
         )
     }
 }
+
+/// How far above Start the pre-run list fades to nothing.
+private val PRE_RUN_LIST_FADE = 28.dp
 
 /// One pre-run setting: what it is, and what it is set to now. The value is
 /// the part a runner glances for, so it takes the secondary accent; the whole
