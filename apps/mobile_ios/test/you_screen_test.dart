@@ -14,6 +14,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
+import '../lib/fab_clearance.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gear_store.dart';
@@ -110,6 +111,25 @@ class _SyncedNoBag extends SettingsSyncService {
   SettingsService? get service => null;
 }
 
+/// The phone shell's slots around the You page: a bottom bar, the centre
+/// button docked over it, and the DockedFabInset the shell publishes.
+Widget _shellFrame(Widget page) => Scaffold(
+      body: DockedFabInset(height: kDockedFabOverhang, child: page),
+      floatingActionButton: FloatingActionButton(
+        key: const ValueKey('centre-button'),
+        onPressed: () {},
+        child: const Icon(Icons.add),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: NavigationBar(
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.person), label: 'You'),
+        ],
+      ),
+    );
+
 void main() {
   final tmpDirs = <Directory>[];
   tearDown(() {
@@ -138,6 +158,7 @@ void main() {
     double textScale = 1.0,
     Locale locale = const Locale('en'),
     bool navBar = false,
+    bool shell = false,
   }) async {
     SharedPreferences.setMockInitialValues(initialPrefs);
     final prefs = Preferences();
@@ -160,6 +181,18 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
+    final you = YouScreen(
+      apiClient: api ?? _FakeApi(),
+      preferences: prefs,
+      runStore: runStore,
+      routeStore: routeStore,
+      gearStore: gearStore,
+      gymStore: LocalGymStore(),
+      foodStore: LocalFoodStore(),
+      heartRate: BleHeartRate(),
+      treadmill: BleTreadmill(),
+      settingsSync: _SyncedNoBag(prefs),
+    );
     await tester.pumpWidget(MaterialApp(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -169,18 +202,7 @@ void main() {
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: YouScreen(
-        apiClient: api ?? _FakeApi(),
-        preferences: prefs,
-        runStore: runStore,
-        routeStore: routeStore,
-        gearStore: gearStore,
-        gymStore: LocalGymStore(),
-        foodStore: LocalFoodStore(),
-        heartRate: BleHeartRate(),
-        treadmill: BleTreadmill(),
-        settingsSync: _SyncedNoBag(prefs),
-      ),
+      home: shell ? _shellFrame(you) : you,
     ));
     await tester.pump();
   }
@@ -261,6 +283,38 @@ void main() {
       }
       expect(tester.takeException(), isNull);
       expect(find.text(en.helpTitle), findsOneWidget);
+    });
+
+    // IK-9: You has no button of its own, but the shell's docked centre
+    // button still rises into it; the list padded only 16 dp at its end.
+    testWidgets('the last row scrolls clear of the docked centre button',
+        (tester) async {
+      await pump(tester, size: const Size(360, 640), shell: true);
+      final position = tester
+          .state<ScrollableState>(find
+              .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable))
+              .first)
+          .position;
+      for (var i = 0;
+          i < 20 && position.pixels != position.maxScrollExtent;
+          i++) {
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pump();
+      }
+      final last = tester.getRect(find
+          .descendant(
+              of: find
+                  .descendant(
+                      of: find.byType(CustomScrollView),
+                      matching: find.byType(SliverToBoxAdapter))
+                  .last,
+              matching: find.byType(Column))
+          .first);
+      final fab = tester.getRect(find.byKey(const ValueKey('centre-button')));
+      expect(last.bottom, lessThanOrEqualTo(fab.top),
+          reason: 'the last row at $last ends under the centre button at $fab');
     });
   });
 
