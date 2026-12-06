@@ -345,7 +345,9 @@ test.describe('park courses on a phone', () => {
 		const dot = pin.locator('.park-marker-dot');
 		const before = await dot.boundingBox();
 		const startX = before!.x;
-		const startY = before!.y + 120;
+		// Just below the point, on the map itself: further down is the
+		// attribution strip over the sheet, where a drag selects text instead.
+		const startY = before!.y + 40;
 		await page.mouse.move(startX, startY);
 		await page.mouse.down();
 		// 28 px in from the edge: past the 8 px margin plus the chip's 16 px stem inset (§ 2663).
