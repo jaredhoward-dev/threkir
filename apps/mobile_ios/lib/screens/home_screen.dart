@@ -1751,6 +1751,7 @@ class _HomeScreenState extends State<HomeScreen>
     // nothing when the flag is null or the user is on the free
     // tier — zero footprint in the common case.
     final expanded = widthClassOf(context) == WidthClass.expanded;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     // The phone Scaffold resizes for the keyboard so each page's own fields
     // stay above it, and a docked FAB rides up with the content bottom:
     // over a page it would cover that page's controls (the recorder's
@@ -1846,13 +1847,16 @@ class _HomeScreenState extends State<HomeScreen>
           // (`SafeArea(bottom: false)` on dashboard and You), so without this
           // the last card on a tablet sits under the gesture / nav bar.
           // `SafeArea` both pads and removes, so a page sees the same zero
-          // either way (decisions § 538); left / right stay for the pages.
+          // either way (decisions § 538). The sides are taken here too, so no
+          // page sits under a side navigation bar or a cutout in landscape
+          // (IK-10); only the rail's own side is left, which the rail already
+          // clears, or the body would be inset twice.
           Expanded(
             key: const ValueKey('shell-body'),
             child: SafeArea(
               top: false,
-              left: false,
-              right: false,
+              left: !(expanded && !rtl),
+              right: !(expanded && rtl),
               bottom: expanded,
               child: DockedFabInset(
                 height: expanded || keyboardUp ? 0 : kDockedFabOverhang,

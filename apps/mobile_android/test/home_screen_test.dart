@@ -1279,6 +1279,46 @@ void main() {
     });
   });
 
+  // IK-10: in landscape Android puts the 3-button bar on the side, and a
+  // cutout can sit on the other. The shell used to leave both sides to the
+  // pages, and the pages under it never took them.
+  group('HomeScreen landscape side insets', () {
+    void landscape(WidgetTester tester, Size size,
+        {double left = 0, double right = 0}) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewPadding = FakeViewPadding(left: left, right: right);
+      tester.view.padding = FakeViewPadding(left: left, right: right);
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('the phone shell keeps every page clear of a side nav bar',
+        (tester) async {
+      landscape(tester, const Size(800, 400), left: 32, right: 48);
+      final s = await _makeStores();
+      await _pump(tester, s);
+      expect(find.byType(NavigationRail), findsNothing);
+      final body = tester.getRect(find.byType(PageView));
+      expect(body.left, 32);
+      expect(body.right, 800 - 48);
+      tester.takeException();
+    });
+
+    testWidgets('the rail shell clears the far side, and its own side once',
+        (tester) async {
+      landscape(tester, const Size(900, 400), left: 32, right: 48);
+      final s = await _makeStores();
+      await _pump(tester, s);
+      final rail = tester.getRect(find.byType(NavigationRail));
+      final body = tester.getRect(find.byType(PageView));
+      expect(body.right, 900 - 48);
+      expect(body.left, rail.right + 1,
+          reason: 'the rail already clears the leading inset; the body sits '
+              'right after it and its divider, not a second inset further');
+      tester.takeException();
+    });
+  });
+
   group('HomeScreen expanded (tablet) shell', () {
     testWidgets('expanded swaps the NavigationBar for a NavigationRail',
         (tester) async {
