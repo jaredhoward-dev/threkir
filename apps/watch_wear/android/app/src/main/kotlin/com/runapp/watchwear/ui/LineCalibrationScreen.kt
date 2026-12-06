@@ -5,6 +5,7 @@
 
 package com.runapp.watchwear.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Text
 import com.runapp.watchwear.CalibrationApproach
 import com.runapp.watchwear.CalibrationCell
@@ -118,197 +120,201 @@ internal fun LineCalibrationScreen(
         instants = ""
     }
 
-    ScalingLazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = listState,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        autoCentering = AutoCenteringParams(itemIndex = 0),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
-    ) {
-        item {
-            Text("Line calibration (debug)", style = MaterialTheme.typography.title3, textAlign = TextAlign.Center)
-        }
-        item {
-            Text(
-                "Start a capture, record a run through the line, stop the capture, then type " +
-                    "the video-timed crossing instants. The CSV holds figures only.",
-                style = MaterialTheme.typography.caption3,
-                color = DuskPalette.mistMuted,
-                textAlign = TextAlign.Center,
-            )
-        }
-        item {
-            val held = if (tick >= 0) capture.fixCount else 0
-            Text(
-                if (capture.active) "Capturing: $held fixes" else "Idle: $held fixes held",
-                style = MaterialTheme.typography.caption1,
-            )
-        }
-        item {
-            Chip(
-                onClick = {
-                    if (capture.active) capture.stop() else capture.start()
-                    tick++
-                },
-                label = { Text(if (capture.active) "Stop capture" else "Start capture") },
-                colors = ChipDefaults.primaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = { tick++ },
-                label = { Text("Refresh") },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            InlineTextField(lat, { lat = it }, "Line centre latitude", KeyboardType.Decimal, ImeAction.Done)
-        }
-        item {
-            InlineTextField(lng, { lng = it }, "Line centre longitude", KeyboardType.Decimal, ImeAction.Done)
-        }
-        item {
-            Chip(
-                onClick = {
-                    scope.launch {
-                        val p = lastPosition()
-                        if (p == null) {
-                            problem = "No position fix."
-                        } else {
-                            lat = "%.7f".format(java.util.Locale.ROOT, p.lat)
-                            lng = "%.7f".format(java.util.Locale.ROOT, p.lng)
-                        }
-                    }
-                },
-                label = { Text("Centre at my position") },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            InlineTextField(bearing, { bearing = it }, "Bearing of travel, deg", KeyboardType.Decimal, ImeAction.Done)
-        }
-        item {
-            InlineTextField(halfWidth, { halfWidth = it }, "Half-width, m", KeyboardType.Decimal, ImeAction.Done)
-        }
-        item {
-            Chip(
-                onClick = {
-                    scope.launch {
-                        val clock = CalibrationClock()
-                        repeat(CLOCK_SAMPLES) {
-                            sampleServerClock()?.let { clock.addSample(it.sentAtMs, it.receivedAtMs, it.serverAtMs) }
-                        }
-                        val o = clock.offsetMs
-                        val rtt = clock.rttMs
-                        if (o == null || rtt == null) {
-                            problem = "Could not reach the server clock; enter the offset by hand."
-                        } else {
-                            offset = o.toString()
-                            measuredText = offset
-                            measuredRttMs = rtt
-                            problem = null
-                        }
-                    }
-                },
-                label = { Text("Measure server clock") },
-                secondaryLabel = { Text("$CLOCK_SAMPLES round trips") },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            InlineTextField(offset, { offset = it }, "Clock offset, ms (server minus device)", KeyboardType.Number, ImeAction.Done)
-        }
-        item {
-            Chip(
-                onClick = {
-                    val all = CalibrationApproach.values()
-                    approach = all[(approach.ordinal + 1) % all.size]
-                },
-                label = { Text("Approach") },
-                secondaryLabel = { Text(approach.wire) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = {
-                    val all = CalibrationPace.values()
-                    pace = all[(pace.ordinal + 1) % all.size]
-                },
-                label = { Text("Pace") },
-                secondaryLabel = { Text(pace.wire) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            InlineTextField(instants, { instants = it }, "True crossing instants", KeyboardType.Text, ImeAction.Done)
-        }
-        problem?.let { p ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            autoCentering = AutoCenteringParams(itemIndex = 0),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
+        ) {
             item {
-                Text(p, style = MaterialTheme.typography.caption2, color = DuskPalette.error, textAlign = TextAlign.Center)
+                Text("Line calibration (debug)", style = MaterialTheme.typography.title3, textAlign = TextAlign.Center)
             }
-        }
-        item {
-            Chip(
-                onClick = { score() },
-                label = { Text("Score this capture") },
-                colors = ChipDefaults.primaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        for (r in results) {
             item {
                 Text(
-                    "${r.cell.approach.wire} / ${r.cell.pace.wire}: ${r.matched} of ${r.trueCount} matched, " +
-                        "${r.missed} missed, ${r.falseCrossings} false, ${r.nearMisses} near; " +
-                        "median ${r.medianErrorMs ?: "-"} ms, |err| p50 ${r.medianAbsErrorMs ?: "-"} ms, " +
-                        "p95 ${r.p95AbsErrorMs ?: "-"} ms; offset ±${r.offsetRttMs?.let { it / 2 } ?: "?"} ms" +
-                        if (r.matched == 0 && r.nearestDiffMs != null) {
-                            ". Nothing matched, yet detections sit a median ${r.nearestDiffMs} ms " +
-                                "from the truths: check the clock, offset and time zone"
-                        } else {
-                            ""
-                        },
+                    "Start a capture, record a run through the line, stop the capture, then type " +
+                        "the video-timed crossing instants. The CSV holds figures only.",
                     style = MaterialTheme.typography.caption3,
+                    color = DuskPalette.mistMuted,
+                    textAlign = TextAlign.Center,
                 )
             }
-        }
-        if (results.isNotEmpty()) {
+            item {
+                val held = if (tick >= 0) capture.fixCount else 0
+                Text(
+                    if (capture.active) "Capturing: $held fixes" else "Idle: $held fixes held",
+                    style = MaterialTheme.typography.caption1,
+                )
+            }
             item {
                 Chip(
                     onClick = {
-                        saved = try {
-                            writeCalibrationCsv(context.filesDir, calibrationCsv(results.toList())).name
-                        } catch (e: Exception) {
-                            android.util.Log.w("LineCalibration", "CSV not written", e)
-                            null
-                        }
-                        if (saved == null) problem = "The CSV could not be written."
+                        if (capture.active) capture.stop() else capture.start()
+                        tick++
                     },
-                    label = { Text("Save CSV") },
-                    secondaryLabel = if (saved != null) {
-                        { Text("files/$saved") }
-                    } else {
-                        null
-                    },
+                    label = { Text(if (capture.active) "Stop capture" else "Start capture") },
                     colors = ChipDefaults.primaryChipColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            item {
+                Chip(
+                    onClick = { tick++ },
+                    label = { Text("Refresh") },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                InlineTextField(lat, { lat = it }, "Line centre latitude", KeyboardType.Decimal, ImeAction.Done)
+            }
+            item {
+                InlineTextField(lng, { lng = it }, "Line centre longitude", KeyboardType.Decimal, ImeAction.Done)
+            }
+            item {
+                Chip(
+                    onClick = {
+                        scope.launch {
+                            val p = lastPosition()
+                            if (p == null) {
+                                problem = "No position fix."
+                            } else {
+                                lat = "%.7f".format(java.util.Locale.ROOT, p.lat)
+                                lng = "%.7f".format(java.util.Locale.ROOT, p.lng)
+                            }
+                        }
+                    },
+                    label = { Text("Centre at my position") },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                InlineTextField(bearing, { bearing = it }, "Bearing of travel, deg", KeyboardType.Decimal, ImeAction.Done)
+            }
+            item {
+                InlineTextField(halfWidth, { halfWidth = it }, "Half-width, m", KeyboardType.Decimal, ImeAction.Done)
+            }
+            item {
+                Chip(
+                    onClick = {
+                        scope.launch {
+                            val clock = CalibrationClock()
+                            repeat(CLOCK_SAMPLES) {
+                                sampleServerClock()?.let { clock.addSample(it.sentAtMs, it.receivedAtMs, it.serverAtMs) }
+                            }
+                            val o = clock.offsetMs
+                            val rtt = clock.rttMs
+                            if (o == null || rtt == null) {
+                                problem = "Could not reach the server clock; enter the offset by hand."
+                            } else {
+                                offset = o.toString()
+                                measuredText = offset
+                                measuredRttMs = rtt
+                                problem = null
+                            }
+                        }
+                    },
+                    label = { Text("Measure server clock") },
+                    secondaryLabel = { Text("$CLOCK_SAMPLES round trips") },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                InlineTextField(offset, { offset = it }, "Clock offset, ms (server minus device)", KeyboardType.Number, ImeAction.Done)
+            }
+            item {
+                Chip(
+                    onClick = {
+                        val all = CalibrationApproach.values()
+                        approach = all[(approach.ordinal + 1) % all.size]
+                    },
+                    label = { Text("Approach") },
+                    secondaryLabel = { Text(approach.wire) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Chip(
+                    onClick = {
+                        val all = CalibrationPace.values()
+                        pace = all[(pace.ordinal + 1) % all.size]
+                    },
+                    label = { Text("Pace") },
+                    secondaryLabel = { Text(pace.wire) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                InlineTextField(instants, { instants = it }, "True crossing instants", KeyboardType.Text, ImeAction.Done)
+            }
+            problem?.let { p ->
+                item {
+                    Text(p, style = MaterialTheme.typography.caption2, color = DuskPalette.error, textAlign = TextAlign.Center)
+                }
+            }
+            item {
+                Chip(
+                    onClick = { score() },
+                    label = { Text("Score this capture") },
+                    colors = ChipDefaults.primaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            for (r in results) {
+                item {
+                    Text(
+                        "${r.cell.approach.wire} / ${r.cell.pace.wire}: ${r.matched} of ${r.trueCount} matched, " +
+                            "${r.missed} missed, ${r.falseCrossings} false, ${r.nearMisses} near; " +
+                            "median ${r.medianErrorMs ?: "-"} ms, |err| p50 ${r.medianAbsErrorMs ?: "-"} ms, " +
+                            "p95 ${r.p95AbsErrorMs ?: "-"} ms; offset ±${r.offsetRttMs?.let { it / 2 } ?: "?"} ms" +
+                            if (r.matched == 0 && r.nearestDiffMs != null) {
+                                ". Nothing matched, yet detections sit a median ${r.nearestDiffMs} ms " +
+                                    "from the truths: check the clock, offset and time zone"
+                            } else {
+                                ""
+                            },
+                        style = MaterialTheme.typography.caption3,
+                    )
+                }
+            }
+            if (results.isNotEmpty()) {
+                item {
+                    Chip(
+                        onClick = {
+                            saved = try {
+                                writeCalibrationCsv(context.filesDir, calibrationCsv(results.toList())).name
+                            } catch (e: Exception) {
+                                android.util.Log.w("LineCalibration", "CSV not written", e)
+                                null
+                            }
+                            if (saved == null) problem = "The CSV could not be written."
+                        },
+                        label = { Text("Save CSV") },
+                        secondaryLabel = if (saved != null) {
+                            { Text("files/$saved") }
+                        } else {
+                            null
+                        },
+                        colors = ChipDefaults.primaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            item {
+                Chip(
+                    onClick = onClose,
+                    label = { Text("Close") },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
-        item {
-            Chip(
-                onClick = onClose,
-                label = { Text("Close") },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+
+        PositionIndicator(scalingLazyListState = listState)
     }
 }

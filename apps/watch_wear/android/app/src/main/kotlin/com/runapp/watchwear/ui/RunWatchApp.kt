@@ -491,88 +491,92 @@ private fun BatteryInstructions(
     // longer than the screen is a touch drag. Persona samsung #32.
     val rotaryFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { rotaryFocus.requestFocus() }
-    ScalingLazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .rotaryScrollable(
-                RotaryScrollableDefaults.behavior(scrollableState = listState),
-                focusRequester = rotaryFocus,
-            ),
-        state = listState,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        autoCentering = AutoCenteringParams(itemIndex = 0),
-        contentPadding = PaddingValues(horizontal = 14.dp),
-    ) {
-        item {
-            Text(
-                stringResource(R.string.battery_allow_background),
-                style = MaterialTheme.typography.title3,
-                textAlign = TextAlign.Center,
-            )
-        }
-        item {
-            Text(
-                if (samsung) {
-                    stringResource(R.string.battery_samsung_summary)
-                } else {
-                    stringResource(R.string.battery_stock_summary)
-                },
-                style = MaterialTheme.typography.caption2,
-                color = DuskPalette.mistMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        }
-        // The Galaxy Wearable manual step is the primary (and on Samsung,
-        // the only working) path — show it prominently first.
-        item {
-            Text(
-                if (samsung) {
-                    stringResource(R.string.battery_samsung_steps)
-                } else {
-                    stringResource(R.string.battery_stock_steps)
-                },
-                style = MaterialTheme.typography.caption2,
-                color = DuskPalette.mist,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-        }
-        // Stock Wear OS exposes an on-watch settings path + a working
-        // auto-open shortcut. On Samsung both are no-ops, so we suppress
-        // them rather than offer a button that silently does nothing.
-        if (!samsung) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .rotaryScrollable(
+                    RotaryScrollableDefaults.behavior(scrollableState = listState),
+                    focusRequester = rotaryFocus,
+                ),
+            state = listState,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            autoCentering = AutoCenteringParams(itemIndex = 0),
+            contentPadding = PaddingValues(horizontal = 14.dp),
+        ) {
             item {
                 Text(
-                    stringResource(R.string.battery_on_watch_steps),
-                    style = MaterialTheme.typography.caption3,
-                    color = DuskPalette.mistMuted,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    stringResource(R.string.battery_allow_background),
+                    style = MaterialTheme.typography.title3,
+                    textAlign = TextAlign.Center,
                 )
             }
             item {
-                Chip(
-                    onClick = onTryAutoOpen,
-                    label = {
-                        Text(
-                            stringResource(R.string.battery_try_auto_open),
-                            style = MaterialTheme.typography.caption2,
-                        )
+                Text(
+                    if (samsung) {
+                        stringResource(R.string.battery_samsung_summary)
+                    } else {
+                        stringResource(R.string.battery_stock_summary)
                     },
-                    colors = ChipDefaults.secondaryChipColors(),
+                    style = MaterialTheme.typography.caption2,
+                    color = DuskPalette.mistMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
+            // The Galaxy Wearable manual step is the primary (and on Samsung,
+            // the only working) path — show it prominently first.
+            item {
+                Text(
+                    if (samsung) {
+                        stringResource(R.string.battery_samsung_steps)
+                    } else {
+                        stringResource(R.string.battery_stock_steps)
+                    },
+                    style = MaterialTheme.typography.caption2,
+                    color = DuskPalette.mist,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
+            // Stock Wear OS exposes an on-watch settings path + a working
+            // auto-open shortcut. On Samsung both are no-ops, so we suppress
+            // them rather than offer a button that silently does nothing.
+            if (!samsung) {
+                item {
+                    Text(
+                        stringResource(R.string.battery_on_watch_steps),
+                        style = MaterialTheme.typography.caption3,
+                        color = DuskPalette.mistMuted,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
+                item {
+                    Chip(
+                        onClick = onTryAutoOpen,
+                        label = {
+                            Text(
+                                stringResource(R.string.battery_try_auto_open),
+                                style = MaterialTheme.typography.caption2,
+                            )
+                        },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            item {
+                Chip(
+                    onClick = onClose,
+                    label = { Text(stringResource(R.string.done)) },
+                    colors = ChipDefaults.primaryChipColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        item {
-            Chip(
-                onClick = onClose,
-                label = { Text(stringResource(R.string.done)) },
-                colors = ChipDefaults.primaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+
+        PositionIndicator(scalingLazyListState = listState)
     }
 }
 
@@ -597,70 +601,57 @@ private fun PermissionNotice(
     val listState = rememberScalingLazyListState()
     val rotaryFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { rotaryFocus.requestFocus() }
-    ScalingLazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .rotaryScrollable(
-                RotaryScrollableDefaults.behavior(scrollableState = listState),
-                focusRequester = rotaryFocus,
-            ),
-        state = listState,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        autoCentering = AutoCenteringParams(itemIndex = 0),
-        contentPadding = PaddingValues(horizontal = 14.dp),
-    ) {
-        item {
-            Text(
-                stringResource(
-                    when {
-                        outcome.canStart -> R.string.perm_title_degraded
-                        PermissionCost.PreciseLocation in outcome.costs ->
-                            R.string.perm_title_precise
-                        else -> R.string.perm_title_blocked
-                    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .rotaryScrollable(
+                    RotaryScrollableDefaults.behavior(scrollableState = listState),
+                    focusRequester = rotaryFocus,
                 ),
-                style = MaterialTheme.typography.title3,
-                textAlign = TextAlign.Center,
-            )
-        }
-        items(outcome.costs.size) { i ->
-            Text(
-                stringResource(permissionCostLabel(outcome.costs[i])),
-                style = MaterialTheme.typography.caption2,
-                color = DuskPalette.mist,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-        }
-        item {
-            Text(
-                stringResource(R.string.perm_watch_steps),
-                style = MaterialTheme.typography.caption3,
-                color = DuskPalette.mistMuted,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        }
-        item {
-            Chip(
-                onClick = onAskAgain,
-                label = {
-                    Text(
-                        stringResource(R.string.perm_try_again),
-                        style = MaterialTheme.typography.caption2,
-                    )
-                },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (canOpenSettings) {
+            state = listState,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            autoCentering = AutoCenteringParams(itemIndex = 0),
+            contentPadding = PaddingValues(horizontal = 14.dp),
+        ) {
+            item {
+                Text(
+                    stringResource(
+                        when {
+                            outcome.canStart -> R.string.perm_title_degraded
+                            PermissionCost.PreciseLocation in outcome.costs ->
+                                R.string.perm_title_precise
+                            else -> R.string.perm_title_blocked
+                        }
+                    ),
+                    style = MaterialTheme.typography.title3,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            items(outcome.costs.size) { i ->
+                Text(
+                    stringResource(permissionCostLabel(outcome.costs[i])),
+                    style = MaterialTheme.typography.caption2,
+                    color = DuskPalette.mist,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.perm_watch_steps),
+                    style = MaterialTheme.typography.caption3,
+                    color = DuskPalette.mistMuted,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
             item {
                 Chip(
-                    onClick = onOpenSettings,
+                    onClick = onAskAgain,
                     label = {
                         Text(
-                            stringResource(R.string.perm_open_settings),
+                            stringResource(R.string.perm_try_again),
                             style = MaterialTheme.typography.caption2,
                         )
                     },
@@ -668,30 +659,47 @@ private fun PermissionNotice(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        }
-        if (outcome.canStart) {
+            if (canOpenSettings) {
+                item {
+                    Chip(
+                        onClick = onOpenSettings,
+                        label = {
+                            Text(
+                                stringResource(R.string.perm_open_settings),
+                                style = MaterialTheme.typography.caption2,
+                            )
+                        },
+                        colors = ChipDefaults.secondaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (outcome.canStart) {
+                item {
+                    Chip(
+                        onClick = onStartAnyway,
+                        label = {
+                            Text(
+                                stringResource(R.string.perm_start_anyway),
+                                style = MaterialTheme.typography.caption2,
+                            )
+                        },
+                        colors = ChipDefaults.primaryChipColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             item {
                 Chip(
-                    onClick = onStartAnyway,
-                    label = {
-                        Text(
-                            stringResource(R.string.perm_start_anyway),
-                            style = MaterialTheme.typography.caption2,
-                        )
-                    },
-                    colors = ChipDefaults.primaryChipColors(),
+                    onClick = onClose,
+                    label = { Text(stringResource(R.string.done)) },
+                    colors = ChipDefaults.secondaryChipColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        item {
-            Chip(
-                onClick = onClose,
-                label = { Text(stringResource(R.string.done)) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+
+        PositionIndicator(scalingLazyListState = listState)
     }
 }
 
@@ -765,9 +773,10 @@ internal fun PreRunScreen(
             delay(CONFIRM_WINDOW_MS)
             if (discardArmedAtMs == armedAt) discardArmedAtMs = null
         }
-        Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 modifier = Modifier
+                    .padding(20.dp)
                     .verticalScroll(recoveryScroll)
                     .rotaryScrollable(
                         RotaryScrollableDefaults.behavior(scrollableState = recoveryScroll),
@@ -848,6 +857,7 @@ internal fun PreRunScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            PositionIndicator(scrollState = recoveryScroll)
         }
         return
     }
@@ -1479,101 +1489,105 @@ private fun SignInScreen(
     var password by rememberSaveable { mutableStateOf("") }
 
     val listState = rememberScalingLazyListState()
-    ScalingLazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = listState,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(
-            top = 32.dp,
-            bottom = 32.dp,
-            start = 12.dp,
-            end = 12.dp,
-        ),
-    ) {
-        item {
-            Text(
-                stringResource(R.string.sign_in),
-                style = MaterialTheme.typography.title3,
-            )
-        }
-        item {
-            InlineTextField(
-                value = email,
-                // Lowercase on input + explicit `KeyboardCapitalization.None`
-                // on the IME options: some Wear keyboards auto-shift after
-                // `@` ("new word" heuristic), which turns `test.com` into
-                // `TEST>COM` (shift-`.` = `>`). Belt-and-suspenders so the
-                // stored email is canonicalised regardless.
-                onValueChange = { email = it.trim().lowercase() },
-                label = stringResource(R.string.email),
-                keyboardType = KeyboardType.Email,
-                // Done (not Next): Wear GBoard's right-arrow "Next" doesn't
-                // reliably commit the composing text before moving focus,
-                // which blanks the email on transition. Done (checkmark)
-                // always commits. User taps Password field manually after.
-                imeAction = ImeAction.Done,
-                capitalization = KeyboardCapitalization.None,
-            )
-        }
-        item {
-            InlineTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = stringResource(R.string.password),
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
-                isPassword = true,
-                onImeDone = {
-                    // Gate the keyboard's Done action the same way the
-                    // Submit chip is gated. Otherwise Enter with an empty
-                    // email fires the request anyway and Supabase returns
-                    // `validation_failed: missing email or phone`.
-                    if (email.isNotEmpty() && password.isNotEmpty()) {
-                        onSubmit(email, password)
-                    }
-                },
-            )
-        }
-
-        if (authFault != null) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(
+                top = 32.dp,
+                bottom = 32.dp,
+                start = 12.dp,
+                end = 12.dp,
+            ),
+        ) {
             item {
                 Text(
-                    stringResource(com.runapp.watchwear.authFaultMessage(authFault)),
-                    style = MaterialTheme.typography.caption3,
-                    color = DuskPalette.error,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    stringResource(R.string.sign_in),
+                    style = MaterialTheme.typography.title3,
+                )
+            }
+            item {
+                InlineTextField(
+                    value = email,
+                    // Lowercase on input + explicit `KeyboardCapitalization.None`
+                    // on the IME options: some Wear keyboards auto-shift after
+                    // `@` ("new word" heuristic), which turns `test.com` into
+                    // `TEST>COM` (shift-`.` = `>`). Belt-and-suspenders so the
+                    // stored email is canonicalised regardless.
+                    onValueChange = { email = it.trim().lowercase() },
+                    label = stringResource(R.string.email),
+                    keyboardType = KeyboardType.Email,
+                    // Done (not Next): Wear GBoard's right-arrow "Next" doesn't
+                    // reliably commit the composing text before moving focus,
+                    // which blanks the email on transition. Done (checkmark)
+                    // always commits. User taps Password field manually after.
+                    imeAction = ImeAction.Done,
+                    capitalization = KeyboardCapitalization.None,
+                )
+            }
+            item {
+                InlineTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done,
+                    isPassword = true,
+                    onImeDone = {
+                        // Gate the keyboard's Done action the same way the
+                        // Submit chip is gated. Otherwise Enter with an empty
+                        // email fires the request anyway and Supabase returns
+                        // `validation_failed: missing email or phone`.
+                        if (email.isNotEmpty() && password.isNotEmpty()) {
+                            onSubmit(email, password)
+                        }
+                    },
+                )
+            }
+
+            if (authFault != null) {
+                item {
+                    Text(
+                        stringResource(com.runapp.watchwear.authFaultMessage(authFault)),
+                        style = MaterialTheme.typography.caption3,
+                        color = DuskPalette.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                }
+            }
+
+            item {
+                Chip(
+                    onClick = { onSubmit(email, password) },
+                    enabled = !loading && email.isNotEmpty() && password.isNotEmpty(),
+                    label = {
+                        if (loading) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.height(16.dp),
+                            )
+                        } else {
+                            Text(stringResource(R.string.submit))
+                        }
+                    },
+                    colors = ChipDefaults.primaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Chip(
+                    onClick = onCancel,
+                    enabled = !loading,
+                    label = { Text(stringResource(R.string.cancel)) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
 
-        item {
-            Chip(
-                onClick = { onSubmit(email, password) },
-                enabled = !loading && email.isNotEmpty() && password.isNotEmpty(),
-                label = {
-                    if (loading) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.height(16.dp),
-                        )
-                    } else {
-                        Text(stringResource(R.string.submit))
-                    }
-                },
-                colors = ChipDefaults.primaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = onCancel,
-                enabled = !loading,
-                label = { Text(stringResource(R.string.cancel)) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        PositionIndicator(scalingLazyListState = listState)
     }
 }
 
@@ -2135,106 +2149,110 @@ private fun RoutePickerScreen(
     // Rotary bezel / crown scroll for the route list. Persona samsung #32.
     val rotaryFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { rotaryFocus.requestFocus() }
-    ScalingLazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .rotaryScrollable(
-                RotaryScrollableDefaults.behavior(scrollableState = listState),
-                focusRequester = rotaryFocus,
-            ),
-        state = listState,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        autoCentering = AutoCenteringParams(itemIndex = 0),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
-    ) {
-        item {
-            Text(
-                stringResource(R.string.route),
-                style = MaterialTheme.typography.title3,
-            )
-        }
-        if (loading && routes.isEmpty()) {
-            item {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.height(16.dp),
-                )
-            }
-        }
-        item {
-            Chip(
-                onClick = onClear,
-                label = {
-                    Text(
-                        stringResource(R.string.route_none),
-                        style = MaterialTheme.typography.caption2,
-                    )
-                },
-                colors = if (selectedId == null)
-                    ChipDefaults.primaryChipColors()
-                else ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        items(routes.size) { i ->
-            val r = routes[i]
-            val isSelected = r.id == selectedId
-            Chip(
-                onClick = { onPick(r) },
-                label = {
-                    Column {
-                        Text(
-                            r.name,
-                            style = MaterialTheme.typography.caption2,
-                            maxLines = 1,
-                        )
-                        Text(
-                            if (r.courseId != null) {
-                                stringResource(R.string.route_course_caption, distanceLabel(r.distanceM, preferredUnit))
-                            } else {
-                                distanceLabel(r.distanceM, preferredUnit)
-                            },
-                            style = MaterialTheme.typography.caption3,
-                            color = DuskPalette.mistMuted,
-                        )
-                    }
-                },
-                colors = if (isSelected)
-                    ChipDefaults.primaryChipColors()
-                else ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (routes.isEmpty() && !loading) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScalingLazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .rotaryScrollable(
+                    RotaryScrollableDefaults.behavior(scrollableState = listState),
+                    focusRequester = rotaryFocus,
+                ),
+            state = listState,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            autoCentering = AutoCenteringParams(itemIndex = 0),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 24.dp),
+        ) {
             item {
                 Text(
-                    // An empty list has two causes and they need different
-                    // sentences. "Build a route on the phone or web first"
-                    // is advice for a runner who has none; it is wrong, and
-                    // unactionable, for one whose watch simply could not
-                    // reach the list.
-                    stringResource(
-                        if (unavailable) {
-                            R.string.route_picker_unavailable
-                        } else {
-                            R.string.route_picker_empty
+                    stringResource(R.string.route),
+                    style = MaterialTheme.typography.title3,
+                )
+            }
+            if (loading && routes.isEmpty()) {
+                item {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.height(16.dp),
+                    )
+                }
+            }
+            item {
+                Chip(
+                    onClick = onClear,
+                    label = {
+                        Text(
+                            stringResource(R.string.route_none),
+                            style = MaterialTheme.typography.caption2,
+                        )
+                    },
+                    colors = if (selectedId == null)
+                        ChipDefaults.primaryChipColors()
+                    else ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            items(routes.size) { i ->
+                val r = routes[i]
+                val isSelected = r.id == selectedId
+                Chip(
+                    onClick = { onPick(r) },
+                    label = {
+                        Column {
+                            Text(
+                                r.name,
+                                style = MaterialTheme.typography.caption2,
+                                maxLines = 1,
+                            )
+                            Text(
+                                if (r.courseId != null) {
+                                    stringResource(R.string.route_course_caption, distanceLabel(r.distanceM, preferredUnit))
+                                } else {
+                                    distanceLabel(r.distanceM, preferredUnit)
+                                },
+                                style = MaterialTheme.typography.caption3,
+                                color = DuskPalette.mistMuted,
+                            )
                         }
-                    ),
-                    style = MaterialTheme.typography.caption3,
-                    color = DuskPalette.mistMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    },
+                    colors = if (isSelected)
+                        ChipDefaults.primaryChipColors()
+                    else ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (routes.isEmpty() && !loading) {
+                item {
+                    Text(
+                        // An empty list has two causes and they need different
+                        // sentences. "Build a route on the phone or web first"
+                        // is advice for a runner who has none; it is wrong, and
+                        // unactionable, for one whose watch simply could not
+                        // reach the list.
+                        stringResource(
+                            if (unavailable) {
+                                R.string.route_picker_unavailable
+                            } else {
+                                R.string.route_picker_empty
+                            }
+                        ),
+                        style = MaterialTheme.typography.caption3,
+                        color = DuskPalette.mistMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            item {
+                Chip(
+                    onClick = onCancel,
+                    label = { Text(stringResource(R.string.cancel)) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        item {
-            Chip(
-                onClick = onCancel,
-                label = { Text(stringResource(R.string.cancel)) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+
+        PositionIndicator(scalingLazyListState = listState)
     }
 }
 
