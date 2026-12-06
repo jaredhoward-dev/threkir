@@ -2723,12 +2723,12 @@ jobs:
             exit 1
           fi
           if ! node --test scripts/bin_lib_estate.test.mjs; then
-            echo "::error::bin/lib/estate.sh's unit tests failed: its sops creation-rule lookup no longer picks the rule sops would, or a rewrite changes more than the one kms value. sops-init.sh, key-rotate.sh, secret-set.sh, aws-preflight.sh and disaster-recovery.sh all read the estate through it."
+            echo "::error::bin/lib/estate.sh's unit tests failed: its sops creation-rule lookup no longer picks the rule sops would, or a rewrite changes more than the one kms value. sops-init.sh, key-rotate.sh, aws-preflight.sh and disaster-recovery.sh all read the estate through it."
             echo "Reproduce with: node --test scripts/bin_lib_estate.test.mjs (needs bash and awk, no install)."
             exit 1
           fi
           if ! node --test scripts/bin_estate_scripts.test.mjs; then
-            echo "::error::A bin/ script that reads the private estate secrets repo no longer behaves as pinned against the fixture estate: sops-init.sh wiring or seeding, key-rotate.sh or secret-set.sh resolving the slot file, or aws-preflight.sh's account pin and estate hard failures. The failing test names the script and the case."
+            echo "::error::A bin/ script that reads the private estate secrets repo no longer behaves as pinned against the fixture estate: sops-init.sh wiring or seeding, key-rotate.sh resolving the slot file, or aws-preflight.sh's account pin and estate hard failures. The failing test names the script and the case."
             echo "Reproduce with: node --test scripts/bin_estate_scripts.test.mjs (needs bash, awk, jq and git; aws, terraform, sops and gh are stubbed)."
             exit 1
           fi

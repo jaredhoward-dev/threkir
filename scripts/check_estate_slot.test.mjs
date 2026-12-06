@@ -83,14 +83,14 @@ test('a bin script that resolves the estate on its own is caught', () => {
 		["grep -q 'KMS_THREKIR_PREVIEW_ARN_PLACEHOLDER' \"$SOPS_CONFIG\"", /names the placeholder KMS_THREKIR_PREVIEW_ARN_PLACEHOLDER/],
 	])) {
 		const files = fresh();
-		edit(files, 'bin/secret-set.sh', 'set -euo pipefail\n', `set -euo pipefail\n${line}\n`);
-		assert.equal(findingsMatching(files, new RegExp(`^bin/secret-set\\.sh:\\d+: ${pattern.source}`)).length, 1, line);
+		edit(files, 'bin/sops-init.sh', 'set -euo pipefail\n', `set -euo pipefail\n${line}\n`);
+		assert.equal(findingsMatching(files, new RegExp(`^bin/sops-init\\.sh:\\d+: ${pattern.source}`)).length, 1, line);
 	}
 });
 
 test('a comment naming a placeholder is prose, not resolution', () => {
 	const files = fresh();
-	edit(files, 'bin/secret-set.sh', 'set -euo pipefail\n', 'set -euo pipefail\n# the estate still spells it KMS_RUNNING_PREVIEW_ARN_PLACEHOLDER\n');
+	edit(files, 'bin/sops-init.sh', 'set -euo pipefail\n', 'set -euo pipefail\n# the estate still spells it KMS_RUNNING_PREVIEW_ARN_PLACEHOLDER\n');
 	assert.deepEqual(checkEstateSlot(files).findings, []);
 });
 
