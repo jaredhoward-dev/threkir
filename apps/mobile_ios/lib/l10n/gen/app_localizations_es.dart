@@ -3456,6 +3456,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return 'Perfil de elevación en $distance: mínimo $min, máximo $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$elevation a $distance';
   }

@@ -5608,6 +5608,12 @@ abstract class AppLocalizations {
     String gain,
   );
 
+  /// Screen-reader summary of the elevation chart when the page states no climb figure
+  ///
+  /// In en, this message translates to:
+  /// **'Elevation over {distance}: lowest {min}, highest {max}'**
+  String elevationChartSummaryNoGain(String distance, String min, String max);
+
   /// Screen-reader value of the elevation chart's cursor as it is stepped along the track
   ///
   /// In en, this message translates to:

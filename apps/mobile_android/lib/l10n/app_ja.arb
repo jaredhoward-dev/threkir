@@ -909,6 +909,7 @@
   "runDetailStatGradeAdjPace": "勾配調整ペース",
   "runDetailSectionElevation": "獲得標高",
   "elevationChartSummary": "{distance} の標高：最低 {min}、最高 {max}、獲得標高 {gain}",
+  "elevationChartSummaryNoGain": "{distance} の標高：最低 {min}、最高 {max}",
   "elevationChartPoint": "{distance} 地点で {elevation}",
   "runDetailPaceBandFaster": "速い",
   "runDetailPaceBandSlower": "遅い",
