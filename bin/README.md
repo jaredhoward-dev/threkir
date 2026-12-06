@@ -16,19 +16,20 @@ the stack is re-applied so the Lambda gets them. Run the rows top-to-bottom:
 | 1 | Before any `terraform apply` | `bin/aws-preflight.sh` |
 | 2 | Stand up the env (S3 + CloudFront + Lambda + KMS) — Lambda comes up *without* the coach key on this first pass (coach → 503, expected) | `bin/deploy-preview.sh` |
 | 3 | Wire the new env KMS ARN into `../infra-secrets/.sops.yaml` + seed `threkir/preview.sops.yaml` | `bin/sops-init.sh preview` |
-| 4 | Put the real Anthropic key in (value via **stdin**, never argv — keeps it out of shell history) | `echo -n "sk-ant-…" \| bin/secret-set.sh preview ANTHROPIC_API_KEY` (or `--prompt`) |
+| 4 | Put the real Anthropic key in: sops opens the decrypted file in your editor and re-encrypts it on save, so the value never touches argv or shell history | `AWS_PROFILE=threkir sops ../infra-secrets/threkir/preview.sops.yaml` |
 | 5 | Commit the encrypted file in the private repo | `(cd ../infra-secrets && git add threkir/preview.sops.yaml .sops.yaml && git commit -m 'threkir: preview secrets')` |
 | 6 | Re-apply so the Lambda picks up the secret (now coach → 401, not 503) | `bin/deploy-preview.sh` (idempotent — only the Lambda env changes) |
 | 7 | Verify the env is healthy | `bin/preview-status.sh preview` |
 | — | If the entire AWS stack needs rebuilding | `bin/disaster-recovery.sh` |
 
-**Prod is the same sequence** — swap `preview` → `prod` and run **`bin/deploy-prod.sh`** in place of `deploy-preview.sh`. Both are thin wrappers over `bin/deploy-env.sh <env>`; the shared bootstrap / dns / github-oidc stacks already exist after the preview deploy, so a prod run shows no changes on them and only applies `infra/envs/prod`. The deploy script itself prints the exact phase-2 commands (clone-estate / sops-init / secret-set / re-run / status) for whichever env you're on. Full manual walkthrough: [`infra/README.md` § First-time deploy](../infra/README.md).
+**Prod is the same sequence** — swap `preview` → `prod` and run **`bin/deploy-prod.sh`** in place of `deploy-preview.sh`. Both are thin wrappers over `bin/deploy-env.sh <env>`; the shared bootstrap / dns / github-oidc stacks already exist after the preview deploy, so a prod run shows no changes on them and only applies `infra/envs/prod`. The deploy script itself prints the exact phase-2 commands (clone-estate / sops-init / sops edit / re-run / status) for whichever env you're on. Full manual walkthrough: [`infra/README.md` § First-time deploy](../infra/README.md).
 
 ## Day-to-day
 
 | When | Run |
 |---|---|
 | AWS session expired | `bin/aws-login.sh` |
+| Setting or rotating a server secret (the estate standard; no wrapper script). Then commit in `../infra-secrets` and re-run `bin/deploy-<env>.sh`, whose apply re-encrypts the Lambda blobs and repoints the `live` aliases | `AWS_PROFILE=threkir sops ../infra-secrets/threkir/<env>.sops.yaml` |
 | Checking a deployed env is serving (5 checks: `/` 200, **every API behaviour answers `application/json`**, coach anon gate, distribution Deployed, recent Lambda logs) | `bin/preview-status.sh preview` |
 | Asking only "is this host's API answering as its handler, or as the SPA shell?" — derives the `/api/*` behaviours from the Terraform and asserts the content type of each, because the distribution's `403 -> 200 /200.html` mapping makes a refusal from any origin look like a healthy 200 ([decisions § 1664](../docs/architecture/decisions.md)) | `node scripts/probe_api_content_type.mjs --host threkir.com` |
 | Debugging a Lambda response | `bin/lambda-logs.sh preview --tail` |
@@ -65,7 +66,7 @@ Wrappers around `cargo` + `probe-rs` (and Renode, for the simulator) for the Rus
 
 ## Conventions
 
-- Read-only by default. Gated by a prompt (or `--auto-approve`): `deploy-preview`, `deploy-prod`, `onboard-operator`, `disaster-recovery`, `lambda-alias-sync`. Gated by an explicit flag: `cancel-stale-runs` (`--apply`). Ungated but local-file-only, idempotent, and verified with a decrypt round-trip: `secret-set`, `sops-init`, `key-rotate` (they rewrite the estate repo's `.sops.yaml` / encrypted file — the mutation is the point).
+- Read-only by default. Gated by a prompt (or `--auto-approve`): `deploy-preview`, `deploy-prod`, `onboard-operator`, `disaster-recovery`, `lambda-alias-sync`. Gated by an explicit flag: `cancel-stale-runs` (`--apply`). Ungated but local-file-only, idempotent, and verified with a decrypt round-trip: `sops-init`, `key-rotate` (they rewrite the estate repo's `.sops.yaml` / encrypted file — the mutation is the point).
 - Idempotent. Re-running on an already-completed step prints "skipping" and exits 0.
 - Profile selection: scripts honour `$AWS_PROFILE` (set it once in `~/.bashrc.d/26-aliases-aws.sh`). If unset, `threkir` (this account's workstation SSO profile) is the default.
 - Region: pinned to `us-east-1` everywhere (CloudFront + ACM constraint).

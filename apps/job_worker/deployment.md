@@ -144,7 +144,7 @@ cpus = 1
 
 ### Secrets
 
-Set them from stdin, never as command arguments — `flyctl secrets set` puts the service-role key into shell history and into `ps` output while it runs. This mirrors the rule `bin/secret-set.sh` already enforces for the sops path.
+Set them from stdin, never as command arguments — `flyctl secrets set` puts the service-role key into shell history and into `ps` output while it runs. The sops path keeps the value out of both the same way: it is typed into the editor `sops` opens, never passed as an argument.
 
 ```bash
 flyctl secrets import --app threkir-worker

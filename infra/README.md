@@ -181,7 +181,7 @@ you which one you forgot.
 > bin/aws-preflight.sh                                 # confirm tooling + AWS auth
 > bin/deploy-preview.sh                                # apply bootstrap → dns → oidc → preview, idempotent
 > bin/sops-init.sh preview                             # wire KMS ARN into ../infra-secrets + seed threkir/preview.sops.yaml
-> bin/secret-set.sh preview ANTHROPIC_API_KEY < ~/key  # write the real Anthropic key (stdin, never argv)
+> AWS_PROFILE=threkir sops ../infra-secrets/threkir/preview.sops.yaml  # set the real Anthropic key in the editor
 > cd infra/envs/preview && terraform apply             # push the new env var to Lambda
 > bin/preview-status.sh preview                        # health check
 > ```
@@ -313,7 +313,7 @@ The first apply creates the KMS key, S3 bucket, CloudFront distribution, and Lam
 > (default `../infra-secrets/threkir/<env>.sops.yaml`); set `TF_VAR_secrets_file`
 > if your estate clone lives elsewhere. See [decisions.md §53](../docs/architecture/decisions.md) and `infra/.sops.yaml`.
 
-The scripted path does the rest (`bin/sops-init.sh` wires the env's KMS ARN into the estate `.sops.yaml` and seeds the encrypted file; `bin/secret-set.sh` writes a key). The equivalent manual steps for preview:
+The scripted path does the rest (`bin/sops-init.sh` wires the env's KMS ARN into the estate `.sops.yaml` and seeds the encrypted file; `AWS_PROFILE=threkir sops ../infra-secrets/threkir/<env>.sops.yaml` sets a key). The equivalent manual steps for preview:
 
 ```bash
 ARN=$(terraform output -raw kms_key_arn)                       # from infra/envs/preview
@@ -338,7 +338,7 @@ terraform apply
 The apply encrypts the credential half of the file into
 `aws_kms_ciphertext.coach` / `aws_kms_ciphertext.generate_route` and puts those
 blobs — not the keys — in the two functions' environments. Re-run it after every
-`bin/secret-set.sh`: the blob is a resource, so a changed plaintext is a changed
+sops edit: the blob is a resource, so a changed plaintext is a changed
 blob, and a function still holding the old one decrypts the old value.
 
 ### 5. Prod env
@@ -396,21 +396,15 @@ Once green: visit `preview.<your-apex>` (or `<your-apex>` for prod) and confirm 
 
 ## Rotation
 
-Edit a secret in place (the encrypted file lives in the PRIVATE estate repo):
+Setting or rotating a secret is one plain `sops` edit, the same command in every estate project (templates `base` `docs/practices/backend.md` § Setting and naming secrets). The encrypted file lives in the PRIVATE estate repo:
 
 ```bash
-sops ../infra-secrets/threkir/prod.sops.yaml      # opens $EDITOR with decrypted YAML
-( cd ../infra-secrets && git commit -am 'running: rotate prod secret' )   # commit in the private repo
+AWS_PROFILE=threkir sops ../infra-secrets/threkir/prod.sops.yaml   # opens $EDITOR on the decrypted YAML; re-encrypts under the env's KMS key on save
+( cd ../infra-secrets && git commit -am 'threkir: rotate prod secret' )   # commit in the private repo, through a PR there
 bin/deploy-prod.sh                                # applies infra/envs/prod (new Lambda version with the new env) and repoints the CI-owned `live` aliases
 ```
 
-Or non-interactively for one specific key (no shell history leak — value comes via stdin / `--from-file`; `bin/secret-set.sh` writes to `../infra-secrets/threkir/<env>.sops.yaml`):
-
-```bash
-echo -n "$NEW_VALUE" | bin/secret-set.sh prod ANTHROPIC_API_KEY
-( cd ../infra-secrets && git commit -am 'running: rotate ANTHROPIC_API_KEY' )
-bin/deploy-prod.sh
-```
+The value goes from the password manager straight into the editor: never an argument, a loose file or a chat. There is no wrapper script.
 
 If you ever change the *KMS key itself* (destroyed + recreated, or moved in the estate `.sops.yaml`), the existing encrypted file still decrypts under the OLD key in its metadata. Re-encrypt under the new key with [`bin/key-rotate.sh`](../bin/README.md). For *AWS-native key material* rotation (`aws kms enable-key-rotation`) no re-encrypt is needed — sops sees the same key alias.
 
