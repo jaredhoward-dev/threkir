@@ -9,6 +9,7 @@
 		type NotificationView,
 	} from '#lib/core/data.ts';
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
+	import { markReadOptimistic } from '#lib/social/notification_read.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
@@ -86,25 +87,25 @@
 	}
 
 	async function handleClick(item: NotificationView) {
-		// Optimistic mark-as-read so the bell badge updates without
-		// waiting for the round trip. The actual write is best-effort —
-		// failures are logged but don't block navigation.
-		const wasUnread = item.row.read_at == null;
-		if (wasUnread) {
-			notificationStore.decrement();
-			items = items.map((x) =>
-				x.row.id === item.row.id
-					? { ...x, row: { ...x.row, read_at: new Date().toISOString() } }
-					: x,
-			);
-			markNotificationRead(item.row.id).catch((e) => console.warn('mark read failed', e));
-		}
+		// Optimistic so the badge moves without waiting for the round trip; a
+		// refused write puts the row and the badge back. Navigation never waits.
+		void markReadOptimistic({
+			ids: [item.row.id],
+			get: () => items,
+			set: (next) => (items = next),
+			badge: notificationStore,
+			write: markNotificationRead,
+		});
 		open = false;
 		const href = notificationLinkFor(item);
 		if (href) goto(href);
 	}
 
+	let markingAll = $state(false);
+
 	async function handleMarkAll() {
+		if (markingAll) return;
+		markingAll = true;
 		try {
 			await markAllNotificationsRead();
 			notificationStore.markAllRead();
@@ -114,6 +115,8 @@
 			}));
 		} catch (e) {
 			showToast(m('notificationBell.markAllFailed', { error: errorCopy(e, m, 'notificationBell.markAllFailed') }), 'error');
+		} finally {
+			markingAll = false;
 		}
 	}
 
@@ -310,7 +313,7 @@
 			<header class="popover-head">
 				<h3 id="notif-popover-heading">{m('notificationBell.title')}</h3>
 				{#if notificationStore.unreadCount > 0}
-					<button class="link-btn" type="button" onclick={handleMarkAll}>
+					<button class="link-btn" type="button" onclick={handleMarkAll} disabled={markingAll}>
 						{m('notificationBell.markAllRead')}
 					</button>
 				{/if}

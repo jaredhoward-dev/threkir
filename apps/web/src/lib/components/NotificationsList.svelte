@@ -13,6 +13,7 @@
 		type NotificationView,
 	} from '#lib/core/data.ts';
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
+	import { markReadOptimistic } from '#lib/social/notification_read.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
@@ -64,19 +65,13 @@
 	}
 
 	function markReadLocal(ids: string[]) {
-		const idSet = new Set(ids);
-		let unread = 0;
-		items = items.map((x) => {
-			if (idSet.has(x.row.id) && x.row.read_at == null) {
-				unread += 1;
-				return { ...x, row: { ...x.row, read_at: new Date().toISOString() } };
-			}
-			return x;
+		void markReadOptimistic({
+			ids,
+			get: () => items,
+			set: (next) => (items = next),
+			badge: notificationStore,
+			write: markNotificationRead,
 		});
-		for (let i = 0; i < unread; i++) notificationStore.decrement();
-		for (const id of ids) {
-			markNotificationRead(id).catch((e) => console.warn('mark read failed', e));
-		}
 	}
 
 	async function open(item: NotificationView) {
@@ -149,7 +144,11 @@
 		return item.actor?.display_name ?? m('notificationsList.someone');
 	}
 
+	let markingAll = $state(false);
+
 	async function handleMarkAll() {
+		if (markingAll) return;
+		markingAll = true;
 		try {
 			await markAllNotificationsRead();
 			notificationStore.markAllRead();
@@ -159,6 +158,8 @@
 			}));
 		} catch (e) {
 			showToast(m('notificationsList.markAllFailed', { error: errorCopy(e, m, 'notificationsList.markAllFailed') }), 'error');
+		} finally {
+			markingAll = false;
 		}
 	}
 
@@ -328,7 +329,7 @@
 			</button>
 		</div>
 		{#if items.some((x) => x.row.read_at == null)}
-			<button class="btn btn-outline btn-sm" type="button" onclick={handleMarkAll}>
+			<button class="btn btn-outline btn-sm" type="button" onclick={handleMarkAll} disabled={markingAll}>
 				{m('notificationsList.markAllRead')}
 			</button>
 		{/if}
