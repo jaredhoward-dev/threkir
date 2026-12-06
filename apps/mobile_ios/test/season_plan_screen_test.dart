@@ -68,6 +68,46 @@ class _FakeTraining extends TrainingService {
   }
 }
 
+/// Its failing create lands on the server first, as a write does when its
+/// answer is lost or the client timeout fires after the commit.
+class _LandsThenFailsTraining extends _FakeTraining {
+  final List<TrainingPlanRow> landed = [];
+  int calls = 0;
+
+  _LandsThenFailsTraining({super.failOnCall});
+
+  @override
+  Future<List<TrainingPlanRow>> fetchActivePlans() async => [...landed];
+
+  @override
+  Future<TrainingPlanRow> createPlan({
+    required String name,
+    required GoalEvent goalEvent,
+    required double goalDistanceM,
+    int? goalTimeSec,
+    int? recent5kSec,
+    required DateTime startDate,
+    required int daysPerWeek,
+    String? notes,
+    required GeneratedPlan generated,
+    String? raceListingId,
+    PlanOverlapAction onOverlap = PlanOverlapAction.refuse,
+  }) async {
+    final call = calls++;
+    final row = _row('plan-$call', name, toIsoDate(startDate),
+        toIsoDate(generated.endDate));
+    landed.add(row);
+    if (failOnCall.contains(call)) throw TimeoutException('no answer');
+    created.add((
+      name: name,
+      start: toIsoDate(startDate),
+      overlap: onOverlap,
+      generated: generated,
+    ));
+    return row;
+  }
+}
+
 /// Holds every create until [gate] completes.
 class _GatedTraining extends _FakeTraining {
   final gate = Completer<void>();
@@ -301,6 +341,27 @@ void main() {
       ('Richmond Marathon', PlanOverlapAction.refuse),
       ('Comrades', PlanOverlapAction.refuse),
     ]);
+  });
+
+  testWidgets(
+      'a create that landed but reported failure is not written again on retry',
+      (tester) async {
+    final t = _LandsThenFailsTraining(failOnCall: {1});
+    await _pumpScreen(
+        tester, _host(t, _returns([_richmond, _twoOceans, _comrades])));
+    await _describeAndPreview(tester);
+    await tester.tap(find.byKey(const Key('season-create')));
+    await tester.pumpAndSettle();
+    expect(find.text('Create the remaining plans'), findsOneWidget);
+    expect(t.calls, 2);
+
+    await tester.tap(find.byKey(const Key('season-create')));
+    await tester.pumpAndSettle();
+    expect(t.calls, 2,
+        reason: 'Comrades already stands as an active plan; writing it again '
+            'would be refused as overlapping itself');
+    expect(find.byKey(const Key('season-create-error')), findsNothing);
+    expect(find.byType(SeasonPlanScreen), findsNothing);
   });
 
   testWidgets(
