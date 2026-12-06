@@ -909,6 +909,7 @@
   "runDetailStatGradeAdjPace": "Ritmo ajustado",
   "runDetailSectionElevation": "Desnivel",
   "elevationChartSummary": "Perfil de elevación en {distance}: mínimo {min}, máximo {max}, {gain} de desnivel positivo",
+  "elevationChartSummaryNoGain": "Perfil de elevación en {distance}: mínimo {min}, máximo {max}",
   "elevationChartPoint": "{elevation} a {distance}",
   "runDetailPaceBandFaster": "Más rápido",
   "runDetailPaceBandSlower": "Más lento",

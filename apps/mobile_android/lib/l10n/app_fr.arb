@@ -909,6 +909,7 @@
   "runDetailStatGradeAdjPace": "Allure corrigée",
   "runDetailSectionElevation": "Dénivelé",
   "elevationChartSummary": "Profil d'altitude sur {distance} : point le plus bas {min}, point le plus haut {max}, {gain} de dénivelé positif",
+  "elevationChartSummaryNoGain": "Profil d'altitude sur {distance} : point le plus bas {min}, point le plus haut {max}",
   "elevationChartPoint": "{elevation} à {distance}",
   "runDetailPaceBandFaster": "Plus rapide",
   "runDetailPaceBandSlower": "Plus lent",

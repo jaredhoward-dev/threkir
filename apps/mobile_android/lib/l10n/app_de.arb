@@ -909,6 +909,7 @@
   "runDetailStatGradeAdjPace": "Höhenkorr. Pace",
   "runDetailSectionElevation": "Höhenmeter",
   "elevationChartSummary": "Höhenprofil über {distance}: tiefster Punkt {min}, höchster Punkt {max}, {gain} Anstieg",
+  "elevationChartSummaryNoGain": "Höhenprofil über {distance}: tiefster Punkt {min}, höchster Punkt {max}",
   "elevationChartPoint": "{elevation} bei {distance}",
   "runDetailPaceBandFaster": "Schneller",
   "runDetailPaceBandSlower": "Langsamer",

@@ -3462,6 +3462,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return 'Perfil de elevação em $distance: mínimo $min, máximo $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$elevation aos $distance';
   }
@@ -28578,6 +28583,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String gain,
   ) {
     return 'Perfil de elevação em $distance: mínimo $min, máximo $max, $gain de subida';
+  }
+
+  @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return 'Perfil de elevação em $distance: mínimo $min, máximo $max';
   }
 
   @override

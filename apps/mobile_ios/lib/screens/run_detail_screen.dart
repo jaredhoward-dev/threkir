@@ -1683,6 +1683,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             track: _altitudeTrack,
             theme: theme,
             unit: unit,
+            totalGainM: _hasElevation ? _elevationGain : null,
             onHoverIdx: (idx) =>
                 setState(() => _chartHoverIdx = idx),
           ),

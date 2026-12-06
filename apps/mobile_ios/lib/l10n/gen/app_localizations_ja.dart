@@ -3266,6 +3266,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return '$distance の標高：最低 $min、最高 $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$distance 地点で $elevation';
   }
