@@ -277,7 +277,10 @@
 		position: absolute;
 		inset-block-start: var(--space-sm);
 		inset-inline: var(--space-sm);
-		z-index: 2;
+		/* No z-index: one would make this bar a stacking context, and the
+		   Filters sheet FilterBar renders inside it would then sit under the
+		   controls, the bottom sheet and the sidebar instead of over the page.
+		   Coming after the map in the document already paints it above. */
 		padding: var(--space-xs) var(--space-sm);
 		border-radius: var(--radius-xl);
 		background: var(--color-surface);
