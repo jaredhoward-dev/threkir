@@ -29,6 +29,11 @@ Limits, as the stores' own help pages give them (read 2026-11-30):
   no emoji, ALL CAPS, rank or performance claims, price or promotion, or
   Play-programme words ("New") in the title; no misleading or repetitive
   keywords anywhere.
+- Wear OS app quality, "Play listing description"
+  (developer.android.com/docs/quality-guidelines/wear-app-quality): a listing
+  whose app ships a tile or a complication must say so. Play rejected the Wear
+  release on 2026-12-06 for a description that named neither, so the Play
+  description must name each one the Wear manifest declares.
 - App Review Guidelines 2.3.7 (no pricing or other apps' names in the name,
   subtitle or keywords) and 2.3.10 (no other mobile platform in the metadata).
 
@@ -86,6 +91,27 @@ CLAIMS = [
 ]
 
 
+WEAR_MANIFEST = HERE.parent.parent / "apps/watch_wear/android/app/src/main/AndroidManifest.xml"
+# Each Wear surface a manifest can declare: the permission that binds it, and
+# what each locale's Play description calls it (Wear OS's own word for it in
+# that language).
+WEAR_FEATURES = {
+    "tile": ("BIND_TILE_PROVIDER", {
+        "en": "tile", "de": "Kachel", "fr": "carte", "es": "tarjeta",
+        "ja": "タイル", "pt-PT": "mosaico", "pt-BR": "bloco",
+    }),
+    "complication": ("BIND_COMPLICATION_PROVIDER", {
+        "en": "complication", "de": "Komplikation", "fr": "complication", "es": "complicación",
+        "ja": "コンプリケーション", "pt-PT": "complicação", "pt-BR": "complicação",
+    }),
+}
+
+
+def wear_features(manifest: Path = WEAR_MANIFEST) -> list[str]:
+    text = manifest.read_text() if manifest.is_file() else ""
+    return [name for name, (permission, _) in WEAR_FEATURES.items() if permission in text]
+
+
 def field_text(value) -> str:
     return "\n\n".join(value) if isinstance(value, list) else value
 
@@ -94,8 +120,14 @@ def measure(text: str, unit: str) -> int:
     return len(text.encode("utf-8")) if unit == "bytes" else len(text)
 
 
-def check_locale(locale: str, data: dict) -> list[str]:
+def check_locale(locale: str, data: dict, features: list[str] | None = None) -> list[str]:
     problems = []
+    play_text = field_text(data.get("play", {}).get("full_description", ""))
+    for feature in wear_features() if features is None else features:
+        word = WEAR_FEATURES[feature][1].get(locale)
+        if word and word.lower() not in play_text.lower():
+            problems.append(f"{locale}: play.full_description never says {word!r}, but the Wear app "
+                            f"ships a {feature} (Play rejects a Wear listing that does not name it)")
     for store in ("app_store", "play"):
         expected = {f for s, f in LIMITS if s == store}
         got = set(data.get(store, {}))
