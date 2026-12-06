@@ -15,6 +15,8 @@ import '../lib/widgets/group_members_sheet.dart';
 import 'editor_layout.dart';
 import 'pump_until.dart';
 import 'three_button_nav_bar.dart';
+import 'worst_case_layout.dart'
+    show worstCaseApp, worstCaseTestWidgets;
 
 const _me = 'me';
 const _group = 'g-1';
@@ -559,6 +561,45 @@ void main() {
         save: find.byKey(const ValueKey('group-create-submit')),
       );
     });
+  });
+
+  // Issue #1374 TO-6 / TO-8: the group thread itself, not only its title,
+  // at the worst case: a long name over the member count, named senders, a
+  // rename line, the history note and the composer.
+  worstCaseTestWidgets('A group thread', (tester, locale) async {
+    final api = _FakeApi()
+      ..messages = [
+        _msg('m1',
+            from: 'p-1',
+            minute: 1,
+            body: 'Tempo at six from the north gate, bring a headlamp'),
+        _msg('m2',
+            from: 'p-2',
+            minute: 2,
+            body: 'Tuesday tempo crew and friends of the river path',
+            kind: 'group_renamed'),
+        _msg('m3', from: _me, minute: 3, body: 'In, see you there'),
+      ];
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: GroupThreadScreen(
+        api: api,
+        conversationId: _group,
+        title: 'Tuesday tempo crew and friends of the river path',
+        pollInterval: _quiet,
+      ),
+    ));
+    await pumpUntil(
+      tester,
+      () => _shows(find.byKey(const ValueKey('message-composer'))),
+      describe: 'the group thread to load',
+    );
+    await tester.pump();
+    final list = tester.state<ScrollableState>(find.descendant(
+        of: find.byType(ListView), matching: find.byType(Scrollable)));
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('group-history-note')), findsOneWidget);
   });
 
   group('thread', () {
