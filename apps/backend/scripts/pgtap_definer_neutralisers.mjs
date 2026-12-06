@@ -2296,4 +2296,10 @@ export const UNREGISTERED_DEFINER_RELATIONS = [
     reason:
       "the claim is that a safety-audience stub is a PRIVATE run (20270821000001 stores it `is_public = false`; a safety audience is reached through the per-contact spectator link, never a public flip), and the view's `is_public = true` is the subject selector that says which runs it is about - the same role `is_public = false` plays in the shared_runs replacement above. A replacement may only drop the access-control half (the private-profile / self / follower / in-progress disjunction), so the stub stays absent and the assertion would survive: an EXPECTED_SURVIVORS entry bought with a copy of the view's whole column list. Who reads the stub's pings is what the file's measured assertions are about, and those read `live_run_pings` through RLS, which operator 1 does mutate",
   },
+  {
+    relation: 'explore_nearest',
+    assertion: 'p_dist_max is exclusive; nothing under 8 km is popular here',
+    reason:
+      "the claim is about the length range, not a visibility: `p_dist_max` is the exclusive upper bound (20280126100000, `r.distance_m < p_dist_max`), a subject selector. A replacement may only drop the access-control half (`is_public = true`, `shadow_hidden = false`), and the two routes that would then come back - the private and the shadow-hidden one - are both exactly 8 km, so the exclusive bound still drops them and the un-run 2 km route is still outside the Popular lens: the assertion would survive, an EXPECTED_SURVIVORS entry bought with a copy of the function. What the access-control half hides is pinned by positives instead: assertion (1) names the run route past the closer private and hidden ones, and (7) watches a route made private stop being named. Emptiness is not what it turns on either: assertions (1) and (4) in the same file name the routes the function DOES return",
+  },
 ];
