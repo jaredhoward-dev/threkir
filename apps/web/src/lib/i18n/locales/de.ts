@@ -6874,6 +6874,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "So speichern",
 	"gym.session.rest": "Pause",
 	"gym.session.restRemaining": "{seconds}s",
+	"gym.session.restAnnounce": "Pause, noch {seconds, plural, one {# Sekunde} other {# Sekunden}}",
 	"gym.session.restSkip": "Pause überspringen",
 	"gym.session.target": "Ziel",
 	"gym.session.noTarget": "Kein Ziel",

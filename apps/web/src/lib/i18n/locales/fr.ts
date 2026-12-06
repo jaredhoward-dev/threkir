@@ -6874,6 +6874,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "Enregistrer tel quel",
 	"gym.session.rest": "Repos",
 	"gym.session.restRemaining": "{seconds}s",
+	"gym.session.restAnnounce": "Repos, encore {seconds, plural, one {# seconde} other {# secondes}}",
 	"gym.session.restSkip": "Passer le repos",
 	"gym.session.target": "Objectif",
 	"gym.session.noTarget": "Aucun objectif",

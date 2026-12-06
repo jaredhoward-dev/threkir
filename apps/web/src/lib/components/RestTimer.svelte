@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { isRestAnnouncementMark } from './rest_timer.ts';
 
 	interface Props {
 		seconds: number;
@@ -10,11 +12,16 @@
 	let { seconds, ondone, onskip }: Props = $props();
 
 	let remaining = $state(0);
+	let announcement = $state('');
 
 	$effect(() => {
 		remaining = seconds;
+		announcement = untrack(() => t('gym.session.restAnnounce', { seconds }));
 		let id: ReturnType<typeof setInterval> | null = setInterval(() => {
 			remaining -= 1;
+			if (isRestAnnouncementMark(remaining)) {
+				announcement = t('gym.session.restAnnounce', { seconds: remaining });
+			}
 			if (remaining <= 0) {
 				remaining = 0;
 				if (id != null) clearInterval(id);
@@ -32,7 +39,8 @@
 	});
 </script>
 
-<div class="rest" role="timer" aria-live="polite" data-testid="gym-rest-timer">
+<span class="visually-hidden" role="status">{announcement}</span>
+<div class="rest" role="timer" data-testid="gym-rest-timer">
 	<span class="material-symbols rest-icon" aria-hidden="true">timer</span>
 	<span class="rest-label section-label">{t('gym.session.rest')}</span>
 	<span class="rest-remaining" data-testid="rest-remaining">
