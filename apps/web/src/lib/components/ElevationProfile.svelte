@@ -3,6 +3,7 @@
 	import { minMax } from '#lib/util/min_max.ts';
 	import { elevationDomain } from '#lib/runs/elevation_profile.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { ELEVATION_A11Y_STOPS, elevationAt, steppedStop } from '#lib/components/chart_a11y.ts';
 
 	/// `onhover` is fired with the elevations-index the user is
 	/// currently inspecting (null when the pointer leaves the chart).
@@ -25,6 +26,7 @@
 		totalDistance: number;
 		onhover?: (idx: number | null) => void;
 	} = $props();
+	const uid = $props.id();
 
 	// Render at the chart box's measured width, one viewBox unit per CSS
 	// pixel. `bind:clientWidth` uses a ResizeObserver under the hood so the
@@ -95,13 +97,55 @@
 	let crosshair = $derived.by(() => {
 		if (touchFraction == null || elevations.length < 2 || plotWidth === 0) return null;
 		const f = Math.max(0, Math.min(1, touchFraction));
-		const idx = Math.round(f * (elevations.length - 1));
-		const ele = elevations[idx];
+		const { idx, ele, dist: distAtPoint } = elevationAt(elevations, totalDistance, f);
 		const x = padding.left + f * plotWidth;
 		const y = yFor(ele);
-		const distAtPoint = totalDistance * f;
 		return { idx, ele, x, y, distAtPoint };
 	});
+
+	// The pointer cursor has no keyboard path, and the drawing is one node to a
+	// screen reader: the chart is a slider whose name is the profile's
+	// summary and whose value is the point under a cursor the arrow keys step
+	// along the track, moving the crosshair and the map marker as a drag does
+	// (#1374 A11Y-14, mobile's elevation_chart.dart).
+	let a11yStop = $state(0);
+	let canStep = $derived(elevations.length >= 2);
+	let summary = $derived.by(() => {
+		if (!canStep) return '';
+		const params = {
+			distance: formatDistance(totalDistance),
+			min: formatElevation(dataMin),
+			max: formatElevation(dataMax),
+		};
+		return totalGain == null
+			? m('elevationProfile.summaryNoGain', params)
+			: m('elevationProfile.summary', { ...params, gain: formatElevation(totalGain) });
+	});
+	let pointText = $derived.by(() => {
+		if (!canStep) return '';
+		const p = elevationAt(elevations, totalDistance, a11yStop / ELEVATION_A11Y_STOPS);
+		return m('elevationProfile.point', {
+			elevation: formatElevation(p.ele),
+			distance: formatDistance(p.dist),
+		});
+	});
+
+	function handleKeydown(e: KeyboardEvent) {
+		if (!canStep) return;
+		if (e.key === 'Escape') {
+			touchFraction = null;
+			return;
+		}
+		const next = steppedStop(a11yStop, e.key);
+		if (next == null) return;
+		e.preventDefault();
+		a11yStop = next;
+		touchFraction = next / ELEVATION_A11Y_STOPS;
+	}
+
+	function handleBlur() {
+		if (!isDragging) touchFraction = null;
+	}
 
 	// Fan the crosshair's idx out to the parent (debounce to dedupe
 	// pointermove storms that land on the same index). `untrack`-free
@@ -213,13 +257,22 @@
 
 	<div class="chart-box" bind:clientWidth={containerWidth}>
 	{#if containerWidth > 0}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex the role is slider whenever it takes focus; the check cannot read a role chosen at run time -->
 		<svg
 			bind:this={svgEl}
 			viewBox="0 0 {containerWidth} {height}"
 			class="elevation-svg"
 			preserveAspectRatio="none"
-			role="img"
+			role={canStep ? 'slider' : 'img'}
+			tabindex={canStep ? 0 : undefined}
 			aria-label={m('elevationProfile.ariaLabel')}
+			aria-describedby={canStep ? `${uid}-summary` : undefined}
+			aria-valuemin={canStep ? 0 : undefined}
+			aria-valuemax={canStep ? ELEVATION_A11Y_STOPS : undefined}
+			aria-valuenow={canStep ? a11yStop : undefined}
+			aria-valuetext={canStep ? pointText : undefined}
+			onkeydown={handleKeydown}
+			onblur={handleBlur}
 			onpointerdown={handlePointerDown}
 			onpointermove={(e) => {
 				handlePointerMove(e);
@@ -293,6 +346,9 @@
 			{/if}
 		</svg>
 	{/if}
+	{#if canStep}
+		<p id="{uid}-summary" class="visually-hidden" data-testid="elevation-profile-summary">{summary}</p>
+	{/if}
 	</div>
 </div>
 
@@ -352,6 +408,10 @@
 		height: 180px;
 		touch-action: none;
 		cursor: crosshair;
+	}
+	.elevation-svg:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 2px;
 	}
 	.area {
 		fill: url(#elev-fill);
