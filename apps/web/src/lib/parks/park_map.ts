@@ -193,8 +193,8 @@ export function usCensusRegion(regionCode: string): CensusRegion | null {
 /** A level of the parks map's place hierarchy. */
 export type PlaceLevel = 'country' | 'censusRegion' | 'region' | 'area' | 'park';
 
-/** One park as `groupByPlace` reads it: `at` is where its chip's centre is
- *  drawn on screen. */
+/** One park as `groupByPlace` reads it: `at` is its point on screen, where
+ *  its marker's stem meets the map. */
 export interface PlacePark {
 	id: string;
 	name: string;
@@ -205,16 +205,28 @@ export interface PlacePark {
 
 /**
  * One marker on the parks map. `members` are indices into the parks given,
- * most courses first; the marker sits on the first, its lead. `key` names the
- * place: a country code, a census region, a `region_code`; null for an area
- * (nearby parks in one state) and for a single park. `more` counts the
- * neighbouring places of the same level merged into it ("Virginia +1").
+ * most courses first. `anchor` is the member the marker sits on: the one
+ * nearest the middle of its members, so a group's marker lands among its
+ * parks rather than on whichever park has the most courses (issue #1556).
+ * `key` names the one place every member shares: a country code, a census
+ * region, a `region_code`; null for an area (nearby parks in one state, or
+ * neighbours that share no place below the world) and for a single park.
  */
 export interface PlaceGroup {
 	level: PlaceLevel;
 	key: string | null;
 	members: number[];
-	more: number;
+	anchor: number;
+}
+
+/** The marker sizes `groupByPlace` packs, in screen pixels: a single park's
+ *  chip is `width` wide, a group's count bubble `groupWidth`, and both are
+ *  `height` tall. Two markers overlap when their centres are nearer than half
+ *  their widths together across and than `height` down. */
+export interface PlaceBox {
+	width: number;
+	height: number;
+	groupWidth: number;
 }
 
 interface PlaceNode {
@@ -222,7 +234,6 @@ interface PlaceNode {
 	key: string | null;
 	depth: number;
 	members: number[];
-	more: number;
 	final: boolean;
 }
 
@@ -236,13 +247,21 @@ function codeUnitOrder(a: string, b: string): number {
  * parks whose chips would overlap (`groupOverlapping`, most courses first).
  * Starting from the countries, a marker splits into its children only when
  * the children's markers overlap neither one another nor any other marker;
- * children that overlap only some of their siblings merge into the first of
- * them, which then stays whole. A state whose parks all overlap stays the
- * state, and a group of one is that park. Every marker sits on its lead, a
- * real park inside it, never on an average of its members, so no marker
- * lands where there are no parks (issue #1548).
+ * children that overlap only some of their siblings merge, and the merged
+ * marker is named by the one place all its parks share, never by one of the
+ * merged places (issue #1556: "Colorado +4" held California's parks). A
+ * state whose parks all overlap stays the state, and a group of one is that
+ * park. Every marker sits on its anchor, the real park nearest the middle of
+ * its members, so no marker lands where there are no parks (issue #1548) and
+ * none sits on a far corner of its place (issue #1556). `slide` says how far
+ * a marker `width` wide whose point is at `x` is slid sideways to stay on the
+ * map (the chip edge clamp), so markers are compared where they are drawn.
  */
-export function groupByPlace(parks: readonly PlacePark[], box: { width: number; height: number }): PlaceGroup[] {
+export function groupByPlace(
+	parks: readonly PlacePark[],
+	box: PlaceBox,
+	slide: (x: number, width: number) => number = () => 0,
+): PlaceGroup[] {
 	const byPriority = (a: number, b: number) =>
 		(parks[b].courses ?? 0) - (parks[a].courses ?? 0) ||
 		codeUnitOrder(parks[a].name, parks[b].name) ||
@@ -254,21 +273,56 @@ export function groupByPlace(parks: readonly PlacePark[], box: { width: number; 
 		path.push({ level: 'region', key: p.regionCode });
 		return path;
 	});
-	const leadAt = (n: PlaceNode) => parks[n.members[0]].at;
-	const overlaps = (a: ScreenPoint, b: ScreenPoint) =>
-		Math.abs(a.x - b.x) < box.width && Math.abs(a.y - b.y) < box.height;
+	const anchorOf = (members: readonly number[]): number => {
+		let x = 0;
+		let y = 0;
+		for (const i of members) {
+			x += parks[i].at.x;
+			y += parks[i].at.y;
+		}
+		x /= members.length;
+		y /= members.length;
+		let best = members[0];
+		let bestD = Infinity;
+		for (const i of members) {
+			const d = (parks[i].at.x - x) ** 2 + (parks[i].at.y - y) ** 2;
+			if (d < bestD) {
+				best = i;
+				bestD = d;
+			}
+		}
+		return best;
+	};
+	const widthOf = (n: PlaceNode) => (n.members.length === 1 ? box.width : box.groupWidth);
+	const centreOf = (n: PlaceNode): ScreenPoint => {
+		const at = parks[anchorOf(n.members)].at;
+		return { x: at.x + slide(at.x, widthOf(n)), y: at.y };
+	};
+	const nodesOverlap = (a: PlaceNode, b: PlaceNode) => {
+		const p = centreOf(a);
+		const q = centreOf(b);
+		return Math.abs(p.x - q.x) < (widthOf(a) + widthOf(b)) / 2 && Math.abs(p.y - q.y) < box.height;
+	};
+	const sharedPlace = (members: readonly number[]): { level: PlaceLevel; key: string | null } => {
+		let shared = paths[members[0]].length;
+		for (const i of members) {
+			let d = 0;
+			while (d < shared && d < paths[i].length && paths[i][d].key === paths[members[0]][d].key) d++;
+			shared = d;
+		}
+		return shared === 0 ? { level: 'area', key: null } : paths[members[0]][shared - 1];
+	};
 
 	const childrenOf = (members: readonly number[], depth: number, level: PlaceLevel | null): PlaceNode[] => {
 		if (level === 'region') {
 			return groupOverlapping(
-				members.map((i) => parks[i].at),
+				members.map((i) => ({ x: parks[i].at.x + slide(parks[i].at.x, box.width), y: parks[i].at.y })),
 				box,
 			).map((g) => ({
 				level: g.length === 1 ? 'park' : 'area',
 				key: null,
 				depth: depth + 1,
 				members: g.map((k) => members[k]),
-				more: 0,
 				final: true,
 			}));
 		}
@@ -277,24 +331,24 @@ export function groupByPlace(parks: readonly PlacePark[], box: { width: number; 
 			const step = paths[i][depth + 1];
 			const node = byKey.get(step.key);
 			if (node) node.members.push(i);
-			else byKey.set(step.key, { level: step.level, key: step.key, depth: depth + 1, members: [i], more: 0, final: false });
+			else byKey.set(step.key, { level: step.level, key: step.key, depth: depth + 1, members: [i], final: false });
 		}
 		return [...byKey.values()];
 	};
 
-	const merge = (nodes: PlaceNode[]): PlaceNode[] =>
-		groupOverlapping(nodes.map(leadAt), box).map((g) => {
-			if (g.length === 1) return nodes[g[0]];
-			const first = nodes[g[0]];
-			return {
-				level: first.level,
-				key: first.key,
-				depth: first.depth,
-				members: g.flatMap((k) => nodes[k].members).sort(byPriority),
-				more: g.length - 1,
-				final: true,
-			};
+	const merge = (nodes: PlaceNode[]): PlaceNode[] => {
+		const groups: number[][] = [];
+		nodes.forEach((n, i) => {
+			const home = groups.find((g) => nodesOverlap(nodes[g[0]], n));
+			if (home) home.push(i);
+			else groups.push([i]);
 		});
+		return groups.map((g) => {
+			if (g.length === 1) return nodes[g[0]];
+			const members = g.flatMap((k) => nodes[k].members).sort(byPriority);
+			return { ...sharedPlace(members), depth: nodes[g[0]].depth, members, final: true };
+		});
+	};
 
 	const ordered = parks.map((_, i) => i).sort(byPriority);
 	const markers = merge(childrenOf(ordered, -1, null));
@@ -306,9 +360,8 @@ export function groupByPlace(parks: readonly PlacePark[], box: { width: number; 
 		const merged = merge(children);
 		if (merged.length === 1) return null;
 		for (const child of merged) {
-			const p = leadAt(child);
 			for (let j = 0; j < markers.length; j++) {
-				if (j !== at && overlaps(p, leadAt(markers[j]))) return null;
+				if (j !== at && nodesOverlap(child, markers[j])) return null;
 			}
 		}
 		return merged;
@@ -321,8 +374,8 @@ export function groupByPlace(parks: readonly PlacePark[], box: { width: number; 
 	}
 	return markers.map((n) =>
 		n.members.length === 1
-			? { level: 'park', key: null, members: n.members, more: 0 }
-			: { level: n.level, key: n.key, members: n.members, more: n.more },
+			? { level: 'park', key: null, members: n.members, anchor: n.members[0] }
+			: { level: n.level, key: n.key, members: n.members, anchor: anchorOf(n.members) },
 	);
 }
 

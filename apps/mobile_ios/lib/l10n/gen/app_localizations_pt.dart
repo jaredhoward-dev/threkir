@@ -16318,6 +16318,53 @@ class AppLocalizationsPt extends AppLocalizations {
   String get racesDistanceUltra => 'Ultra';
 
   @override
+  String get racesCourseDistanceGroup => 'Extensão do percurso';
+
+  @override
+  String get racesCourseDistanceAny => 'Qualquer extensão';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Até 5K';
+
+  @override
+  String get racesCourseDistance5kTo10k => 'De 5K a 10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => 'De 10K a meia';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Mais longa que uma meia';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Piso do percurso';
+
+  @override
+  String get racesCourseSurfaceAny => 'Qualquer piso';
+
+  @override
+  String get racesCourseShapeGroup => 'Formato do percurso';
+
+  @override
+  String get racesCourseShapeAny => 'Qualquer formato';
+
+  @override
+  String get racesCourseClosedGroup => 'Percursos fechados';
+
+  @override
+  String get racesCourseHideClosed => 'Ocultar percursos fechados';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Retira os percursos que estão fechados agora. Os sazonais continuam na lista.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearCourseFilters => 'Limpar filtros de percurso';
+
+  @override
   String get racesRacePage => 'Página da prova';
 
   @override
@@ -23188,18 +23235,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksMapLabel => 'Mapa de percursos de parques';
 
   @override
-  String parksMapGroupNoun(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'parques',
-      one: 'parque',
-      zero: 'parques',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -23229,22 +23264,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksPlaceUs => 'Estados Unidos';
-
-  @override
-  String parksMapPlaceMore(String place, int n) {
-    return '$place +$n';
-  }
-
-  @override
-  String parksMapPlaceMoreSpoken(String place, int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'mais $n locais',
-      one: 'mais $n local',
-    );
-    return '$place e $_temp0';
-  }
 
   @override
   String parksMapPlaceGroupLabel(int n, String place) {
@@ -23287,6 +23306,17 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$n parques aqui',
       one: '$n parque aqui',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInPlace(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques em $place',
+      one: '$n parque em $place',
     );
     return '$_temp0';
   }
@@ -25325,6 +25355,27 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get planDetailAssignedByDescription =>
       'Ver o treinador que definiu este plano';
+
+  @override
+  String get updateRequiredTitle => 'Atualização necessária';
+
+  @override
+  String get updateRequiredBody =>
+      'Esta versão do Threkir já não é suportada. Atualize a aplicação para continuar a registar e sincronizar as suas atividades. As atividades guardadas ficam neste telemóvel.';
+
+  @override
+  String get updateRequiredAction => 'Atualizar o Threkir';
+
+  @override
+  String get updateRecommendedMessage =>
+      'Está disponível uma nova versão do Threkir.';
+
+  @override
+  String get updateRecommendedAction => 'Atualizar';
+
+  @override
+  String get updateStoreFailed =>
+      'Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -41624,6 +41675,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get racesDistanceUltra => 'Ultra';
 
   @override
+  String get racesCourseDistanceGroup => 'Extensão do percurso';
+
+  @override
+  String get racesCourseDistanceAny => 'Qualquer extensão';
+
+  @override
+  String get racesCourseDistanceUpTo5k => 'Até 5K';
+
+  @override
+  String get racesCourseDistance5kTo10k => 'De 5K a 10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => 'De 10K a meia';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'Mais longa que uma meia';
+
+  @override
+  String get racesCourseSurfaceGroup => 'Piso do percurso';
+
+  @override
+  String get racesCourseSurfaceAny => 'Qualquer piso';
+
+  @override
+  String get racesCourseShapeGroup => 'Formato do percurso';
+
+  @override
+  String get racesCourseShapeAny => 'Qualquer formato';
+
+  @override
+  String get racesCourseClosedGroup => 'Percursos fechados';
+
+  @override
+  String get racesCourseHideClosed => 'Ocultar percursos fechados';
+
+  @override
+  String get racesCourseClosedHint =>
+      'Tira os percursos que estão fechados agora. Os sazonais continuam na lista.';
+
+  @override
+  String get racesAnyTimeNoFilterMatch =>
+      'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearCourseFilters => 'Limpar filtros de percurso';
+
+  @override
   String get racesRacePage => 'Página da prova';
 
   @override
@@ -48492,18 +48590,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksMapLabel => 'Mapa de percursos de parques';
 
   @override
-  String parksMapGroupNoun(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'parques',
-      one: 'parque',
-      zero: 'parques',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -48533,22 +48619,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksPlaceUs => 'Estados Unidos';
-
-  @override
-  String parksMapPlaceMore(String place, int n) {
-    return '$place +$n';
-  }
-
-  @override
-  String parksMapPlaceMoreSpoken(String place, int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'mais $n locais',
-      one: 'mais $n local',
-    );
-    return '$place e $_temp0';
-  }
 
   @override
   String parksMapPlaceGroupLabel(int n, String place) {
@@ -48591,6 +48661,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other: '$n parques aqui',
       one: '$n parque aqui',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInPlace(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques em $place',
+      one: '$n parque em $place',
     );
     return '$_temp0';
   }
@@ -50626,4 +50707,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get planDetailAssignedByDescription =>
       'Ver o treinador que definiu este plano';
+
+  @override
+  String get updateRequiredTitle => 'Atualização necessária';
+
+  @override
+  String get updateRequiredBody =>
+      'Esta versão do Threkir não é mais compatível. Atualize o app para continuar registrando e sincronizando suas atividades. As atividades salvas continuam neste celular.';
+
+  @override
+  String get updateRequiredAction => 'Atualizar o Threkir';
+
+  @override
+  String get updateRecommendedMessage =>
+      'Uma nova versão do Threkir está disponível.';
+
+  @override
+  String get updateRecommendedAction => 'Atualizar';
+
+  @override
+  String get updateStoreFailed =>
+      'Não foi possível abrir a loja. Atualize o Threkir pelo app da loja.';
 }

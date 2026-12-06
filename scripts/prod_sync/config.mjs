@@ -16,7 +16,7 @@ import {
 	parseProdConfig,
 	webFlagsFrom,
 } from './lib/prod_config.mjs';
-import { cronUrlsStage, featureFlagsStage, functionEnvStage, opsTasksStage, retiredStage, webEnvStage } from './lib/config_stages.mjs';
+import { appVersionsStage, cronUrlsStage, featureFlagsStage, functionEnvStage, opsTasksStage, retiredStage, webEnvStage } from './lib/config_stages.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -125,6 +125,7 @@ export function prodConfigStages(root = REPO) {
 	const { config, tasks } = checked;
 	return [
 		featureFlagsStage(config),
+		appVersionsStage(config),
 		functionEnvStage(config),
 		retiredStage(config),
 		webEnvStage(config),

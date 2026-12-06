@@ -15145,6 +15145,51 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesDistanceUltra => 'ウルトラ';
 
   @override
+  String get racesCourseDistanceGroup => 'コースの長さ';
+
+  @override
+  String get racesCourseDistanceAny => 'すべての長さ';
+
+  @override
+  String get racesCourseDistanceUpTo5k => '5Kまで';
+
+  @override
+  String get racesCourseDistance5kTo10k => '5K〜10K';
+
+  @override
+  String get racesCourseDistance10kToHalf => '10K〜ハーフ';
+
+  @override
+  String get racesCourseDistanceOverHalf => 'ハーフより長い';
+
+  @override
+  String get racesCourseSurfaceGroup => 'コースの路面';
+
+  @override
+  String get racesCourseSurfaceAny => 'すべての路面';
+
+  @override
+  String get racesCourseShapeGroup => 'コースの形';
+
+  @override
+  String get racesCourseShapeAny => 'すべての形';
+
+  @override
+  String get racesCourseClosedGroup => '閉鎖中のコース';
+
+  @override
+  String get racesCourseHideClosed => '閉鎖中のコースを隠す';
+
+  @override
+  String get racesCourseClosedHint => '現在閉鎖中のコースを除きます。季節限定のコースは表示されたままです。';
+
+  @override
+  String get racesAnyTimeNoFilterMatch => 'この絞り込みに合う公園コースはありません。';
+
+  @override
+  String get racesClearCourseFilters => 'コースの絞り込みを解除';
+
+  @override
   String get racesRacePage => '大会ページ';
 
   @override
@@ -21563,12 +21608,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksMapLabel => '公園コースの地図';
 
   @override
-  String parksMapGroupNoun(int n) {
-    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '公園');
-    return '$_temp0';
-  }
-
-  @override
   String parksMapGroupLabel(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -21597,17 +21636,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksPlaceUs => 'アメリカ合衆国';
-
-  @override
-  String parksMapPlaceMore(String place, int n) {
-    return '$place +$n';
-  }
-
-  @override
-  String parksMapPlaceMoreSpoken(String place, int n) {
-    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$nか所');
-    return '$placeほか$_temp0';
-  }
 
   @override
   String parksMapPlaceGroupLabel(int n, String place) {
@@ -21646,6 +21674,16 @@ class AppLocalizationsJa extends AppLocalizations {
       n,
       locale: localeName,
       other: 'ここに公園$nか所',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parksSheetInPlace(int n, String place) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$placeの公園$nか所',
     );
     return '$_temp0';
   }
@@ -23549,4 +23587,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planDetailAssignedByDescription => 'この計画を設定したコーチを見る';
+
+  @override
+  String get updateRequiredTitle => 'アップデートが必要です';
+
+  @override
+  String get updateRequiredBody =>
+      'このバージョンの Threkir はサポートが終了しました。アクティビティの記録と同期を続けるには、アプリをアップデートしてください。保存済みのアクティビティはこの端末に残ります。';
+
+  @override
+  String get updateRequiredAction => 'Threkir をアップデート';
+
+  @override
+  String get updateRecommendedMessage => 'Threkir の新しいバージョンがあります。';
+
+  @override
+  String get updateRecommendedAction => 'アップデート';
+
+  @override
+  String get updateStoreFailed =>
+      'ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。';
 }

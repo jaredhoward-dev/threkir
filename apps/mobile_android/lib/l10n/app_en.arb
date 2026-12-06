@@ -20864,6 +20864,66 @@
   "@racesDistanceUltra": {
     "description": "Distance-band chip: ultra"
   },
+  "racesCourseDistanceGroup": "Course length",
+  "@racesCourseDistanceGroup": {
+    "description": "Filters sheet heading over the park course length bands on Races & courses"
+  },
+  "racesCourseDistanceAny": "Any length",
+  "@racesCourseDistanceAny": {
+    "description": "Course length chip that turns the length filter off"
+  },
+  "racesCourseDistanceUpTo5k": "Up to 5K",
+  "@racesCourseDistanceUpTo5k": {
+    "description": "Course length band chip: courses up to about 5 km"
+  },
+  "racesCourseDistance5kTo10k": "5K to 10K",
+  "@racesCourseDistance5kTo10k": {
+    "description": "Course length band chip: courses from about 5 km to about 10 km"
+  },
+  "racesCourseDistance10kToHalf": "10K to half",
+  "@racesCourseDistance10kToHalf": {
+    "description": "Course length band chip: courses from about 10 km to a half marathon"
+  },
+  "racesCourseDistanceOverHalf": "Longer than a half",
+  "@racesCourseDistanceOverHalf": {
+    "description": "Course length band chip: courses longer than a half marathon"
+  },
+  "racesCourseSurfaceGroup": "Course surface",
+  "@racesCourseSurfaceGroup": {
+    "description": "Filters sheet heading over the park course surface chips (road, trail, mixed)"
+  },
+  "racesCourseSurfaceAny": "Any surface",
+  "@racesCourseSurfaceAny": {
+    "description": "Course surface chip that turns the surface filter off"
+  },
+  "racesCourseShapeGroup": "Course shape",
+  "@racesCourseShapeGroup": {
+    "description": "Filters sheet heading over the park course shape chips (loop, out and back, point to point)"
+  },
+  "racesCourseShapeAny": "Any shape",
+  "@racesCourseShapeAny": {
+    "description": "Course shape chip that turns the shape filter off"
+  },
+  "racesCourseClosedGroup": "Closed courses",
+  "@racesCourseClosedGroup": {
+    "description": "Filters sheet heading over the hide-closed-courses chip"
+  },
+  "racesCourseHideClosed": "Hide closed courses",
+  "@racesCourseHideClosed": {
+    "description": "Chip that hides park courses that are closed now; also the active filter chip's label"
+  },
+  "racesCourseClosedHint": "Leaves out courses that are closed now. Seasonal courses stay listed.",
+  "@racesCourseClosedHint": {
+    "description": "Explains the hide-closed-courses chip in the Filters sheet"
+  },
+  "racesAnyTimeNoFilterMatch": "No park courses match these filters.",
+  "@racesAnyTimeNoFilterMatch": {
+    "description": "Run any time empty state when the course filters leave no park course"
+  },
+  "racesClearCourseFilters": "Clear course filters",
+  "@racesClearCourseFilters": {
+    "description": "Button on the Run any time empty state that turns every course filter off"
+  },
   "racesRacePage": "Race page",
   "@racesRacePage": {
     "description": "Opens the race's own page on the site that lists it, which carries the race details and, before race day, registration. Kept short so it fits beside Import my result on a phone-width race card"
@@ -29554,15 +29614,6 @@
   "@parksMapLabel": {
     "description": "Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel."
   },
-  "parksMapGroupNoun": "{n, plural, one {park} other {parks}}",
-  "@parksMapGroupNoun": {
-    "description": "Parks map (issue #1508, decisions § 2663): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "parksMapGroupLabel": "{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}",
   "@parksMapGroupLabel": {
     "description": "Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.",
@@ -29604,30 +29655,6 @@
   "@parksPlaceUs": {
     "description": "Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US."
   },
-  "parksMapPlaceMore": "{place} +{n}",
-  "@parksMapPlaceMore": {
-    "description": "Parks map (issue #1548): a group marker for a place whose marker overlapped n neighbouring places of the same kind and took them in, e.g. \"Virginia +1\". place is the first place's name. Web key parks.mapPlaceMore.",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksMapPlaceMoreSpoken": "{place} and {n, plural, one {{n} more place} other {{n} more places}}",
-  "@parksMapPlaceMoreSpoken": {
-    "description": "Parks map (issue #1548): the screen-reader form of parksMapPlaceMore, e.g. \"Virginia and 1 more place\". Web key parks.mapPlaceMoreSpoken.",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "parksMapPlaceGroupLabel": "{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}",
   "@parksMapPlaceGroupLabel": {
     "description": "Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.",
@@ -29659,11 +29686,23 @@
     }
   },
   "parksSheetHere": "{n, plural, one {{n} park here} other {{n} parks here}}",
+  "parksSheetInPlace": "{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}",
   "@parksSheetHere": {
     "description": "Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.",
     "placeholders": {
       "n": {
         "type": "int"
+      }
+    }
+  },
+  "@parksSheetInPlace": {
+    "description": "Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "place": {
+        "type": "String"
       }
     }
   },
@@ -32496,5 +32535,29 @@
   "planDetailAssignedByDescription": "See the coach who set this plan",
   "@planDetailAssignedByDescription": {
     "description": "Plan menu row description under Assigned by (the coach who set the plan)"
+  },
+  "updateRequiredTitle": "Update required",
+  "@updateRequiredTitle": {
+    "description": "Title of the blocking page shown when the installed app is older than the minimum supported version"
+  },
+  "updateRequiredBody": "This version of Threkir is no longer supported. Update to keep recording and syncing your activities. Your saved activities stay on this phone.",
+  "@updateRequiredBody": {
+    "description": "Body of the blocking update-required page; the installed version can no longer be used"
+  },
+  "updateRequiredAction": "Update Threkir",
+  "@updateRequiredAction": {
+    "description": "Button on the update-required page that opens the in-app update or the store listing"
+  },
+  "updateRecommendedMessage": "A new version of Threkir is available.",
+  "@updateRecommendedMessage": {
+    "description": "Dismissible top banner shown once when a newer recommended version exists"
+  },
+  "updateRecommendedAction": "Update",
+  "@updateRecommendedAction": {
+    "description": "Action on the update-available banner that starts the update"
+  },
+  "updateStoreFailed": "Couldn't open the store. Update Threkir from the store app.",
+  "@updateStoreFailed": {
+    "description": "Banner shown when neither the in-app update nor the store listing could be opened"
   }
 }

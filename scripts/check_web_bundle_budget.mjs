@@ -421,13 +421,20 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // 46902054340), against 2783 across 646 on main itself (run 46876262430);
 // the entry plus the root layout node grew 81.42 -> 81.67 KB, so the shell
 // is not what grew. 2788 + the same 6 KB of cover.
+// Raised for PR #1557 (issue #1556): the Courses filters on /races (the
+// any_time_courses facets, the Filters sheet's course groups and their
+// active chips) and the parks map's count bubbles, anchors and state pick.
+// Route-level code only, no dependency changed. CI measured 2795 KB on the
+// branch (run 47535701087) against 2793 across 651 files on main (run
+// 47524832762). 2795 + the same 6 KB of cover (decisions § 2877).
 // Raised for the shared action menu (PR #1562, issue #1561, decisions
 // § 2880): ActionMenu.svelte and its pure helper, and the dashboard, History
 // and plan Export menus moved onto it with a description per row. Route-level
 // code only, no dependency change. CI measured 2795 KB across 652 files on the
 // branch (job 145742279701) against 2793 on main, so this PR adds 2 KB.
 // 2793 + 2 + the same 6 KB of cover = 2801, the value PR #1557 also
-// lands on independently in its own entry, so the two merge to one number.
+// lands on independently in its own entry, so the two merge to one number:
+// with both on main the measure is about 2797, leaving 4 KB of cover.
 export const MAX_CODE_KB = 2801;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;

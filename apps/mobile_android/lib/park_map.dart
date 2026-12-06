@@ -198,8 +198,8 @@ String? usCensusRegion(String regionCode) {
 /// A level of the parks map's place hierarchy.
 enum PlaceLevel { country, censusRegion, region, area, park }
 
-/// One park as [groupByPlace] reads it: [at] is where its chip's centre is
-/// drawn on screen.
+/// One park as [groupByPlace] reads it: [at] is its point on screen, where
+/// its marker's stem meets the map.
 typedef PlacePark = ({
   String id,
   String name,
@@ -209,23 +209,30 @@ typedef PlacePark = ({
 });
 
 /// One marker on the parks map. `members` are indices into the parks given,
-/// most courses first; the marker sits on the first, its lead. `key` names
-/// the place: a country code, a census region, a `region_code`; null for an
-/// area (nearby parks in one state) and for a single park. `more` counts the
-/// neighbouring places of the same level merged into it ("Virginia +1").
+/// most courses first. `anchor` is the member the marker sits on: the one
+/// nearest the middle of its members, so a group's marker lands among its
+/// parks rather than on whichever park has the most courses (issue #1556).
+/// `key` names the one place every member shares: a country code, a census
+/// region, a `region_code`; null for an area (nearby parks in one state, or
+/// neighbours that share no place below the world) and for a single park.
 typedef PlaceGroup = ({
   PlaceLevel level,
   String? key,
   List<int> members,
-  int more,
+  int anchor,
 });
+
+/// The marker sizes [groupByPlace] packs, in screen pixels: a single park's
+/// chip is `width` wide, a group's count bubble `groupWidth`, and both are
+/// `height` tall. Two markers overlap when their centres are nearer than half
+/// their widths together across and than `height` down.
+typedef PlaceBox = ({double width, double height, double groupWidth});
 
 class _PlaceNode {
   final PlaceLevel level;
   final String? key;
   final int depth;
   final List<int> members;
-  final int more;
   final bool isFinal;
 
   _PlaceNode(
@@ -233,7 +240,6 @@ class _PlaceNode {
     this.key,
     this.depth,
     this.members, {
-    this.more = 0,
     this.isFinal = false,
   });
 }
@@ -243,16 +249,22 @@ class _PlaceNode {
 /// the parks whose chips would overlap ([groupOverlapping], most courses
 /// first). Starting from the countries, a marker splits into its children
 /// only when the children's markers overlap neither one another nor any
-/// other marker; children that overlap only some of their siblings merge
-/// into the first of them, which then stays whole. A state whose parks all
-/// overlap stays the state, and a group of one is that park. Every marker
-/// sits on its lead, a real park inside it, never on an average of its
-/// members, so no marker lands where there are no parks (issue #1548).
+/// other marker; children that overlap only some of their siblings merge,
+/// and the merged marker is named by the one place all its parks share,
+/// never by one of the merged places (issue #1556: "Colorado +4" held
+/// California's parks). A state whose parks all overlap stays the state, and
+/// a group of one is that park. Every marker sits on its anchor, the real
+/// park nearest the middle of its members, so no marker lands where there
+/// are no parks (issue #1548) and none sits on a far corner of its place
+/// (issue #1556). [slide] says how far a marker `width` wide whose point is
+/// at `x` is slid sideways to stay on the map (the chip edge clamp), so
+/// markers are compared where they are drawn.
 List<PlaceGroup> groupByPlace(
-  List<PlacePark> parks, {
-  required double width,
-  required double height,
+  List<PlacePark> parks,
+  PlaceBox box, {
+  double Function(double x, double width)? slide,
 }) {
+  double slideOf(double x, double width) => slide?.call(x, width) ?? 0;
   int byPriority(int a, int b) {
     final byCourses =
         (parks[b].courses ?? 0).compareTo(parks[a].courses ?? 0);
@@ -271,9 +283,57 @@ List<PlaceGroup> groupByPlace(
         (PlaceLevel.region, p.regionCode),
       ],
   ];
-  ParkScreenPoint leadAt(_PlaceNode n) => parks[n.members.first].at;
-  bool overlaps(ParkScreenPoint a, ParkScreenPoint b) =>
-      (a.x - b.x).abs() < width && (a.y - b.y).abs() < height;
+  int anchorOf(List<int> members) {
+    var x = 0.0;
+    var y = 0.0;
+    for (final i in members) {
+      x += parks[i].at.x;
+      y += parks[i].at.y;
+    }
+    x /= members.length;
+    y /= members.length;
+    var best = members.first;
+    var bestD = double.infinity;
+    for (final i in members) {
+      final dx = parks[i].at.x - x;
+      final dy = parks[i].at.y - y;
+      final d = dx * dx + dy * dy;
+      if (d < bestD) {
+        best = i;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  double widthOf(_PlaceNode n) =>
+      n.members.length == 1 ? box.width : box.groupWidth;
+  ParkScreenPoint centreOf(_PlaceNode n) {
+    final at = parks[anchorOf(n.members)].at;
+    return (x: at.x + slideOf(at.x, widthOf(n)), y: at.y);
+  }
+
+  bool nodesOverlap(_PlaceNode a, _PlaceNode b) {
+    final p = centreOf(a);
+    final q = centreOf(b);
+    return (p.x - q.x).abs() < (widthOf(a) + widthOf(b)) / 2 &&
+        (p.y - q.y).abs() < box.height;
+  }
+
+  (PlaceLevel, String?) sharedPlace(List<int> members) {
+    final first = paths[members.first];
+    var shared = first.length;
+    for (final i in members) {
+      var d = 0;
+      while (d < shared &&
+          d < paths[i].length &&
+          paths[i][d].$2 == first[d].$2) {
+        d++;
+      }
+      shared = d;
+    }
+    return shared == 0 ? (PlaceLevel.area, null) : first[shared - 1];
+  }
 
   List<_PlaceNode> childrenOf(
     List<int> members,
@@ -283,9 +343,15 @@ List<PlaceGroup> groupByPlace(
     if (level == PlaceLevel.region) {
       return [
         for (final g in groupOverlapping(
-          [for (final i in members) parks[i].at],
-          width: width,
-          height: height,
+          [
+            for (final i in members)
+              (
+                x: parks[i].at.x + slideOf(parks[i].at.x, box.width),
+                y: parks[i].at.y,
+              ),
+          ],
+          width: box.width,
+          height: box.height,
         ))
           _PlaceNode(
             g.length == 1 ? PlaceLevel.park : PlaceLevel.area,
@@ -309,24 +375,41 @@ List<PlaceGroup> groupByPlace(
     return byKey.values.toList();
   }
 
-  List<_PlaceNode> merge(List<_PlaceNode> nodes) => [
-        for (final g in groupOverlapping(
-          [for (final n in nodes) leadAt(n)],
-          width: width,
-          height: height,
-        ))
-          if (g.length == 1)
-            nodes[g.first]
-          else
-            _PlaceNode(
-              nodes[g.first].level,
-              nodes[g.first].key,
+  List<_PlaceNode> merge(List<_PlaceNode> nodes) {
+    final groups = <List<int>>[];
+    for (var i = 0; i < nodes.length; i++) {
+      List<int>? home;
+      for (final g in groups) {
+        if (nodesOverlap(nodes[g.first], nodes[i])) {
+          home = g;
+          break;
+        }
+      }
+      if (home != null) {
+        home.add(i);
+      } else {
+        groups.add([i]);
+      }
+    }
+    return [
+      for (final g in groups)
+        if (g.length == 1)
+          nodes[g.first]
+        else
+          () {
+            final members = [for (final k in g) ...nodes[k].members]
+              ..sort(byPriority);
+            final (level, key) = sharedPlace(members);
+            return _PlaceNode(
+              level,
+              key,
               nodes[g.first].depth,
-              [for (final k in g) ...nodes[k].members]..sort(byPriority),
-              more: g.length - 1,
+              members,
               isFinal: true,
-            ),
-      ];
+            );
+          }(),
+    ];
+  }
 
   final ordered = [for (var i = 0; i < parks.length; i++) i]..sort(byPriority);
   final markers = merge(childrenOf(ordered, -1, null));
@@ -340,9 +423,8 @@ List<PlaceGroup> groupByPlace(
     final merged = merge(children);
     if (merged.length == 1) return null;
     for (final child in merged) {
-      final p = leadAt(child);
       for (var j = 0; j < markers.length; j++) {
-        if (j != at && overlaps(p, leadAt(markers[j]))) return null;
+        if (j != at && nodesOverlap(child, markers[j])) return null;
       }
     }
     return merged;
@@ -360,8 +442,18 @@ List<PlaceGroup> groupByPlace(
   return [
     for (final n in markers)
       n.members.length == 1
-          ? (level: PlaceLevel.park, key: null, members: n.members, more: 0)
-          : (level: n.level, key: n.key, members: n.members, more: n.more),
+          ? (
+              level: PlaceLevel.park,
+              key: null,
+              members: n.members,
+              anchor: n.members.first,
+            )
+          : (
+              level: n.level,
+              key: n.key,
+              members: n.members,
+              anchor: anchorOf(n.members),
+            ),
   ];
 }
 

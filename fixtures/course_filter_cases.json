@@ -1,0 +1,385 @@
+{
+ "spec": "course_filter v1",
+ "reference": "courseDistanceBand + courseMatchesFilters + courseFilterCount: the Races & courses Courses filter (issue #1556); every set facet must hold, a course with an unreadable distance or no surface fails that facet",
+ "readers": [
+  "apps/web/src/lib/parks/any_time_courses.test.ts",
+  "apps/mobile_android/test/any_time_courses_test.dart"
+ ],
+ "schema": {
+  "bands": "{distanceM, band}: courseDistanceBand(distanceM) == band (null for none).",
+  "cases": "{course: {distanceM, surface, shape, status}, filters: {distance, surface, shape, hideClosed}, expected}: courseMatchesFilters(course, filters).",
+  "counts": "{filters, count}: courseFilterCount(filters)."
+ },
+ "bands": [
+  {
+   "distanceM": 0,
+   "band": "upTo5k"
+  },
+  {
+   "distanceM": 3000,
+   "band": "upTo5k"
+  },
+  {
+   "distanceM": 5000,
+   "band": "upTo5k"
+  },
+  {
+   "distanceM": 5499,
+   "band": "upTo5k"
+  },
+  {
+   "distanceM": 5500,
+   "band": "5kTo10k"
+  },
+  {
+   "distanceM": 7200,
+   "band": "5kTo10k"
+  },
+  {
+   "distanceM": 10000,
+   "band": "5kTo10k"
+  },
+  {
+   "distanceM": 10999,
+   "band": "5kTo10k"
+  },
+  {
+   "distanceM": 11000,
+   "band": "10kToHalf"
+  },
+  {
+   "distanceM": 21097,
+   "band": "10kToHalf"
+  },
+  {
+   "distanceM": 21999,
+   "band": "10kToHalf"
+  },
+  {
+   "distanceM": 22000,
+   "band": "overHalf"
+  },
+  {
+   "distanceM": 42195,
+   "band": "overHalf"
+  },
+  {
+   "distanceM": 100000,
+   "band": "overHalf"
+  },
+  {
+   "distanceM": -1,
+   "band": null
+  }
+ ],
+ "cases": [
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "closed"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "upTo5k",
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 8000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "upTo5k",
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": false
+  },
+  {
+   "course": {
+    "distanceM": 8000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "5kTo10k",
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 21097,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "10kToHalf",
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 30000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "overHalf",
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "road",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": "road",
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": "road",
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": false
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": null,
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": "trail",
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": false
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": null,
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "out_and_back",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": "out_and_back",
+    "hideClosed": false
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": "point_to_point",
+    "hideClosed": false
+   },
+   "expected": false
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "closed"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": true
+   },
+   "expected": false
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "seasonal"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": true
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 5000,
+    "surface": "trail",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": true
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 8000,
+    "surface": "road",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "5kTo10k",
+    "surface": "road",
+    "shape": "loop",
+    "hideClosed": true
+   },
+   "expected": true
+  },
+  {
+   "course": {
+    "distanceM": 8000,
+    "surface": "road",
+    "shape": "loop",
+    "status": "open"
+   },
+   "filters": {
+    "distance": "5kTo10k",
+    "surface": "mixed",
+    "shape": "loop",
+    "hideClosed": false
+   },
+   "expected": false
+  }
+ ],
+ "counts": [
+  {
+   "filters": {
+    "distance": null,
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "count": 0
+  },
+  {
+   "filters": {
+    "distance": "upTo5k",
+    "surface": null,
+    "shape": null,
+    "hideClosed": false
+   },
+   "count": 1
+  },
+  {
+   "filters": {
+    "distance": null,
+    "surface": "road",
+    "shape": null,
+    "hideClosed": true
+   },
+   "count": 2
+  },
+  {
+   "filters": {
+    "distance": "overHalf",
+    "surface": "mixed",
+    "shape": "loop",
+    "hideClosed": true
+   },
+   "count": 4
+  }
+ ]
+}

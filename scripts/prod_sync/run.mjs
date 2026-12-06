@@ -15,8 +15,9 @@
 // needs several transactions or the Supabase CLI (lib/stages.mjs).
 //
 // After the park catalogue come the prod config stages (issue #1350,
-// decisions § 2430): apps/backend/ops/prod_config.json's feature flags, Edge
-// Function env toggles, web flags and cron URL entries, then the one-off
+// decisions § 2430): apps/backend/ops/prod_config.json's feature flags, app
+// version policy (decisions § 2874), Edge Function env toggles, web flags and
+// cron URL entries, then the one-off
 // tasks in apps/backend/ops/tasks/. The config is guarded before any stage
 // runs.
 //

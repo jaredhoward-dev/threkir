@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show compute, debugPrint, listEquals;
 import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_version_policy.dart';
 import 'chunk.dart';
 import 'direct_messages.dart';
 import 'effort_rank.dart';
@@ -321,6 +322,21 @@ class ApiClient {
       params: {'p_effort_id': effortId, 'p_notes': notes.trim()},
     );
     return result as String;
+  }
+
+  /// The minimum and recommended app versions for [platform] (`android` or
+  /// `ios`), readable signed out (decisions § 2874). Null when none is set.
+  /// Throws what the read threw; the caller treats any failure as "no
+  /// policy", since a failed read must never block the app.
+  Future<AppVersionPolicy?> fetchAppVersionPolicy(String platform) async {
+    final res = await _client.rpc(
+      'app_version_policy',
+      params: {'p_platform': platform},
+      get: true,
+    );
+    final rows = (res as List).cast<Map<String, dynamic>>();
+    if (rows.isEmpty) return null;
+    return AppVersionPolicy.fromRow(rows.first);
   }
 
   /// Ask for a review of the caller's own excluded or under-review park

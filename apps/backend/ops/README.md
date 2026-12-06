@@ -41,7 +41,11 @@ exist; `reviews/` is gitignored, so prefer a link.
   },
   "cron_urls": ["race_listings_sweep", "club_verification_recheck"],
   "retired_functions": ["parkrun-import"],
-  "retired_function_env": ["PARKRUN_EVENTS_ENABLED", "PARKRUN_USER_AGENT", "ULTRASIGNUP_RESULTS_ENABLED"]
+  "retired_function_env": ["PARKRUN_EVENTS_ENABLED", "PARKRUN_USER_AGENT", "ULTRASIGNUP_RESULTS_ENABLED"],
+  "app_versions": {
+    "android": { "minimum": "1.30.0", "recommended": "1.37.0" },
+    "ios": { "minimum": null, "recommended": "1.0.36" }
+  }
 }
 ```
 
@@ -54,6 +58,7 @@ exist; `reviews/` is gitignored, so prefer a link.
 | `web_env` | A `PUBLIC_*` gate a `*_flag.ts` module reads. It replaces that flag's repo secret in the web build. | The next **web** release (`release-web.yml` runs `scripts/prod_sync/web_env.mjs`). The backend release only validates it. |
 | `cron_urls` | The `<fn>_url` Vault entry `public.invoke_<fn>()` reads, built from the project ref as `https://<ref>.supabase.co/functions/v1/<fn-with-dashes>`. | The backend release, through `private.arm_cron_url`. It requires the `cron_secret` entry (checked by name, never read). For an entry it created or changed it invokes the function once and fails the step unless the response is 2xx. |
 | `retired_functions` | Edge Functions that must no longer be deployed (`parkrun-import` today). `supabase functions deploy` never deletes one, so a function whose directory was removed keeps serving until it is named here. | The backend release's *Retired Edge Functions and secrets* stage, after Deploy Edge Functions: `supabase functions delete` for each one still deployed. The guard refuses a name that still has a directory under `supabase/functions/`. |
+| `app_versions` | Per platform (`android`, `ios`), the oldest store version the phone app may still run (`minimum`) and the version it recommends (`recommended`), each a version like `1.37.0` or `null` for none, plus an optional `signoff`. The app blocks below the minimum and offers the update once below the recommended version ([releasing.md § Asking old builds to update](../../../docs/ops/releasing.md), decisions § 2874). `recommended` may not be below `minimum`. A platform absent from the section is left untouched; write `null` to clear one. | The backend release, through `private.apply_app_version_policy`. |
 | `retired_function_env` | Edge Function secrets to unset (`PARKRUN_EVENTS_ENABLED`, `PARKRUN_USER_AGENT`, `ULTRASIGNUP_RESULTS_ENABLED` today). | The same stage: `supabase secrets unset` for each one still set. The guard refuses a name an Edge Function still reads with `Deno.env.get`, or one `function_env` also sets. |
 
 The retired stage reports one row per name: `deleted` / `unset`, `absent` when it is already gone (idempotent, so the names can stay listed), or `would delete` / `would unset` on a dry run. A `failed` row fails the step; the manual fallback is in [deployment.md § Retired scraper functions and secrets](../../../docs/ops/deployment.md#retired-scraper-functions-and-secrets).
