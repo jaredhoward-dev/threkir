@@ -350,12 +350,15 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
     final preview = _preview;
     if (preview == null || !preview.ok || _creating) return;
     final drafts = preview.plans;
-    final from = _failedIndex ?? 0;
     setState(() {
       _creating = true;
       _createError = null;
     });
     try {
+      final retryFrom = _failedIndex;
+      final from = retryFrom == null
+          ? 0
+          : await _skipLanded(drafts, retryFrom);
       var firstAction = PlanOverlapAction.refuse;
       if (from == 0) {
         final active = await widget.training.fetchActivePlans().timeout(
@@ -449,6 +452,31 @@ class _SeasonPlanScreenState extends State<SeasonPlanScreen> {
     } finally {
       if (mounted) setState(() => _creating = false);
     }
+  }
+
+  /// A create reported as failed may still have landed: the client timeout
+  /// cannot cancel the write, and a dropped connection can lose the answer to
+  /// one that committed. Before "create the rest" writes again, take each
+  /// draft from [from] on that already stands as an active plan (same name and
+  /// dates) as created, so the retry neither repeats it nor is refused as
+  /// overlapping itself (issue #1374 FS-8; conventions § Write timeouts).
+  /// Returns the first draft still to write.
+  Future<int> _skipLanded(List<SeasonPlanDraft> drafts, int from) async {
+    final active =
+        await widget.training.fetchActivePlans().timeout(kBackendLoadTimeout);
+    var i = from;
+    while (i < drafts.length) {
+      final d = drafts[i];
+      final landed = active.where((p) =>
+          p.name == d.name &&
+          planRowStartIso(p) == d.startDate &&
+          planRowEndIso(p) == d.endDate &&
+          !_created.any((c) => c.id == p.id));
+      if (landed.isEmpty) break;
+      _created.add((index: i, id: landed.first.id));
+      i++;
+    }
+    return i;
   }
 
   String _priorityLabel(AppLocalizations l10n, SeasonRacePriority p) =>
