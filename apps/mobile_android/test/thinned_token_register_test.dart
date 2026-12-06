@@ -88,6 +88,13 @@ const _register = <String, int>{
   // cue: a selecting row's leading slot forks `check_circle` /
   // `radio_button_unchecked` and the card carries `Semantics(selected:)`.
   '../../packages/ui_kit/lib/src/widgets/list_card.dart': 1,
+  // AppMenuButton's open state, `primary@0.16` behind the ⋮ over the app bar,
+  // and AppMenuRow's icon tile, the action's colour at 0.16 over the menu
+  // (issue #1561). Each glyph is the full-strength colour, measured in
+  // thinned_token_contrast_test.dart ("the open overflow button and its menu
+  // rows keep their glyphs"). Not the cue: the open button also carries a
+  // 2 dp primary outline and Semantics(expanded:), and every row is labelled.
+  '../../packages/ui_kit/lib/src/widgets/app_menu.dart': 1,
   // The unpicked segment lines while one is picked, `primary@0.35` drawn on
   // basemap TILES, so no ratio is computable at all (the privacy-zone disc's
   // case). Fading them is the point; the picked line is full `tertiary` at

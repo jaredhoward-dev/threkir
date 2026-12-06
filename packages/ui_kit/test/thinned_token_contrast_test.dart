@@ -215,6 +215,29 @@ void main() {
             reason: 'the matched text the weight thickens');
       });
 
+      test('the open overflow button and its menu rows keep their glyphs',
+          () {
+        // AppMenuButton (issue #1561): `primary@0.16` behind the ⋮ while its
+        // menu is open, over the app bar. Not the cue: the button also takes
+        // a 2 dp full-primary outline and announces itself expanded. What it
+        // owes is the floor of the full-primary glyph drawn on it.
+        final bar = theme.appBarTheme.backgroundColor ?? s.surface;
+        expect(_contrast(s.primary, _thin(s.primary, 0.16, bar)),
+            greaterThanOrEqualTo(_aaMark),
+            reason: 'the open button\'s glyph');
+        // AppMenuRow's icon tile: the action's colour at 0.16 over the menu,
+        // the glyph in the same colour at full. The row is labelled, so the
+        // tile is a wash; the glyph still owes the non-text floor.
+        final menu = theme.popupMenuTheme.color ?? s.surfaceContainer;
+        expect(_contrast(s.primary, _thin(s.primary, 0.16, menu)),
+            greaterThanOrEqualTo(_aaMark),
+            reason: 'a menu row\'s glyph');
+        final danger = theme.extension<AppSemanticColors>()!.danger;
+        expect(_contrast(danger, _thin(danger, 0.16, menu)),
+            greaterThanOrEqualTo(_aaMark),
+            reason: 'a destructive row\'s glyph');
+      });
+
       test('the leaderboard viewer row is invisible against its neighbour', () {
         // The tint composites over the CARD here, not over the neighbouring
         // row's own opaque fill, which is why the two rows differ by so little.

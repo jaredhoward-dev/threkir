@@ -359,34 +359,42 @@ class _GroupMembersSheetState extends State<GroupMembersSheet> {
     final roleLabel = m.invited
         ? l10n.groupsRoleInvited
         : clubRoleLabel(l10n, m.role ?? 'member');
-    final actions = <PopupMenuEntry<String>>[
+    final actions = <AppBarAction>[
       if (m.userId != me &&
           canChangeGroupRoles(myRole) &&
           !m.invited &&
           m.role != 'owner') ...[
         if (m.role == 'admin')
-          PopupMenuItem(
+          AppBarAction(
             key: ValueKey('group-member-demote-${m.userId}'),
-            value: 'demote',
-            child: Text(l10n.groupsRemoveAdmin),
+            icon: const Icon(Icons.remove_moderator_outlined),
+            label: l10n.groupsRemoveAdmin,
+            description: l10n.groupsRemoveAdminDescription,
+            onPressed: () => _setRole(m, 'member'),
           )
         else
-          PopupMenuItem(
+          AppBarAction(
             key: ValueKey('group-member-promote-${m.userId}'),
-            value: 'promote',
-            child: Text(l10n.groupsMakeAdmin),
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            label: l10n.groupsMakeAdmin,
+            description: l10n.groupsMakeAdminDescription,
+            onPressed: () => _setRole(m, 'admin'),
           ),
-        PopupMenuItem(
+        AppBarAction(
           key: ValueKey('group-member-transfer-${m.userId}'),
-          value: 'transfer',
-          child: Text(l10n.groupsMakeOwner),
+          icon: const Icon(Icons.workspace_premium_outlined),
+          label: l10n.groupsMakeOwner,
+          description: l10n.groupsMakeOwnerDescription,
+          onPressed: () => _transfer(m),
         ),
       ],
       if (canRemoveGroupMember(myRole, me, m))
-        PopupMenuItem(
+        AppBarAction(
           key: ValueKey('group-member-remove-${m.userId}'),
-          value: 'remove',
-          child: Text(m.invited ? l10n.groupsCancelInvite : l10n.groupsRemove),
+          icon: const Icon(Icons.person_remove_outlined),
+          label: m.invited ? l10n.groupsCancelInvite : l10n.groupsRemove,
+          destructive: true,
+          onPressed: () => _remove(m),
         ),
     ];
     final name = _nameOf(l10n, m);
@@ -407,23 +415,11 @@ class _GroupMembersSheetState extends State<GroupMembersSheet> {
       subtitle: Text(roleLabel),
       trailing: actions.isEmpty
           ? null
-          : PopupMenuButton<String>(
+          : AppMenuButton(
               key: ValueKey('group-member-menu-${m.userId}'),
               enabled: !_busy,
               tooltip: name,
-              itemBuilder: (_) => actions,
-              onSelected: (action) {
-                switch (action) {
-                  case 'promote':
-                    _setRole(m, 'admin');
-                  case 'demote':
-                    _setRole(m, 'member');
-                  case 'transfer':
-                    _transfer(m);
-                  case 'remove':
-                    _remove(m);
-                }
-              },
+              actions: actions,
             ),
     );
   }

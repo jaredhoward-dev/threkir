@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import {
@@ -20,7 +19,8 @@
 	import { goto } from '$app/navigation';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { MenuButton } from '#lib/util/menu_button.svelte.ts';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { hasNonRunData, modalityVisible } from '#lib/stores/modality_visibility.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
@@ -192,7 +192,6 @@
 	let showRunModal = $state(false);
 	let showWorkoutModal = $state(false);
 	let showFoodModal = $state(false);
-	const logMenu = new MenuButton();
 
 	/// The Log actions on offer. Run always; Workout and Food only while Gym and
 	/// Nutrition are surfaced (show_gym / show_nutrition, decisions § 1739). The
@@ -202,6 +201,38 @@
 		'run',
 		...(modalityVisible('gym') ? (['workout'] as const) : []),
 		...(modalityVisible('nutrition') ? (['meal'] as const) : []),
+	]);
+
+	let logItems = $derived<ActionMenuItem[]>([
+		{
+			id: 'log-run',
+			label: m('history.logRun'),
+			description: m('history.logRunDescription'),
+			icon: 'directions_run',
+			onSelect: () => openLog('run'),
+		},
+		...(logKinds.includes('workout')
+			? [
+					{
+						id: 'log-workout',
+						label: m('history.logWorkout'),
+						description: m('history.logWorkoutDescription'),
+						icon: 'fitness_center',
+						onSelect: () => openLog('workout'),
+					},
+				]
+			: []),
+		...(logKinds.includes('meal')
+			? [
+					{
+						id: 'log-meal',
+						label: m('history.logFood'),
+						description: m('history.logFoodDescription'),
+						icon: 'restaurant',
+						onSelect: () => openLog('meal'),
+					},
+				]
+			: []),
 	]);
 
 	/// Per-tab action descriptor for a single-modality view. `null` in the
@@ -234,7 +265,6 @@
 	}
 
 	function openLog(kind: 'run' | 'workout' | 'meal') {
-		logMenu.open = false;
 		if (kind === 'run') {
 			showRunModal = true;
 		} else if (kind === 'workout') {
@@ -280,7 +310,6 @@
 		goto(`/runs/${run.id}`);
 	}
 
-	onMount(() => logMenu.listen());
 
 	/// Preserve the loaded feed + active tab + scroll position across in-app
 	/// navigation so tapping a row then `back` lands where the user was,
@@ -380,55 +409,14 @@
 							{singleAction.label}
 						</button>
 					{/if}
-				{:else if logKinds.length === 1}
-					<!-- Gym and Nutrition both hidden: a one-item menu is a click
-					     that offers no choice, so Log run stands on its own. -->
-					<button type="button" class="add-btn" onclick={() => openLog('run')}>
-						<span class="material-symbols" aria-hidden="true">add</span>
-						{m('history.logRun')}
-					</button>
 				{:else}
-					<div class="log-menu">
-						<button
-							bind:this={logMenu.trigger}
-							type="button"
-							class="add-btn"
-							aria-haspopup="menu"
-							aria-expanded={logMenu.open}
-							onmousedown={logMenu.onTriggerMousedown}
-							onclick={() => void logMenu.toggle()}
-							onkeydown={logMenu.onTriggerKeydown}
-						>
-							<span class="material-symbols" aria-hidden="true">add</span>
-							{m('history.logAction')}
-							<span class="material-symbols caret" class:open={logMenu.open} aria-hidden="true">expand_more</span>
-						</button>
-						{#if logMenu.open}
-							<div
-								bind:this={logMenu.panel}
-								class="log-menu-panel"
-								role="menu"
-								tabindex="-1"
-								aria-label={m('history.logAction')}
-								onkeydown={logMenu.onPanelKeydown}
-								onfocusout={logMenu.onPanelFocusout}
-							>
-								<button type="button" class="log-menu-item" role="menuitem" onclick={() => openLog('run')}>
-									<span class="material-symbols" aria-hidden="true">directions_run</span>{m('history.logRun')}
-								</button>
-								{#if logKinds.includes('workout')}
-									<button type="button" class="log-menu-item" role="menuitem" onclick={() => openLog('workout')}>
-										<span class="material-symbols" aria-hidden="true">fitness_center</span>{m('history.logWorkout')}
-									</button>
-								{/if}
-								{#if logKinds.includes('meal')}
-									<button type="button" class="log-menu-item" role="menuitem" onclick={() => openLog('meal')}>
-										<span class="material-symbols" aria-hidden="true">restaurant</span>{m('history.logFood')}
-									</button>
-								{/if}
-							</div>
-						{/if}
-					</div>
+					<!-- One or two kinds are labelled buttons; all three are a menu
+					     (issue #1561). -->
+					<ActionMenu
+						label={m('history.logAction')}
+						buttonClass="btn btn-primary"
+						items={logItems}
+					/>
 				{/if}
 			</div>
 		</div>
@@ -612,59 +600,6 @@
 	}
 	.add-btn:hover { background: var(--color-primary-hover); }
 	.add-btn .material-symbols { font-size: 1.05rem; }
-	.add-btn .caret {
-		transition: transform var(--transition-fast);
-	}
-	.add-btn .caret.open {
-		transform: rotate(180deg);
-	}
-
-	/* Action menu for the All-view Log button. Purpose-fit menu (not the
-	   listbox ChipDropdown) — each item launches a create modal rather
-	   than selecting a persistent value. */
-	.log-menu {
-		position: relative;
-		display: inline-flex;
-	}
-	.log-menu-panel {
-		position: absolute;
-		top: calc(100% + 0.3rem);
-		inset-inline-end: 0;
-		z-index: 60;
-		min-width: 12rem;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
-		padding: 0.25rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.05rem;
-	}
-	.log-menu-item {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		text-align: start;
-		background: transparent;
-		border: none;
-		font: inherit;
-		font-size: 0.9rem;
-		color: var(--color-text);
-		padding: var(--space-sm) var(--space-sm);
-		border-radius: var(--radius-sm);
-		cursor: pointer;
-	}
-	.log-menu-item:hover,
-	.log-menu-item:focus-visible {
-		background: var(--color-bg-secondary);
-		outline: none;
-	}
-	.log-menu-item .material-symbols {
-		font-size: 1.15rem;
-		color: var(--color-text-secondary);
-	}
-
 	@media (max-width: 30rem) {
 		.timeline-header {
 			justify-content: space-between;

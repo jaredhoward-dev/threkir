@@ -35940,6 +35940,20 @@ Date 2026-12-05. PR #1557, issue #1556.
 
 CI measured the branch's web code at 2795 KB against 2793 KB across 651 files on main, one over the 2794 ceiling, which main's own growth had left 1 KB of cover. The 2 KB are route-level code this PR adds: the Courses filters on /races (the `any_time_courses` facet rules, the Filters sheet's course groups and their active chips, § 2873) and the parks map's count bubbles, anchors and state pick (§ 2875). No dependency changed and the shell did not grow. Following the rule every raise since § 2215 has kept, the ceiling moves by what was measured and keeps the same 6 KB of cover.
 
+## 2879. One or two extra actions are labelled buttons; a real menu's rows carry an icon tile and a line saying what each does
+
+Date 2026-12-05. Tracked in issue #1561.
+
+The owner found the Training > Runs overflow "very plain": two bare rows behind three dots, no hint of what either did or where an import comes from. Of three directions drawn as phone mockups (a rich menu, a bottom action sheet, no hidden menu), the owner asked for whatever users would like most, and the answer is two of them together. A page with one or two extra actions shows them as labelled buttons beside or under its controls, because a menu that hides two choices costs a tap to find out what they are; a ⋮ appears only for three or more. Where a menu is needed, each row has a tinted icon tile, its label and a one-line description, and the button that opened it stays highlighted while it is open (it already opens below that button, the fix #1560 made). The bottom sheet was not chosen: it is the heaviest of the three for a two-item menu and moves the choices away from the control that offered them.
+
+A destructive action is never a visible button, so any set holding one stays a menu, with the destructive rows last behind a divider as before. "Where the layout has room" is decided by the component, not each screen: a hub tab's control row and a web page header have room, so `HubTabBody` and `ActionMenu` apply the rule themselves (on mobile, only while each label fits its button on one line at a text scale of at most 1.5x, and never over a map: at 320 dp and 2x, Runs' two buttons wrapped to three lines and pushed the tab's control row past the screen, so there they stay behind the ⋮, which costs no height); a toolbar or a root page's title row does not, so `ToolbarActions` keeps its slot budget and Today's Add past run and Import runs stay a menu on mobile, where the web dashboard's wider header shows them as buttons. Each platform has one implementation (ui_kit's `AppMenuButton` and `LabelledActionButtons`; web's `ActionMenu.svelte`), and `app_menu_guard_test.dart` fails a hand-built menu outside four that pick one value from a set, which keep their check marks rather than gain descriptions. Each migrated action got its description in every locale, about seventy on mobile and six on web.
+
+## 2880. The web code ceiling rises to 2801 KB for the shared action menu
+
+Date 2026-12-05. Tracked in issue #1561.
+
+CI measured web code at 2795 KB across 652 files on PR #1562 against the 2794 KB ceiling, where main measures 2793, so the shared `ActionMenu.svelte` (rich rows, the one-or-two-become-buttons rule, `MenuButton`'s keyboard contract) and the three menus moved onto it add 2 KB. `MAX_CODE_KB` rises to 2801: main's 2793, this PR's 2 KB, and the same 6 KB of cover as every raise since § 2470. PR #1557 raises the same ceiling to 2801 independently in its own entry; the two arrive at one number on purpose, so whichever merges second keeps it rather than stacking a second raise. Route-level code only, no dependency changed, and the shell is not what grew, so the re-litigate condition is not met.
+
 ## 2881. Explore takes over the separate map pages, with zoom buttons, server filters and a server nearest, and the old pages redirect to it
 
 Date 2026-12-05. Issue #1558, owner direction "do what the users would like the most", one reusable design for similar pages.

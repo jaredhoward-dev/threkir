@@ -431,11 +431,13 @@ class _SimWatchScreenState extends State<SimWatchScreen> {
               ? _actionSpinner
               : const Icon(Icons.checklist),
           label: l10n.simWatchPushWorkoutAction,
+          description: l10n.simWatchPushWorkoutDescription,
           onPressed: _pushingWorkout ? null : _pushWorkout,
         ),
         AppBarAction(
           icon: _pushingCourse ? _actionSpinner : const Icon(Icons.route),
           label: l10n.simWatchPushCourseAction,
+          description: l10n.simWatchPushCourseDescription,
           onPressed: _pushingCourse ? null : _pushCourse,
         ),
         AppBarAction(
@@ -443,11 +445,13 @@ class _SimWatchScreenState extends State<SimWatchScreen> {
               ? _actionSpinner
               : const Icon(Icons.table_chart_outlined),
           label: l10n.simWatchPushRoadbookAction,
+          description: l10n.simWatchPushRoadbookDescription,
           onPressed: _pushingRoadbook ? null : _pushRoadbook,
         ),
         AppBarAction(
           icon: const Icon(Icons.dashboard_customize),
           label: l10n.watchScreensAction,
+          description: l10n.watchScreensDescription,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               settings: ScreenName.simWatchScreens.settings,

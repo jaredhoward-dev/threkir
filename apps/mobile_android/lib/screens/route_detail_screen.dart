@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppSemanticColors,
+        AppMenuButton, AppSemanticColors,
         AppSpace,
         DetailHero,
         DetailPage,
@@ -1010,17 +1010,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       // Share is pinned (it is itself a menu, and menus don't nest); one
       // action earns the remaining slot and the rest fold into the overflow.
       pinned: [
-        PopupMenuButton<String>(
+        AppMenuButton(
+          key: const ValueKey('route-share-menu'),
           icon: const Icon(Icons.ios_share),
           tooltip: l10n.routeDetailShare,
-          onSelected: (fmt) => switch (fmt) {
-            'link' => _shareLink(context),
-            'send' => _sendToFollower(context),
-            'watch' => _sendCourseToWatch(),
-            'apple_watch' => _sendRouteToAppleWatch(),
-            _ => _shareAs(context, fmt),
-          },
-          itemBuilder: (_) => [
+          actions: [
             // "Share link" is the intuitive send-to-someone path: it
             // hands the public /share/route/[id] URL to the OS share
             // sheet. Shown only when the route is already public or the
@@ -1028,35 +1022,62 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             // otherwise the link would resolve to nothing for the
             // recipient.
             if (_isPublic || _isOwner)
-              PopupMenuItem(
-                  value: 'link', child: Text(l10n.routeDetailShareLink)),
+              AppBarAction(
+                icon: const Icon(Icons.link),
+                label: l10n.routeDetailShareLink,
+                description: l10n.routeDetailShareLinkDescription,
+                onPressed: () => _shareLink(context),
+              ),
             if ((_isPublic || _isOwner) &&
                 widget.apiClient?.userId != null)
-              PopupMenuItem(
-                  value: 'send',
-                  child: Text(l10n.routeDetailSendToFollower)),
-            PopupMenuItem(
-                value: 'image',
-                child: Text(l10n.routeDetailShareAsImage)),
-            PopupMenuItem(
-                value: 'gpx', child: Text(l10n.routeDetailShareAsGpx)),
-            PopupMenuItem(
-                value: 'gpx_markers',
-                child: Text(l10n.routeDetailShareAsGpxMarkers)),
-            PopupMenuItem(
-                value: 'kml', child: Text(l10n.routeDetailShareAsKml)),
+              AppBarAction(
+                icon: const Icon(Icons.send),
+                label: l10n.routeDetailSendToFollower,
+                description: l10n.routeDetailSendToFollowerDescription,
+                onPressed: () => _sendToFollower(context),
+              ),
+            AppBarAction(
+              icon: const Icon(Icons.image_outlined),
+              label: l10n.routeDetailShareAsImage,
+              description: l10n.routeDetailShareAsImageDescription,
+              onPressed: () => _shareAs(context, 'image'),
+            ),
+            AppBarAction(
+              icon: const Icon(Icons.route),
+              label: l10n.routeDetailShareAsGpx,
+              description: l10n.routeDetailShareAsGpxDescription,
+              onPressed: () => _shareAs(context, 'gpx'),
+            ),
+            AppBarAction(
+              icon: const Icon(Icons.place),
+              label: l10n.routeDetailShareAsGpxMarkers,
+              description: l10n.routeDetailShareAsGpxMarkersDescription,
+              onPressed: () => _shareAs(context, 'gpx_markers'),
+            ),
+            AppBarAction(
+              icon: const Icon(Icons.public),
+              label: l10n.routeDetailShareAsKml,
+              description: l10n.routeDetailShareAsKmlDescription,
+              onPressed: () => _shareAs(context, 'kml'),
+            ),
             // The custom watch is research-tier with no unit in a
             // runner's hands, so this stays behind the loopback-backend
             // rail the Sim Watch link uses rather than promising every
             // user a device that does not exist (decisions §71, §209).
             if (_watchPushAvailable && !_watchPushBusy)
-              PopupMenuItem(
-                  value: 'watch',
-                  child: Text(l10n.routeDetailSendToWatch)),
+              AppBarAction(
+                icon: const Icon(Icons.watch_outlined),
+                label: l10n.routeDetailSendToWatch,
+                description: l10n.routeDetailSendToWatchDescription,
+                onPressed: _sendCourseToWatch,
+              ),
             if (_appleWatchAvailable && !_appleWatchPushBusy)
-              PopupMenuItem(
-                  value: 'apple_watch',
-                  child: Text(l10n.routeDetailSendToAppleWatch)),
+              AppBarAction(
+                icon: const Icon(Icons.watch_outlined),
+                label: l10n.routeDetailSendToAppleWatch,
+                description: l10n.routeDetailSendToAppleWatchDescription,
+                onPressed: _sendRouteToAppleWatch,
+              ),
           ],
         ),
       ],
@@ -1076,6 +1097,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             label: (_bookmarked ?? false)
                 ? l10n.routeDetailRemoveBookmark
                 : l10n.routeDetailBookmarkRoute,
+            description: (_bookmarked ?? false)
+                ? l10n.routeDetailRemoveBookmarkDescription
+                : l10n.routeDetailBookmarkRouteDescription,
             onPressed: _bookmarkBusy ? null : _toggleBookmark,
           ),
         // Offline-pin affordance — local-only flag (never synced).
@@ -1090,6 +1114,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           label: _isOfflinePinned
               ? l10n.routeDetailRemoveOfflineSave
               : l10n.routeDetailSaveForOffline,
+          description: _isOfflinePinned
+              ? l10n.routeDetailRemoveOfflineSaveDescription
+              : l10n.routeDetailSaveForOfflineDescription,
           onPressed: _offlinePinBusy ? null : _toggleOfflinePin,
         ),
         // A private course offers no drive mode, its owner included
@@ -1098,6 +1125,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           AppBarAction(
             icon: const Icon(Icons.directions_car_outlined),
             label: l10n.courseDriveTitle,
+            description: l10n.courseDriveDescription,
             onPressed: _openCourseDrive,
           ),
         if (_isOwner)
@@ -1109,6 +1137,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             label: _isStarred
                 ? l10n.routeDetailUnstarRoute
                 : l10n.routeDetailStarForWatch,
+            description: _isStarred
+                ? l10n.routeDetailUnstarRouteDescription
+                : l10n.routeDetailStarForWatchDescription,
             onPressed: _starBusy ? null : _toggleStar,
           ),
         // Show the visibility toggle whenever the local store
@@ -1123,6 +1154,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             label: _isPublic
                 ? l10n.routeDetailMakePrivate
                 : l10n.routeDetailMakePublic,
+            description: _isPublic
+                ? l10n.routeDetailMakePrivateDescription
+                : l10n.routeDetailMakePublicDescription,
             onPressed: _publicBusy ? null : _togglePublic,
           ),
         if (_isOwner)
@@ -1139,6 +1173,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             label: _clubId == null
                 ? l10n.routeDetailTransferToClub
                 : l10n.routeDetailManageClub,
+            description: _clubId == null
+                ? l10n.routeDetailTransferToClubDescription
+                : l10n.routeDetailManageClubDescription,
             onPressed: _transferBusy ? null : _transferToClub,
           ),
         if (!widget.isOwner && widget.apiClient != null)

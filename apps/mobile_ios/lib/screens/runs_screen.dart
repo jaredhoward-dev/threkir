@@ -1227,8 +1227,8 @@ class _RunsScreenState extends State<RunsScreen>
 
   /// Adding a run after the fact and importing history are occasional jobs,
   /// and the shell's centre button one row below already records a run, so
-  /// on a run list they wait in the hub's ⋮, as they do in Today's, rather
-  /// than holding a FAB over the list.
+  /// on a run list they are labelled buttons under the controls (issue
+  /// #1561) rather than a FAB over the list.
   List<HubMenuItem> _runMenu(AppLocalizations l10n) => [
         HubMenuItem(
           itemKey: const Key('runsMenuAddRun'),
@@ -1775,9 +1775,9 @@ class _RunsScreenState extends State<RunsScreen>
       return _buildRunGrid(theme, l10n, unit, items,
           emptyAfterFilter: emptyAfterFilter, showLoadMore: showLoadMore);
     }
-    // No FAB floats over the run list (its add is in the ⋮), but the shell's
-    // centre button still rises into the page, over the last row, which is
-    // the Load-more button when one shows.
+    // No FAB floats over the run list (its add is a labelled button), but
+    // the shell's centre button still rises into the page, over the last row,
+    // which is the Load-more button when one shows.
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(16, 16, 16, listEndClearance(context)),
       itemCount:

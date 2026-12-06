@@ -1196,11 +1196,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
               AppBarAction(
                 icon: const Icon(Icons.all_inclusive),
                 label: l10n.routeBuilderGenerateLoop,
+                description: l10n.routeBuilderGenerateLoopDescription,
                 onPressed: canGenerate ? _generateLoop : null,
               ),
               AppBarAction(
                 icon: const Icon(Icons.format_list_numbered),
                 label: l10n.routeBuilderPointList,
+                description: l10n.routeBuilderPointListDescription,
                 onPressed: canListPoints ? _openWaypointList : null,
               ),
               AppBarAction(
