@@ -40,8 +40,13 @@ concurrency:
   # makes that pressure worse, since docs-only pushes now build too. Pushes to
   # main take a per-SHA group rather than a shared one: every merge commit
   # still gets its own validated run, and back-to-back merges run
-  # independently instead of serialising behind one group.
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || github.event_name }}
+  # independently instead of serialising behind one group. A PR's draft
+  # state is part of its group: a push to a draft followed at once by
+  # "ready for review" queues a draft run and a ready run on the same head,
+  # and with one group whichever queued second cancelled the other. When it
+  # was the ready run, the PR was left with the draft run's deliberately red
+  # gate and every job skipped (PR #1565, 2026-12-06).
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || format('{0}-{1}', github.event_name, github.event.pull_request.draft && 'draft' || 'ready') }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least-privilege default: every job inherits `contents: read` and
