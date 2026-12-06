@@ -23,7 +23,7 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  *   - routes/detail.spec.ts            — /routes/[id] OWNER ops alone
  *   - routes/route-lifecycle-journey   — the OWNER's own route's life
  *     (create → list → publish → anon share → delete)
- *   - routes/heatmap-*.spec.ts         — the community heatmap browser
+ *   - routes/heatmap-*.spec.ts         — Explore's discovery layers
  *
  * route-lifecycle-journey walks the owner publishing + anon-sharing
  * their OWN route. This walks a DIFFERENT user — who does NOT own the
@@ -36,9 +36,9 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  * Two users via createSagaUsers(2): OWNER plants the route, DISCOVERER
  * drives every assertion through the real UI.
  *
- * DISCOVERY PATH: the real community explorer. /routes?tab=explore mounts
- * RouteExplorer, whose map Search reads the `public_routes` view
- * (name ILIKE). The route is planted with a unique name so the search
+ * DISCOVERY PATH: the real Explore map (issue #1558), whose search reads
+ * the `public_routes` view (name ILIKE) and lists routes anywhere in the
+ * sheet. The route is planted with a unique name so the search
  * narrows to exactly this one row. The SAVE write goes through the
  * route's card on the map (→ saved_routes), and the REVIEW write goes
  * through the route-detail Rate form (→ route_reviews) — both real UI.
@@ -129,15 +129,14 @@ test.describe('saga: discover a public route, save it, review it (cross-user)', 
 
 		try {
 			await test.step('1. DISCOVER — the public route surfaces in the community Explore search', async () => {
-				// Explore is map first (decisions § 2611): its Search button opens
-				// a field over the map that reads the public_routes view (name
-				// ILIKE), so the unique name narrows to exactly this one row. No
-				// networkidle wait — the page holds an open realtime socket (it
-				// never settles); poll for the concrete result instead.
-				await page.goto('/routes?tab=explore');
+				// Explore's search reads the public_routes view (name ILIKE) and
+				// lists routes anywhere in the sheet, so the unique name narrows
+				// to exactly this one row. No networkidle wait — the page holds an
+				// open realtime socket (it never settles); poll for the concrete
+				// result instead.
+				await page.goto('/explore?show=routes');
 
-				await page.getByTestId('explore-search-open').click();
-				const searchBox = page.getByPlaceholder('Search routes by name…');
+				const searchBox = page.getByTestId('explore-search');
 				await expect(searchBox).toBeVisible({ timeout: 15_000 });
 				await searchBox.fill(routeName);
 
@@ -145,12 +144,11 @@ test.describe('saga: discover a public route, save it, review it (cross-user)', 
 				await expect(result).toBeVisible({ timeout: 15_000 });
 				await result.click();
 
-				const card = page.getByTestId('explore-route-card');
-				await expect(card.getByRole('heading', { name: routeName })).toBeVisible({ timeout: 15_000 });
+				await expect(page.getByTestId('explore-card-title')).toHaveText(routeName, { timeout: 15_000 });
 			});
 
 			await test.step('2. SAVE — bookmark the route from its card on the map', async () => {
-				const saveBtn = page.getByTestId('explore-route-card').getByTestId('explore-card-save');
+				const saveBtn = page.getByTestId('explore-card').getByTestId('explore-card-save');
 				await expect(saveBtn).toBeVisible({ timeout: 10_000 });
 				// The save writes a saved_routes reference (not a clone,
 				// decisions §30). Assert on the durable pressed state, not the
@@ -165,7 +163,7 @@ test.describe('saga: discover a public route, save it, review it (cross-user)', 
 				// Open via the card's link so the from=explore back-link path is
 				// exercised too. The detail page waits for auth.ready() then
 				// fetches the row; poll for the h1.
-				await page.getByTestId('explore-card-see-route').click();
+				await page.getByTestId('explore-card-open').click();
 				await page.waitForURL(new RegExp(`/routes/${routeId}`), { timeout: 10_000 });
 				await expect(
 					page.getByRole('heading', { name: routeName, level: 1 })

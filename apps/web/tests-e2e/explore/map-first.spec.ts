@@ -1,16 +1,15 @@
-import type { Page } from '@playwright/test';
-
 import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openExploreAt, settleOnFeature } from '../fixtures/heatmap';
 
 /**
- * Routes → Explore at phone width is map first (decisions § 2611): a tapped
- * pin opens a card with the whole name and the Official line off the title,
- * "List · N routes" opens the routes in view as a page of their own, a card
- * there returns to the map with that route selected, and browser back from
- * the list returns to the map.
+ * Explore's Routes layer at phone width (issue #1558; this was Routes →
+ * Explore, decisions § 2611): a tapped pin opens a card with the whole name
+ * and the Official line, the sheet opens the routes in view as a list
+ * (`?view=list`), a row there opens its card, back closes the card, and back
+ * again leaves the list for the map.
  *
  * The routes in view and the selected line are stubbed, so the flow does not
  * depend on what the seed happens to have near the camera.
@@ -42,46 +41,15 @@ const PINS = [
 		elevation_m: 12,
 		surface: 'road',
 		run_count: 2,
-		lng: START[0] + 0.02,
-		lat: START[1] - 0.012,
+		// Inside the opening camera: at zoom 13 the phone's map is about
+		// 0.027 deg of longitude wide beside the sidebar rail.
+		lng: START[0] + 0.008,
+		lat: START[1] - 0.006,
 		is_official: false,
 	},
 ];
 
-type ExploreHooks = {
-	__exploreMap?: {
-		jumpTo: (o: { center: [number, number]; zoom: number }) => void;
-		project: (lngLat: [number, number]) => { x: number; y: number };
-		getContainer: () => HTMLElement;
-		loaded: () => boolean;
-		isMoving: () => boolean;
-	};
-	__explorePinsSettled?: () => boolean;
-};
-
-async function settled(page: Page) {
-	await page.waitForFunction(
-		() => {
-			const w = window as unknown as ExploreHooks;
-			const m = w.__exploreMap;
-			return !!m && !!w.__explorePinsSettled?.() && m.loaded() && !m.isMoving();
-		},
-		undefined,
-		{ timeout: 15_000 },
-	);
-}
-
-/** The viewport pixel of a lng/lat on the settled camera. */
-async function pixelOf(page: Page, at: [number, number]) {
-	return page.evaluate(([lng, lat]) => {
-		const m = (window as unknown as ExploreHooks).__exploreMap!;
-		const pt = m.project([lng, lat]);
-		const rect = m.getContainer().getBoundingClientRect();
-		return { x: rect.left + pt.x, y: rect.top + pt.y };
-	}, at);
-}
-
-test.describe('/routes?tab=explore — map first at phone width', () => {
+test.describe('Explore routes — map first at phone width', () => {
 	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
 
 	test.beforeEach(async ({ context }) => {
@@ -106,94 +74,74 @@ test.describe('/routes?tab=explore — map first at phone width', () => {
 			}),
 		);
 
-		await page.goto('/routes?tab=explore');
-		await expect(page.getByTestId('routes-view-menu-button')).toContainText('Explore routes', { timeout: 15_000 });
-		await settled(page);
-		await page.evaluate((center) => {
-			(window as unknown as ExploreHooks).__exploreMap!.jumpTo({ center, zoom: 13 });
-		}, START);
-		await settled(page);
+		await openExploreAt(page, '/explore?show=routes', START, 13);
+		await expect(page.getByTestId('explore-count')).toHaveText('2 in view', { timeout: 15_000 });
 
-		await expect(page.getByTestId('explore-list-pill')).toHaveText(/List · 2 routes/);
-
-		const pin = await pixelOf(page, START);
+		const pin = await settleOnFeature(page, START, 13, 'explore-routes-pin', { single: true });
 		await page.mouse.click(pin.x, pin.y);
-		const card = page.getByTestId('explore-route-card');
+		const card = page.getByTestId('explore-card');
 		await expect(card).toBeVisible();
-		await expect(card.getByRole('heading', { name: LONG_NAME })).toBeVisible();
-		await expect(card.getByTestId('explore-card-official')).toHaveText(/Official course/);
-		await expect(card.getByRole('link', { name: 'See the route' })).toHaveAttribute(
-			'href',
-			`/routes/${PINS[0].id}?from=explore`,
-		);
+		await expect(page.getByTestId('explore-card-title')).toHaveText(LONG_NAME);
+		await expect(page.getByTestId('explore-card-official')).toHaveText(/Official course/);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${PINS[0].id}?from=explore`);
 
-		await card.getByTestId('explore-card-close').click();
+		await page.getByTestId('explore-card-close').click();
 		await expect(card).toHaveCount(0);
 
-		await page.getByTestId('explore-list-pill').click();
+		await page.getByTestId('explore-sheet-toggle').click();
 		await expect(page).toHaveURL(/view=list/);
-		await expect(page.getByRole('heading', { name: 'Routes on the map' })).toBeVisible();
-		const rows = page.getByTestId('explore-list-card');
+		const rows = page.getByTestId('explore-list').locator('[data-testid^="explore-row-routes-"]');
 		await expect(rows).toHaveCount(2);
-		await expect(rows.first()).toContainText(LONG_NAME);
 
-		await rows.filter({ hasText: 'Wash Park Loop' }).click();
-		await expect(page).not.toHaveURL(/view=list/);
-		await expect(page.getByTestId('explore-route-card').getByRole('heading', { name: 'Wash Park Loop' })).toBeVisible();
-
-		await page.getByTestId('explore-route-card').getByTestId('explore-card-close').click();
-		await page.getByTestId('explore-list-pill').click();
+		await page.getByTestId(`explore-row-routes-${PINS[1].id}`).click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText('Wash Park Loop');
+		await page.goBack();
+		await expect(card).toHaveCount(0);
 		await expect(page).toHaveURL(/view=list/);
 		await page.goBack();
 		await expect(page).not.toHaveURL(/view=list/);
-		await expect(page.getByTestId('explore-list-pill')).toBeVisible();
+		await expect(page.getByTestId('explore-peek')).toBeVisible();
 	});
 
-	test('the view menu switches between My routes, Explore routes and Explore segments', async ({ page }) => {
-		await page.goto('/routes?tab=explore');
+	test("My routes' view menu opens Explore with Routes on", async ({ page }) => {
+		await page.goto('/routes');
 		await page.getByTestId('routes-view-menu-button').click();
-		await expect(page.getByTestId('routes-view-menu-routes')).toHaveAttribute('aria-current', 'page');
-		await page.getByTestId('routes-view-menu-segments').click();
-		await expect(page).toHaveURL(/\/segments$/);
-		await expect(page.getByTestId('routes-view-menu-button')).toContainText('Explore segments', { timeout: 15_000 });
-		await page.getByTestId('routes-view-menu-button').click();
-		await page.getByTestId('routes-view-menu-mine').click();
-		await expect(page).toHaveURL(/\/routes$/);
-		await expect(page.getByTestId('routes-view-menu-button')).toContainText('My routes');
+		await expect(page.getByTestId('routes-view-menu-routes')).toHaveAttribute('href', '/explore?show=routes');
+		await page.getByTestId('routes-view-menu-routes').click();
+		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 15_000 });
 	});
 
-	test('an empty view says so and offers to zoom out', async ({ page, mockRoute }) => {
+	test('an empty view says so in the sheet and offers to build a route there', async ({ page, mockRoute }) => {
 		await mockRoute(page, '**/rest/v1/rpc/discoverable_routes_in_bbox', (route) =>
 			route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
 		);
-		await page.goto('/routes?tab=explore');
-		await settled(page);
-		const empty = page.getByTestId('explore-empty-view');
-		await expect(empty).toContainText('No routes here');
-		await expect(empty.getByTestId('explore-zoom-out')).toBeVisible();
-		await expect(page.getByTestId('explore-list-pill')).toHaveText(/List · 0 routes/);
+		await mockRoute(page, '**/rest/v1/rpc/explore_nearest', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+		);
+		await openExploreAt(page, '/explore?show=routes', START, 13);
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
+		await expect(page.getByTestId('explore-count')).toHaveText('0 in view');
+		await expect(page.getByTestId('explore-build-here')).toBeVisible();
 	});
 });
 
 /**
- * Segments explore (`/segments`) reads the catalogue as walked previews, not
- * full lines (decisions § 2728): each row carries its stored 60-point
- * `preview`, which places the pin, draws the line and the list thumbnail, and
- * frames the map; the detail page reads its own segment whole. A planted
- * segment with a 150-point line is found by search, framed, listed in view
- * with its thumbnail, and opened. The crash net in `fixtures/test` fails the
- * test on any uncaught page error along the way.
+ * Explore's Segments layer reads the catalogue as walked previews, not full
+ * lines (decisions § 2728): each row carries its stored 60-point `preview`,
+ * which places the pin and draws the selected line; the detail page reads its
+ * own segment whole. A planted segment with a 150-point line is found by
+ * search on the map, listed, opened as a card, and its page read whole. The
+ * crash net in `fixtures/test` fails the test on any uncaught page error.
  */
-test.describe('/segments — map first over walked previews at phone width', () => {
+test.describe('Explore segments — over walked previews at phone width', () => {
 	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
 
 	test.beforeEach(async ({ context }) => {
 		await acceptCookieConsent(context);
 	});
 
-	test('a catalogue segment is found, framed, listed with its preview, and opened with its full line', async ({
-		page,
-	}) => {
+	test('a catalogue segment is found, listed, carded, and opened with its full line', async ({ page }) => {
 		const admin = getAdminClient();
 		const token = `e2eprev${Date.now().toString(36)}`;
 		const name = `Preview ridge ${token}`;
@@ -233,21 +181,14 @@ test.describe('/segments — map first over walked previews at phone width', () 
 			if (error) throw error;
 			id = (data as { id: string }).id;
 
-			const explore = page.waitForRequest((req) => {
+			const catalogue = page.waitForRequest((req) => {
 				const url = new URL(req.url());
 				return url.pathname.endsWith('/rest/v1/global_segments') && !url.searchParams.has('id');
 			});
-			await page.goto('/segments');
-			const select = new URL((await explore).url()).searchParams.get('select') ?? '';
+			await openExploreAt(page, `/explore?show=segments&q=${token}&view=list`, [11.35, 46.5], 13);
+			const select = new URL((await catalogue).url()).searchParams.get('select') ?? '';
 			expect(select.split(',').map((c) => c.trim())).toContain('preview');
 			expect(select).not.toMatch(/waypoints|\*/);
-
-			await expect(page.getByTestId('explore-segments-map')).toBeVisible({ timeout: 15_000 });
-			await page.getByTestId('explore-search-open').click();
-			await page.getByTestId('explore-search').fill(token);
-			await page.getByTestId('explore-search-result').filter({ hasText: name }).click();
-			const card = page.getByTestId('explore-segment-card');
-			await expect(card.getByRole('heading', { name })).toBeVisible();
 
 			type SummaryRow = { id?: string; preview?: { line?: unknown[] } | null };
 			const summaryRow = () => summaryBodies.flat().find((r) => (r as SummaryRow).id === id) as SummaryRow | undefined;
@@ -258,22 +199,16 @@ test.describe('/segments — map first over walked previews at phone width', () 
 			expect(previewPoints).toBeGreaterThan(1);
 			expect(previewPoints).toBeLessThanOrEqual(60);
 
-			await card.getByTestId('explore-card-close').click();
-			await page.getByTestId('explore-list-pill').click();
-			await expect(page).toHaveURL(/view=list/);
-			const listed = page.getByTestId(`segment-card-${id}`);
+			const listed = page.getByTestId(`explore-row-segments-${id}`);
 			await expect(listed).toBeVisible({ timeout: 15_000 });
-			await expect(listed.locator('svg.track-preview path').first()).toHaveAttribute('d', /\S/);
-
 			await listed.click();
-			await expect(page).not.toHaveURL(/view=list/);
-			await expect(card.getByRole('heading', { name })).toBeVisible();
+			await expect(page.getByTestId('explore-card-title')).toHaveText(name);
 
 			const detail = page.waitForResponse((res) => {
 				const url = new URL(res.url());
 				return url.pathname.endsWith('/rest/v1/global_segments') && url.searchParams.get('id') === `eq.${id}`;
 			});
-			await card.getByTestId('explore-card-details').click();
+			await page.getByTestId('explore-card-open').click();
 			await page.waitForURL(`**/segments/${id}`);
 			const whole = (await (await detail).json()) as { waypoints?: unknown[] } | { waypoints?: unknown[] }[];
 			const segment = Array.isArray(whole) ? whole[0] : whole;

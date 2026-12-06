@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
@@ -779,7 +780,7 @@
 	// Send the back link wherever the user came from. Defaults to /routes
 	// (the owner's list); switches to the Explore tab when arriving from
 	// community discovery so the trip back is one click, not two. Prefer
-	// the explicit ?from=explore query param (set by RouteExplorer)
+	// the explicit ?from=explore query param (set by Explore's route card)
 	// because document.referrer is unreliable across browsers and gets
 	// stripped by some Referrer-Policy configurations.
 	let backHref = $state('/routes');
@@ -793,7 +794,7 @@
 			(ref && new URL(ref, window.location.origin).pathname.startsWith('/explore')) ||
 			(ref && new URL(ref, window.location.origin).search.includes('tab=explore'));
 		if (fromExplore) {
-			backHref = '/routes?tab=explore';
+			backHref = EXPLORE_ROUTES;
 			fromExploreNav = true;
 		}
 	});

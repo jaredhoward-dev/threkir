@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75660,
-		"sha256": "e871c9eb714141cca4987013f8a073f353ac03a524825aebc2f18abd5071218b",
-		"glyphs": 344,
-		"ligatures": 462
+		"bytes": 75532,
+		"sha256": "84bdf530958184c0b7746315b7df91f5bbb5a525d2c70a1fc4c6b779e5363336",
+		"glyphs": 342,
+		"ligatures": 460
 	},
 	"icons": [
 		"10k",
@@ -247,7 +247,6 @@
 		"person",
 		"person_add",
 		"person_off",
-		"person_pin_circle",
 		"person_remove",
 		"person_search",
 		"phone_android",
@@ -380,7 +379,6 @@
 		"work",
 		"workspace_premium",
 		"zoom_in",
-		"zoom_out",
 		"zoom_out_map"
 	]
 }

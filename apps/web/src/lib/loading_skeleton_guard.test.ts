@@ -40,7 +40,6 @@ test('no page loads its content behind the running figure', () => {
 
 test('the pages that took the figure hold their layout with a skeleton', () => {
 	for (const page of [
-		'routes/runs/heatmap/+page.svelte',
 		'routes/gym/routines/+page.svelte',
 		'routes/nutrition/[date]/[slot]/+page.svelte',
 	]) {

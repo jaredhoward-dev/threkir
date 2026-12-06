@@ -18,8 +18,6 @@ const KEYS = new Set(Object.keys(en));
 // A comparison against 1 that chooses between two messages for a reason
 // other than grammatical number. Each names why; the list may only shrink.
 const EXEMPT: Record<string, string> = {
-	'lib/components/RouteHeatmap.svelte routeHeatmap.locateDenied':
-		'GeolocationPositionError.code 1 is PERMISSION_DENIED, not a count',
 	'lib/components/RouteBuilder.svelte routeBuilder.locationPermissionDenied':
 		'GeolocationPositionError.code 1 is PERMISSION_DENIED, not a count',
 	'routes/routes/new/+page.svelte routeBuilder.locationPermissionDenied':

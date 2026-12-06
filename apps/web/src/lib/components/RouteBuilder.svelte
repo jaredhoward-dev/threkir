@@ -100,7 +100,8 @@
 		ongeneratemismatch = (_achievedM: number, _targetM: number, _largestLoopM?: number) => {},
 		onprorequired = () => {},
 		onpreferenceapplied = (_applied: RoutePreference | null) => {},
-		onrequestclear = (): boolean => false
+		onrequestclear = (): boolean => false,
+		initialView = null
 	}: {
 		mode?: 'road' | 'trail';
 		/// Draw mode: a drag on the map draws a shape that is matched to
@@ -182,6 +183,9 @@
 		 * Clear button. Return `false` (the default) to let Esc clear directly.
 		 */
 		onrequestclear?: () => boolean;
+		/** Where the map opens, when a page hands it a view (Explore's
+		 *  "Build a route here"); otherwise the reader's place, else the world. */
+		initialView?: { lat: number; lng: number; zoom: number } | null;
 	} = $props();
 
 	let mapContainer: HTMLDivElement;
@@ -2267,6 +2271,10 @@
 			setupMap();
 		};
 
+		if (initialView) {
+			doInit([initialView.lng, initialView.lat], initialView.zoom);
+			return;
+		}
 		navigator.geolocation.getCurrentPosition(
 			(pos) => doInit([pos.coords.longitude, pos.coords.latitude], 16),
 			() => doInit(defaultCenter, defaultZoom),

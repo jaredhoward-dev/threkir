@@ -5,8 +5,8 @@ import { setUserSetting } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
 /**
- * Regression net for the /routes (and the Explore subtab's
- * `RouteExplorer`) distance-filter dropdowns.
+ * Regression net for the /routes and Explore map (issue #1558; formerly the
+ * routes explorer) distance-filter dropdowns.
  *
  * Before the unit-pref sweep, both surfaces hardcoded "km" labels
  * AND interpreted bucket boundaries in km regardless of the user's
@@ -104,10 +104,10 @@ test.describe('/routes — distance-filter labels honour user unit pref', () => 
 		).toHaveCount(0);
 	});
 
-	test('mi-mode: Explore subtab dropdown uses imperial buckets (3 / 6 / 13 mi)', async ({
+	test('mi-mode: the Explore map dropdown uses imperial buckets (3 / 6 / 13 mi)', async ({
 		page
 	}) => {
-		// RouteExplorer has its OWN bucket ladder — 5/10/21 km maps to
+		// Explore has its OWN bucket ladder — 5/10/21 km maps to
 		// 3/6/13 mi (the canonical race ladder in each system). Pin
 		// the imperial labels so a regression that left them hardcoded
 		// would fail loud.
@@ -118,10 +118,10 @@ test.describe('/routes — distance-filter labels honour user unit pref', () => 
 			.update({ preferred_unit: 'mi' })
 			.eq('id', USER_A.id);
 
-		await page.goto('/routes?tab=explore');
+		await page.goto('/explore?show=routes');
 
-		// Explore's distance choice is in its Filters sheet (decisions § 2611).
-		await page.getByTestId('explore-filters-open').click();
+		// Explore's distance choice is in its Filters sheet.
+		await page.getByTestId('explore-filters-toggle').click();
 		const distSelect = page.getByTestId('explore-filter-distance');
 		await expect(distSelect).toBeVisible({ timeout: 10_000 });
 		await expect(distSelect).toContainText(/Under 3 mi/);

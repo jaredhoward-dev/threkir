@@ -35922,6 +35922,18 @@ The pill's place name was the trade. A bubble cannot show "Virginia" on its face
 
 A state's row in the sheet only fitted the map. The fit's view still held other states, so the sheet went on counting states and the tap read as nothing. The row now lists that state's parks under "12 parks in California", fits the map to them, and keeps the list until the reader moves the map (`onView`/`onview` now report whether a gesture moved it) or taps All parks in view.
 
+## 2876. Browse maps share one template, and Explore is one map whose layers are switches in Filters
+
+Date 2026-12-05. Issue #1558, owner decision on the clickable prototype (direction C, variant 2).
+
+Explore routes, Races & courses and the parks map opened, located, filtered and said "nothing here" three different ways, floated notes over the map, and Explore routes showed a park course as an anonymous public route. The owner chose one Explore map with layers (Routes, Park courses, Races, Segments, Heat), the layer switches inside the Filters sheet rather than as chips under the search, the search bar naming the layers that are on, and one template every similar page reuses. Variant 1 (layer chips under the search) lost because a chip row is a second filter bar that crowds a phone's top edge and reads as a filter rather than what the map shows.
+
+The web template is `MapBrowsePage` over `FilterBar`, so the Filters button, its badge and its sheet are the list pages' own rather than a fork; the layers are a `MapLayersSection` of `ListRow` toggles leading the sheet. The badge counts only facets: counting layers made a map nobody had narrowed read as "2 filters". Every note (every layer off, a load error, an empty view with the closest item, a refused location) is sheet content, so nothing but the search and the locate button floats over the map. One opening for every browse map (`openCamera`): the kept view, else the reader's place when location is already granted, else a frame round what is shown. The pure rules live in `lib/explore/map_browse.ts` for the mobile twin to mirror.
+
+Explore is drawn on `ParksMap` rather than a new map, because the parks' place grouping and count bubbles (§ 2875) are the hard part and a second map would fork them; the other layers are painted onto it (`explore_overlays.ts`). A park course appears only as its park: an official route that is a park course's route is held back until `ParkCourseRouteLookup` answers, and a park-course segment is left out of Segments. The state is in the URL under `?show=` (not `?layers=`: the icon-font scanner treats a quoted `'layers'` as an icon, § 780), so back, forward and a shared link reopen the same map, and a selected card is a pushed history entry so back closes it first.
+
+Folding the parks map, Explore routes, Explore segments and the two heatmaps into Explore with preset layers waits for Explore to carry their functions (route search anywhere, save, sort, the Featured filter, the heatmap lenses and club pins, the runner's own heat, an indexable segment list); redirecting them first would have removed working features. Races & courses' Map already opens Explore with Park courses and Races on. The tool maps and the mobile twin are owed on #1558; [explore_map.md](../features/explore_map.md) keeps the page list.
+
 ## 2877. The web code ceiling moves 2794 -> 2801 KB for the Courses filters and the parks map round
 
 Date 2026-12-05. PR #1557, issue #1556.
@@ -35941,6 +35953,20 @@ A destructive action is never a visible button, so any set holding one stays a m
 Date 2026-12-05. Tracked in issue #1561.
 
 CI measured web code at 2795 KB across 652 files on PR #1562 against the 2794 KB ceiling, where main measures 2793, so the shared `ActionMenu.svelte` (rich rows, the one-or-two-become-buttons rule, `MenuButton`'s keyboard contract) and the three menus moved onto it add 2 KB. `MAX_CODE_KB` rises to 2801: main's 2793, this PR's 2 KB, and the same 6 KB of cover as every raise since § 2470. PR #1557 raises the same ceiling to 2801 independently in its own entry; the two arrive at one number on purpose, so whichever merges second keeps it rather than stacking a second raise. Route-level code only, no dependency changed, and the shell is not what grew, so the re-litigate condition is not met.
+
+## 2881. Explore takes over the separate map pages, with zoom buttons, server filters and a server nearest, and the old pages redirect to it
+
+Date 2026-12-05. Issue #1558, owner direction "do what the users would like the most", one reusable design for similar pages.
+
+§ 2876 left the old map pages standing until Explore did what they did. It now does, so they redirect (`lib/explore/legacy_redirects.ts`, read by each page's `+page.ts`): Explore routes to Routes, the popular-routes heatmap to Routes, Races and Heat with club pins, the run heatmap to Heat as "Where you've run", the parks map to Park courses, each keeping its search and list view. The pages that are lists or indexed stay: the `/segments` catalogue (in the sitemap) and `/parks?view=list` lose their maps and link to Explore, and the region, park, course and route pages are unchanged. The sitemap's discovery entry moved from `/routes?tab=explore` to `/explore`.
+
+The zoom + and − buttons came back, stacked with the locate button as one control column. The previous lane hid MapLibre's control so nothing but the template's own buttons held the corners, but a mouse or trackpad reader expects the buttons and WCAG 2.5.7 asks for a single-pointer way to zoom; the template draws them rather than MapLibre, so every browse map gets the same stack.
+
+What each old page did became layer behaviour on the template, not page chrome. The heatmap's lens (Popular, Official, Featured, Friends, Hidden gems) is a Routes facet, because it chooses which routes the read returns, and it replaces the Explore routes Featured toggle, which was the Featured lens applied in the browser. The heatmap's race-distance bands and Explore routes' distance buckets were two distance filters for one question; the bucket stayed, as the one unit-aware single choice, and is sent to the server as a one-element range through the same `p_dist_min`/`p_dist_max` arrays the bands used, so the 100-row cap applies after the filter rather than before it. Surface is still applied in the browser, since the discovery RPC has no surface argument. A read that comes back full counts as "100+". The heat source (everyone's routes, or signed in the runner's own tracks) and club pins sit under Heat, and club pins wear the Heat colour so each layer still has one colour; neither counts on the Filters badge, which counts only what narrows. The search finds a route or a place anywhere and lists both in the sheet, so the heatmap's place search and Explore routes' route search are one field.
+
+The empty view names the closest item per layer with its distance. Parks and segments are read whole, so their closest is computed in the browser; routes and races are read by viewport, so a new `explore_nearest` RPC (migration `20280126100000`) answers with one nearest-neighbour row per layer under the same visibility and lens as the viewport reads, granted to anon like them. "Build a route here" opens the route builder at the map's view (`?at=lat,lng,zoom`).
+
+Dropped rather than moved: the heatmap's hover-preview lines, kept (pinned) route lines, its collapsible results sidebar and map popups. Explore's card and list carry what those showed, and a selected route draws its line.
 
 ## 2882. Round 2026-12-05: #1374's round 2 findings closed on both platforms, and secrets are set with the estate's plain sops edit
 

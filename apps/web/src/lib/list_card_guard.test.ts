@@ -23,7 +23,6 @@ const LEFT: Record<string, number> = {
 	'lib/components/GymRoutineHistory.svelte': 1,
 	'lib/components/PeriodSummary.svelte': 1,
 	'lib/components/PlanEditor.svelte': 1,
-	'lib/components/RouteHeatmap.svelte': 1,
 	'lib/components/RunSegmentEfforts.svelte': 2,
 	'lib/components/SegmentsPanel.svelte': 1,
 	'lib/components/SocialClubs.svelte': 1,

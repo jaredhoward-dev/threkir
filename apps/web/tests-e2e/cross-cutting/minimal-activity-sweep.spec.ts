@@ -55,7 +55,7 @@ const ROUTES: readonly SweepRoute[] = [
 	{ name: 'dashboard all time', path: (s) => `/dashboard/period/all/${day(s)}` },
 	{ name: 'history', path: () => '/history' },
 	{ name: 'runs list', path: () => '/runs' },
-	{ name: 'runs heatmap', path: () => '/runs/heatmap' },
+	{ name: "where you've run", path: () => '/explore?show=heat&heat=mine' },
 	{ name: 'run detail, 3 m in 10 s', path: (s) => `/runs/${s.tinyRun.id}`, ready: runHeading },
 	{ name: 'run detail, 0 m with one fix', path: (s) => `/runs/${s.zeroRun.id}`, ready: runHeading },
 	{ name: 'recap year', path: (s) => `/recap/${year(s)}` },

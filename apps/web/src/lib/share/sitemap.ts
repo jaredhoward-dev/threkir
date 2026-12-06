@@ -84,8 +84,8 @@ export function topLevelEntries(base: string): SitemapEntry[] {
 		// know it exists so the login redirect resolves to a stable
 		// destination.
 		{ loc: `${b}/feed`, changefreq: 'daily', priority: 0.5 },
-		// /routes?tab=explore is the public discovery entry point.
-		{ loc: `${b}/routes?tab=explore`, changefreq: 'daily', priority: 0.6 },
+		// Explore is the public discovery entry point (issue #1558).
+		{ loc: `${b}/explore`, changefreq: 'daily', priority: 0.6 },
 		// The segment catalogue: world-readable curated content at a stable
 		// URL, so the INDEX is listed. The per-segment pages are not — each
 		// is a leaderboard of named runners, which is the people-directory

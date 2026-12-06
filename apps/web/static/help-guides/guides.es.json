@@ -3766,6 +3766,7 @@
     ],
     "routes": [
       "/races",
+      "/explore",
       "/parks",
       "/parks/[region]/[park]",
       "/parks/[region]/[park]/[course]"
@@ -3776,7 +3777,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Un recorrido de parque es un recorrido contrarreloj fijo por un sendero de un parque estatal o nacional. No hay organizador ni fecha de competición: córrelo cuando el parque esté abierto, y cualquier carrera que cubra todo el recorrido se cronometra en él. Los encontrarás en **Corre cuando quieras**, dentro de [[route:/races|Pruebas y recorridos]], con los más cercanos primero cuando indicas un lugar, o todos en [[route:/parks|Recorridos de parques]]. Elige **Recorridos** arriba en Pruebas y recorridos para ver todos los recorridos solos, sin el calendario de pruebas. Selecciona **Filtros** para acotarlos por longitud, superficie (carretera, sendero o mixta) y forma, o para ocultar los recorridos cerrados."
+            "text": "Un recorrido de parque es un recorrido contrarreloj fijo por un sendero de un parque estatal o nacional. No hay organizador ni fecha de competición: córrelo cuando el parque esté abierto, y cualquier carrera que cubra todo el recorrido se cronometra en él. Los encontrarás en **Corre cuando quieras**, dentro de [[route:/races|Pruebas y recorridos]], con los más cercanos primero cuando indicas un lugar, o todos en [[route:/parks|Recorridos de parques]]. Para verlos en un mapa junto a rutas y carreras, selecciona **Mapa** junto a Corre cuando quieras: abre [[route:/explore|Explorar]] con los recorridos de parque y las carreras activados. Elige **Recorridos** arriba en Pruebas y recorridos para ver todos los recorridos solos, sin el calendario de pruebas. Selecciona **Filtros** para acotarlos por longitud, superficie (carretera, sendero o mixta) y forma, o para ocultar los recorridos cerrados."
           },
           {
             "type": "list",

@@ -3,39 +3,21 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
-import { jumpAndSettle, settleOnFeature } from '../fixtures/heatmap';
+import { openExploreAt, settleOnFeature } from '../fixtures/heatmap';
 
 /**
- * Heatmap discoverable-pin layers (clubs + popular/featured routes)
- * — interconnected coverage for the May 2026 feature pass.
+ * Discoverable pins (clubs + popular/featured routes), on Explore since issue
+ * #1558 (the popular-routes heatmap's preset: Routes, Races, Heat, club pins).
  *
- * What this file pins down:
+ *   1. The RPCs return the expected shape and respect bbox / `is_public`
+ *      filters: no private club or route, and routes are featured or run.
+ *   2. Explore draws the seeded route and club pins in view.
+ *   3. The club-pins switch hides and restores its layer.
+ *   4. Clicking a route or club pin opens its card on the map, not a
+ *      navigation; the card opens the entity's page.
  *
- *   1. Backend RPCs return the expected shape + respect bbox /
- *      `is_public` filters. (No private clubs / private routes
- *      ever appear in the result; routes must be featured OR
- *      have run_count > 0.)
- *
- *   2. Web heatmap renders the pins as MapLibre circle layers
- *      and the count chips in the legend match the RPC result.
- *
- *   3. Clicking a pin opens a popup card (NOT instant
- *      navigation) with the expected content shape.
- *
- *   4. Clicking the popup's "View" action navigates client-side
- *      to the entity detail page, which returns 200.
- *
- *   5. Hover shows a name-only tooltip; mouseleave clears it.
- *
- *   6. Layer toggles in the legend hide / show the right layer.
- *
- *   7. The defensive `Number.isFinite` guard on the marker /
- *      popup paths keeps non-finite coordinates from collapsing
- *      to the (0,0) top-left of the map.
- *
- * Drives the page as an unauthenticated viewer when possible so
- * the share-link / anon flow stays exercised; uses USER_A for the
- * tests that need to assert the My-routes / detail-page side too.
+ * Dropped with the heatmap: the hover tooltip, kept route lines and the popup
+ * transform check (Explore has no popups).
  */
 
 const VA_BBOX = {
@@ -157,171 +139,67 @@ test.describe('Heatmap pin RPCs (backend contract)', () => {
 	});
 });
 
-test.describe('Heatmap pin layers (web)', () => {
+const POPULAR = '/explore?show=routes%2Craces%2Cheat&clubs=1';
+
+test.describe("Explore's route and club pins (web)", () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('club + route layers mount with non-zero feature counts', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+	test('route and club pins mount with their seeded counts', async ({ page }) => {
+		// Zoom 6 keeps all six VA routes (about 4 degrees of longitude) in view.
+		await openExploreAt(page, POPULAR, [-78, 37.9], 6);
 
-		// Pan to Virginia so the bbox refresh definitely lands on
-		// the seeded pins. Zoom 6 (not 7) so all six VA routes — which
-		// span ~4° of longitude — stay inside the sidebar-narrowed map.
-		await jumpAndSettle(page, [-78, 37.9], 6);
-
-		// The route count lives in the results-header; the club count in
-		// the Filters panel's Clubs layer toggle.
-		const routesCount = parseInt(
-			(await page.locator('.results-count strong').textContent()) ?? '0',
-			10,
-		);
-		// Seed: 3 featured VA routes + 3 popular VA routes = 6.
-		expect(routesCount, 'route pins in VA viewport').toBeGreaterThanOrEqual(6);
-
-		await page.getByTestId('filters-button').click();
-		const clubsRow = page.locator('.layer-row', { hasText: 'Clubs' });
-		await expect(clubsRow).toBeVisible();
-		const clubsCount = parseInt(
-			(await clubsRow.locator('.layer-count').textContent()) ?? '0',
-			10,
-		);
-		// Seed: 8 VA clubs.
-		expect(clubsCount, 'club pins in VA viewport').toBeGreaterThanOrEqual(8);
+		// Seed: 3 featured + 3 popular VA routes, 8 VA clubs.
+		const rows = (layer: string) => page.locator(`[data-testid^="explore-row-${layer}-"]`);
+		await expect.poll(() => rows('routes').count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(6);
+		await expect.poll(() => rows('clubs').count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
 	});
 
-	test('layer toggle hides + restores its layer', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await page.getByTestId('filters-button').click();
-
-		// Toggling the Clubs layer checkbox should flip the layer's
-		// visibility. The checkbox state is the observable contract; if
-		// the binding works, the MapLibre layer follows it via the $effect.
-		const clubsCheckbox = page
-			.locator('.layer-row', { hasText: 'Clubs' })
-			.getByRole('checkbox');
-		await expect(clubsCheckbox).toBeChecked();
-		await clubsCheckbox.uncheck();
-		await expect(clubsCheckbox).not.toBeChecked();
-		await clubsCheckbox.check();
-		await expect(clubsCheckbox).toBeChecked();
+	test('the club-pins switch hides and restores its layer', async ({ page }) => {
+		await openExploreAt(page, POPULAR, [-78, 37.9], 6);
+		const visibility = () =>
+			page.evaluate(() => {
+				const m = (window as unknown as { __exploreMap?: any }).__exploreMap;
+				return m?.getLayoutProperty('explore-clubs-pin', 'visibility') ?? 'visible';
+			});
+		await page.getByTestId('explore-filters-toggle').click();
+		const clubs = page.getByTestId('explore-filter-clubs');
+		await expect(clubs).toBeChecked();
+		await clubs.uncheck();
+		await expect(page).not.toHaveURL(/clubs=1/);
+		await expect.poll(visibility).toBe('none');
+		await clubs.check();
+		await expect(page).toHaveURL(/clubs=1/);
+		await expect.poll(visibility).toBe('visible');
 	});
 });
 
-test.describe('Heatmap pin popup (click flow)', () => {
+test.describe("Explore's pin cards (click flow)", () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('clicking a route pin keeps it on the map (no navigation); the row View link navigates',
-		async ({ page }) => {
-			await page.goto('/routes/heatmap');
-			await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+	test('clicking a route pin opens its card on the map (no navigation); the card opens the route', async ({ page }) => {
+		const target: [number, number] = [-77.452, 37.5311]; // Belle Isle
+		await openExploreAt(page, POPULAR, target, 14);
+		const screen = await settleOnFeature(page, target, 14, 'explore-routes-pin', { single: true });
 
-			const target: [number, number] = [-77.452, 37.5311]; // Belle Isle
-			const screen = await settleOnFeature(page, target, 14, 'heatmap-route-pins-layer', { single: true });
+		// Real click: MapLibre's queryRenderedFeatures only resolves for real
+		// pointer events, not a synthetic fire('click').
+		await page.mouse.click(screen.x, screen.y);
+		await expect(page.getByTestId('explore-card')).toBeVisible({ timeout: 5_000 });
+		await expect(page).toHaveURL(/\/explore\?/);
+		await page.getByTestId('explore-card-open').click();
+		await page.waitForURL(/\/routes\/[\da-f-]{36}\?from=explore$/, { timeout: 10_000 });
+	});
 
-			// Real click — MapLibre's queryRenderedFeatures only resolves
-			// for actual pointer events, not synthetic fire('click').
-			// Clicking a route dot keeps it on the map; it must NOT navigate
-			// and must NOT open a navigable route popup.
-			await page.mouse.click(screen.x, screen.y);
-			await expect(page.getByTestId('clear-pins')).toBeVisible({ timeout: 5_000 });
-			await expect(page).toHaveURL(/\/routes\/heatmap/);
-			await expect(page.locator('.heatmap-pin-popup .pin-popup-action')).toHaveCount(0);
-
-			// The matching sidebar row reflects the kept state; its explicit
-			// "View route" link is the only path to the detail page.
-			const keptLi = page
-				.getByTestId('discover-list')
-				.locator('.result-li:has(.result-row.kept)')
-				.first();
-			await expect(keptLi).toBeVisible();
-			await keptLi.getByTestId('result-view').click();
-			await page.waitForURL(/\/routes\/[\da-f-]{36}/, { timeout: 10_000 });
-		});
-
-	test('clicking a club pin opens a popup with a View club action',
-		async ({ page }) => {
-			await page.goto('/routes/heatmap');
-			await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-
-			const target: [number, number] = [-77.436, 37.5407]; // Richmond Run Club
-			const screen = await settleOnFeature(page, target, 14, 'heatmap-clubs-layer', { single: true });
-			await page.mouse.click(screen.x, screen.y);
-
-			const popup = page.locator('.heatmap-pin-popup');
-			await expect(popup).toBeVisible({ timeout: 5_000 });
-			await expect(popup.getByText(/Richmond Run Club/i)).toBeVisible();
-			await expect(popup.getByRole('link', { name: /view club/i })).toBeVisible();
-			// Location subtitle must render — location_label has to be on the
-			// rendered pin feature (Richmond Run Club seed = Richmond, VA).
-			await expect(popup.locator('.pin-popup-location')).toBeVisible();
-		});
-
-	test('popup mounts with finite translate3d (not collapsed to map origin)',
-		async ({ page }) => {
-		// The May 2026 user-reported bug was "circle stuck at the
-		// top-left of the map" — a non-finite-coord symptom (the
-		// MapLibre translate3d projector collapses NaN to 0,0). The
-		// defensive `Number.isFinite` guard on `renderPreviewMarker`
-		// + the `map.resize()` in `openPopupRaw` close that class of
-		// bug. Pin the post-click popup transform to a finite,
-		// non-trivial value so a regression to the corner-stuck
-		// state fails this test.
-		//
-		// We do NOT assert exact viewport coords because MapLibre's
-		// container rect interacts with the page's scroll position
-		// (a separate flex-layout subtlety on /routes/heatmap),
-		// and changing the page-shell scroll model is out of scope
-		// for the pin-popup feature. Visibility + non-trivial
-		// translate is the load-bearing contract.
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-
-		// Route dots now keep-on-click (no popup), so drive this against the
-		// club pin — the one surface that still opens a `.heatmap-pin-popup`.
+	test('clicking a club pin opens its card with its place and a Club page link', async ({ page }) => {
 		const target: [number, number] = [-77.436, 37.5407]; // Richmond Run Club
-		const screen = await settleOnFeature(page, target, 14, 'heatmap-clubs-layer', { single: true });
+		await openExploreAt(page, POPULAR, target, 14);
+		const screen = await settleOnFeature(page, target, 14, 'explore-clubs-pin', { single: true });
 		await page.mouse.click(screen.x, screen.y);
 
-		const popup = page.locator('.heatmap-pin-popup');
-		await expect(popup).toBeVisible({ timeout: 5_000 });
-
-		// Map should be at viewport y >= 0 now that the heatmap
-		// lives in its own /routes/heatmap route (standalone, no
-		// flex chain). Pin this so a regression that brings back
-		// the tab-parent layout fails here.
-		const mapRect = await page
-			.locator('.maplibregl-map')
-			.evaluate((el) => {
-				const r = el.getBoundingClientRect();
-				return { top: r.top, height: r.height };
-			});
-		expect(mapRect.top, 'map should not extend above the viewport')
-			.toBeGreaterThanOrEqual(-2);
-		expect(mapRect.height, 'map should fill its container').toBeGreaterThan(400);
-
-		// Read the popup wrapper's transform — must contain a
-		// translate(...) with finite pixel offsets (not "translate(0px,
-		// 0px)" which is the corner-stuck state).
-		const transform = await popup.evaluate((el) => {
-			const wrap = el.closest('.maplibregl-popup') as HTMLElement | null;
-			return wrap?.style.transform ?? '';
-		});
-		expect(transform, `popup transform: ${transform}`).toMatch(
-			/translate\(/,
-		);
-		const match = transform.match(/translate\(([\-\d.]+)px,\s*([\-\d.]+)px\)/);
-		expect(match, `no translate pixel values: ${transform}`).not.toBeNull();
-		if (match) {
-			const x = parseFloat(match[1]);
-			const y = parseFloat(match[2]);
-			expect(Number.isFinite(x)).toBe(true);
-			expect(Number.isFinite(y)).toBe(true);
-			// At least one of x/y must be non-trivial — the corner-
-			// stuck state is exactly translate(0px, 0px). Any other
-			// projection produces a meaningful offset.
-			expect(Math.abs(x) + Math.abs(y)).toBeGreaterThan(20);
-		}
-
+		await expect(page.getByTestId('explore-card-title')).toHaveText(/Richmond Run Club/i, { timeout: 5_000 });
+		// The place (location_label) reads on the card, from the club row.
+		await expect(page.getByTestId('explore-card')).toContainText('Richmond');
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', /^\/clubs\//);
+		await expect(page.getByTestId('explore-card-open')).toHaveText('Club page');
 	});
 });

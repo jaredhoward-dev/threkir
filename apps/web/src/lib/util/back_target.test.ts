@@ -13,9 +13,12 @@ test('backTargetFrom: Races & courses comes back with its show state', () => {
 	assert.deepEqual(backTargetFrom('/races', PARK, FALLBACK), { href: '/races', place: 'races' });
 });
 
-test('backTargetFrom: the parks index and its search keep their query', () => {
-	assert.deepEqual(backTargetFrom('/parks?q=lake', PARK, FALLBACK), { href: '/parks?q=lake', place: 'parks' });
-	assert.deepEqual(backTargetFrom('/parks/', PARK, FALLBACK), { href: '/parks', place: 'parks' });
+test('backTargetFrom: the parks list and its search keep their query', () => {
+	assert.deepEqual(backTargetFrom('/parks?view=list&q=lake', PARK, FALLBACK), {
+		href: '/parks?view=list&q=lake',
+		place: 'parks',
+	});
+	assert.deepEqual(backTargetFrom('/parks/?view=list', PARK, FALLBACK), { href: '/parks?view=list', place: 'parks' });
 });
 
 test('backTargetFrom: any other in-app page is plain Back to it', () => {

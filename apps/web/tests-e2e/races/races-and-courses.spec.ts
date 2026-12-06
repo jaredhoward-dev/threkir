@@ -12,9 +12,9 @@ import { USER_A, USER_B } from '../fixtures/users';
  * Races & courses (issue #1352): `/races` holds two sections, the race
  * calendar ("Upcoming races") and the park courses ("Run any time"), each
  * loading and failing on its own. The run-surface strip is four tabs in the
- * mobile order with no Parks tab, and `/parks` stays reachable directly and
- * from the section's "See all N courses" heading link, which shows only when
- * the list is cut short (issue #1374). Run any time lists parks, each opening
+ * mobile order with no Parks tab, and the parks list (`/parks?view=list`)
+ * stays reachable directly, while the section's Map opens Explore (issue
+ * #1558). Run any time lists parks, each opening
  * its page of courses; a course is listed on its own only when the search
  * finds it by its own name (decisions § 2550). One search finds races by name
  * and parks and courses by name, park and place, in every view.
@@ -436,11 +436,11 @@ test.describe('races & courses', () => {
 			const map = page.getByTestId('races-any-time-map');
 			await expect(map).toHaveText(/Map$/);
 			await expect(map).toHaveAccessibleName('Map of park courses');
-			await expect(map).toHaveAttribute('href', '/parks');
+			await expect(map).toHaveAttribute('href', '/explore?show=parks%2Craces');
 
 			// The whole list keeps its way to the map (decisions § 2613).
 			await page.getByTestId('races-show-courses').click();
-			await expect(map).toHaveAttribute('href', '/parks');
+			await expect(map).toHaveAttribute('href', '/explore?show=parks%2Craces');
 			for (const p of planted) {
 				await expect(cards.filter({ hasText: p.parkName })).toHaveCount(1, { timeout: 10_000 });
 			}
@@ -496,7 +496,7 @@ test.describe('races & courses', () => {
 		}
 	});
 
-	test('/parks is reachable from Run any time in either view and directly, with no strip of its own', async ({
+	test('Run any time opens Explore with Park courses and Races on, and the parks list still loads directly', async ({
 		page,
 	}) => {
 		let planted: Planted[] = [];
@@ -504,13 +504,13 @@ test.describe('races & courses', () => {
 			planted = await plantCourses(1);
 			await page.goto('/races?show=courses');
 			await page.getByTestId('races-any-time-map').click({ timeout: 10_000 });
-			await page.waitForURL(/\/parks$/);
+			await page.waitForURL(/\/explore\?show=parks%2Craces$/);
+			await expect(page.getByTestId('explore-summary')).toHaveText('Park courses · Races');
+
+			await page.goto('/parks?view=list');
 			await expect(page.getByRole('heading', { level: 1, name: 'Park courses' })).toBeVisible();
 			await expect(page.locator('nav.surface-tabs')).toHaveCount(0);
 			await expect(page.getByTestId('parks-back-to-races')).toHaveAttribute('href', '/races');
-
-			await page.goto('/parks');
-			await expect(page.getByRole('heading', { level: 1, name: 'Park courses' })).toBeVisible();
 		} finally {
 			for (const p of planted) await teardown(p);
 		}
@@ -648,12 +648,12 @@ test.describe('races & courses', () => {
 		}
 	});
 
-	test('/parks has a search of its own, which a ?q= link opens on', async ({ page }) => {
+	test('the parks list has a search of its own, which a ?q= link opens on', async ({ page }) => {
 		let planted: Planted[] = [];
 		try {
 			planted = await plantCourses(2);
 			const [a, b] = planted;
-			await page.goto(`/parks?q=${encodeURIComponent(a.courseName)}`);
+			await page.goto(`/parks?view=list&q=${encodeURIComponent(a.courseName)}`);
 			const search = page.getByTestId('parks-search');
 			await expect(search).toHaveValue(a.courseName);
 			const cards = page.getByTestId('park-card');

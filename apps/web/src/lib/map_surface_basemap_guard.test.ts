@@ -46,8 +46,6 @@ const srcRoot = resolve(libRoot, '..');
 const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 	'lib/components/RunMap.svelte': ['shared', 'the recorded-track map'],
 	'lib/components/RouteBuilder.svelte': ['shared', 'own slug table, shared classifier'],
-	'lib/components/RouteHeatmap.svelte': ['shared', 'the routes-discovery heatmap'],
-	'lib/components/PersonalHeatmap.svelte': ['shared', 'the personal run heatmap'],
 	'routes/live/[id]/+page.svelte': ['shared', 'the spectator live map'],
 	'routes/live/event/[id]/[instance]/+page.svelte': ['shared', 'the event live hub map'],
 	// The privacy-zone circle WAS one fixed `#dc2626` on both grounds, on the
@@ -61,7 +59,6 @@ const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 	'lib/components/course_preview/flyover_video_export.ts': ['shared', 'the offscreen map the flyover video records'],
 	'lib/components/CourseLinesMap.svelte': ['shared', 'a course\'s start and finish lines, and the editor that moves them'],
 	'lib/components/parks/ParkCoursesMap.svelte': ['shared', 'a park\'s official courses and their start pins'],
-	'lib/components/ExploreMap.svelte': ['shared', 'Explore routes and segments, map first'],
 	'lib/components/parks/ParksMap.svelte': ['unkeyed', 'the parks index: one HTML pill per park, styled from the page theme'],
 };
 
@@ -69,6 +66,8 @@ const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 /// observer instantiate no map and paint nothing, and the course-layer helper
 /// makes no map either: it paints onto the one its caller made, with the
 /// ground that caller resolved and passes in (both callers are surfaces above).
+/// Explore's overlays are the same shape: they paint onto the parks map, with
+/// the ground the Explore page resolves through basemapIsDarkFromEnv.
 /// The dev basemap fallback (`vite dev` only) paints nothing either: it swaps
 /// the local `basic` style, light ground, for the light OSM raster, so the
 /// ground the surface resolved still holds. An override naming the local
@@ -80,6 +79,7 @@ const NOT_SURFACES = new Set([
 	'lib/routes/map_resize.ts',
 	'lib/components/course_preview/course_layers.ts',
 	'lib/races/course_gate_layers.ts',
+	'lib/explore/explore_overlays.ts',
 ]);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -267,7 +267,7 @@ test('a map surface resolves its style URL through the shared precedence', () =>
 	}
 	assert.equal(
 		Object.keys(MAP_SURFACES).length,
-		13,
+		10,
 		'the population this scan ran over — a shrinking register would let it pass over nothing',
 	);
 	assert.deepEqual(

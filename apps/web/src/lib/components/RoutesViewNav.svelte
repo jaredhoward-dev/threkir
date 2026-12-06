@@ -1,25 +1,26 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import RoutesViewMenu from './RoutesViewMenu.svelte';
 
 	// Routes' views, under the run-surface strip: Mine · Explore, and in Explore
 	// Routes · Segments (issue #1374, owner decision 1). The segment catalogue
 	// was a run-surface tab of its own; it is Explore's Segments view now, as on
 	// mobile, where the same two rows are the Routes tab's view row and
-	// Explore's chips. Explore leads with the map: the routes heatmap is its
-	// first entry. Each view is its own URL (`/routes`, `/routes?tab=explore`,
-	// `/segments`), so these are links, like RunSurfaceTabs, not an ARIA
-	// tablist. At phone width the two rows give way to one menu
-	// (RoutesViewMenu): over Mine's list here, and on Explore's map, which
-	// carries its own, so nothing is drawn here (decisions § 2611).
-	let { view }: { view: 'mine' | 'routes' | 'segments' } = $props();
+	// Explore's chips. Explore's Routes is the Explore map (issue #1558); the
+	// segment catalogue is the list at `/segments`. The Routes · Segments row
+	// shows under Mine as well: Explore's map carries no copy of this nav, so
+	// it is the wide screen's only door to the catalogue from the run surface
+	// (decisions § 677), as the phone menu's Segments entry is. Each view is its own URL,
+	// so these are links, like RunSurfaceTabs, not an ARIA tablist. At phone
+	// width the two rows give way to one menu (RoutesViewMenu, decisions
+	// § 2611).
+	let { view }: { view: 'mine' | 'segments' } = $props();
 
 	const explore = $derived(view !== 'mine');
 </script>
 
-{#if view === 'mine'}
-	<div class="narrow-menu"><RoutesViewMenu {view} /></div>
-{/if}
+<div class="narrow-menu"><RoutesViewMenu {view} /></div>
 
 <div class="wide">
 <nav class="view-tabs" aria-label={m('routesPage.sectionLabel')} data-testid="routes-view-nav">
@@ -34,42 +35,29 @@
 	<a
 		class="view-tab"
 		class:active={explore}
-		href="/routes?tab=explore"
+		href={EXPLORE_ROUTES}
 		aria-current={explore ? 'true' : undefined}
 	>
 		{m('routesPage.tabExplore')}
 	</a>
 </nav>
 
-{#if explore}
-	<div class="explore-row">
-		<nav class="seg-group" aria-label={m('routesPage.tabExplore')} data-testid="routes-explore-kind">
-			<a
-				class="seg-btn"
-				class:active={view === 'routes'}
-				href="/routes?tab=explore"
-				aria-current={view === 'routes' ? 'page' : undefined}
-			>
-				{m('runSurface.tabRoutes')}
-			</a>
-			<a
-				class="seg-btn"
-				class:active={view === 'segments'}
-				href="/segments"
-				aria-current={view === 'segments' ? 'page' : undefined}
-				data-testid="routes-explore-segments"
-			>
-				{m('runSurface.tabSegments')}
-			</a>
-		</nav>
-		{#if view === 'routes'}
-			<a class="btn btn-outline map-link" href="/routes/heatmap" data-testid="routes-explore-map">
-				<span class="material-symbols" aria-hidden="true">local_fire_department</span>
-				{m('routesPage.tabHeatmap')}
-			</a>
-		{/if}
-	</div>
-{/if}
+<div class="explore-row">
+	<nav class="seg-group" aria-label={m('routesPage.tabExplore')} data-testid="routes-explore-kind">
+		<a class="seg-btn" href={EXPLORE_ROUTES}>
+			{m('runSurface.tabRoutes')}
+		</a>
+		<a
+			class="seg-btn"
+			class:active={view === 'segments'}
+			href="/segments"
+			aria-current={view === 'segments' ? 'page' : undefined}
+			data-testid="routes-explore-segments"
+		>
+			{m('runSurface.tabSegments')}
+		</a>
+	</nav>
+</div>
 </div>
 
 <style>
@@ -164,16 +152,5 @@
 	.seg-btn:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 1px;
-	}
-
-	.map-link {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-xs);
-		min-height: var(--tap-target-min);
-	}
-
-	.map-link .material-symbols {
-		font-size: 1.1rem;
 	}
 </style>

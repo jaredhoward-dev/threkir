@@ -1,27 +1,29 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
-import { jumpAndSettle, settleOnFeature, waitForHeatmapSettled } from '../fixtures/heatmap';
+import { openExploreAt, settleOnFeature, waitForExploreSettled } from '../fixtures/heatmap';
 
 /**
- * Route-discovery filter facet on the heatmap (`p_filter` on
- * `discoverable_routes_in_bbox`, added 20261113_001).
+ * Route-discovery lens (`p_filter` on `discoverable_routes_in_bbox`, added
+ * 20261113_001), on Explore's Routes layer (issue #1558; this was the
+ * heatmap's filters spec).
  *
- * The map's pin set switches between four lenses so the surface
- * reads as a route browser, not one undifferentiated blob:
+ * The routes read switches between lenses so the map reads as a route
+ * browser, not one undifferentiated blob:
  *
- *   • popular     — featured OR run_count > 0 (the prior default;
- *                   unchanged so old callers keep working).
+ *   • popular     — featured OR run_count > 0 (the default).
  *   • featured    — admin-curated only.
  *   • friends     — public routes created by users the caller
  *                   follows (user_follows graph, via auth.uid()).
  *   • hidden_gems — un-run public routes past a >=1km sanity floor.
  *
- * Backend-contract tests assert each lens over seed data + a couple
- * of inserted fixtures (the seed has no un-run or followee-owned
- * public routes). The web test proves the chip bar swaps the lens
- * and the count tracks the RPC.
+ * Backend-contract tests assert each lens over seed data + a couple of
+ * inserted fixtures (the seed has no un-run or followee-owned public
+ * routes). The web tests prove Explore's Filters sheet swaps the lens and
+ * the distance, and that the listed routes track the RPC.
  */
 
 const VA_BBOX = {
@@ -49,25 +51,56 @@ type Pin = {
 	distance_m: number;
 };
 
-/// Pan the discovery map to Virginia, where the seeded routes live, and
-/// wait for the post-move bbox refresh to land. Zoom 6 (not 7): the
-/// sidebar narrows the map, so a tighter zoom clips the easternmost /
-/// westernmost of the six VA routes (they span ~4° of longitude) out of
-/// the viewport.
-async function jumpToVA(page: import('@playwright/test').Page) {
-	await jumpAndSettle(page, [-78, 37.9], 6);
+const ROUTES_IN_VIEW = '/explore?show=routes';
+/// Virginia, where the seeded routes live, at a zoom that keeps all six
+/// (they span ~4° of longitude) inside the map beside the list.
+const VA: [number, number] = [-78, 37.9];
+
+const ROUTE_READ = '/rest/v1/rpc/discoverable_routes_in_bbox';
+
+/// The route rows Explore lists for the view.
+function routeRows(page: Page) {
+	return page.locator('[data-testid^="explore-row-routes-"]');
+}
+
+async function routeRowIds(page: Page): Promise<string[]> {
+	const ids = await routeRows(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-testid') ?? ''));
+	return ids.map((id) => id.replace('explore-row-routes-', ''));
+}
+
+/// Change a facet in the open Filters sheet and wait until the routes read
+/// it owes has landed; returns the rows that read answered with.
+async function setFacet(page: Page, testid: string, value: string): Promise<Pin[]> {
+	const read = page.waitForResponse((r) => r.url().includes(ROUTE_READ) && r.status() === 200, {
+		timeout: 10_000,
+	});
+	await page.getByTestId(testid).selectOption(value);
+	const rows = (await (await read).json()) as Pin[];
+	await waitForExploreSettled(page);
+	return rows;
 }
 
 /// The largest `point_count` among the route-pin source's clusters.
-function maxPointCount(page: import('@playwright/test').Page) {
+function maxPointCount(page: Page) {
 	return page.evaluate(() => {
-		const m = (window as unknown as { __heatmapMap?: any }).__heatmapMap;
+		const m = (window as unknown as { __exploreMap?: any }).__exploreMap;
 		let mx = 0;
-		for (const f of m?.querySourceFeatures('heatmap-route-pins') ?? []) {
+		for (const f of m?.querySourceFeatures('explore-routes') ?? []) {
 			const c = Number(f.properties?.point_count ?? 0);
 			if (c > mx) mx = c;
 		}
 		return mx;
+	});
+}
+
+/// LineString features drawn as the selected item's line.
+function selectedLineCount(page: Page) {
+	return page.evaluate(() => {
+		const m = (window as unknown as { __exploreMap?: any }).__exploreMap;
+		if (!m) return -1;
+		return m
+			.querySourceFeatures('explore-selected-line')
+			.filter((f: { geometry?: { type?: string } }) => f.geometry?.type === 'LineString').length;
 	});
 }
 
@@ -246,93 +279,61 @@ test.describe('discoverable_routes_in_bbox p_filter (backend contract)', () => {
 	});
 });
 
-test.describe('Heatmap filters popover (web)', () => {
+test.describe('Explore Filters: lens and distance (web)', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	async function open(page: import('@playwright/test').Page) {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpToVA(page);
-	}
+	test('the Filters button opens the sheet; the lens swaps the result set', async ({ page }) => {
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
 
-	test('the Filters button opens the panel; the lens swaps the result set', async ({
-		page,
-	}) => {
-		await open(page);
-
-		const count = page.locator('.results-count strong');
-		const readCount = async () =>
-			parseInt((await count.textContent()) ?? '0', 10);
 		// Relationship-based, not a magic number, so adding seed routes in
 		// VA doesn't break it: popular has routes.
-		await expect.poll(readCount, { timeout: 6000 }).toBeGreaterThanOrEqual(1);
-		const popularN = await readCount();
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		const popularN = await routeRows(page).count();
 
-		// Filters panel is closed until the button is pressed.
-		await expect(page.getByTestId('filters-panel')).toHaveCount(0);
-		await page.getByTestId('filters-button').click();
-		const panel = page.getByTestId('filters-panel');
-		await expect(panel).toBeVisible();
+		// The Filters sheet is closed until the button is pressed.
+		await expect(page.getByTestId('explore-filters-panel')).toBeHidden();
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-filters-panel')).toBeVisible();
+		const lens = page.getByTestId('explore-filter-lens');
+		await expect(lens).toHaveValue('popular');
 
-		const popularChip = panel.locator('[data-filter="popular"]');
-		const featuredChip = panel.locator('[data-filter="featured"]');
-		await expect(popularChip).toHaveAttribute('aria-pressed', 'true');
-
-		// Featured is a non-default lens (badge = 1) and a subset of
-		// popular, so its count is >=1 and never exceeds the popular count.
-		await featuredChip.click();
-		await expect(featuredChip).toHaveAttribute('aria-pressed', 'true');
-		await expect(popularChip).toHaveAttribute('aria-pressed', 'false');
-		await expect(page.getByTestId('filters-button').locator('.filters-badge')).toHaveText('1');
-		await expect.poll(readCount, { timeout: 6000 }).toBeLessThanOrEqual(popularN);
-		expect(await readCount()).toBeGreaterThanOrEqual(1);
+		// Featured is a non-default lens (badge = 1) and a subset of popular,
+		// so its count is >=1 and never exceeds the popular count.
+		await setFacet(page, 'explore-filter-lens', 'featured');
+		await expect(lens).toHaveValue('featured');
+		await expect(page).toHaveURL(/route_lens=featured/);
+		await expect(page.getByTestId('explore-filter-count')).toHaveText('1');
+		await expect.poll(() => routeRows(page).count(), { timeout: 6000 }).toBeLessThanOrEqual(popularN);
+		expect(await routeRows(page).count()).toBeGreaterThanOrEqual(1);
 	});
 
-	test('race-distance bands filter the results to the chosen bands', async ({ page }) => {
-		await open(page);
-		await page.getByTestId('filters-button').click();
-		const bands = page.getByTestId('band-chips');
-		const badges = page.locator('.results-list .result-band');
-		const rows = page.locator('.results-list .result-row');
+	test('the distance choice narrows the routes to that band, and Any clears it', async ({ page }) => {
+		// Explore offers one distance band at a time (the union of several
+		// bands is pinned by the backend contract above).
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
+		await page.getByTestId('explore-filters-toggle').click();
 
-		// 5K only → every visible row is a 5K route (badge text + count
-		// agree). Asserting the *contract* (band filtering is correct), not
-		// a magic total, so it survives more VA seed.
-		await bands.locator('[data-band="5k"]').click();
-		await expect(page.getByTestId('filters-button').locator('.filters-badge')).toHaveText('1');
-		await expect
-			.poll(
-				async () => {
-					const l = await badges.allTextContents();
-					return l.length > 0 && l.every((x) => x === '5K');
-				},
-				{ timeout: 6000 },
-			)
-			.toBe(true);
-		const fiveKCount = await rows.count();
-		expect(await badges.count(), 'every 5K row carries a 5K badge').toBe(fiveKCount);
+		const short = await setFacet(page, 'explore-filter-distance', 'short');
+		await expect(page.getByTestId('explore-filter-count')).toHaveText('1');
+		for (const p of short) expect(p.distance_m, `route ${p.id} under 5 km`).toBeLessThan(5000);
+		const shortIds = new Set(short.map((p) => p.id));
+		for (const id of await routeRowIds(page)) expect(shortIds.has(id), `listed ${id} came from the read`).toBe(true);
 
-		// Add 10K → the result is the union, so every row is now 5K or 10K
-		// and the count never shrinks below the 5K-only count.
-		await bands.locator('[data-band="10k"]').click();
-		await expect(page.getByTestId('filters-button').locator('.filters-badge')).toHaveText('2');
-		await expect
-			.poll(
-				async () => {
-					const l = await badges.allTextContents();
-					return l.length >= fiveKCount && l.every((x) => x === '5K' || x === '10K');
-				},
-				{ timeout: 6000 },
-			)
-			.toBe(true);
+		const medium = await setFacet(page, 'explore-filter-distance', 'medium');
+		for (const p of medium) {
+			expect(p.distance_m).toBeGreaterThanOrEqual(5000);
+			expect(p.distance_m).toBeLessThan(10000);
+		}
+		const mediumIds = new Set(medium.map((p) => p.id));
+		for (const id of await routeRowIds(page)) expect(mediumIds.has(id)).toBe(true);
 
-		// Reset clears the lens + bands.
-		await page.locator('.filters-reset').click();
-		await expect(page.getByTestId('filters-button').locator('.filters-badge')).toHaveCount(0);
+		await setFacet(page, 'explore-filter-distance', 'any');
+		await expect(page.getByTestId('explore-filter-count')).toHaveCount(0);
+		await expect(page).not.toHaveURL(/distance=/);
 	});
 });
 
-test.describe('Heatmap route-pin clustering (web)', () => {
+test.describe('Explore route-pin clustering (web)', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	test('a dense pile of route pins collapses into one cluster bubble', async ({ page }) => {
@@ -358,15 +359,10 @@ test.describe('Heatmap route-pin clustering (web)', () => {
 				})),
 			);
 
-			await page.goto('/routes/heatmap');
-			await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-			await jumpAndSettle(page, [9, 49], 12);
+			await openExploreAt(page, ROUTES_IN_VIEW, [9, 49], 12);
 
 			const hasClusterLayer = await page.evaluate(
-				() =>
-					!!(window as unknown as { __heatmapMap?: any }).__heatmapMap?.getLayer(
-						'heatmap-route-pins-cluster',
-					),
+				() => !!(window as unknown as { __exploreMap?: any }).__exploreMap?.getLayer('explore-routes-cluster'),
 			);
 			expect(hasClusterLayer, 'cluster layer must be registered').toBe(true);
 			await expect
@@ -378,143 +374,56 @@ test.describe('Heatmap route-pin clustering (web)', () => {
 	});
 });
 
-test.describe('Heatmap results sidebar (web)', () => {
+test.describe('Explore routes list (web)', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('list mirrors the lens; a row keeps it and the View link navigates', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpToVA(page);
-
-		const list = page.getByTestId('discover-list');
-		await expect(list).toBeVisible();
-		const rows = list.locator('.result-row');
-		// Popular has routes (relationship-based, not a magic count).
-		await expect.poll(() => rows.count(), { timeout: 6000 }).toBeGreaterThanOrEqual(1);
-		const popularRows = await rows.count();
-
-		// Featured is a subset → the list narrows (or holds) but stays
-		// non-empty. Wait for the featured RPC to actually land before
-		// reading the list: `<= popularRows` is trivially true against the
-		// still-rendered popular set, so without this gate the click below
-		// races a row that the featured refetch is about to replace.
-		await page.getByTestId('filters-button').click();
-		const featuredFetch = page.waitForResponse(
-			(r) => r.url().includes('discoverable_routes_in_bbox') && r.status() === 200,
-			{ timeout: 10_000 }
-		);
-		await page.getByTestId('lens-chips').locator('[data-filter="featured"]').click();
-		await featuredFetch;
-		await expect.poll(() => rows.count(), { timeout: 6000 }).toBeLessThanOrEqual(popularRows);
-		expect(await rows.count()).toBeGreaterThanOrEqual(1);
-
-		// Clicking a row keeps it on the map — it must NOT navigate. A
-		// mis-click can no longer yank you off the discovery surface.
-		const firstLi = list.locator('.result-li').first();
-		await firstLi.locator('.result-row').click();
-		await expect(page).toHaveURL(/\/routes\/heatmap/);
-		await expect(firstLi.locator('.result-row')).toHaveClass(/kept/);
-		await expect(page.getByTestId('clear-pins')).toBeVisible();
-
-		// The explicit "View route" link is the only navigation.
-		const view = firstLi.getByTestId('result-view');
-		const href = await view.getAttribute('href');
-		expect(href).toMatch(/^\/routes\/[0-9a-f-]+$/);
-		await view.click();
-		await expect(page).toHaveURL(/\/routes\/[0-9a-f-]+$/);
-	});
-
-	test('the sidebar collapses + restores', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpToVA(page);
-
-		const sidebar = page.getByTestId('discover-sidebar');
-		await expect(sidebar).toBeVisible();
-		await page.getByTestId('sidebar-toggle').click();
-		await expect(sidebar).toBeHidden();
-		await page.getByTestId('sidebar-toggle').click();
-		await expect(sidebar).toBeVisible();
-	});
-});
-
-test.describe('Heatmap hover-to-preview (web)', () => {
-	test.use({ storageState: USER_A.storageStatePath });
-
-	// LineString features currently drawn in the route-preview source.
-	function lineCount(page: import('@playwright/test').Page) {
-		return page.evaluate(() => {
-			const m = (window as unknown as { __heatmapMap?: any }).__heatmapMap;
-			if (!m) return -1;
-			return m
-				.querySourceFeatures('heatmap-routes')
-				.filter((f: { geometry?: { type?: string } }) => f.geometry?.type === 'LineString')
-				.length;
-		});
-	}
-
-	test('routes stay hidden until a row is hovered, then the line + row sync', async ({
+	test('the list mirrors the lens; a row opens its card on the map and the card opens the route', async ({
 		page,
 	}) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpToVA(page);
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
 
-		// Nothing is drawn by default — the route lines are hidden.
-		expect(await lineCount(page)).toBe(0);
+		await expect(page.getByTestId('explore-list')).toBeVisible();
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		const popularRows = await routeRows(page).count();
 
-		const rows = page.getByTestId('discover-list').locator('.result-row');
-		await expect.poll(() => rows.count(), { timeout: 6000 }).toBeGreaterThanOrEqual(1);
-		const first = rows.first();
-		await first.hover();
+		// Featured is a subset → the list narrows (or holds) but stays
+		// non-empty. setFacet waits for the featured read to land, so the
+		// count below is never read off the still-rendered popular set.
+		await page.getByTestId('explore-filters-toggle').click();
+		await setFacet(page, 'explore-filter-lens', 'featured');
+		await page.getByTestId('explore-filters-done').click();
+		await expect.poll(() => routeRows(page).count(), { timeout: 6000 }).toBeLessThanOrEqual(popularRows);
+		expect(await routeRows(page).count()).toBeGreaterThanOrEqual(1);
 
-		// The row picks up the synchronized-highlight class...
-		await expect(first).toHaveClass(/hovered/);
-		// ...and the map draws that one route's line + a halo on its dot.
-		await expect.poll(() => lineCount(page), { timeout: 5000 }).toBeGreaterThanOrEqual(1);
-		// Polled like the line count above it: `querySourceFeatures` only returns
-		// features from source tiles the map has already processed, so a one-shot
-		// read races the hover's setData on a slower machine and reports 0 for a
-		// halo that is about to exist.
-		await expect
-			.poll(
-				() =>
-					page.evaluate(
-						() =>
-							(
-								window as unknown as { __heatmapMap?: any }
-							).__heatmapMap.querySourceFeatures('heatmap-route-hl').length,
-					),
-				{ timeout: 5000 },
-			)
-			.toBeGreaterThanOrEqual(1);
+		// A row opens its card over the map — it must NOT navigate, so a
+		// mis-tap never yanks the reader off the map.
+		const [id] = await routeRowIds(page);
+		await page.getByTestId(`explore-row-routes-${id}`).click();
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected');
+		await expect(page).toHaveURL(/\/explore\?/);
 
-		// Moving off the row clears the preview (debounced).
-		await page.mouse.move(2, 2);
-		await expect(first).not.toHaveClass(/hovered/);
-		await expect.poll(() => lineCount(page), { timeout: 5000 }).toBe(0);
+		// The card's Open link is the only navigation.
+		const open = page.getByTestId('explore-card-open');
+		await expect(open).toHaveAttribute('href', `/routes/${id}?from=explore`);
+		await open.click();
+		await expect(page).toHaveURL(new RegExp(`/routes/${id}\\?from=explore$`));
 	});
 
-	test('hovering a map dot previews its line and highlights its row', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+	test("selecting a route draws its line on the map; closing the card clears it", async ({ page }) => {
+		// Explore draws a line only for the selected route (no hover
+		// preview): nothing until a route is chosen, its line while its card
+		// is open, nothing again once the card closes.
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
+		await expect.poll(() => routeRows(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+		expect(await selectedLineCount(page)).toBe(0);
 
-		// Settle on a single route at zoom 14 (its pin is an un-clustered
-		// leaf there) and take its dot's page coordinates.
-		const screen = await settleOnFeature(
-			page,
-			[-77.452, 37.5311], // Belle Isle (seed)
-			14,
-			'heatmap-route-pins-layer',
-		);
+		await routeRows(page).first().click();
+		await expect(page.getByTestId('explore-card-title')).toBeVisible();
+		await expect.poll(() => selectedLineCount(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
 
-		await page.mouse.move(screen.x, screen.y);
-		// The dot hover draws the route line...
-		await expect.poll(() => lineCount(page), { timeout: 5000 }).toBeGreaterThanOrEqual(1);
-		// ...and the matching list row is highlighted (synchronized hover).
-		await expect(
-			page.getByTestId('discover-list').locator('.result-row.hovered'),
-		).toHaveCount(1, { timeout: 5000 });
+		await page.getByTestId('explore-card-close').click();
+		await expect(page.getByTestId('explore-sheet')).not.toHaveAttribute('data-state', 'selected');
+		await expect.poll(() => selectedLineCount(page), { timeout: 5000 }).toBe(0);
 	});
 });
 
@@ -543,160 +452,91 @@ test.describe('Discovery scenario testbed (Denver seed)', () => {
 	});
 
 	test('routes sharing an exact start collapse into one cluster bubble', async ({ page }) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-
-		await jumpAndSettle(page, [-105.0, 39.74], 13);
 		// Group A: three Wash Park routes share the identical start coord.
+		await openExploreAt(page, ROUTES_IN_VIEW, [-105.0, 39.74], 13);
 		await expect.poll(() => maxPointCount(page), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
 	});
 });
 
-test.describe('Heatmap compute hygiene (web)', () => {
+test.describe('Explore compute hygiene (web)', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	function heatPointCount(page: import('@playwright/test').Page) {
+	function heatPointCount(page: Page) {
 		return page.evaluate(() => {
-			const m = (window as unknown as { __heatmapMap?: any }).__heatmapMap;
+			const m = (window as unknown as { __exploreMap?: any }).__exploreMap;
 			if (!m) return -1;
-			return m.querySourceFeatures('heatmap-pts').length;
+			return m.querySourceFeatures('explore-heat').length;
 		});
 	}
 
-	test('heat density is opt-in: not fetched until the layer is enabled', async ({
-		page,
-	}) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
+	test('heat density is opt-in: not fetched until the layer is on', async ({ page }) => {
+		const heatReads: string[] = [];
+		page.on('request', (r) => {
+			if (r.url().includes('/rest/v1/rpc/heatmap_points_in_bbox')) heatReads.push(r.url());
+		});
 		// Belle Isle (Richmond) at street zoom — a route runs right here, so
-		// the heat would densify into the viewport once it's enabled.
-		await jumpAndSettle(page, [-77.45, 37.53], 13);
+		// the heat densifies into the viewport once it's on.
+		await openExploreAt(page, '/explore', [-77.45, 37.53], 13);
 
-		// Default view: heat is off → the points are never fetched, so the
+		// Default layers: Heat is off → the points are never fetched, so the
 		// source is empty (no wasted server densification per pan).
+		expect(heatReads).toHaveLength(0);
 		expect(await heatPointCount(page)).toBe(0);
 
-		// Enable Heat in the Filters panel → the points fetch on demand.
-		await page.getByTestId('filters-button').click();
-		const heat = page.locator('.layer-row', { hasText: 'Heat' }).getByRole('checkbox');
+		// Turn Heat on in the Filters sheet → the points fetch on demand.
+		await page.getByTestId('explore-filters-toggle').click();
+		const heat = page.getByTestId('explore-layer-heat');
 		await expect(heat).not.toBeChecked();
 		await heat.check();
+		await expect.poll(() => heatReads.length, { timeout: 6000 }).toBeGreaterThan(0);
 		await expect.poll(() => heatPointCount(page), { timeout: 6000 }).toBeGreaterThan(0);
 	});
 });
 
-test.describe('Heatmap cluster list (web)', () => {
+test.describe('Explore overlapping route pins (web)', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('hovering an overlapping-start cluster lists its routes; a row previews', async ({
-		page,
-	}) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-
+	test('tapping an overlapping-start cluster lists its routes; picking one opens its card', async ({ page }) => {
 		// Wash Park (Denver seed): 3 routes share the EXACT same start, so
-		// they always cluster and can't be zoomed apart — the list is the
-		// only way to reach them. Settle on the cluster bubble over that start.
-		const screen = await settleOnFeature(page, [-105.0, 39.74], 13, 'heatmap-route-pins-cluster');
+		// they always cluster and can't be zoomed apart — the "Which one?"
+		// list is the only way to reach them.
+		await openExploreAt(page, ROUTES_IN_VIEW, [-105.0, 39.74], 13);
+		const screen = await settleOnFeature(page, [-105.0, 39.74], 13, 'explore-routes-cluster');
 
-		await page.mouse.move(screen.x, screen.y);
-		const popup = page.locator('.heatmap-cluster-popup');
-		await expect(popup).toBeVisible({ timeout: 5000 });
-		const rows = popup.locator('.cluster-route');
-		await expect(rows).toHaveCount(3);
+		await page.mouse.click(screen.x, screen.y);
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'selected');
+		const picks = page.locator('[data-testid^="explore-pick-routes-"]');
+		await expect.poll(() => picks.count(), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
 
-		// Hovering a row previews that route's line on the map.
-		await rows.first().hover();
-		await expect
-			.poll(
-				() =>
-					page.evaluate(() => {
-						const m = (window as unknown as { __heatmapMap?: any }).__heatmapMap;
-						return m
-							.querySourceFeatures('heatmap-routes')
-							.filter((f: { geometry?: { type?: string } }) => f.geometry?.type === 'LineString')
-							.length;
-					}),
-				{ timeout: 5000 },
-			)
-			.toBeGreaterThanOrEqual(1);
-
-		// Each row carries an explicit "View" link to its route detail,
-		// and clicking the row body keeps it (no navigation).
-		const href = await rows.first().locator('.cluster-route-view').getAttribute('href');
-		expect(href).toMatch(/^\/routes\/[0-9a-f-]+$/);
-		await rows.first().locator('.cluster-route-main').click();
-		await expect(page).toHaveURL(/\/routes\/heatmap/);
-		await expect(rows.first()).toHaveClass(/kept/);
+		// Picking a row opens that route's card, whose Open link names it; the
+		// pick itself never navigates.
+		const testid = (await picks.first().getAttribute('data-testid')) ?? '';
+		const id = testid.replace('explore-pick-routes-', '');
+		await picks.first().click();
+		await expect(page.getByTestId('explore-card-title')).toBeVisible();
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${id}?from=explore`);
+		await expect(page).toHaveURL(/\/explore\?/);
 	});
 
-	test('zoomed past clustering, overlapping pins still list (no arbitrary pick)', async ({
-		page,
-	}) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-
+	test('zoomed past clustering, overlapping pins still list (no arbitrary pick)', async ({ page }) => {
 		// Zoom 16 is past clusterMaxZoom (14), so the 3 Wash Park routes
-		// that share an exact start are now un-clustered, overlapping leaf
-		// pins. Hovering must surface the list, not one arbitrary route.
-		const screen = await settleOnFeature(page, [-105.0, 39.74], 16, 'heatmap-route-pins-layer');
+		// that share an exact start are un-clustered, overlapping leaf pins.
+		// A tap must list them, not open one arbitrary route.
+		await openExploreAt(page, ROUTES_IN_VIEW, [-105.0, 39.74], 16);
+		const screen = await settleOnFeature(page, [-105.0, 39.74], 16, 'explore-routes-pin');
 
-		await page.mouse.move(screen.x, screen.y);
-		const popup = page.locator('.heatmap-cluster-popup');
-		await expect(popup).toBeVisible({ timeout: 5000 });
-		await expect(popup.locator('.cluster-route')).toHaveCount(3);
-	});
-});
-
-test.describe('Heatmap keep-on-map / pin (web)', () => {
-	test.use({ storageState: USER_A.storageStatePath });
-
-	function pinnedLineCount(page: import('@playwright/test').Page) {
-		return page.evaluate(() => {
-			const m = (window as unknown as { __heatmapMap?: any }).__heatmapMap;
-			if (!m) return -1;
-			return m
-				.querySourceFeatures('heatmap-routes-pinned')
-				.filter((f: { geometry?: { type?: string } }) => f.geometry?.type === 'LineString')
-				.length;
-		});
-	}
-
-	test('pinning a route keeps its line after you move away; Clear removes it', async ({
-		page,
-	}) => {
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		await jumpToVA(page);
-
-		const rows = page.getByTestId('discover-list').locator('.result-li');
-		await expect.poll(() => rows.count(), { timeout: 6000 }).toBeGreaterThanOrEqual(1);
-		const first = rows.first();
-
-		expect(await pinnedLineCount(page)).toBe(0);
-		await expect(page.getByTestId('clear-pins')).toHaveCount(0);
-
-		await first.locator('.result-row').click();
-		await expect(first.locator('.result-row')).toHaveClass(/kept/);
-		await expect.poll(() => pinnedLineCount(page), { timeout: 6000 }).toBeGreaterThanOrEqual(1);
-		await expect(page.getByTestId('clear-pins')).toBeVisible();
-
-		await page.mouse.move(2, 2);
-		await page.waitForTimeout(400);
-		expect(await pinnedLineCount(page)).toBeGreaterThanOrEqual(1);
-
-		await page.getByTestId('clear-pins').click();
-		await expect.poll(() => pinnedLineCount(page), { timeout: 5000 }).toBe(0);
-		await expect(page.getByTestId('clear-pins')).toHaveCount(0);
+		await page.mouse.click(screen.x, screen.y);
+		await expect(page.locator('[data-testid^="explore-pick-routes-"]')).toHaveCount(3, { timeout: 5000 });
+		await expect(page.getByTestId('explore-card-title')).toHaveCount(0);
 	});
 });
 
 // Issue #1374 FS-10: a failed routes read showed "No routes here yet", so the
 // runner panned and changed filters over a map that never loaded.
-test.describe('Heatmap results sidebar — a failed routes read', () => {
+test.describe('Explore — a failed routes read', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('says the read failed with Retry, not that there are no routes', async ({ page }) => {
+	test('says the read failed with Try again, not that there are no routes', async ({ page }) => {
 		let fail = true;
 		await page.route('**/rest/v1/rpc/discoverable_routes_in_bbox*', async (route) => {
 			if (!fail) {
@@ -706,44 +546,41 @@ test.describe('Heatmap results sidebar — a failed routes read', () => {
 			await route.fulfill({
 				status: 500,
 				contentType: 'application/json',
-				body: JSON.stringify({ message: 'simulated discovery failure' })
+				body: JSON.stringify({ message: 'simulated discovery failure' }),
 			});
 		});
 
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		const error = page.getByTestId('discover-load-error');
+		await openExploreAt(page, ROUTES_IN_VIEW, VA, 6);
+		const error = page.getByTestId('explore-error');
 		await expect(error).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('discover-list').locator('.results-empty:not(.results-error)')).toHaveCount(0);
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'error');
+		await expect(page.getByTestId('explore-empty')).toHaveCount(0);
 
-		// Retry issues a fresh read, and a read that fails again is reported
-		// again. The map's own settle refetches fail too while `fail` holds,
-		// so nothing can clear the error under the click.
-		const retried = page.waitForRequest(
-			(req) => req.url().includes('/rest/v1/rpc/discoverable_routes_in_bbox')
-		);
-		await error.getByRole('button', { name: 'Retry' }).click();
+		// Try again issues a fresh read, and a read that fails again is
+		// reported again.
+		const retried = page.waitForRequest((req) => req.url().includes(ROUTE_READ));
+		await error.getByRole('button', { name: 'Try again' }).click();
 		await retried;
 		await expect(error).toBeVisible();
 
-		// Once reads succeed the error goes. A settle refetch may land first and
-		// unmount the button, so the click is dispatched in the page rather than
-		// through a locator that would wait for a button already gone.
+		// Once reads succeed the error goes. A settle read may land first and
+		// unmount the button, so the click is dispatched in the page rather
+		// than through a locator that would wait for a button already gone.
 		fail = false;
 		await page.evaluate(() =>
-			(document.querySelector('[data-testid="discover-load-error"] button') as HTMLButtonElement | null)?.click()
+			(document.querySelector('[data-testid="explore-error"] button') as HTMLButtonElement | null)?.click(),
 		);
 		await expect(error).toHaveCount(0, { timeout: 10_000 });
 	});
 
-	test('a failed reload keeps the listed routes and says so, with Retry', async ({ page }) => {
+	test('a failed reload after a good read says so, and Try again brings the routes back', async ({ page }) => {
 		let fail = false;
 		await page.route('**/rest/v1/rpc/discoverable_routes_in_bbox*', async (route) => {
 			if (fail) {
 				await route.fulfill({
 					status: 500,
 					contentType: 'application/json',
-					body: JSON.stringify({ message: 'simulated discovery failure' })
+					body: JSON.stringify({ message: 'simulated discovery failure' }),
 				});
 				return;
 			}
@@ -762,37 +599,29 @@ test.describe('Heatmap results sidebar — a failed routes read', () => {
 						run_count: 0,
 						lng: 0,
 						lat: 0,
-						is_official: false
-					}
-				])
+						is_official: false,
+					},
+				]),
 			});
 		});
 
-		await page.goto('/routes/heatmap');
-		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
-		const list = page.getByTestId('discover-list');
+		await openExploreAt(page, ROUTES_IN_VIEW, [0, 0], 12);
+		const list = page.getByTestId('explore-list');
 		await expect(list.getByText('Stale-list loop')).toBeVisible({ timeout: 10_000 });
-		// The page frames itself on the route data once (a fetch, a 600 ms
-		// fitBounds, then a debounced pin refresh). Flipping `fail` while that
-		// refresh is still owed lets it land on the wrong side of the flip: a
-		// success after `fail = false` clears the error before Retry is
-		// pressed, and the click waits on a button that is gone.
-		await waitForHeatmapSettled(page);
 
 		fail = true;
-		await page.getByTestId('filters-button').click();
-		await page.getByTestId('lens-chips').locator('[data-filter="official"]').click();
-		const stale = page.getByTestId('discover-stale-error');
-		await expect(stale).toBeVisible({ timeout: 10_000 });
-		await expect(list.getByText('Stale-list loop')).toBeVisible();
-		await waitForHeatmapSettled(page);
+		await page.getByTestId('explore-filters-toggle').click();
+		await page.getByTestId('explore-filter-lens').selectOption('official');
+		const error = page.getByTestId('explore-error');
+		await expect(error).toBeVisible({ timeout: 10_000 });
+		await waitForExploreSettled(page);
 
 		fail = false;
-		const retried = page.waitForRequest((req) =>
-			req.url().includes('/rest/v1/rpc/discoverable_routes_in_bbox'),
-		);
-		await stale.getByRole('button', { name: 'Retry' }).click();
+		await page.getByTestId('explore-filters-done').click();
+		const retried = page.waitForRequest((req) => req.url().includes(ROUTE_READ));
+		await error.getByRole('button', { name: 'Try again' }).click();
 		await retried;
-		await expect(stale).toHaveCount(0, { timeout: 10_000 });
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+		await expect(list.getByText('Stale-list loop')).toBeVisible();
 	});
 });

@@ -231,16 +231,6 @@ test('the read-failure copy is localized in every catalogue', () => {
 	}
 });
 
-test('the auxiliary route-line overlay swallows the new throw itself', () => {
-	// Reason: fetchRouteById now rejects on a failed read, and the heatmap
-	// hover preview is fired-and-forgotten. Without its own catch a
-	// transient failure escapes as an unhandled rejection on a map that is
-	// otherwise working fine (L4 must not break L2).
-	const source = read('src/lib/components/RouteHeatmap.svelte');
-	const matches = source.match(/fetchRouteById\(id\)\.catch\(/g) ?? [];
-	assert.equal(matches.length, 2, 'both overlay call sites must handle a rejected read');
-});
-
 test('/gym/routines/[id] re-enters the loading state when Retry runs', () => {
 	// Reason: the retry cleared `loadError` without setting `loading` back
 	// to true, so the re-read rendered through the `!detail` branch —

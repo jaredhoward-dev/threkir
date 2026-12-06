@@ -267,7 +267,7 @@ test('buildRouteJsonLd emits a WebPage + breadcrumb graph with absolute URLs', (
 	const crumbs = obj.breadcrumb.itemListElement;
 	assert.equal(crumbs.length, 3);
 	assert.equal(crumbs[0].item, 'https://threkir.com/');
-	assert.equal(crumbs[1].item, 'https://threkir.com/routes?tab=explore');
+	assert.equal(crumbs[1].item, 'https://threkir.com/explore?show=routes');
 	assert.equal(crumbs[2].name, 'Hampstead Heath loop');
 	// The current page (last crumb) has no `item` per Google guidance.
 	assert.equal(crumbs[2].item, undefined);

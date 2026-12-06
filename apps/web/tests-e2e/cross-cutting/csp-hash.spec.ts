@@ -20,7 +20,7 @@ import { join } from 'node:path';
  *      inline `location.href` script (the one page the hash CSP couldn't
  *      cover). Redirects must be client-side `+page.svelte` (onMount → goto +
  *      <meta refresh>), which stay normal hash-covered pages. `/settings`,
- *      `/clubs`, `/feed`, `/explore` all follow that shape.
+ *      `/clubs` and `/feed` follow that shape.
  */
 
 const ROUTES_DIR = 'src/routes';
