@@ -674,6 +674,18 @@ and the sign-in screen is excluded because its
 `FocusRequester` belongs to the text inputs (auto-focusing the list would
 steal focus from typing). `RotaryScrollWiringTest` pins the call sites.
 
+**Scroll indicator and round fit (Play's Wear quality review).** Every
+scrolling surface draws a `PositionIndicator` for its own state, because
+Play rejects a Wear view that scrolls without a visible scrollbar;
+`ScrollIndicatorWiringTest` fails a `ScalingLazyColumn` or `.verticalScroll`
+anywhere in the main sources that has none. The pre-run list's side margin
+is 5.2% of the screen and its top inset comes from `roundTopInsetDp`
+(`ui/RoundInsets.kt`), so the first chip's rounded ends meet the bezel on any
+round size; the list stops at Start's measured top and fades over its last
+28 dp instead of running under it. Check a layout change on a round device
+at the default font size with `assets/store/wear/gen-wear-screenshots.sh`,
+which renders the large round watch Play reviews on (decisions § 2883).
+
 - **Pre-run activity picker.** The Activity value chip (`PreRunSettingChip`,
   label "Activity", current activity as its value) on `PreRunScreen` cycles
   `run → walk → hike → cycle`; the choice flows through to
