@@ -59,6 +59,24 @@ test.describe('/social — tab strip + redirects', () => {
 		await expect(page.getByTestId('discover-search')).toBeVisible();
 	});
 
+	// Issue #1374 NS-4: switching tabs used to unmount the panel, so a typed
+	// search, the filters and the loaded results were gone on return.
+	test('a tab keeps its search when you switch away and come back', async ({ page }) => {
+		await page.goto('/social?tab=events');
+		const search = page.getByTestId('discover-search');
+		await expect(search).toBeVisible({ timeout: 10_000 });
+		await search.fill('trail');
+
+		const feedTab = page.getByRole('tab', { name: /Feed/ });
+		await feedTab.click();
+		await expect(feedTab).toHaveAttribute('aria-selected', 'true');
+		await expect(search).toBeHidden();
+
+		await page.getByRole('tab', { name: /Events/ }).click();
+		await expect(search).toBeVisible();
+		await expect(search).toHaveValue('trail');
+	});
+
 	test('the old ?tab=discover URL lands on Events and is rewritten', async ({ page }) => {
 		await page.goto('/social?tab=discover');
 		await expect(page).toHaveURL(/\/social\?tab=events/, { timeout: 10_000 });

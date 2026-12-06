@@ -2,6 +2,8 @@
 	import { page } from '$app/state';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import SocialFeed from '#lib/components/SocialFeed.svelte';
 	import SocialPeople from '#lib/components/SocialPeople.svelte';
 	import SocialClubs from '#lib/components/SocialClubs.svelte';
@@ -27,6 +29,12 @@
 	const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 	let tab = $state<Tab>('feed');
+	// A tab's panel is built the first time it is shown and then only hidden,
+	// so its search, filters, loaded pages and scroll survive a switch, as the
+	// mobile hub's kept-alive tabs do (issue #1374 NS-4). Unvisited tabs are
+	// not built, so opening Social still reads one tab, not five.
+	const visited = new SvelteSet<Tab>();
+	const scrollByTab = new Map<Tab, number>();
 	// One primary action per tab on the title row, as mobile's FAB: Clubs
 	// creates a club, Challenges a challenge; the other tabs have none.
 	let createClubOpen = $state(false);
@@ -46,16 +54,22 @@
 		tab = t !== null && TAB_IDS.has(t) ? (t as Tab) : 'feed';
 	});
 
-	function setTab(next: Tab) {
+	$effect(() => {
+		visited.add(tab);
+	});
+
+	async function setTab(next: Tab) {
 		if (next === tab) return;
 		const url = new URL(page.url.href);
 		if (next === 'feed') url.searchParams.delete('tab');
 		else url.searchParams.set('tab', next);
-		// Clear the Clubs subtab when leaving Clubs so a back-nav doesn't
-		// re-deep-link into Browse.
-		if (next !== 'clubs') url.searchParams.delete('clubs-sub');
-		goto(url, { replace: false, reset: false });
+		// The Clubs subtab stays in the URL across tabs: the Clubs panel keeps
+		// its subtab while hidden, so the URL goes on describing it.
+		scrollByTab.set(tab, window.scrollY);
+		await goto(url, { replace: false, reset: false });
 		tab = next;
+		await tick();
+		window.scrollTo({ top: scrollByTab.get(next) ?? 0 });
 	}
 </script>
 
@@ -97,29 +111,32 @@
 		{/each}
 	</div>
 
-	<div
-		id="social-panel-{tab}"
-		role="tabpanel"
-		tabindex="0"
-		aria-label={m('socialHub.panelLabel', {
-			section: m(TABS.find((t) => t.id === tab)?.labelKey ?? 'socialHub.tabFeed'),
-		})}
-	>
-		{#if tab === 'feed'}
-			<SocialFeed />
-		{:else if tab === 'people'}
-			<SocialPeople />
-		{:else if tab === 'clubs'}
-			<SocialClubs bind:createOpen={createClubOpen} />
-		{:else if tab === 'challenges'}
-			<div class="challenges-tab">
-				<ChallengesPanel />
-				<a class="btn btn-primary" href="/challenges">{m('challenges.browse')}</a>
+	{#each TABS as t (t.id)}
+		{#if visited.has(t.id)}
+			<div
+				id="social-panel-{t.id}"
+				role="tabpanel"
+				tabindex="0"
+				hidden={tab !== t.id}
+				aria-label={m('socialHub.panelLabel', { section: m(t.labelKey) })}
+			>
+				{#if t.id === 'feed'}
+					<SocialFeed />
+				{:else if t.id === 'people'}
+					<SocialPeople />
+				{:else if t.id === 'clubs'}
+					<SocialClubs bind:createOpen={createClubOpen} />
+				{:else if t.id === 'challenges'}
+					<div class="challenges-tab">
+						<ChallengesPanel />
+						<a class="btn btn-primary" href="/challenges">{m('challenges.browse')}</a>
+					</div>
+				{:else}
+					<SocialDiscover />
+				{/if}
 			</div>
-		{:else}
-			<SocialDiscover />
 		{/if}
-	</div>
+	{/each}
 </div>
 
 <Modal
