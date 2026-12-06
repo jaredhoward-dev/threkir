@@ -14,6 +14,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
+	import OverlayIconButton from './OverlayIconButton.svelte';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
 
 	interface Props {
@@ -252,25 +253,9 @@
 					{#if canManage}
 						<div class="tile-actions">
 							{#if editingId !== p.id}
-								<button
-									type="button"
-									class="icon-btn"
-									aria-label={m('runPhotos.editCaption')}
-									title={m('runPhotos.editCaption')}
-									onclick={() => startEdit(p)}
-								>
-									<span class="material-symbols">edit</span>
-								</button>
+								<OverlayIconButton icon="edit" label={m('runPhotos.editCaption')} onclick={() => startEdit(p)} />
 							{/if}
-							<button
-								type="button"
-								class="icon-btn"
-								aria-label={m('runPhotos.deletePhoto')}
-								title={m('runPhotos.deletePhoto')}
-								onclick={() => (confirmDelete = p)}
-							>
-								<span class="material-symbols">delete</span>
-							</button>
+							<OverlayIconButton icon="delete" label={m('runPhotos.deletePhoto')} onclick={() => (confirmDelete = p)} />
 						</div>
 					{/if}
 				</figure>
@@ -441,10 +426,9 @@
 
 	.tile-actions {
 		position: absolute;
-		top: 0.4rem;
-		inset-inline-end: 0.4rem;
+		top: 0;
+		inset-inline-end: 0;
 		display: flex;
-		gap: 0.25rem;
 		opacity: 0;
 		transition: opacity var(--transition-fast);
 	}
@@ -454,24 +438,11 @@
 		opacity: 1;
 	}
 
-	.icon-btn {
-		display: inline-grid;
-		place-items: center;
-		width: 1.85rem;
-		height: 1.85rem;
-		border: none;
-		border-radius: 50%;
-		background: rgba(0, 0, 0, 0.55);
-		color: white;
-		cursor: pointer;
-	}
-
-	.icon-btn:hover {
-		background: rgba(0, 0, 0, 0.75);
-	}
-
-	.icon-btn .material-symbols {
-		font-size: 1.05rem;
+	/* A touch screen has no hover to reveal them. */
+	@media (hover: none) {
+		.tile-actions {
+			opacity: 1;
+		}
 	}
 
 	.pending {

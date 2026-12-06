@@ -5,6 +5,7 @@ import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readCount, readMaybeRow, readRow, readRows } from '../fixtures/db-read';
+import { expectIconButtonsClearTheBar } from '../fixtures/tap-targets';
 
 /**
  * /runs/[id] — photo upload + delete via the RunPhotos component.
@@ -265,6 +266,10 @@ test.describe('/runs/[id] — RunPhotos upload + delete', () => {
 		await page.goto(`/runs/${runId}`);
 		const tile = page.locator('.tile').first();
 		await expect(tile).toBeVisible({ timeout: 10_000 });
+
+		// Edit and delete are OverlayIconButtons: a 48 px box around the
+		// disc, where they were 29.6 px with 4 px between (#1374 A11Y-6).
+		await expectIconButtonsClearTheBar(tile.locator('.tile-actions'), { minCount: 2 });
 
 		// Delete button on the tile is opacity-0 until hover; force the
 		// click since CSS-only visibility doesn't block functional
