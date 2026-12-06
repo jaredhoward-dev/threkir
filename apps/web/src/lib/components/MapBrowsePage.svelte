@@ -286,11 +286,12 @@
 		background: var(--color-surface);
 		box-shadow: var(--shadow-lg);
 	}
+	/* A grid, not a flex column: AppSearchField's own `flex: 1 1 12rem` is a
+	   width basis in the bar's row, and in a column it became a 12rem height. */
 	.search {
 		flex: 1 1 14rem;
 		min-width: 0;
-		display: flex;
-		flex-direction: column;
+		display: grid;
 		gap: 0.1rem;
 	}
 	.summary {
