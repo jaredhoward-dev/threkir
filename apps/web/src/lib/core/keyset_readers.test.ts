@@ -255,7 +255,8 @@ test('the park lists read a light preview of each course, never its line', () =>
 	const fn = body('fetchAllParkCourses');
 	const select = fn.match(/\.select\(\s*'([^']*)'/)?.[1];
 	assert.ok(select, 'fetchAllParkCourses names its columns in one literal');
-	assert.match(select, /global_segments\(id, name, distance_m, preview\)/, 'the segment is read as its preview');
+	// `surface` is one short text column, read for the Courses filter (decisions § 2873).
+	assert.match(select, /global_segments\(id, name, distance_m, surface, preview\)/, 'the segment is read as its preview');
 	assert.doesNotMatch(select, /\*\s*,|^\s*\*|global_segments\(\*\)|waypoints/, 'no whole row, no line');
 	assert.doesNotMatch(select, /route_guide|checkpoints/, 'a course page reads its guide and checkpoints');
 	assert.match(fn, /parseCoursePreview\(segment\.preview\)/, 'the preview is parsed at the read');

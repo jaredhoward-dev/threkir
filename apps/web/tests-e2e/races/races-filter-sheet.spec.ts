@@ -121,8 +121,9 @@ test.describe('/races — FilterBar and the Filters sheet', () => {
 	});
 
 	// decisions § 2519: the search stays in every view; Courses drops only the
-	// race filters, which have nothing to narrow there.
-	test('the Courses view keeps the search and the Show chips, without race filters', async ({ page }) => {
+	// race filters, which have nothing to narrow there, and its Filters sheet
+	// holds the course filters instead (issue #1556).
+	test('the Courses view keeps the search and the Show chips, with course filters and no race filters', async ({ page }) => {
 		await page.goto('/races?show=courses');
 		await expect(page.getByTestId('races-show-courses')).toHaveAttribute('aria-pressed', 'true', {
 			timeout: 10_000,
@@ -130,9 +131,44 @@ test.describe('/races — FilterBar and the Filters sheet', () => {
 		const search = page.getByRole('searchbox', { name: 'Search parks, courses or places…' });
 		await expect(search).toBeVisible();
 		await expect(search).toHaveAccessibleDescription(/Finds parks and courses by name as you type/);
-		await expect(page.getByTestId('races-filters-toggle')).toHaveCount(0);
 		// One search box: no second, look-alike place field beside the parks.
 		await expect(page.getByTestId('races-near')).toHaveCount(0);
 		await expect(page.getByTestId('races-any-time').getByTestId('races-use-location')).toBeVisible();
+
+		await page.getByTestId('races-filters-toggle').click();
+		const sheet = page.getByTestId('races-filters-panel');
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('group', { name: 'Course length' })).toHaveAccessibleDescription(/listed length/);
+		await expect(sheet.getByRole('group', { name: 'Course surface' })).toBeVisible();
+		await expect(sheet.getByRole('group', { name: 'Course shape' })).toBeVisible();
+		await expect(sheet.getByRole('group', { name: 'Closed courses' })).toHaveAccessibleDescription(
+			/Seasonal courses stay listed/,
+		);
+		// The race filters, and the place field they carry, stay out of it.
+		await expect(sheet.getByRole('group', { name: 'When' })).toHaveCount(0);
+		await expect(sheet.getByTestId('races-near')).toHaveCount(0);
+		await expect(sheet.getByTestId('races-sheet-notes')).toContainText('Finds parks and courses by name');
+	});
+
+	test('the All view sheet holds the race filters and the course filters', async ({ page }) => {
+		await page.goto('/races');
+		await page.getByTestId('races-filters-toggle').click({ timeout: 10_000 });
+		const sheet = page.getByTestId('races-filters-panel');
+		await expect(sheet.getByRole('group', { name: 'When' })).toBeVisible();
+		await expect(sheet.getByRole('group', { name: 'Course length' })).toBeVisible();
+
+		await page.getByTestId('races-dist-10k').click();
+		await page.getByTestId('races-course-surface-trail').click();
+		await page.getByTestId('races-filters-done').click();
+		await expect(page.getByTestId('races-filter-count')).toHaveText('2');
+
+		// Races alone counts and shows only the race filter, Courses only the course one.
+		await page.getByTestId('races-show-races').click();
+		await expect(page.getByTestId('races-filter-count')).toHaveText('1');
+		await expect(page.getByTestId('races-chip-course-surface')).toHaveCount(0);
+		await page.getByTestId('races-show-courses').click();
+		await expect(page.getByTestId('races-filter-count')).toHaveText('1');
+		await expect(page.getByTestId('races-chip-course-surface')).toBeVisible();
+		await expect(page.getByTestId('races-chip-distance')).toHaveCount(0);
 	});
 });

@@ -1,5 +1,5 @@
 {
- "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. placeCases group parks by place (groupByPlace, screen pixels in a placeBox) into markers whose members index the parks given, lead first; censusCases map a region_code to its US census region; summaryCases say what the list sheet names for the parks in a view (summarisePlaces); fitCases give the camera fitView picks in fitFrame; tapCases replay a tap on a group marker end to end: group at the camera (tapBox, Web Mercator at fitFrame's size and tileSize, chips centred on their points), fit the tapped group's parks with minZoom one step closer (capped at maxZoom), then group again; after says whether it then splits, reaches maxZoom (where every park is drawn alone) or has no fit and opens a list (issue #1548). Points and zooms compare to 1e-9.",
+ "_comment": "Parks on a map (park_map pair): where a park's marker sits which markers a map view holds, which markers' labels overlap on screen (overlapCases, screen pixels), and a course's stored preview (previewCases, global_segments.preview, decisions § 2706) as the park lists read it and the points that span the course for its park's marker, read by apps/web/src/lib/parks/park_map.test.ts and apps/mobile_android/test/park_map_test.dart. A null lat or lng stands for a missing or non-finite one. placeCases group parks by place (groupByPlace, screen pixels in a placeBox) into markers whose members index the parks given, lead first, drawn on their anchor (the member nearest the members' middle) and named by the one place every member shares; a single park's chip is placeBox.width wide and a group's count bubble placeBox.groupWidth, and a case's slide gives the edge clamp groupByPlace is handed (a marker w wide less air slides as a chip that wide, kept margin inside viewWidth and never more than half the chip less stemInset) (issue #1556); censusCases map a region_code to its US census region; summaryCases say what the list sheet names for the parks in a view (summarisePlaces); fitCases give the camera fitView picks in fitFrame; tapCases replay a tap on a group marker end to end: group at the camera (tapBox, Web Mercator at fitFrame's size and tileSize, chips centred on their points), fit the tapped group's parks with minZoom one step closer (capped at maxZoom), then group again; after says whether it then splits, reaches maxZoom (where every park is drawn alone) or has no fit and opens a list (issue #1548). Points and zooms compare to 1e-9.",
  "markerCases": [
   {
    "name": "a park with a centroid sits on it, whatever its courses",
@@ -167,7 +167,7 @@
    "extent": []
   }
  ],
- "placeBox": { "width": 100, "height": 40 },
+ "placeBox": { "width": 100, "height": 40, "groupWidth": 50 },
  "placeCases": [
   {
    "name": "parks far apart in three census regions each get their own marker",
@@ -177,13 +177,13 @@
     { "id": "ca", "name": "Yosemite", "regionCode": "US-CA", "courses": 3, "at": { "x": 500, "y": 0 } }
    ],
    "groups": [
-    { "level": "park", "key": null, "members": [1], "more": 0 },
-    { "level": "park", "key": null, "members": [2], "more": 0 },
-    { "level": "park", "key": null, "members": [0], "more": 0 }
+    { "level": "park", "key": null, "members": [1], "anchor": 1 },
+    { "level": "park", "key": null, "members": [2], "anchor": 2 },
+    { "level": "park", "key": null, "members": [0], "anchor": 0 }
    ]
   },
   {
-   "name": "census regions whose markers overlap merge into the first, named with a count of the rest",
+   "name": "census regions whose markers overlap merge, named by the place they share and placed on the park nearest their middle",
    "parks": [
     { "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 5, "at": { "x": 0, "y": 0 } },
     { "id": "b", "name": "Swift Creek", "regionCode": "US-VA", "courses": 2, "at": { "x": 300, "y": 0 } },
@@ -192,9 +192,22 @@
     { "id": "w2", "name": "Olympic", "regionCode": "US-WA", "courses": 1, "at": { "x": 900, "y": 0 } }
    ],
    "groups": [
-    { "level": "censusRegion", "key": "south", "members": [0, 1, 2], "more": 1 },
-    { "level": "park", "key": null, "members": [3], "more": 0 },
-    { "level": "park", "key": null, "members": [4], "more": 0 }
+    { "level": "country", "key": "US", "members": [0, 1, 2], "anchor": 2 },
+    { "level": "park", "key": null, "members": [3], "anchor": 3 },
+    { "level": "park", "key": null, "members": [4], "anchor": 4 }
+   ]
+  },
+  {
+   "name": "neighbouring states keep their own count bubbles where named pills would have merged them (issue #1556)",
+   "parks": [
+    { "id": "co1", "name": "Chautauqua", "regionCode": "US-CO", "courses": 4, "at": { "x": 300, "y": 0 } },
+    { "id": "co2", "name": "Washington Park", "regionCode": "US-CO", "courses": 1, "at": { "x": 305, "y": 5 } },
+    { "id": "ca1", "name": "Kings Canyon", "regionCode": "US-CA", "courses": 3, "at": { "x": 220, "y": 0 } },
+    { "id": "ca2", "name": "Sequoia", "regionCode": "US-CA", "courses": 2, "at": { "x": 225, "y": 4 } }
+   ],
+   "groups": [
+    { "level": "region", "key": "US-CO", "members": [0, 1], "anchor": 0 },
+    { "level": "region", "key": "US-CA", "members": [2, 3], "anchor": 2 }
    ]
   },
   {
@@ -204,7 +217,7 @@
     { "id": "b", "name": "Swift Creek", "regionCode": "US-VA", "courses": 2, "at": { "x": 300, "y": 0 } },
     { "id": "c", "name": "Starved Rock", "regionCode": "US-IL", "courses": 1, "at": { "x": 50, "y": 10 } }
    ],
-   "groups": [{ "level": "country", "key": "US", "members": [0, 1, 2], "more": 0 }]
+   "groups": [{ "level": "country", "key": "US", "members": [0, 1, 2], "anchor": 2 }]
   },
   {
    "name": "outside the US a country splits straight into its regions",
@@ -215,9 +228,9 @@
     { "id": "z", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 300 } }
    ],
    "groups": [
-    { "level": "region", "key": "CA-ON", "members": [0, 1], "more": 0 },
-    { "level": "park", "key": null, "members": [2], "more": 0 },
-    { "level": "park", "key": null, "members": [3], "more": 0 }
+    { "level": "region", "key": "CA-ON", "members": [0, 1], "anchor": 0 },
+    { "level": "park", "key": null, "members": [2], "anchor": 2 },
+    { "level": "park", "key": null, "members": [3], "anchor": 3 }
    ]
   },
   {
@@ -228,8 +241,8 @@
     { "id": "r", "name": "Shenandoah", "regionCode": "US-VA", "courses": 2, "at": { "x": 300, "y": 0 } }
    ],
    "groups": [
-    { "level": "area", "key": null, "members": [0, 1], "more": 0 },
-    { "level": "park", "key": null, "members": [2], "more": 0 }
+    { "level": "area", "key": null, "members": [0, 1], "anchor": 0 },
+    { "level": "park", "key": null, "members": [2], "anchor": 2 }
    ]
   },
   {
@@ -241,9 +254,9 @@
     { "id": "n2", "name": "Eno River", "regionCode": "US-NC", "courses": 1, "at": { "x": 400, "y": 0 } }
    ],
    "groups": [
-    { "level": "region", "key": "US-VA", "members": [0, 1], "more": 0 },
-    { "level": "park", "key": null, "members": [2], "more": 0 },
-    { "level": "park", "key": null, "members": [3], "more": 0 }
+    { "level": "region", "key": "US-VA", "members": [0, 1], "anchor": 0 },
+    { "level": "park", "key": null, "members": [2], "anchor": 2 },
+    { "level": "park", "key": null, "members": [3], "anchor": 3 }
    ]
   },
   {
@@ -252,7 +265,7 @@
     { "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } },
     { "id": "b", "name": "Dutch Gap", "regionCode": "US-VA", "courses": 1, "at": { "x": 10, "y": 10 } }
    ],
-   "groups": [{ "level": "region", "key": "US-VA", "members": [0, 1], "more": 0 }]
+   "groups": [{ "level": "region", "key": "US-VA", "members": [0, 1], "anchor": 0 }]
   },
   {
    "name": "the lead ties on courses by name, then by id, and a park with no count counts none",
@@ -261,12 +274,21 @@
     { "id": "c", "name": "Aardvark", "regionCode": "US-VA", "courses": null, "at": { "x": 0, "y": 5 } },
     { "id": "a", "name": "Alpha", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } }
    ],
-   "groups": [{ "level": "region", "key": "US-VA", "members": [2, 0, 1], "more": 0 }]
+   "groups": [{ "level": "region", "key": "US-VA", "members": [2, 0, 1], "anchor": 2 }]
   },
   {
    "name": "a group of one is the park itself",
    "parks": [{ "id": "a", "name": "Pocahontas", "regionCode": "US-VA", "courses": 2, "at": { "x": 0, "y": 0 } }],
-   "groups": [{ "level": "park", "key": null, "members": [0], "more": 0 }]
+   "groups": [{ "level": "park", "key": null, "members": [0], "anchor": 0 }]
+  },
+  {
+   "name": "a park slid in from the map's edge is grouped where its chip is drawn: apart on their points, together once slid",
+   "slide": { "viewWidth": 300, "margin": 8, "air": 8, "stemInset": 16 },
+   "parks": [
+    { "id": "edge", "name": "Edge Park", "regionCode": "US-VA", "courses": 1, "at": { "x": 10, "y": 0 } },
+    { "id": "near", "name": "Near Park", "regionCode": "US-VA", "courses": 1, "at": { "x": 125, "y": 0 } }
+   ],
+   "groups": [{ "level": "region", "key": "US-VA", "members": [0, 1], "anchor": 0 }]
   },
   { "name": "no parks, no markers", "parks": [], "groups": [] }
  ],
@@ -364,7 +386,7 @@
   },
   { "name": "no parks have no fit", "points": [], "minZoom": 5, "camera": null }
  ],
- "tapBox": { "width": 176, "height": 68 },
+ "tapBox": { "width": 176, "height": 68, "groupWidth": 56 },
  "tapCases": [
   {
    "name": "a tap on the country marker comes closer and splits it",

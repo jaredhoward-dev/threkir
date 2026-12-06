@@ -25418,6 +25418,96 @@ abstract class AppLocalizations {
   /// **'Ultra'**
   String get racesDistanceUltra;
 
+  /// Filters sheet heading over the park course length bands on Races & courses
+  ///
+  /// In en, this message translates to:
+  /// **'Course length'**
+  String get racesCourseDistanceGroup;
+
+  /// Course length chip that turns the length filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Any length'**
+  String get racesCourseDistanceAny;
+
+  /// Course length band chip: courses up to about 5 km
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 5K'**
+  String get racesCourseDistanceUpTo5k;
+
+  /// Course length band chip: courses from about 5 km to about 10 km
+  ///
+  /// In en, this message translates to:
+  /// **'5K to 10K'**
+  String get racesCourseDistance5kTo10k;
+
+  /// Course length band chip: courses from about 10 km to a half marathon
+  ///
+  /// In en, this message translates to:
+  /// **'10K to half'**
+  String get racesCourseDistance10kToHalf;
+
+  /// Course length band chip: courses longer than a half marathon
+  ///
+  /// In en, this message translates to:
+  /// **'Longer than a half'**
+  String get racesCourseDistanceOverHalf;
+
+  /// Filters sheet heading over the park course surface chips (road, trail, mixed)
+  ///
+  /// In en, this message translates to:
+  /// **'Course surface'**
+  String get racesCourseSurfaceGroup;
+
+  /// Course surface chip that turns the surface filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Any surface'**
+  String get racesCourseSurfaceAny;
+
+  /// Filters sheet heading over the park course shape chips (loop, out and back, point to point)
+  ///
+  /// In en, this message translates to:
+  /// **'Course shape'**
+  String get racesCourseShapeGroup;
+
+  /// Course shape chip that turns the shape filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Any shape'**
+  String get racesCourseShapeAny;
+
+  /// Filters sheet heading over the hide-closed-courses chip
+  ///
+  /// In en, this message translates to:
+  /// **'Closed courses'**
+  String get racesCourseClosedGroup;
+
+  /// Chip that hides park courses that are closed now; also the active filter chip's label
+  ///
+  /// In en, this message translates to:
+  /// **'Hide closed courses'**
+  String get racesCourseHideClosed;
+
+  /// Explains the hide-closed-courses chip in the Filters sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves out courses that are closed now. Seasonal courses stay listed.'**
+  String get racesCourseClosedHint;
+
+  /// Run any time empty state when the course filters leave no park course
+  ///
+  /// In en, this message translates to:
+  /// **'No park courses match these filters.'**
+  String get racesAnyTimeNoFilterMatch;
+
+  /// Button on the Run any time empty state that turns every course filter off
+  ///
+  /// In en, this message translates to:
+  /// **'Clear course filters'**
+  String get racesClearCourseFilters;
+
   /// Opens the race's own page on the site that lists it, which carries the race details and, before race day, registration. Kept short so it fits beside Import my result on a phone-width race card
   ///
   /// In en, this message translates to:
@@ -36032,12 +36122,6 @@ abstract class AppLocalizations {
   /// **'Map of park courses'**
   String get parksMapLabel;
 
-  /// Parks map (issue #1508, decisions § 2663): the word beside the count disc on the chip standing for several crowded parks (the count itself is drawn in the disc, so this is the noun alone, pluralised for n); tapping the chip zooms in on them. n is how many parks.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {park} other {parks}}'**
-  String parksMapGroupNoun(int n);
-
   /// Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.
   ///
   /// In en, this message translates to:
@@ -36080,18 +36164,6 @@ abstract class AppLocalizations {
   /// **'United States'**
   String get parksPlaceUs;
 
-  /// Parks map (issue #1548): a group marker for a place whose marker overlapped n neighbouring places of the same kind and took them in, e.g. "Virginia +1". place is the first place's name. Web key parks.mapPlaceMore.
-  ///
-  /// In en, this message translates to:
-  /// **'{place} +{n}'**
-  String parksMapPlaceMore(String place, int n);
-
-  /// Parks map (issue #1548): the screen-reader form of parksMapPlaceMore, e.g. "Virginia and 1 more place". Web key parks.mapPlaceMoreSpoken.
-  ///
-  /// In en, this message translates to:
-  /// **'{place} and {n, plural, one {{n} more place} other {{n} more places}}'**
-  String parksMapPlaceMoreSpoken(String place, int n);
-
   /// Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.
   ///
   /// In en, this message translates to:
@@ -36115,6 +36187,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, one {{n} park here} other {{n} parks here}}'**
   String parksSheetHere(int n);
+
+  /// Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}'**
+  String parksSheetInPlace(int n, String place);
 
   /// Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView.
   ///
@@ -38723,6 +38801,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first}, and {second}'**
   String listAndEnd(String first, String second);
+
+  /// Title of the blocking page shown when the installed app is older than the minimum supported version
+  ///
+  /// In en, this message translates to:
+  /// **'Update required'**
+  String get updateRequiredTitle;
+
+  /// Body of the blocking update-required page; the installed version can no longer be used
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Threkir is no longer supported. Update to keep recording and syncing your activities. Your saved activities stay on this phone.'**
+  String get updateRequiredBody;
+
+  /// Button on the update-required page that opens the in-app update or the store listing
+  ///
+  /// In en, this message translates to:
+  /// **'Update Threkir'**
+  String get updateRequiredAction;
+
+  /// Dismissible top banner shown once when a newer recommended version exists
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of Threkir is available.'**
+  String get updateRecommendedMessage;
+
+  /// Action on the update-available banner that starts the update
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateRecommendedAction;
+
+  /// Banner shown when neither the in-app update nor the store listing could be opened
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the store. Update Threkir from the store app.'**
+  String get updateStoreFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -88,8 +88,11 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.doesNotMatch(ruleBody(map, ':global(.park-marker-chip) {'), /(^|[^-])height:/);
 	assert.match(map, /parseFloat\(getComputedStyle\(document\.documentElement\)\.fontSize\)/, 'the root font size is read');
 	assert.match(map, /markerBox\(rootFontPx\(\)\)/, 'the grouping box is read from the root font size');
-	assert.match(map, /const centres = clampedCentres\(/, 'grouping reads the slid-in chips');
-	assert.match(map, /at: centres\[i\]/, 'each park is grouped where its chip is drawn');
+	assert.match(map, /return chipEdgeShift\(x, chip, width, EDGE_MARGIN, chip \/ 2 - inset\);/, 'grouping reads the slid-in chips');
+	// Issue #1556: a group is a count bubble, not a named pill, and its
+	// marker sits on its anchor park, not its lead.
+	assert.match(map, /const at = parks\[g\.anchor\];/, 'a marker sits on its group\'s anchor');
+	assert.doesNotMatch(map, /park-group-place|park-group-zoom|mapPlaceMore/, 'a group bubble carries no place text');
 	// The stem inset follows the chip's height, measured or (for grouping)
 	// the box's, never a fixed 16 px (decisions § 2663).
 	assert.match(map, /stemInset\(chipHeights\[i\] \?\? 0\)/, 'the clamp reads each chip\'s measured height');

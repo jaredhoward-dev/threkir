@@ -11,6 +11,7 @@
 library api_client;
 
 export 'src/api_client.dart';
+export 'src/app_version_policy.dart';
 export 'src/chunk.dart';
 export 'src/direct_messages.dart';
 export 'src/effort_rank.dart';

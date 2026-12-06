@@ -54,6 +54,40 @@ export function featureFlagsStage(config) {
 }
 
 /**
+ * Writes each declared platform's minimum and recommended app versions
+ * through private.apply_app_version_policy (decisions § 2874). A platform
+ * absent from prod_config.json is not in the VALUES list, so it is never
+ * touched.
+ *
+ * @param {ProdConfig} config
+ * @returns {Stage}
+ */
+export function appVersionsStage(config) {
+	const entries = Object.entries(config.app_versions).sort(([a], [b]) => a.localeCompare(b));
+	const note = `${entries.length} platform(s) declared; a platform absent from prod_config.json is left untouched.`;
+	if (entries.length === 0) {
+		return { id: 'app-versions', title: 'App version policy', note, sql: 'select null::text as platform, null::text as action where false;\n' };
+	}
+	/** @param {string | null | undefined} v */
+	const opt = (v) => (v ? lit(v) : 'null::text');
+	const values = entries
+		.map(([platform, v]) => `(${lit(platform)}, ${opt(v?.minimum)}, ${opt(v?.recommended)}, ${opt(v?.signoff)})`)
+		.join(',\n  ');
+	return {
+		id: 'app-versions',
+		title: 'App version policy',
+		note,
+		sql:
+			'set local role service_role;\n' +
+			'create temp table prod_config_app_versions on commit drop as\n' +
+			'select v.platform, v.minimum, v.recommended,\n' +
+			'       private.apply_app_version_policy(v.platform, v.minimum, v.recommended) as action, v.signoff\n' +
+			`  from (values\n  ${values}\n) as v(platform, minimum, recommended, signoff);\n` +
+			'select platform, minimum, recommended, action, signoff from pg_temp.prod_config_app_versions order by platform;\n',
+	};
+}
+
+/**
  * The secret digests `supabase secrets list -o json` reports, for the
  * allow-listed names only. Anything else in the listing is dropped unread.
  *

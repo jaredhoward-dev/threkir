@@ -2136,6 +2136,16 @@ What the backend release's "Sync production state" calls to apply `apps/backend/
 
 Pinned by `prod_config_sync_test.sql` (37 assertions).
 
+#### App version policy — `private.app_version_policy` + `public.app_version_policy` (migration `20280124100000`, [decisions § 2874](../architecture/decisions.md))
+
+Per platform, the oldest store build the phone app may still run and the build it recommends (issue #1556). Set in `apps/backend/ops/prod_config.json` (`app_versions`) and written by the same release sync.
+
+- `private.app_version_policy (platform text pk check in ('android', 'ios'), minimum_version text, recommended_version text, updated_at timestamptz)` — both versions nullable (null = no floor / no prompt) and CHECKed to `major[.minor[.patch]]`. RLS on with no policy; no role holds a grant.
+- `private.apply_app_version_policy(p_platform, p_minimum, p_recommended)` → text — `created` / `updated` / `unchanged`, and an unchanged row writes nothing. Refuses (`22023`) an unknown platform, a malformed version and a recommended version below the minimum, compared part by part as numbers (`private.app_version_parts`). Service role only.
+- `public.app_version_policy(p_platform text)` → `table (minimum_version text, recommended_version text)` — the one platform's row, or none. SECURITY DEFINER, `search_path = ''`, EXECUTE to `anon`, `authenticated` and `service_role`: an old build must be told before anyone signs in. `ApiClient.fetchAppVersionPolicy` reads it; the app treats a failed or empty read as no policy.
+
+Pinned by `app_version_policy_test.sql` (19 assertions).
+
 ---
 
 #### pg_cron schedules
@@ -2678,10 +2688,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 291 migrations write a function-level `from public, anon` revoke
-today (268 as `revoke execute`, 35 as `revoke all`); it is the house form for
+trigger calls). 292 migrations write a function-level `from public, anon` revoke
+today (269 as `revoke execute`, 35 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 868 migrations in version order and fails the PR on
+keeps it — it replays all 869 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

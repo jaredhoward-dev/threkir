@@ -57,6 +57,13 @@ class RunAnyTimeSection extends StatefulWidget {
   /// way out but the field itself.
   final VoidCallback? onClearQuery;
 
+  /// The tab's course filters (issue #1556), applied to every course before
+  /// the search and the order ([courseMatchesFilters]).
+  final CourseFilters filters;
+
+  /// Turns every course filter off, offered when they leave nothing.
+  final VoidCallback? onClearFilters;
+
   const RunAnyTimeSection({
     super.key,
     required this.api,
@@ -64,6 +71,8 @@ class RunAnyTimeSection extends StatefulWidget {
     this.limit = kRunAnyTimeLimit,
     this.query = '',
     this.onClearQuery,
+    this.filters = CourseFilters.none,
+    this.onClearFilters,
   });
 
   @override
@@ -284,8 +293,24 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   /// The parks the search keeps (every one when there is none) and the
   /// courses it finds by their own name, each in order and cut to [limit].
   _Listing _listing() {
+    final filters = widget.filters;
+    final kept = courseFilterCount(filters) == 0
+        ? _courses
+        : [
+            for (final e in _courses)
+              if (courseMatchesFilters(
+                CourseFacets(
+                  distanceM: e.course.distanceM,
+                  surface: e.course.surface,
+                  shape: e.course.courseShape,
+                  status: e.course.status,
+                ),
+                filters,
+              ))
+                e,
+          ];
     final hits = anyTimeSearchHits(
-      _courses,
+      kept,
       (e) => AnyTimeSearchView(
         parkId: e.park.park.id,
         courseName: e.course.name,
@@ -295,7 +320,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       parkSearchTerms(widget.query),
     );
     final byPark = <String, _Park>{};
-    for (final e in _courses) {
+    for (final e in kept) {
       byPark
           .putIfAbsent(e.park.park.id, () => (park: e.park, courses: []))
           .courses
@@ -337,6 +362,20 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     final parks = listing!.parks;
     final ordered = listing.courses;
     final empty = parks.isEmpty && ordered.isEmpty;
+    if (empty && courseFilterCount(widget.filters) > 0) {
+      return [
+        EmptyState(
+          key: const Key('races-any-time-no-filter-match'),
+          icon: Icons.filter_alt_off,
+          title: l10n.racesAnyTimeNoFilterMatch,
+          ctaLabel: widget.onClearFilters == null
+              ? null
+              : l10n.racesClearCourseFilters,
+          ctaIcon: Icons.close,
+          onCta: widget.onClearFilters,
+        ),
+      ];
+    }
     if (empty && widget.query.trim().isNotEmpty) {
       return [
         EmptyState(

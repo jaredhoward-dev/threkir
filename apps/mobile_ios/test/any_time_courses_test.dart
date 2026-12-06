@@ -38,6 +38,19 @@ final List<Map<String, dynamic>> _parkSearchCases = ((jsonDecode(
         as Map<String, dynamic>)['cases'] as List)
     .cast<Map<String, dynamic>>();
 
+/// The Dart reader of `fixtures/course_filter_cases.json`, the case table
+/// this pair shares with web's `any_time_courses.test.ts`.
+final Map<String, dynamic> _courseFilterCases = jsonDecode(
+        File('../../fixtures/course_filter_cases.json').readAsStringSync())
+    as Map<String, dynamic>;
+
+CourseFilters _filtersOf(Map<String, dynamic> f) => CourseFilters(
+      distance: f['distance'] as String?,
+      surface: f['surface'] as String?,
+      shape: f['shape'] as String?,
+      hideClosed: f['hideClosed'] as bool,
+    );
+
 void main() {
   test('without an origin, region then park then distance then name', () {
     final rows = orderAnyTimeCourses(
@@ -289,5 +302,74 @@ void main() {
       expect(creek.parkIds, ['swift']);
       expect(creek.courses, isEmpty);
     });
+  });
+
+  test(
+      'courseDistanceBand: contiguous bands cut at the race bands upper '
+      'tolerances (shared fixture)', () {
+    final bands =
+        (_courseFilterCases['bands'] as List).cast<Map<String, dynamic>>();
+    expect(bands, isNotEmpty);
+    for (final c in bands) {
+      expect(courseDistanceBand((c['distanceM'] as num).toDouble()),
+          c['band'] as String?,
+          reason: jsonEncode(c));
+    }
+    expect(courseDistanceBand(double.nan), isNull);
+    expect(courseDistanceBand(double.infinity), isNull);
+  });
+
+  test('courseDistanceBand: every readable distance lands in an offered band',
+      () {
+    for (final m in [
+      0.0, 1.0, 5499.9, 5500.0, 10999.9, 11000.0, 21999.9, 22000.0, 1e6, //
+    ]) {
+      final band = courseDistanceBand(m);
+      expect(band != null && courseDistanceBands.contains(band), isTrue,
+          reason: '$m');
+    }
+  });
+
+  test('courseMatchesFilters: every set facet holds (shared fixture)', () {
+    final cases =
+        (_courseFilterCases['cases'] as List).cast<Map<String, dynamic>>();
+    expect(cases, isNotEmpty);
+    for (final c in cases) {
+      final course = c['course'] as Map<String, dynamic>;
+      expect(
+        courseMatchesFilters(
+          CourseFacets(
+            distanceM: (course['distanceM'] as num).toDouble(),
+            surface: course['surface'] as String?,
+            shape: course['shape'] as String,
+            status: course['status'] as String,
+          ),
+          _filtersOf(c['filters'] as Map<String, dynamic>),
+        ),
+        c['expected'] as bool,
+        reason: jsonEncode(c),
+      );
+    }
+  });
+
+  test('courseMatchesFilters: an unreadable distance fails a distance filter, '
+      'passes none', () {
+    const course = CourseFacets(
+        distanceM: double.nan, surface: 'trail', shape: 'loop', status: 'open');
+    expect(courseMatchesFilters(course, CourseFilters.none), isTrue);
+    expect(
+        courseMatchesFilters(course, const CourseFilters(distance: 'upTo5k')),
+        isFalse);
+  });
+
+  test('courseFilterCount: one per set facet (shared fixture)', () {
+    final counts =
+        (_courseFilterCases['counts'] as List).cast<Map<String, dynamic>>();
+    for (final c in counts) {
+      expect(courseFilterCount(_filtersOf(c['filters'] as Map<String, dynamic>)),
+          c['count'] as int,
+          reason: jsonEncode(c));
+    }
+    expect(courseFilterCount(CourseFilters.none), 0);
   });
 }
