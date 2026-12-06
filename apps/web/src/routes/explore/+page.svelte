@@ -132,7 +132,9 @@
 			list: next.list ?? listOpen,
 			sort: next.sort ?? sort,
 		});
-		void goto(href, { replace: !push, reset: false });
+		// A rewrite in place keeps the open card: goto would otherwise clear
+		// page.state, so clearing the search after picking a result closed it.
+		void goto(href, { replace: !push, reset: false, state: push ? {} : page.state });
 	}
 
 	let queryTimer: ReturnType<typeof setTimeout> | undefined;
