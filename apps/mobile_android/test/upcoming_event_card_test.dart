@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:ui_kit/ui_kit.dart';
 import '../lib/social_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/top_banner.dart';
 import '../lib/widgets/upcoming_event_card.dart';
 
 EventView _event({
@@ -50,7 +53,74 @@ Future<void> _pump(
   );
 }
 
+class _ClubsSocial extends SocialService {
+  final reads = <Completer<List<ClubView>>>[];
+
+  @override
+  Future<List<ClubView>> fetchMyClubs() {
+    final c = Completer<List<ClubView>>();
+    reads.add(c);
+    return c.future;
+  }
+}
+
+Future<void> _pumpOpener(
+    WidgetTester tester, SocialService social, EventView event) {
+  return tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => UpcomingEventCard(
+            event: event,
+            onTap: () => openUpcomingEvent(context, social, event),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
+  // Issue #1374 (NS-11, NS-12 class): the card read the runner's clubs before
+  // opening the event, so a double tap read twice and could open two details,
+  // and a club it could not find left the tap doing nothing.
+  group('openUpcomingEvent', () {
+    testWidgets('a second tap during the clubs read is dropped',
+        (tester) async {
+      final social = _ClubsSocial();
+      final event = _event();
+      await _pumpOpener(tester, social, event);
+      await tester.tap(find.byType(UpcomingEventCard));
+      await tester.tap(find.byType(UpcomingEventCard));
+      await tester.pump();
+      expect(social.reads, hasLength(1));
+      social.reads.single.complete(const []);
+      await tester.pump();
+      await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
+    });
+
+    testWidgets('a club it cannot find says so, and Retry reads again',
+        (tester) async {
+      final social = _ClubsSocial();
+      final event = _event();
+      await _pumpOpener(tester, social, event);
+      await tester.tap(find.byType(UpcomingEventCard));
+      await tester.pump();
+      social.reads.single.complete(const []);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("Couldn't open this event."), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(social.reads, hasLength(2));
+      social.reads.last.complete(const []);
+      await tester.pump();
+      await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
+    });
+  });
+
   group('UpcomingEventCard', () {
     testWidgets('renders the event title', (tester) async {
       await _pump(tester, _event(title: 'Parkrun Saturday'));

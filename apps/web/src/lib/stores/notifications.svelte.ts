@@ -61,6 +61,11 @@ class NotificationStore {
 		this.unreadCount = Math.max(0, this.unreadCount - by);
 	}
 
+	/// Undoes [decrement] for a mark-read the server refused.
+	increment(by = 1) {
+		this.unreadCount += by;
+	}
+
 	/// Optimistic "all read" — zeroes the badge but keeps the Realtime
 	/// channel live so a notification arriving after a mark-all still
 	/// bumps the badge. Distinct from `clear()`, which is the logout-only

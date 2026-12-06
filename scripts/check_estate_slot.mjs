@@ -6,8 +6,9 @@
 // project's slot from running/ to threkir/. The Terraform `secrets_file`
 // defaults moved with it, because a stale default fails `terraform plan` with
 // file-not-found. The bin/ operator scripts did not, because each named the
-// slot for itself and a stale name fails quietly: sops-init.sh and
-// secret-set.sh would have written into a slot no creation rule covers, and
+// slot for itself and a stale name fails quietly: sops-init.sh and the
+// since-removed secret-set.sh would have written into a slot no creation rule
+// covers, and
 // aws-preflight.sh stopped finding the account pin, which turned its
 // wrong-account check from a hard failure into a warning. The rename moved the
 // scripts' COMMENTS and not their values, and read as complete.

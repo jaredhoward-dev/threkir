@@ -33,6 +33,7 @@ import {
 	mapStartZoneColour,
 	mapFinishZoneColour,
 	mapBoxInk,
+	mapPinInk,
 	MAP_ZONE_FILL_OPACITY,
 	mapTrackLine,
 	MAP_ARROW_INK,
@@ -429,6 +430,15 @@ test('a box name tag reads AA: its ink on its own box colour', () => {
 		for (const fill of [mapStartZoneColour(dark), mapFinishZoneColour(dark)]) {
 			const ratio = contrast(mapBoxInk(dark), fill);
 			assert.ok(ratio >= 4.5, `ink ${mapBoxInk(dark)} on ${fill}: ${ratio.toFixed(3)}:1`);
+		}
+	}
+});
+
+test('a waypoint pin number reads AA on every fill it takes (#1374 A11Y-7)', () => {
+	for (const dark of [true, false]) {
+		for (const fill of [mapStartColour(dark), mapFinishColour(dark), mapDraftLine(dark)]) {
+			const ratio = contrast(mapPinInk(dark), fill);
+			assert.ok(ratio >= 4.5, `pin ink ${mapPinInk(dark)} on ${fill}: ${ratio.toFixed(3)}:1`);
 		}
 	}
 });

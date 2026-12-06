@@ -10,7 +10,7 @@
 # The creation rules + KMS ARNs for those files live in
 # ../infra-secrets/.sops.yaml. `bin/sops-init.sh <env>` wires this project's
 # per-env KMS ARN (from `terraform output kms_key_arn`) into that estate config
-# and seeds the encrypted file; `bin/secret-set.sh <env> <KEY>` edits it. The
+# and seeds the encrypted file; `AWS_PROFILE=threkir sops <that file>` edits it. The
 # Terraform `sops_file` data source in infra/envs/<env>/main.tf reads the
 # external path (the `secrets_file` var, default
 # ../infra-secrets/threkir/<env>.sops.yaml).

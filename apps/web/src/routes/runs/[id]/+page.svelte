@@ -750,15 +750,20 @@
 		showDeleteConfirm = true;
 	}
 
+	/// The dialog stays open, spinner on and both buttons locked, until the
+	/// delete settles, so a slow network cannot read as nothing happening and
+	/// invite a second confirm (issue #1374 FS-13).
 	async function confirmDelete() {
 		if (!run) return;
-		showDeleteConfirm = false;
 		try {
 			await deleteRun(run.id);
-			goto('/runs');
 		} catch (e) {
+			showDeleteConfirm = false;
 			showToast(m('runDetail.deleteFailed', { error: errorCopy(e, m, 'runDetail.deleteFailed') }), 'error');
+			return;
 		}
+		showDeleteConfirm = false;
+		await goto('/runs');
 	}
 
 	/// The owner's privacy zones as last loaded, or null while they are not

@@ -5,10 +5,6 @@ import '../l10n/gen/app_localizations.dart';
 import 'log_sheet.dart';
 import '../screen_names.dart';
 
-// The docked centre Log FAB sits with its centre on the top edge of the 64 dp
-// BottomAppBar (`centerDocked`), so its centre is this far above the screen
-// bottom. The fan items radiate out from that anchor.
-const double _kBarHeight = 64;
 // Radius of the arc the three icons sit on, measured from the FAB centre.
 // The radius has to keep `_kItemWidth <= 0.74 * _kArcRadius` (0.74 is the
 // side slots' horizontal unit): below that the top-centre item's label runs
@@ -34,7 +30,7 @@ const List<Offset> _kSlotUnits = [
 // the pair lopsided, so they take the two flanking slots instead.
 const List<int> _kPairSlots = [1, 2];
 
-// Slot units when fanning from an [anchor] (the NavigationRail Log button on
+// Slot units for [LogDialFan.right] (the NavigationRail Log button on
 // expanded layouts): a shallow arc opening to the right of the anchor.
 const List<Offset> _kAnchoredSlotUnits = [
   Offset(1, 0), // directly right — the recent action
@@ -42,8 +38,13 @@ const List<Offset> _kAnchoredSlotUnits = [
   Offset(0.67, -0.74), // right, below
 ];
 
+/// Which way the arc opens from its anchor: up over the docked centre button,
+/// or right of the NavigationRail's Log button.
+enum LogDialFan { up, right }
+
 /// Fan the capture actions (Run / Lift / Food, less any switched off) out as labelled buttons
-/// in a shallow arc around the centre Log FAB, over a dismiss scrim. Resolves
+/// in a shallow arc around the Log button at [anchor], its global centre,
+/// over a dismiss scrim. Resolves
 /// to the picked [LogAction], or null on scrim tap / back — same contract as
 /// [showLogSheet] so the caller (HomeScreen) still owns the navigation.
 /// Distinct from the History Log FAB, which keeps the bottom sheet.
@@ -53,13 +54,17 @@ const List<Offset> _kAnchoredSlotUnits = [
 /// overlay entry, back reached past the open fan and closed the app with it
 /// still on screen. The route carries no transition of its own — the arc's
 /// own stagger is the entrance.
+///
+/// The anchor is the button's measured centre, never a bar height assumed
+/// here: the bottom bar grows with the text scale (56-96 dp), and a fixed
+/// 64 dp opened the fan up to 32 dp below its button at large text (IK-7).
 Future<LogAction?> showLogSpeedDial({
   required BuildContext context,
+  required Offset anchor,
+  LogDialFan fan = LogDialFan.up,
   LogAction? recent,
   Set<LogAction> hidden = const {},
-  Offset? anchor,
 }) {
-  final fabCentreFromBottom = MediaQuery.paddingOf(context).bottom + _kBarHeight;
   return Navigator.of(context).push<LogAction>(
     PageRouteBuilder<LogAction>(
       settings: ScreenName.logMenu.settings,
@@ -70,8 +75,8 @@ Future<LogAction?> showLogSpeedDial({
       pageBuilder: (_, _, _) => _LogSpeedDial(
         recent: recent,
         hidden: hidden,
-        fabCentreFromBottom: fabCentreFromBottom,
         anchor: anchor,
+        fan: fan,
       ),
     ),
   );
@@ -80,18 +85,16 @@ Future<LogAction?> showLogSpeedDial({
 class _LogSpeedDial extends StatefulWidget {
   final LogAction? recent;
   final Set<LogAction> hidden;
-  final double fabCentreFromBottom;
 
-  /// Global centre of the launching button. Null means the default
-  /// bottom-docked centre FAB; non-null fans the arc to the right of the
-  /// anchor instead (the NavigationRail Log button on expanded layouts).
-  final Offset? anchor;
+  /// Global centre of the launching button.
+  final Offset anchor;
+  final LogDialFan fan;
 
   const _LogSpeedDial({
     required this.recent,
     required this.hidden,
-    required this.fabCentreFromBottom,
     required this.anchor,
+    required this.fan,
   });
 
   @override
@@ -134,7 +137,6 @@ class _LogSpeedDialState extends State<_LogSpeedDial>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final actions = orderedLogActions(widget.recent, hidden: widget.hidden);
-    final screen = MediaQuery.sizeOf(context);
     return Stack(
       children: [
         Positioned.fill(
@@ -162,7 +164,7 @@ class _LogSpeedDialState extends State<_LogSpeedDial>
           child: Stack(
             children: [
               for (var i = 0; i < actions.length; i++)
-                _item(context, l10n, actions[i], i, actions.length, screen),
+                _item(context, l10n, actions[i], i, actions.length),
             ],
           ),
         ),
@@ -176,7 +178,6 @@ class _LogSpeedDialState extends State<_LogSpeedDial>
     LogAction action,
     int index,
     int count,
-    Size screen,
   ) {
     final theme = Theme.of(context);
     final (icon, label) = switch (action) {
@@ -185,8 +186,10 @@ class _LogSpeedDialState extends State<_LogSpeedDial>
       LogAction.food => (Icons.restaurant, l10n.logFood),
     };
     final slot = count == 2 ? _kPairSlots[index] : index;
-    final unit =
-        widget.anchor == null ? _kSlotUnits[slot] : _kAnchoredSlotUnits[slot];
+    final unit = switch (widget.fan) {
+      LogDialFan.up => _kSlotUnits[slot],
+      LogDialFan.right => _kAnchoredSlotUnits[slot],
+    };
     // Stagger the entrance so the icons pop out of the button in turn.
     final start = (index / count) * 0.4;
     final anim = CurvedAnimation(
@@ -261,12 +264,9 @@ class _LogSpeedDialState extends State<_LogSpeedDial>
         // Anchored on the icon's top edge, never the item's bottom: the label
         // wraps to a second line in the longer locales, so a bottom-anchored
         // item would shove its own icon off the arc by its label's height.
-        final iconTop = anchor == null
-            ? screen.height - widget.fabCentreFromBottom - up - _kItemSize / 2
-            : anchor.dy - up - _kItemSize / 2;
         return Positioned(
-          left: (anchor?.dx ?? screen.width / 2) + dx - _kItemWidth / 2,
-          top: iconTop,
+          left: anchor.dx + dx - _kItemWidth / 2,
+          top: anchor.dy - up - _kItemSize / 2,
           child: Opacity(
             opacity: _controller.value.clamp(0.0, 1.0),
             child: Transform.scale(scale: 0.6 + 0.4 * _controller.value, child: child),

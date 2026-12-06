@@ -649,6 +649,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         if (picked == null || !mounted) return;
         await _react(m, picked == current ? null : picked);
       case 'edit':
+        // single-flight: the read above is the 'react' branch; this branch awaits only the sheet.
         final row = await showDialog<DirectMessageRow>(
           context: context,
           builder: (_) => DmEditMessageDialog(

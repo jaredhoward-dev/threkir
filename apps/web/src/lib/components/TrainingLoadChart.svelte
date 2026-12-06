@@ -4,6 +4,7 @@
 	import { formatInteger } from '#lib/format/number.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
+	import { trainingLoadSummaryParams } from '#lib/components/chart_a11y.ts';
 	import type { TrainingLoadPoint } from '#lib/training/training_load.ts';
 
 	interface Props {
@@ -14,6 +15,7 @@
 		lowConfidence?: boolean;
 	}
 	let { points, hasHr, lowConfidence = false }: Props = $props();
+	const uid = $props.id();
 
 	// Fixed viewBox; we let the host stretch the SVG and use
 	// preserveAspectRatio so points stay legible at any width.
@@ -92,6 +94,13 @@
 		const dt = new Date(y, m - 1, d);
 		return dt.toLocaleDateString(activeFormatLocale(), { month: 'short', day: 'numeric' });
 	}
+
+	// The legend reads only the latest day; this says where each line went.
+	let summary = $derived(
+		points.length === 0
+			? ''
+			: t('trainingLoad.chartSummary', trainingLoadSummaryParams(points, fmtNum, fmtDateLabel)),
+	);
 </script>
 
 <div class="training-load">
@@ -155,6 +164,7 @@
 					class="chart-svg"
 					role="img"
 					aria-label={t('trainingLoad.chartAriaLabel')}
+					aria-describedby="{uid}-summary"
 				>
 					{#each ticks as tick (tick.value)}
 						{#if tick.value !== 0}
@@ -178,6 +188,7 @@
 					<path d={pathFor('atl')} class="line fatigue" />
 					<path d={pathFor('tsb')} class="line form" />
 				</svg>
+				<p id="{uid}-summary" class="visually-hidden" data-testid="training-load-chart-summary">{summary}</p>
 			</div>
 			<div class="x-labels">
 				<span>{fmtDateLabel(firstDate)}</span>

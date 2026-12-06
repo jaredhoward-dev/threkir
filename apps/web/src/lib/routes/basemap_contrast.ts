@@ -118,6 +118,15 @@ export function mapBoxInk(darkBasemap: boolean): string {
 	return mapLabelHalo(darkBasemap);
 }
 
+/// The number on a route-builder waypoint pin, whose fill is the start, the
+/// finish or the draft-line colour of its basemap. A fixed white read 2.28,
+/// 3.76 and 2.54:1 on the bright dark-basemap rungs (#1374 A11Y-7), so it
+/// takes the same two values as [mapBoxInk]: white on the deep light rungs,
+/// near-black on the bright dark ones, held to AA on all three fills.
+export function mapPinInk(darkBasemap: boolean): string {
+	return mapLabelHalo(darkBasemap);
+}
+
 /// The boxes' fill opacity. The wash is decoration, as the privacy zone's is:
 /// the full-strength outline and edge carry the floor, and at this opacity the
 /// cased edge still stands clear of the fill beside it.

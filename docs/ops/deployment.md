@@ -282,7 +282,7 @@ Both receivers now also accept the secret from an `X-Webhook-Secret` header, pre
 
 Until step 4 lands, treat the secret as compromised-if-logs-are: the channel is authenticated but not confidential. Recorded in [decisions.md § 567](../architecture/decisions.md).
 
-**Operator scripts.** The AWS-side rotation flows are wrapped in [`bin/`](../../bin/README.md): `secret-set.sh <env> <KEY>` (rewrite a single sops-encrypted Lambda secret without opening an editor), `key-rotate.sh <env>` (re-encrypt under a new KMS key when the key itself is replaced), and `onboard-operator.sh <arn>` (grant a second human/role decrypt access on the env's KMS key). All take input via stdin / file / prompt — nothing routes secrets through argv or shell history.
+**Setting a secret and the operator scripts.** Setting or rotating a Lambda secret is the estate's plain sops edit, with no wrapper: `AWS_PROFILE=threkir sops ../infra-secrets/threkir/<env>.sops.yaml` opens the decrypted file in the editor and re-encrypts it on save, so the value never passes through argv or shell history; commit it in the estate repo and re-run `bin/deploy-<env>.sh`. The KMS-side flows are wrapped in [`bin/`](../../bin/README.md): `key-rotate.sh <env>` (re-encrypt under a new KMS key when the key itself is replaced) and `onboard-operator.sh <arn>` (grant a second human/role decrypt access on the env's KMS key).
 
 **Lambda env rotations need an alias repoint.** An env-only `terraform apply` publishes a new Lambda version but the eight web Lambdas' `live` aliases are CI-owned and stay behind, still serving the previous version's frozen env — the rotated secret isn't live until the alias moves (issue #590 defect 2). `bin/deploy-preview.sh` / `bin/deploy-prod.sh` repoint them automatically after every apply of `infra/envs/<env>`, holding any alias that was already behind before the apply (a possible rollback) with a warning, and exit non-zero naming the manual command if the repoint fails ([decisions § 1825](../architecture/decisions.md)). An apply made any other way — a bare `terraform apply` — still needs `bin/lambda-alias-sync.sh <env>` afterwards (or a `web@*` release, whose deploy repoints the aliases anyway).
 
@@ -1030,8 +1030,8 @@ state. Do this under the operator's own SSO profile, preview first:
 4. Verify the decrypt works end to end — one `/api/coach` turn on a cold
    container. An `AccessDeniedException` in the function's log means the
    execution role lost its `kms:Decrypt` on the env's secrets CMK.
-5. Repeat for `prod`. Rotating a secret afterwards is `bin/secret-set.sh` **plus
-   a re-apply** — the blob is a resource, so a function holding the old one
+5. Repeat for `prod`. Rotating a secret afterwards is
+   `AWS_PROFILE=threkir sops ../infra-secrets/threkir/<env>.sops.yaml` **plus a re-apply** — the blob is a resource, so a function holding the old one
    decrypts the old value.
 
 ### Legal pages — before public launch

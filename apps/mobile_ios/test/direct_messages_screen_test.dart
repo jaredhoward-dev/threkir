@@ -25,6 +25,8 @@ import '../lib/widgets/error_state.dart';
 import '../lib/widgets/sign_in_required_state.dart';
 import '../lib/widgets/undo_bar.dart';
 import 'pump_until.dart';
+import 'worst_case_layout.dart'
+    show worstCaseApp, worstCaseTestWidgets;
 
 const _me = 'me';
 const _partner = 'p-1';
@@ -689,6 +691,35 @@ void main() {
 
       expect(find.byKey(const ValueKey('dm-unread-p-1')), findsNothing);
     });
+  });
+
+  // Issue #1374 TO-6 / TO-8: the conversation at the worst case, with a long
+  // name in the bar, messages both ways, Seen, and the composer.
+  worstCaseTestWidgets('A direct message thread', (tester, locale) async {
+    final api = _FakeApi()
+      ..newest = [
+        _msg('m1',
+            minute: 1,
+            body: 'Are you running the long route along the river tomorrow?'),
+        _msg('m2',
+            from: _me,
+            minute: 2,
+            body: 'Yes, from the north gate at six',
+            seenAt: DateTime.utc(2026, 10, 14, 9)),
+      ];
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: MessageThreadScreen(
+        api: api,
+        partnerId: _partner,
+        partnerName: 'Ada Lovelace-Byron of the Tuesday tempo crew',
+        pollInterval: _quiet,
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Yes, from the north gate at six'), findsOneWidget);
+    expect(find.byKey(const ValueKey('message-composer')), findsOneWidget);
   });
 
   group('MessageThreadScreen', () {

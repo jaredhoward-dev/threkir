@@ -33,6 +33,7 @@ import '../widgets/official_badge.dart';
 import '../widgets/plan_meta_item.dart';
 import '../widgets/plan_overlap_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import 'plan_detail_screen.dart';
 import '../screen_names.dart';
@@ -325,6 +326,7 @@ class PlanLibraryPreviewScreen extends StatefulWidget {
 class _PlanLibraryPreviewScreenState extends State<PlanLibraryPreviewScreen> {
   DateTime _startDate = _nextMonday();
   bool _cloning = false;
+  final _cloneFlight = SingleFlight();
 
   List<PlanWeekRow> _weeks = const [];
   List<PlanWorkoutRow> _workouts = const [];
@@ -472,7 +474,7 @@ class _PlanLibraryPreviewScreenState extends State<PlanLibraryPreviewScreen> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: _cloning ? null : _clone,
+            onPressed: _cloning ? null : () => _cloneFlight.openOnce(_clone),
             icon: _cloning
                 ? const SizedBox(
                     width: 16,

@@ -8,6 +8,7 @@ import '../l10n/locale_support.dart';
 import '../park_courses.dart' show BoardPeriod, RunParkCourseTime;
 import '../preferences.dart' show formatEffortTime;
 import '../screens/park_courses_screen.dart';
+import 'single_flight.dart';
 import 'top_banner.dart';
 import '../screen_names.dart';
 
@@ -30,7 +31,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
   List<RunParkCourseTime> _times = const [];
   bool _loading = true;
   bool _failed = false;
-  bool _opening = false;
+  final _opening = SingleFlight();
 
   @override
   void initState() {
@@ -66,9 +67,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     }
   }
 
-  Future<void> _open(RunParkCourseTime t) async {
-    if (_opening) return;
-    _opening = true;
+  Future<void> _open(RunParkCourseTime t) => _opening.openOnce(() async {
     try {
       final found = await widget.api
           .fetchParkCourseBySlugs(t.parkSlug, t.courseSlug)
@@ -93,10 +92,8 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
       if (!mounted) return;
       showTopBanner(
           context, AppLocalizations.of(context).runDetailParkCourseOpenFailed);
-    } finally {
-      _opening = false;
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

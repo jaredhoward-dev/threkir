@@ -488,3 +488,27 @@ test('accessibility: a map that adds controls is a region, never an image', () =
 	assert.deepEqual(offenders, [], `maps with controls marked role="img":\n${offenders.join('\n')}`);
 });
 
+
+// #1374 A11Y-2. A live region is read again on every change, so a clock
+// inside one talks every second over the rest of the page. role="timer" is
+// implicitly aria-live="off"; a timer speaks its marks through a separate
+// status region instead (RestTimer.svelte). The mobile twin is
+// `live_region_guard_test.dart`.
+test('accessibility: no timer is a live region', () => {
+	const roots = [resolve(__dirname), resolve(__dirname, '..', 'routes')];
+	const offenders: string[] = [];
+	const walk = (dir: string) => {
+		for (const e of readdirSync(dir, { withFileTypes: true })) {
+			const p = resolve(dir, e.name);
+			if (e.isDirectory()) walk(p);
+			else if (e.name.endsWith('.svelte')) {
+				const src = readFileSync(p, 'utf-8');
+				for (const m of src.matchAll(/<[a-z]+\b[^>]*\brole="timer"[^>]*>/g)) {
+					if (/aria-live="(polite|assertive)"/.test(m[0])) offenders.push(p);
+				}
+			}
+		}
+	};
+	roots.forEach(walk);
+	assert.deepEqual(offenders, [], `timers marked as live regions:\n${offenders.join('\n')}`);
+});
