@@ -6879,6 +6879,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "このまま保存",
 	"gym.session.rest": "休憩",
 	"gym.session.restRemaining": "{seconds}秒",
+	"gym.session.restAnnounce": "休憩、残り{seconds, plural, other {#秒}}",
 	"gym.session.restSkip": "休憩をスキップ",
 	"gym.session.target": "目標",
 	"gym.session.noTarget": "目標なし",

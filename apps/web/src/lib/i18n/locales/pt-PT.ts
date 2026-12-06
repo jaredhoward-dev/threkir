@@ -6883,6 +6883,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "Guardar como está",
 	"gym.session.rest": "Descanso",
 	"gym.session.restRemaining": "{seconds}s",
+	"gym.session.restAnnounce": "Descanso, {seconds, plural, one {falta # segundo} other {faltam # segundos}}",
 	"gym.session.restSkip": "Ignorar descanso",
 	"gym.session.target": "Meta",
 	"gym.session.noTarget": "Sem meta",

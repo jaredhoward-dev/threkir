@@ -6903,6 +6903,7 @@ export const en = {
 	"gym.draft.saveAsIs": "Save as is",
 	"gym.session.rest": "Rest",
 	"gym.session.restRemaining": "{seconds}s",
+	"gym.session.restAnnounce": "Rest, {seconds, plural, one {# second} other {# seconds}} left",
 	"gym.session.restSkip": "Skip rest",
 	"gym.session.target": "Target",
 	"gym.session.noTarget": "No target",
