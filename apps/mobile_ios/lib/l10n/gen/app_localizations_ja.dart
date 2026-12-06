@@ -3266,6 +3266,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return '$distance の標高：最低 $min、最高 $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$distance 地点で $elevation';
   }
@@ -6108,6 +6113,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventNotFound => 'イベントが見つかりません。';
+
+  @override
+  String get upcomingEventOpenFailed => 'このイベントを開けませんでした。';
 
   @override
   String get eventLoadError => 'このイベントを読み込めませんでした。再試行してください。';

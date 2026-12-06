@@ -1322,7 +1322,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// Tap on the centre Log button: the primary capture action for this user.
   /// While a run records it is the way back to it instead. Docked over the
   /// Run page it is that page's Start, or the countdown's Cancel.
-  void _onLogTap({Offset? anchor}) {
+  void _onLogTap(Offset anchor, LogDialFan fan) {
     if (_centreIsStarting) return;
     if (_centreIsStart) {
       runStartRequests.request(RunStartRequest.start);
@@ -1335,7 +1335,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (runRecordingActive.value || _runIsPrimary) {
       _performLogAction(LogAction.run);
     } else {
-      _openLogMenu(anchor: anchor);
+      _openLogMenu(anchor, fan);
     }
   }
 
@@ -1484,12 +1484,13 @@ class _HomeScreenState extends State<HomeScreen>
   // The centre Log button fans the three capture actions up above itself
   // (speed-dial) rather than opening a bottom sheet; the History Log FAB keeps
   // the sheet.
-  Future<void> _openLogMenu({Offset? anchor}) async {
+  Future<void> _openLogMenu(Offset anchor, LogDialFan fan) async {
     final picked = await showLogSpeedDial(
       context: context,
+      anchor: anchor,
+      fan: fan,
       recent: logActionFromWire(widget.preferences.lastLogType),
       hidden: _hiddenLogActions,
-      anchor: anchor,
     );
     if (picked != null) _performLogAction(picked);
   }
@@ -1750,6 +1751,7 @@ class _HomeScreenState extends State<HomeScreen>
     // nothing when the flag is null or the user is on the free
     // tier — zero footprint in the common case.
     final expanded = widthClassOf(context) == WidthClass.expanded;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     // The phone Scaffold resizes for the keyboard so each page's own fields
     // stay above it, and a docked FAB rides up with the content bottom:
     // over a page it would cover that page's controls (the recorder's
@@ -1845,13 +1847,16 @@ class _HomeScreenState extends State<HomeScreen>
           // (`SafeArea(bottom: false)` on dashboard and You), so without this
           // the last card on a tablet sits under the gesture / nav bar.
           // `SafeArea` both pads and removes, so a page sees the same zero
-          // either way (decisions § 538); left / right stay for the pages.
+          // either way (decisions § 538). The sides are taken here too, so no
+          // page sits under a side navigation bar or a cutout in landscape
+          // (IK-10); only the rail's own side is left, which the rail already
+          // clears, or the body would be inset twice.
           Expanded(
             key: const ValueKey('shell-body'),
             child: SafeArea(
               top: false,
-              left: false,
-              right: false,
+              left: !(expanded && !rtl),
+              right: !(expanded && rtl),
               bottom: expanded,
               child: DockedFabInset(
                 height: expanded || keyboardUp ? 0 : kDockedFabOverhang,
@@ -1950,9 +1955,9 @@ class _HomeScreenState extends State<HomeScreen>
   // expanded layouts. FloatingActionButton has no long-press, so the
   // GestureDetector wrapper claims that gesture while the button keeps the
   // tap; the Semantics label makes the action explicit for screen readers,
-  // and the 56 dp FAB clears the >=48 dp target. When [anchored], the
-  // speed-dial fans from the button's own position instead of the
-  // bottom-centre dock.
+  // and the 56 dp FAB clears the >=48 dp target. The speed-dial fans from the
+  // button's own measured centre: up from the dock, or right of the rail when
+  // [anchored].
   //
   // Docked over the Run page mid-recording it is the recorder's Stop instead
   // (the panel leaves its own out, `RunStopDock`): the same 800 ms
@@ -1972,11 +1977,18 @@ class _HomeScreenState extends State<HomeScreen>
             onHoldComplete: runStopRequests.request,
           );
         }
-        Offset? anchorOf() {
-          if (!anchored) return null;
+        Offset anchorOf() {
           final box = fabContext.findRenderObject() as RenderBox?;
-          if (box == null || !box.hasSize) return null;
-          return box.localToGlobal(box.size.center(Offset.zero));
+          if (box != null && box.hasSize) {
+            return box.localToGlobal(box.size.center(Offset.zero));
+          }
+          final mq = MediaQuery.of(fabContext);
+          return Offset(
+            mq.size.width / 2,
+            mq.size.height -
+                mq.padding.bottom -
+                bottomNavMetrics(mq.textScaler.scale(1)).height,
+          );
         }
 
         final look = _centreLook(l10n, docked: !anchored);
@@ -2017,8 +2029,12 @@ class _HomeScreenState extends State<HomeScreen>
               child: FloatingActionButton(
                 backgroundColor: look.recording ? scheme.error : null,
                 foregroundColor: look.recording ? scheme.onError : null,
-                onPressed:
-                    starting ? null : () => _onLogTap(anchor: anchorOf()),
+                onPressed: starting
+                    ? null
+                    : () => _onLogTap(
+                          anchorOf(),
+                          anchored ? LogDialFan.right : LogDialFan.up,
+                        ),
                 child: Icon(look.icon),
               ),
             ),

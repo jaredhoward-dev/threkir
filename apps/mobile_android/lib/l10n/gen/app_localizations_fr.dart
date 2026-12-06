@@ -3468,6 +3468,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return 'Profil d\'altitude sur $distance : point le plus bas $min, point le plus haut $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$elevation à $distance';
   }
@@ -6637,6 +6642,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventNotFound => 'Événement introuvable.';
+
+  @override
+  String get upcomingEventOpenFailed => 'Impossible d\'ouvrir cet événement.';
 
   @override
   String get eventLoadError =>

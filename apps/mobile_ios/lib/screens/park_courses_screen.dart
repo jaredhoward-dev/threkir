@@ -1678,6 +1678,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     track: geometry,
                     theme: theme,
                     unit: activeDistanceUnit,
+                    totalGainM: elevation != null && elevation > 0
+                        ? elevation
+                        : null,
                   ),
                 ],
                 if (guide != null && wayfinding) ...[

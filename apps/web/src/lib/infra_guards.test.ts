@@ -518,10 +518,10 @@ test('EVERY Lambda Function URL is AWS_IAM-auth + CloudFront-only', () => {
 	}
 });
 
-// The three operator scripts that address the estate secrets file all have to
+// The operator scripts that address the estate secrets file all have to
 // agree about two strings: where the file lives, and what the not-yet-wired
 // placeholder in the estate `.sops.yaml` is called. `sops-init.sh` writes the
-// placeholder, `secret-set.sh` writes into the file, and `key-rotate.sh` reads
+// placeholder and seeds the file, and `key-rotate.sh` reads
 // the rule back to decide which key the file should be under.
 //
 // key-rotate.sh had gone stale on both. It anchored on `<env>/secrets` and

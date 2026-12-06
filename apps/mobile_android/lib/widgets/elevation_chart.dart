@@ -24,12 +24,18 @@ class ElevationChart extends StatefulWidget {
   /// pointer (null on touch release). Lets `run_detail_screen` paint
   /// the matching marker on `LiveRunMap` — Nike/Strava-style brushing.
   final ValueChanged<int?>? onHoverIdx;
+
+  /// The page's own climb figure, read in the chart's screen-reader summary;
+  /// null leaves the climb out. Never one the chart derives: its smoothed
+  /// series sums to a different climb from the one the page states beside it.
+  final double? totalGainM;
   const ElevationChart({
     super.key,
     required this.track,
     required this.theme,
     required this.unit,
     this.onHoverIdx,
+    this.totalGainM,
   });
 
   @override
@@ -96,16 +102,8 @@ class _ElevationChartState extends State<ElevationChart> {
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-    var gain = 0.0;
-    for (var i = 1; i < smoothed.length; i++) {
-      final d = smoothed[i] - smoothed[i - 1];
-      if (d > 0) gain += d;
-    }
-    _gainM = gain;
     _profile = _ElevationProfile(smoothed, lo, hi, elevationDomain(lo, hi));
   }
-
-  double _gainM = 0;
 
   /// The track index nearest [target] metres along it.
   int _idxAt(double target) {
@@ -185,12 +183,18 @@ class _ElevationChartState extends State<ElevationChart> {
           key: const Key('elevationChartSemantics'),
           container: true,
           excludeSemantics: true,
-          label: l10n.elevationChartSummary(
-            UnitFormat.distance(total, widget.unit),
-            UnitFormat.elevation(profile.dataMin, widget.unit),
-            UnitFormat.elevation(profile.dataMax, widget.unit),
-            UnitFormat.elevation(_gainM, widget.unit),
-          ),
+          label: widget.totalGainM == null
+              ? l10n.elevationChartSummaryNoGain(
+                  UnitFormat.distance(total, widget.unit),
+                  UnitFormat.elevation(profile.dataMin, widget.unit),
+                  UnitFormat.elevation(profile.dataMax, widget.unit),
+                )
+              : l10n.elevationChartSummary(
+                  UnitFormat.distance(total, widget.unit),
+                  UnitFormat.elevation(profile.dataMin, widget.unit),
+                  UnitFormat.elevation(profile.dataMax, widget.unit),
+                  UnitFormat.elevation(widget.totalGainM!, widget.unit),
+                ),
           value: canStep ? _pointLabel(l10n, _a11yStop) : null,
           increasedValue: canStep && _a11yStop < _a11yStops
               ? _pointLabel(l10n, _a11yStop + 1)

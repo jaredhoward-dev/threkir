@@ -251,7 +251,7 @@ Four destinations. The client DSN goes to one, the backend DSN to two.
   `cd apps/backend && supabase secrets set SENTRY_DSN="<paste>" APP_RELEASE="backend@$(git describe --tags --abbrev=0)"`
 - **Backend DSN → sops**, for the coach Lambda and the SvelteKit server half. Every key
   in the env's sops file is merged into the coach Lambda env:
-  `bin/secret-set.sh prod SENTRY_DSN --prompt`
+  `AWS_PROFILE=threkir sops ../infra-secrets/threkir/prod.sops.yaml` (add the `SENTRY_DSN` line, save)
   then `(cd ../infra-secrets && git add threkir/prod.sops.yaml && git commit -m 'threkir: sentry dsn')`
 - **Apply, which repoints the alias.** An env-only apply publishes a new Lambda version but
   leaves the CI-owned `live` alias on the old one (issue #590); `deploy-prod.sh` repoints it

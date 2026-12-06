@@ -1218,4 +1218,48 @@ test.describe('/runs/[id]', () => {
 			await deleteRun(planted);
 		}
 	});
+
+	test('delete keeps the confirm open and locked until the write settles (#1374 FS-13)', async ({
+		page
+	}) => {
+		// The confirm used to close before the delete was awaited, so a slow
+		// network showed nothing happening and invited a second confirm. Hold
+		// the row delete, check the dialog is still up and locked, then fail it.
+		const planted = await insertRun({
+			user_id: USER_A.id,
+			distance_m: 3_000,
+			duration_s: 900,
+			is_public: false
+		});
+		let release: () => void = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		try {
+			await page.route('**/rest/v1/runs?*id=eq.*', async (route) => {
+				if (route.request().method() !== 'DELETE') return route.fallback();
+				await held;
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated delete failure' })
+				});
+			});
+			await page.goto(`/runs/${planted}`);
+			await page.locator('button[title="Delete"]').click();
+			const dialog = page.locator('.modal', { hasText: /Delete this run/ });
+			const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
+			await confirm.click();
+
+			await expect(dialog).toBeVisible();
+			await expect(confirm).toBeDisabled();
+			await expect(confirm).toHaveAttribute('aria-busy', 'true');
+
+			release();
+			await expect(dialog).toHaveCount(0, { timeout: 10_000 });
+			await expect(page.locator('.toast', { hasText: /Delete failed/ })).toBeVisible();
+			await expect(page).toHaveURL(new RegExp(`/runs/${planted}$`));
+		} finally {
+			release();
+			await deleteRun(planted);
+		}
+	});
 });

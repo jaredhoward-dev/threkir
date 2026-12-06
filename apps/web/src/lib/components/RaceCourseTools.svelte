@@ -9,7 +9,7 @@
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import {
 		claimRaceListing,
-		fetchClubRoutes,
+		fetchClubRoutesWithError,
 		fetchMyClubs,
 		fetchMyPublicRoutes,
 		fetchMyRaceCourseSuggestion,
@@ -140,11 +140,25 @@
 	async function openLink(forSuggestion: RaceCourseSuggestion | null = null) {
 		approving = forSuggestion;
 		linkSource = race.course?.source ?? 'official';
-		linkRoutes = null;
 		linkOpen = true;
+		await loadLinkRoutes(forSuggestion);
+	}
+
+	// A failed read is an error with Retry, never "Your club has no public
+	// routes yet" (issue #1374 FS-3).
+	let linkRoutesFailed = $state(false);
+
+	async function loadLinkRoutes(forSuggestion: RaceCourseSuggestion | null) {
+		linkRoutes = null;
+		linkRouteId = null;
+		linkRoutesFailed = false;
 		const clubId = race.organiser?.id;
 		if (!clubId) return;
-		const routes = await fetchClubRoutes(clubId);
+		const { routes, error } = await fetchClubRoutesWithError(clubId);
+		if (error) {
+			linkRoutesFailed = true;
+			return;
+		}
 		linkRoutes = routes
 			.filter((r) => r.is_public === true)
 			.map((r) => ({ id: r.id, name: r.name }));
@@ -243,19 +257,30 @@
 	let suggestNote = $state('');
 
 	async function openSuggest() {
-		suggestRoutes = null;
 		suggestNote = '';
 		suggestOpen = true;
+		await loadSuggestRoutes();
+	}
+
+	let suggestRoutesFailed = $state(false);
+
+	async function loadSuggestRoutes() {
+		suggestRoutes = null;
+		suggestRouteId = null;
+		suggestRoutesFailed = false;
+		let routes: { id: string; name: string }[];
 		try {
-			suggestRoutes = await fetchMyPublicRoutes();
+			routes = await fetchMyPublicRoutes();
 		} catch (e) {
 			console.error('race course tools: own routes read failed', e);
-			suggestRoutes = [];
+			suggestRoutesFailed = true;
+			return;
 		}
+		suggestRoutes = routes;
 		suggestRouteId =
-			mySuggestionRouteId && suggestRoutes.some((r) => r.id === mySuggestionRouteId)
+			mySuggestionRouteId && routes.some((r) => r.id === mySuggestionRouteId)
 				? mySuggestionRouteId
-				: (suggestRoutes[0]?.id ?? null);
+				: (routes[0]?.id ?? null);
 	}
 
 	async function submitSuggest() {
@@ -390,7 +415,14 @@
 		{#if approving}
 			<p class="hint">{m('raceCourse.reviewApproveBody', { route: approving.routeName })}</p>
 		{/if}
-		{#if linkRoutes === null}
+		{#if linkRoutesFailed}
+			<div class="routes-error" role="alert" data-testid="race-course-link-load-error">
+				<p>{m('raceCourse.routesLoadFailed')}</p>
+				<button class="btn-secondary btn-sm" type="button" onclick={() => loadLinkRoutes(approving)}>
+					{m('raceCourse.routesRetry')}
+				</button>
+			</div>
+		{:else if linkRoutes === null}
 			<p class="hint">{m('races.loading')}</p>
 		{:else if linkRoutes.length === 0}
 			<p class="hint" data-testid="race-course-link-empty">{m('raceCourse.linkNoRoutes')}</p>
@@ -460,7 +492,14 @@
 <Modal open={suggestOpen} title={m('raceCourse.suggestTitle')} narrow onclose={() => (suggestOpen = false)}>
 	<div class="editor-form dialog-body">
 		<p class="hint">{m('raceCourse.suggestBody')}</p>
-		{#if suggestRoutes === null}
+		{#if suggestRoutesFailed}
+			<div class="routes-error" role="alert" data-testid="race-course-suggest-load-error">
+				<p>{m('raceCourse.routesLoadFailed')}</p>
+				<button class="btn-secondary btn-sm" type="button" onclick={loadSuggestRoutes}>
+					{m('raceCourse.routesRetry')}
+				</button>
+			</div>
+		{:else if suggestRoutes === null}
 			<p class="hint">{m('races.loading')}</p>
 		{:else if suggestRoutes.length === 0}
 			<p class="hint" data-testid="race-course-suggest-empty">{m('raceCourse.suggestNoRoutes')}</p>
@@ -517,6 +556,16 @@
 	}
 	.hint {
 		color: var(--color-text-secondary);
+		margin: 0;
+	}
+	.routes-error {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		color: var(--color-danger-text);
+	}
+	.routes-error p {
 		margin: 0;
 	}
 	.suggestions {

@@ -178,7 +178,7 @@ cpus = 1
 #                                   the subscription via the
 #                                   /api/v3/push_subscriptions API).
 # Set from stdin — `flyctl secrets set` puts values into shell history
-# and `ps` output (the leak class bin/secret-set.sh exists to prevent):
+# and `ps` output:
 #   flyctl secrets import --app threkir-worker
 # then paste NAME=VALUE lines (SUPABASE_URL, SUPABASE_SECRET_KEY, plus
 # the STRAVA_* four when enabling Strava) and press Ctrl-D.

@@ -47,6 +47,7 @@ void main() {
         track: track,
         theme: AppTheme.light,
         unit: DistanceUnit.km,
+        totalGainM: 75,
         onHoverIdx: (i) => hovered = i,
       ),
     );
@@ -54,7 +55,9 @@ void main() {
     final data = tester.getSemantics(node).getSemanticsData();
     expect(data.label, startsWith('Elevation over '));
     expect(data.label, contains('lowest'));
-    expect(data.label, contains('climbed'));
+    expect(data.label, endsWith(', 75 m climbed'),
+        reason: 'the climb read out is the one the page states, not a sum '
+            'of the chart\'s smoothed line');
     expect(data.value, contains(' at '));
     expect(data.hasAction(SemanticsAction.increase), isTrue);
     expect(data.hasAction(SemanticsAction.decrease), isFalse,
@@ -66,6 +69,26 @@ void main() {
     final after = tester.getSemantics(node).getSemanticsData();
     expect(after.value, data.increasedValue);
     expect(after.hasAction(SemanticsAction.decrease), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('with no climb from the page the summary leaves it out',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final track = [
+      for (var i = 0; i < 10; i++)
+        Waypoint(lat: 51.5 + i * 0.001, lng: -0.12, elevationMetres: 100.0 + i),
+    ];
+    await _pump(
+      tester,
+      ElevationChart(track: track, theme: AppTheme.light, unit: DistanceUnit.km),
+    );
+    final label = tester
+        .getSemantics(find.byKey(const Key('elevationChartSemantics')))
+        .getSemanticsData()
+        .label;
+    expect(label, startsWith('Elevation over '));
+    expect(label, isNot(contains('climbed')));
     handle.dispose();
   });
 

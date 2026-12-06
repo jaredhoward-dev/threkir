@@ -6,6 +6,9 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/log_sheet.dart';
 import '../lib/widgets/log_speed_dial.dart';
 
+/// Where a docked centre button sits on the 800 x 600 test surface.
+const _dock = Offset(400, 536);
+
 Widget _harness(void Function(BuildContext) onOpen) {
   return MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -29,7 +32,7 @@ void main() {
         (tester) async {
       LogAction? result;
       await tester.pumpWidget(_harness((context) async {
-        result = await showLogSpeedDial(context: context);
+        result = await showLogSpeedDial(context: context, anchor: _dock);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -48,7 +51,7 @@ void main() {
     testWidgets('a switched-off modality is left out, and the remaining pair '
         'sits level either side of the button', (tester) async {
       await tester.pumpWidget(_harness((context) async {
-        await showLogSpeedDial(context: context, hidden: {LogAction.lift});
+        await showLogSpeedDial(context: context, anchor: _dock, hidden: {LogAction.lift});
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -66,7 +69,7 @@ void main() {
     testWidgets('each fan item renders its label as visible text',
         (tester) async {
       await tester.pumpWidget(_harness((context) {
-        showLogSpeedDial(context: context);
+        showLogSpeedDial(context: context, anchor: _dock);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -86,7 +89,7 @@ void main() {
     testWidgets('the label does not shrink the icon below the 48dp floor',
         (tester) async {
       await tester.pumpWidget(_harness((context) {
-        showLogSpeedDial(context: context);
+        showLogSpeedDial(context: context, anchor: _dock);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -107,7 +110,7 @@ void main() {
     testWidgets('the arc keeps the top item\'s label clear of the side icons',
         (tester) async {
       await tester.pumpWidget(_harness((context) {
-        showLogSpeedDial(context: context, recent: LogAction.food);
+        showLogSpeedDial(context: context, anchor: _dock, recent: LogAction.food);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -125,7 +128,7 @@ void main() {
       var resolved = false;
       LogAction? result;
       await tester.pumpWidget(_harness((context) async {
-        result = await showLogSpeedDial(context: context);
+        result = await showLogSpeedDial(context: context, anchor: _dock);
         resolved = true;
       }));
       await tester.tap(find.text('open'));
@@ -160,7 +163,7 @@ void main() {
       var resolved = false;
       LogAction? result;
       await tester.pumpWidget(_harness((context) async {
-        result = await showLogSpeedDial(context: context);
+        result = await showLogSpeedDial(context: context, anchor: _dock);
         resolved = true;
       }));
       await tester.tap(find.text('open'));
@@ -180,7 +183,7 @@ void main() {
     testWidgets('the recent action takes the top-centre slot (highest in the arc)',
         (tester) async {
       await tester.pumpWidget(_harness((context) {
-        showLogSpeedDial(context: context, recent: LogAction.food);
+        showLogSpeedDial(context: context, anchor: _dock, recent: LogAction.food);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -192,6 +195,31 @@ void main() {
       final runTop = tester.getTopLeft(find.byIcon(Icons.directions_run)).dy;
       expect(foodTop, lessThan(runTop));
     });
+
+    // IK-7: the fan used to assume a 64 dp bar, so at large text, where the
+    // bar is up to 96 dp, it opened below its own button.
+    testWidgets('the arc is centred on the anchor it is given, wherever that is',
+        (tester) async {
+      for (final anchor in const [Offset(400, 536), Offset(300, 480)]) {
+        await tester.pumpWidget(_harness((context) {
+          showLogSpeedDial(
+              context: context, anchor: anchor, recent: LogAction.food);
+        }));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        final food = tester.getCenter(find.byIcon(Icons.restaurant));
+        final run = tester.getCenter(find.byIcon(Icons.directions_run));
+        final lift = tester.getCenter(find.byIcon(Icons.fitness_center));
+        expect(food.dx, closeTo(anchor.dx, 0.5));
+        expect(anchor.dy - food.dy, closeTo(128, 0.5));
+        expect((run.dx + lift.dx) / 2, closeTo(anchor.dx, 0.5));
+        expect(run.dy, lessThan(anchor.dy));
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+      }
+    });
   });
 
   group('showLogSpeedDial — anchored fan (NavigationRail Log button)', () {
@@ -202,7 +230,10 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_harness((context) {
         showLogSpeedDial(
-            context: context, recent: LogAction.food, anchor: anchor);
+            context: context,
+            recent: LogAction.food,
+            anchor: anchor,
+            fan: LogDialFan.right);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -228,7 +259,8 @@ void main() {
         (tester) async {
       LogAction? result;
       await tester.pumpWidget(_harness((context) async {
-        result = await showLogSpeedDial(context: context, anchor: anchor);
+        result = await showLogSpeedDial(
+            context: context, anchor: anchor, fan: LogDialFan.right);
       }));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();

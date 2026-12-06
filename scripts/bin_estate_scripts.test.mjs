@@ -1,6 +1,6 @@
 // Script-level tests for the bin/ scripts that read the private estate secrets
-// repo through bin/lib/estate.sh: sops-init.sh, key-rotate.sh, secret-set.sh
-// and aws-preflight.sh.
+// repo through bin/lib/estate.sh: sops-init.sh, key-rotate.sh and
+// aws-preflight.sh.
 //
 // None of them can run for real in CI — no estate clone, no KMS, no AWS
 // session — and that is how their estate handling went stale unnoticed: each
@@ -268,20 +268,6 @@ test('key-rotate.sh sends an unwired rule to sops-init.sh, and a missing rule to
 		const r = run('key-rotate.sh', ['preview']);
 		assert.equal(r.status, 1, r.out);
 		assert.match(r.out, /no creation rule in \S+ governs threkir\/preview\.sops\.yaml — check ESTATE_SLUG/);
-	});
-});
-
-test('secret-set.sh writes into the slot file through the estate config', () => {
-	withWorkspace({ preview: ARN_TF, files: { 'threkir/preview.sops.yaml': 'ENC\n' } }, ({ estate, sopsCalls, run }) => {
-		const r = run('secret-set.sh', ['preview', 'STUB_KEY'], { input: 'stub-value\n' });
-		assert.equal(r.status, 0, r.out);
-		assert.deepEqual(sopsCalls(), [`--config ${estate}/.sops.yaml --set ["STUB_KEY"] "stub-value" ${estate}/threkir/preview.sops.yaml`]);
-		assert.match(r.out, /git add threkir\/preview\.sops\.yaml && git commit -m 'threkir: rotate STUB_KEY'/);
-	});
-	withWorkspace({}, ({ run }) => {
-		const r = run('secret-set.sh', ['preview', 'STUB_KEY'], { input: 'stub-value' });
-		assert.equal(r.status, 1, r.out);
-		assert.match(r.out, /threkir\/preview\.sops\.yaml missing — run bin\/sops-init\.sh preview first/);
 	});
 });
 

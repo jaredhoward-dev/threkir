@@ -33,6 +33,7 @@ import {
 	mapStartZoneColour,
 	mapFinishZoneColour,
 	mapBoxInk,
+	mapPinInk,
 	MAP_ZONE_FILL_OPACITY,
 	mapTrackLine,
 	MAP_ARROW_INK,
@@ -439,5 +440,14 @@ test('every Explore layer has its own colour on each basemap', () => {
 	for (const dark of [true, false]) {
 		const colours = layers.map((l) => mapLayerColour(l, dark));
 		assert.equal(new Set(colours).size, layers.length, colours.join(' '));
+	}
+});
+
+test('a waypoint pin number reads AA on every fill it takes (#1374 A11Y-7)', () => {
+	for (const dark of [true, false]) {
+		for (const fill of [mapStartColour(dark), mapFinishColour(dark), mapDraftLine(dark)]) {
+			const ratio = contrast(mapPinInk(dark), fill);
+			assert.ok(ratio >= 4.5, `pin ink ${mapPinInk(dark)} on ${fill}: ${ratio.toFixed(3)}:1`);
+		}
 	}
 });

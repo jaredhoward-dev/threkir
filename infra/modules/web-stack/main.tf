@@ -284,9 +284,9 @@ locals {
 # `AllowOperatorSopsUseViaIamPolicies` statement below delegates
 # Encrypt/Decrypt/GenerateDataKey to the account root, which means
 # "whatever this account's own IAM policies allow" — and an admin's do.
-# That is deliberate and load-bearing, not an oversight: `sops <file>`,
-# `sops --set` (bin/secret-set.sh) and `sops updatekeys`
-# (bin/key-rotate.sh) all decrypt before they re-encrypt, so an operator
+# That is deliberate and load-bearing, not an oversight: `sops <file>`
+# (the estate's secret edit) and `sops updatekeys`
+# (bin/key-rotate.sh) both decrypt before they re-encrypt, so an operator
 # with no Decrypt has no way to rotate a secret. This comment used to
 # claim the opposite — that root could manage the key "but not call
 # Decrypt directly" — which was true only for the two weeks before that
@@ -392,7 +392,7 @@ data "aws_iam_policy_document" "kms_secrets" {
   # deliberately enumerates admin actions only (no Encrypt/DataKey).
   # Net effect before this statement: NO principal in the account could
   # ever sops-encrypt against the key, breaking bin/sops-init.sh's and
-  # bin/secret-set.sh's documented flows (found 2026-07-21 while
+  # the sops edit's documented flows (found 2026-07-21 while
   # backing up the Android upload keystore). Root-principal delegation
   # means "whatever this account's own IAM policies allow" — it grants
   # nothing by itself and nothing outside the account.
@@ -440,8 +440,8 @@ data "aws_iam_policy_document" "kms_secrets" {
     }
     # Decrypt path ONLY — kms:GenerateDataKey is deliberately omitted
     # (audit/infra M1, least-privilege). Encryption is never this role's: the
-    # sops flows (sops --encrypt / --set / updatekeys, in sops-init /
-    # secret-set / key-rotate) run under the operator's own admin/SSO
+    # sops flows (sops --encrypt / edit / updatekeys, in sops-init /
+    # the operator's edit / key-rotate) run under the operator's own admin/SSO
     # principal, and the two aws_kms_ciphertext resources encrypt during the
     # operator's own apply. Decrypt is exercised by the Lambda at cold start
     # (decisions § 1671) — the comment that said so was wrong for the two

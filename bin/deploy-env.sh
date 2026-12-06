@@ -244,7 +244,7 @@ if [[ $PLAN_ONLY -eq 0 ]]; then
 			dim "  git clone git@github.com:jaredhoward-dev/infra-secrets.git ../infra-secrets   # clone the estate repo first"
 		fi
 		dim "  bin/sops-init.sh $ENV_NAME                                   # wire KMS ARN + seed $ESTATE_SLUG/$ENV_NAME.sops.yaml"
-		dim "  echo -n \"sk-ant-…\" | bin/secret-set.sh $ENV_NAME ANTHROPIC_API_KEY   # real key via stdin"
+		dim "  AWS_PROFILE=$AWS_PROFILE sops $ESTATE_SLOT_DIR/$ENV_NAME.sops.yaml   # set ANTHROPIC_API_KEY in the editor, save"
 		dim "  (cd $INFRA_SECRETS_DIR && git add $ESTATE_SLUG/$ENV_NAME.sops.yaml .sops.yaml && git commit -m '$ESTATE_SLUG: $ENV_NAME secrets')  # commit in the PRIVATE repo"
 		dim "  bin/deploy-$ENV_NAME.sh                                       # re-run: idempotent, wires the secret into the Lambda"
 		dim "  bin/preview-status.sh $ENV_NAME                              # confirm coach now answers 401, not 503"

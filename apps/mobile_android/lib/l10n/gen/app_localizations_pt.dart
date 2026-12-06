@@ -3462,6 +3462,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return 'Perfil de elevação em $distance: mínimo $min, máximo $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$elevation aos $distance';
   }
@@ -6622,6 +6627,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventNotFound => 'Evento não encontrado.';
+
+  @override
+  String get upcomingEventOpenFailed => 'Não foi possível abrir este evento.';
 
   @override
   String get eventLoadError =>
@@ -28836,6 +28844,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String elevationChartSummaryNoGain(String distance, String min, String max) {
+    return 'Perfil de elevação em $distance: mínimo $min, máximo $max';
+  }
+
+  @override
   String elevationChartPoint(String elevation, String distance) {
     return '$elevation em $distance';
   }
@@ -31992,6 +32005,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventNotFound => 'Evento não encontrado.';
+
+  @override
+  String get upcomingEventOpenFailed => 'Não foi possível abrir este evento.';
 
   @override
   String get eventLoadError =>

@@ -5608,6 +5608,12 @@ abstract class AppLocalizations {
     String gain,
   );
 
+  /// Screen-reader summary of the elevation chart when the page states no climb figure
+  ///
+  /// In en, this message translates to:
+  /// **'Elevation over {distance}: lowest {min}, highest {max}'**
+  String elevationChartSummaryNoGain(String distance, String min, String max);
+
   /// Screen-reader value of the elevation chart's cursor as it is stepped along the track
   ///
   /// In en, this message translates to:
@@ -10309,6 +10315,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Event not found.'**
   String get eventNotFound;
+
+  /// Banner when tapping the next-event card on Home cannot open the event (its club could not be read, or the runner left it); offers Retry
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open this event.'**
+  String get upcomingEventOpenFailed;
 
   /// Error shown when loading the event fails
   ///

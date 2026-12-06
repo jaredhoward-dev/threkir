@@ -13,6 +13,7 @@ import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../dev_auto_login.dart';
+import '../fab_clearance.dart' show listEndClearance;
 import '../preferences.dart';
 import '../settings_sync.dart';
 import '../sim_watch_link.dart';
@@ -430,6 +431,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final groups = _groups(l10n);
     final results = query.isEmpty ? null : _results(l10n, query, groups);
     return SettingsList(
+      // You is a shell page with no button of its own, so its last row ends
+      // clear of the docked centre button, as a hub tab's does (IK-9).
+      padding: EdgeInsets.only(bottom: listEndClearance(context)),
       header: [
         ...widget.header,
         Padding(

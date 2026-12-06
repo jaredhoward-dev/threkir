@@ -63,6 +63,7 @@
 		mapHintLine,
 		mapOverlapLine,
 		mapOverlayOutline,
+		mapPinInk,
 		mapStartColour,
 	} from '#lib/routes/basemap_contrast.ts';
 	import {
@@ -2556,6 +2557,7 @@
 	style:--map-draft={mapDraftLine(darkBasemap)}
 	style:--map-start={mapStartColour(darkBasemap)}
 	style:--map-finish={mapFinishColour(darkBasemap)}
+	style:--map-pin-ink={mapPinInk(darkBasemap)}
 >
 	{#if mapConsented}
 	<div class="search-box" bind:this={searchWrap}>
@@ -2723,7 +2725,7 @@
 		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 	}
 	:global(.waypoint-marker-label) {
-		color: #fff;
+		color: var(--map-pin-ink);
 		font-size: 11px;
 		font-weight: 700;
 		line-height: 1;

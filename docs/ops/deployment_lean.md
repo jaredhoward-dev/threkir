@@ -200,12 +200,12 @@ done
 Follow the infra walkthrough but apply only `bootstrap → dns → github-oidc → envs/prod`, and
 **stop after the first prod apply**. The Lambda comes up with a placeholder coach key and
 returns 503 for `/api/coach` — that is the intended rock-bottom state, not a failure. Skip
-`sops-init` / `secret-set` / the re-apply.
+`sops-init` / the sops edit / the re-apply.
 
 ```bash
 bin/aws-preflight.sh          # confirm tooling + AWS auth
 bin/deploy-prod.sh            # bootstrap + dns + oidc + envs/prod, idempotent
-# STOP HERE — do not run sops-init / secret-set. Coach 503 is expected.
+# STOP HERE — do not run sops-init or edit the secrets. Coach 503 is expected.
 ```
 
 Register a domain first (any registrar; ~$1/mo amortized for a `.com`) and paste the four NS
