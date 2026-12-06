@@ -1102,6 +1102,57 @@ void main() {
       expect(find.text('Log run'), findsOneWidget);
     });
 
+    // IK-7: the bar is 64-96 dp tall with the text scale (56 past 1.6), and
+    // the fan used to assume 64, so it opened up to 32 dp below its button.
+    for (final scale in [1.0, 1.4, 2.0]) {
+      testWidgets('the fan opens centred over the docked button at text '
+          'scale $scale', (tester) async {
+        final s = await _makeStores();
+        await _seedLoggedLift(tester, s);
+        await s.prefs.setShowNutrition(true);
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              padding: const EdgeInsets.only(bottom: 48),
+              viewPadding: const EdgeInsets.only(bottom: 48),
+            ),
+            child: child!,
+          ),
+          home: HomeScreen(
+            runStore: s.runStore,
+            routeStore: s.routeStore,
+            gearStore: s.gearStore,
+            gymStore: s.gymStore,
+            foodStore: s.foodStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+          ),
+        ));
+        await tester.pump();
+        final fab = tester.getCenter(find.byType(FloatingActionButton));
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        Offset icon(String tooltip) => tester.getCenter(find.descendant(
+            of: find.byTooltip(tooltip), matching: find.byType(Icon)));
+        final items = [icon('Log run'), icon('Log lift'), icon('Log food')]
+          ..sort((a, b) => a.dy.compareTo(b.dy));
+        final top = items.first;
+        expect(top.dx, closeTo(fab.dx, 0.5));
+        expect(fab.dy - top.dy, closeTo(128, 0.5));
+        tester.takeException();
+      });
+    }
+
     testWidgets('keepRunPrimary: tapping the Log FAB starts a run, no menu',
         (tester) async {
       final s = await _makeStores();
