@@ -41,8 +41,10 @@ const PINS = [
 		elevation_m: 12,
 		surface: 'road',
 		run_count: 2,
-		lng: START[0] + 0.02,
-		lat: START[1] - 0.012,
+		// Inside the opening camera: at zoom 13 the phone's map is about
+		// 0.027 deg of longitude wide beside the sidebar rail.
+		lng: START[0] + 0.008,
+		lat: START[1] - 0.006,
 		is_official: false,
 	},
 ];

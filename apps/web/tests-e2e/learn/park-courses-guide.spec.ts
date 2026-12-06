@@ -41,10 +41,11 @@ test.describe(`/learn/${SLUG}`, () => {
 		await expect(page.getByRole('heading', { name: /Seasons follow the park.s clock/ })).toBeVisible();
 		const link = page.locator('article').getByRole('link', { name: 'park courses' });
 		await expect(link).toHaveAttribute('href', '/parks');
-		// The end-of-article CTA (cta.feature: parks) points at the same catalogue.
+		// The end-of-article CTA (cta.feature: parks) opens the park pins on Explore,
+		// which is where /parks itself now lands (lib/explore/legacy_redirects.ts).
 		await expect(page.getByRole('link', { name: 'Find a park course' })).toHaveAttribute(
 			'href',
-			'/parks',
+			'/explore?show=parks',
 		);
 	});
 });

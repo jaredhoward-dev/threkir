@@ -191,7 +191,8 @@ test.describe('Explore — a failed locate', () => {
 		await page.goto(POPULAR);
 		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
 		await page.getByTestId('explore-locate').click();
-		const note = page.getByTestId('explore-sheet').getByTestId('explore-note');
+		// The note's own sentence: its region also holds the dismiss button.
+		const note = page.getByTestId('explore-sheet').getByTestId('explore-note').locator('p');
 		await expect(note).toHaveText("Couldn't find your location. Try again outdoors or in a moment.", {
 			timeout: 15_000,
 		});
