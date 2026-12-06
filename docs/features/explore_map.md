@@ -80,7 +80,8 @@ redirect (Page list below).
 |---|---|
 | `/explore` | On the template. |
 | `/routes?tab=explore`, `/routes/heatmap`, `/runs/heatmap`, `/parks` | Redirect to Explore with the layers and facets each showed (`lib/explore/legacy_redirects.ts`, decisions § 2881): `?show=routes`; `?show=routes,races,heat&clubs=1`; `?show=heat&heat=mine`; `?show=parks`, keeping `q` and `view=list`. |
-| `/segments`, `/parks?view=list` | Lists (the catalogue is in the sitemap); their Map opens Explore. |
+| `/segments`, `/parks?view=list` | Lists (the catalogue is in the sitemap); their Map opens Explore. Routes' `Routes · Segments` row shows under Mine too, since Explore's map carries no copy of that nav: it is the wide screen's door to `/segments` from the run surface (decisions § 677), as the phone view menu's Segments entry is. |
+| Render | `/explore` and `/segments` set `ssr = false` (production serves both as the app shell); the redirecting `+page.ts` loads set `prerender = false`. |
 | Tool maps: route builder, privacy zones, live tracking, course pages | Owed: adopt the shared control stack, search bar style, credit placement and sheet without changing what they do. |
 | Mobile | Owed: `MapBrowsePage` in `ui_kit`, the Explore screen replacing the Routes tab's Explore views and `ParksScreen`. |
 
