@@ -2527,16 +2527,12 @@ function asRoute(row: Database['public']['Tables']['routes']['Row']): Route {
 	};
 }
 
-/// Routes owned by a club (`routes.club_id = clubId`). Read-gated by
-/// RLS to club members; admin-write-gated for transfers/edits. Used by
-/// the club home Routes tab and by EventEditor's route picker.
-export async function fetchClubRoutes(clubId: string): Promise<Route[]> {
-	return (await fetchClubRoutesWithError(clubId)).routes;
-}
-
-/// `fetchClubRoutes` with the failure alongside the rows, for the club page's
-/// Routes tab, which showed a failed read as "No routes shared with this club
-/// yet" (issue #1374 FS-3).
+/// Routes owned by a club (`routes.club_id = clubId`), with the failure
+/// alongside the rows. Read-gated by RLS to club members; admin-write-gated
+/// for transfers/edits. There is no variant that drops the failure: every
+/// reader (the club page's Routes tab, EventEditor's route picker, the race
+/// course link dialog) showed a failed read as "no routes yet" (issue #1374
+/// FS-3).
 export async function fetchClubRoutesWithError(
 	clubId: string,
 ): Promise<{ routes: Route[]; error: Error | null }> {

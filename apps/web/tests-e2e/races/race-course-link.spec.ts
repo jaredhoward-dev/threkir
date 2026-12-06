@@ -362,5 +362,100 @@ test.describe('/races/[id] — race course claim, link and suggest', () => {
 			await runner.close();
 		}
 	});
-});
 
+	test('a failed route read in the link and suggest dialogs says so, and Retry loads the routes', async ({
+		page,
+		browser
+	}) => {
+		// Both dialogs used to show a failed read as "no public routes yet"
+		// (issue #1374 FS-3).
+		const tag = `${Date.now()}`;
+		const org = await verifiedClubWithCourse(tag);
+		const raceName = `E2E Course Read Fail ${tag}`;
+		const id = await insertRaceListing({
+			provider: 'runsignup',
+			name: raceName,
+			race_date: browserDate(40),
+			distance_m: 42_195
+		});
+		listings.push(id);
+		const { error } = await getAdminClient()
+			.from('race_listings')
+			.update({ organiser_club_id: org.clubId })
+			.eq('id', id);
+		if (error) throw error;
+
+		let failClubRoutes = true;
+		await page.route(
+			(url) => url.pathname.endsWith('/rest/v1/routes') && url.searchParams.get('club_id') === `eq.${org.clubId}`,
+			async (route) => {
+				if (failClubRoutes) {
+					await route.fulfill({
+						status: 500,
+						contentType: 'application/json',
+						body: JSON.stringify({ message: 'simulated club routes read failure' })
+					});
+					return;
+				}
+				await route.fallback();
+			}
+		);
+		await page.goto(`/races/${id}`);
+		await expect(page.getByTestId('race-detail-name')).toHaveText(raceName, { timeout: 15_000 });
+		await page.getByTestId('race-course-link').click();
+		const linkError = page.getByTestId('race-course-link-load-error');
+		await expect(linkError).toBeVisible({ timeout: 15_000 });
+		await expect(linkError).toHaveAttribute('role', 'alert');
+		await expect(linkError).not.toContainText('simulated');
+		await expect(page.getByTestId('race-course-link-empty')).toHaveCount(0);
+		await expect(page.getByTestId('race-course-link-confirm')).toBeDisabled();
+		failClubRoutes = false;
+		await linkError.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('race-course-link-route')).toHaveValue(org.routeId, { timeout: 15_000 });
+		await expect(linkError).toHaveCount(0);
+
+		const runnerRoute = await insertRoute({
+			user_id: USER_B.id,
+			name: `E2E Runner Read Fail ${tag}`,
+			waypoints: WAYPOINTS,
+			distance_m: 42_300,
+			is_public: true
+		});
+		routes.push(runnerRoute);
+		const runner = await browser.newContext({ storageState: USER_B.storageStatePath });
+		try {
+			const runnerPage = await runner.newPage();
+			let failOwnRoutes = true;
+			await runnerPage.route(
+				(url) =>
+					url.pathname.endsWith('/rest/v1/routes') &&
+					url.searchParams.get('user_id') === `eq.${USER_B.id}` &&
+					url.searchParams.get('is_public') === 'eq.true',
+				async (route) => {
+					if (failOwnRoutes) {
+						await route.fulfill({
+							status: 500,
+							contentType: 'application/json',
+							body: JSON.stringify({ message: 'simulated own routes read failure' })
+						});
+						return;
+					}
+					await route.fallback();
+				}
+			);
+			await runnerPage.goto(`/races/${id}`);
+			await expect(runnerPage.getByTestId('race-detail-name')).toHaveText(raceName, { timeout: 15_000 });
+			await runnerPage.getByTestId('race-course-suggest').click();
+			const suggestError = runnerPage.getByTestId('race-course-suggest-load-error');
+			await expect(suggestError).toBeVisible({ timeout: 15_000 });
+			await expect(runnerPage.getByTestId('race-course-suggest-empty')).toHaveCount(0);
+			failOwnRoutes = false;
+			await suggestError.getByRole('button', { name: 'Retry' }).click();
+			await expect(runnerPage.getByTestId('race-course-suggest-route')).toHaveValue(runnerRoute, {
+				timeout: 15_000
+			});
+		} finally {
+			await runner.close();
+		}
+	});
+});

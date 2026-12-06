@@ -3,8 +3,8 @@
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { formatISO } from '#lib/training/training.ts';
 	import {
-		fetchRoutes,
-		fetchClubRoutes,
+		fetchRoutesWithError,
+		fetchClubRoutesWithError,
 		createEvent,
 		updateEvent,
 		eventHasAthleticData,
@@ -303,14 +303,34 @@
 		return perUnit == null ? null : perUnit % 60;
 	}
 
+	// A failed read says so under the picker with Retry, instead of a picker
+	// that silently lists fewer routes (issue #1374 FS-3).
+	let routesLoadFailed = $state(false);
+	let routesRetrying = $state(false);
+
+	async function loadPickerRoutes() {
+		const [mine, clubs] = await Promise.all([fetchRoutesWithError(), fetchClubRoutesWithError(clubId)]);
+		routesLoadFailed = mine.error != null || clubs.error != null;
+		// The user's list already includes their bookmarked routes (via the
+		// saved_routes union). Drop anything that's also in this club's list
+		// so the picker shows each route once.
+		const clubIds = new Set(clubs.routes.map((r) => r.id));
+		myRoutes = mine.routes.filter((r) => !clubIds.has(r.id));
+		clubRoutes = clubs.routes;
+	}
+
+	async function retryPickerRoutes() {
+		if (routesRetrying) return;
+		routesRetrying = true;
+		try {
+			await loadPickerRoutes();
+		} finally {
+			routesRetrying = false;
+		}
+	}
+
 	onMount(async () => {
-		const [mine, clubs] = await Promise.all([fetchRoutes(), fetchClubRoutes(clubId)]);
-		// fetchRoutes() already includes the user's bookmarked routes (via
-		// saved_routes union). Drop anything that's also in this club's
-		// list so the picker shows each route once.
-		const clubIds = new Set(clubs.map((r) => r.id));
-		myRoutes = mine.filter((r) => !clubIds.has(r.id));
-		clubRoutes = clubs;
+		await loadPickerRoutes();
 		// Pricing + session-plan controls are create-only (edit hides them, each
 		// has its own instance-aware write path on the event page).
 		if (!existing) {
@@ -932,6 +952,14 @@
 				</select>
 			</label>
 			<span class="hint" id="event-route-hint">{m('eventEditor.routeHint')}</span>
+			{#if routesLoadFailed}
+				<div class="routes-error" role="alert" data-testid="event-routes-load-error">
+					<span>{m('eventEditor.routesLoadFailed')}</span>
+					<button class="btn-secondary btn-sm" type="button" onclick={retryPickerRoutes} disabled={routesRetrying}>
+						{m('eventEditor.routesRetry')}
+					</button>
+				</div>
+			{/if}
 		</div>
 
 		<fieldset class="courses" data-testid="event-courses" disabled={coursesLoadFailed}>
@@ -1341,6 +1369,15 @@
 		background: var(--color-primary);
 		color: var(--color-bg);
 		border-color: var(--color-primary);
+	}
+	.routes-error {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		margin-top: var(--space-xs);
+		color: var(--color-danger-text);
+		font-size: 0.85rem;
 	}
 	.cat-field .hint {
 		color: var(--color-text-secondary);
