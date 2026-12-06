@@ -43,6 +43,47 @@ Widget _host({required void Function(BuildContext) onDelete}) => MaterialApp(
 Future<void> _drain(WidgetTester tester) =>
     tester.pump(const Duration(seconds: 9));
 
+/// A screen that defers a delete from its own `State.context`, which sits
+/// above the Scaffold it builds, as the route detail, race detail, profile,
+/// message thread and nutrition screens do (issue #1374 IK-4).
+class _PushedScreen extends StatefulWidget {
+  const _PushedScreen();
+
+  @override
+  State<_PushedScreen> createState() => _PushedScreenState();
+}
+
+class _PushedScreenState extends State<_PushedScreen> {
+  void _delete() => deferDestructive(
+    context,
+    DeferredDestruction(
+      message: 'Review removed',
+      commit: () async {},
+      restore: () {},
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(key: const Key('pushed-app-bar'), title: const Text('RACE')),
+    body: Center(
+      child: TextButton(onPressed: _delete, child: const Text('DELETE')),
+    ),
+  );
+}
+
+void _withStatusBar(WidgetTester tester) {
+  tester.view.padding = const FakeViewPadding(top: 24);
+  tester.view.viewPadding = const FakeViewPadding(top: 24);
+  addTearDown(tester.view.reset);
+}
+
+double _pillTop(WidgetTester tester) => tester
+    .getTopLeft(find
+        .ancestor(of: find.text('Undo'), matching: find.byType(Material))
+        .first)
+    .dy;
+
 void main() {
   tearDown(debugResetUndo);
 
@@ -403,5 +444,53 @@ void main() {
     expect(committed, hasLength(1));
     expect(find.text('Row 1 removed'), findsOneWidget);
     await _drain(tester);
+  });
+
+  group('the pill never covers the header (issue #1374 IK-4)', () {
+    testWidgets('deferred from a pushed screen\'s own State context',
+        (tester) async {
+      _withStatusBar(tester);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const _PushedScreen()),
+              ),
+              child: const Text('OPEN'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('OPEN'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DELETE'));
+      await tester.pump();
+
+      final appBarBottom =
+          tester.getBottomLeft(find.byKey(const Key('pushed-app-bar'))).dy;
+      expect(_pillTop(tester), greaterThanOrEqualTo(appBarBottom),
+          reason: 'the pill sat at status bar + 12, over the screen title');
+      await _drain(tester);
+    });
+
+    testWidgets('deferred from a hub tab, which finds the hub\'s Scaffold',
+        (tester) async {
+      _withStatusBar(tester);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const Scaffold(body: _PushedScreen()),
+      ));
+      await tester.tap(find.text('DELETE'));
+      await tester.pump();
+
+      final appBarBottom =
+          tester.getBottomLeft(find.byKey(const Key('pushed-app-bar'))).dy;
+      expect(_pillTop(tester), greaterThanOrEqualTo(appBarBottom),
+          reason: 'the hub\'s Scaffold has no AppBar, so the pill covered '
+              'the tab\'s own title and add button');
+      await _drain(tester);
+    });
   });
 }

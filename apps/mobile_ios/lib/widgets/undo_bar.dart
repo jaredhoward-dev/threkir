@@ -63,9 +63,7 @@ OverlayState? _overlay;
 OverlayEntry? _entry;
 
 /// Distance from the top of the screen to the pill, captured at defer time
-/// from the calling screen's [Scaffold] exactly as `showTopBanner` does — the
-/// overlay sits above every route, so the entry's own builder cannot see the
-/// AppBar it must not cover.
+/// by [notificationTopInset], the anchor `showTopBanner` uses too.
 double _topInset = 0;
 
 final UndoQueue undoQueue = UndoQueue(
@@ -105,9 +103,8 @@ void _onChange(PendingUndo? next) {
 void deferDestructive(BuildContext context, DeferredDestruction destruction) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay != null) _overlay = overlay;
-  final mq = MediaQuery.of(context);
-  _topInset =
-      mq.padding.top + (Scaffold.maybeOf(context)?.appBarMaxHeight ?? 0) + 12;
+  final anchor = _overlay;
+  if (anchor != null) _topInset = notificationTopInset(context, anchor);
   // The pill and the top banner share the one notification anchor, and the
   // pill is the non-transient of the two — it carries the only affordance
   // for an action the user may still want to take back.

@@ -67,18 +67,7 @@ void showTopBanner(
       Navigator.maybeOf(context, rootNavigator: true)?.overlay;
   if (overlay == null) return;
 
-  // Measured at show-time — the Overlay context is above the screen's
-  // Scaffold, so the entry's own builder wouldn't see it. The status bar is
-  // read from the view, not the caller: under a SafeArea or a Scaffold body
-  // the caller's MediaQuery has had its top padding removed, which put the
-  // pill under the notch on an AppBar-less screen.
-  final view = View.maybeOf(context);
-  final statusBar = view != null
-      ? MediaQueryData.fromView(view).padding.top
-      : MediaQuery.paddingOf(context).top;
-  final headerBottom = _headerBottomFor(overlay);
-  final topInset =
-      (headerBottom > statusBar ? headerBottom : statusBar) + 12;
+  final topInset = notificationTopInset(context, overlay);
 
   _current?.dismiss();
   _current = null;
@@ -115,6 +104,27 @@ void showTopBanner(
 
   tracker = _TopBannerEntry(dismiss: dismiss);
   _current = tracker;
+}
+
+/// Where a top-anchored notification in [overlay] goes: 12 dp below the
+/// lowest header on screen, or below the status bar when none is. The top
+/// banner and the undo pill both sit here.
+///
+/// Measured when the notification is raised: the overlay sits above every
+/// route, so an entry's own builder cannot see the header it must clear. The
+/// status bar is read from the view, not the caller: under a SafeArea or a
+/// Scaffold body the caller's MediaQuery has had its top padding removed,
+/// which put the pill under the notch on an AppBar-less screen. The header
+/// is found by searching the overlay rather than the caller's ancestors,
+/// because a screen's own `State.context` sits above its Scaffold and so
+/// never finds the AppBar (issue #1374 IK-4).
+double notificationTopInset(BuildContext context, OverlayState overlay) {
+  final view = View.maybeOf(context);
+  final statusBar = view != null
+      ? MediaQueryData.fromView(view).padding.top
+      : MediaQuery.paddingOf(context).top;
+  final headerBottom = _headerBottomFor(overlay);
+  return (headerBottom > statusBar ? headerBottom : statusBar) + 12;
 }
 
 /// The bottom of the lowest app bar or pinned header painted on screen, in
