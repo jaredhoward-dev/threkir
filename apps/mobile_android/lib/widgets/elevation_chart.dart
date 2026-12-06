@@ -27,7 +27,7 @@ class ElevationChart extends StatefulWidget {
 
   /// The page's own climb figure, read in the chart's screen-reader summary;
   /// null leaves the climb out. Never one the chart derives: its smoothed
-  /// series sums to less than the climb the page states beside it.
+  /// series sums to a different climb from the one the page states beside it.
   final double? totalGainM;
   const ElevationChart({
     super.key,
