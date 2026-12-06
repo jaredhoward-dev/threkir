@@ -40,8 +40,8 @@ test.describe('plan import / export', () => {
 		await expect(page.getByRole('heading', { level: 1, name: /Richmond Half 2026/ }))
 			.toBeVisible({ timeout: 10_000 });
 
-		// Open the Export disclosure, then trigger the .md download.
-		await page.locator('.export-menu summary').click();
+		// Open the Export menu, then trigger the .md download.
+		await page.getByTestId('plan-export-trigger').click();
 		const [download] = await Promise.all([
 			page.waitForEvent('download'),
 			page.getByRole('menuitem', { name: /Download \.md/ }).click(),
@@ -65,7 +65,7 @@ test.describe('plan import / export', () => {
 		const json = page.getByRole('menuitem', { name: 'Download .json' });
 
 		// Opening moves focus into the menu (first item).
-		await page.locator('.export-menu summary').click();
+		await page.getByTestId('plan-export-trigger').click();
 		await expect(copy).toBeFocused();
 
 		// ArrowDown walks forward and wraps.
@@ -89,7 +89,7 @@ test.describe('plan import / export', () => {
 		// Escape closes the menu and returns focus to the trigger.
 		await page.keyboard.press('Escape');
 		await expect(copy).toBeHidden();
-		await expect(page.locator('.export-menu summary')).toBeFocused();
+		await expect(page.getByTestId('plan-export-trigger')).toBeFocused();
 	});
 
 	test('paste-import parses a Markdown table into the editable preview', async ({ page }) => {

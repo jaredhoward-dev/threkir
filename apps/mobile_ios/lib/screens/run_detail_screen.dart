@@ -1220,23 +1220,27 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             key: const Key('run-detail-share-pr'),
             icon: const Icon(Icons.military_tech),
             label: l10n.runDetailSharePr,
+            description: l10n.runDetailSharePrDescription,
             onPressed: _sharing ? null : _sharePrCard,
           ),
         AppBarAction(
           icon: const Icon(Icons.add_road),
           label: l10n.runDetailSaveAsRoute,
+          description: l10n.runDetailSaveAsRouteDescription,
           onPressed: _saveAsRoute,
         ),
         if (signedIn && _isPublic == false)
           AppBarAction(
             icon: const Icon(Icons.public),
             label: l10n.runDetailMakePublic,
+            description: l10n.runDetailMakePublicDescription,
             onPressed: _makePublicFromControl,
           ),
         if (signedIn && _isPublic == true)
           AppBarAction(
             icon: const Icon(Icons.lock_outline),
             label: l10n.runDetailMakePrivate,
+            description: l10n.runDetailMakePrivateDescription,
             onPressed: _visibilityBusy ? null : _makePrivate,
           ),
         if (_canRecomputeDistance)
@@ -1244,6 +1248,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             key: const ValueKey('recalculate-distance'),
             icon: const Icon(Icons.straighten),
             label: l10n.runDetailRecalculateDistance,
+            description: l10n.runDetailRecalculateDistanceDescription,
             onPressed: _recomputeBusy ? null : _recomputeDistance,
           ),
         AppBarAction(

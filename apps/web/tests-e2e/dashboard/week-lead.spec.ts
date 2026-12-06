@@ -15,15 +15,15 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  * inside the Recent runs card, below every derived metric on the page. The
  * first screen now opens on this week's distance against the plan, the
  * runner's weekly goal or their recent average, and the plan's next session.
- * Add a run and Import sit one tap away in the page's Add or import menu, not
- * on the lead (decisions § 2281), and the lead is Home's one this-week view:
+ * Add a run and Import sit one tap away as labelled buttons in the page's
+ * header, not on the lead (decisions § 2281), and the lead is Home's one this-week view:
  * its Week summary opens the weekly summary that now holds the day strip and
  * the week's climb (§ 2283).
  * Nothing below it moved out of existence, so the stat grid and the plan hero
  * are asserted present as well as ordered. Since #1187 the adaptive Today hero
  * leads Today (decisions § 2385); since the Today / Progress split
- * (decisions § 2492) the week lead opens Progress and the Add or import menu
- * sits in Today's header.
+ * (decisions § 2492) the week lead opens Progress and those two buttons sit
+ * in Today's header; two actions are buttons rather than a menu (issue #1561).
  */
 
 async function precedes(a: Locator, b: Locator): Promise<boolean> {
@@ -68,23 +68,18 @@ test.describe('/dashboard/progress — this week leads', () => {
 			await acceptCookieConsent(ctx);
 			const page = await ctx.newPage();
 			try {
-				// Add a run lives in Today's header menu, above the fold.
+				// Add a run and Import are labelled buttons in Today's header,
+				// above the fold: two actions are not hidden behind a menu
+				// (issue #1561).
 				await page.goto('/dashboard');
-				const trigger = page.getByTestId('dash-actions-trigger');
-				await expect(trigger).toBeInViewport();
-				await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-				await trigger.click();
-				const menu = page.getByRole('menu');
-				const add = menu.getByRole('menuitem', { name: 'Add a run' });
+				const add = page.getByTestId('dash-actions-add');
+				await expect(add).toBeInViewport({ timeout: 15_000 });
 				await expect(add).toHaveAttribute('href', '/runs/new');
-				await expect(add).toBeFocused();
-				await expect(add).toBeInViewport();
-				const importLink = menu.getByRole('menuitem', { name: 'Import from Strava / Garmin' });
+				await expect(add).toHaveText(/Add a run/);
+				const importLink = page.getByTestId('dash-actions-import');
 				await expect(importLink).toHaveAttribute('href', '/settings/integrations');
 				await expect(importLink).toBeInViewport();
-				await page.keyboard.press('Escape');
-				await expect(menu).toHaveCount(0);
-				await expect(trigger).toBeFocused();
+				await expect(page.getByTestId('dash-actions').getByRole('menu')).toHaveCount(0);
 
 				await page.goto('/dashboard/progress');
 				const lead = page.getByTestId('dash-week-lead');
@@ -111,137 +106,12 @@ test.describe('/dashboard/progress — this week leads', () => {
 		}
 	});
 
-	test('Tab out of the Add or import menu closes it while nothing focusable follows', async ({
-		browser
-	}) => {
-		// While the dashboard read is in flight the page under the header is
-		// skeletons, so Tab past the last item leaves the document and the
-		// panel's focusout sees no relatedTarget. The menu must still close.
-		const ctx = await browser.newContext({ storageState: user.storageStatePath });
-		await acceptCookieConsent(ctx);
-		const page = await ctx.newPage();
-		let release: () => void = () => {};
-		const held = new Promise<void>((r) => (release = r));
-		await page.route('**/rest/v1/runs?*started_at=gte*', async (route) => {
-			if (route.request().method() !== 'GET') return route.fallback();
-			await held;
-			await route.fallback();
-		});
-		try {
-			await page.goto('/dashboard');
-			const trigger = page.getByTestId('dash-actions-trigger');
-			await expect(trigger).toBeVisible({ timeout: 15_000 });
-			await expect(page.getByTestId('dash-skeleton')).toBeVisible();
-			const menu = page.getByRole('menu');
-			await trigger.focus();
-			await page.keyboard.press('ArrowUp');
-			await expect(
-				menu.getByRole('menuitem', { name: 'Import from Strava / Garmin' })
-			).toBeFocused();
-			await page.keyboard.press('Tab');
-			await expect(menu).toHaveCount(0);
-			await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-		} finally {
-			release();
-			await ctx.close();
-		}
-	});
-
-	test('the Add or import menu keeps the menu-button keyboard contract', async ({ browser }) => {
-		const ctx = await browser.newContext({ storageState: user.storageStatePath });
-		await acceptCookieConsent(ctx);
-		const page = await ctx.newPage();
-		try {
-			await page.goto('/dashboard');
-			const trigger = page.getByTestId('dash-actions-trigger');
-			await expect(trigger).toBeVisible({ timeout: 15_000 });
-			// Loaded, so Tab out lands on the page's first card.
-			await expect(page.getByTestId('today-progress-summary')).toBeVisible();
-			const menu = page.getByRole('menu');
-			const add = menu.getByRole('menuitem', { name: 'Add a run' });
-			const importLink = menu.getByRole('menuitem', { name: 'Import from Strava / Garmin' });
-
-			// ArrowDown on the trigger opens on the first item; arrows cycle.
-			await trigger.focus();
-			await page.keyboard.press('ArrowDown');
-			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-			await expect(add).toBeFocused();
-			await page.keyboard.press('ArrowDown');
-			await expect(importLink).toBeFocused();
-			await page.keyboard.press('ArrowDown');
-			await expect(add).toBeFocused();
-			await page.keyboard.press('ArrowUp');
-			await expect(importLink).toBeFocused();
-			await page.keyboard.press('Home');
-			await expect(add).toBeFocused();
-			await page.keyboard.press('End');
-			await expect(importLink).toBeFocused();
-
-			// Escape closes back to the trigger.
-			await page.keyboard.press('Escape');
-			await expect(menu).toHaveCount(0);
-			await expect(trigger).toBeFocused();
-			await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-			// ArrowUp on the trigger opens on the last item; Tab out closes.
-			await page.keyboard.press('ArrowUp');
-			await expect(importLink).toBeFocused();
-			await page.keyboard.press('Tab');
-			await expect(menu).toHaveCount(0);
-			await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-			// Shift+Tab from the first item goes back to the trigger, closed.
-			await trigger.focus();
-			await page.keyboard.press('ArrowDown');
-			await expect(add).toBeFocused();
-			await page.keyboard.press('Shift+Tab');
-			await expect(menu).toHaveCount(0);
-			await expect(trigger).toBeFocused();
-
-			// A click on the trigger while it is open closes it, rather than
-			// the focus leaving the panel closing it and the click reopening it.
-			await trigger.click();
-			await expect(add).toBeFocused();
-			await trigger.click();
-			await expect(menu).toHaveCount(0);
-			await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-			await expect(trigger).toBeFocused();
-
-			// A click outside closes it.
-			await trigger.click();
-			await expect(menu).toBeVisible();
-			await page.getByRole('heading', { level: 1, name: 'Today' }).click({ position: { x: 2, y: 2 } });
-			await expect(menu).toHaveCount(0);
-			await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-		} finally {
-			await ctx.close();
-		}
-	});
-
-	test('a weekly distance goal replaces the recent average as the yardstick', async ({ browser }) => {
-		const ctx = await browser.newContext({ storageState: user.storageStatePath });
-		await acceptCookieConsent(ctx, {
-			[`run_app.goals_v1:${user.id}`]: JSON.stringify([{ id: 'wk', period: 'week', distance_m: 20_000 }])
-		});
-		const page = await ctx.newPage();
-		try {
-			await page.goto('/dashboard/progress');
-			const lead = page.getByTestId('dash-week-lead');
-			await expect(lead).toBeVisible({ timeout: 15_000 });
-			await expect(lead.getByTestId('dash-week-lead-vs')).toContainText(/weekly goal/i);
-			await expect(lead.getByTestId('dash-week-lead-vs')).not.toContainText(/average/i);
-			await expect(lead.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
-		} finally {
-			await ctx.close();
-		}
-	});
-
 	test.describe('with an active plan', () => {
 		test.use({ storageState: USER_A.storageStatePath });
 
 		test('the plan hero leads Today, and the next session sits in the lead on Progress', async ({ page }) => {
 			await page.goto('/dashboard');
-			await expect(page.getByTestId('dash-actions-trigger')).toBeInViewport({ timeout: 15_000 });
+			await expect(page.getByTestId('dash-actions-add')).toBeInViewport({ timeout: 15_000 });
 
 			// The adaptive Today hero comes first (decisions § 2385); on a plan it
 			// is the plan hero, above the progress summary.

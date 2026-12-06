@@ -766,8 +766,9 @@ void main() {
 
   group('the search', () {
     testWidgets(
-        'is in the FilterBar with help on its row, and Add a race in the '
-        'app bar\'s ⋮ rather than the row, in every view', (tester) async {
+        'is in the FilterBar with help on its row, and Add a race a labelled '
+        'button under it rather than on the row, in every view',
+        (tester) async {
       tallView(tester);
       await tester.pumpWidget(_app(RacesScreen(
         service: _Races(),
@@ -788,12 +789,13 @@ void main() {
         expect(tester.getCenter(help).dy,
             moreOrLessEquals(tester.getCenter(search).dy, epsilon: 1),
             reason: view);
-        final menu = find.byKey(const Key('hub-menu'));
-        expect(find.descendant(of: bar, matching: menu), findsNothing,
+        expect(find.byKey(const Key('hub-menu')), findsNothing, reason: view);
+        final add = find.byKey(const Key('racesMenuSubmit'));
+        expect(find.descendant(of: bar, matching: add), findsNothing,
             reason: view);
-        expect(find.descendant(of: find.byType(AppBar), matching: menu),
+        expect(find.widgetWithText(OutlinedButton, 'Add a race'),
             findsOneWidget,
-            reason: '$view: mounted on its own, the ⋮ is the app bar\'s');
+            reason: view);
       }
       expect(find.byType(FilterBar), findsOneWidget);
     });

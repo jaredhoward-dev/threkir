@@ -17,7 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppTheme;
+import 'package:ui_kit/ui_kit.dart' show AppMenuRow, AppTheme;
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
@@ -527,10 +527,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final items = tester
-          .widgetList<ListTile>(find.descendant(
-              of: find.byType(PopupMenuItem<int>),
-              matching: find.byType(ListTile)))
-          .map((t) => (t.title! as Text).data)
+          .widgetList<AppMenuRow>(find.byType(AppMenuRow))
+          .map((r) => r.label)
           .toList();
       expect(items, ['Generate loop', 'Route points', 'Clear']);
     });

@@ -32279,6 +32279,282 @@
       }
     }
   },
+  "coachingReviewDescription": "See their runs and how their plan is going",
+  "@coachingReviewDescription": {
+    "description": "Menu row description under Review on an athlete row"
+  },
+  "gearRotationManageDescription": "Choose the gear in this rotation",
+  "@gearRotationManageDescription": {
+    "description": "Menu row description under Edit gear on a gear rotation"
+  },
+  "gearRotationRenameDescription": "Give this rotation a new name",
+  "@gearRotationRenameDescription": {
+    "description": "Menu row description under Rename on a gear rotation"
+  },
+  "gearRetireDescription": "Stop suggesting it for new runs",
+  "@gearRetireDescription": {
+    "description": "Menu row description under Retire on a piece of gear"
+  },
+  "gearRestoreDescription": "Suggest it for new runs again",
+  "@gearRestoreDescription": {
+    "description": "Menu row description under Restore on a retired piece of gear"
+  },
+  "planDetailDuplicateWeekDescription": "Insert a copy and move later weeks back",
+  "@planDetailDuplicateWeekDescription": {
+    "description": "Week menu row description under Duplicate week"
+  },
+  "planDetailMarkRecoveryDescription": "Ease this week off so you can recover",
+  "@planDetailMarkRecoveryDescription": {
+    "description": "Week menu row description under Make recovery week"
+  },
+  "planDetailRepeatWeekDescription": "Do this week's workouts again next week",
+  "@planDetailRepeatWeekDescription": {
+    "description": "Week menu row description under Repeat week"
+  },
+  "integrationsSyncNowDescription": "Fetch your latest Strava activities",
+  "@integrationsSyncNowDescription": {
+    "description": "Strava menu row description under Sync now"
+  },
+  "integrationsStravaSyncHistoryDescription": "Bring in activities from further back",
+  "@integrationsStravaSyncHistoryDescription": {
+    "description": "Strava menu row description under Sync older history"
+  },
+  "integrationsDisconnectDescription": "Stop syncing with Strava",
+  "@integrationsDisconnectDescription": {
+    "description": "Strava menu row description under Disconnect"
+  },
+  "devicesRenameDescription": "Give this device a new name",
+  "@devicesRenameDescription": {
+    "description": "Device menu row description under Rename"
+  },
+  "devicesEditOverridesDescription": "Settings that apply only on this device",
+  "@devicesEditOverridesDescription": {
+    "description": "Device menu row description under Edit overrides"
+  },
+  "routeDetailShareLinkDescription": "A link anyone can open",
+  "@routeDetailShareLinkDescription": {
+    "description": "Route share menu row description under Share link"
+  },
+  "routeDetailSendToFollowerDescription": "Send it in a direct message",
+  "@routeDetailSendToFollowerDescription": {
+    "description": "Route share menu row description under Send to a follower"
+  },
+  "routeDetailShareAsImageDescription": "A picture of the map and its stats",
+  "@routeDetailShareAsImageDescription": {
+    "description": "Route share menu row description under Share as image"
+  },
+  "routeDetailShareAsGpxDescription": "A file for a watch or another app",
+  "@routeDetailShareAsGpxDescription": {
+    "description": "Route share menu row description under Share as GPX"
+  },
+  "routeDetailShareAsGpxMarkersDescription": "GPX with your markers as waypoints",
+  "@routeDetailShareAsGpxMarkersDescription": {
+    "description": "Route share menu row description under Share as GPX + markers"
+  },
+  "routeDetailShareAsKmlDescription": "For Google Earth and mapping tools",
+  "@routeDetailShareAsKmlDescription": {
+    "description": "Route share menu row description under Share as KML"
+  },
+  "routeDetailSendToWatchDescription": "Follow it on your watch",
+  "@routeDetailSendToWatchDescription": {
+    "description": "Route share menu row description under Send to watch"
+  },
+  "routeDetailSendToAppleWatchDescription": "Follow it on your Apple Watch",
+  "@routeDetailSendToAppleWatchDescription": {
+    "description": "Route share menu row description under Send to Apple Watch"
+  },
+  "eventResultApproveDescription": "Mark this time as verified",
+  "@eventResultApproveDescription": {
+    "description": "Result menu row description under Approve"
+  },
+  "eventResultUnverifyDescription": "Take the verified mark off this time",
+  "@eventResultUnverifyDescription": {
+    "description": "Result menu row description under Unverify"
+  },
+  "eventResultEditDescription": "Correct the time or its details",
+  "@eventResultEditDescription": {
+    "description": "Result menu row description under Edit"
+  },
+  "messagesMuteDescription": "No notifications from this chat",
+  "@messagesMuteDescription": {
+    "description": "Conversation menu row description under Mute"
+  },
+  "messagesUnmuteDescription": "Get notifications from this chat again",
+  "@messagesUnmuteDescription": {
+    "description": "Conversation menu row description under Unmute"
+  },
+  "messagesArchiveDescription": "Move it out of your inbox",
+  "@messagesArchiveDescription": {
+    "description": "Conversation menu row description under Archive"
+  },
+  "messagesUnarchiveDescription": "Move it back to your inbox",
+  "@messagesUnarchiveDescription": {
+    "description": "Conversation menu row description under Unarchive"
+  },
+  "messagesMarkUnreadDescription": "Keep it flagged to come back to",
+  "@messagesMarkUnreadDescription": {
+    "description": "Conversation menu row description under Mark as unread"
+  },
+  "groupsMakeAdminDescription": "They can manage the group's members",
+  "@groupsMakeAdminDescription": {
+    "description": "Group member menu row description under Make admin"
+  },
+  "groupsRemoveAdminDescription": "They stay in the group as a member",
+  "@groupsRemoveAdminDescription": {
+    "description": "Group member menu row description under Remove as admin"
+  },
+  "groupsMakeOwnerDescription": "Hand the group over to them",
+  "@groupsMakeOwnerDescription": {
+    "description": "Group member menu row description under Make owner"
+  },
+  "historyAddPastRunDescription": "A run you did without the app",
+  "@historyAddPastRunDescription": {
+    "description": "Menu row description under Add past run"
+  },
+  "dashboardImportRunsDescription": "From Strava, Garmin, Health or GPX files",
+  "@dashboardImportRunsDescription": {
+    "description": "Menu row description under Import runs"
+  },
+  "coachHistoryDescription": "Your earlier conversations",
+  "@coachHistoryDescription": {
+    "description": "Coach menu row description under Chat history"
+  },
+  "guidedRunsDescription": "Runs with a coach in your ear",
+  "@guidedRunsDescription": {
+    "description": "Coach menu row description under Guided runs"
+  },
+  "coachingDescription": "Coach other runners or find a coach",
+  "@coachingDescription": {
+    "description": "Coach menu row description under Athletes & coaches"
+  },
+  "gymRoutineRepeatLastDescription": "Log this workout again today",
+  "@gymRoutineRepeatLastDescription": {
+    "description": "Workout menu row description under Repeat last"
+  },
+  "gymRoutineSaveAsRoutineDescription": "Reuse these exercises next time",
+  "@gymRoutineSaveAsRoutineDescription": {
+    "description": "Workout menu row description under Save as routine"
+  },
+  "routeBuilderGenerateLoopDescription": "Make a loop of the distance you pick",
+  "@routeBuilderGenerateLoopDescription": {
+    "description": "Route builder menu row description under Generate loop"
+  },
+  "routeBuilderPointListDescription": "See and edit each point in order",
+  "@routeBuilderPointListDescription": {
+    "description": "Route builder menu row description under Route points"
+  },
+  "routeDetailBookmarkRouteDescription": "Keep it with your saved routes",
+  "@routeDetailBookmarkRouteDescription": {
+    "description": "Route menu row description under Bookmark route"
+  },
+  "routeDetailRemoveBookmarkDescription": "Take it out of your saved routes",
+  "@routeDetailRemoveBookmarkDescription": {
+    "description": "Route menu row description under Remove bookmark"
+  },
+  "routeDetailSaveForOfflineDescription": "Keep the map on this phone for when there is no signal",
+  "@routeDetailSaveForOfflineDescription": {
+    "description": "Route menu row description under Save for offline use"
+  },
+  "routeDetailRemoveOfflineSaveDescription": "Free the space it takes on this phone",
+  "@routeDetailRemoveOfflineSaveDescription": {
+    "description": "Route menu row description under Remove offline save"
+  },
+  "courseDriveDescription": "Drive to each point with spoken course notes",
+  "@courseDriveDescription": {
+    "description": "Route menu row description under Drive this course"
+  },
+  "routeDetailStarForWatchDescription": "Put it in your watch's route list",
+  "@routeDetailStarForWatchDescription": {
+    "description": "Route menu row description under Star to show on watch"
+  },
+  "routeDetailUnstarRouteDescription": "Take it off your watch's route list",
+  "@routeDetailUnstarRouteDescription": {
+    "description": "Route menu row description under Unstar route"
+  },
+  "routeDetailMakePublicDescription": "Anyone can find and run it",
+  "@routeDetailMakePublicDescription": {
+    "description": "Route menu row description under Make public"
+  },
+  "routeDetailMakePrivateDescription": "Only you can see it",
+  "@routeDetailMakePrivateDescription": {
+    "description": "Route menu row description under Make private"
+  },
+  "routeDetailTransferToClubDescription": "Let one of your clubs own it",
+  "@routeDetailTransferToClubDescription": {
+    "description": "Route menu row description under Transfer to club"
+  },
+  "routeDetailManageClubDescription": "Change which club owns it",
+  "@routeDetailManageClubDescription": {
+    "description": "Route menu row description under Detach or move to another club"
+  },
+  "runDetailSharePrDescription": "A card for your new personal record",
+  "@runDetailSharePrDescription": {
+    "description": "Run menu row description under Share PR card"
+  },
+  "runDetailSaveAsRouteDescription": "Run the same way again later",
+  "@runDetailSaveAsRouteDescription": {
+    "description": "Run menu row description under Save as route"
+  },
+  "runDetailMakePublicDescription": "Others can see this run",
+  "@runDetailMakePublicDescription": {
+    "description": "Run menu row description under Make public"
+  },
+  "runDetailMakePrivateDescription": "Only you can see this run",
+  "@runDetailMakePrivateDescription": {
+    "description": "Run menu row description under Make private"
+  },
+  "runDetailRecalculateDistanceDescription": "Measure it again from the GPS track",
+  "@runDetailRecalculateDistanceDescription": {
+    "description": "Run menu row description under Recalculate distance"
+  },
+  "simWatchPushWorkoutDescription": "Send today's workout to the watch",
+  "@simWatchPushWorkoutDescription": {
+    "description": "Watch menu row description under Push workout to watch"
+  },
+  "simWatchPushCourseDescription": "Send a course to follow",
+  "@simWatchPushCourseDescription": {
+    "description": "Watch menu row description under Push course to watch"
+  },
+  "simWatchPushRoadbookDescription": "Send the notes for each stretch",
+  "@simWatchPushRoadbookDescription": {
+    "description": "Watch menu row description under Push roadbook to watch"
+  },
+  "watchScreensDescription": "Choose what each screen shows",
+  "@watchScreensDescription": {
+    "description": "Watch menu row description under Compose watch screens"
+  },
+  "planDetailAdjustPlanDescription": "Change your days, volume or goal",
+  "@planDetailAdjustPlanDescription": {
+    "description": "Plan menu row description under Adjust plan"
+  },
+  "planDetailEditDetailsDescription": "Its name, notes and race",
+  "@planDetailEditDetailsDescription": {
+    "description": "Plan menu row description under Edit plan details"
+  },
+  "planDetailShiftDatesDescription": "Move every workout earlier or later",
+  "@planDetailShiftDatesDescription": {
+    "description": "Plan menu row description under Shift dates"
+  },
+  "planDetailChangeRaceDateDescription": "Fit the plan around a new race day",
+  "@planDetailChangeRaceDateDescription": {
+    "description": "Plan menu row description under Change race date"
+  },
+  "planDetailExportMarkdownDescription": "A text file to read or print",
+  "@planDetailExportMarkdownDescription": {
+    "description": "Plan menu row description under Export as Markdown"
+  },
+  "planDetailExportJsonDescription": "A data file for other apps",
+  "@planDetailExportJsonDescription": {
+    "description": "Plan menu row description under Export as JSON"
+  },
+  "planDetailRestartPlanDescription": "Start again from the first week",
+  "@planDetailRestartPlanDescription": {
+    "description": "Plan menu row description under Restart plan"
+  },
+  "planDetailAssignedByDescription": "See the coach who set this plan",
+  "@planDetailAssignedByDescription": {
+    "description": "Plan menu row description under Assigned by (the coach who set the plan)"
+  },
   "updateRequiredTitle": "Update required",
   "@updateRequiredTitle": {
     "description": "Title of the blocking page shown when the installed app is older than the minimum supported version"

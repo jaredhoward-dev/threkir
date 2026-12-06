@@ -5884,7 +5884,7 @@ void main() {
       ];
       expect(offenders, isEmpty,
           reason: 'a swipe is undiscoverable and unlabelled — put the '
-              'destructive action in a PopupMenuButton and confirm it');
+              'destructive action in an AppMenuButton and confirm it');
     });
 
     test('confirmDestructive is the only destructive-dialog builder', () {

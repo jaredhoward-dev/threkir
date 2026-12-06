@@ -492,9 +492,10 @@ becomes an **action button**, not a tab.
 > the overflow (⋮) on Home's toolbar, which offers both on every Home state,
 > the welcome state included, so neither is more than two taps away.
 > **Web matches since the same day:** `DashboardWeekLead.svelte` carries no
-> actions, and both sit in the **Add or import** menu
-> (`DashboardActionsMenu.svelte`) at the top of every loaded `/dashboard`
-> state. `test/today_week_lead_test.dart`,
+> actions, and both sit at the top of every loaded `/dashboard` state
+> (`DashboardActionsMenu.svelte`), as two labelled buttons since issue #1561
+> ([decisions § 2879](../architecture/decisions.md)): the web header has room
+> for them, where Home's mobile title row keeps the ⋮. `test/today_week_lead_test.dart`,
 > `tests-e2e/dashboard/week-lead.spec.ts`.
 
 Home is a vertical scroll of cards. The order is **driven by what the
