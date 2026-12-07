@@ -342,9 +342,9 @@ class ViewModelStreamResilienceTest {
         assertEquals(
             "reads or writes disk without withContext(Dispatchers.IO): $onMainThread. " +
                 "Every emission this class handles arrives on Dispatchers.Main.immediate, " +
-                "so the call blocks the UI thread. readTrackForPreview was the outlier and " +
-                "the largest — a 100-hour ultra's track is ~2.8 MB of JSON, read and parsed " +
-                "between the runner pressing Stop and the post-run screen appearing.",
+                "so the call blocks the UI thread. A whole-track read at Stop was once the " +
+                "outlier and the largest — a 100-hour ultra's track is ~2.8 MB of JSON, read " +
+                "and parsed between the runner pressing Stop and the post-run screen appearing.",
             emptyList<String>(),
             onMainThread,
         )
