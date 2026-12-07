@@ -20,15 +20,9 @@ import androidx.compose.foundation.background
 import com.runapp.watchwear.recording.MercatorTiles
 import com.runapp.watchwear.recording.RouteMath
 
-/// Street-level zoom for the follow-current mode. At zoom 17 a 256-px
-/// tile spans roughly 300 m on the ground at mid-latitudes, so a
-/// ~200 dp watch face shows a few blocks around the runner — close
-/// enough to read which side of the road they're on.
-private const val FOLLOW_ZOOM = 17
-
-/// Wear-side mini-map: optional raster tiles + route polyline +
-/// position dot. Drawn on the pre-run route preview and under the start
-/// countdown; the running screen draws no map.
+/// Wear-side mini-map: optional raster tiles under the route polyline,
+/// framed whole. Drawn as the pre-run route preview; the running screen
+/// draws no map.
 ///
 /// When `PUBLIC_MAPTILER_KEY` is set in the build, the map fetches
 /// `streets-v2-dark` raster tiles from MapTiler and draws them under
@@ -42,10 +36,8 @@ private const val FOLLOW_ZOOM = 17
 @Composable
 fun RouteMiniMap(
     route: List<RouteMath.LatLng>,
-    current: RouteMath.LatLng?,
     modifier: Modifier = Modifier,
     routeColor: Color = Color(0xFFE5C158),  // DuskPalette.amber-ish
-    currentColor: Color = Color.White,
     startColor: Color = Color(0xFF34D399),  // emerald — "go"
     endColor: Color = Color(0xFFF87171),    // coral — "finish"
     backgroundColor: Color = DuskPalette.night,
@@ -74,23 +66,9 @@ fun RouteMiniMap(
         val originX = with(density) { ((maxWidth - sideDp) / 2).toPx() }
         val originY = with(density) { ((maxHeight - sideDp) / 2).toPx() }
 
-        // Two projection modes:
-        //   * Follow-current at street zoom (17). When `current` is
-        //     non-null (RunningScreen has a GPS fix) we centre on the
-        //     runner so they see streets close-up — fit-bounds on a
-        //     full 5 km route would render their position as a
-        //     single pixel against a tiny polyline. Garmin / Apple
-        //     Watch defaults to this.
-        //   * Fit-bounds. When there's no current fix (PreRun route
-        //     preview, indoor mode) we frame the whole polyline so
-        //     the runner can see the route shape before they start.
-        val centre = remember(route, current, sidePx) {
-            if (current != null) {
-                MercatorTiles.Centre(current.lat, current.lng, FOLLOW_ZOOM)
-            } else {
-                MercatorTiles.fitBounds(route, sidePx)
-            }
-        }
+        // The whole polyline is framed, so the runner can check the route's
+        // shape before starting.
+        val centre = remember(route, sidePx) { MercatorTiles.fitBounds(route, sidePx) }
 
         if (centre != null) {
             // Tile layer first so the polyline renders on top. Lazy:
@@ -148,23 +126,6 @@ fun RouteMiniMap(
                     ) < 12.0
                     drawRouteMarker(project(start), startColor)
                     if (!isLoop) drawRouteMarker(project(end), endColor)
-                }
-
-                if (current != null) {
-                    val o = project(current)
-                    // Halo first so the dot stays visible on top of
-                    // the polyline if the runner happens to be
-                    // exactly on it.
-                    drawCircle(
-                        color = currentColor.copy(alpha = 0.3f),
-                        radius = 5.dp.toPx(),
-                        center = o,
-                    )
-                    drawCircle(
-                        color = currentColor,
-                        radius = 3.dp.toPx(),
-                        center = o,
-                    )
                 }
             }
         }

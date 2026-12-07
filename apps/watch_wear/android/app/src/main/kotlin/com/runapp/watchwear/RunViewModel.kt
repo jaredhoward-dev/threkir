@@ -307,12 +307,6 @@ data class UiState(
     /// Live step count for the current run from the pedometer. Null
     /// when the device has no step sensor or no samples have arrived.
     val steps: Int? = null,
-    /// Last-known GPS fix from `FusedLocationProviderClient.lastLocation`,
-    /// captured during the start countdown so the countdown screen
-    /// can render a preview of the running-screen map under the
-    /// digit. By the time `start()` flips the stage to Running, the
-    /// map's already drawn — no flash of empty midnight.
-    val lastKnownLatLng: com.runapp.watchwear.recording.RouteMath.LatLng? = null,
 )
 
 data class RaceRunState(
@@ -453,12 +447,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private val tileSource by lazy {
         com.runapp.watchwear.ui.TileSource.get(application)
     }
-    /// One-shot GPS reader, used by the countdown overlay to fetch
-    /// tiles around the runner's last-known location during the
-    /// 3-second start countdown. The recording service runs its own
-    /// `GpsRecorder` for the streaming case; this is a separate
-    /// instance scoped to the foreground ViewModel.
-    private val gpsForPrefetch by lazy { GpsRecorder(application) }
+    /// One-shot last-known fixes for the debug line-calibration screen. The
+    /// recording service runs its own `GpsRecorder` for the stream.
+    private val lastFixSource by lazy { GpsRecorder(application) }
     private val raceClient = RaceSessionClient(
         baseUrl = BuildConfig.SUPABASE_URL,
         anonKey = BuildConfig.SUPABASE_ANON_KEY,
@@ -1540,7 +1531,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     /// The watch's last known position, for centring a line where it stands.
     suspend fun lastKnownPosition(): GpsPoint? = try {
-        gpsForPrefetch.lastLocation()
+        lastFixSource.lastLocation()
     } catch (e: Throwable) {
         Log.w(TAG, "no last known position", e)
         null
@@ -2186,31 +2177,6 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     fun openRoutePicker() {
         _state.value = _state.value.copy(stage = Stage.RoutePicker)
         refreshRoutes()
-    }
-
-    /// Warm-fetch tiles around the device's last-known GPS location.
-    /// Invoked from the UI when the 3-second start countdown begins
-    /// so tile downloads ride the countdown instead of stalling the
-    /// running screen's first frame on HTTP latency. No-op when no
-    /// fix is available (indoor, GPS off) or when a planned route is
-    /// already selected (its tiles were prefetched on selectRoute).
-    fun prefetchTilesForRunStart() {
-        launchGuarded {
-            try {
-                val fix = gpsForPrefetch.lastLocation() ?: return@launchGuarded
-                val latLng = com.runapp.watchwear.recording.RouteMath.LatLng(fix.lat, fix.lng)
-                // Publish the fix so the countdown screen can draw the
-                // streets around it under the digit.
-                _state.value = _state.value.copy(lastKnownLatLng = latLng)
-                // Skip the radial prefetch when a route is already
-                // selected — its tiles were prefetched on selectRoute.
-                if (_state.value.selectedRoute == null) {
-                    tileSource.prefetch(listOf(latLng))
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("RunViewModel", "countdown tile prefetch failed", e)
-            }
-        }
     }
 
     fun closeRoutePicker() {

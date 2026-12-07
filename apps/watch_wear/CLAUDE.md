@@ -92,7 +92,7 @@ apps/watch_wear/
             │   ├── LineCalibration.kt       # debug builds only: the #1304 line-calibration capture + scoring + CSV, Kotlin half of the phone's `line_calibration.dart` (decisions § 2453)
             │   ├── ui/RunWatchApp.kt        # Compose-for-Wear screens
             │   ├── ui/LineCalibrationScreen.kt # debug builds only: the line-calibration screen, opened from the pre-run list behind `BuildConfig.DEBUG`
-            │   ├── ui/RouteMiniMap.kt       # Route polyline + raster tiles: the pre-run route preview and the countdown underlay
+            │   ├── ui/RouteMiniMap.kt       # Route polyline + raster tiles, framed whole: the pre-run route preview
             │   ├── ui/RoundInsets.kt        # round-face geometry: `RoundFitColumn` / `roundFit` (stats stack), `roundControls` (button row), `preRunRows`
             │   ├── ui/TileSource.kt         # MapTiler raster tile fetcher (OkHttp + LRU)
             │   ├── ui/TileLayer.kt          # Compose composable that draws tile bitmaps
@@ -859,7 +859,7 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   that fills in coral as it is covered (`RouteMath.coveredFraction`
   over `RouteMath.lengthM`), and only while a route is loaded.
   `ui/RouteMiniMap.kt` still draws the selected route's preview on
-  the pre-run list and the underlay of the start countdown.
+  the pre-run list; the start countdown is a plain digit.
 - **TTS audio cues.** `recording/TtsAnnouncer.kt` wraps
   `android.speech.tts.TextToSpeech` with an async init. `RunRecordingService` announces "Run started" on begin,
   a split on each completed unit of the runner's `preferred_unit`

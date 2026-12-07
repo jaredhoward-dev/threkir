@@ -127,7 +127,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
 
 @Composable
 fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false) {
@@ -175,11 +174,6 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
         } else if (outcome.canStart) {
             showCountdown = true
         }
-    }
-    // Fetch tiles around the runner's last-known location as the countdown
-    // starts, so the map under its digit has streets to show.
-    LaunchedEffect(showCountdown) {
-        if (showCountdown) vm.prefetchTilesForRunStart()
     }
 
     // Hoisted so the clock can scroll away with the pre-run list instead of
@@ -384,8 +378,6 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
 
             if (showCountdown) {
                 CountdownOverlay(
-                    routeWaypoints = state.selectedRoute?.toLatLngs() ?: emptyList(),
-                    previewLatLng = state.lastKnownLatLng,
                     onComplete = {
                         showCountdown = false
                         vm.start()
@@ -400,13 +392,8 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
 /// Full-screen 3-2-1 countdown shown between permission grant and the
 /// ViewModel's `start()`. A tap anywhere cancels and returns to PreRun.
 ///
-/// The route, or the streets around the last-known fix
-/// (`prefetchTilesForRunStart`), show behind the digit. The running screen
-/// that follows draws no map.
 @Composable
 private fun CountdownOverlay(
-    routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng>,
-    previewLatLng: com.runapp.watchwear.recording.RouteMath.LatLng?,
     onComplete: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -423,6 +410,7 @@ private fun CountdownOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(DuskPalette.night)
             .clickable(onClick = onCancel)
             .semantics {
                 contentDescription = cancelCountdownCd
@@ -430,43 +418,9 @@ private fun CountdownOverlay(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // Map underlay: route polyline + tiles centred on the
-        // last-known fix so the runner sees the streets they're
-        // about to run while the digit plays. When neither a route
-        // nor a fix exists yet (cold launch indoor / no GPS), the
-        // mini-map's own midnight background takes over.
-        if (routeWaypoints.isNotEmpty() || previewLatLng != null) {
-            RouteMiniMap(
-                route = routeWaypoints,
-                current = previewLatLng,
-                modifier = Modifier.fillMaxSize(),
-                clipShape = androidx.compose.ui.graphics.RectangleShape,
-            )
-        } else {
-            // Fall back to the old solid-black backdrop so the digit
-            // pops on watches with no last-known location yet.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.92f)),
-            )
-        }
-        // Soft scrim only behind the digit so the map stays visible
-        // around the edges. 0.45 alpha is enough that the digit's
-        // strokes don't have to fight tile contrast, much less than
-        // the old 0.92 that hid the map entirely.
-        if (routeWaypoints.isNotEmpty() || previewLatLng != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f)),
-            )
-        }
         Text(
             count.toString(),
-            style = MaterialTheme.typography.display1.copy(
-                shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 2f), 8f),
-            ),
+            style = MaterialTheme.typography.display1,
             color = DuskPalette.mist,
             fontSize = 84.sp,
         )
@@ -1379,8 +1333,7 @@ internal fun PreRunScreen(
                     Spacer(Modifier.height(rows.foldDp.dp))
                 }
             }
-            // The route's shape, framed whole (`current = null` fits the
-            // bounds), so the runner can check it is the loop they meant before
+            // The route's shape, framed whole, so the runner can check it is the loop they meant before
             // tapping Start. A card in the list rather than a full-screen
             // backdrop: under a column of chips the street tiles were noise.
             if (authed && selectedRouteWaypoints.isNotEmpty()) {
@@ -1399,7 +1352,6 @@ internal fun PreRunScreen(
                     ) {
                         RouteMiniMap(
                             route = selectedRouteWaypoints,
-                            current = null,
                             modifier = Modifier.fillMaxSize(),
                             clipShape = androidx.compose.ui.graphics.RectangleShape,
                         )

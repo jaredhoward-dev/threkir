@@ -133,29 +133,14 @@ class RouteMiniMapWiringTest {
     }
 
     @Test
-    fun `RouteMiniMap centre is keyed on current and follows it at street zoom`() {
-        // Why: two contracts here:
-        //   1) The centre must be a `remember(...)` with `current` as a
-        //      key, so it re-fits when GPS lands or the runner moves to
-        //      a new tile. Drop `current` from the keys and the map
-        //      freezes on the initial fix.
-        //   2) When `current` is non-null we must follow it at street
-        //      zoom (Centre construction) — fitting the whole route
-        //      makes the runner's position a single pixel at running
-        //      pace. When `current` is null we fall back to fitBounds
-        //      so the pre-run preview frames the whole polyline.
-        val src = File("src/main/kotlin/com/runapp/watchwear/ui/RouteMiniMap.kt").readText()
+    fun `RouteMiniMap frames the whole route`() {
+        // Why: the map's one use is the pre-run preview, where the runner
+        // checks the route's shape. A centre that is not the route's bounds
+        // shows a corner of it.
+        val src = read("ui/RouteMiniMap.kt")
         assertTrue(
-            "RouteMiniMap must wrap centre derivation in a remember(...) keyed on `current`",
-            Regex("""remember\s*\([^)]*current[^)]*\)""").containsMatchIn(src),
-        )
-        assertTrue(
-            "Follow-current branch must construct MercatorTiles.Centre at FOLLOW_ZOOM",
-            Regex("""MercatorTiles\.Centre\s*\(""").containsMatchIn(src),
-        )
-        assertTrue(
-            "Pre-run / no-fix fallback must call MercatorTiles.fitBounds",
-            Regex("""MercatorTiles\.fitBounds\s*\(""").containsMatchIn(src),
+            "RouteMiniMap must centre on MercatorTiles.fitBounds(route, ...)",
+            src.contains("remember(route, sidePx) { MercatorTiles.fitBounds(route, sidePx) }"),
         )
     }
 
@@ -222,26 +207,6 @@ class RouteMiniMapWiringTest {
         assertTrue(
             "fetchRoutesFallbackQuery must omit is_starred and cap at limit=10",
             Regex("""order=updated_at\.desc&limit=10""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunViewModel pre-fetches tiles during the start countdown`() {
-        // Why: the countdown overlay rides the 3-second wait between
-        // permission grant and recording start. Calling
-        // prefetchTilesForRunStart() during that window means the
-        // first running-screen frame already has tiles in cache, so
-        // free-form runs (no planned route) don't show midnight +
-        // polyline before the first HTTP fetch lands.
-        val viewModelSrc = File("src/main/kotlin/com/runapp/watchwear/RunViewModel.kt").readText()
-        assertTrue(
-            "RunViewModel must expose prefetchTilesForRunStart()",
-            Regex("""fun\s+prefetchTilesForRunStart\s*\(""").containsMatchIn(viewModelSrc),
-        )
-        val uiSrc = File("src/main/kotlin/com/runapp/watchwear/ui/RunWatchApp.kt").readText()
-        assertTrue(
-            "RunWatchApp must invoke prefetchTilesForRunStart() when the countdown begins",
-            Regex("""prefetchTilesForRunStart\s*\(\s*\)""").containsMatchIn(uiSrc),
         )
     }
 }
