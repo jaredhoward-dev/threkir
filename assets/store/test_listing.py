@@ -97,6 +97,20 @@ class ListingTest(unittest.TestCase):
         self.assertIn("play.title uses 'free'", problems)
         self.assertIn("play.title uses 'best'", problems)
 
+    def test_wear_features_read_from_the_manifest(self):
+        self.assertEqual(cl.wear_features(), ["tile", "complication"])
+
+    def test_play_description_must_name_each_wear_feature(self):
+        d = en()
+        d["play"]["full_description"] = [p for p in d["play"]["full_description"] if "Wear OS" not in p]
+        problems = cl.check_locale("en", d, ["tile", "complication"])
+        self.assertEqual(len([p for p in problems if "Wear app ships" in p]), 2, problems)
+        self.assertEqual([p for p in cl.check_locale("en", d, []) if "Wear app ships" in p], [])
+
+    def test_every_locale_names_wear_features_in_its_own_language(self):
+        for _, (_, words) in cl.WEAR_FEATURES.items():
+            self.assertEqual(set(words), set(cl.SHIPPED_LOCALES))
+
     def test_missing_field_and_locale_fail(self):
         d = en()
         del d["play"]["short_description"]
