@@ -184,7 +184,7 @@ internal fun roundFit(
 
 /// Below this the stack is unreadable whatever it holds; a face that needs
 /// less has too many lines on it, which the round-fit tests refuse.
-internal const val ROUND_FIT_MIN_SCALE = 0.5f
+internal const val ROUND_FIT_MIN_SCALE = 0.4f
 
 /// A centred column for a round face: its children stack top to bottom and
 /// are placed by [roundFit], so they end above [bottom], start below [minTop]

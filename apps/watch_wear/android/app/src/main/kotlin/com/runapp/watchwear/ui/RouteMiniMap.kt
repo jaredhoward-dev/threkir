@@ -27,8 +27,8 @@ import com.runapp.watchwear.recording.RouteMath
 private const val FOLLOW_ZOOM = 17
 
 /// Wear-side mini-map: optional raster tiles + route polyline +
-/// track-so-far + runner-position dot. v2 of "live position on planned
-/// route" — v1 was polyline-only (`MapProjection` equirectangular).
+/// position dot. Drawn on the pre-run route preview and under the start
+/// countdown; the running screen draws no map.
 ///
 /// When `PUBLIC_MAPTILER_KEY` is set in the build, the map fetches
 /// `streets-v2-dark` raster tiles from MapTiler and draws them under
@@ -44,10 +44,8 @@ fun RouteMiniMap(
     route: List<RouteMath.LatLng>,
     current: RouteMath.LatLng?,
     modifier: Modifier = Modifier,
-    track: List<RouteMath.LatLng> = emptyList(),
     routeColor: Color = Color(0xFFE5C158),  // DuskPalette.amber-ish
     currentColor: Color = Color.White,
-    trackColor: Color = DuskPalette.coral,  // the recorded line, faded behind route
     startColor: Color = Color(0xFF34D399),  // emerald — "go"
     endColor: Color = Color(0xFFF87171),    // coral — "finish"
     backgroundColor: Color = DuskPalette.night,
@@ -86,12 +84,11 @@ fun RouteMiniMap(
         //   * Fit-bounds. When there's no current fix (PreRun route
         //     preview, indoor mode) we frame the whole polyline so
         //     the runner can see the route shape before they start.
-        val centre = remember(route, current, track, sidePx) {
+        val centre = remember(route, current, sidePx) {
             if (current != null) {
                 MercatorTiles.Centre(current.lat, current.lng, FOLLOW_ZOOM)
             } else {
-                val all = route + track
-                MercatorTiles.fitBounds(all, sidePx)
+                MercatorTiles.fitBounds(route, sidePx)
             }
         }
 
@@ -114,23 +111,6 @@ fun RouteMiniMap(
                 fun project(p: RouteMath.LatLng): Offset {
                     val (sx, sy) = MercatorTiles.project(p, centre, sidePx)
                     return Offset(originX + sx, originY + sy)
-                }
-
-                // Track-so-far behind everything else, faded — context,
-                // not primary signal. The route line + position dot
-                // are the primary readouts; the track is "where you
-                // came from" and shouldn't compete visually.
-                if (track.size >= 2) {
-                    val path = Path()
-                    for ((i, p) in track.withIndex()) {
-                        val o = project(p)
-                        if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
-                    }
-                    drawPath(
-                        path = path,
-                        color = trackColor.copy(alpha = 0.55f),
-                        style = Stroke(width = 1.5.dp.toPx()),
-                    )
                 }
 
                 if (route.size >= 2) {

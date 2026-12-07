@@ -29,9 +29,11 @@ import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.TimeSource
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.runapp.watchwear.CourseCueView
 import com.runapp.watchwear.FinishedSummary
 import com.runapp.watchwear.HeartRateAvailability
 import com.runapp.watchwear.R
+import com.runapp.watchwear.RaceRunState
 import com.runapp.watchwear.RaceSummary
 import com.runapp.watchwear.SyncFault
 import com.runapp.watchwear.recording.DistanceUnit
@@ -179,6 +181,26 @@ class RoundFaceFitTest {
             )
         },
         "miles" to { Running(routeRemainingM = 3_600.0, route = loop, unit = DistanceUnit.MI) },
+        // The states that stack the most lines over the time.
+        "race-late" to {
+            Running(
+                routeRemainingM = 3_600.0,
+                route = loop,
+                raceRun = RaceRunState(gunStartDeviceMs = 0L, lateStart = true),
+                raceToStartM = 140.0,
+            )
+        },
+        "race-undo" to {
+            Running(
+                routeRemainingM = 3_600.0,
+                route = loop,
+                paused = true,
+                raceRun = RaceRunState(gunStartDeviceMs = 0L, undoOpen = true),
+            )
+        },
+        "course-refused" to {
+            Running(routeRemainingM = 3_600.0, route = loop, courseCue = CourseCueView(finishedS = null, refused = true))
+        },
     )
 
     private fun summaryCases(): List<Pair<String, @Composable () -> Unit>> = listOf(
@@ -308,9 +330,11 @@ class RoundFaceFitTest {
                 "$what: a control is ${rect.width / density} x ${rect.height / density} dp, under $MIN_CONTROL_DP",
                 rect.width >= MIN_CONTROL_DP * density - 0.5f && rect.height >= MIN_CONTROL_DP * density - 0.5f,
             )
-            // A round button: its circle, not its box, has to clear the ring.
+            // A round button or a chip: its rounded ends, not its box, have
+            // to clear the ring.
             val r = screenPx / 2f
-            val reach = hypot(rect.center.x - r, rect.center.y - r) + minOf(rect.width, rect.height) / 2f
+            val cap = minOf(rect.width, rect.height) / 2f
+            val reach = hypot(kotlin.math.abs(rect.center.x - r) + rect.width / 2f - cap, rect.center.y - r) + cap
             assertTrue("$what: a control $rect passes the bezel", reach <= r - RING_CLEAR_DP * density + 0.5f)
         }
         val all = stats + controls
@@ -342,6 +366,9 @@ class RoundFaceFitTest {
         bpm: Int? = 152,
         hrAvailability: HeartRateAvailability = HeartRateAvailability.Available,
         unit: DistanceUnit = DistanceUnit.KM,
+        raceRun: RaceRunState? = null,
+        raceToStartM: Double? = null,
+        courseCue: CourseCueView? = null,
     ) {
         RunningScreen(
             elapsedMs = elapsedMs,
@@ -351,7 +378,6 @@ class RoundFaceFitTest {
             bpm = bpm,
             hrAvailability = hrAvailability,
             hrZoneCutoffs = listOf(114, 133, 152, 171, 190),
-            steps = 5_880,
             lapCount = 16,
             paused = paused,
             locationAvailable = locationAvailable,
@@ -360,10 +386,10 @@ class RoundFaceFitTest {
             routeRemainingM = routeRemainingM,
             routeWaypoints = route,
             ambient = false,
-            raceRun = null,
-            raceToStartM = null,
+            raceRun = raceRun,
+            raceToStartM = raceToStartM,
             workoutView = workoutView,
-            courseCue = null,
+            courseCue = courseCue,
             onPause = {},
             onResume = {},
             onLap = {},

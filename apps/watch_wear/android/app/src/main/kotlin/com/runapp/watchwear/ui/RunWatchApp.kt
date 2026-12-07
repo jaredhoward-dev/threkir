@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -332,7 +333,6 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
                     bpm = state.bpm,
                     hrAvailability = state.hrAvailability,
                     hrZoneCutoffs = state.hrZoneCutoffs,
-                    steps = state.steps,
                     lapCount = state.lapCount,
                     paused = state.stage == Stage.Paused,
                     locationAvailable = state.locationAvailable,
@@ -434,8 +434,7 @@ private fun CountdownOverlay(
         // last-known fix so the runner sees the streets they're
         // about to run while the digit plays. When neither a route
         // nor a fix exists yet (cold launch indoor / no GPS), the
-        // mini-map's own midnight background takes over — same as
-        // the in-run no-fix branch.
+        // mini-map's own midnight background takes over.
         if (routeWaypoints.isNotEmpty() || previewLatLng != null) {
             RouteMiniMap(
                 route = routeWaypoints,
@@ -1783,7 +1782,6 @@ internal fun RunningScreen(
     bpm: Int?,
     hrAvailability: HeartRateAvailability,
     hrZoneCutoffs: List<Int>?,
-    steps: Int?,
     lapCount: Int,
     paused: Boolean,
     locationAvailable: Boolean,
@@ -1912,10 +1910,11 @@ internal fun RunningScreen(
             if (courseCue != null) {
                 StatLine(
                     courseCueText(courseCue),
-                    MaterialTheme.typography.title3,
+                    // The refusal is a sentence the runner must read whole,
+                    // so it is set smaller and allowed to wrap.
+                    if (courseCue.refused) MaterialTheme.typography.caption1 else MaterialTheme.typography.title3,
                     MaterialTheme.colors.primary,
-                    // The refusal is a sentence the runner must read whole.
-                    maxLines = if (courseCue.refused) 3 else 1,
+                    maxLines = if (courseCue.refused) 4 else 1,
                 )
             }
             // How far the start line is, until the start is timed: before the
@@ -2612,6 +2611,15 @@ internal fun PostRunScreen(
                         DuskPalette.error,
                         maxLines = 2,
                     )
+                } else if (needsSignIn && !syncing) {
+                    // The primary button is the account mark here, so the
+                    // line above it has to say what it does.
+                    StatLine(
+                        stringResource(R.string.sync_fault_sign_in),
+                        MaterialTheme.typography.caption2,
+                        DuskPalette.warning,
+                        maxLines = 2,
+                    )
                 } else {
                     StatLine(
                         stringResource(if (syncing) R.string.syncing else R.string.not_synced),
@@ -2652,6 +2660,7 @@ internal fun PostRunScreen(
                     colors = ChipDefaults.secondaryChipColors(),
                     modifier = Modifier
                         .height(controls.diameter)
+                        .widthIn(max = (screenDp * ARMED_CHIP_FRACTION).dp)
                         .testTag(RUN_CONTROL_TAG)
                         .semantics {
                             contentDescription = confirmCd
@@ -2751,6 +2760,10 @@ internal fun PostRunScreen(
         }
     }
 }
+
+/// The widest the armed-discard chip may be: its rounded ends stay inside
+/// the bezel at the height of the control row on a 192 dp face.
+private const val ARMED_CHIP_FRACTION = 0.6f
 
 private val SummaryDistanceStyle: TextStyle
     @Composable get() = MaterialTheme.typography.display3.copy(

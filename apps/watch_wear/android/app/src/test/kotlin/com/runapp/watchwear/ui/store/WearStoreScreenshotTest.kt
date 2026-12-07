@@ -196,7 +196,6 @@ class WearStoreScreenshotTest {
             bpm = 152,
             hrAvailability = HeartRateAvailability.Available,
             hrZoneCutoffs = listOf(114, 133, 152, 171, 190),
-            steps = 5_880,
             lapCount = 0,
             paused = false,
             locationAvailable = true,
