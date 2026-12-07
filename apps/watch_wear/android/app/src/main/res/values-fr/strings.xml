@@ -11,7 +11,7 @@
     <string name="distance_mi_recorded">%1$s mi enregistrés</string>
     <string name="pace_per_mi">%1$s /mi</string>
     <string name="bpm">%1$d bpm</string>
-    <string name="bpm_zone">%1$d bpm · Z%2$d</string>
+    <string name="bpm_zone">%1$d bpm · Zone %2$d</string>
     <string name="bpm_avg">%1$d bpm moy.</string>
     <string name="hr_acquiring">FC…</string>
     <string name="hr_off_wrist">FC hors poignet</string>
@@ -208,6 +208,8 @@
     <string name="route_picker_unavailable">Impossible de charger vos parcours. Vérifiez que la montre est connectée et en ligne.</string>
 
     <string name="synced">Synchronisé</string>
+    <string name="syncing">Synchronisation…</string>
+    <string name="not_synced">Pas encore synchronisé</string>
     <string name="sync">Sync</string>
     <string name="next">Suivant</string>
     <string name="discard_short">×</string>

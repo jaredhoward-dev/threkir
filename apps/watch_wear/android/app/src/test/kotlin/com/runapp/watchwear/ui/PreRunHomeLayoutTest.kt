@@ -121,9 +121,21 @@ class PreRunHomeLayoutTest {
             list.contains("if (todaysWorkout != null)"),
         )
         val chip = ui.substring(ui.indexOf("private fun PreRunSettingChip("))
+        val chipBody = chip.substring(0, chip.indexOf("\n}\n"))
         assertTrue(
-            "the value is the secondary label of a full chip, not a second control",
-            chip.contains("secondaryLabel = {"),
+            "label and value share one line of one chip: the value takes the rest of the " +
+                "row and the accent, and is not a second control",
+            chipBody.contains("Modifier.weight(1f)") &&
+                chipBody.contains("color = MaterialTheme.colors.secondary") &&
+                Regex("""\bChip\(""").findAll(chipBody).count() == 1,
+        )
+        assertTrue(
+            "the row's height comes from `preRunRows`, which is what fits three above Start",
+            chipBody.contains(".height(height)") && list.contains("height = rows.rowHeight.dp"),
+        )
+        assertTrue(
+            "a long value must give way, not the label: the route's name ellipsises",
+            chipBody.contains("TextOverflow.Ellipsis"),
         )
         assertTrue(
             "the chip's spoken description must be set, or TalkBack reads label and " +

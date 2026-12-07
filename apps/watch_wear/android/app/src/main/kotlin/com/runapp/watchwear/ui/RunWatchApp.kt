@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumnDefaults
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
@@ -85,14 +88,15 @@ import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CircularProgressIndicator
-import androidx.wear.compose.material.CompactButton
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
+import androidx.wear.compose.material.TimeSource
 import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material.TimeTextDefaults
 import androidx.wear.compose.material.Vignette
 import androidx.wear.compose.material.VignettePosition
 import com.runapp.watchwear.BuildConfig
@@ -120,7 +124,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
@@ -192,20 +195,25 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
                 // top-anchored, so it read the list at rest as already scrolled
                 // and hid the clock. "Has scrolled off the top" is the question.
                 val scrolled = state.stage == Stage.PreRun && preRunListState.canScrollBackward
-                AnimatedVisibility(visible = !scrolled, enter = fadeIn(), exit = fadeOut()) {
+                // The running and summary faces carry their own clock, as the
+                // first line of the stats stack: the curved one would sit on
+                // the route-progress ring.
+                val ownClock = state.stage == Stage.Running || state.stage == Stage.Paused ||
+                    state.stage == Stage.PostRun
+                AnimatedVisibility(visible = !scrolled && !ownClock, enter = fadeIn(), exit = fadeOut()) {
                     TimeText()
                 }
             },
-            // PreRun's bottom edge is the brand Start button, which a bottom
-            // vignette would only muddy.
+            // A vignette is for a list scrolling under the bezel. PreRun's
+            // bottom edge is the brand Start button, which a bottom vignette
+            // would only muddy; the running and summary faces do not scroll,
+            // and one would dim the progress ring.
             vignette = {
-                Vignette(
-                    vignettePosition = if (state.stage == Stage.PreRun) {
-                        VignettePosition.Top
-                    } else {
-                        VignettePosition.TopAndBottom
-                    },
-                )
+                when (state.stage) {
+                    Stage.PreRun -> Vignette(vignettePosition = VignettePosition.Top)
+                    Stage.Running, Stage.Paused, Stage.PostRun -> Unit
+                    else -> Vignette(vignettePosition = VignettePosition.TopAndBottom)
+                }
             },
         ) {
             when (state.stage) {
@@ -340,9 +348,6 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
                     offRouteDistanceM = state.offRouteDistanceM,
                     routeRemainingM = state.routeRemainingM,
                     routeWaypoints = state.routeWaypoints,
-                    latestPoint = state.latestPoint,
-                    fallbackLatLng = state.lastKnownLatLng,
-                    trackOverlayPoints = state.trackOverlayPoints,
                     ambient = isAmbient,
                     raceRun = state.raceRun,
                     raceToStartM = state.raceToStartM,
@@ -873,18 +878,22 @@ internal fun PreRunScreen(
     val listFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { listFocus.requestFocus() }
     val density = LocalDensity.current
-    var startHeight by remember { mutableStateOf(BrandEdgeButtonDefaults.MinHeight) }
-    // Sized from the screen, not fixed: on a round face the first chip must
-    // start low enough that its rounded ends clear the bezel, which a fixed
-    // 30 dp did not on a large watch (Play's watch-shapes check, 2026-12-06).
+    // Sized from the screen, not fixed: the setting rows start under the
+    // clock, are as tall as lets Activity, Pace and Route all sit above Start,
+    // and are as narrow as a round face needs for the first row's ends to
+    // clear the bezel there (`preRunRows`; Play's watch-shapes check,
+    // 2026-12-06).
     val configuration = LocalConfiguration.current
     val screenDp = configuration.screenWidthDp.toFloat()
-    val sidePadding = (screenDp * LIST_SIDE_FRACTION).dp
-    val topPadding = if (configuration.isScreenRound) {
-        maxOf(30.dp, roundTopInsetDp(screenDp, sidePadding.value, ChipDefaults.Height.value).dp + 2.dp)
-    } else {
-        30.dp
+    val compactStart = screenDp < COMPACT_FACE_DP
+    var startHeight by remember {
+        mutableStateOf(
+            if (compactStart) BrandEdgeButtonDefaults.CompactMinHeight else BrandEdgeButtonDefaults.MinHeight,
+        )
     }
+    val rows = preRunRows(screenDp, startHeight.value, configuration.isScreenRound)
+    val sidePadding = rows.side.dp
+    val topPadding = rows.top.dp
     val routeSelected = authed && selectedRouteWaypoints.isNotEmpty()
     val statusChipColors = ChipDefaults.secondaryChipColors(
         backgroundColor = MaterialTheme.colors.surface,
@@ -907,16 +916,32 @@ internal fun PreRunScreen(
         online = online,
         authed = authed,
     )
+    // The plain home: nothing above the three setting rows. When they also
+    // fit above Start, the list at rest shows exactly those rows, whole, and
+    // whatever follows (route preview, Sign out) starts below the fold.
+    val restsOnRows = rows.fits && authed && syncSlot == SyncChipState.Silent &&
+        activeRace == null && todaysWorkout == null &&
+        (batteryPercent == null ||
+            batteryPercent >= com.runapp.watchwear.system.BatteryStatus.LOW_THRESHOLD_PERCENT)
     Box(modifier = Modifier.fillMaxSize()) {
         ScalingLazyColumn(
             // The list ends where Start begins rather than running underneath
-            // it, and fades out over its last stretch: a hard cut there left
-            // half a chip's text showing beside Start's curved top, which
-            // reads as content cut off at the bezel (Play, 2026-12-06).
+            // it. Whenever a row can be cut by that edge (the list is
+            // scrolled, or holds more than fits) it fades out over its last
+            // stretch: a hard cut there left half a chip's text showing beside
+            // Start's curved top, which reads as content cut off at the bezel
+            // (Play, 2026-12-06). At rest on the plain home nothing is cut,
+            // and a fade would only dim the Route row.
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = startHeight)
-                .fadeOutBottom(PRE_RUN_LIST_FADE)
+                .then(
+                    if (!restsOnRows || listState.canScrollBackward) {
+                        Modifier.fadeOutBottom(PRE_RUN_LIST_FADE)
+                    } else {
+                        Modifier
+                    },
+                )
                 .rotaryScrollable(
                     RotaryScrollableDefaults.behavior(scrollableState = listState),
                     focusRequester = listFocus,
@@ -925,8 +950,11 @@ internal fun PreRunScreen(
             // Top-anchored, not centred: this is a home screen, and centring
             // the first item is what left the upper third of the face empty.
             autoCentering = null,
+            // No edge scaling: a row shrunk and dimmed as it nears Start read
+            // as half hidden under it.
+            scalingParams = ScalingLazyColumnDefaults.scalingParams(edgeScale = 1f, edgeAlpha = 1f),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(rows.gap.dp),
             contentPadding = PaddingValues(
                 start = sidePadding,
                 end = sidePadding,
@@ -1278,6 +1306,7 @@ internal fun PreRunScreen(
                                 value = label,
                                 contentDescription = label,
                                 onClick = onToggleAttempt,
+                                height = rows.rowHeight.dp,
                             )
                         }
                     }
@@ -1295,6 +1324,7 @@ internal fun PreRunScreen(
                             stringResource(R.string.cd_workout_off)
                         },
                         onClick = onToggleWorkout,
+                        height = rows.rowHeight.dp,
                     )
                 }
             }
@@ -1307,6 +1337,7 @@ internal fun PreRunScreen(
                     // TalkBack says what the chip does, not only what it shows.
                     contentDescription = stringResource(R.string.cd_activity_type, label),
                     onClick = onCycleActivity,
+                    height = rows.rowHeight.dp,
                 )
             }
             item(key = "pace") {
@@ -1327,6 +1358,7 @@ internal fun PreRunScreen(
                         stringResource(R.string.cd_target_pace, pace)
                     },
                     onClick = onCyclePace,
+                    height = rows.rowHeight.dp,
                 )
             }
             if (authed) {
@@ -1344,7 +1376,13 @@ internal fun PreRunScreen(
                             stringResource(R.string.cd_choose_route)
                         },
                         onClick = onOpenRoutePicker,
+                        height = rows.rowHeight.dp,
                     )
+                }
+            }
+            if (restsOnRows) {
+                item(key = "fold") {
+                    Spacer(Modifier.height(rows.foldDp.dp))
                 }
             }
             // The route's shape, framed whole (`current = null` fits the
@@ -1447,6 +1485,7 @@ internal fun PreRunScreen(
         BrandEdgeButton(
             label = stringResource(R.string.start),
             onClick = onStart,
+            compact = compactStart,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .onSizeChanged { startHeight = with(density) { it.height.toDp() } },
@@ -1457,39 +1496,45 @@ internal fun PreRunScreen(
 /// How far above Start the pre-run list fades to nothing.
 private val PRE_RUN_LIST_FADE = 28.dp
 
-/// One pre-run setting: what it is, and what it is set to now. The value is
-/// the part a runner glances for, so it takes the secondary accent; the whole
-/// chip is one tap target with one spoken description.
+/// One pre-run setting on one line: what it is on the left, what it is set to
+/// now on the right. The value is the part a runner glances for, so it takes
+/// the secondary accent; the whole row is one tap target with one spoken
+/// description.
 @Composable
 private fun PreRunSettingChip(
     label: String,
     value: String,
     contentDescription: String,
     onClick: () -> Unit,
+    height: androidx.compose.ui.unit.Dp,
 ) {
     Chip(
         onClick = onClick,
-        label = {
-            Text(
-                label,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        },
-        secondaryLabel = {
-            Text(
-                value,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        },
-        colors = ChipDefaults.secondaryChipColors(
-            secondaryContentColor = MaterialTheme.colors.secondary,
-        ),
+        colors = ChipDefaults.secondaryChipColors(),
+        border = ChipDefaults.chipBorder(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .height(height)
             .semantics { this.contentDescription = contentDescription },
-    )
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.title3,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.body2,
+            color = MaterialTheme.colors.secondary,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
+        )
+    }
 }
 
 /// Direct email/password sign-in for users without a paired Android phone.
@@ -1751,15 +1796,6 @@ internal fun RunningScreen(
     offRouteDistanceM: Double?,
     routeRemainingM: Double?,
     routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng>,
-    latestPoint: com.runapp.watchwear.GpsPoint?,
-    /// Last-known location captured during the start countdown.
-    /// Used as a fallback when `latestPoint` is null — the live
-    /// GPS stream takes 0.5–2 s to produce its first fix after the
-    /// service starts, and without this fallback the screen would
-    /// blank out the map between countdown end and first stream
-    /// fix. Once `latestPoint` lands the real value takes over.
-    fallbackLatLng: com.runapp.watchwear.recording.RouteMath.LatLng?,
-    trackOverlayPoints: List<com.runapp.watchwear.recording.RouteMath.LatLng>,
     ambient: Boolean,
     /// Race mode for this run. While it is live (not ended), Stop pauses and
     /// the held button on the paused screen is "Finish race".
@@ -1774,6 +1810,7 @@ internal fun RunningScreen(
     onResume: () -> Unit,
     onLap: () -> Unit,
     onStop: () -> Unit,
+    timeSource: TimeSource = TimeTextDefaults.timeSource(TimeTextDefaults.timeFormat()),
 ) {
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val raceLive = raceRun != null && (!raceRun.ended || raceRun.finishPending)
@@ -1842,173 +1879,102 @@ internal fun RunningScreen(
         return
     }
 
-    // Map fills the whole watch face as a background. Metrics overlay
-    // in the centre; pause / lap / stop buttons cluster against the
-    // bottom edge of the round face. The button cluster auto-hides
-    // 5 s after the last interaction so the runner gets an
-    // unobstructed view of the route. Tap anywhere on the map to
-    // bring the buttons back. While paused, controls stay visible
-    // so the runner can resume without a hidden tap.
-    // Effective position: prefer the live stream once it's flowing,
-    // fall back to the countdown's last-known fix while the recorder
-    // is still warming up. Bridges the 0.5–2 s gap where `latestPoint`
-    // is null but we already know roughly where the runner is.
-    val effectiveCurrent: com.runapp.watchwear.recording.RouteMath.LatLng? = latestPoint?.let {
-        com.runapp.watchwear.recording.RouteMath.LatLng(it.lat, it.lng)
-    } ?: fallbackLatLng
-    val showMiniMap = routeWaypoints.isNotEmpty() ||
-        trackOverlayPoints.size >= 2 ||
-        effectiveCurrent != null
-
-    var controlsVisible by remember { mutableStateOf(true) }
-    // Bumped on every interaction (tap or button press) to restart the
-    // auto-hide delay. Each new value re-keys the LaunchedEffect, which
-    // cancels the old delay coroutine and starts a fresh 5 s countdown.
-    var revealTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(revealTick, paused) {
-        if (paused) return@LaunchedEffect
-        delay(5_000)
-        controlsVisible = false
+    // Stats first, on a plain night face: no map sits behind the numbers, so
+    // nothing crosses them. The stats stack is fitted to the round face above
+    // one row of controls (`RoundFitColumn`), and a loaded route shows as a
+    // ring around the bezel that fills as it is covered.
+    val screenDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val controls = roundControls(screenDp, count = 3)
+    val routeTotalM = remember(routeWaypoints) {
+        com.runapp.watchwear.recording.RouteMath.lengthM(routeWaypoints)
     }
-    val reveal: () -> Unit = {
-        controlsVisible = true
-        revealTick++
-    }
+    val routeCovered = com.runapp.watchwear.recording.RouteMath.coveredFraction(routeTotalM, routeRemainingM)
 
-    // Glanceable text styles bake a subtle shadow into the time +
-    // distance so they pop against street tiles. Without it, white
-    // parchment on a busy `streets-v2-dark` tile (say, over a road
-    // label) loses contrast at running pace.
-    val timeStyle = MaterialTheme.typography.display2.copy(
-        shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 6f),
-    )
-    val captionShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 0.5f), 3f)
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (routeCovered != null) RouteProgressRing(routeCovered)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                // Detect taps on the map background. Any composable
-                // above (like the buttons in the AnimatedVisibility
-                // block) consumes its own clicks before this fires.
-                detectTapGestures { reveal() }
-            },
-    ) {
-        if (showMiniMap) {
-            RouteMiniMap(
-                route = routeWaypoints,
-                current = effectiveCurrent,
-                track = trackOverlayPoints,
-                modifier = Modifier.fillMaxSize(),
-                clipShape = androidx.compose.ui.graphics.RectangleShape,
-            )
-        }
-
-        // Top metrics: time + distance + (status banners). Anchored
-        // to the top of the round face so the centre band stays
-        // clear for the runner's position dot — runners need to see
-        // *where they are* on the map without text overlapping the
-        // dot. Status banners (GPS lost, off-route) sit above the
-        // time so they never compete with primary metrics.
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 24.dp, start = 16.dp, end = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        RoundFitColumn(bottom = controls.top - STATS_TO_CONTROLS_GAP, minTop = ROUND_SAFE_INSET) {
+            StatLine(timeSource.currentTime, MaterialTheme.typography.caption2, DuskPalette.mistMuted)
             if (!locationAvailable) {
-                Text(
+                StatLine(
                     if (noGpsYet) stringResource(R.string.no_gps_time_only) else stringResource(R.string.gps_lost),
-                    style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                    color = DuskPalette.warning,
+                    MaterialTheme.typography.caption3,
+                    DuskPalette.warning,
                 )
             }
             if (wasOffRoute && offRouteDistanceM != null) {
-                Text(
+                StatLine(
                     stringResource(R.string.off_route_distance, offRouteDistanceM.toInt()),
-                    style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                    color = DuskPalette.warning,
+                    MaterialTheme.typography.caption3,
+                    DuskPalette.warning,
                 )
             }
             if (raceRun != null) {
-                RaceCaption(raceRun = raceRun, shadow = captionShadow)
+                RaceCaption(raceRun = raceRun)
             }
             // Big and short: the moment the box is left or entered is the
             // one glance the runner gives the wrist.
             if (courseCue != null) {
-                Text(
+                StatLine(
                     courseCueText(courseCue),
-                    style = MaterialTheme.typography.title3.copy(shadow = captionShadow),
-                    color = MaterialTheme.colors.primary,
+                    MaterialTheme.typography.title3,
+                    MaterialTheme.colors.primary,
                     // The refusal is a sentence the runner must read whole.
                     maxLines = if (courseCue.refused) 3 else 1,
-                    textAlign = TextAlign.Center,
                 )
             }
             // How far the start line is, until the start is timed: before the
             // race binds as well as after, so the runner on the line before GO
             // can see it (#1307).
             if (raceToStartM != null && raceRun?.undoOpen != true) {
-                Text(
+                StatLine(
                     stringResource(R.string.race_to_start_line, distanceLabel(raceToStartM, preferredUnit)),
-                    style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                    color = DuskPalette.lilac,
+                    MaterialTheme.typography.caption3,
+                    DuskPalette.lilac,
                 )
             }
-            Text(
+            StatLine(
                 formatElapsed(elapsedMs),
-                style = timeStyle,
-                color = if (paused) DuskPalette.mistMuted else DuskPalette.mist,
+                RunTimeStyle,
+                if (paused) DuskPalette.mistMuted else DuskPalette.mist,
             )
-            Text(
-                distanceLabel(distanceM, preferredUnit),
-                style = MaterialTheme.typography.body2.copy(shadow = captionShadow),
-            )
-            if (workoutView != null) {
-                Text(
-                    workoutStepLine(workoutView, preferredUnit),
-                    style = MaterialTheme.typography.caption2.copy(shadow = captionShadow),
-                    color = DuskPalette.lilac,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
+            StatLine(distanceLabel(distanceM, preferredUnit), RunDistanceStyle, DuskPalette.mist)
+            // Pace on the left; on the right what is left of the thing being
+            // followed: the workout step when one is live, else the route.
+            val pace = when {
+                paused -> stringResource(R.string.paused_lower)
+                paceSecPerKm != null && paceSecPerKm > 0 -> paceLabel(paceSecPerKm, preferredUnit)
+                else -> null
             }
-        }
-
-        // Bottom secondary metrics. Anchored above where the curved
-        // button cluster will sit so the two regions don't crowd
-        // each other. Bottom padding ~62dp clears the
-        // ~28dp-from-bottom outer buttons + spacing.
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 62.dp, start = 16.dp, end = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (paceSecPerKm != null && paceSecPerKm > 0 && !paused) {
-                Text(
-                    paceLabel(paceSecPerKm, preferredUnit),
-                    style = MaterialTheme.typography.caption2.copy(shadow = captionShadow),
-                    color = DuskPalette.mist,
-                )
+            val toGo = when {
+                workoutView != null -> workoutStepLine(workoutView, preferredUnit)
+                routeRemainingM != null && routeRemainingM > 1.0 -> distanceToGoLabel(routeRemainingM, preferredUnit)
+                else -> null
             }
-            if (routeRemainingM != null && routeRemainingM > 1.0) {
-                Text(
-                    distanceToGoLabel(routeRemainingM, preferredUnit),
-                    style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                    color = DuskPalette.lilac,
-                )
+            if (pace != null || toGo != null) {
+                Row(
+                    modifier = Modifier.testTag(RUN_STAT_TAG),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (pace != null) {
+                        Text(
+                            pace,
+                            style = MaterialTheme.typography.body2,
+                            color = if (paused) DuskPalette.mistMuted else DuskPalette.mist,
+                            maxLines = 1,
+                        )
+                    }
+                    if (toGo != null) {
+                        Text(toGo, style = MaterialTheme.typography.body2, color = DuskPalette.lilac, maxLines = 1)
+                    }
+                }
             }
             // The heart-rate slot reports its own absence rather than
             // collapsing: a blank space read the same for a declined
             // permission, a watch with no sensor, a refused registration
-            // and a sample that simply had not landed yet. It reuses the
-            // slot the reading occupies, so the 46 mm layout carries no
-            // extra line (decisions § 1052).
+            // and a sample that simply had not landed yet (decisions § 1052).
             val hrLabel = when (heartRateCaption(hrAvailability, bpm)) {
-                // Zone badge sits adjacent to the BPM reading so the
-                // runner can read both in a single glance. Falls back
-                // to bare "146 bpm" when the cutoffs haven't been
+                // Falls back to bare "146 bpm" when the cutoffs haven't been
                 // resolved (no hr_zones / max_hr_bpm / DOB set, or the
                 // session-restore prefs fetch hasn't returned yet).
                 HeartRateCaptionKind.Reading -> bpm?.let { b ->
@@ -2022,133 +1988,200 @@ internal fun RunningScreen(
             }
             val secondary = listOfNotNull(
                 hrLabel,
-                steps?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.steps, it, it) },
                 lapCount.takeIf { it > 0 }?.let { stringResource(R.string.lap_number, it) },
             )
             if (secondary.isNotEmpty()) {
-                Text(
-                    secondary.joinToString(" · "),
-                    style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                    color = DuskPalette.mistMuted,
-                )
+                StatLine(secondary.joinToString(" · "), MaterialTheme.typography.caption1, DuskPalette.mistMuted)
             }
         }
 
-        // Curved button cluster around the bottom arc. Three buttons
-        // positioned independently so they can hug the bezel — a
-        // single horizontal Row at the very bottom edge gets clipped
-        // at the corners on a round face. Lap sits at the lowest
-        // point (BottomCenter, 12 dp inset); Pause and Stop sit on
-        // the sides slightly higher (28 dp inset) so they follow
-        // the inscribed circle inward.
-        AnimatedVisibility(
-            visible = controlsVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.fillMaxSize(),
+        // audit/accessibility (May 2026) High — every running-screen Button
+        // declares a contentDescription and role so TalkBack announces a
+        // useful label instead of the visual content ("||", "Go", "Lap").
+        // Inside "Not finished? Resume" the resume control IS the undo, so
+        // it says so to TalkBack as well as on the caption above.
+        val resumeCd = if (raceRun?.undoOpen == true) {
+            stringResource(R.string.race_undo_resume)
+        } else {
+            stringResource(R.string.cd_resume_run)
+        }
+        val pauseCd = stringResource(R.string.cd_pause_run)
+        val lapCd = if (workoutView?.step != null) {
+            stringResource(R.string.cd_mark_lap_skip_step)
+        } else {
+            stringResource(R.string.cd_mark_lap)
+        }
+        val quiet = ButtonDefaults.secondaryButtonColors(
+            backgroundColor = DuskPalette.nightHigh,
+            contentColor = DuskPalette.mist,
+        )
+        // One row of three equal buttons, as low as the bezel's curve lets
+        // the outer two go (`roundControls`), always on the face: with no map
+        // to uncover there is nothing to hide them for.
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = controls.top),
+            horizontalArrangement = Arrangement.spacedBy(controls.gap),
         ) {
-            val translucent = ButtonDefaults.secondaryButtonColors(
-                backgroundColor = Color.Black.copy(alpha = 0.55f),
-                contentColor = DuskPalette.mist,
-            )
-            // audit/accessibility (May 2026) High — every running-screen
-            // Button below now declares a Modifier.semantics {
-            // contentDescription = ... ; role = Role.Button } so TalkBack
-            // announces a useful label instead of the visual content
-            // ("||", "Go", "Lap"). Mirrors the recording-screen Semantics
-            // fix on the mobile twin (commit 6b2ef21).
-            // Inside "Not finished? Resume" the resume control IS the undo, so
-            // it says so to TalkBack as well as on the caption above.
-            val resumeCd = if (raceRun?.undoOpen == true) {
-                stringResource(R.string.race_undo_resume)
-            } else {
-                stringResource(R.string.cd_resume_run)
-            }
-            val pauseCd = stringResource(R.string.cd_pause_run)
-            val lapCd = if (workoutView?.step != null) {
-                stringResource(R.string.cd_mark_lap_skip_step)
-            } else {
-                stringResource(R.string.cd_mark_lap)
-            }
-            val resumeLabel = stringResource(R.string.resume_short)
-            val lapLabel = stringResource(R.string.lap)
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (paused) {
-                    Button(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            reveal()
-                            onResume()
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 28.dp, bottom = 32.dp)
-                            .size(ButtonDefaults.SmallButtonSize)
-                            .semantics {
-                                contentDescription = resumeCd
-                                role = Role.Button
-                            },
-                    ) {
-                        Text(resumeLabel, style = MaterialTheme.typography.caption3)
-                    }
-                } else {
-                    Button(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            reveal()
-                            onPause()
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 28.dp, bottom = 32.dp)
-                            .size(ButtonDefaults.SmallButtonSize)
-                            .semantics {
-                                contentDescription = pauseCd
-                                role = Role.Button
-                            },
-                        colors = translucent,
-                    ) {
-                        Text("||")
-                    }
-                }
+            if (paused) {
                 Button(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        reveal()
-                        onLap()
+                        onResume()
                     },
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 12.dp)
-                        .size(ButtonDefaults.SmallButtonSize)
+                        .size(controls.diameter)
+                        .testTag(RUN_CONTROL_TAG)
                         .semantics {
-                            contentDescription = lapCd
+                            contentDescription = resumeCd
                             role = Role.Button
                         },
-                    colors = translucent,
                 ) {
-                    Text(lapLabel, style = MaterialTheme.typography.caption3)
+                    Text(stringResource(R.string.resume_short), style = MaterialTheme.typography.caption2, maxLines = 1)
                 }
-                HoldToStopButton(
-                    onStop = onStop,
-                    label = if (raceLive && paused) {
-                        stringResource(R.string.race_finish_short)
-                    } else {
-                        stringResource(R.string.stop)
-                    },
-                    contentDescription = if (raceLive && paused) {
-                        stringResource(R.string.cd_finish_race)
-                    } else {
-                        null
+            } else {
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onPause()
                     },
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 28.dp, bottom = 32.dp),
-                )
+                        .size(controls.diameter)
+                        .testTag(RUN_CONTROL_TAG)
+                        .semantics {
+                            contentDescription = pauseCd
+                            role = Role.Button
+                        },
+                    colors = quiet,
+                ) {
+                    Text("||")
+                }
             }
+            Button(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLap()
+                },
+                modifier = Modifier
+                    .size(controls.diameter)
+                    .testTag(RUN_CONTROL_TAG)
+                    .semantics {
+                        contentDescription = lapCd
+                        role = Role.Button
+                    },
+                colors = quiet,
+            ) {
+                Text(stringResource(R.string.lap), style = MaterialTheme.typography.caption2, maxLines = 1)
+            }
+            HoldToStopButton(
+                onStop = onStop,
+                label = if (raceLive && paused) {
+                    stringResource(R.string.race_finish_short)
+                } else {
+                    stringResource(R.string.stop)
+                },
+                contentDescription = if (raceLive && paused) {
+                    stringResource(R.string.cd_finish_race)
+                } else {
+                    null
+                },
+                size = controls.diameter,
+                modifier = Modifier.testTag(RUN_CONTROL_TAG),
+            )
         }
     }
 }
+
+/// One line of the running or summary face's stats stack, tagged so the
+/// round-fit test can find every line and check it against the bezel and the
+/// controls.
+@Composable
+private fun StatLine(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    maxLines: Int = 1,
+) {
+    Text(
+        text,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(RUN_STAT_TAG).then(if (maxLines > 1) Modifier.roundFitWrap() else Modifier),
+    )
+}
+
+internal const val RUN_STAT_TAG = "run-stat"
+internal const val RUN_CONTROL_TAG = "run-control"
+internal const val ROUTE_RING_TAG = "route-ring"
+
+/// Clear space between the last stat line and the controls under it.
+private val STATS_TO_CONTROLS_GAP = 2.dp
+
+/// The elapsed time: the one number read at a glance mid-stride, so it is the
+/// largest thing on the face. Digits have no descenders, so the line is
+/// trimmed to the type size instead of carrying the font's full line gap.
+private val RunTimeStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.display1.copy(
+        fontSize = 46.sp,
+        lineHeight = 48.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = FixedLine,
+    )
+
+private val RunDistanceStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.title2.copy(
+        fontSize = 22.sp,
+        lineHeight = 26.sp,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = FixedLine,
+    )
+
+private val FixedLine = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+)
+
+/// Route progress as a thin ring just inside the bezel: a dim full circle,
+/// filled in coral clockwise from the top as the route is covered.
+@Composable
+private fun RouteProgressRing(fraction: Float) {
+    val track = DuskPalette.nightHigh
+    val fill = DuskPalette.coral
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize().testTag(ROUTE_RING_TAG)) {
+        val stroke = ROUTE_RING_STROKE.toPx()
+        val diameter = size.minDimension - 2 * (ROUTE_RING_INSET.toPx() + stroke / 2)
+        val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+        val arc = androidx.compose.ui.geometry.Size(diameter, diameter)
+        drawArc(
+            color = track,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arc,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+        )
+        if (fraction > 0f) {
+            drawArc(
+                color = fill,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arc,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
+        }
+    }
+}
+
+private val ROUTE_RING_STROKE = 3.dp
+private val ROUTE_RING_INSET = 2.dp
 
 /// Pre-run route picker. Compact list of the user's saved routes; tap
 /// to select, "None" to clear the current selection, "Cancel" to back
@@ -2289,35 +2322,35 @@ private fun courseCueText(cue: com.runapp.watchwear.CourseCueView): String {
 /// A late start stays on the screen for the rest of the race rather than
 /// flashing past as the phone's banner does: a glance can land at any time.
 @Composable
-private fun RaceCaption(raceRun: com.runapp.watchwear.RaceRunState, shadow: Shadow) {
+private fun RaceCaption(raceRun: com.runapp.watchwear.RaceRunState) {
     // A line finish filed and the run held: say so, and that the resume
     // button takes it back for the next minute (#1307 m11).
     if (raceRun.undoOpen) {
-        Text(
+        StatLine(
             stringResource(R.string.race_finish_recorded),
-            style = MaterialTheme.typography.caption3.copy(shadow = shadow),
-            color = MaterialTheme.colors.primary,
+            MaterialTheme.typography.caption3,
+            MaterialTheme.colors.primary,
         )
-        Text(
+        StatLine(
             stringResource(R.string.race_undo_resume),
-            style = MaterialTheme.typography.caption3.copy(shadow = shadow),
-            color = DuskPalette.warning,
+            MaterialTheme.typography.caption3,
+            DuskPalette.warning,
         )
         return
     }
     if (raceRun.ended) {
-        Text(
+        StatLine(
             stringResource(R.string.race_ended),
-            style = MaterialTheme.typography.caption3.copy(shadow = shadow),
-            color = DuskPalette.warning,
+            MaterialTheme.typography.caption3,
+            DuskPalette.warning,
         )
         return
     }
     if (raceRun.lateStart) {
-        Text(
+        StatLine(
             stringResource(R.string.race_late_start),
-            style = MaterialTheme.typography.caption3.copy(shadow = shadow),
-            color = DuskPalette.warning,
+            MaterialTheme.typography.caption3,
+            DuskPalette.warning,
         )
     }
     val gun = raceRun.gunStartDeviceMs ?: return
@@ -2328,10 +2361,10 @@ private fun RaceCaption(raceRun: com.runapp.watchwear.RaceRunState, shadow: Shad
             delay(1_000)
         }
     }
-    Text(
+    StatLine(
         stringResource(R.string.race_clock, formatElapsed((now - gun).coerceAtLeast(0L))),
-        style = MaterialTheme.typography.caption3.copy(shadow = shadow),
-        color = MaterialTheme.colors.primary,
+        MaterialTheme.typography.caption3,
+        MaterialTheme.colors.primary,
     )
 }
 
@@ -2344,6 +2377,7 @@ private fun HoldToStopButton(
     onStop: () -> Unit,
     label: String,
     contentDescription: String?,
+    size: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -2353,7 +2387,7 @@ private fun HoldToStopButton(
 
     Box(
         modifier = modifier
-            .size(ButtonDefaults.SmallButtonSize)
+            .size(size)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -2386,7 +2420,7 @@ private fun HoldToStopButton(
         if (progress > 0f) {
             CircularProgressIndicator(
                 progress = progress,
-                modifier = Modifier.size(ButtonDefaults.SmallButtonSize),
+                modifier = Modifier.size(size),
                 strokeWidth = 3.dp,
                 indicatorColor = MaterialTheme.colors.onPrimary,
                 trackColor = Color.Transparent,
@@ -2394,7 +2428,7 @@ private fun HoldToStopButton(
         }
         Box(
             modifier = Modifier
-                .size(ButtonDefaults.SmallButtonSize - 6.dp)
+                .size(size - 6.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colors.primary),
             contentAlignment = Alignment.Center,
@@ -2403,6 +2437,7 @@ private fun HoldToStopButton(
                 label,
                 style = MaterialTheme.typography.caption2,
                 color = MaterialTheme.colors.onPrimary,
+                maxLines = 1,
                 modifier = if (contentDescription != null) {
                     Modifier.semantics { this.contentDescription = contentDescription }
                 } else {
@@ -2430,140 +2465,25 @@ internal fun PostRunScreen(
     /// The park course's cue at the Stop: a finished course shows the time
     /// the board will keep.
     courseCue: com.runapp.watchwear.CourseCueView? = null,
+    timeSource: TimeSource = TimeTextDefaults.timeSource(TimeTextDefaults.timeFormat()),
 ) {
-    // Same edge-anchored Box pattern as PreRun + Running. The recorded
-    // track fills the watch face as a background; headline stats hug
-    // the top arc; small curved buttons live at the bottom arc; the
-    // destructive Discard sits in the top-end corner. Splits aren't
-    // rendered on-watch — the phone / web run-detail view shows them
-    // in a much more readable layout, and dropping them here keeps
-    // the route preview unobstructed (which the runner just asked
-    // for). One run-only summary plus the route shape.
-    val captionShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 0.5f), 3f)
-    val titleShadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), 6f)
+    // The same face as the running screen: a stats stack fitted to the round
+    // display above one row of controls. No route outline: with six figures
+    // on the face there is nowhere it would not cross one, and the phone and
+    // web run pages draw it far better. Splits are left to those pages too.
+    val screenDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val controls = roundControls(screenDp, count = if (synced || summary == null) 1 else 3)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Background: the actual recorded track. Hidden for indoor
-        // runs (no GPS fixes) — the screen falls back to the midnight
-        // background, which still reads cleanly with stats on top.
-        if (summary != null && summary.trackLatLngs.size >= 2) {
-            RouteMiniMap(
-                route = emptyList(),
-                current = null,
-                track = summary.trackLatLngs,
-                modifier = Modifier.fillMaxSize(),
-                clipShape = androidx.compose.ui.graphics.RectangleShape,
-            )
-        }
-
-        // Top stats: distance + duration + (avg bpm). Same vertical
-        // anchor as the running screen's time + distance so the
-        // pre→run→post visual rhythm is consistent.
-        if (summary != null) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 28.dp, start = 16.dp, end = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    distanceLabel(summary.distanceM, preferredUnit),
-                    style = MaterialTheme.typography.title2.copy(shadow = titleShadow),
-                    color = DuskPalette.mist,
-                )
-                Text(
-                    formatDuration(summary.durationS),
-                    style = MaterialTheme.typography.caption2.copy(shadow = captionShadow),
-                    color = DuskPalette.mistMuted,
-                )
-                summary.race?.let { race ->
-                    Text(
-                        if (race.finished) {
-                            stringResource(R.string.race_result_finished, formatDuration(race.durationS))
-                        } else {
-                            stringResource(R.string.race_result_dnf)
-                        },
-                        style = MaterialTheme.typography.caption2.copy(shadow = captionShadow),
-                        color = MaterialTheme.colors.primary,
-                    )
-                }
-                if (courseCue?.closed == true) {
-                    Text(
-                        courseCueText(courseCue),
-                        style = MaterialTheme.typography.caption2.copy(shadow = captionShadow),
-                        color = MaterialTheme.colors.primary,
-                    )
-                }
-                if (summary.avgBpm != null) {
-                    Text(
-                        stringResource(R.string.bpm_avg, summary.avgBpm.toInt()),
-                        style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                        color = DuskPalette.coral,
-                    )
-                }
-                // Calorie estimate (persona samsung #34). Same 1 kcal/kg/km
-                // ladder the phone/web run-detail uses, so the figure here
-                // matches what the synced run shows there (modulo the
-                // gender calibration the watch deliberately can't read —
-                // see RunCalories). Gated on the universal `show_calories`
-                // opt-out, and labelled "(est)" when no body weight is set
-                // so the 70 kg fallback never reads as a measured figure —
-                // both mirroring web's /runs/[id] cell.
-                if (showCalories) {
-                    val kcal = com.runapp.watchwear.recording.RunCalories.estimate(
-                        summary.distanceM, bodyWeightKg, summary.activityType,
-                    )
-                    if (kcal > 0) {
-                        Text(
-                            stringResource(
-                                if (bodyWeightKg != null) R.string.kcal else R.string.kcal_est,
-                                kcal,
-                            ),
-                            style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                            color = DuskPalette.mistMuted,
-                        )
-                    }
-                }
-                if (synced) {
-                    Text(
-                        stringResource(R.string.synced),
-                        style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                        color = DuskPalette.success,
-                    )
-                }
-                if (syncFault != null) {
-                    Text(
-                        stringResource(com.runapp.watchwear.syncFaultMessage(syncFault)),
-                        style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                        color = DuskPalette.error,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-
-        // Frosted-glass button colour — matches PreRun chips and
-        // running-screen Pause/Lap buttons so the pre→run→post
-        // surface vocabulary is consistent.
-        val translucent = ButtonDefaults.secondaryButtonColors(
-            backgroundColor = Color.White.copy(alpha = 0.15f),
-            contentColor = DuskPalette.mist,
-        )
-
         // Discard on this screen ends an UNSYNCED run: `RunViewModel.discard`
         // drops the queue entry and the track file it points at (§ 1388), and
         // while the run has not reached Supabase those two are the only place
         // it exists. So it is behind the estate's two-press confirm (decisions
         // § 1206) like the crash-recovery prompt's Discard and both watchOS
-        // ones (§ 1208), not a single tap.
-        //
-        // The arm cannot be announced on the control itself: the whole visual
-        // is a 52 dp `×` with no room for a word, and recolouring it would make
-        // the arm a colour, which this module already refuses to accept as a
-        // signal. So the armed state replaces the whole bottom cluster with a
-        // labelled chip and the stake above it. That also moves the commit
-        // target away from where the arming tap landed — a double tap in the
-        // bottom-end corner reaches empty space, not the confirm.
+        // ones (§ 1208), not a single tap. The arm cannot be announced on the
+        // control itself (a round `×` has no room for a word, and a recolour
+        // would make the arm a colour), so the armed state swaps the row for a
+        // labelled chip under the stake.
         var discardArmedAtMs by remember { mutableStateOf<Long?>(null) }
         LaunchedEffect(discardArmedAtMs) {
             val armedAt = discardArmedAtMs ?: return@LaunchedEffect
@@ -2584,105 +2504,180 @@ internal fun PostRunScreen(
         // than leaving it live over a run that is no longer only here.
         val discardArmed = discardArmedAtMs != null && !synced && summary != null
 
-        if (discardArmed) {
-            val confirmCd = stringResource(R.string.cd_discard_confirm)
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    pluralStringResource(R.plurals.discard_stake, 1),
-                    style = MaterialTheme.typography.caption3.copy(shadow = captionShadow),
-                    color = DuskPalette.warning,
-                    textAlign = TextAlign.Center,
+        // The two states in which the primary action cannot be Sync, because
+        // a drain cannot get through without a session and this screen
+        // carried no way to get one (decisions § 1545). `!authed` is the same
+        // dead affordance one step earlier: a run recorded signed-out queues
+        // locally and `drainQueue` returns before reading anything without a
+        // session. One control covers both, the remedy being identical.
+        val needsSignIn = !synced && (!authed || syncFault == com.runapp.watchwear.SyncFault.SignInRequired)
+
+        RoundFitColumn(bottom = controls.top - STATS_TO_CONTROLS_GAP, minTop = ROUND_SAFE_INSET) {
+            StatLine(timeSource.currentTime, MaterialTheme.typography.caption2, DuskPalette.mistMuted)
+            if (summary != null) {
+                StatLine(distanceLabel(summary.distanceM, preferredUnit), SummaryDistanceStyle, DuskPalette.mist)
+                val avgPace = if (summary.distanceM >= 1.0 && summary.durationS > 0) {
+                    paceLabel(summary.durationS / (summary.distanceM / 1000.0), preferredUnit)
+                } else {
+                    null
+                }
+                StatLine(
+                    listOfNotNull(formatDuration(summary.durationS), avgPace).joinToString(" · "),
+                    MaterialTheme.typography.body2,
+                    DuskPalette.mist,
                 )
-                Spacer(Modifier.height(4.dp))
-                CompactChip(
+                // Calorie estimate (persona samsung #34). Same 1 kcal/kg/km
+                // ladder the phone/web run-detail uses, so the figure here
+                // matches what the synced run shows there (modulo the gender
+                // calibration the watch deliberately can't read — see
+                // RunCalories). Gated on the universal `show_calories`
+                // opt-out, and labelled "(est)" when no body weight is set so
+                // the 70 kg fallback never reads as a measured figure.
+                val kcal = if (showCalories) {
+                    com.runapp.watchwear.recording.RunCalories.estimate(
+                        summary.distanceM, bodyWeightKg, summary.activityType,
+                    ).takeIf { it > 0 }
+                } else {
+                    null
+                }
+                val body = listOfNotNull(
+                    summary.avgBpm?.let { stringResource(R.string.bpm_avg, it.toInt()) },
+                    kcal?.let { stringResource(if (bodyWeightKg != null) R.string.kcal else R.string.kcal_est, it) },
+                )
+                if (body.isNotEmpty()) {
+                    StatLine(body.joinToString(" · "), MaterialTheme.typography.caption1, DuskPalette.mistMuted)
+                }
+                summary.steps?.takeIf { it > 0 }?.let { steps ->
+                    StatLine(
+                        pluralStringResource(R.plurals.steps, steps, steps),
+                        MaterialTheme.typography.caption1,
+                        DuskPalette.mistMuted,
+                    )
+                }
+                summary.race?.let { race ->
+                    StatLine(
+                        if (race.finished) {
+                            stringResource(R.string.race_result_finished, formatDuration(race.durationS))
+                        } else {
+                            stringResource(R.string.race_result_dnf)
+                        },
+                        MaterialTheme.typography.caption2,
+                        MaterialTheme.colors.primary,
+                    )
+                }
+                if (courseCue?.closed == true) {
+                    StatLine(courseCueText(courseCue), MaterialTheme.typography.caption2, MaterialTheme.colors.primary)
+                }
+                if (discardArmed) {
+                    StatLine(
+                        pluralStringResource(R.plurals.discard_stake, 1),
+                        MaterialTheme.typography.caption2,
+                        DuskPalette.warning,
+                        maxLines = 2,
+                    )
+                } else if (synced) {
+                    StatLine(stringResource(R.string.synced), MaterialTheme.typography.caption2, DuskPalette.success)
+                } else if (syncFault != null) {
+                    StatLine(
+                        stringResource(com.runapp.watchwear.syncFaultMessage(syncFault)),
+                        MaterialTheme.typography.caption2,
+                        DuskPalette.error,
+                        maxLines = 2,
+                    )
+                } else {
+                    StatLine(
+                        stringResource(if (syncing) R.string.syncing else R.string.not_synced),
+                        MaterialTheme.typography.caption2,
+                        DuskPalette.mistMuted,
+                    )
+                }
+            }
+        }
+
+        val quiet = ButtonDefaults.secondaryButtonColors(
+            backgroundColor = DuskPalette.nightHigh,
+            contentColor = DuskPalette.mist,
+        )
+        if (discardArmed) {
+            // The armed state replaces the whole control row with one labelled
+            // chip, and the stake takes the sync line above it. That also
+            // moves the commit target away from where the arming tap landed:
+            // a double tap on the end button reaches empty space, not the
+            // confirm.
+            val confirmCd = stringResource(R.string.cd_discard_confirm)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = controls.top)
+                    .height(controls.diameter),
+                contentAlignment = Alignment.Center,
+            ) {
+                Chip(
                     onClick = onDiscardPress,
                     label = {
                         Text(
                             stringResource(R.string.discard_confirm),
-                            style = MaterialTheme.typography.caption3,
+                            style = MaterialTheme.typography.caption1,
+                            maxLines = 1,
                         )
                     },
                     colors = ChipDefaults.secondaryChipColors(),
-                    modifier = Modifier.semantics {
-                        contentDescription = confirmCd
-                        role = Role.Button
-                    },
+                    modifier = Modifier
+                        .height(controls.diameter)
+                        .testTag(RUN_CONTROL_TAG)
+                        .semantics {
+                            contentDescription = confirmCd
+                            role = Role.Button
+                        },
                 )
             }
         } else {
-            // The two states in which the primary action cannot be Sync,
-            // because a drain cannot get through without a session and this
-            // screen carried no way to get one (decisions § 1545). The banner
-            // above already says `sync_fault_sign_in` — "Sign in again to
-            // sync" — and the only control that could act on it was Next,
-            // which the sentence does not name and which costs the runner the
-            // summary of the run they just finished.
-            //
-            // `!authed` is the same dead affordance one step earlier: a run
-            // recorded signed-out queues locally, `drainQueue` returns before
-            // reading anything without a session, and the Sync button then
-            // spins for the auth-wait and reports nothing at all. One sentence
-            // covers both — the remedy is identical — so gating on only the
-            // fault would have left the plainer case dead.
-            val needsSignIn = !synced && (!authed || syncFault == com.runapp.watchwear.SyncFault.SignInRequired)
-
-            // Bottom-centre: primary action. Sync until the run lands;
-            // Done after. Sized to SmallButtonSize like the running
-            // screen's Lap / Stop buttons — the previous full-width chip
-            // dwarfed the route preview.
-            // audit/accessibility (May 2026) High — same Modifier.semantics
-            // pattern as the running-screen buttons above. "Sync" / "Done"
-            // / "Next" / "×" announce as their visual content otherwise;
-            // the contentDescription names each action explicitly.
+            // audit/accessibility (May 2026) High — "Sync" / "Done" / "Next" /
+            // "×" announce as their visual content otherwise; the
+            // contentDescription names each action explicitly.
             val primaryCd = when {
                 syncing -> stringResource(R.string.cd_syncing_run)
                 synced -> stringResource(R.string.cd_start_next_run)
                 needsSignIn -> stringResource(R.string.cd_sign_in)
                 else -> stringResource(R.string.cd_sync_run)
             }
-            if (needsSignIn && !syncing) {
-                // A chip rather than the round Button beside it, because this
-                // is the one primary label that is a phrase: "Se connecter"
-                // and "Iniciar sesión" do not fit a 52 dp circle where "Sync"
-                // and "Done" do. Same shape the PreRun sign-in chip already
-                // uses, in the slot the Sync button would occupy — Next and
-                // the discard keep their corners, so nothing else moves.
-                CompactChip(
-                    onClick = onSignIn,
-                    label = {
-                        Text(
-                            stringResource(R.string.sign_in),
-                            style = MaterialTheme.typography.caption3,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    },
-                    colors = ChipDefaults.secondaryChipColors(
-                        backgroundColor = Color.White.copy(alpha = 0.15f),
-                        contentColor = DuskPalette.warning,
-                    ),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
-                        .widthIn(max = 110.dp)
-                        .semantics {
-                            contentDescription = primaryCd
-                            role = Role.Button
-                        },
-                )
-            } else {
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter).offset(y = controls.top),
+                horizontalArrangement = Arrangement.spacedBy(controls.gap),
+            ) {
+                // "Start next run" — only meaningful while the current run is
+                // not yet synced (post-sync the one button already does it).
+                if (!synced && summary != null) {
+                    val nextCd = stringResource(R.string.cd_start_next_run)
+                    Button(
+                        onClick = onStartNext,
+                        modifier = Modifier
+                            .size(controls.diameter)
+                            .testTag(RUN_CONTROL_TAG)
+                            .semantics {
+                                contentDescription = nextCd
+                                role = Role.Button
+                            },
+                        colors = quiet,
+                    ) {
+                        Text(stringResource(R.string.next), style = MaterialTheme.typography.caption2, maxLines = 1)
+                    }
+                }
+                // The primary action: Sync until the run lands, Done after.
+                // Signed out it is Sign in, as the account mark: "Se
+                // connecter" and "Iniciar sesión" do not fit a round button
+                // where "Sync" and "Done" do, and the line above says the
+                // words ("Sign in again to sync").
                 Button(
-                    onClick = if (synced) onStartNext else onSync,
+                    onClick = when {
+                        synced -> onStartNext
+                        needsSignIn -> onSignIn
+                        else -> onSync
+                    },
                     enabled = !syncing,
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
-                        .size(ButtonDefaults.SmallButtonSize)
+                        .size(controls.diameter)
+                        .testTag(RUN_CONTROL_TAG)
                         .semantics {
                             contentDescription = primaryCd
                             role = Role.Button
@@ -2695,65 +2690,55 @@ internal fun PostRunScreen(
                         )
                         synced -> Text(
                             stringResource(R.string.done),
-                            style = MaterialTheme.typography.caption3,
+                            style = MaterialTheme.typography.caption2,
+                            maxLines = 1,
+                        )
+                        needsSignIn -> Icon(
+                            imageVector = Icons.Filled.AccountCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(ButtonDefaults.SmallIconSize),
                         )
                         else -> Text(
                             stringResource(R.string.sync),
-                            style = MaterialTheme.typography.caption3,
+                            style = MaterialTheme.typography.caption2,
+                            maxLines = 1,
                         )
                     }
                 }
-            }
-
-            // Bottom-start: "Start next run" — only meaningful while the
-            // current run is not yet synced (post-sync the centre button
-            // already routes to Next). Sits at the curve like Pause on
-            // the running screen.
-            if (!synced && summary != null) {
-                val nextCd = stringResource(R.string.cd_start_next_run)
-                Button(
-                    onClick = onStartNext,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 22.dp, bottom = 36.dp)
-                        .size(ButtonDefaults.SmallButtonSize)
-                        .semantics {
-                            contentDescription = nextCd
-                            role = Role.Button
-                        },
-                    colors = translucent,
-                ) {
-                    Text(stringResource(R.string.next), style = MaterialTheme.typography.caption3)
-                }
-            }
-
-            // Bottom-end: discard. Mirror of Stop on the running screen
-            // — destructive action positioned where the runner's hand
-            // already expects it. One tap ARMS; the confirm that commits
-            // renders in place of this whole cluster.
-            if (!synced && summary != null) {
-                val discardCd = stringResource(R.string.cd_discard_unsaved_run)
-                Button(
-                    onClick = onDiscardPress,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 22.dp, bottom = 36.dp)
-                        .size(ButtonDefaults.SmallButtonSize)
-                        .semantics {
-                            contentDescription = discardCd
-                            role = Role.Button
-                        },
-                    colors = translucent,
-                ) {
-                    Text(
-                        stringResource(R.string.discard_short),
-                        style = MaterialTheme.typography.body2,
-                    )
+                // Discard: the destructive action at the end of the row, where
+                // Stop sits on the running screen. One tap ARMS; the confirm
+                // that commits renders in place of this whole row.
+                if (!synced && summary != null) {
+                    val discardCd = stringResource(R.string.cd_discard_unsaved_run)
+                    Button(
+                        onClick = onDiscardPress,
+                        modifier = Modifier
+                            .size(controls.diameter)
+                            .testTag(RUN_CONTROL_TAG)
+                            .semantics {
+                                contentDescription = discardCd
+                                role = Role.Button
+                            },
+                        colors = quiet,
+                    ) {
+                        Text(
+                            stringResource(R.string.discard_short),
+                            style = MaterialTheme.typography.body2,
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private val SummaryDistanceStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.display3.copy(
+        fontSize = 30.sp,
+        lineHeight = 34.sp,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = FixedLine,
+    )
 
 /// The pre-run chip's summary of today's workout: its step count and what it
 /// covers, distance and time both when it mixes the two axes.

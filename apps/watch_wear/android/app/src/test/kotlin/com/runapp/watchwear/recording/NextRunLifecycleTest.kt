@@ -313,7 +313,7 @@ class NextRunLifecycleTest {
         assertTrue(appSrc.contains("onStartNext = vm::startNextRun"))
         assertTrue(
             "the synced run's primary button is the way to the next run",
-            appSrc.contains("onClick = if (synced) onStartNext else onSync"),
+            appSrc.contains("synced -> onStartNext"),
         )
         assertTrue(
             "an unsynced run must still offer Next, or the runner is held behind a sync",

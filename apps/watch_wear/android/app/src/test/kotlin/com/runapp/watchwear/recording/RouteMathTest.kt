@@ -271,4 +271,33 @@ class RouteMathTest {
         val p = RouteMath.routeProgress(en(900.0, 0.0), outAndBack, previousAlongM = 0.0, travelledM = legM * 1.1)!!
         assertEquals(legM * 1.1, p.alongM, 1.0)
     }
+
+    @Test
+    fun `lengthM sums the legs and is zero for less than a line`() {
+        val leg = RouteMath.haversineM(0.0, 0.0, 0.0, 0.01)
+        val line = listOf(RouteMath.LatLng(0.0, 0.0), RouteMath.LatLng(0.0, 0.01), RouteMath.LatLng(0.0, 0.03))
+        assertEquals(3 * leg, RouteMath.lengthM(line), 0.01)
+        assertEquals(0.0, RouteMath.lengthM(line.take(1)), 0.0)
+        assertEquals(0.0, RouteMath.lengthM(emptyList()), 0.0)
+    }
+
+    @Test
+    fun `coveredFraction is the share of the route behind the runner`() {
+        assertEquals(0.64f, RouteMath.coveredFraction(10_000.0, 3_600.0)!!, 1e-6f)
+        assertEquals(0f, RouteMath.coveredFraction(10_000.0, 10_000.0)!!, 0f)
+        assertEquals(1f, RouteMath.coveredFraction(10_000.0, 0.0)!!, 0f)
+    }
+
+    @Test
+    fun `coveredFraction stays in range when the match overshoots either end`() {
+        assertEquals(0f, RouteMath.coveredFraction(10_000.0, 10_250.0)!!, 0f)
+        assertEquals(1f, RouteMath.coveredFraction(10_000.0, -3.0)!!, 0f)
+    }
+
+    @Test
+    fun `coveredFraction is null with no route or no match, so no ring is drawn`() {
+        assertEquals(null, RouteMath.coveredFraction(0.0, 0.0))
+        assertEquals(null, RouteMath.coveredFraction(10_000.0, null))
+        assertEquals(null, RouteMath.coveredFraction(10_000.0, Double.NaN))
+    }
 }

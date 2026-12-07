@@ -46,6 +46,7 @@ fun BrandEdgeButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val config = LocalConfiguration.current
     val screenRadius = config.screenWidthDp.dp / 2
@@ -53,7 +54,7 @@ fun BrandEdgeButton(
     Box(
         modifier = modifier
             .fillMaxWidth(BrandEdgeButtonDefaults.WidthFraction)
-            .heightIn(min = BrandEdgeButtonDefaults.MinHeight)
+            .heightIn(min = if (compact) BrandEdgeButtonDefaults.CompactMinHeight else BrandEdgeButtonDefaults.MinHeight)
             .clip(shape)
             .background(BrandPalette.ramp)
             .clickable(role = Role.Button, onClick = onClick),
@@ -68,13 +69,21 @@ fun BrandEdgeButton(
             overflow = TextOverflow.Ellipsis,
             // The bezel arc eats the lower corners, so the visible face of the
             // button sits higher than its box — bias the label up to match.
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp),
+            modifier = if (compact) {
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 5.dp, bottom = 10.dp)
+            } else {
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
+            },
         )
     }
 }
 
 object BrandEdgeButtonDefaults {
     val MinHeight: Dp = 56.dp
+
+    /// On a small face, where 56 dp of Start leaves too little above it for
+    /// the three setting rows. Still a full touch target.
+    val CompactMinHeight: Dp = 48.dp
     const val WidthFraction: Float = 0.7f
 }
 

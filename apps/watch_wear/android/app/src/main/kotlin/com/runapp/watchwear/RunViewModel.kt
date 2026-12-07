@@ -362,6 +362,8 @@ data class FinishedSummary(
     /// runner ran. Empty when the run had no GPS fixes (indoor).
     val trackLatLngs: List<com.runapp.watchwear.recording.RouteMath.LatLng> = emptyList(),
     val race: RaceSummary? = null,
+    /// Steps counted over the run; null when the pedometer gave none.
+    val steps: Int? = null,
 )
 
 data class FinishedLap(
@@ -1935,6 +1937,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     avgBpm = avgBpm,
                     lapCount = cp.laps.size,
                     activityType = cp.activityType,
+                    steps = cp.steps,
                 ),
                 stage = Stage.PostRun,
                 thisRunId = cp.runId,
@@ -2400,6 +2403,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             race = raceResult?.let {
                 RaceSummary(finished = it.finisherStatus == "finished", durationS = it.durationS)
             },
+            steps = m.steps,
         )
         _state.value = _state.value.copy(
             raceRun = null,

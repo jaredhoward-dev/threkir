@@ -19,7 +19,6 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.runapp.watchwear.FinishedLap
 import com.runapp.watchwear.FinishedSummary
-import com.runapp.watchwear.GpsPoint
 import com.runapp.watchwear.HeartRateAvailability
 import com.runapp.watchwear.recording.DistanceUnit
 import com.runapp.watchwear.recording.RouteMath
@@ -133,7 +132,7 @@ class WearStoreScreenshotTest {
                 lapCount = 10,
                 activityType = "run",
                 laps = DemoRoute.laps,
-                trackLatLngs = DemoRoute.loop,
+                steps = 9_640,
             ),
             bodyWeightKg = 68.0,
             showCalories = true,
@@ -146,12 +145,12 @@ class WearStoreScreenshotTest {
             onSignIn = {},
             onStartNext = {},
             onDiscard = {},
+            timeSource = FixedTime,
         )
     }
 
     @Composable
     private fun Running(workoutView: WorkoutView?) {
-        val here = DemoRoute.loop[DemoRoute.RUNNER_AT]
         RunningScreen(
             elapsedMs = (32 * 60 + 14) * 1000L,
             distanceM = 6_420.0,
@@ -168,9 +167,6 @@ class WearStoreScreenshotTest {
             offRouteDistanceM = 4.0,
             routeRemainingM = 3_600.0,
             routeWaypoints = DemoRoute.loop,
-            latestPoint = GpsPoint(lat = here.lat, lng = here.lng, ele = 12.0, epochMs = 0L, accuracyM = 4.0),
-            fallbackLatLng = null,
-            trackOverlayPoints = DemoRoute.loop.take(DemoRoute.RUNNER_AT + 1),
             ambient = false,
             raceRun = null,
             raceToStartM = null,
@@ -180,6 +176,7 @@ class WearStoreScreenshotTest {
             onResume = {},
             onLap = {},
             onStop = {},
+            timeSource = FixedTime,
         )
     }
 

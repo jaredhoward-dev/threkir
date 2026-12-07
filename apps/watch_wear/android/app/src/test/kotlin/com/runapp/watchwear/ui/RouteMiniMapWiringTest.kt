@@ -90,25 +90,40 @@ class RouteMiniMapWiringTest {
         )
     }
 
-    @Test
-    fun `RunningScreen gates the mini-map on having anything to draw`() {
-        // Why: the mini-map renders for both planned-route and free-form
-        // runs, but it must stay hidden during indoor / no-GPS mode
-        // when there's no route, no track, and no current fix — an
-        // empty Canvas sitting on screen is a visual bug. The gate
-        // composes route OR track OR current; dropping any branch
-        // either hides the map for a valid case or shows an empty
-        // box for an invalid one. The "current" expression accepts
-        // either `latestPoint` directly or the `effectiveCurrent`
-        // bridge (latestPoint OR fallbackLatLng) used to kill the
-        // countdown→running flash — both preserve the contract.
+    /// RunningScreen's own text, signature to the next top-level declaration.
+    private fun runningScreen(): String {
         val src = read("ui/RunWatchApp.kt")
+        val start = src.indexOf("internal fun RunningScreen(")
+        assertTrue("RunningScreen is gone or renamed — this guard reads nothing", start >= 0)
+        val end = src.indexOf("\n}\n", start)
+        assertTrue("could not find the end of RunningScreen", end > start)
+        return src.substring(start, end)
+    }
+
+    @Test
+    fun `RunningScreen draws no map behind the stats`() {
+        // Why: a route line under the numbers crossed the time and the
+        // distance on a round watch, which Play's round-screen check
+        // rejected (#1578). The route shows as progress round the bezel
+        // instead, and only while one is being followed.
+        val body = runningScreen()
+        assertTrue("the map is back behind the live stats", !body.contains("RouteMiniMap("))
         assertTrue(
-            "RunningScreen must gate the mini-map on route OR track OR current",
-            Regex(
-                """routeWaypoints\.isNotEmpty\(\)\s*\|\|\s*trackOverlayPoints\.size\s*>=\s*2\s*\|\|\s*(?:latestPoint|effectiveCurrent)\s*!=\s*null""",
-                RegexOption.DOT_MATCHES_ALL,
-            ).containsMatchIn(src),
+            "route progress must be the bezel ring, drawn only when there is a route to cover",
+            body.contains("if (routeCovered != null) RouteProgressRing(routeCovered)"),
+        )
+    }
+
+    @Test
+    fun `RunningScreen keeps its controls on the face`() {
+        // Why: the controls used to hide after 5 s to uncover the map.
+        // With no map there is nothing to uncover, and a hidden Stop is
+        // a tap the runner has to know about.
+        val body = runningScreen()
+        assertTrue("the controls are hidden again", !body.contains("AnimatedVisibility"))
+        assertTrue(
+            "the row is placed by `roundControls`, which keeps the outer buttons inside the bezel",
+            body.contains("roundControls(screenDp, count = 3)") && body.contains(".offset(y = controls.top)"),
         )
     }
 
@@ -201,40 +216,6 @@ class RouteMiniMapWiringTest {
         assertTrue(
             "RunViewModel must copy m.trackOverlayPoints into _state",
             Regex("""trackOverlayPoints\s*=\s*m\.trackOverlayPoints""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunningScreen forwards trackOverlayPoints into RouteMiniMap_track`() {
-        // Why: the mini-map's `track` parameter defaults to
-        // emptyList(), so a missing call-site argument compiles but
-        // hides the overlay. Locking the named-arg form makes the
-        // omission a test failure instead of a runtime regression.
-        val src = read("ui/RunWatchApp.kt")
-        assertTrue(
-            "RunningScreen must pass track = trackOverlayPoints into RouteMiniMap",
-            Regex("""track\s*=\s*[a-zA-Z.]*trackOverlayPoints""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunningScreen controls auto-hide unless paused`() {
-        // Why: the running-mode UX hides the pause / lap / stop cluster
-        // 5 s after the last interaction so the route takes the
-        // foreground. While paused, controls stay visible so the
-        // runner doesn't hunt for "Resume" with a hidden tap. If
-        // either side of this contract regresses (timer dropped, or
-        // paused branch reversed) the screen becomes either always-
-        // cluttered or always-empty — both bad.
-        val src = read("ui/RunWatchApp.kt")
-        assertTrue(
-            "RunningScreen must wrap controls in AnimatedVisibility(visible = controlsVisible, ...)",
-            Regex("""AnimatedVisibility[^)]*visible\s*=\s*controlsVisible""", RegexOption.DOT_MATCHES_ALL)
-                .containsMatchIn(src),
-        )
-        assertTrue(
-            "RunningScreen must keep controls visible while paused (paused short-circuit on the auto-hide effect)",
-            Regex("""if\s*\(paused\)\s*return@LaunchedEffect""").containsMatchIn(src),
         )
     }
 
