@@ -128,7 +128,7 @@
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.119.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "stripe": "23.2.0",
     "svelte": "5.59.2"
   },
