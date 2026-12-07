@@ -175,11 +175,8 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
             showCountdown = true
         }
     }
-    // Warm-fetch tiles around the runner's last-known location while
-    // the 3-second countdown plays. Riding the countdown means the
-    // running screen's first frame already has tiles in cache —
-    // otherwise it would draw the polyline + position dot on the
-    // midnight background until the first HTTP fetch lands.
+    // Fetch tiles around the runner's last-known location as the countdown
+    // starts, so the map under its digit has streets to show.
     LaunchedEffect(showCountdown) {
         if (showCountdown) vm.prefetchTilesForRunStart()
     }
@@ -403,11 +400,9 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
 /// Full-screen 3-2-1 countdown shown between permission grant and the
 /// ViewModel's `start()`. A tap anywhere cancels and returns to PreRun.
 ///
-/// Doubles as a pre-warm window for the running screen: the map
-/// renders full-screen *behind* the digit, populated from
-/// `lastKnownLatLng` (kicked off by `prefetchTilesForRunStart`). By
-/// the time the count hits 1 and `start()` flips the stage, tiles
-/// are decoded and on-screen — no flash-to-midnight transition.
+/// The route, or the streets around the last-known fix
+/// (`prefetchTilesForRunStart`), show behind the digit. The running screen
+/// that follows draws no map.
 @Composable
 private fun CountdownOverlay(
     routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng>,

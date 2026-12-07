@@ -4,24 +4,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/// Source-level regression guards for the on-watch mini-map wiring.
-///
-/// Compose widget tests would need androidx.compose.ui:ui-test-junit4
-/// and Robolectric, neither of which this module currently sets up.
-/// The actual canvas drawing is exercised manually on a real device;
-/// what we *can* lock in cheaply is the data-flow pipeline:
+/// Source-level regression guards for the route's path from the recording
+/// service to the screens that draw it.
 ///
 ///   RecordingRepository.Metrics.routeWaypoints (set by the service)
 ///     → RunViewModel.UiState.routeWaypoints
-///     → RunningScreen receives it
-///     → mounts RouteMiniMap when non-empty
+///     → RunningScreen measures it for the progress ring
 ///
-/// If any link in that chain breaks (a refactor renames the field, a
-/// cleanup pass removes the `routeWaypoints = m.routeWaypoints` line,
-/// the conditional render gets deleted), the mini-map silently
-/// disappears at runtime with no compile error. These regex guards
-/// fire at test time instead. Mirrors the
-/// `apps/mobile_android/test/architecture_guards_test.dart` pattern.
+/// and, before the run, the selected route's preview map on PreRunScreen.
+/// If a link in that chain breaks (a refactor renames the field, a cleanup
+/// pass removes the `routeWaypoints = m.routeWaypoints` line), the ring or
+/// the preview silently disappears at runtime with no compile error. These
+/// guards fire at test time instead; what the faces draw is measured by
+/// `RoundFaceFitTest`.
 ///
 /// When one of these fails, read the **why** comment before blindly
 /// updating the regex — a failure means a recent change reversed the
@@ -58,35 +53,23 @@ class RouteMiniMapWiringTest {
     }
 
     @Test
-    fun `RunViewModel_UiState exposes routeWaypoints and latestPoint`() {
-        // Why: RunningScreen receives both via UiState. Removing
-        // either drops the corresponding visual (the polyline or the
-        // position dot) without a compile error at the call site.
+    fun `RunViewModel_UiState carries routeWaypoints from Metrics`() {
+        // Why: RunningScreen measures the route from UiState to fill the
+        // progress ring. Removing the field, or the line that copies it
+        // from the service's Metrics, leaves the ring undrawn on every
+        // route run without a compile error at the call site.
         val src = read("RunViewModel.kt")
         assertTrue(
             "UiState.routeWaypoints field missing",
             Regex("""val\s+routeWaypoints:\s*List<.*RouteMath\.LatLng>""").containsMatchIn(src),
         )
         assertTrue(
-            "UiState.latestPoint field missing",
-            Regex("""val\s+latestPoint:\s*GpsPoint\?""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunViewModel collector copies routeWaypoints and latestPoint from Metrics`() {
-        // Why: the propagation lines in collectMetrics are the only
-        // thing keeping UiState in sync with the service. A
-        // copy-paste cleanup that removes them would keep the field
-        // declarations but freeze both at their initial values.
-        val src = read("RunViewModel.kt")
-        assertTrue(
             "RunViewModel must copy m.routeWaypoints into _state",
             Regex("""routeWaypoints\s*=\s*m\.routeWaypoints""").containsMatchIn(src),
         )
         assertTrue(
-            "RunViewModel must copy m.latestPoint into _state",
-            Regex("""latestPoint\s*=\s*m\.latestPoint""").containsMatchIn(src),
+            "RunWatchApp must hand the route to RunningScreen",
+            read("ui/RunWatchApp.kt").contains("routeWaypoints = state.routeWaypoints,"),
         )
     }
 
@@ -173,49 +156,6 @@ class RouteMiniMapWiringTest {
         assertTrue(
             "Pre-run / no-fix fallback must call MercatorTiles.fitBounds",
             Regex("""MercatorTiles\.fitBounds\s*\(""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `Metrics carries trackOverlayPoints and service halves on overflow`() {
-        // Why: the track-so-far overlay grows by one point per GPS
-        // sample. Without the rolling-buffer cap a 4-hour run would
-        // queue ~14k points behind the polyline render. The service
-        // appends to a private mutable list and republishes a snapshot
-        // every tick — losing either side of that contract drops the
-        // feature without a compile error.
-        val repoSrc = read("recording/RecordingRepository.kt")
-        assertTrue(
-            "Metrics.trackOverlayPoints field missing",
-            Regex("""val\s+trackOverlayPoints:\s*List<RouteMath\.LatLng>""").containsMatchIn(repoSrc),
-        )
-        val svcSrc = read("recording/RunRecordingService.kt")
-        assertTrue(
-            "RunRecordingService must call TrackOverlayBuffer.halveIfOverflowing on the rolling buffer",
-            Regex("""TrackOverlayBuffer\.halveIfOverflowing\s*\(\s*trackOverlay""")
-                .containsMatchIn(svcSrc),
-        )
-        assertTrue(
-            "RunRecordingService must publish trackOverlayPoints into Metrics",
-            Regex("""trackOverlayPoints\s*=\s*trackOverlay\.toList\(\)""").containsMatchIn(svcSrc),
-        )
-    }
-
-    @Test
-    fun `RunViewModel_UiState exposes trackOverlayPoints and collector copies it`() {
-        // Why: the propagation chain Metrics.trackOverlayPoints →
-        // UiState.trackOverlayPoints → RunningScreen → RouteMiniMap.track
-        // is what makes the overlay actually render. Cleanups that
-        // remove the copy line freeze the field at its initial empty
-        // list — the polyline silently disappears.
-        val src = read("RunViewModel.kt")
-        assertTrue(
-            "UiState.trackOverlayPoints field missing",
-            Regex("""val\s+trackOverlayPoints:\s*List<.*RouteMath\.LatLng>""").containsMatchIn(src),
-        )
-        assertTrue(
-            "RunViewModel must copy m.trackOverlayPoints into _state",
-            Regex("""trackOverlayPoints\s*=\s*m\.trackOverlayPoints""").containsMatchIn(src),
         )
     }
 

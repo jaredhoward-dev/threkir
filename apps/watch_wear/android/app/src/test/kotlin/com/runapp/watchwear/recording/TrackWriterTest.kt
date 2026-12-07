@@ -185,10 +185,6 @@ class TrackWriterTest {
         assertNull(arr[1].jsonObject["offTrack"])
         assertNull(arr[2].jsonObject["segmentStart"])
         assertFalse(out.contains("\"segmentStart\":false"))
-        assertEquals(
-            listOf(RouteMath.LatLng(51.5, -0.1), RouteMath.LatLng(51.5009, -0.1), RouteMath.LatLng(51.501, -0.1)),
-            trackLineLatLngs(out),
-        )
         assertEquals(2, w.segmentCount)
     }
 
@@ -278,17 +274,6 @@ class TrackWriterTest {
         assertNull(trackFileSegmentCount(trackFile))
         trackFile.delete()
         assertNull(trackFileSegmentCount(trackFile))
-    }
-
-    @Test
-    fun `the line skips off-track fixes and keeps the order of the rest`() {
-        val raw = """[{"lat":1.0,"lng":2.0},{"lat":1.1,"lng":2.0,"offTrack":true},""" +
-            """{"lat":1.2,"lng":2.0,"offTrack":false},{"lat":"x","lng":2.0}]"""
-        assertEquals(
-            listOf(RouteMath.LatLng(1.0, 2.0), RouteMath.LatLng(1.2, 2.0)),
-            trackLineLatLngs(raw),
-        )
-        assertEquals(emptyList<RouteMath.LatLng>(), trackLineLatLngs("{}"))
     }
 
     @Test

@@ -113,7 +113,7 @@ class DistanceEstimatorWiringTest {
     }
 
     @Test
-    fun `a canopy fix feeds distance and pace and is stored, but stays off the map and the route match`() {
+    fun `a canopy fix feeds distance and pace and is stored, but stays off the route match`() {
         assertTrue(gpsSrc.contains("loc.accuracy > ESTIMATOR_ACCURACY_CAP_M) continue"))
         val onFix = body(serviceSrc, "private fun onFix(p: GpsPoint, fromReceiver: Boolean)")
         assertTrue(onFix.contains("onGps(p, track = verdict.track)"))
@@ -122,10 +122,8 @@ class DistanceEstimatorWiringTest {
         val stored = onGps.indexOf("trackWriter?.append(p, distM = newDistance, offTrack = !track, segmentStart = segmentStart)")
         val offTrackReturn = onGps.indexOf("if (!track) {")
         val routeMatch = onGps.indexOf("RouteMath.routeProgress(")
-        val overlay = onGps.indexOf("trackOverlay.add(posLL)")
         assertTrue("the fix is credited before anything else", fed in 0 until stored)
         assertTrue("an off-track fix returns before the route match", offTrackReturn in stored until routeMatch)
-        assertTrue("and before the map overlay", offTrackReturn < overlay)
     }
 
     @Test
