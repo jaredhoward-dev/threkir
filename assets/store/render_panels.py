@@ -16,7 +16,8 @@ sections), "device" (one capture, whole-width, in the phone frame drawn in
 device-frame.svg and exported by gen-device-frame.sh), "watch" (a framed
 phone capture with a watch screen beside it: Play's from the committed Wear
 OS renders in a round frame, the App Store's from the watchOS simulator
-capture in a rectangular one; frames under watch/) or "opener" (the brand
+capture in a rectangular one; frames under watch/), "watches" (three round
+watch screens and no phone: a large one and two smaller beside it) or "opener" (the brand
 ground, the app icon's mark and the wordmark, and the headline; no capture).
 
 It fails, writing nothing for that locale, when a caption types a number,
@@ -105,6 +106,13 @@ WATCH_SHAPES = ("round", "rect")
 WATCH_PHONE_MAX_W = 0.62  # the phone's width cap, share of W
 WATCH_W = 0.46            # the watch frame's width, share of W
 WATCH_DROP = 0.06         # watch bottom above the phone's, share of phone height
+
+# The watches panel: a large round watch on the headline margin and two
+# smaller ones on the right margin, above and below its centre, their cases
+# tucked this far under its case.
+WATCHES_HERO_W = 0.65     # the large watch frame's width, share of W
+WATCHES_SIDE_W = 0.40     # each smaller frame's width, share of W
+WATCHES_TUCK = 16
 
 # The opener: the app icon's mark (assets/icon.svg) and the wordmark beside
 # it, as the feature graphic sets them, above the headline.
@@ -666,8 +674,10 @@ def compose(panel: dict, target: str, size: dict, caption: dict, captures: dict[
         return compose_device(panel, target, size, caption, captures)
     if kind == "watch":
         return compose_watch(panel, target, size, caption, captures)
+    if kind == "watches":
+        return compose_watches(panel, target, size, caption, captures)
     if kind != "cards":
-        raise RenderError(f"{panel['id']}: unknown panel kind {kind!r} (cards, device, watch or opener)")
+        raise RenderError(f"{panel['id']}: unknown panel kind {kind!r} (cards, device, watch, watches or opener)")
     W, H = size["width"], size["height"]
     k = W / 1080
     ground, T = panel["ground"], THEMES[panel["theme"]]
@@ -879,30 +889,55 @@ def load_watch_frame(shape: str) -> dict:
     return out
 
 
-def watch_screen(panel: dict, target: str, captures: dict[str, Capture]) -> tuple[str, Path, int, int]:
-    """The watch frame shape and the screen image for a target: Play's a
-    committed Wear OS render (`file`, under assets/store), the App Store's
-    the watchOS simulator capture (`capture`, from the target's captures)."""
-    spec = panel.get("watch", {}).get(target)
-    if spec is None:
-        raise RenderError(f"{panel['id']}: no watch screen for {target} (panels.json `watch`)")
+def watch_screen(panel_id: str, target: str, spec: dict, captures: dict[str, Capture]) -> tuple[str, Path, int, int]:
+    """The watch frame shape and the screen image one watch entry names: a
+    committed Wear OS render (`file`, under assets/store) or the watchOS
+    simulator capture (`capture`, from the target's captures)."""
     shape = spec.get("frame")
     if "file" in spec:
         path = (HERE / spec["file"]).resolve()
         if not path.is_file():
-            raise RenderError(f"{panel['id']}: {spec['file']} is missing; run wear/gen-wear-screenshots.sh")
+            raise RenderError(f"{panel_id}: {spec['file']} is missing; run wear/gen-wear-screenshots.sh")
         w, h, _, _ = png_header(path)
     elif "capture" in spec:
         cap = captures.get(spec["capture"])
         if cap is None:
-            raise RenderError(f"{panel['id']}: no capture {spec['capture']!r} for {target}; the watchOS "
+            raise RenderError(f"{panel_id}: no capture {spec['capture']!r} for {target}; the watchOS "
                               f"capture (watch/capture-watchos.sh) writes it with watch.json")
         path, w, h = cap.path, cap.width, cap.height
     else:
-        raise RenderError(f"{panel['id']}: the {target} watch screen needs `file` or `capture`")
+        raise RenderError(f"{panel_id}: the {target} watch screen needs `file` or `capture`")
     if shape == "round" and w != h:
-        raise RenderError(f"{panel['id']}: {path.name} is {w}x{h}; a round watch screen needs a square")
+        raise RenderError(f"{panel_id}: {path.name} is {w}x{h}; a round watch screen needs a square")
     return shape, path, w, h
+
+
+def _watch(frame: dict, f: float, wx: float, wy: float, image: Path, iw: int, ih: int, clip_id: str):
+    """One framed watch at (wx, wy), its frame scaled by f: the case casting
+    the lift, the screen image scaled to cover the frame's screen, centred
+    and clipped to it, and the frame over it. Returns (defs, body)."""
+    sx, sy, sw, sh = frame["screen"]
+    sx, sy, sw, sh = wx + sx * f, wy + sy * f, sw * f, sh * f
+    cx, cy, cw, ch = frame["case"]
+    cx, cy, cw, ch = wx + cx * f, wy + cy * f, cw * f, ch * f
+    scale = max(sw / iw, sh / ih)
+    ix, iy = sx + (sw - iw * scale) / 2, sy + (sh - ih * scale) / 2
+    if frame["shape"] == "round":
+        body_shape = f'<circle cx="{f1(cx + cw / 2)}" cy="{f1(cy + ch / 2)}" r="{f1(cw / 2)}" fill="#1A1722"/>'
+        clip = f'<circle cx="{f1(sx + sw / 2)}" cy="{f1(sy + sh / 2)}" r="{f1(sw / 2)}"/>'
+    else:
+        body_shape = rect(cx, cy, cw, ch, "#1A1722", frame["case_rx"] * f)
+        clip = rect(sx, sy, sw, sh, "#000", frame["screen_rx"] * f)
+    href = escape(image.as_uri(), {'"': "&quot;"})
+    frame_href = escape(frame["png"].as_uri(), {'"': "&quot;"})
+    body = "\n".join([
+        f'<g filter="url(#lift)">{body_shape}</g>',
+        f'<g clip-path="url(#{clip_id})">{rect(sx, sy, sw, sh, "#000000")}'
+        f'<image x="{f1(ix)}" y="{f1(iy)}" width="{f1(iw * scale)}" height="{f1(ih * scale)}" '
+        f'preserveAspectRatio="none" xlink:href="{href}"/></g>',
+        f'<image x="{f1(wx)}" y="{f1(wy)}" width="{f1(frame["width"] * f)}" height="{f1(frame["height"] * f)}" '
+        f'preserveAspectRatio="none" xlink:href="{frame_href}"/>'])
+    return f'<clipPath id="{clip_id}">{clip}</clipPath>', body
 
 
 def compose_watch(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
@@ -918,40 +953,82 @@ def compose_watch(panel: dict, target: str, size: dict, caption: dict, captures:
     room = H - top - CARD_BOTTOM * k
     defs, phone, (px, py, pw, ph) = _phone(panel, target, captures, top, room, WATCH_PHONE_MAX_W * W,
                                            MARGIN * k, W, T, report)
-    shape, image, iw, ih = watch_screen(panel, target, captures)
+    spec = panel.get("watch", {}).get(target)
+    if spec is None:
+        raise RenderError(f"{panel['id']}: no watch screen for {target} (panels.json `watch`)")
+    shape, image, iw, ih = watch_screen(panel["id"], target, spec, captures)
     frame = load_watch_frame(shape)
     f = WATCH_W * W / frame["width"]
     ww, wh = frame["width"] * f, frame["height"] * f
     wx = W - MARGIN * k - ww
     wy = py + ph - WATCH_DROP * ph - wh
-    sx, sy, sw, sh = frame["screen"]
-    sx, sy, sw, sh = wx + sx * f, wy + sy * f, sw * f, sh * f
-    cx, cy, cw, ch = frame["case"]
-    cx, cy, cw, ch = wx + cx * f, wy + cy * f, cw * f, ch * f
-    scale = max(sw / iw, sh / ih)
-    ix, iy = sx + (sw - iw * scale) / 2, sy + (sh - ih * scale) / 2
-    if shape == "round":
-        body_shape = f'<circle cx="{f1(cx + cw / 2)}" cy="{f1(cy + ch / 2)}" r="{f1(cw / 2)}" fill="#1A1722"/>'
-        clip = f'<circle cx="{f1(sx + sw / 2)}" cy="{f1(sy + sh / 2)}" r="{f1(sw / 2)}"/>'
-    else:
-        body_shape = rect(cx, cy, cw, ch, "#1A1722", frame["case_rx"] * f)
-        clip = rect(sx, sy, sw, sh, "#000", frame["screen_rx"] * f)
     if wx > px + pw or wy + wh < py:
         raise RenderError(f"{panel['id']}: the watch does not overlap the phone at {target}")
     report["device"] = [round(px), round(py), round(pw), round(ph)]
     report["watch"] = [round(wx), round(wy), round(ww), round(wh)]
     report["watch_frame"] = shape
-    href = escape(image.as_uri(), {'"': "&quot;"})
-    frame_href = escape(frame["png"].as_uri(), {'"': "&quot;"})
-    defs += f'<clipPath id="watch-screen">{clip}</clipPath>'
-    watch = "\n".join([
-        f'<g filter="url(#lift)">{body_shape}</g>',
-        f'<g clip-path="url(#watch-screen)">{rect(sx, sy, sw, sh, "#000000")}'
-        f'<image x="{f1(ix)}" y="{f1(iy)}" width="{f1(iw * scale)}" height="{f1(ih * scale)}" '
-        f'preserveAspectRatio="none" xlink:href="{href}"/></g>',
-        f'<image x="{f1(wx)}" y="{f1(wy)}" width="{f1(ww)}" height="{f1(wh)}" preserveAspectRatio="none" '
-        f'xlink:href="{frame_href}"/>'])
-    return _svg_doc(W, H, ground, defs, "\n".join([phone, watch, head])), report
+    watch_defs, watch = _watch(frame, f, wx, wy, image, iw, ih, "watch-screen")
+    return _svg_doc(W, H, ground, defs + watch_defs, "\n".join([phone, watch, head])), report
+
+
+def compose_watches(panel: dict, target: str, size: dict, caption: dict, captures: dict[str, Capture]):
+    """The headline over three round watches and no phone: the first of
+    panels.json's `watches` large on the headline margin, the other two
+    smaller on the right margin above and below its centre, drawn first so
+    the large one's case sits over the edge of theirs. The group is centred
+    in the room under the headline."""
+    W, H = size["width"], size["height"]
+    k = W / 1080
+    ground = panel["ground"]
+    report = {"id": panel["id"], "target": target}
+    head, text_bottom, extra_lines = headline_svg(W, H, ground, caption, report)
+    top = _frame_top(caption, text_bottom, extra_lines, k)
+    room = H - top - CARD_BOTTOM * k
+    specs = panel.get("watches", {}).get(target)
+    if specs is None:
+        raise RenderError(f"{panel['id']}: no watch screens for {target} (panels.json `watches`)")
+    if len(specs) != 3:
+        raise RenderError(f"{panel['id']}: {target} lists {len(specs)} watch screens; the panel takes three, "
+                          f"the large one first")
+    watches = []
+    for spec, share in zip(specs, (WATCHES_HERO_W, WATCHES_SIDE_W, WATCHES_SIDE_W)):
+        shape, image, iw, ih = watch_screen(panel["id"], target, spec, captures)
+        frame = load_watch_frame(shape)
+        if shape != "round":
+            raise RenderError(f"{panel['id']}: the watches panel fits round cases together; "
+                              f"{image.name} is in a {shape} frame")
+        f = share * W / frame["width"]
+        cx, cy, cw, ch = frame["case"]
+        watches.append({"frame": frame, "f": f, "image": (image, iw, ih), "w": frame["width"] * f,
+                        "h": frame["height"] * f, "cx": (cx + cw / 2) * f, "cy": (cy + ch / 2) * f,
+                        "r": cw / 2 * f})
+    hero, sides = watches[0], watches[1:]
+    hero["x"] = MARGIN * k
+    for side in sides:
+        side["x"] = W - MARGIN * k - side["w"]
+    # The side cases meet the large one where their centres are this far
+    # apart; never closer to each other than their own frames allow.
+    reach = hero["r"] + sides[0]["r"] - WATCHES_TUCK * k
+    dx = sides[0]["x"] + sides[0]["cx"] - (hero["x"] + hero["cx"])
+    dy = max(math.sqrt(max(0.0, reach * reach - dx * dx)), (sides[0]["h"] - sides[0]["cy"] + sides[1]["cy"]) / 2)
+    hero["y"] = -hero["cy"]
+    sides[0]["y"] = -dy - sides[0]["cy"]
+    sides[1]["y"] = dy - sides[1]["cy"]
+    first = min(w["y"] for w in watches)
+    height = max(w["y"] + w["h"] for w in watches) - first
+    if height > room:
+        raise RenderError(f"{panel['id']}: the three watches need {round(height)} px under the headline and "
+                          f"{target} has {round(room)}; shorten the caption")
+    shift = top + (room - height) / 2 - first
+    defs, body = "", []
+    for i in (1, 2, 0):
+        w = watches[i]
+        w["y"] += shift
+        d, b = _watch(w["frame"], w["f"], w["x"], w["y"], *w["image"], f"watch-screen-{i}")
+        defs += d
+        body.append(b)
+    report["watches"] = [[round(w[key]) for key in ("x", "y", "w", "h")] for w in watches]
+    return _svg_doc(W, H, ground, defs, "\n".join(body + [head])), report
 
 
 def mark_path() -> str:

@@ -16,6 +16,9 @@
   "splits-zones": {
     "headline": ["Splits and zones.", "Nothing locked."]
   },
+  "wrist": {
+    "headline": ["Record from", "your wrist. Tile", "and watch face."]
+  },
   "watch": {
     "headline": ["Record on", "your wrist, read it", "on your phone."]
   },
