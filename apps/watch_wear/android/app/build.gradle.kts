@@ -363,6 +363,13 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout-material:1.4.2")
     implementation("androidx.wear.protolayout:protolayout-expression:1.4.2")
     debugImplementation("androidx.wear.tiles:tiles-renderer:1.6.2")
+    // Draws the run complication the way a watch face does, for its store
+    // screenshot (`WearStoreScreenshotTest`). Debug, not test: it is an AAR
+    // whose resources have to be merged, and this keeps it off the release
+    // classpath like the tile renderer above. 1.2.1 is the renderer's latest
+    // stable release (Google Maven, checked 2026-12-07); it has no 1.3.0
+    // beside the data source's.
+    debugImplementation("androidx.wear.watchface:watchface-complications-rendering:1.2.1")
 
     // Watch-face complication data source (the active-run / last-run
     // complication). The `-data` artefact with the ComplicationData builders

@@ -1,53 +1,82 @@
 package com.runapp.watchwear.ui.store
 
+import android.graphics.Rect
+import android.widget.FrameLayout
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.test.core.app.ApplicationProvider
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Scaffold
-import androidx.wear.compose.material.TimeText
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeSource
-import androidx.wear.compose.material.Vignette
-import androidx.wear.compose.material.VignettePosition
+import androidx.wear.protolayout.ResourceBuilders
+import androidx.wear.tiles.RequestBuilders
+import androidx.wear.tiles.TileBuilders
+import androidx.wear.tiles.renderer.TileRenderer
+import androidx.wear.watchface.complications.data.ComplicationData
+import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.rendering.ComplicationDrawable
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.runapp.watchwear.FinishedLap
+import com.google.common.util.concurrent.ListenableFuture
 import com.runapp.watchwear.FinishedSummary
 import com.runapp.watchwear.HeartRateAvailability
+import com.runapp.watchwear.complications.ActiveRunComplicationService
 import com.runapp.watchwear.recording.DistanceUnit
+import com.runapp.watchwear.recording.RecordingRepository
 import com.runapp.watchwear.recording.RouteMath
+import com.runapp.watchwear.tiles.ActiveRunTileService
+import com.runapp.watchwear.ui.DuskPalette
 import com.runapp.watchwear.ui.DuskTheme
 import com.runapp.watchwear.ui.PostRunScreen
-import com.runapp.watchwear.ui.PreRunScreen
 import com.runapp.watchwear.ui.RunningScreen
-import com.runapp.watchwear.ui.TileSource
 import com.runapp.watchwear.workout.PushedStep
 import com.runapp.watchwear.workout.StepKind
 import com.runapp.watchwear.workout.WorkoutView
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/// The Wear OS store screenshots, rendered from the real screens on the JVM
-/// with seeded demo data and no account. `assets/store/wear/gen-wear-screenshots.sh`
-/// records them and flattens each onto an opaque square for Play; a plain
-/// `testDebugUnitTest` renders every screen and writes nothing.
+/// The Wear OS store screenshots, rendered on the JVM with seeded demo data
+/// and no account. `assets/store/wear/gen-wear-screenshots.sh` records them
+/// and flattens each onto an opaque square for Play; a plain
+/// `testDebugUnitTest` renders every one and writes nothing.
 ///
-/// The map draws without tiles: the debug tile source points at a loopback
-/// tile server that is not running here, so the route and track are drawn on
-/// the night background, which is also what a watch with no tile key shows.
+/// Five, in Play's listing order: the running screen, a workout step, the
+/// tile, the complication, the summary. The first two and the last are the
+/// app's Compose screens. The tile is the layout `ActiveRunTileService`
+/// answers a tile request with, inflated by the AndroidX tile renderer. The
+/// complication is the data `ActiveRunComplicationService` gives a watch
+/// face, drawn by the AndroidX complication renderer on a plain digital
+/// face: the watch face itself is not this app's, so it is kept to a clock
+/// and a date and imitates no vendor's.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = RobolectricDeviceQualifiers.WearOSLargeRound)
@@ -55,53 +84,16 @@ class WearStoreScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @Test
-    fun preRun() = capture("01-pre-run", VignettePosition.Top) {
-        PreRunScreen(
-            queuedCount = 0,
-            queueUnreadable = false,
-            rejectedCount = 0,
-            syncBlockedBy = null,
-            syncing = false,
-            authed = true,
-            authFault = null,
-            online = true,
-            batteryOptimised = false,
-            batteryPercent = 86,
-            activeRace = null,
-            onToggleAttempt = {},
-            pendingRecoveryDistance = null,
-            preferredUnit = DistanceUnit.KM,
-            activityType = "run",
-            selectedRouteName = "Riverside loop",
-            selectedRouteWaypoints = DemoRoute.loop,
-            targetPaceSecPerKm = 300,
-            todaysWorkout = null,
-            followWorkout = false,
-            onToggleWorkout = {},
-            onCycleActivity = {},
-            onCyclePace = {},
-            onOpenRoutePicker = {},
-            onStart = {},
-            onSignIn = {},
-            onSignOut = {},
-            onFixBattery = {},
-            onRecover = {},
-            onDiscardRecovery = {},
-            onSync = {},
-            onDiscardRejected = {},
-            onOpenCalibration = null,
-            listState = rememberScalingLazyListState(initialCenterItemIndex = 0),
-        )
-    }
+    @After
+    fun resetRecording() = RecordingRepository.reset()
 
     @Test
-    fun running() = capture("02-running") {
+    fun running() = capture("01-running") {
         Running(workoutView = null)
     }
 
     @Test
-    fun workoutStep() = capture("03-workout-step") {
+    fun workoutStep() = capture("02-workout-step") {
         Running(
             workoutView = WorkoutView(
                 step = PushedStep(
@@ -123,7 +115,53 @@ class WearStoreScreenshotTest {
     }
 
     @Test
-    fun postRun() = capture("04-post-run") {
+    fun tile() {
+        RecordingRepository.update {
+            it.copy(
+                stage = RecordingRepository.Stage.Recording,
+                elapsedMs = ELAPSED_MS,
+                distanceM = DISTANCE_M,
+                paceSecPerKm = PACE_SEC_PER_KM,
+                preferredUnit = DistanceUnit.KM,
+            )
+        }
+        val service = Robolectric.buildService(ActiveRunTileService::class.java).create().get()
+        // `onTileRequest` is the platform's entry point, protected on the
+        // service: reached here the way the Tiles host reaches it.
+        val onTileRequest = ActiveRunTileService::class.java
+            .getDeclaredMethod("onTileRequest", RequestBuilders.TileRequest::class.java)
+            .apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val tile = (onTileRequest.invoke(service, RequestBuilders.TileRequest.Builder().build())
+            as ListenableFuture<TileBuilders.Tile>).get()
+        val layout = checkNotNull(tile.tileTimeline?.timelineEntries?.firstOrNull()?.layout) {
+            "the active-run tile has no layout"
+        }
+        val resources = ResourceBuilders.Resources.Builder().setVersion(tile.resourcesVersion).build()
+        capture("03-tile") {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context ->
+                    FrameLayout(context).also { parent ->
+                        TileRenderer(context, ContextCompat.getMainExecutor(context)) {}
+                            .inflateAsync(layout, resources, parent)
+                    }
+                },
+            )
+        }
+    }
+
+    @Test
+    fun complication() {
+        val service = Robolectric.buildService(ActiveRunComplicationService::class.java).create().get()
+        val data = checkNotNull(service.getPreviewData(ComplicationType.LONG_TEXT)) {
+            "the run complication offers no long-text data"
+        }
+        capture("04-complication") { WatchFace(data) }
+    }
+
+    @Test
+    fun summary() = capture("05-summary") {
         PostRunScreen(
             summary = FinishedSummary(
                 distanceM = 10_020.0,
@@ -131,7 +169,6 @@ class WearStoreScreenshotTest {
                 avgBpm = 148.0,
                 lapCount = 10,
                 activityType = "run",
-                laps = DemoRoute.laps,
                 steps = 9_640,
             ),
             bodyWeightKg = 68.0,
@@ -152,15 +189,15 @@ class WearStoreScreenshotTest {
     @Composable
     private fun Running(workoutView: WorkoutView?) {
         RunningScreen(
-            elapsedMs = (32 * 60 + 14) * 1000L,
-            distanceM = 6_420.0,
-            paceSecPerKm = 301.0,
+            elapsedMs = ELAPSED_MS,
+            distanceM = DISTANCE_M,
+            paceSecPerKm = PACE_SEC_PER_KM,
             preferredUnit = DistanceUnit.KM,
             bpm = 152,
             hrAvailability = HeartRateAvailability.Available,
             hrZoneCutoffs = listOf(114, 133, 152, 171, 190),
             steps = 5_880,
-            lapCount = 6,
+            lapCount = 0,
             paused = false,
             locationAvailable = true,
             noGpsYet = false,
@@ -180,75 +217,76 @@ class WearStoreScreenshotTest {
         )
     }
 
-    /// The app's own chrome around a screen (`RunWatchApp`, which keeps the
-    /// bottom edge clear on pre-run), with the clock pinned and tiles off so a
-    /// re-run reproduces the same pixels.
-    private fun capture(
-        name: String,
-        vignette: VignettePosition = VignettePosition.TopAndBottom,
-        screen: @Composable () -> Unit,
-    ) {
-        disableTiles()
-        compose.mainClock.autoAdvance = false
+    /// A plain digital watch face holding the run complication in one
+    /// long-text slot, drawn by the renderer watch faces use.
+    @Composable
+    private fun WatchFace(data: ComplicationData) {
+        val context = LocalContext.current
+        val drawable = ComplicationDrawable(context).apply {
+            activeStyle.backgroundColor = DuskPalette.nightRaised.toArgb()
+            activeStyle.borderColor = Color.Transparent.toArgb()
+            activeStyle.textColor = DuskPalette.mist.toArgb()
+            activeStyle.titleColor = DuskPalette.mistMuted.toArgb()
+            activeStyle.iconColor = DuskPalette.coral.toArgb()
+            currentTime = Instant.EPOCH
+            setComplicationData(data, false)
+        }
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("TUE 8", style = MaterialTheme.typography.caption1, color = DuskPalette.mistMuted)
+            Text(
+                FixedTime.currentTime,
+                style = MaterialTheme.typography.display1.copy(fontSize = 64.sp),
+                color = DuskPalette.mist,
+            )
+            Spacer(Modifier.height(10.dp))
+            Canvas(Modifier.size(width = 164.dp, height = 48.dp)) {
+                drawable.bounds = Rect(0, 0, size.width.toInt(), size.height.toInt())
+                drawable.setBorderRadiusActive(size.height.toInt() / 2)
+                drawable.draw(drawContext.canvas.nativeCanvas)
+            }
+        }
+    }
+
+    private fun ComplicationDrawable.setBorderRadiusActive(radiusPx: Int) {
+        activeStyle.borderRadius = radiusPx
+    }
+
+    /// The screen on the night background the app's window has, with the
+    /// clock pinned so a re-run reproduces the same pixels.
+    private fun capture(name: String, screen: @Composable () -> Unit) {
         compose.setContent {
             DuskTheme {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    Scaffold(
-                        timeText = { TimeText(timeSource = FixedTime) },
-                        vignette = { Vignette(vignettePosition = vignette) },
-                    ) {
-                        screen()
-                    }
+                    screen()
                 }
             }
         }
-        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/store/$name.png")
-    }
-
-    /// The debug build points the tile source at a loopback tile server, so a
-    /// workstation running one would paint its tiles into the screenshot and
-    /// one that is not would paint none. Off, the map is what a watch with no
-    /// tile key draws: route and track on the night background, every run.
-    private fun disableTiles() {
-        val source = TileSource.get(ApplicationProvider.getApplicationContext())
-        TileSource::class.java.getDeclaredField("enabled").apply { isAccessible = true }.setBoolean(source, false)
-        check(!source.enabled) { "the tile source is still enabled" }
     }
 
     private object FixedTime : TimeSource {
         override val currentTime: String
             @Composable get() = "7:30"
     }
+
+    private companion object {
+        const val ELAPSED_MS = (32 * 60 + 14) * 1000L
+        const val DISTANCE_M = 6_420.0
+        const val PACE_SEC_PER_KM = 301.0
+    }
 }
 
 /// A made-up 10 km loop: a rounded lobe shape, not any real place, so the
 /// screenshots carry no one's location.
 private object DemoRoute {
-    private const val CENTRE_LAT = 45.0
-    private const val CENTRE_LNG = 7.0
-
-    /// Where the runner is: the inside of a bend (sin 3t = -1), about 6 km in,
-    /// so the street-zoom map shows a curve rather than a straight line.
-    const val RUNNER_AT = 140
-
     val loop: List<RouteMath.LatLng> = (0..240).map { i ->
         val t = 2 * PI * i / 240
         val r = 1.0 + 0.28 * sin(3 * t) + 0.12 * cos(5 * t)
-        RouteMath.LatLng(
-            CENTRE_LAT + 0.0105 * r * sin(t),
-            CENTRE_LNG + 0.0150 * r * cos(t),
-        )
-    }
-
-    val laps: List<FinishedLap> = (1..10).map { n ->
-        val split = 296 + (n * 7) % 11
-        FinishedLap(
-            number = n,
-            splitSeconds = split,
-            splitDistanceM = 1_000.0,
-            cumulativeSeconds = (1..n).sumOf { 296 + (it * 7) % 11 },
-            cumulativeDistanceM = n * 1_000.0,
-        )
+        RouteMath.LatLng(45.0 + 0.0105 * r * sin(t), 7.0 + 0.0150 * r * cos(t))
     }
 }

@@ -594,12 +594,12 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(wx + ww, 1080 - rp.MARGIN)             # watch on the right margin
         self.assertEqual(wy + wh, round(py + ph - rp.WATCH_DROP * ph))
         self.assertLess(wx, px + pw)                            # overlapping the phone
-        self.assertIn("wear/en-US/02-running.png", svg)
+        self.assertIn("wear/en-US/01-running.png", svg)
         self.assertIn("watch-frame-round.png", svg)
         self.assertIn("<circle", svg)
         # Drawn phone, then watch over it, then the frame over its screen.
-        self.assertLess(svg.index("device-frame.png"), svg.index("02-running.png"))
-        self.assertLess(svg.index("02-running.png"), svg.index("watch-frame-round.png"))
+        self.assertLess(svg.index("device-frame.png"), svg.index("01-running.png"))
+        self.assertLess(svg.index("01-running.png"), svg.index("watch-frame-round.png"))
         self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
 
     def test_app_store_composes_the_watchos_capture_in_the_rect_frame(self):
@@ -607,7 +607,7 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(report["watch_frame"], "rect")
         self.assertIn("watch-running.png", svg)
         self.assertIn("watch-frame-rect.png", svg)
-        self.assertNotIn("02-running.png", svg)
+        self.assertNotIn("01-running.png", svg)
         self.assertLessEqual(report["device"][2], rp.WATCH_PHONE_MAX_W * 1320 + 1)
 
     def test_is_deterministic(self):

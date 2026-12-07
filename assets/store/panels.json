@@ -168,7 +168,7 @@
       "numbers": [],
       "screen": { "capture": "run-splits", "from": "splits-title" },
       "watch": {
-        "play-phone": { "frame": "round", "file": "wear/en-US/02-running.png" },
+        "play-phone": { "frame": "round", "file": "wear/en-US/01-running.png" },
         "appstore-6.9": { "frame": "rect", "capture": "watch-running" },
         "appstore-6.3": { "frame": "rect", "capture": "watch-running" }
       }
