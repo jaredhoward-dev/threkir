@@ -101,7 +101,7 @@ Full technical details in `backend_scaling.md`.
 
 ### Route navigation on watch
 
-✓ **Shipped on Wear OS.** Route sync + pre-run picker, off-route haptic/banner, distance-to-go badge, an in-run mini-map (track-so-far overlay, raster tiles, prefetch), auto-hiding controls, and an `is_starred`-curated picker. Full delivery checklist in [roadmap_shipped.md](roadmap_shipped.md).
+✓ **Shipped on Wear OS.** Route sync + pre-run picker, off-route haptic/banner, distance-to-go badge, a route-progress ring on the running screen (it replaced the in-run mini-map on 2026-12-07, #1578), a route preview map before the run, and an `is_starred`-curated picker. Full delivery checklist in [roadmap_shipped.md](roadmap_shipped.md).
 
 **Apple Watch (2026-08-02, issue #664):** `RouteNavigator.swift` had shipped as an off-route engine with no route source and no surface, so none of it was user-reachable. Closed with an explicit per-route **Send to Apple Watch** push (`WCSession.transferUserInfo`, 512-point budget, thinned by `simplifyToBudget` rather than truncated, refused whole on any malformation) plus a `RouteGuidanceView` that renders off-route / deviation / distance-remaining during a run. Deliberately narrower than Wear OS: no on-wrist picker and no `is_starred` read — the phone chooses the route. **Not Mac-verified when written** — the Swift half had no compile or test run behind it on the Linux toolchain it was authored on; `xcodebuild build` + `xcodebuild test` have since run green on a Mac (Xcode 26.4, watchOS 26.4 simulator). The mini-map gap closed on 2026-08-21 with a tile-less SwiftUI `Canvas` map on a second run page ([decisions § 702](../architecture/decisions.md)) — build-verified + host-tested, still not device-verified.
 
