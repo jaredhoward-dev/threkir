@@ -7,10 +7,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -43,6 +47,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import android.content.res.Configuration
+import java.util.Locale
 import kotlin.math.hypot
 
 /// Play's round-screen check, as a test: the running, summary and pre-run
@@ -63,7 +69,12 @@ class RoundFaceFitTest {
 
     private var face by mutableStateOf<Face?>(null)
 
-    private class Face(val name: String, val fontScale: Float, val content: @Composable () -> Unit)
+    private class Face(
+        val name: String,
+        val fontScale: Float,
+        val locale: Locale? = null,
+        val content: @Composable () -> Unit,
+    )
 
     @Test
     @Config(qualifiers = RobolectricDeviceQualifiers.WearOSSmallRound)
@@ -106,6 +117,49 @@ class RoundFaceFitTest {
         assertEquals(0, compose.onAllNodesWithTag(ROUTE_RING_TAG).fetchSemanticsNodes().size)
     }
 
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.WearOSSmallRound)
+    fun `every language's button words fit their buttons on a small round watch`() = controlWords("words-192")
+
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.WearOSLargeRound)
+    fun `every language's button words fit their buttons on a large round watch`() = controlWords("words-227")
+
+    /// "Siguiente", "Concluído", "Arrêter": a word may be drawn smaller, but
+    /// it has to be drawn whole, inside its own button.
+    private fun controlWords(prefix: String) {
+        val faces: List<Pair<String, @Composable () -> Unit>> = listOf(
+            "running" to { Running(routeRemainingM = 3_600.0, route = loop) },
+            "paused" to { Running(routeRemainingM = 3_600.0, route = loop, paused = true) },
+            "unsynced" to { Summary(synced = false) },
+            "synced" to { Summary(synced = true) },
+        )
+        for (tag in LOCALES) {
+            for ((name, content) in faces) {
+                for (fontScale in FONT_SCALES) {
+                    val what = "$prefix-$tag-$name-$fontScale"
+                    show(Face(what, fontScale, Locale.forLanguageTag(tag), content))
+                    assertFaceFits(what, minStats = 4)
+                    val controls = compose.onAllNodesWithTag(RUN_CONTROL_TAG).fetchSemanticsNodes().map { it.boundsInRoot }
+                    val words = compose.onAllNodesWithTag(RUN_CONTROL_LABEL_TAG, useUnmergedTree = true)
+                        .fetchSemanticsNodes().map { it.boundsInRoot }
+                    assertTrue("$what: no button words found, this reads nothing", words.isNotEmpty())
+                    for (word in words) {
+                        val button = controls.firstOrNull { it.contains(word.center) }
+                        assertTrue("$what: a word $word is in no button", button != null)
+                        // Inside the button's circle at both ends of the word.
+                        val r = button!!.width / 2f
+                        val reach = hypot(word.width / 2f, word.height / 2f)
+                        assertTrue(
+                            "$what: a word ${word.width / density} dp wide passes its ${button.width / density} dp button",
+                            reach <= r && hypot(word.center.x - button.center.x, word.center.y - button.center.y) <= 2f * density,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun runningCases(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "route" to { Running(routeRemainingM = 3_600.0, route = loop) },
         "free" to { Running(routeRemainingM = null, route = emptyList()) },
@@ -138,7 +192,7 @@ class RoundFaceFitTest {
     private fun checkAll(prefix: String, cases: List<Pair<String, @Composable () -> Unit>>) {
         for ((name, content) in cases) {
             for (fontScale in FONT_SCALES) {
-                show(Face("$prefix-$name-$fontScale", fontScale, content))
+                show(Face("$prefix-$name-$fontScale", fontScale, content = content))
                 assertFaceFits("$prefix $name at font scale $fontScale", minStats = 4)
             }
         }
@@ -209,7 +263,20 @@ class RoundFaceFitTest {
                 Box(Modifier.fillMaxSize().background(DuskPalette.night)) {
                     if (current != null) {
                         val base = LocalDensity.current
-                        CompositionLocalProvider(LocalDensity provides Density(base.density, current.fontScale)) {
+                        val context = LocalContext.current
+                        val localized = remember(current.locale) {
+                            current.locale?.let { locale ->
+                                val config = Configuration(context.resources.configuration)
+                                config.setLocale(locale)
+                                context.createConfigurationContext(config)
+                            } ?: context
+                        }
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(base.density, current.fontScale),
+                            LocalContext provides localized,
+                            LocalResources provides localized.resources,
+                            LocalConfiguration provides localized.resources.configuration,
+                        ) {
                             DuskTheme { current.content() }
                         }
                     }
@@ -408,6 +475,9 @@ class RoundFaceFitTest {
         /// Wear's font-size setting runs from 0.94 to 1.24.
         const val LARGEST_FONT_SCALE = 1.24f
         val FONT_SCALES = listOf(1f, LARGEST_FONT_SCALE)
+
+        /// The six shipped translations; English is every other case here.
+        val LOCALES = listOf("de", "es", "fr", "ja", "pt-BR", "pt-PT")
 
         /// The route-progress ring's outer 5 dp: nothing may be drawn on it.
         const val RING_CLEAR_DP = 5f

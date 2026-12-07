@@ -2031,7 +2031,7 @@ internal fun RunningScreen(
                             role = Role.Button
                         },
                 ) {
-                    Text(stringResource(R.string.resume_short), style = MaterialTheme.typography.caption2, maxLines = 1)
+                    ControlLabel(stringResource(R.string.resume_short), controls.diameter)
                 }
             } else {
                 Button(
@@ -2065,7 +2065,7 @@ internal fun RunningScreen(
                     },
                 colors = quiet,
             ) {
-                Text(stringResource(R.string.lap), style = MaterialTheme.typography.caption2, maxLines = 1)
+                ControlLabel(stringResource(R.string.lap), controls.diameter)
             }
             HoldToStopButton(
                 onStop = onStop,
@@ -2106,6 +2106,40 @@ private fun StatLine(
     )
 }
 
+/// A round button's word. "Lap" and "Stop" fit a 44 dp circle; "Siguiente"
+/// and "Concluído" do not, so a word wider than its button is drawn smaller
+/// instead of being cut off at the edge.
+@Composable
+private fun ControlLabel(
+    text: String,
+    diameter: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    androidx.compose.ui.layout.Layout(
+        content = {
+            Text(text, style = MaterialTheme.typography.caption2, color = color, maxLines = 1, softWrap = false)
+        },
+        modifier = modifier.testTag(RUN_CONTROL_LABEL_TAG),
+    ) { measurables, _ ->
+        val word = measurables.first().measure(androidx.compose.ui.unit.Constraints())
+        val room = (diameter.toPx() * CONTROL_LABEL_FRACTION)
+        val scale = minOf(1f, room / word.width.coerceAtLeast(1))
+        layout((word.width * scale).toInt(), (word.height * scale).toInt()) {
+            word.placeWithLayer(0, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            }
+        }
+    }
+}
+
+/// The share of a round button's width its word may take: the chord a line
+/// of text has across the circle, less a little air.
+private const val CONTROL_LABEL_FRACTION = 0.76f
+
+internal const val RUN_CONTROL_LABEL_TAG = "run-control-label"
 internal const val RUN_STAT_TAG = "run-stat"
 internal const val RUN_CONTROL_TAG = "run-control"
 internal const val ROUTE_RING_TAG = "route-ring"
@@ -2428,11 +2462,10 @@ private fun HoldToStopButton(
                 .background(MaterialTheme.colors.primary),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            ControlLabel(
                 label,
-                style = MaterialTheme.typography.caption2,
+                size - 6.dp,
                 color = MaterialTheme.colors.onPrimary,
-                maxLines = 1,
                 modifier = if (contentDescription != null) {
                     Modifier.semantics { this.contentDescription = contentDescription }
                 } else {
@@ -2655,7 +2688,7 @@ internal fun PostRunScreen(
                             },
                         colors = quiet,
                     ) {
-                        Text(stringResource(R.string.next), style = MaterialTheme.typography.caption2, maxLines = 1)
+                        ControlLabel(stringResource(R.string.next), controls.diameter)
                     }
                 }
                 // The primary action: Sync until the run lands, Done after.
@@ -2683,21 +2716,13 @@ internal fun PostRunScreen(
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(16.dp),
                         )
-                        synced -> Text(
-                            stringResource(R.string.done),
-                            style = MaterialTheme.typography.caption2,
-                            maxLines = 1,
-                        )
+                        synced -> ControlLabel(stringResource(R.string.done), controls.diameter)
                         needsSignIn -> Icon(
                             imageVector = Icons.Filled.AccountCircle,
                             contentDescription = null,
                             modifier = Modifier.size(ButtonDefaults.SmallIconSize),
                         )
-                        else -> Text(
-                            stringResource(R.string.sync),
-                            style = MaterialTheme.typography.caption2,
-                            maxLines = 1,
-                        )
+                        else -> ControlLabel(stringResource(R.string.sync), controls.diameter)
                     }
                 }
                 // Discard: the destructive action at the end of the row, where
