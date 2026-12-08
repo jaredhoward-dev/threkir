@@ -175,9 +175,10 @@
 	);
 
 	// Where the course starts and finishes, as the matcher times it: its line
-	// centres, else the ends of the drawn line.
+	// centres, else the ends of the drawn line. A closed course invites nobody
+	// to it.
 	const ends = $derived(
-		course
+		course && courseOffersWayfinding(course.status)
 			? courseEnds({
 					line: mapTrack,
 					startGate: { lat: course.segment.start_gate_lat, lng: course.segment.start_gate_lng },
@@ -858,9 +859,7 @@
 					<div class="ends-slot">
 						<CourseEndsBlock
 							{ends}
-							gettingThere={wayfinding && routeGuide?.gettingThere
-								? { text: routeGuide.gettingThere, lang: routeGuide.lang }
-								: null}
+							gettingThere={routeGuide?.gettingThere ? { text: routeGuide.gettingThere, lang: routeGuide.lang } : null}
 							primary
 							testidPrefix="park-course"
 						/>

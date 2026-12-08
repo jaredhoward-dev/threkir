@@ -160,7 +160,7 @@ test.describe('park course route guide (web)', () => {
 		await expect(page.getByTestId('park-course-guide-pending')).toHaveCount(0);
 	});
 
-	test('a closed course shows no guide, like its route link and GPX', async ({ page }) => {
+	test('a closed course shows no guide and no way to the start, like its route link and GPX', async ({ page }) => {
 		const admin = getAdminClient();
 		const closed = await admin
 			.from('park_courses')
@@ -171,6 +171,8 @@ test.describe('park course route guide (web)', () => {
 		await expect(page.getByTestId('park-course-closed')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('park-course-guide')).toHaveCount(0);
 		await expect(page.getByTestId('park-course-gpx')).toHaveCount(0);
+		await expect(page.getByTestId('park-course-ends')).toHaveCount(0);
+		await expect(page.locator('.course-layout .btn-primary')).toHaveCount(0);
 
 		await page.goto(`/share/course/us-va/${PARK_SLUG}/guide-loop`);
 		await expect(page.getByTestId('share-course-closed')).toBeVisible({ timeout: 15_000 });
