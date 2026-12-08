@@ -77,6 +77,62 @@ test.describe('/live/[id] — pan latch + re-center on runner', () => {
 			await deleteRun(runId);
 		}
 	});
+
+	// Decisions § 2887: the zoom pair is the shared control stack's, and it
+	// holds the re-center button's seat, so the pair stays put when that
+	// button appears after a pan and goes again on the click.
+	test('the zoom pair stays in place while the re-center control comes and goes', async ({
+		page
+	}) => {
+		const startedAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+		const runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: startedAt,
+			distance_m: 5_000,
+			duration_s: 3_600,
+			is_public: true
+		});
+		try {
+			await insertLivePings({
+				run_id: runId,
+				user_id: USER_A.id,
+				points: [{ lat: -37.816, lng: 144.97, distance_m: 1_000, elapsed_s: 300 }]
+			});
+
+			await page.goto(`/live/${runId}`);
+			await expect(page.locator('.live-map .maplibregl-canvas')).toBeVisible({
+				timeout: 10_000
+			});
+			const zoomIn = page.getByTestId('live-zoom-in');
+			const zoomOut = page.getByTestId('live-zoom-out');
+			await expect(zoomIn).toBeVisible();
+			await expect(zoomOut).toBeVisible();
+			await expect(page.locator('.live-map .maplibregl-ctrl-zoom-in')).toHaveCount(0);
+			const before = await zoomOut.boundingBox();
+			expect(before).not.toBeNull();
+
+			await zoomIn.click();
+			await zoomOut.click();
+
+			const box = await page.locator('.live-map').boundingBox();
+			expect(box).not.toBeNull();
+			const cx = box!.x + box!.width / 2;
+			const cy = box!.y + box!.height / 2;
+			await page.mouse.move(cx, cy);
+			await page.mouse.down();
+			await page.mouse.move(cx + 90, cy + 60, { steps: 10 });
+			await page.mouse.up();
+			const recentre = page.getByRole('button', { name: /Re-center on runner/i });
+			await expect(recentre).toBeVisible();
+			expect(await zoomOut.boundingBox()).toEqual(before);
+
+			await recentre.click();
+			await expect(recentre).toBeHidden();
+			expect(await zoomOut.boundingBox()).toEqual(before);
+		} finally {
+			await deleteRun(runId);
+		}
+	});
 });
 
 test.describe('/live/[id] — viewer geolocate latches the follow-cam off', () => {
