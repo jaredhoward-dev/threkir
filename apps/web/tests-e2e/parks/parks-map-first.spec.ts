@@ -407,6 +407,18 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByRole('heading', { level: 1, name: PARK_NAME })).toBeVisible();
 	});
 
+	test('a search by a course name opens the park showing that course', async ({ page }) => {
+		await page.goto('/parks?view=list');
+		await page.getByTestId('parks-search').fill(`Hardwood ${TAG}`);
+		const card = page.getByTestId('park-card').filter({ hasText: PARK_NAME });
+		await expect(card).toHaveAttribute('href', `${PARK_PATH}?course=long`, { timeout: 15_000 });
+		await card.click();
+		await page.waitForURL(`**${PARK_PATH}?course=long`);
+		await expect(page.getByTestId('park-course-preview').getByRole('heading', { level: 2 })).toHaveText(LONG_NAME, {
+			timeout: 15_000,
+		});
+	});
+
 	test('a park opens on its map, and a card previews its course with directions and Course details', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1, { timeout: 15_000 });
