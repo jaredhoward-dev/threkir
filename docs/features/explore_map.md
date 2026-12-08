@@ -16,10 +16,12 @@ anonymous public route.
 Web: `apps/web/src/lib/components/MapBrowsePage.svelte`, with
 `MapLayersSection.svelte` for the layer switches. Its pure rules are in
 `apps/web/src/lib/explore/map_browse.ts` (unit tests beside it). The mobile
-twin (`ui_kit`'s `MapBrowsePage` over `MapFirstPage`, and
-`apps/mobile_android/lib/map_browse.dart`) is owed; `map_browse` becomes a
-declared parity pair in [parity_pairs.md](../architecture/parity_pairs.md)
-when both sides exist.
+twin is `ui_kit`'s `MapBrowsePage` over `MapFirstPage` (the floating search
+bar with the layer line and the badged Filters button, the locate + zoom
+stack, the peek / list / card sheet, and `MapLayersSection` for the Filters
+sheet) with `apps/mobile_android/lib/map_browse.dart` as its pure half;
+`map_browse` is a declared parity pair in
+[parity_pairs.md](../architecture/parity_pairs.md) (decisions § 2886).
 
 | Part | Contract |
 |---|---|
@@ -83,7 +85,7 @@ redirect (Page list below).
 | `/segments`, `/parks?view=list` | Lists (the catalogue is in the sitemap); their Map opens Explore. Routes' `Routes · Segments` row shows under Mine too, since Explore's map carries no copy of that nav: it is the wide screen's door to `/segments` from the run surface (decisions § 677), as the phone view menu's Segments entry is. |
 | Render | `/explore` and `/segments` set `ssr = false` (production serves both as the app shell); the redirecting `+page.ts` loads set `prerender = false`. |
 | Tool maps: route builder, privacy zones, live tracking, course pages | Owed: adopt the shared control stack, search bar style, credit placement and sheet without changing what they do. |
-| Mobile | Owed: `MapBrowsePage` in `ui_kit`, the Explore screen replacing the Routes tab's Explore views and `ParksScreen`. |
+| Mobile | `MapBrowsePage` in `ui_kit` and the `map_browse` pair are in (decisions § 2886). Owed: the Explore screen on it, replacing the Routes tab's Explore routes / Explore segments views and `ParksScreen`'s map, and the entry points that open them. |
 
 ## Tests
 
