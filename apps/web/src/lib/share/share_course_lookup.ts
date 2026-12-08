@@ -51,6 +51,9 @@ export interface SharedCourse {
 		elevation_m: number | null;
 		surface: string | null;
 		waypoints: SharedCoursePoint[];
+		/** The centres of the stored start and finish lines, the points the course page gives; null without one. */
+		start_gate: { lat: number; lng: number } | null;
+		end_gate: { lat: number; lng: number } | null;
 	};
 	park: {
 		slug: string;
@@ -109,6 +112,11 @@ function readPoints(raw: unknown): SharedCoursePoint[] {
 	return out;
 }
 
+function readGate(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+	if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+	return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+
 export async function lookupSharedCourse(
 	key: string,
 	config: SharedCourseLookupConfig | null,
@@ -127,7 +135,8 @@ export async function lookupSharedCourse(
 			.select(
 				'slug, course_shape, status, status_note, geometry_source, difficulty, laps, attribution, ' +
 					'route_guide, route_guide_checked_at, shared_use, ' +
-					'global_segments!inner(name, description, distance_m, elevation_m, surface, waypoints), ' +
+					'global_segments!inner(name, description, distance_m, elevation_m, surface, waypoints, ' +
+					'start_gate_lat, start_gate_lng, end_gate_lat, end_gate_lng), ' +
 					'parks!inner(slug, name, region_code, country_code, agency, website_url)',
 			)
 			.eq('slug', parsed.course)
@@ -167,6 +176,8 @@ export async function lookupSharedCourse(
 					elevation_m: seg.elevation_m == null ? null : Number(seg.elevation_m),
 					surface: (seg.surface as string | null) ?? null,
 					waypoints: readPoints(seg.waypoints),
+					start_gate: readGate(seg.start_gate_lat, seg.start_gate_lng),
+					end_gate: readGate(seg.end_gate_lat, seg.end_gate_lng),
 				},
 				park: {
 					slug: park.slug as string,

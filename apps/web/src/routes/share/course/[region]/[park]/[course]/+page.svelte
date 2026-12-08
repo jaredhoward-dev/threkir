@@ -50,10 +50,18 @@
 	const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, course?.difficulty));
 	const credit = $derived(courseCredit(course?.attribution, course?.geometry_source));
 	let chartHoverIdx = $state<number | null>(null);
-	// Where the course starts, from the catalogue line this page already
-	// draws; a closed course invites nobody to it.
+	// Where the course starts, the point its own page gives: its start line's
+	// centre, else the first point of the line drawn here. A closed course
+	// invites nobody to it.
 	const ends = $derived(
-		course && courseOffersWayfinding(course.status) ? courseEnds({ line: track, shape: course.course_shape }) : null,
+		course && courseOffersWayfinding(course.status)
+			? courseEnds({
+					line: track,
+					startGate: course.segment.start_gate,
+					endGate: course.segment.end_gate,
+					shape: course.course_shape,
+				})
+			: null,
 	);
 	// Checkpoints are not on the public lookup, so this key names only what
 	// the share map draws: the start and finish, the distance badges and the
