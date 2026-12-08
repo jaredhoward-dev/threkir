@@ -35,7 +35,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Ouvrez [[route:/settings/privacy|Confidentialité et partage]] dans les Réglages.',
 						'Sous **Zones de confidentialité**, sélectionnez **Ajouter une zone**.',
-						'Cliquez sur la carte à l\'endroit où la zone doit être centrée, ou sélectionnez **Utiliser ma position actuelle**, puis faites glisser le repère pour l\'ajuster.',
+						'Cliquez sur la carte à l\'endroit où la zone doit être centrée, ou sélectionnez **Afficher ma position**, puis faites glisser le repère pour l\'ajuster.',
 						'Réglez le **Rayon**. Tout ce qui se trouve dans le cercle rouge est masqué des partages publics.',
 						'Sélectionnez **Ajouter la zone**. La zone est enregistrée immédiatement.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's1.heading': 'cc3973572fe81b73',
 		's1.b0.i0': 'a9f7c5a79d8779f0',
 		's1.b0.i1': 'de234d8646b8454f',
-		's1.b0.i2': '35c82b7aef764872',
+		's1.b0.i2': '080125d2fec35a17',
 		's1.b0.i3': '1d8fc63d18b8641a',
 		's1.b0.i4': '150b03da903ccf27',
 		's1.b1': 'b395019ec1836f1e',

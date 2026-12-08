@@ -11,6 +11,7 @@ import {
 	layerSummary,
 	layersParam,
 	locateAction,
+	mapAtParam,
 	openCamera,
 	parseFacets,
 	parseLayers,
@@ -164,4 +165,15 @@ test('sheetState: selected wins, then every-layer-off, then error, then empty', 
 	assert.equal(sheetState({ ...base, inView: 0 }), 'empty');
 	assert.equal(sheetState({ ...base, inView: 0, loading: true }), 'peek');
 	assert.equal(sheetState(base), 'peek');
+});
+
+test('parseMapAt: an empty field is not a place, even though Number("") is 0', () => {
+	assert.equal(parseMapAt(',,'), null);
+	assert.equal(parseMapAt('1,2,'), null);
+	assert.deepEqual(parseMapAt(' 1 , 2 , 3 '), parseMapAt('1,2,3'));
+});
+
+test('mapAtParam: a coordinate that rounds to zero prints 0, never -0', () => {
+	assert.equal(mapAtParam({ lat: -0.000001, lng: 0.000004, zoom: 12.004 }), '0,0,12');
+	assert.equal(mapAtParam({ lat: -0, lng: 0, zoom: 0 }), '0,0,0');
 });

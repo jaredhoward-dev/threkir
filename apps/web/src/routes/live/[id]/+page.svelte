@@ -2,6 +2,7 @@
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import { onMount, onDestroy } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -1022,7 +1023,6 @@
 			center: [fallbackLng, fallbackLat],
 			zoom: 15,
 		});
-		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		const geolocate = new maplibregl.GeolocateControl({
 			positionOptions: { enableHighAccuracy: true },
 			trackUserLocation: true,
@@ -1387,17 +1387,13 @@
 						</div>
 					</div>
 				{/if}
-				{#if userPanned && latestPosition}
-					<button
-						type="button"
-						class="recentre-btn"
-						onclick={recentreOnRunner}
-						title={m('live.recentre')}
-						aria-label={m('live.recentre')}
-					>
-						<span class="material-symbols" aria-hidden="true">my_location</span>
-					</button>
-				{/if}
+				<MapControlStack
+					idPrefix="live"
+					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+					onlocate={userPanned && latestPosition ? recentreOnRunner : undefined}
+					holdLocateSeat
+					locateLabel={m('live.recentre')}
+				/>
 			{:else}
 				<!--
 					audit/cookie-consent (2026-05-25): MapTiler logs the
@@ -2009,29 +2005,6 @@
 	}
 	.map-veil-card p {
 		margin: 0;
-	}
-	.recentre-btn {
-		position: absolute;
-		inset-inline-end: var(--space-md);
-		inset-block-end: var(--space-2xl);
-		z-index: 5;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: var(--tap-target-min);
-		height: var(--tap-target-min);
-		border: 1px solid var(--color-border);
-		border-radius: 50%;
-		background: var(--color-surface);
-		box-shadow: var(--shadow-md);
-		cursor: pointer;
-		color: var(--color-text);
-	}
-	.recentre-btn:hover {
-		color: var(--color-primary);
-	}
-	.recentre-btn .material-symbols {
-		font-size: 1.3rem;
 	}
 	.map-consent-veil {
 		position: absolute;

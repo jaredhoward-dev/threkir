@@ -3,6 +3,7 @@
 // strip, and each tab's control row) took a third of a 412 dp phone before
 // any content, and at 320 dp / 2x the Explore map was nearly hidden. These
 // pin the room the change gives back, measured on the laid-out hub.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_models/core_models.dart';
@@ -43,9 +44,14 @@ void main() {
     return d;
   }
 
-  /// The hub with Training's four tabs and runs enough to scroll.
+  /// The hub with Training's four tabs and runs enough to scroll. The Runs
+  /// list opens on "this week", which on a Monday morning keeps only the
+  /// runs since midnight of a seed that reaches 15 h back, too few to
+  /// scroll, so the seed shows under "all".
   Future<Widget> hub(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues(const {});
+    SharedPreferences.setMockInitialValues({
+      'runs_filters_v1': jsonEncode({'range': 'all'}),
+    });
     final prefs = Preferences();
     await prefs.init();
     final runStore = LocalRunStore();
@@ -110,13 +116,30 @@ void main() {
 
   Rect strip(WidgetTester tester) => tester.getRect(find.byType(TabBar));
 
-  /// Where the showing tab's content starts: under its control row.
-  double contentTop(WidgetTester tester, double width) => find
+  /// The showing tab's content, and the scroll position of its list.
+  Element content(WidgetTester tester, double width) => find
       .descendant(
           of: find.byType(HubTabBody), matching: find.byType(RefreshIndicator))
       .evaluate()
-      .map((e) => tester.getRect(find.byElementPredicate((x) => x == e)))
-      .firstWhere((r) => r.left >= 0 && r.left < width)
+      .firstWhere((e) {
+        final r = tester.getRect(find.byElementPredicate((x) => x == e));
+        return r.left >= 0 && r.left < width;
+      });
+
+  ScrollPosition listPosition(WidgetTester tester, double width) {
+    final body = content(tester, width);
+    return tester
+        .state<ScrollableState>(find
+            .descendant(
+                of: find.byElementPredicate((x) => x == body),
+                matching: find.byType(Scrollable))
+            .first)
+        .position;
+  }
+
+  /// Where the showing tab's content starts: under its control row.
+  double contentTop(WidgetTester tester, double width) => tester
+      .getRect(find.byElementPredicate((x) => x == content(tester, width)))
       .top;
 
   group('on a 412 dp phone', () {
@@ -175,6 +198,10 @@ void main() {
       await pumpPhone(tester);
       final rest = contentTop(tester, 412);
       expect(rest, greaterThan(strip(tester).bottom + 100));
+      expect(listPosition(tester, 412).maxScrollExtent,
+          greaterThan(rest - strip(tester).bottom),
+          reason: 'the row only hides over a list that scrolls further than '
+              'the row is tall; fewer rows than that leave it in place');
       final gesture = await tester.startGesture(const Offset(206, 640));
       for (var i = 0; i < 8; i++) {
         await gesture.moveBy(const Offset(0, -30));

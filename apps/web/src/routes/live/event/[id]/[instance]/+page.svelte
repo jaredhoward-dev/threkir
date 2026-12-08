@@ -8,6 +8,7 @@
 	import { formatDuration as baseDuration } from '#lib/format/time.ts';
 	import { page } from '$app/state';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -723,7 +724,6 @@
 			center: [first.lng, first.lat],
 			zoom: 13
 		});
-		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		if (mapContainer) stopResizeWatch = watchMapResize(mapContainer, map);
 		map.on('load', () => {
 			mapReady = true;
@@ -860,6 +860,7 @@
 					{#if mapConsented}
 						<div class="map-card">
 							<div bind:this={mapContainer} class="race-map"></div>
+							<MapControlStack idPrefix="live-event" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} />
 						</div>
 					{:else}
 						<!--
@@ -1098,6 +1099,7 @@
 		display: flex;
 	}
 	.map-card {
+		position: relative;
 		flex: 1;
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);

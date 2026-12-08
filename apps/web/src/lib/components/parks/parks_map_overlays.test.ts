@@ -33,8 +33,10 @@ test("a park page's map puts its credit on the top edge, clear of the course pre
 	const map = read('lib/components/parks/ParkCoursesMap.svelte');
 	assert.match(map, /attributionControl:\s*false/, 'the default bottom-right credit is off');
 	assert.match(map, /addControl\(new maplibregl\.AttributionControl\(\), 'top-left'\)/, 'and one is added top-left');
-	// The zoom buttons hold the other top corner.
-	assert.match(map, /NavigationControl\(\{ showCompass: false \}\), 'top-right'\)/);
+	// The zoom pair holds the other top corner: the course preview floats
+	// over the map's foot, where the shared stack would otherwise sit.
+	assert.match(map, /<MapControlStack[^>]*\sedge="top"/);
+	assert.doesNotMatch(map, /NavigationControl/);
 });
 
 test('the parks map keeps MapLibre\'s credit (it is never switched off there)', () => {

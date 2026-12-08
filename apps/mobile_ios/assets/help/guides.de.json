@@ -3936,7 +3936,7 @@
             "items": [
               "Öffne [[route:/settings/privacy|Datenschutz & Teilen]] in den Einstellungen.",
               "Wähle unter **Datenschutzzonen** die Option **Zone hinzufügen**.",
-              "Klicke auf die Stelle der Karte, an der der Mittelpunkt der Zone liegen soll, oder wähle **Aktuellen Standort verwenden**, und zieh dann die Markierung zur Feinjustierung.",
+              "Klicke auf die Stelle der Karte, an der der Mittelpunkt der Zone liegen soll, oder wähle **Meinen Standort zeigen**, und zieh dann die Markierung zur Feinjustierung.",
               "Lege den **Radius** fest. Alles innerhalb des roten Kreises wird in öffentlichen Freigaben verborgen.",
               "Wähle **Zone hinzufügen**. Die Zone wird sofort gespeichert."
             ]

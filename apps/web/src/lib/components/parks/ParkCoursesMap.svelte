@@ -14,6 +14,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { basemapIsDarkFromEnv, mapStyleUrlFromEnv as mapStyleUrl } from '#lib/routes/map-style.svelte.ts';
@@ -237,7 +238,6 @@
 			attributionControl: false,
 		});
 		map.addControl(new maplibregl.AttributionControl(), 'top-left');
-		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 		stopResize = watchMapResize(container, map);
 		for (const kind of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
 			map.on(kind, (e: { originalEvent?: Event }) => {
@@ -287,14 +287,17 @@
 </script>
 
 {#if consented}
-	<div
-		class="park-courses-map"
-		bind:this={container}
-		role="region"
-		aria-label={label}
-		data-testid={testid}
-		data-selected={selectedId ?? undefined}
-	></div>
+	<div class="park-courses-frame">
+		<div
+			class="park-courses-map"
+			bind:this={container}
+			role="region"
+			aria-label={label}
+			data-testid={testid}
+			data-selected={selectedId ?? undefined}
+		></div>
+		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} />
+	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so
 	     the map waits for consent or an explicit "Load map", as RunMap does. -->
@@ -309,6 +312,12 @@
 {/if}
 
 <style>
+	.park-courses-frame {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		min-height: 10rem;
+	}
 	.park-courses-map {
 		width: 100%;
 		height: 100%;
