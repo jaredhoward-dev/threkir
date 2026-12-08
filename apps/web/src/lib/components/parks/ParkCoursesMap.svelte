@@ -296,7 +296,7 @@
 			data-testid={testid}
 			data-selected={selectedId ?? undefined}
 		></div>
-		<MapControlStack idPrefix={testid ?? 'park-courses'} onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} />
+		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} />
 	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so

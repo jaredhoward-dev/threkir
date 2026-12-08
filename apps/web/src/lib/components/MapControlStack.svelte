@@ -4,14 +4,17 @@
 	// The one control column every map draws (decisions § 2881, § 2887): the
 	// zoom pair, and when the page has somewhere to take the reader, a round
 	// button under it. It sits on the map's trailing edge above whatever the
-	// page's sheet covers (`--sheet-cover`, set by the sheet's owner), so
-	// MapLibre's own NavigationControl is never added beside it.
+	// page's sheet covers (`--sheet-cover`, set by the sheet's owner) and above
+	// MapLibre's bottom-right credit (`--credit-clear`, 0 where the host moved
+	// the credit), so MapLibre's own NavigationControl is never added beside it.
 	let {
 		idPrefix,
 		onzoom,
 		onlocate,
 		locating = false,
 		locateLabel,
+		edge = 'bottom',
+		holdLocateSeat = false,
 	}: {
 		/// Names every part for tests: `<prefix>-controls`, `-zoom-in`, `-zoom-out`, `-locate`.
 		idPrefix: string;
@@ -23,12 +26,16 @@
 		locating?: boolean;
 		/// What the round button does when it is not the reader's own location.
 		locateLabel?: string;
+		/// `top` for a map whose foot something else floats over (the park page's course preview).
+		edge?: 'bottom' | 'top';
+		/// Keep the round button's seat when `onlocate` is absent, so the zoom pair never moves when it comes and goes.
+		holdLocateSeat?: boolean;
 	} = $props();
 
 	const locateName = $derived(locateLabel ?? m('mapBrowse.locate'));
 </script>
 
-<div class="controls" data-testid="{idPrefix}-controls">
+<div class="controls" class:top={edge === 'top'} data-testid="{idPrefix}-controls">
 	<div class="zoom">
 		<button
 			type="button"
@@ -56,12 +63,15 @@
 			class:busy={locating}
 			aria-label={locateName}
 			aria-busy={locating}
+			disabled={locating}
 			title={locateName}
 			onclick={onlocate}
 			data-testid="{idPrefix}-locate"
 		>
 			<span class="material-symbols" aria-hidden="true">near_me</span>
 		</button>
+	{:else if holdLocateSeat}
+		<div class="locate seat" aria-hidden="true"></div>
 	{/if}
 </div>
 
@@ -70,9 +80,10 @@
 		/* Declared here as the owner's value so the token guard sees a
 		   declaration; the sheet's owner sets it on an ancestor. */
 		--sheet-cover: inherit;
+		--credit-clear: inherit;
 		position: absolute;
 		inset-inline-end: var(--space-md);
-		inset-block-end: calc(var(--sheet-cover, 0px) + var(--space-md));
+		inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-md));
 		z-index: 2;
 		display: flex;
 		flex-direction: column;
@@ -119,6 +130,13 @@
 	.locate.busy .material-symbols {
 		opacity: 0.5;
 	}
+	.locate.seat {
+		visibility: hidden;
+	}
+	.controls.top {
+		inset-block-end: auto;
+		inset-block-start: var(--space-md);
+	}
 	.locate:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
@@ -126,7 +144,10 @@
 
 	@media (min-width: 64rem) {
 		.controls {
-			inset-block-end: calc(var(--sheet-cover, 0px) + var(--space-xl));
+			inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-xl));
+		}
+		.controls.top {
+			inset-block-end: auto;
 		}
 	}
 </style>

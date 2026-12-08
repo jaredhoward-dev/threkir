@@ -1391,6 +1391,7 @@
 					idPrefix="live"
 					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
 					onlocate={userPanned && latestPosition ? recentreOnRunner : undefined}
+					holdLocateSeat
 					locateLabel={m('live.recentre')}
 				/>
 			{:else}

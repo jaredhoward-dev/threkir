@@ -2898,7 +2898,7 @@
 	.shortcuts-hint {
 		position: absolute;
 		bottom: 12px;
-		inset-inline-end: 12px;
+		inset-inline-start: 12px;
 		z-index: 10;
 		display: flex;
 		gap: 12px;
