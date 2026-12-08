@@ -1302,8 +1302,9 @@ platforms:
   start** (labelled Directions on the phone's card, named in full for a
   screen reader; the maps app at the course's start, `courseEnds`; not for a
   closed course) and **Course details**, which opens the course page. A second tap
-  on the picked card opens it too, and on mobile the system back closes the
-  card before it leaves the park. Close returns to the plain park map. The web choice stays in
+  on the picked card opens it too. On Android the system back closes the
+  card before it leaves the park; iOS keeps its edge swipe, which leaves the
+  park (a route that blocks its pop loses the swipe there). Close returns to the plain park map. The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card covers the
   map's lower part and took MapLibre's default bottom-right credit with it
@@ -1426,10 +1427,13 @@ platforms:
   recorder ready to start and does not start it (decisions § 2604); on the web,
   which records no runs, it is "See the route", opening the course's route
   page. "Download GPX" is the outline one (primary when there is no route).
-  There is one filled action: Run this course / See the route when the course
-  has a route, with "Get directions to the start" as an outline
-  button above it; with no route, "Get directions to the start" is the filled
-  one and the GPX an outline (decisions § 2582). A stored `road` surface
+  There is one filled action, and the platforms differ on purpose (decisions
+  § 2889). Mobile: Run this course, pinned under the page, with "Get
+  directions to the start" an outline button; with no route, the directions
+  are the filled one. Web, which records no runs: "Get directions to the
+  start" whenever the page shows Getting there, with See the route and the
+  GPX outline; without that block, See the route, or the GPX when there is no
+  route. A closed course has no Getting there block on either. A stored `road` surface
   reads "Paved" in the facts, never "Road" (`parks.surfacePaved`; the stored
   vocabulary is unchanged). The facts box (distance, gain, shape, surface,
   difficulty) wraps with its last row stretched and each cell drawing its own
@@ -2385,8 +2389,8 @@ These gate going live, not the code:
   list in the sheet, a long park name
   ellipsizes and its chip stays inside the viewport with its point dragged
   near the right edge (§ 2663), a park opens on its map with the whole long name on
-  its card, a card previews with Board (and no See the route without an
-  official route), About this park holds the description, website and
+  its card, a card previews with Directions to the start and Course details
+  (no directions for a closed course), About this park holds the description, website and
   notices, and nothing scrolls sideways at 320 px. Flutter
   `park_courses_screen_test.dart`: pins and the List count, a centroid pin,
   How park courses work, a pin opens its park, the search filters the pins,
