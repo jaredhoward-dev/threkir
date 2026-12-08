@@ -19,6 +19,9 @@ import { assertNoThirdPartyMarks } from './third_party_marks.mjs';
 export const PARK_AGENCIES = ['nps', 'state', 'county', 'usfs', 'usfws', 'other'];
 /** What a catalogue entry is: a park, or a long trail through several parks that belongs to none (decisions § 2581). */
 export const PARK_KINDS = ['park', 'trail'];
+/** What a park is designated, where a collection's rule reads it; a park without one is every other park (decisions § 2890). */
+export const PARK_DESIGNATIONS = ['national_park'];
+export const MAX_UNIT_NAME_LENGTH = 120;
 export const COURSE_SHAPES = ['loop', 'out_and_back', 'point_to_point'];
 export const GEOMETRY_SOURCES = ['osm', 'nps', 'agency', 'traced'];
 export const COURSE_DIFFICULTIES = ['easy', 'moderate', 'hard'];
@@ -308,6 +311,16 @@ export function cataloguePayload(manifest, readGeojson) {
 	} else {
 		check(park.nps_park_code == null, `only an nps park takes an nps_park_code, not a ${park.agency} park`);
 	}
+	const designation = park.designation ?? null;
+	check(
+		designation === null || PARK_DESIGNATIONS.includes(designation),
+		`park designation ${designation} is not one of ${PARK_DESIGNATIONS.join(', ')}`,
+	);
+	const unitName = park.unit_name ?? null;
+	check(
+		unitName === null || (typeof unitName === 'string' && unitName.trim().length >= 1 && unitName.length <= MAX_UNIT_NAME_LENGTH),
+		`park unit_name must be 1-${MAX_UNIT_NAME_LENGTH} characters`,
+	);
 	check(typeof manifest.attribution === 'string' && manifest.attribution.trim().length > 0, 'the manifest carries no attribution');
 	check(
 		manifest.attribution.trim().length <= MAX_ATTRIBUTION_LENGTH,
@@ -366,11 +379,35 @@ export function cataloguePayload(manifest, readGeojson) {
 			timezone: park.timezone,
 			website_url: park.website_url ?? null,
 			nps_park_code: park.nps_park_code ?? null,
+			designation,
+			unit_name: unitName,
 		},
 		region,
 		attribution: manifest.attribution.trim(),
 		courses,
 	};
+}
+
+/**
+ * The NPS units loaded as several parks whose areas do not all carry one
+ * shared `unit_name`. Each area's `name` is its own ("Old Faithful,
+ * Yellowstone National Park"), so such a unit has no name to show on a
+ * collection's checklist (decisions § 2890).
+ *
+ * @param {Array<Record<string, string | null>>} parks payload parks
+ * @returns {string[]} their NPS park codes, sorted
+ */
+export function unitsMissingName(parks) {
+	/** @type {Map<string, Array<string | null>>} */
+	const names = new Map();
+	for (const park of parks) {
+		if (park.nps_park_code == null) continue;
+		names.set(park.nps_park_code, [...(names.get(park.nps_park_code) ?? []), park.unit_name ?? null]);
+	}
+	return [...names]
+		.filter(([, list]) => list.length > 1 && (list.includes(null) || new Set(list).size > 1))
+		.map(([code]) => code)
+		.sort();
 }
 
 /**

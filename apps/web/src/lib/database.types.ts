@@ -3693,6 +3693,60 @@ export type Database = {
           },
         ]
       }
+      park_collections: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          max_course_distance_m: number | null
+          min_course_distance_m: number | null
+          rule_agencies: string[] | null
+          rule_designations: string[] | null
+          rule_kinds: string[] | null
+          rule_park_slugs: string[] | null
+          rule_region_codes: string[] | null
+          slug: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          max_course_distance_m?: number | null
+          min_course_distance_m?: number | null
+          rule_agencies?: string[] | null
+          rule_designations?: string[] | null
+          rule_kinds?: string[] | null
+          rule_park_slugs?: string[] | null
+          rule_region_codes?: string[] | null
+          slug: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          max_course_distance_m?: number | null
+          min_course_distance_m?: number | null
+          rule_agencies?: string[] | null
+          rule_designations?: string[] | null
+          rule_kinds?: string[] | null
+          rule_park_slugs?: string[] | null
+          rule_region_codes?: string[] | null
+          slug?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       park_course_attempts: {
         Row: {
           checkpoint_count: number
@@ -4007,6 +4061,7 @@ export type Database = {
           country_code: string
           created_at: string
           description: string | null
+          designation: string | null
           id: string
           is_active: boolean
           kind: string
@@ -4015,6 +4070,7 @@ export type Database = {
           region_code: string
           slug: string
           timezone: string
+          unit_name: string | null
           website_url: string | null
         }
         Insert: {
@@ -4028,6 +4084,7 @@ export type Database = {
           country_code: string
           created_at?: string
           description?: string | null
+          designation?: string | null
           id?: string
           is_active?: boolean
           kind?: string
@@ -4036,6 +4093,7 @@ export type Database = {
           region_code: string
           slug: string
           timezone: string
+          unit_name?: string | null
           website_url?: string | null
         }
         Update: {
@@ -4049,6 +4107,7 @@ export type Database = {
           country_code?: string
           created_at?: string
           description?: string | null
+          designation?: string | null
           id?: string
           is_active?: boolean
           kind?: string
@@ -4057,6 +4116,7 @@ export type Database = {
           region_code?: string
           slug?: string
           timezone?: string
+          unit_name?: string | null
           website_url?: string | null
         }
         Relationships: []
@@ -7052,6 +7112,16 @@ export type Database = {
         }
         Relationships: []
       }
+      park_collection_units: {
+        Row: {
+          collection_id: string | null
+          collection_slug: string | null
+          has_open_course: boolean | null
+          park_id: string | null
+          unit_key: string | null
+        }
+        Relationships: []
+      }
       public_food_log: {
         Row: {
           calories: number | null
@@ -9263,6 +9333,15 @@ export type Database = {
           organiser_club_id: string
           organiser_club_name: string
           target_owner_id: string
+        }[]
+      }
+      park_collection_ticks: {
+        Args: never
+        Returns: {
+          collection_id: string
+          done_at: string
+          park_id: string
+          unit_key: string
         }[]
       }
       park_course_month_runners: {
