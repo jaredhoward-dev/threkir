@@ -570,7 +570,7 @@
 					{#if !auth.loggedIn}
 						<p class="muted" data-testid="park-course-sign-in">
 							{m('parks.signInForBoards')}
-							<a href="/login">{m('parks.signIn')}</a>
+							<a href="/login?return_to={encodeURIComponent(shownUrl().pathname + shownUrl().search)}">{m('parks.signIn')}</a>
 						</p>
 					{:else if probeFailed}
 						<p class="muted board-error" role="alert" data-testid="park-board-error">

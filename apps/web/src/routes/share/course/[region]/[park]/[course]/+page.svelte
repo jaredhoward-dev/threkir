@@ -221,7 +221,14 @@
 			<p class="kicker">{m('shareRun.ctaKicker')}</p>
 			<h2 id="signup-cta-heading">{m('shareRun.ctaHeading')}</h2>
 			<p class="signup-sub">{m('shareRun.ctaSub')}</p>
-			<a class="btn btn-primary" href="/login?signup=1">{m('shareRun.ctaButton')}</a>
+			<!-- Back here, not to the dashboard: the new account lands on the course it came for. -->
+			<a
+				class="btn btn-primary"
+				href="/login?signup=1&return_to={encodeURIComponent(`/share/course/${data.key}`)}"
+				data-testid="share-course-signup"
+			>
+				{m('shareRun.ctaButton')}
+			</a>
 		</section>
 	{/if}
 </SharePageShell>
