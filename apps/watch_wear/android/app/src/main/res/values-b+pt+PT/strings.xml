@@ -11,7 +11,7 @@
     <string name="distance_mi_recorded">%1$s mi registadas</string>
     <string name="pace_per_mi">%1$s /mi</string>
     <string name="bpm">%1$d bpm</string>
-    <string name="bpm_zone">%1$d bpm · Z%2$d</string>
+    <string name="bpm_zone">%1$d bpm · Zona %2$d</string>
     <string name="bpm_avg">%1$d bpm méd.</string>
     <string name="hr_acquiring">FC…</string>
     <string name="hr_off_wrist">FC fora do pulso</string>
@@ -208,6 +208,8 @@
     <string name="route_picker_unavailable">Não foi possível carregar os seus percursos. Verifique se o relógio tem sessão iniciada e está online.</string>
 
     <string name="synced">Sincronizado</string>
+    <string name="syncing">A sincronizar…</string>
+    <string name="not_synced">Ainda não sincronizado</string>
     <string name="sync">Sinc.</string>
     <string name="next">Seguinte</string>
     <string name="discard_short">×</string>

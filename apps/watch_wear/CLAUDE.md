@@ -92,7 +92,8 @@ apps/watch_wear/
             │   ├── LineCalibration.kt       # debug builds only: the #1304 line-calibration capture + scoring + CSV, Kotlin half of the phone's `line_calibration.dart` (decisions § 2453)
             │   ├── ui/RunWatchApp.kt        # Compose-for-Wear screens
             │   ├── ui/LineCalibrationScreen.kt # debug builds only: the line-calibration screen, opened from the pre-run list behind `BuildConfig.DEBUG`
-            │   ├── ui/RouteMiniMap.kt       # Polyline + position-dot + track-so-far + raster tiles
+            │   ├── ui/RouteMiniMap.kt       # Route polyline + raster tiles, framed whole: the pre-run route preview
+            │   ├── ui/RoundInsets.kt        # round-face geometry: `RoundFitColumn` / `roundFit` (stats stack), `roundControls` (button row), `preRunRows`
             │   ├── ui/TileSource.kt         # MapTiler raster tile fetcher (OkHttp + LRU)
             │   ├── ui/TileLayer.kt          # Compose composable that draws tile bitmaps
             │   ├── ui/Theme.kt              # MaterialTheme palette + typography + BrandPalette
@@ -110,8 +111,7 @@ apps/watch_wear/
             │   │   ├── ElapsedMath.kt           # pure pause/resume elapsed-time math
             │   │   ├── RouteMath.kt             # off-route distance + remaining km
             │   │   ├── TtsAnnouncer.kt          # split + pace-alert + workout-step TTS (workout cues outrank splits in the queue)
-            │   │   ├── MercatorTiles.kt         # Web Mercator + tile coords
-            │   │   └── TrackOverlayBuffer.kt    # rolling-buffer geometric halving
+            │   │   └── MercatorTiles.kt         # Web Mercator + tile coords
             │   ├── system/
             │   │   ├── BatteryOptimization.kt   # whitelist check + UI nudge
             │   │   ├── BatteryGuidance.kt        # pure Samsung-vs-stock fix strategy (#35)
@@ -678,13 +678,31 @@ steal focus from typing). `RotaryScrollWiringTest` pins the call sites.
 scrolling surface draws a `PositionIndicator` for its own state, because
 Play rejects a Wear view that scrolls without a visible scrollbar;
 `ScrollIndicatorWiringTest` fails a `ScalingLazyColumn` or `.verticalScroll`
-anywhere in the main sources that has none. The pre-run list's side margin
-is 5.2% of the screen and its top inset comes from `roundTopInsetDp`
-(`ui/RoundInsets.kt`), so the first chip's rounded ends meet the bezel on any
-round size; the list stops at Start's measured top and fades over its last
-28 dp instead of running under it. Check a layout change on a round device
-at the default font size with `assets/store/wear/gen-wear-screenshots.sh`,
-which renders the large round watch Play reviews on (decisions § 2883).
+anywhere in the main sources that has none. Round-screen fit is computed
+from the screen, never set by a constant (`ui/RoundInsets.kt`, decisions
+§ 2883 and § 2884):
+
+- **Pre-run.** Activity, Pace and Route are one-line rows (label left, value
+  right). `preRunRows` starts them under the clock, makes them 44 dp tall
+  where three fit above Start (shorter on a small face, down to 36 dp, before
+  it lets the list scroll at full height) and pads the sides so the first
+  row's rounded ends clear the bezel. On the plain home nothing else is in
+  view at rest: a spacer keeps the route preview and Sign out below the fold.
+  When a row can be cut by Start (the list is scrolled, or holds more than
+  fits) the list fades over its last 28 dp.
+- **Running and summary.** `RoundFitColumn` stacks the stat lines and places
+  them with `roundFit`: inside the safe circle, above the controls, shrunk
+  only as far as the face requires, so a large font, a ten-hour time or an
+  extra status line stays on the face. `roundControls` puts the one row of
+  round buttons as low as the bezel's curve lets the outer two go. These two
+  faces draw their own clock as the first stat line; the curved `TimeText`
+  and the vignette are for the list screens.
+
+`RoundFaceFitTest` measures all three faces on 192 dp and 227 dp round
+watches at the default and largest font scale; run it with
+`./gradlew recordRoborazziDebug --tests '*RoundFaceFitTest'` to also get a
+picture of every case under `app/build/outputs/roborazzi/fit/`. A new stat
+line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
 
 - **Pre-run activity picker.** The Activity value chip (`PreRunSettingChip`,
   label "Activity", current activity as its value) on `PreRunScreen` cycles
@@ -836,16 +854,12 @@ which renders the large round watch Play reviews on (decisions § 2883).
   `route_geometry.ts` `progressAlongRoute`).
   `RunningScreen` renders the "Off route · N m" banner (with hysteresis
   at 40 m / 20 m and a double-haptic on entry) and a "X.XX km to go"
-  badge under the distance readout. `ui/RouteMiniMap.kt` draws the
-  route polyline + a runner-position dot on a 56 dp canvas; the
-  track-so-far is overlaid as a faded indigo polyline behind the
-  route. The track is fed by a rolling buffer the recording service
-  appends to per GPS sample; once it grows past 256 points
-  `recording/TrackOverlayBuffer.halveIfOverflowing` halves it in
-  place by keeping every other index — geometric (not FIFO) so the
-  start of the run stays anchored on the polyline regardless of run
-  length. Tile background is still deferred (see "What's still
-  deferred" above).
+  badge beside the pace. The running screen draws no map (#1578,
+  decisions § 2884): the route shows as a thin ring round the bezel
+  that fills in coral as it is covered (`RouteMath.coveredFraction`
+  over `RouteMath.lengthM`), and only while a route is loaded.
+  `ui/RouteMiniMap.kt` still draws the selected route's preview on
+  the pre-run list; the start countdown is a plain digit.
 - **TTS audio cues.** `recording/TtsAnnouncer.kt` wraps
   `android.speech.tts.TextToSpeech` with an async init. `RunRecordingService` announces "Run started" on begin,
   a split on each completed unit of the runner's `preferred_unit`
@@ -991,7 +1005,7 @@ Android string resources** — no custom framework, no in-app picker
 
 ## Testing convention
 
-Pure-JVM JUnit tests in `app/src/test/kotlin/com/runapp/watchwear/`. Run with `./gradlew testDebugUnitTest`. Current total: 717 tests across 70 files (measured 2026-09-03; the count is not gated and drifts fast). No Robolectric, no Compose UI test instrumentation — deliberate. The one exception is `ui/store/WearStoreScreenshotTest.kt`, which renders four screens under Robolectric (Roborazzi) to produce the Play store screenshots (`assets/store/wear/gen-wear-screenshots.sh`, decisions § 2529) and asserts nothing about them; it is a generator, not the place to test behaviour. The pattern when a load-bearing piece of logic is bound to an Android API (foreground service, OkHttp, Health Services, SensorEventListener, Compose):
+Pure-JVM JUnit tests in `app/src/test/kotlin/com/runapp/watchwear/`. Run with `./gradlew testDebugUnitTest`. Current total: 717 tests across 70 files (measured 2026-09-03; the count is not gated and drifts fast). Almost all of it runs without Robolectric or Compose UI test instrumentation, deliberately. Two suites do use Robolectric: `ui/RoundFaceFitTest.kt` lays the running, summary and pre-run faces out on 192 dp and 227 dp round watches at the default and largest font scale and fails when a stat line or control passes the bezel or touches another (#1578, decisions § 2884), because whether a face fits a round screen is a property of the measured layout and not of its source; and `ui/store/WearStoreScreenshotTest.kt` renders the five Play store screenshots (Roborazzi; `assets/store/wear/gen-wear-screenshots.sh`, decisions § 2529) and asserts nothing about them. Neither is the place to test behaviour. The pattern when a load-bearing piece of logic is bound to an Android API (foreground service, OkHttp, Health Services, SensorEventListener, Compose):
 
 1. **Extract the pure logic** into a file-level `internal fun` (or a `companion object` static when it must live on the host class). The Android-bound wrapper method delegates one-line to the helper.
 2. **Test the helper** in isolation against a JVM target. No Robolectric runner, no `androidx.compose.ui.test.*`.

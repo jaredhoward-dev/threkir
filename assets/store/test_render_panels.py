@@ -336,13 +336,17 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual(len([k for k in out if k[0] == target]), count)
         play = self.compose_all()
         self.assertIn(("play-phone-variant-b", "slowest-km-alt"), play)
-        self.assertIn(("play-phone-watch", "watch"), play)
+        self.assertIn(("play-phone", "wrist"), play)
         self.assertNotIn(("play-phone", "watch"), play)
+        self.assertNotIn(("play-phone-watch", "watch"), play)
+        self.assertNotIn(("play-phone", "splits-zones"), play)
         self.assertNotIn(("play-phone", "pacing"), play)
         self.assertNotIn(("play-phone", "gym-routine"), play)
         apps = self.compose_all(target="appstore-6.9")
         self.assertNotIn(("appstore-6.9", "pacing"), apps)
         self.assertNotIn(("appstore-6.9", "splits-zones"), apps)
+        self.assertNotIn(("appstore-6.9", "wrist"), apps)
+        self.assertIn(("appstore-6.9-watch", "watch"), apps)
         self.assertIn(("appstore-6.9", "gym-routine"), apps)
         for panel in ("live-run", "club", "park-course"):
             self.assertIn(("play-phone", panel), play)
@@ -354,11 +358,16 @@ class LayoutTest(unittest.TestCase):
         with self.assertRaisesRegex(rp.RenderError, "at most 3 screenshots"):
             list(rp.panel_sets(config, ["play-phone"]))
 
-    def test_every_variant_puts_the_watch_panel_in_each_target_it_names(self):
+    def test_play_lists_the_watches_and_the_app_store_keeps_them_to_a_variant(self):
         config = rp.load_config()
-        for target in config["targets"]:
-            sets = {name: [p["id"] for p in panels]
-                    for _, name, panels in rp.panel_sets(config, [target])}
+        sets = {name: [p["id"] for p in panels]
+                for _, name, panels in rp.panel_sets(config, list(config["targets"]))}
+        self.assertEqual(sets["play-phone"], ["opener", "live-run", "slowest-km", "wrist", "plan", "coach",
+                                              "club", "park-course"])
+        self.assertNotIn("play-phone-watch", sets)
+        for target in ("appstore-6.9", "appstore-6.3"):
+            self.assertNotIn("wrist", sets[target])
+            self.assertNotIn("watch", sets[target])
             self.assertIn("watch", sets[f"{target}-watch"], target)
 
     def test_a_variant_refuses_to_replace_a_panel_its_target_lacks(self):
@@ -552,7 +561,11 @@ class DeviceTest(unittest.TestCase):
 
 
 def watch_panel() -> dict:
-    return copy.deepcopy(next(p for p in rp.load_config()["alternates"] if p["id"] == "watch"))
+    """The App Store's watch panel, with a Wear render in the round frame
+    added for Play so both frames are composed."""
+    panel = copy.deepcopy(next(p for p in rp.load_config()["alternates"] if p["id"] == "watch"))
+    panel["watch"]["play-phone"] = {"frame": "round", "file": "wear/en-US/01-running.png"}
+    return panel
 
 
 class WatchTest(unittest.TestCase):
@@ -581,7 +594,7 @@ class WatchTest(unittest.TestCase):
             pw, ph, depth, colour = rp.png_header(frame["png"])
             self.assertEqual((pw, ph, depth, colour), (2 * frame["width"], 2 * frame["height"], 8, 6))
 
-    def test_play_composes_the_wear_render_in_the_round_frame(self):
+    def test_composes_a_wear_render_in_the_round_frame(self):
         svg, report = self.compose()
         self.assertEqual(report["watch_frame"], "round")
         px, py, pw, ph = report["device"]
@@ -594,12 +607,12 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(wx + ww, 1080 - rp.MARGIN)             # watch on the right margin
         self.assertEqual(wy + wh, round(py + ph - rp.WATCH_DROP * ph))
         self.assertLess(wx, px + pw)                            # overlapping the phone
-        self.assertIn("wear/en-US/02-running.png", svg)
+        self.assertIn("wear/en-US/01-running.png", svg)
         self.assertIn("watch-frame-round.png", svg)
         self.assertIn("<circle", svg)
         # Drawn phone, then watch over it, then the frame over its screen.
-        self.assertLess(svg.index("device-frame.png"), svg.index("02-running.png"))
-        self.assertLess(svg.index("02-running.png"), svg.index("watch-frame-round.png"))
+        self.assertLess(svg.index("device-frame.png"), svg.index("01-running.png"))
+        self.assertLess(svg.index("01-running.png"), svg.index("watch-frame-round.png"))
         self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
 
     def test_app_store_composes_the_watchos_capture_in_the_rect_frame(self):
@@ -607,7 +620,7 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(report["watch_frame"], "rect")
         self.assertIn("watch-running.png", svg)
         self.assertIn("watch-frame-rect.png", svg)
-        self.assertNotIn("02-running.png", svg)
+        self.assertNotIn("01-running.png", svg)
         self.assertLessEqual(report["device"][2], rp.WATCH_PHONE_MAX_W * 1320 + 1)
 
     def test_is_deterministic(self):
@@ -668,6 +681,107 @@ class WatchTest(unittest.TestCase):
                                  f"watch-frame-{shape}.png is stale: run watch/gen-watch-frames.sh")
 
 
+def watches_panel() -> dict:
+    return copy.deepcopy(next(p for p in rp.load_config()["panels"] if p["id"] == "wrist"))
+
+
+class WatchesTest(unittest.TestCase):
+    caption = {"headline": ["Record from", "your wrist. Tile", "and watch face."], "accent": []}
+
+    def compose(self, panel=None, caption=None):
+        config = rp.load_config()
+        with CaptureDir() as d:
+            captures, n = rp.load_capture_dir(d)
+            return rp.compose(panel or watches_panel(), "play-phone", config["targets"]["play-phone"],
+                              caption or self.caption, captures, n, {})
+
+    def test_is_fourth_in_plays_listing_only(self):
+        config = rp.load_config()
+        panel = watches_panel()
+        self.assertEqual(panel["targets"], ["play-phone"])
+        self.assertEqual(list(panel["watches"]), ["play-phone"])
+        self.assertEqual([spec["file"] for spec in panel["watches"]["play-phone"]],
+                         ["wear/en-US/01-running.png", "wear/en-US/03-tile.png",
+                          "wear/en-US/04-complication.png"])
+        _, _, listing = next(rp.panel_sets(config, ["play-phone"]))
+        self.assertEqual(listing[3]["id"], "wrist")
+        self.assertEqual(len(listing), config["targets"]["play-phone"]["max_panels"])
+
+    def test_three_round_watches_fill_the_room_under_the_headline(self):
+        svg, report = self.compose()
+        hero, upper, lower = report["watches"]
+        top = rp.CARD_Y + round(1080 * rp.HEAD_W) * rp.LEAD     # under a three-line headline
+        floor = 1920 - rp.CARD_BOTTOM
+        self.assertEqual(hero[2], round(rp.WATCHES_HERO_W * 1080))
+        self.assertEqual(upper[2:], lower[2:])
+        self.assertEqual(upper[2], round(rp.WATCHES_SIDE_W * 1080))
+        self.assertEqual(hero[0], rp.MARGIN)                    # large watch on the headline margin
+        for x, y, w, h in (upper, lower):
+            self.assertEqual(x + w, 1080 - rp.MARGIN)           # smaller ones on the right margin
+        for x, y, w, h in report["watches"]:
+            self.assertGreaterEqual(y, top - 1)                 # nothing under the headline
+            self.assertLessEqual(y + h, floor + 1)              # nothing off the panel
+        # Centred in the room, the large watch level with the gap between the others.
+        self.assertAlmostEqual(upper[1] - top, floor - (lower[1] + lower[3]), delta=2)
+        self.assertAlmostEqual(hero[1] + hero[3] / 2, (upper[1] + lower[1] + lower[3]) / 2, delta=1)
+        self.assertLessEqual(upper[1] + upper[3], lower[1])     # the smaller two never touch
+        # The large case sits over the edge of each smaller case and clear of its screen.
+        frame = rp.load_watch_frame("round")
+        case, screen = frame["case_rx"] / frame["width"], frame["screen_rx"] / frame["width"]
+        for x, y, w, h in (upper, lower):
+            apart = ((x + w / 2 - hero[0] - hero[2] / 2) ** 2 + (y + h / 2 - hero[1] - hero[3] / 2) ** 2) ** 0.5
+            self.assertAlmostEqual(apart, (hero[2] + w) * case - rp.WATCHES_TUCK, delta=2)
+            self.assertGreater(apart, hero[2] * case + w * screen)
+        self.assertNotIn("device-frame.png", svg)               # no phone
+        self.assertEqual(svg.count("watch-frame-round.png"), 3)
+        self.assertEqual(svg.count("<clipPath id=\"watch-screen-"), 3)
+        # The smaller watches first, the large one over them, each frame over its screen.
+        order = [svg.index(name) for name in ("03-tile.png", "04-complication.png", "01-running.png")]
+        self.assertEqual(order, sorted(order))
+        frames = [m.start() for m in re.finditer("watch-frame-round.png", svg)]
+        self.assertTrue(order[0] < frames[0] < order[1] < frames[1] < order[2] < frames[2])
+        self.assertLess(frames[2], svg.index("Record from"))
+        self.assertGreaterEqual(min(report["contrast"].values()), 4.5)
+
+    def test_is_deterministic(self):
+        self.assertEqual(self.compose(), self.compose())
+
+    def test_fails_on_a_missing_or_wrong_input(self):
+        panel = watches_panel()
+        panel["watches"]["play-phone"][1]["file"] = "wear/en-US/99-missing.png"
+        with self.assertRaisesRegex(rp.RenderError, "99-missing.png is missing"):
+            self.compose(panel)
+        panel = watches_panel()
+        panel["watches"]["play-phone"][2]["frame"] = "oval"
+        with self.assertRaisesRegex(rp.RenderError, "unknown watch frame 'oval'"):
+            self.compose(panel)
+        panel = watches_panel()
+        panel["watches"]["play-phone"][0]["frame"] = "rect"
+        with self.assertRaisesRegex(rp.RenderError, "01-running.png is in a rect frame"):
+            self.compose(panel)
+        panel = watches_panel()
+        panel["watches"]["play-phone"][2] = {"frame": "round", "capture": "watch-running"}
+        with self.assertRaisesRegex(rp.RenderError, "416x496; a round watch screen needs a square"):
+            self.compose(panel)
+        panel = watches_panel()
+        panel["watches"]["play-phone"][0] = {"frame": "round"}
+        with self.assertRaisesRegex(rp.RenderError, "needs `file` or `capture`"):
+            self.compose(panel)
+        panel = watches_panel()
+        panel["watches"]["play-phone"].pop()
+        with self.assertRaisesRegex(rp.RenderError, "lists 2 watch screens; the panel takes three"):
+            self.compose(panel)
+        panel = watches_panel()
+        del panel["watches"]["play-phone"]
+        with self.assertRaisesRegex(rp.RenderError, "no watch screens for play-phone"):
+            self.compose(panel)
+
+    def test_a_caption_too_tall_for_the_watches_fails(self):
+        caption = {"headline": ["Record", "from your", "wrist. Tile and", "watch face."], "accent": []}
+        with self.assertRaisesRegex(rp.RenderError, "the three watches need .* shorten the caption"):
+            self.compose(caption=caption)
+
+
 class OpenerTest(unittest.TestCase):
     def compose(self, target="play-phone"):
         config = rp.load_config()
@@ -726,7 +840,7 @@ class RenderTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             files = sorted(p.relative_to(out).as_posix() for p in Path(out).rglob("*.png"))
             # Every rendered locale gets every panel set: each target's
-            # listing, Play's variant B and the watch variant of all three.
+            # listing, Play's variant B and the App Store's watch variant.
             config = rp.load_config()
             sets = list(rp.panel_sets(config, list(config["targets"])))
             expected = sorted(f"{locale}/{folder}/{i:02d}-{panel['id']}.png"
@@ -734,7 +848,9 @@ class RenderTest(unittest.TestCase):
                               for _, folder, panels in sets
                               for i, panel in enumerate(panels, 1))
             self.assertEqual(files, expected)
-            self.assertIn("en/play-phone-watch/04-watch.png", files)
+            self.assertIn("en/play-phone/04-wrist.png", files)
+            self.assertIn("ja/play-phone/04-wrist.png", files)
+            self.assertNotIn("en/play-phone-watch/04-watch.png", files)
             self.assertIn("en/appstore-6.9-watch/05-watch.png", files)
             self.assertIn("en/appstore-6.3/01-opener.png", files)
             self.assertIn("en/appstore-6.3/03-slowest-km.png", files)

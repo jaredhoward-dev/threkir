@@ -281,17 +281,9 @@ data class UiState(
     /// to kilometres until `applyUniversalPrefsAsync` lands the pref.
     val preferredUnit: com.runapp.watchwear.recording.DistanceUnit =
         com.runapp.watchwear.recording.DistanceUnit.KM,
-    /// Latest GPS fix during this run, or null until the first fix
-    /// lands. Drives the runner-position dot on the on-watch mini-map.
-    val latestPoint: GpsPoint? = null,
-    /// Route polyline currently loaded into the recording service. The
-    /// mini-map gates on this being non-empty; free-form runs render
-    /// no map.
+    /// Route polyline currently loaded into the recording service: the
+    /// running screen's progress ring measures the route from it.
     val routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng> = emptyList(),
-    /// Downsampled rolling buffer of recent GPS points for the
-    /// "where I've been" overlay on the in-run mini-map. Bounded so
-    /// memory is O(cap) regardless of run length.
-    val trackOverlayPoints: List<com.runapp.watchwear.recording.RouteMath.LatLng> = emptyList(),
     /// User-picked target pace for this run, in seconds per kilometre.
     /// Null means "no target — don't fire pace alerts". Set via the
     /// pre-run Pace chip; flows through `ACTION_START` to the service.
@@ -315,12 +307,6 @@ data class UiState(
     /// Live step count for the current run from the pedometer. Null
     /// when the device has no step sensor or no samples have arrived.
     val steps: Int? = null,
-    /// Last-known GPS fix from `FusedLocationProviderClient.lastLocation`,
-    /// captured during the start countdown so the countdown screen
-    /// can render a preview of the running-screen map under the
-    /// digit. By the time `start()` flips the stage to Running, the
-    /// map's already drawn — no flash of empty midnight.
-    val lastKnownLatLng: com.runapp.watchwear.recording.RouteMath.LatLng? = null,
 )
 
 data class RaceRunState(
@@ -356,12 +342,9 @@ data class FinishedSummary(
     val lapCount: Int = 0,
     val activityType: String = "run",
     val laps: List<FinishedLap> = emptyList(),
-    /// Lat/lng samples from the recorded track. Populated by reading
-    /// the on-disk track JSON in `handleFinishedRun`. Used by
-    /// `PostRunScreen` to render a thumbnail of the actual shape the
-    /// runner ran. Empty when the run had no GPS fixes (indoor).
-    val trackLatLngs: List<com.runapp.watchwear.recording.RouteMath.LatLng> = emptyList(),
     val race: RaceSummary? = null,
+    /// Steps counted over the run; null when the pedometer gave none.
+    val steps: Int? = null,
 )
 
 data class FinishedLap(
@@ -464,12 +447,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     private val tileSource by lazy {
         com.runapp.watchwear.ui.TileSource.get(application)
     }
-    /// One-shot GPS reader, used by the countdown overlay to fetch
-    /// tiles around the runner's last-known location during the
-    /// 3-second start countdown. The recording service runs its own
-    /// `GpsRecorder` for the streaming case; this is a separate
-    /// instance scoped to the foreground ViewModel.
-    private val gpsForPrefetch by lazy { GpsRecorder(application) }
+    /// One-shot last-known fixes for the debug line-calibration screen. The
+    /// recording service runs its own `GpsRecorder` for the stream.
+    private val lastFixSource by lazy { GpsRecorder(application) }
     private val raceClient = RaceSessionClient(
         baseUrl = BuildConfig.SUPABASE_URL,
         anonKey = BuildConfig.SUPABASE_ANON_KEY,
@@ -899,9 +879,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                             lapCount = m.laps.size,
                             offRouteDistanceM = m.offRouteDistanceM,
                             routeRemainingM = m.routeRemainingM,
-                            latestPoint = m.latestPoint,
                             routeWaypoints = m.routeWaypoints,
-                            trackOverlayPoints = m.trackOverlayPoints,
                             steps = m.steps,
                             workoutView = m.workoutView,
                         )
@@ -1553,7 +1531,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
 
     /// The watch's last known position, for centring a line where it stands.
     suspend fun lastKnownPosition(): GpsPoint? = try {
-        gpsForPrefetch.lastLocation()
+        lastFixSource.lastLocation()
     } catch (e: Throwable) {
         Log.w(TAG, "no last known position", e)
         null
@@ -1935,6 +1913,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     avgBpm = avgBpm,
                     lapCount = cp.laps.size,
                     activityType = cp.activityType,
+                    steps = cp.steps,
                 ),
                 stage = Stage.PostRun,
                 thisRunId = cp.runId,
@@ -2200,32 +2179,6 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         refreshRoutes()
     }
 
-    /// Warm-fetch tiles around the device's last-known GPS location.
-    /// Invoked from the UI when the 3-second start countdown begins
-    /// so tile downloads ride the countdown instead of stalling the
-    /// running screen's first frame on HTTP latency. No-op when no
-    /// fix is available (indoor, GPS off) or when a planned route is
-    /// already selected (its tiles were prefetched on selectRoute).
-    fun prefetchTilesForRunStart() {
-        launchGuarded {
-            try {
-                val fix = gpsForPrefetch.lastLocation() ?: return@launchGuarded
-                val latLng = com.runapp.watchwear.recording.RouteMath.LatLng(fix.lat, fix.lng)
-                // Publish the fix so the countdown screen can render
-                // a preview of the running-screen map under the digit
-                // — instant transition to Running with no map flash.
-                _state.value = _state.value.copy(lastKnownLatLng = latLng)
-                // Skip the radial prefetch when a route is already
-                // selected — its tiles were prefetched on selectRoute.
-                if (_state.value.selectedRoute == null) {
-                    tileSource.prefetch(listOf(latLng))
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("RunViewModel", "countdown tile prefetch failed", e)
-            }
-        }
-    }
-
     fun closeRoutePicker() {
         if (_state.value.stage != Stage.RoutePicker) return
         _state.value = _state.value.copy(stage = Stage.PreRun)
@@ -2378,11 +2331,6 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             null
         }
         val laps = buildFinishedLaps(m, durationS)
-        // Parse the on-disk track JSON to lat/lng pairs so the post-run
-        // screen can preview the shape the runner ran. Falls back to
-        // an empty list if the file is missing or malformed (indoor
-        // mode produces a `[]` stub via TrackWriter.close).
-        val trackPoints = readTrackForPreview(trackPath)
         // The graded claim, and there is no ungraded one to read by mistake:
         // `Metrics` carries the finished pair or nothing (decisions § 1105).
         // Null is a `Finished` transition made by something other than
@@ -2396,10 +2344,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             lapCount = m.laps.size,
             activityType = m.activityType,
             laps = laps,
-            trackLatLngs = trackPoints,
             race = raceResult?.let {
                 RaceSummary(finished = it.finisherStatus == "finished", durationS = it.durationS)
             },
+            steps = m.steps,
         )
         _state.value = _state.value.copy(
             raceRun = null,
@@ -2915,41 +2863,6 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
         withContext(Dispatchers.IO) {
             sweepOrphanTracks(durableDir, keep, System.currentTimeMillis())
-        }
-    }
-
-    /// Read the just-finished track JSON off disk so the post-run
-    /// screen can render a preview thumbnail. Decimates to ≤ 256
-    /// points (geometric every-other halving, same shape-preserving
-    /// strategy as the in-run track overlay) so a 4-hour run with
-    /// thousands of points still draws cheaply on a 96 dp canvas.
-    /// Returns empty on any failure — caller treats that as
-    /// "indoor / no track to preview".
-    ///
-    /// On `Dispatchers.IO`, like every other disk touch in this class. It was
-    /// the one that was not, and it is the largest: `handleFinishedRun` runs
-    /// in the `RecordingRepository.metrics` collect body, which is
-    /// `Dispatchers.Main.immediate`, so a 100-hour ultra's ~36,000-record,
-    /// ~2.8 MB track was read AND fully materialised as a `JsonArray` on the
-    /// UI thread between the runner pressing Stop and the post-run screen
-    /// appearing (decisions § 1302). The decimation runs here too — it is
-    /// the parse that is expensive, and there is nothing to hand back until
-    /// it is done.
-    private suspend fun readTrackForPreview(
-        path: String,
-    ): List<com.runapp.watchwear.recording.RouteMath.LatLng> = withContext(Dispatchers.IO) {
-        try {
-            val raw = File(path).takeIf { it.exists() }?.readText()
-                ?: return@withContext emptyList()
-            // The post-run map draws the line the live map drew; a fix stored
-            // only for the server's distance replay is not on it.
-            val all = com.runapp.watchwear.recording.trackLineLatLngs(raw).toMutableList()
-            while (all.size > 256) {
-                com.runapp.watchwear.recording.TrackOverlayBuffer.halveIfOverflowing(all, 256)
-            }
-            all
-        } catch (_: Throwable) {
-            emptyList()
         }
     }
 

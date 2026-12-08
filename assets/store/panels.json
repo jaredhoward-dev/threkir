@@ -42,19 +42,18 @@
       "dim": ["split-row-"]
     },
     {
-      "id": "splits-zones",
+      "id": "wrist",
+      "kind": "watches",
       "targets": ["play-phone"],
-      "ground": "ramp",
-      "theme": "dark",
-      "column_dp": 320,
+      "ground": "dark",
       "numbers": [],
-      "claims": ["zones_all_five"],
-      "crops": [
-        { "capture": "run-zones", "from": "hr-zones", "to": "hr-zones" },
-        { "capture": "run-splits", "from": "splits-title", "to": "splits-title" },
-        { "capture": "run-splits", "from": "gap-header", "to": "split-row-4" }
-      ],
-      "dim": ["split-row-"]
+      "watches": {
+        "play-phone": [
+          { "frame": "round", "file": "wear/en-US/01-running.png" },
+          { "frame": "round", "file": "wear/en-US/03-tile.png" },
+          { "frame": "round", "file": "wear/en-US/04-complication.png" }
+        ]
+      }
     },
     {
       "id": "plan",
@@ -161,6 +160,20 @@
       "dim": ["split-row-"]
     },
     {
+      "id": "splits-zones",
+      "ground": "ramp",
+      "theme": "dark",
+      "column_dp": 320,
+      "numbers": [],
+      "claims": ["zones_all_five"],
+      "crops": [
+        { "capture": "run-zones", "from": "hr-zones", "to": "hr-zones" },
+        { "capture": "run-splits", "from": "splits-title", "to": "splits-title" },
+        { "capture": "run-splits", "from": "gap-header", "to": "split-row-4" }
+      ],
+      "dim": ["split-row-"]
+    },
+    {
       "id": "watch",
       "kind": "watch",
       "ground": "dark",
@@ -168,7 +181,6 @@
       "numbers": [],
       "screen": { "capture": "run-splits", "from": "splits-title" },
       "watch": {
-        "play-phone": { "frame": "round", "file": "wear/en-US/02-running.png" },
         "appstore-6.9": { "frame": "rect", "capture": "watch-running" },
         "appstore-6.3": { "frame": "rect", "capture": "watch-running" }
       }
@@ -176,7 +188,6 @@
   ],
   "variants": [
     { "name": "variant-b", "targets": ["play-phone"], "replace": { "slowest-km": "slowest-km-alt" } },
-    { "name": "watch", "targets": ["play-phone"], "replace": { "splits-zones": "watch" } },
     { "name": "watch", "targets": ["appstore-6.9", "appstore-6.3"], "replace": { "predictor": "watch" } }
   ]
 }

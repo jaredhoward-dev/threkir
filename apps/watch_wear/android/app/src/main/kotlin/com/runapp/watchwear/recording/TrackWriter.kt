@@ -9,7 +9,6 @@ import java.io.IOException
 import java.io.PrintWriter
 import java.time.Instant
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -126,23 +125,6 @@ class TrackWriter(private val file: File) {
         /// on its own — see [TrackStorage].
         fun fileFor(context: Context, runId: String): File =
             TrackStorage.fileFor(context, runId)
-    }
-}
-
-/// The line of a stored track file's JSON [raw]: each point's lat / lng, in
-/// order, skipping a fix written `"offTrack":true` (one the distance
-/// estimator took past the track gate, stored only for the server's replay)
-/// and any entry without a numeric coordinate. Throws on text that is not
-/// JSON, as `Json.parseToJsonElement` does; a JSON value that is not an array
-/// is an empty line.
-fun trackLineLatLngs(raw: String): List<RouteMath.LatLng> {
-    val arr = Json.parseToJsonElement(raw) as? JsonArray ?: return emptyList()
-    return arr.mapNotNull { el ->
-        val obj = el as? JsonObject ?: return@mapNotNull null
-        if ((obj["offTrack"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull null
-        val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: return@mapNotNull null
-        val lng = (obj["lng"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: return@mapNotNull null
-        RouteMath.LatLng(lat, lng)
     }
 }
 

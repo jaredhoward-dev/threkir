@@ -20,7 +20,7 @@
     <string name="distance_mi_recorded">%1$s mi recorded</string>
     <string name="pace_per_mi">%1$s /mi</string>
     <string name="bpm">%1$d bpm</string>
-    <string name="bpm_zone">%1$d bpm · Z%2$d</string>
+    <string name="bpm_zone">%1$d bpm · Zone %2$d</string>
     <string name="bpm_avg">%1$d bpm avg</string>
     <string name="hr_acquiring">HR…</string>
     <string name="hr_off_wrist">HR off wrist</string>
@@ -255,6 +255,8 @@
 
     <!-- ───────────── Post-run screen ───────────── -->
     <string name="synced">Synced</string>
+    <string name="syncing">Syncing…</string>
+    <string name="not_synced">Not synced yet</string>
     <string name="sync">Sync</string>
     <string name="next">Next</string>
     <string name="discard_short">×</string>

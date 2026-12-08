@@ -129,7 +129,6 @@ class NextRunLifecycleTest {
                 steps = 6_000,
                 offRouteDistanceM = 55.0,
                 routeRemainingM = 2_000.0,
-                trackOverlayPoints = listOf(RouteMath.LatLng(51.5, -0.1)),
             )
         }
         finishTheRun()
@@ -151,7 +150,6 @@ class NextRunLifecycleTest {
         assertNull(m.distanceSegments)
         assertNull(m.offRouteDistanceM)
         assertNull(m.routeRemainingM)
-        assertTrue(m.trackOverlayPoints.isEmpty())
     }
 
     @Test
@@ -273,7 +271,6 @@ class NextRunLifecycleTest {
             "bpmSum = 0",
             "bpmCount = 0",
             "hrAvailableMs = 0",
-            "trackOverlay.clear()",
             "lastAnnouncedSplit = 0",
             "sourceArbiter.reset()",
         )) {
@@ -313,7 +310,7 @@ class NextRunLifecycleTest {
         assertTrue(appSrc.contains("onStartNext = vm::startNextRun"))
         assertTrue(
             "the synced run's primary button is the way to the next run",
-            appSrc.contains("onClick = if (synced) onStartNext else onSync"),
+            appSrc.contains("synced -> onStartNext"),
         )
         assertTrue(
             "an unsynced run must still offer Next, or the runner is held behind a sync",

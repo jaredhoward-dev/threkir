@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   The generic round watch the store panels put a Wear OS screen in
-  (render_panels.py, panel kind "watch"). Edit it in Inkscape, then run
-  gen-watch-frames.sh to refresh watch-frame-round.png beside it.
+  (render_panels.py, panel kinds "watch" and "watches"). Edit it in Inkscape,
+  then run gen-watch-frames.sh to refresh watch-frame-round.png beside it.
 
   render_panels.py reads the <circle id="screen"> for where the capture goes
   and the <circle id="case"> for the body that casts the lift shadow, so keep

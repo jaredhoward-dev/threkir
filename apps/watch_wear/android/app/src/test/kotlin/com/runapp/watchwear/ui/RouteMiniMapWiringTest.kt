@@ -4,24 +4,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/// Source-level regression guards for the on-watch mini-map wiring.
-///
-/// Compose widget tests would need androidx.compose.ui:ui-test-junit4
-/// and Robolectric, neither of which this module currently sets up.
-/// The actual canvas drawing is exercised manually on a real device;
-/// what we *can* lock in cheaply is the data-flow pipeline:
+/// Source-level regression guards for the route's path from the recording
+/// service to the screens that draw it.
 ///
 ///   RecordingRepository.Metrics.routeWaypoints (set by the service)
 ///     → RunViewModel.UiState.routeWaypoints
-///     → RunningScreen receives it
-///     → mounts RouteMiniMap when non-empty
+///     → RunningScreen measures it for the progress ring
 ///
-/// If any link in that chain breaks (a refactor renames the field, a
-/// cleanup pass removes the `routeWaypoints = m.routeWaypoints` line,
-/// the conditional render gets deleted), the mini-map silently
-/// disappears at runtime with no compile error. These regex guards
-/// fire at test time instead. Mirrors the
-/// `apps/mobile_android/test/architecture_guards_test.dart` pattern.
+/// and, before the run, the selected route's preview map on PreRunScreen.
+/// If a link in that chain breaks (a refactor renames the field, a cleanup
+/// pass removes the `routeWaypoints = m.routeWaypoints` line), the ring or
+/// the preview silently disappears at runtime with no compile error. These
+/// guards fire at test time instead; what the faces draw is measured by
+/// `RoundFaceFitTest`.
 ///
 /// When one of these fails, read the **why** comment before blindly
 /// updating the regex — a failure means a recent change reversed the
@@ -58,57 +53,60 @@ class RouteMiniMapWiringTest {
     }
 
     @Test
-    fun `RunViewModel_UiState exposes routeWaypoints and latestPoint`() {
-        // Why: RunningScreen receives both via UiState. Removing
-        // either drops the corresponding visual (the polyline or the
-        // position dot) without a compile error at the call site.
+    fun `RunViewModel_UiState carries routeWaypoints from Metrics`() {
+        // Why: RunningScreen measures the route from UiState to fill the
+        // progress ring. Removing the field, or the line that copies it
+        // from the service's Metrics, leaves the ring undrawn on every
+        // route run without a compile error at the call site.
         val src = read("RunViewModel.kt")
         assertTrue(
             "UiState.routeWaypoints field missing",
             Regex("""val\s+routeWaypoints:\s*List<.*RouteMath\.LatLng>""").containsMatchIn(src),
         )
         assertTrue(
-            "UiState.latestPoint field missing",
-            Regex("""val\s+latestPoint:\s*GpsPoint\?""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunViewModel collector copies routeWaypoints and latestPoint from Metrics`() {
-        // Why: the propagation lines in collectMetrics are the only
-        // thing keeping UiState in sync with the service. A
-        // copy-paste cleanup that removes them would keep the field
-        // declarations but freeze both at their initial values.
-        val src = read("RunViewModel.kt")
-        assertTrue(
             "RunViewModel must copy m.routeWaypoints into _state",
             Regex("""routeWaypoints\s*=\s*m\.routeWaypoints""").containsMatchIn(src),
         )
         assertTrue(
-            "RunViewModel must copy m.latestPoint into _state",
-            Regex("""latestPoint\s*=\s*m\.latestPoint""").containsMatchIn(src),
+            "RunWatchApp must hand the route to RunningScreen",
+            read("ui/RunWatchApp.kt").contains("routeWaypoints = state.routeWaypoints,"),
+        )
+    }
+
+    /// RunningScreen's own text, signature to the next top-level declaration.
+    private fun runningScreen(): String {
+        val src = read("ui/RunWatchApp.kt")
+        val start = src.indexOf("internal fun RunningScreen(")
+        assertTrue("RunningScreen is gone or renamed — this guard reads nothing", start >= 0)
+        val end = src.indexOf("\n}\n", start)
+        assertTrue("could not find the end of RunningScreen", end > start)
+        return src.substring(start, end)
+    }
+
+    @Test
+    fun `RunningScreen draws no map behind the stats`() {
+        // Why: a route line under the numbers crossed the time and the
+        // distance on a round watch, which Play's round-screen check
+        // rejected (#1578). The route shows as progress round the bezel
+        // instead, and only while one is being followed.
+        val body = runningScreen()
+        assertTrue("the map is back behind the live stats", !body.contains("RouteMiniMap("))
+        assertTrue(
+            "route progress must be the bezel ring, drawn only when there is a route to cover",
+            body.contains("if (routeCovered != null) RouteProgressRing(routeCovered)"),
         )
     }
 
     @Test
-    fun `RunningScreen gates the mini-map on having anything to draw`() {
-        // Why: the mini-map renders for both planned-route and free-form
-        // runs, but it must stay hidden during indoor / no-GPS mode
-        // when there's no route, no track, and no current fix — an
-        // empty Canvas sitting on screen is a visual bug. The gate
-        // composes route OR track OR current; dropping any branch
-        // either hides the map for a valid case or shows an empty
-        // box for an invalid one. The "current" expression accepts
-        // either `latestPoint` directly or the `effectiveCurrent`
-        // bridge (latestPoint OR fallbackLatLng) used to kill the
-        // countdown→running flash — both preserve the contract.
-        val src = read("ui/RunWatchApp.kt")
+    fun `RunningScreen keeps its controls on the face`() {
+        // Why: the controls used to hide after 5 s to uncover the map.
+        // With no map there is nothing to uncover, and a hidden Stop is
+        // a tap the runner has to know about.
+        val body = runningScreen()
+        assertTrue("the controls are hidden again", !body.contains("AnimatedVisibility"))
         assertTrue(
-            "RunningScreen must gate the mini-map on route OR track OR current",
-            Regex(
-                """routeWaypoints\.isNotEmpty\(\)\s*\|\|\s*trackOverlayPoints\.size\s*>=\s*2\s*\|\|\s*(?:latestPoint|effectiveCurrent)\s*!=\s*null""",
-                RegexOption.DOT_MATCHES_ALL,
-            ).containsMatchIn(src),
+            "the row is placed by `roundControls`, which keeps the outer buttons inside the bezel",
+            body.contains("roundControls(screenDp, count = 3)") && body.contains(".offset(y = controls.top)"),
         )
     }
 
@@ -135,106 +133,14 @@ class RouteMiniMapWiringTest {
     }
 
     @Test
-    fun `RouteMiniMap centre is keyed on current and follows it at street zoom`() {
-        // Why: two contracts here:
-        //   1) The centre must be a `remember(...)` with `current` as a
-        //      key, so it re-fits when GPS lands or the runner moves to
-        //      a new tile. Drop `current` from the keys and the map
-        //      freezes on the initial fix.
-        //   2) When `current` is non-null we must follow it at street
-        //      zoom (Centre construction) — fitting the whole route
-        //      makes the runner's position a single pixel at running
-        //      pace. When `current` is null we fall back to fitBounds
-        //      so the pre-run preview frames the whole polyline.
-        val src = File("src/main/kotlin/com/runapp/watchwear/ui/RouteMiniMap.kt").readText()
+    fun `RouteMiniMap frames the whole route`() {
+        // Why: the map's one use is the pre-run preview, where the runner
+        // checks the route's shape. A centre that is not the route's bounds
+        // shows a corner of it.
+        val src = read("ui/RouteMiniMap.kt")
         assertTrue(
-            "RouteMiniMap must wrap centre derivation in a remember(...) keyed on `current`",
-            Regex("""remember\s*\([^)]*current[^)]*\)""").containsMatchIn(src),
-        )
-        assertTrue(
-            "Follow-current branch must construct MercatorTiles.Centre at FOLLOW_ZOOM",
-            Regex("""MercatorTiles\.Centre\s*\(""").containsMatchIn(src),
-        )
-        assertTrue(
-            "Pre-run / no-fix fallback must call MercatorTiles.fitBounds",
-            Regex("""MercatorTiles\.fitBounds\s*\(""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `Metrics carries trackOverlayPoints and service halves on overflow`() {
-        // Why: the track-so-far overlay grows by one point per GPS
-        // sample. Without the rolling-buffer cap a 4-hour run would
-        // queue ~14k points behind the polyline render. The service
-        // appends to a private mutable list and republishes a snapshot
-        // every tick — losing either side of that contract drops the
-        // feature without a compile error.
-        val repoSrc = read("recording/RecordingRepository.kt")
-        assertTrue(
-            "Metrics.trackOverlayPoints field missing",
-            Regex("""val\s+trackOverlayPoints:\s*List<RouteMath\.LatLng>""").containsMatchIn(repoSrc),
-        )
-        val svcSrc = read("recording/RunRecordingService.kt")
-        assertTrue(
-            "RunRecordingService must call TrackOverlayBuffer.halveIfOverflowing on the rolling buffer",
-            Regex("""TrackOverlayBuffer\.halveIfOverflowing\s*\(\s*trackOverlay""")
-                .containsMatchIn(svcSrc),
-        )
-        assertTrue(
-            "RunRecordingService must publish trackOverlayPoints into Metrics",
-            Regex("""trackOverlayPoints\s*=\s*trackOverlay\.toList\(\)""").containsMatchIn(svcSrc),
-        )
-    }
-
-    @Test
-    fun `RunViewModel_UiState exposes trackOverlayPoints and collector copies it`() {
-        // Why: the propagation chain Metrics.trackOverlayPoints →
-        // UiState.trackOverlayPoints → RunningScreen → RouteMiniMap.track
-        // is what makes the overlay actually render. Cleanups that
-        // remove the copy line freeze the field at its initial empty
-        // list — the polyline silently disappears.
-        val src = read("RunViewModel.kt")
-        assertTrue(
-            "UiState.trackOverlayPoints field missing",
-            Regex("""val\s+trackOverlayPoints:\s*List<.*RouteMath\.LatLng>""").containsMatchIn(src),
-        )
-        assertTrue(
-            "RunViewModel must copy m.trackOverlayPoints into _state",
-            Regex("""trackOverlayPoints\s*=\s*m\.trackOverlayPoints""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunningScreen forwards trackOverlayPoints into RouteMiniMap_track`() {
-        // Why: the mini-map's `track` parameter defaults to
-        // emptyList(), so a missing call-site argument compiles but
-        // hides the overlay. Locking the named-arg form makes the
-        // omission a test failure instead of a runtime regression.
-        val src = read("ui/RunWatchApp.kt")
-        assertTrue(
-            "RunningScreen must pass track = trackOverlayPoints into RouteMiniMap",
-            Regex("""track\s*=\s*[a-zA-Z.]*trackOverlayPoints""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunningScreen controls auto-hide unless paused`() {
-        // Why: the running-mode UX hides the pause / lap / stop cluster
-        // 5 s after the last interaction so the route takes the
-        // foreground. While paused, controls stay visible so the
-        // runner doesn't hunt for "Resume" with a hidden tap. If
-        // either side of this contract regresses (timer dropped, or
-        // paused branch reversed) the screen becomes either always-
-        // cluttered or always-empty — both bad.
-        val src = read("ui/RunWatchApp.kt")
-        assertTrue(
-            "RunningScreen must wrap controls in AnimatedVisibility(visible = controlsVisible, ...)",
-            Regex("""AnimatedVisibility[^)]*visible\s*=\s*controlsVisible""", RegexOption.DOT_MATCHES_ALL)
-                .containsMatchIn(src),
-        )
-        assertTrue(
-            "RunningScreen must keep controls visible while paused (paused short-circuit on the auto-hide effect)",
-            Regex("""if\s*\(paused\)\s*return@LaunchedEffect""").containsMatchIn(src),
+            "RouteMiniMap must centre on MercatorTiles.fitBounds(route, ...)",
+            src.contains("remember(route, sidePx) { MercatorTiles.fitBounds(route, sidePx) }"),
         )
     }
 
@@ -301,26 +207,6 @@ class RouteMiniMapWiringTest {
         assertTrue(
             "fetchRoutesFallbackQuery must omit is_starred and cap at limit=10",
             Regex("""order=updated_at\.desc&limit=10""").containsMatchIn(src),
-        )
-    }
-
-    @Test
-    fun `RunViewModel pre-fetches tiles during the start countdown`() {
-        // Why: the countdown overlay rides the 3-second wait between
-        // permission grant and recording start. Calling
-        // prefetchTilesForRunStart() during that window means the
-        // first running-screen frame already has tiles in cache, so
-        // free-form runs (no planned route) don't show midnight +
-        // polyline before the first HTTP fetch lands.
-        val viewModelSrc = File("src/main/kotlin/com/runapp/watchwear/RunViewModel.kt").readText()
-        assertTrue(
-            "RunViewModel must expose prefetchTilesForRunStart()",
-            Regex("""fun\s+prefetchTilesForRunStart\s*\(""").containsMatchIn(viewModelSrc),
-        )
-        val uiSrc = File("src/main/kotlin/com/runapp/watchwear/ui/RunWatchApp.kt").readText()
-        assertTrue(
-            "RunWatchApp must invoke prefetchTilesForRunStart() when the countdown begins",
-            Regex("""prefetchTilesForRunStart\s*\(\s*\)""").containsMatchIn(uiSrc),
         )
     }
 }

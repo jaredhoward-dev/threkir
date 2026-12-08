@@ -67,7 +67,7 @@ class PostRunSignInTest {
             "PostRun states `SyncFault.SignInRequired` and offers no way to act on " +
                 "it — the banner names a remedy that lives two screens away and does " +
                 "not say so",
-            body.contains("onClick = onSignIn"),
+            body.contains("needsSignIn -> onSignIn"),
         )
         val call = postRunCall()
         assertTrue(
@@ -84,21 +84,28 @@ class PostRunSignInTest {
     @Test
     fun `the sign-in replaces the primary action rather than joining it`() {
         val body = postRunBody()
-        val start = body.indexOf("if (needsSignIn")
-        assertTrue("PostRun no longer branches on a sign-in state", start >= 0)
-        val end = body.indexOf("\n            } else {", start)
-        assertTrue("could not find the end of the sign-in branch", end > start)
-        val branch = body.substring(start, end)
-        assertTrue("the branch renders no control", branch.contains("CompactChip("))
-        assertFalse(
-            "the sign-in branch must not also offer the drain: a Sync that cannot " +
+        val start = body.indexOf("onClick = when {\n                        synced -> onStartNext")
+        assertTrue("PostRun's primary button no longer chooses its action by state", start >= 0)
+        val end = body.indexOf("\n                    },", start)
+        assertTrue("could not find the end of the primary action", end > start)
+        val action = body.substring(start, end)
+        val signIn = action.indexOf("needsSignIn -> onSignIn")
+        val sync = action.indexOf("else -> onSync")
+        assertTrue("the primary button never signs in: ${'$'}action", signIn >= 0)
+        assertTrue(
+            "the sign-in state must be decided before the drain: a Sync that cannot " +
                 "get through is exactly what this state replaces",
-            branch.contains("onClick = onSync"),
+            sync > signIn,
         )
         assertTrue(
-            "the control must announce itself as the sign-in — the chip's own label " +
-                "is a phrase in most locales and ellipsises",
-            branch.contains("contentDescription = primaryCd"),
+            "one primary button, so no second control can offer the drain beside the sign-in",
+            Regex("""onClick = onSync\b""").findAll(body).count() == 0,
+        )
+        assertTrue(
+            "the control must announce itself as the sign-in — its face is the account " +
+                "mark, which says nothing to TalkBack",
+            body.contains("needsSignIn -> stringResource(R.string.cd_sign_in)") &&
+                body.contains("contentDescription = primaryCd"),
         )
     }
 

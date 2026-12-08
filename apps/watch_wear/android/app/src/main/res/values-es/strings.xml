@@ -11,7 +11,7 @@
     <string name="distance_mi_recorded">%1$s mi registradas</string>
     <string name="pace_per_mi">%1$s /mi</string>
     <string name="bpm">%1$d ppm</string>
-    <string name="bpm_zone">%1$d ppm · Z%2$d</string>
+    <string name="bpm_zone">%1$d ppm · Zona %2$d</string>
     <string name="bpm_avg">%1$d ppm media</string>
     <string name="hr_acquiring">FC…</string>
     <string name="hr_off_wrist">FC sin contacto</string>
@@ -208,6 +208,8 @@
     <string name="route_picker_unavailable">No se pudieron cargar tus rutas. Comprueba que el reloj tenga sesión iniciada y conexión.</string>
 
     <string name="synced">Sincronizado</string>
+    <string name="syncing">Sincronizando…</string>
+    <string name="not_synced">Aún sin sincronizar</string>
     <string name="sync">Sinc.</string>
     <string name="next">Siguiente</string>
     <string name="discard_short">×</string>

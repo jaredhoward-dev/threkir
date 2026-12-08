@@ -39,6 +39,23 @@ object RouteMath {
     private const val MAX_BIAS_M = 20.0
     private const val CONTINUITY_PER_M = 1e-6
 
+    /// The route's length along its line, in metres; 0 for fewer than two points.
+    fun lengthM(route: List<LatLng>): Double {
+        var total = 0.0
+        for (i in 0 until route.size - 1) {
+            total += haversineM(route[i].lat, route[i].lng, route[i + 1].lat, route[i + 1].lng)
+        }
+        return total
+    }
+
+    /// How much of a route of [totalM] is behind a runner with [remainingM]
+    /// to go, 0 to 1. Null when there is no route or no match on it yet, so
+    /// the progress ring is drawn only for a route being followed.
+    fun coveredFraction(totalM: Double, remainingM: Double?): Float? {
+        if (remainingM == null || !remainingM.isFinite() || !totalM.isFinite() || totalM <= 0.0) return null
+        return (1.0 - remainingM / totalM).coerceIn(0.0, 1.0).toFloat()
+    }
+
     /// Where a runner FOLLOWING [route] is along it, given the previous match.
     ///
     /// Only the stretch from [BACKTRACK_M] behind [previousAlongM] to

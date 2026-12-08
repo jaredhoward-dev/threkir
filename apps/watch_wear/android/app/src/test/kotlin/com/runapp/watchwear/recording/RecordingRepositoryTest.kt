@@ -90,7 +90,6 @@ class RecordingRepositoryTest {
         assertNull(m.offRouteDistanceM)
         assertNull(m.routeRemainingM)
         assertTrue(m.routeWaypoints.isEmpty())
-        assertTrue(m.trackOverlayPoints.isEmpty())
         assertNull(m.steps)
     }
 
