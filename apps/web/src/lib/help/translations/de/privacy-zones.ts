@@ -35,7 +35,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Öffne [[route:/settings/privacy|Datenschutz & Teilen]] in den Einstellungen.',
 						'Wähle unter **Datenschutzzonen** die Option **Zone hinzufügen**.',
-						'Klicke auf die Stelle der Karte, an der der Mittelpunkt der Zone liegen soll, oder wähle **Aktuellen Standort verwenden**, und zieh dann die Markierung zur Feinjustierung.',
+						'Klicke auf die Stelle der Karte, an der der Mittelpunkt der Zone liegen soll, oder wähle **Meinen Standort zeigen**, und zieh dann die Markierung zur Feinjustierung.',
 						'Lege den **Radius** fest. Alles innerhalb des roten Kreises wird in öffentlichen Freigaben verborgen.',
 						'Wähle **Zone hinzufügen**. Die Zone wird sofort gespeichert.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's1.heading': 'cc3973572fe81b73',
 		's1.b0.i0': 'a9f7c5a79d8779f0',
 		's1.b0.i1': 'de234d8646b8454f',
-		's1.b0.i2': '35c82b7aef764872',
+		's1.b0.i2': '080125d2fec35a17',
 		's1.b0.i3': '1d8fc63d18b8641a',
 		's1.b0.i4': '150b03da903ccf27',
 		's1.b1': 'b395019ec1836f1e',

@@ -3936,7 +3936,7 @@
             "items": [
               "Abra [[route:/settings/privacy|Privacidade e partilha]] nas Definições.",
               "Em **Zonas de privacidade**, selecione **Adicionar uma zona**.",
-              "Clique no mapa onde a zona deve ficar centrada, ou selecione **Utilizar localização atual**, e depois arraste o marcador para afinar a posição.",
+              "Clique no mapa onde a zona deve ficar centrada, ou selecione **Mostrar a minha localização**, e depois arraste o marcador para afinar a posição.",
               "Defina o **Raio**. Tudo o que estiver dentro do círculo vermelho fica oculto nas partilhas públicas.",
               "Selecione **Adicionar zona**. A zona é guardada de imediato."
             ]
