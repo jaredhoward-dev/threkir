@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -614,7 +616,11 @@ class _ParkScreenState extends State<ParkScreen> {
       );
     }
     return PopScope(
-      canPop: pickedCourse == null,
+      key: const Key('park-back-scope'),
+      // Not on iOS: a route that refuses to pop loses the edge swipe there
+      // without ever hearing of it, so the swipe would do nothing at all.
+      canPop: pickedCourse == null ||
+          defaultTargetPlatform == TargetPlatform.iOS,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _picked = null);
       },
@@ -1698,12 +1704,13 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     style: theme.textTheme.titleMedium,
                   ),
                 ],
-                if (ends != null) ...[
+                // A closed course invites nobody to its start.
+                if (ends != null && wayfinding) ...[
                   const SizedBox(height: 20),
                   CourseEndsCard(
                     ends: ends,
                     launch: widget.launch,
-                    gettingThere: wayfinding ? guide?.gettingThere : null,
+                    gettingThere: guide?.gettingThere,
                     // One filled action: Run this course when there is
                     // one, the way to the start otherwise.
                     primary: !canNavigate,

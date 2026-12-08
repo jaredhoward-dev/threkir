@@ -1815,6 +1815,31 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('on iOS a picked course never blocks the pop, so the edge '
+        'swipe keeps working', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        tallView(tester);
+        await tester.pumpWidget(_host(ParkScreen(
+          api: _ParksApi(),
+          listing: _park(id: 'p1', name: 'Deep Run Park'),
+        )));
+        await _settle(tester);
+        await tester.tap(find.text('Lake Loop'));
+        await _settle(tester);
+        expect(find.byKey(const Key('park-picked-course')), findsOneWidget);
+        expect(
+          tester
+              .widget<PopScope>(find.byKey(const Key('park-back-scope')))
+              .canPop,
+          isTrue,
+        );
+        await _unmount(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('with no course picked the back leaves the park', (
       tester,
     ) async {
@@ -3763,6 +3788,8 @@ void main() {
       // included.
       expect(find.byKey(const Key('park-course-share-gpx')), findsNothing);
       expect(find.byKey(const Key('park-course-run')), findsNothing);
+      expect(find.byKey(const Key('course-ends')), findsNothing);
+      expect(find.byKey(const Key('course-ends-get-directions')), findsNothing);
       expect(find.byKey(const Key('park-course-guide')), findsNothing);
       expect(find.byKey(const Key('park-course-safety')), findsOneWidget);
       await _unmount(tester);
