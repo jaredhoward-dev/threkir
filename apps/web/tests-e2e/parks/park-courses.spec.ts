@@ -268,7 +268,7 @@ test.describe('park courses', () => {
 				await expect(page.getByRole('heading', { level: 1, name: planted.courseName })).toBeVisible();
 				await expect(page.getByTestId('park-course-safety')).toBeVisible();
 				await expect(page.getByTestId('park-course-sign-in')).toBeVisible();
-				// Signing in comes back to this course, not to the dashboard.
+				// The sign-in link names this course as where to come back to.
 				await expect(page.getByTestId('park-course-sign-in').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
 					'href',
 					`/login?return_to=${encodeURIComponent(`/parks/us-va/${planted.parkSlug}/lake-loop`)}`,

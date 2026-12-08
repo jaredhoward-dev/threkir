@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
@@ -41,6 +43,39 @@ const COURSES = [
 	{ slug: '5k', name: `5 km ${TAG}`, distanceM: 5_000, laps: 1, shape: 'loop' },
 	{ slug: 'half', name: `Half marathon ${TAG}`, distanceM: 21_100, laps: null, shape: 'out_and_back' },
 ] as const;
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * Every box read in one pass, in page coordinates, once the page has stopped
+ * moving: the boards load after the course, and a box read before they land
+ * sits where a later one will not.
+ */
+async function settledBoxes(page: Page, ids: string[]): Promise<Box[]> {
+	for (const id of ids) await expect(page.getByTestId(id)).toBeVisible({ timeout: 15_000 });
+	const read = () =>
+		page.evaluate(
+			(testids) =>
+				testids.map((id) => {
+					const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+					return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height };
+				}),
+			ids,
+		);
+	let last = await read();
+	await expect
+		.poll(
+			async () => {
+				const next = await read();
+				const same = JSON.stringify(next) === JSON.stringify(last);
+				last = next;
+				return same;
+			},
+			{ message: 'the page stops moving', intervals: [250], timeout: 10_000 },
+		)
+		.toBe(true);
+	return last;
+}
 
 let parkId: string | null = null;
 let trailId: string | null = null;
@@ -308,9 +343,7 @@ test.describe('park course pages', () => {
 	test('a phone reads the course page in the order a runner needs it', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
-		await expect(page.getByTestId('park-course-ends-instruction')).toBeVisible({ timeout: 15_000 });
-		const tops: number[] = [];
-		for (const id of [
+		const ids = [
 			'park-course-stats',
 			'park-course-legend',
 			'park-course-ends-instruction',
@@ -318,14 +351,29 @@ test.describe('park course pages', () => {
 			'park-course-gpx',
 			'park-course-notices',
 			'park-board-section',
-		]) {
-			const box = await page.getByTestId(id).boundingBox();
-			expect(box, `${id} is on the page`).not.toBeNull();
-			tops.push(box!.y);
+		];
+		const boxes = await settledBoxes(page, ids);
+		for (let i = 1; i < ids.length; i++) {
+			expect(boxes[i].y, `${ids[i]} starts below ${ids[i - 1]}`).toBeGreaterThan(boxes[i - 1].y);
 		}
-		expect(tops, 'stats, map key, box sentence, getting there, actions, notices, boards').toEqual(
-			[...tops].sort((a, b) => a - b),
-		);
+	});
+
+	test('on a wide screen Getting there sits beside the map, under the facts', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		const [stats, ends, legend, board] = await settledBoxes(page, [
+			'park-course-stats',
+			'park-course-ends',
+			'park-course-legend',
+			'park-board-section',
+		]);
+		// The map's key sits right under the map, in the map's column.
+		const mapColumnEnd = Math.max(legend.x + legend.width, board.x + board.width);
+		expect(ends.x, 'Getting there is in the side column, right of the map').toBeGreaterThanOrEqual(mapColumnEnd);
+		expect(stats.x, 'the facts lead the same column').toBeGreaterThanOrEqual(mapColumnEnd);
+		expect(ends.y, 'Getting there starts below the facts').toBeGreaterThanOrEqual(stats.y + stats.height);
+		expect(ends.y, 'Getting there is beside the map, not under it').toBeLessThan(legend.y);
+		expect(board.y, 'the board is under the map').toBeGreaterThan(legend.y);
 	});
 
 	test('the course page gives its start and finish to copy and get directions to; a loop gives one point', async ({

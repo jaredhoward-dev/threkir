@@ -8,8 +8,8 @@ import { USER_A } from '../fixtures/users';
  * is Explore with Park courses on (issue #1558), which plain `/parks` opens,
  * and the parks list is `/parks?view=list`, whose Map button opens Explore
  * with its search. A park page opens on its map, with roomy course cards
- * under it; a card previews its course in a floating card with See the route
- * and Board, and the notices sit in About this park.
+ * under it; a card previews its course in a floating card with Directions to
+ * the start and Course details, and the notices sit in About this park.
  *
  * Planted (service role) in one park under a unique slug at (36.4, -79.6),
  * which no seed row or other spec uses, and removed afterwards. Two more
@@ -417,6 +417,15 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByTestId('park-course-preview').getByRole('heading', { level: 2 })).toHaveText(LONG_NAME, {
 			timeout: 15_000,
 		});
+	});
+
+	test("a search by a course name on Explore opens the park's card with a link to that course", async ({ page }) => {
+		await page.goto(`/explore?show=parks&q=${encodeURIComponent(`Hardwood ${TAG}`)}`);
+		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
+		await expect(pin).toHaveCount(1, { timeout: 15_000 });
+		await pin.click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText(PARK_NAME);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `${PARK_PATH}?course=long`);
 	});
 
 	test('a park opens on its map, and a card previews its course with directions and Course details', async ({ page }) => {

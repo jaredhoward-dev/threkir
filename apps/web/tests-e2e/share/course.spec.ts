@@ -129,7 +129,7 @@ test.describe('park course SEO', () => {
 					/destination=36\.60000%2C-77\.70000/,
 				);
 				await expect(ends.getByTestId('share-course-ends-start-coords')).toHaveText('36.60000, -77.70000');
-				// Signing up comes back to this course.
+				// The sign-up link names this course as where to come back to.
 				await expect(page.getByTestId('share-course-signup')).toHaveAttribute(
 					'href',
 					`/login?signup=1&return_to=${encodeURIComponent(`/share/course/${key}`)}`,

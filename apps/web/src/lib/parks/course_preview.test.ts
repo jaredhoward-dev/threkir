@@ -42,6 +42,29 @@ test('searchedCourseSlug: the one course the words name, never the park itself',
 	assert.equal(searchedCourseSlug(['beaver'], park, []), null);
 });
 
+test('selectedCourseSlug: a slug the park no longer has selects nothing', () => {
+	assert.equal(selectedCourseSlug('?course=retired-loop', SLUGS), null);
+	assert.equal(selectedCourseSlug('?period=2026&course=retired-loop', SLUGS), null);
+	assert.equal(selectedCourseSlug('?course=5k', []), null);
+	// Never a near miss: the slug is matched whole.
+	assert.equal(selectedCourseSlug('?course=5', SLUGS), null);
+	assert.equal(selectedCourseSlug('?course=5K', SLUGS), null);
+});
+
+test('searchedCourseSlug: words in both the park name and one course name open the park, not the course', () => {
+	const park = { name: 'Beaver Creek State Park', regionCode: 'US-VA' };
+	const courses = [
+		{ slug: 'beaver-lake', name: 'Beaver Lake Trail' },
+		{ slug: 'ridge', name: 'Ridge Loop' },
+	];
+	const slug = (query: string) => searchedCourseSlug(parkSearchTerms(query), park, courses);
+	assert.equal(slug('beaver'), null);
+	assert.equal(slug('beaver creek'), null);
+	// A word only the course has still finds it.
+	assert.equal(slug('beaver lake'), 'beaver-lake');
+	assert.equal(slug('ridge'), 'ridge');
+});
+
 test('boundsOf: frames every real point and skips the rest', () => {
 	assert.deepEqual(
 		boundsOf([
