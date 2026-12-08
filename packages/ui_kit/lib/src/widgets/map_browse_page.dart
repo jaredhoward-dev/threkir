@@ -213,7 +213,9 @@ class _SearchBar extends StatelessWidget {
     final hasQuery = query.trim().isNotEmpty;
     return Semantics(
       button: true,
-      label: hasQuery ? null : label,
+      excludeSemantics: true,
+      label: '${hasQuery ? query : label}, $summary',
+      onTap: onPressed,
       child: Material(
         color: scheme.surface,
         elevation: 2,
