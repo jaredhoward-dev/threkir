@@ -4,6 +4,7 @@
 	import FilterBar from './FilterBar.svelte';
 	import AppSearchField from './AppSearchField.svelte';
 	import MapLayersSection, { type MapLayerOption } from './MapLayersSection.svelte';
+	import MapControlStack from './MapControlStack.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { layerSummary, type MapLayerId, type SheetState } from '#lib/explore/map_browse.ts';
 
@@ -151,40 +152,7 @@
 				{/snippet}
 			</FilterBar>
 		</div>
-		<div class="controls" data-testid="{idPrefix}-controls">
-			<div class="zoom">
-				<button
-					type="button"
-					aria-label={m('mapBrowse.zoomIn')}
-					title={m('mapBrowse.zoomIn')}
-					onclick={() => onzoom(1)}
-					data-testid="{idPrefix}-zoom-in"
-				>
-					<span class="material-symbols" aria-hidden="true">add</span>
-				</button>
-				<button
-					type="button"
-					aria-label={m('mapBrowse.zoomOut')}
-					title={m('mapBrowse.zoomOut')}
-					onclick={() => onzoom(-1)}
-					data-testid="{idPrefix}-zoom-out"
-				>
-					<span class="material-symbols" aria-hidden="true">remove</span>
-				</button>
-			</div>
-			<button
-				type="button"
-				class="locate"
-				class:busy={locating}
-				aria-label={m('mapBrowse.locate')}
-				aria-busy={locating}
-				title={m('mapBrowse.locate')}
-				onclick={onlocate}
-				data-testid="{idPrefix}-locate"
-			>
-				<span class="material-symbols" aria-hidden="true">near_me</span>
-			</button>
-		</div>
+		<MapControlStack {idPrefix} {onzoom} {onlocate} {locating} />
 	</div>
 
 	<section class="sheet" bind:offsetHeight={sheetHeight} class:expanded={listOpen || sheet === 'selected' || !!results} aria-label={heading} data-testid="{idPrefix}-sheet" data-state={sheet}>
@@ -313,61 +281,11 @@
 		gap: var(--space-md);
 		margin-top: var(--space-md);
 	}
-	.controls {
-		position: absolute;
-		inset-inline-end: var(--space-md);
-		inset-block-end: calc(var(--sheet-cover, 0px) + var(--space-md));
-		z-index: 2;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-sm);
-	}
-	.zoom {
-		display: flex;
-		flex-direction: column;
-		border-radius: var(--radius-xl);
-		background: var(--color-surface);
-		box-shadow: var(--shadow-lg);
-		overflow: hidden;
-	}
-	.zoom button {
-		display: grid;
-		place-items: center;
-		width: 3.25rem;
-		height: var(--tap-target-min);
-		border: none;
-		background: none;
-		color: var(--color-text);
-		cursor: pointer;
-	}
-	.zoom button + button {
-		border-top: 1px solid var(--color-border);
-	}
-	.locate {
-		display: grid;
-		place-items: center;
-		width: 3.25rem;
-		height: 3.25rem;
-		border: none;
-		border-radius: 50%;
-		background: var(--color-surface);
-		color: var(--color-text);
-		box-shadow: var(--shadow-lg);
-		cursor: pointer;
-	}
 	.map-pane :global(.maplibregl-ctrl-bottom-left),
 	.map-pane :global(.maplibregl-ctrl-bottom-right) {
 		bottom: var(--sheet-cover, 0px);
 	}
-	.zoom button:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: -3px;
-	}
-	.locate.busy .material-symbols {
-		opacity: 0.5;
-	}
-	.locate:focus-visible,
+
 	.grip:focus-visible,
 	.peek:focus-visible {
 		outline: 2px solid var(--color-primary);
@@ -493,6 +411,7 @@
 		.map-pane {
 			grid-column: 2;
 			grid-row: 1;
+			--sheet-cover: 0px;
 		}
 		.sheet {
 			position: static;
@@ -509,13 +428,6 @@
 		.grip,
 		.hint {
 			display: none;
-		}
-		.controls {
-			inset-block-end: var(--space-xl);
-		}
-		.map-pane :global(.maplibregl-ctrl-bottom-left),
-		.map-pane :global(.maplibregl-ctrl-bottom-right) {
-			bottom: 0;
 		}
 	}
 </style>

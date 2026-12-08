@@ -61,9 +61,7 @@ test.describe('/settings/privacy — PrivacyZonePicker (MapLibre modal)', () => 
 		const addButton = modal.getByRole('button', { name: 'Add zone' });
 		await expect(addButton).toBeDisabled();
 
-		await expect(
-			modal.getByRole('button', { name: /Use current location/ })
-		).toBeVisible();
+		await expect(modal.getByTestId('privacy-zone-locate')).toBeVisible();
 
 		await modal.getByRole('button', { name: 'Cancel' }).click();
 		await expect(modal).toHaveCount(0);
