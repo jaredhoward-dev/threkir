@@ -9,9 +9,10 @@
 	import RunMap from '#lib/components/RunMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
+	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
 	import ParkCourseRouteGuide from '#lib/components/parks/ParkCourseRouteGuide.svelte';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
-	import { courseOffersWayfinding, parkKindOf, regionName } from '#lib/parks/park_courses.ts';
+	import { courseEnds, courseOffersWayfinding, parkKindOf, regionName } from '#lib/parks/park_courses.ts';
 	import { DIFFICULTY_LABEL, SHAPE_LABEL, courseCredit, labelKey } from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
 	import { fmtCourseDistance } from '#lib/parks/course_distance_format.ts';
@@ -49,6 +50,11 @@
 	const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, course?.difficulty));
 	const credit = $derived(courseCredit(course?.attribution, course?.geometry_source));
 	let chartHoverIdx = $state<number | null>(null);
+	// Where the course starts, from the catalogue line this page already
+	// draws; a closed course invites nobody to it.
+	const ends = $derived(
+		course && courseOffersWayfinding(course.status) ? courseEnds({ line: track, shape: course.course_shape }) : null,
+	);
 	// Checkpoints are not on the public lookup, so this key names only what
 	// the share map draws: the start and finish, the distance badges and the
 	// direction arrows.
@@ -171,6 +177,18 @@
 					{'text' in credit ? credit.text : m(credit.key)}
 				</p>
 			{/if}
+			{#if ends}
+				<div class="ends-slot">
+					<CourseEndsBlock
+						{ends}
+						gettingThere={course.route_guide?.gettingThere
+							? { text: course.route_guide.gettingThere, lang: course.route_guide.lang }
+							: null}
+						primary
+						testidPrefix="share-course"
+					/>
+				</div>
+			{/if}
 			{#if mounted && elevations}
 				<div class="elevation" data-testid="share-course-elevation">
 					<SectionHeader title label={m('parks.elevationTitle')} />
@@ -187,6 +205,7 @@
 					<ParkCourseRouteGuide
 						guide={course.route_guide}
 						checkedAt={course.route_guide_checked_at}
+						gettingThereAbove={!!ends}
 						testidPrefix="share-course"
 					/>
 				</div>
@@ -338,6 +357,7 @@
 	.elevation {
 		margin-top: var(--space-lg);
 	}
+	.ends-slot,
 	.notices-slot,
 	.guide-slot {
 		margin-top: var(--space-lg);

@@ -139,6 +139,8 @@ test.describe('park course route guide (web)', () => {
 	test('the share page shows the same guide', async ({ page }) => {
 		await page.goto(`/share/course/us-va/${PARK_SLUG}/guide-loop`);
 		await expect(page.getByTestId('share-course-guide-pending')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('share-course-ends-getting-there')).toHaveText('Park by the boathouse.');
+		await expect(page.getByTestId('share-course-guide-getting-there')).toHaveCount(0);
 		await expect(
 			page.getByTestId('share-course-guide-steps').getByRole('listitem').first(),
 		).toHaveText('Start on Lake Trail.');
@@ -173,6 +175,7 @@ test.describe('park course route guide (web)', () => {
 		await page.goto(`/share/course/us-va/${PARK_SLUG}/guide-loop`);
 		await expect(page.getByTestId('share-course-closed')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('share-course-guide')).toHaveCount(0);
+		await expect(page.getByTestId('share-course-ends')).toHaveCount(0);
 		const jsonLd = await page
 			.locator('script[type="application/ld+json"]')
 			.evaluateAll((els) => els.map((e) => e.textContent ?? '').join('\n'));
