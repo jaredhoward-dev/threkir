@@ -492,7 +492,7 @@
 	{#if loading}
 		<p class="loading">&nbsp;</p>
 	{:else if loadFailed}
-		<EmptyState icon="error" tone="danger" title={m('parks.loadFailed')} role="alert" data-testid="park-course-load-error">
+		<EmptyState icon="error" tone="danger" title={m('parks.courseLoadFailed')} role="alert" data-testid="park-course-load-error">
 			{#snippet actions()}
 				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
 			{/snippet}

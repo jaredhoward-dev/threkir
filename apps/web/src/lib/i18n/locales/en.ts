@@ -8151,6 +8151,7 @@ export const en = {
 	"parks.intro": "Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year's board.",
 	"parks.loading": "Loading park courses…",
 	"parks.loadFailed": "Couldn't load park courses.",
+	"parks.courseLoadFailed": "Couldn't load this course.",
 	"parks.coursesFailed": "Couldn't load the courses, so they aren't counted or found by search.",
 	"parks.retry": "Retry",
 	"parks.empty": "No park courses yet. The first ones are on their way.",

@@ -364,6 +364,29 @@ test.describe('park course pages', () => {
 		await expect(loop.getByRole('button', { name: 'Copy start and finish coordinates' })).toBeVisible();
 	});
 
+	test('a failed read of one course says so about the course, and Retry loads it', async ({ page }) => {
+		let failRead = true;
+		await page.route('**/rest/v1/park_courses*', async (route) => {
+			if (failRead && route.request().method() === 'GET') {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated park course read failure' }),
+				});
+				return;
+			}
+			await route.fallback();
+		});
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		const error = page.getByTestId('park-course-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(error.getByRole('heading')).toHaveText("Couldn't load this course.");
+
+		failRead = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: COURSES[3].name })).toBeVisible({ timeout: 15_000 });
+	});
+
 	test('a refused copy says so and leaves the coordinates to select', async ({ page }) => {
 		await page.addInitScript(() => {
 			Object.defineProperty(navigator, 'clipboard', {
