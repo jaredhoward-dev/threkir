@@ -184,13 +184,16 @@ test.describe('park preview and back', () => {
 		await expect(preview.getByTestId('park-course-preview-laps')).toHaveText('2 × 5 km');
 		await expect(preview.getByTestId('park-course-preview-shape')).toHaveText('Loop');
 		await expect(preview.getByTestId('park-course-preview-start')).toHaveText(START_NOTE);
-		const board = preview.getByRole('link', { name: 'Board' });
-		await expect(board).toHaveAttribute('href', `${PARK_PATH}/10k`);
+		const details = preview.getByRole('link', { name: 'Course details' });
+		await expect(details).toHaveAttribute('href', `${PARK_PATH}/10k`);
 
-		// Tapping the picked card again keeps the preview: only Close or Escape close it.
+		// Tapping the picked card again opens its course page, and back from
+		// there returns to the preview.
 		await pick.click();
+		await page.waitForURL(`**${PARK_PATH}/10k`);
+		await page.getByTestId('park-course-back').click();
+		await page.waitForURL(`**${PARK_PATH}?course=10k`);
 		await expect(preview).toBeVisible();
-		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}\\?course=10k$`));
 
 		await page.reload();
 		await expect(page.getByTestId('park-course-preview').getByRole('heading', { level: 2 })).toHaveText(
@@ -204,7 +207,7 @@ test.describe('park preview and back', () => {
 		await expect(page.getByTestId('park-course-card').nth(1).locator('button.lc-tap')).toBeFocused();
 	});
 
-	test('the preview closes from its button, and Board opens the course', async ({ page }) => {
+	test('the preview closes from its button, and Course details opens the course', async ({ page }) => {
 		await page.goto(`${PARK_PATH}?course=5k`);
 		const preview = page.getByTestId('park-course-preview');
 		await expect(preview).toBeVisible({ timeout: 15_000 });
@@ -212,7 +215,7 @@ test.describe('park preview and back', () => {
 		await expect(preview).toHaveCount(0);
 
 		await page.getByTestId('park-course-card').first().locator('button.lc-tap').click();
-		await page.getByTestId('park-course-preview').getByRole('link', { name: 'Board' }).click();
+		await page.getByTestId('park-course-preview').getByRole('link', { name: 'Course details' }).click();
 		await page.waitForURL(`**${PARK_PATH}/5k`);
 		// Back from the course pops to the park with the preview as it was.
 		await page.getByTestId('park-course-back').click();

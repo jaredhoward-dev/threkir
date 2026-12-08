@@ -8210,7 +8210,7 @@ export const messages = {
 	"parks.mapGroupListLabel": "{n, plural, one {# parque aqui. Ver na lista} other {# parques aqui. Ver na lista}}",
 	"parks.aboutPark": "Sobre este parque",
 	"parks.startHere": "Largada aqui",
-	"parks.board": "Classificação",
+	"parks.courseDetails": "Detalhes do percurso",
 	"parks.courseClimb": "{elevation} de subida",
 	"parks.noTimesYet": "Ainda não há tempos aqui nesta temporada. O seu pode ser o primeiro.",
 	"parks.statLaps": "Voltas",

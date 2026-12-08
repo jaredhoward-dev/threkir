@@ -407,7 +407,7 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByRole('heading', { level: 1, name: PARK_NAME })).toBeVisible();
 	});
 
-	test('a park opens on its map, and a card previews its course with Board', async ({ page }) => {
+	test('a park opens on its map, and a card previews its course with directions and Course details', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1, { timeout: 15_000 });
 		const map = page.getByTestId('park-overview-map');
@@ -430,10 +430,15 @@ test.describe('park courses on a phone', () => {
 		const preview = page.getByTestId('park-course-preview');
 		await expect(preview).toBeVisible();
 		await expect(preview.getByRole('heading', { level: 2 })).toHaveText(LONG_NAME);
-		const board = preview.getByTestId('park-course-preview-open');
-		await expect(board).toHaveAccessibleName('Board');
-		// No official route planted, so there is nothing to see on /routes.
-		await expect(preview.getByTestId('park-course-preview-route')).toHaveCount(0);
+		// The way to the start is the filled action; the course page is the other.
+		const directions = preview.getByTestId('park-course-preview-directions');
+		await expect(directions).toHaveAccessibleName('Directions to the start');
+		await expect(directions).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/);
+		await expect(directions).toHaveAttribute('target', '_blank');
+		await expect(directions).toHaveClass(/btn-primary/);
+		const details = preview.getByTestId('park-course-preview-open');
+		await expect(details).toHaveAccessibleName('Course details');
+		await expect(details).toHaveClass(/btn-outline/);
 		await expect(page.getByTestId('park-map-start-here')).toBeVisible();
 		// The map's credit sits on its top edge, clear of the floating preview (issue #1484).
 		const credit = map.locator('.maplibregl-ctrl-attrib');

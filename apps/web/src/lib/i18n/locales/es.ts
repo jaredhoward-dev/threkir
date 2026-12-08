@@ -8211,7 +8211,7 @@ export const messages = {
 	"parks.mapGroupListLabel": "{n, plural, one {# parque aquí. Verlo en la lista} other {# parques aquí. Verlos en la lista}}",
 	"parks.aboutPark": "Sobre este parque",
 	"parks.startHere": "Salida aquí",
-	"parks.board": "Clasificación",
+	"parks.courseDetails": "Detalles del recorrido",
 	"parks.courseClimb": "{elevation} de subida",
 	"parks.noTimesYet": "Todavía no hay tiempos aquí esta temporada. El tuyo podría ser el primero.",
 	"parks.statLaps": "Vueltas",

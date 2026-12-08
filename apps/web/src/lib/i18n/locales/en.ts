@@ -8243,7 +8243,7 @@ export const en = {
 	"parks.mapGroupListLabel": "{n, plural, one {# park here. Show it in the list} other {# parks here. Show them in the list}}",
 	"parks.aboutPark": "About this park",
 	"parks.startHere": "Start here",
-	"parks.board": "Board",
+	"parks.courseDetails": "Course details",
 	"parks.courseClimb": "{elevation} climb",
 	"parks.noTimesYet": "No times here yet this season. Yours could be the first.",
 	"parks.statLaps": "Laps",

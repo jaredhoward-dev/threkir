@@ -149,7 +149,7 @@ test.describe('park courses', () => {
 				);
 
 				await page.getByTestId('park-course-card').filter({ hasText: planted.courseName }).locator('button.lc-tap').click();
-				await page.getByTestId('park-course-preview').getByRole('link', { name: 'Board' }).click();
+				await page.getByTestId('park-course-preview').getByRole('link', { name: 'Course details' }).click();
 				await page.waitForURL(`**/parks/us-va/${planted.parkSlug}/lake-loop`);
 				await expect(page.getByRole('heading', { level: 1, name: planted.courseName })).toBeVisible();
 				await expect(page.getByTestId('park-course-safety')).toBeVisible();
