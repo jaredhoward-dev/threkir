@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { badgeAtOverview, courseBoxGates, courseKeyKinds, courseBoxInstruction, distinctStarts, finishesAtStart } from './course_map';
+import {
+	badgeAtOverview,
+	courseBoxGates,
+	courseKeyKinds,
+	courseBoxInstruction,
+	distinctStarts,
+	finishesAtStart,
+	overviewDrawOrder,
+	tappedCourse,
+} from './course_map';
 
 const M_PER_DEG_LAT = 111_320;
 const north = (lat: number, m: number) => lat + m / M_PER_DEG_LAT;
@@ -84,4 +93,32 @@ test('courseKeyKinds: the key names only what the map draws', () => {
 	]);
 	assert.deepEqual(courseKeyKinds({ ...base, boxes: 'none', finishesAtStart: true }), ['startFinish', 'direction']);
 	assert.deepEqual(courseKeyKinds({ ...base, boxes: 'none' }), ['start', 'finish', 'direction']);
+});
+
+test('tappedCourse: a tap on no line picks nothing', () => {
+	assert.equal(tappedCourse([], null), null);
+	assert.equal(tappedCourse([], 1), null);
+});
+
+test('tappedCourse: with none of them picked, the course drawn on top, whatever order the hits arrive in', () => {
+	assert.equal(tappedCourse([1, 0], null), 0);
+	assert.equal(tappedCourse([0, 1], null), 0);
+	assert.equal(tappedCourse([2], null), 2);
+	assert.equal(tappedCourse([3, 1], 0), 1);
+	assert.equal(tappedCourse([1, 1, 0, 1], null), 0);
+});
+
+test('tappedCourse: a tap where the picked course runs steps to the next one sharing the trail, wrapping round', () => {
+	assert.equal(tappedCourse([1, 0, 2], 0), 1);
+	assert.equal(tappedCourse([1, 0, 2], 1), 2);
+	assert.equal(tappedCourse([1, 0, 2], 2), 0);
+	assert.equal(tappedCourse([0], 0), 0);
+	assert.equal(tappedCourse([10, 9, 2], 2), 9);
+});
+
+test('overviewDrawOrder: the first course is drawn last, on top, and the list is left as it was', () => {
+	const courses = ['5k', '10k', 'half'];
+	assert.deepEqual(overviewDrawOrder(courses), ['half', '10k', '5k']);
+	assert.deepEqual(courses, ['5k', '10k', 'half']);
+	assert.deepEqual(overviewDrawOrder([]), []);
 });
