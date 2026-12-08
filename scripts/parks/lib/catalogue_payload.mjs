@@ -394,7 +394,7 @@ export function cataloguePayload(manifest, readGeojson) {
  * Yellowstone National Park"), so such a unit has no name to show on a
  * collection's checklist (decisions § 2890).
  *
- * @param {Array<Record<string, string | null>>} parks payload parks
+ * @param {Array<{ nps_park_code?: string | null, unit_name?: string | null }>} parks payload parks
  * @returns {string[]} their NPS park codes, sorted
  */
 export function unitsMissingName(parks) {
