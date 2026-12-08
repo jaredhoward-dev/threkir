@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+const _size = Size(360, 720);
+const _map = ColoredBox(key: ValueKey('map'), color: Colors.green);
+
+Future<void> _pump(WidgetTester tester, Widget page,
+    {double textScale = 1}) async {
+  tester.view.physicalSize = _size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    theme: AppTheme.light,
+    home: MediaQuery.withClampedTextScaling(
+      minScaleFactor: textScale,
+      maxScaleFactor: textScale,
+      child: Scaffold(body: page),
+    ),
+  ));
+  await tester.pump();
+}
+
+MapBrowsePage _page({
+  String query = '',
+  int filtersCount = 0,
+  Widget? card,
+  Widget? leading,
+  List<String> rows = const ['Oak loop', 'Birch park'],
+  VoidCallback? onSearch,
+  VoidCallback? onFilters,
+  VoidCallback? onLocate,
+}) =>
+    MapBrowsePage(
+      map: _map,
+      leading: leading,
+      query: query,
+      searchLabel: 'Search routes',
+      layerSummary: 'Routes · Park courses',
+      onSearch: onSearch ?? () {},
+      filtersLabel: 'Filters',
+      filtersCount: filtersCount,
+      onFilters: onFilters ?? () {},
+      locateLabel: 'My location',
+      onLocate: onLocate ?? () {},
+      zoomInLabel: 'Zoom in',
+      onZoomIn: () {},
+      zoomOutLabel: 'Zoom out',
+      onZoomOut: () {},
+      searchKey: const ValueKey('explore-search'),
+      filtersKey: const ValueKey('explore-filters'),
+      locateKey: const ValueKey('explore-locate'),
+      sheet: MapBrowseSheet(
+        countLabel: '${rows.length} in view',
+        card: card,
+        slivers: [
+          SliverList.list(children: [for (final r in rows) ListTile(title: Text(r))]),
+        ],
+      ),
+    );
+
+void main() {
+  testWidgets(
+      'the search bar names the layers on, the Filters badge counts, and the '
+      'controls float on the map\'s top edge', (tester) async {
+    var searched = 0;
+    var filtered = 0;
+    var located = 0;
+    await _pump(
+      tester,
+      _page(
+        filtersCount: 2,
+        leading: const ColoredBox(
+            key: ValueKey('routes-view-menu'),
+            color: Colors.red,
+            child: SizedBox(width: 48, height: 48)),
+        onSearch: () => searched++,
+        onFilters: () => filtered++,
+        onLocate: () => located++,
+      ),
+    );
+    expect(find.byType(MapFirstPage), findsOneWidget);
+    expect(find.text('Search routes'), findsOneWidget);
+    expect(find.text('Routes · Park courses'), findsNWidgets(2),
+        reason: 'the bar and the collapsed sheet both name the layers');
+    expect(find.text('2'), findsOneWidget, reason: 'the badge');
+    expect(find.text('2 in view'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    final map = tester.getRect(find.byKey(const ValueKey('map')));
+    for (final key in ['routes-view-menu', 'explore-search', 'explore-filters']) {
+      final r = tester.getRect(find.byKey(ValueKey(key)).hitTestable().first);
+      expect(map.contains(r.center), isTrue, reason: key);
+      expect(r.top - map.top, lessThan(64), reason: '$key on the top edge');
+    }
+
+    await tester.tap(find.byKey(const ValueKey('explore-search')));
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.tap(find.byKey(const ValueKey('explore-locate')));
+    expect((searched, filtered, located), (1, 1, 1));
+  });
+
+  testWidgets('a query replaces the search label, and no badge shows at zero',
+      (tester) async {
+    await _pump(tester, _page(query: 'oak'));
+    expect(find.text('oak'), findsOneWidget);
+    expect(find.text('Search routes'), findsNothing);
+    expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets('a selected card takes the sheet from the count and the list',
+      (tester) async {
+    await _pump(tester,
+        _page(card: const Text('Oak loop card', key: ValueKey('card'))));
+    expect(find.byKey(const ValueKey('card')), findsOneWidget);
+    expect(find.text('2 in view'), findsNothing);
+    expect(find.text('Birch park'), findsNothing);
+  });
+
+  testWidgets('at 2x on a narrow phone the bar still fits between the edges',
+      (tester) async {
+    await _pump(
+      tester,
+      _page(
+        filtersCount: 3,
+        leading: const ColoredBox(
+            key: ValueKey('routes-view-menu'),
+            color: Colors.red,
+            child: SizedBox(width: 96, height: 48)),
+      ),
+      textScale: 2,
+    );
+    for (final key in ['routes-view-menu', 'explore-search', 'explore-filters']) {
+      final r = tester.getRect(find.byKey(ValueKey(key)).hitTestable().first);
+      expect(r.left, greaterThanOrEqualTo(0), reason: key);
+      expect(r.right, lessThanOrEqualTo(_size.width), reason: key);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MapLayersSection flips one layer at a time', (tester) async {
+    final changes = <(String, bool)>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: MapLayersSection(
+          title: 'Layers',
+          layers: const [
+            MapLayerSwitch(id: 'routes', label: 'Routes', on: true),
+            MapLayerSwitch(id: 'heat', label: 'Heat', on: false),
+          ],
+          onChanged: (id, on) => changes.add((id, on)),
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey('map-layer-heat')));
+    await tester.tap(find.byKey(const ValueKey('map-layer-routes')));
+    expect(changes, [('heat', true), ('routes', false)]);
+    expect(find.text('Layers'), findsOneWidget);
+  });
+}
