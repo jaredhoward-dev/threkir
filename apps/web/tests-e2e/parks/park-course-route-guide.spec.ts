@@ -100,7 +100,10 @@ test.describe('park course route guide (web)', () => {
 		await expect(page.getByTestId('park-course-guide-pending')).toHaveText(
 			'Drafted from map data, not yet checked on the ground.',
 		);
-		await expect(page.getByTestId('park-course-guide-getting-there')).toHaveText('Park by the boathouse.');
+		// Where to park reads once, in Getting there above the directions button,
+		// and the guide does not repeat it.
+		await expect(page.getByTestId('park-course-ends-getting-there')).toHaveText('Park by the boathouse.');
+		await expect(page.getByTestId('park-course-guide-getting-there')).toHaveCount(0);
 		// The short view: the start, the direction, how many road crossings, the
 		// turn, the finish. No checkpoint (the map marks it); the full view names the road.
 		const steps = page.getByTestId('park-course-guide-steps').getByRole('listitem');

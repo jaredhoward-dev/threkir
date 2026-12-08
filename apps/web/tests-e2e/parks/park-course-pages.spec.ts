@@ -254,7 +254,8 @@ test.describe('park course pages', () => {
 		]);
 		// The segment's stored lines (derived from its line by the trigger) are
 		// drawn as a start box and a finish box, which the key names plainly,
-		// and the block leads with one sentence and the way to the start.
+		// with one sentence about them under the map and the way to the start
+		// in the Getting there block.
 		await expect(legend.locator('li[data-kind="startBox"]')).toHaveText('Start');
 		await expect(legend.locator('li[data-kind="finishBox"]')).toHaveText('Finish');
 		await expect(legend.locator('li[data-kind="start"]')).toHaveCount(0);
@@ -264,7 +265,8 @@ test.describe('park course pages', () => {
 		const getDirections = page.getByTestId('park-course-ends-get-directions');
 		await expect(getDirections).toHaveText(/Get directions to the start/);
 		await expect(getDirections).toHaveAttribute('href', /destination=37\.40000%2C-78\.37000/);
-		await expect(page.getByTestId('park-course-ends-coordinates')).not.toHaveAttribute('open');
+		await expect(page.getByTestId('park-course-ends-coordinates')).toHaveCount(0);
+		await expect(page.getByTestId('park-course-ends-startFinish-coords')).toBeVisible();
 
 		// One callout: safety first, the give-way note this shared course
 		// carries, the park-permit line every course carries, the lines the
@@ -303,6 +305,29 @@ test.describe('park course pages', () => {
 		await expect(page.getByTestId('park-board-compare')).toHaveCount(0);
 	});
 
+	test('a phone reads the course page in the order a runner needs it', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		await expect(page.getByTestId('park-course-ends-instruction')).toBeVisible({ timeout: 15_000 });
+		const tops: number[] = [];
+		for (const id of [
+			'park-course-stats',
+			'park-course-legend',
+			'park-course-ends-instruction',
+			'park-course-ends',
+			'park-course-gpx',
+			'park-course-notices',
+			'park-board-section',
+		]) {
+			const box = await page.getByTestId(id).boundingBox();
+			expect(box, `${id} is on the page`).not.toBeNull();
+			tops.push(box!.y);
+		}
+		expect(tops, 'stats, map key, box sentence, getting there, actions, notices, boards').toEqual(
+			[...tops].sort((a, b) => a - b),
+		);
+	});
+
 	test('the course page gives its start and finish to copy and get directions to; a loop gives one point', async ({
 		page,
 		context,
@@ -312,9 +337,8 @@ test.describe('park course pages', () => {
 		await page.goto(`/parks/us-va/${PARK_SLUG}/50k`);
 		const ends = page.getByTestId('park-course-ends');
 		await expect(ends).toBeVisible({ timeout: 15_000 });
-		await expect(ends.getByRole('heading', { name: 'Start and finish points' })).toBeVisible();
-		// The coordinates sit folded under the sentence and the directions button.
-		await ends.getByText('Coordinates', { exact: true }).click();
+		await expect(ends.getByRole('heading', { name: 'Getting there' })).toBeVisible();
+		// The coordinates read in the open, under the directions button.
 		await expect(ends.getByTestId('park-course-ends-start-coords')).toHaveText('37.40000, -78.38000');
 		await expect(ends.getByTestId('park-course-ends-finish-coords')).toHaveText('37.40898, -78.38000');
 		await expect(ends.getByTestId('park-course-ends-startFinish')).toHaveCount(0);
@@ -324,14 +348,18 @@ test.describe('park course pages', () => {
 		await expect(ends.getByTestId('park-course-ends-finish-status')).toHaveText('Coordinates copied');
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('37.40898, -78.38000');
 
-		const directions = ends.getByRole('link', { name: 'Directions to the start', exact: true });
+		const directions = ends.getByRole('link', { name: 'Get directions to the start', exact: true });
 		await expect(directions).toHaveAttribute('href', /destination=37\.40000%2C-78\.38000/);
 		await expect(directions).toHaveAttribute('target', '_blank');
+		// The start's directions are that one button; only the finish row has its own.
+		await expect(ends.getByTestId('park-course-ends-start').getByRole('link')).toHaveCount(0);
+		const toFinish = ends.getByRole('link', { name: 'Directions to the finish', exact: true });
+		await expect(toFinish).toHaveAttribute('href', /destination=37\.40898%2C-78\.38000/);
 
 		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
 		const loop = page.getByTestId('park-course-ends');
-		await loop.getByText('Coordinates', { exact: true }).click({ timeout: 15_000 });
 		await expect(loop.getByTestId('park-course-ends-startFinish')).toContainText('Start and finish', { timeout: 15_000 });
+		await expect(loop.getByTestId('park-course-ends-startFinish').getByRole('link')).toHaveCount(0);
 		await expect(loop.getByTestId('park-course-ends-start')).toHaveCount(0);
 		await expect(loop.getByRole('button', { name: 'Copy start and finish coordinates' })).toBeVisible();
 	});
@@ -344,8 +372,7 @@ test.describe('park course pages', () => {
 		});
 		await page.goto(`/parks/us-va/${PARK_SLUG}/50k`);
 		const ends = page.getByTestId('park-course-ends');
-		await ends.getByText('Coordinates', { exact: true }).click({ timeout: 15_000 });
-		await ends.getByRole('button', { name: 'Copy start coordinates' }).click();
+		await ends.getByRole('button', { name: 'Copy start coordinates' }).click({ timeout: 15_000 });
 		await expect(ends.getByTestId('park-course-ends-start-status')).toHaveText(
 			"Couldn't copy the coordinates. Select them and copy them yourself.",
 		);

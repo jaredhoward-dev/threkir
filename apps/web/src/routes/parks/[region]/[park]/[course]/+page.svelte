@@ -527,7 +527,7 @@
 
 		<div class="course-layout" class:with-map={mapTrack.length >= 2}>
 			<!-- Two columns from 72rem: the map with the board right under it, and
-			     beside them the summary, the actions, how to start and the guide.
+			     beside them the summary, getting there, the actions and the guide.
 			     Below 72rem the wrappers step aside and the blocks read in one column
 			     in their own order. -->
 			<div class="col-main">
@@ -537,6 +537,9 @@
 							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} {courseOverview} {courseJump} bind:distanceBadgesShown={badgesShown} />
 						</div>
 						<ParkMapLegend items={legendItems} testid="park-course-legend" />
+						{#if boxInstruction}
+							<p class="box-instruction" data-testid="park-course-ends-instruction">{boxInstruction}</p>
+						{/if}
 						{#if credit}
 							<p class="attribution" data-testid="park-course-attribution">
 								{'text' in credit ? credit.text : m(credit.key)}
@@ -790,12 +793,6 @@
 				</section>
 			</div>
 			<div class="col-side">
-				{#if ends}
-					<div class="ends-slot">
-						<CourseEndsBlock {ends} instruction={boxInstruction} testidPrefix="park-course" />
-					</div>
-				{/if}
-
 				<div class="summary">
 					<div class="key-stats" data-testid="park-course-stats">
 						<div class="key-stat">
@@ -857,17 +854,30 @@
 					{/if}
 				</div>
 
+				{#if ends}
+					<div class="ends-slot">
+						<CourseEndsBlock
+							{ends}
+							gettingThere={wayfinding && routeGuide?.gettingThere
+								? { text: routeGuide.gettingThere, lang: routeGuide.lang }
+								: null}
+							primary
+							testidPrefix="park-course"
+						/>
+					</div>
+				{/if}
+
 				{#if canSeeRoute || canDownload}
 					<div class="course-actions">
 						{#if canSeeRoute}
 							<!-- The web records no runs, so this opens the course's route
 							     page rather than a recorder; the phone's button is Run
-							     this course. With the boxes' sentence above it, the way
-							     to the start is the one filled action. -->
+							     this course. Under Getting there, the way to the start
+							     is the one filled action. -->
 							<a
 								class="btn action"
-								class:btn-primary={!boxInstruction}
-								class:btn-outline={!!boxInstruction}
+								class:btn-primary={!ends}
+								class:btn-outline={!!ends}
 								href="/routes/{course.route_id}"
 								data-testid="park-course-route"
 							>
@@ -879,8 +889,8 @@
 							<button
 								type="button"
 								class="btn action"
-								class:btn-primary={!canSeeRoute && !boxInstruction}
-								class:btn-outline={canSeeRoute || !!boxInstruction}
+								class:btn-primary={!canSeeRoute && !ends}
+								class:btn-outline={canSeeRoute || !!ends}
 								onclick={downloadGpx}
 								data-testid="park-course-gpx"
 							>
@@ -925,6 +935,7 @@
 						<ParkCourseRouteGuide
 							guide={routeGuide}
 							checkedAt={course.route_guide_checked_at}
+							gettingThereAbove={!!ends}
 							testidPrefix="park-course"
 						/>
 					</div>
@@ -1032,12 +1043,13 @@
 		background: var(--color-warning-light);
 		color: var(--color-warning-text);
 	}
-	/* One column on a phone: what the course is, where to start and finish,
-	   the actions, the map, the notices, the profile, the guide, then the
-	   board. From 72rem two independent columns, so
-	   neither one's length opens a gap in the other: the map with the board
-	   right under it, and beside them the summary, the actions, how to start
-	   and the guide (its full list folded away). */
+	/* One column on a phone, in the order a runner needs it: what the course
+	   is, the map with the sentence about its boxes, getting there, the
+	   actions, the notices, the profile, the guide, then the board. From 72rem
+	   two independent columns, so neither one's length opens a gap in the
+	   other: the map with the board right under it, and beside them the
+	   summary, getting there, the actions and the guide (its full list folded
+	   away). */
 	.course-layout {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -1051,13 +1063,13 @@
 	.summary {
 		order: 1;
 	}
-	.ends-slot {
+	.map-block {
 		order: 2;
 	}
-	.course-actions {
+	.ends-slot {
 		order: 3;
 	}
-	.map-block {
+	.course-actions {
 		order: 4;
 	}
 	.notices-slot {
@@ -1087,10 +1099,11 @@
 		.with-map .map-wrap {
 			height: 26rem;
 		}
-		/* In the side column: the facts, then where to start, then the rest. */
-		.with-map .col-side .summary {
-			order: 0;
-		}
+	}
+	.box-instruction {
+		margin: var(--space-sm) 0 0;
+		font-size: 1.05rem;
+		font-weight: 600;
 	}
 	/* The facts wrap and the last row's cells stretch to fill it, so no count
 	   of facts leaves an empty slot. Each cell draws its own dividers (into the
