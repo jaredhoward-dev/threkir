@@ -1295,12 +1295,15 @@ platforms:
   and a floating card (web: fixed to the bottom below 64rem, under the
   sticky map from 64rem; mobile: pinned under the page as `DetailPage`'s
   bottom bar) gives the full name, distance, climb, laps, shape, this
-  season's fastest time, the start sentence on web, and two actions:
-  **Run this course** on mobile (the course page's loader,
-  `loadParkCourseIntoRecorder`, decisions § 2604; only where the course has
-  an official route and is not closed) or **See the route** on web (the web
-  records no runs), and **Board**, which opens the course page with its
-  boards. Close returns to the plain park map. The web choice stays in
+  season's fastest time, the start sentence on web, and its actions
+  (decisions § 2889): **Run this course** on mobile (the course page's
+  loader, `loadParkCourseIntoRecorder`, decisions § 2604; only where the
+  course has an official route and is not closed), **Directions to the
+  start** (labelled Directions on the phone's card, named in full for a
+  screen reader; the maps app at the course's start, `courseEnds`; not for a
+  closed course) and **Course details**, which opens the course page. A second tap
+  on the picked card opens it too, and on mobile the system back closes the
+  card before it leaves the park. Close returns to the plain park map. The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card covers the
   map's lower part and took MapLibre's default bottom-right credit with it
@@ -1340,8 +1343,9 @@ platforms:
     course's colour strip, the whole name, distance · climb · surface, the
     laps / shape / difficulty / status chips, this season's record and
     holder when there is one, and this month's runners. The card itself
-    previews the course; Board in the preview opens it (§ 2612 replaced the
-    card's Open link and route thumbnail). From 64rem the courses column
+    previews the course; Course details in the preview, or a second click on
+    the picked card, opens it (§ 2612 replaced the card's Open link and route
+    thumbnail; § 2889 named the button). From 64rem the courses column
     and the map start on one line. A course with no time says nothing; when
     no course in the park has one, one line under the list says so.
   - **Names** (`courseDisplayNames`, one rule for the whole list): the park's
@@ -1365,8 +1369,9 @@ platforms:
     a course that is not open, distance, elevation gain, laps as "2 × 5 km",
     shape, difficulty, this season's fastest time, one sentence of where to
     start (the route guide's own getting-there note, else its first line,
-    `startSentence`; not for a closed course), **See the route** and
-    **Board**. Directions to the start stay on the course page. From 64rem
+    `startSentence`; not for a closed course), **Directions to the start** and
+    **Course details** (decisions § 2889; See the route is on the course
+    page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
     of the screen, the list staying where it was, and the page keeps its
     height clear at the end; on a phone a pick from a card below the map
@@ -1484,16 +1489,19 @@ platforms:
   them), and with a turn-around "…Follow the arrows to the Turn around mark,
   then back to the box." It names the map's direction arrows, not a
   rotation, and a "mark", since nothing on the ground is signed or
-  marshalled. Then a "Get directions to the start" button, and the
-  coordinates folded under "Coordinates". On a phone the block comes right
-  after the facts, above the map. The coordinates give the start and the finish as
+  marshalled. That sentence sits directly under the map it describes. The
+  block under it is headed **Getting there** (decisions § 2889): the route
+  guide's own getting-there note when it has one (the guide no longer repeats
+  it), a "Get directions to the start" button, and the coordinates in sight,
+  never folded. On mobile Run this course is pinned under the page. The coordinates give the start and the finish as
   "lat, lng" to five decimals (about 1 m), the order Google and Apple Maps
   read when it is pasted, e.g. `37.39124, -77.57620`. Each row has a copy
   button named for its point ("Copy start coordinates"; web shows "Coordinates
   copied" under the row, or a failure message when the browser refuses, and
   the coordinates stay selectable; mobile copies with `Clipboard.setData` and
-  says so in a top banner) and a Directions action that opens the maps app at
-  the point through the Drive this course hand-off's `mapsStartUrl` (Google
+  says so in a top banner); a separate finish also has a Directions action
+  that opens the maps app at the point, as the block's button does for the
+  start, through the Drive this course hand-off's `mapsStartUrl` (Google
   Maps on web and Android, Apple Maps on iOS). A loop, or a course whose two
   ends are within 30 m (the map key's start-and-finish distance), has one
   "Start and finish" row. The points come from `courseEnds` in the
@@ -2384,7 +2392,10 @@ These gate going live, not the code:
   How park courses work, a pin opens its park, the search filters the pins,
   Near me, the list page and its shared search, the park page's single
   spoken title with the map above the cards, a long name whole at 1.3x, About
-  this park, picking a course (Start here, Run this course, Board, Close),
+  this park, picking a course (Start here, Run this course, Directions to
+  the start, Course details, Close), a second tap opening the course, back
+  closing the card, the whole trip from a pick to a loaded run at 1x and
+  1.5x text with the directions checked against the picked course's start,
   Run this course from the picked card, and 320 x 640 at 2x with a course
   picked; worst-case harness runs for the map and the list page.
 
