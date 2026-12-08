@@ -1705,7 +1705,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('park-picked-run')), findsOneWidget);
-      expect(find.text('Directions to the start'), findsOneWidget);
+      expect(find.bySemanticsLabel('Directions to the start'), findsOneWidget);
       expect(find.text('Course details'), findsOneWidget);
       await tester.tap(find.byKey(const Key('park-picked-directions')));
       await _settle(tester);
@@ -1775,6 +1775,131 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const Key('park-picked-course')), findsNothing);
       expect(find.byType(ParkScreen), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    // The whole trip on a phone-sized screen, so a redesign of either page
+    // cannot drop the way to the start with every other test still green
+    // (issue #1584: it sat behind a button named Board).
+    // 1.5x is the owner's reading size: the picked card's three actions have
+    // to fit there too, without scrolling inside the card.
+    for (final textScale in [1.0, 1.5])
+    testWidgets('the trip at ${textScale}x text: pick a course, get '
+        'directions to ITS start, open its page, find the way there again, '
+        'and load it to run', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final opened = <Uri>[];
+      // Two courses on one trail with different start lines, as at Cold
+      // Harbor: the directions must be the picked course's.
+      final api = _ParksApi(
+        courses: [
+          _course(
+            id: 'k5',
+            name: 'Cold Harbor, 5 km',
+            distanceM: 5000,
+            routeId: 'route-5',
+            startGate: (lat: 37.001, lng: -77.0, bearing: 0, halfWidth: 15),
+            endGate: (lat: 37.001, lng: -77.0, bearing: 0, halfWidth: 15),
+          ),
+          _course(
+            id: 'k10',
+            name: 'Cold Harbor, 10 km',
+            distanceM: 10000,
+            routeId: 'route-10',
+            startGate: (lat: 37.002, lng: -77.0, bearing: 0, halfWidth: 15),
+            endGate: (lat: 37.002, lng: -77.0, bearing: 0, halfWidth: 15),
+            routeGuide: {
+              'version': 1,
+              'lang': 'en',
+              'getting_there': 'Park at the visitor center.',
+              'steps': [
+                {'kind': 'start', 'at_m': 0, 'name': 'Main Trail'},
+                {'kind': 'finish', 'at_m': 10000},
+              ],
+            },
+          ),
+        ],
+      );
+      await tester.pumpWidget(_host(ParkScreen(
+        api: api,
+        listing: _park(
+          id: 'p1',
+          name: 'Cold Harbor, Richmond National Battlefield Park',
+        ),
+        launch: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      ), textScale: textScale));
+      await _settle(tester);
+
+      final card = find.byKey(const ValueKey('park-course-k10'));
+      await tester.ensureVisible(card);
+      await tester.pump();
+      await tester.tap(card);
+      await tester.pumpAndSettle(const Duration(milliseconds: 100),
+          EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
+        'Cold Harbor, 10 km',
+      );
+
+      // On the card, without scrolling: run it, get there, open it.
+      for (final key in const [
+        'park-picked-run',
+        'park-picked-directions',
+        'park-picked-details',
+      ]) {
+        expect(find.byKey(Key(key)).hitTestable(), findsOneWidget, reason: key);
+      }
+      await tester.tap(find.byKey(const Key('park-picked-directions')));
+      await _settle(tester);
+      expect(opened, hasLength(1));
+      expect(Uri.decodeFull('${opened.single}'), contains('37.00200,-77.00000'));
+
+      await tester.tap(find.byKey(const Key('park-picked-details')));
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ParkCourseScreen), findsOneWidget);
+      // Run this course is in reach before any scrolling.
+      expect(
+        find.byKey(const Key('park-course-run')).hitTestable(),
+        findsOneWidget,
+      );
+      final page = find.descendant(
+        of: find.byType(ParkCourseScreen),
+        matching: find.byType(Scrollable),
+      ).first;
+      final directions = find.byKey(const Key('course-ends-get-directions'));
+      await tester.scrollUntilVisible(directions, 200, scrollable: page);
+      expect(find.text('Park at the visitor center.'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('course-ends-start-finish-coords')),
+        200,
+        scrollable: page,
+      );
+      expect(
+        tester
+            .widget<SelectableText>(
+                find.byKey(const Key('course-ends-start-finish-coords')))
+            .data,
+        '37.00200, -77.00000',
+      );
+      await tester.ensureVisible(directions);
+      await tester.pump();
+      await tester.tap(directions);
+      await _settle(tester);
+      expect(opened, hasLength(2));
+      expect(Uri.decodeFull('${opened.last}'), contains('37.00200,-77.00000'));
+
+      await tester.tap(find.byKey(const Key('park-course-run')));
+      await _settle(tester);
+      expect(pendingArmRunWithRoute.value?.id, 'route-10');
       await _unmount(tester);
     });
 

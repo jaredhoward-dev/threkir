@@ -553,6 +553,7 @@ class _ParkScreenState extends State<ParkScreen> {
             listing: widget.listing,
             course: c,
             fromPark: true,
+            launch: widget.launch,
           ),
         ),
       );
@@ -1018,11 +1019,19 @@ class _PickedCourseCard extends StatelessWidget {
     final start = this.start;
     final directions = start == null
         ? null
-        : OutlinedButton.icon(
-            key: const Key('park-picked-directions'),
-            onPressed: () => onDirections(start),
-            icon: const Icon(Icons.directions),
-            label: Text(l10n.parksEndsDirectionsStart),
+        // The short word, named in full for a screen reader: at a large text
+        // size the long label pushed Course details off the card.
+        : Semantics(
+            label: l10n.parksEndsDirectionsStart,
+            button: true,
+            excludeSemantics: true,
+            onTap: () => onDirections(start),
+            child: OutlinedButton.icon(
+              key: const Key('park-picked-directions'),
+              onPressed: () => onDirections(start),
+              icon: const Icon(Icons.directions),
+              label: Text(l10n.parksEndsDirections),
+            ),
           );
     // One filled action: Run this course, else the course's own page.
     final details = canRun
@@ -1047,7 +1056,7 @@ class _PickedCourseCard extends StatelessWidget {
         top: false,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.5,
           ),
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
