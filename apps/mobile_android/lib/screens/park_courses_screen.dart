@@ -1743,6 +1743,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                   _CourseRouteGuide(
                     guide: guide,
                     checkedAt: course.routeGuideCheckedAt,
+                    // Getting there carries the note when it is shown.
+                    gettingThereAbove: ends != null,
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -2061,7 +2063,14 @@ String? _isoDay(DateTime? d) => d == null
 class _CourseRouteGuide extends StatelessWidget {
   final RouteGuide guide;
   final DateTime? checkedAt;
-  const _CourseRouteGuide({required this.guide, required this.checkedAt});
+
+  /// Whether the page's Getting there block already says the guide's note.
+  final bool gettingThereAbove;
+  const _CourseRouteGuide({
+    required this.guide,
+    required this.checkedAt,
+    required this.gettingThereAbove,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2077,6 +2086,7 @@ class _CourseRouteGuide extends StatelessWidget {
     final view = routeGuideView(guide);
     final lines = [for (final l in view.summary) formatGuideLine(l, fmt)];
     final checked = checkedAt;
+    final gettingThere = gettingThereAbove ? null : guide.gettingThere;
     return Column(
       key: const Key('park-course-guide'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2108,6 +2118,16 @@ class _CourseRouteGuide extends StatelessWidget {
             child: Text(l10n.parkGuidePending,
                 style: theme.textTheme.bodyMedium),
           ),
+        if (gettingThere != null) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            header: true,
+            child: Text(l10n.parkGuideGettingThere,
+                style: theme.textTheme.titleSmall),
+          ),
+          const SizedBox(height: 4),
+          Text(gettingThere, key: const Key('park-course-guide-getting-there')),
+        ],
         const SizedBox(height: 12),
         Column(
           key: const Key('park-course-guide-steps'),

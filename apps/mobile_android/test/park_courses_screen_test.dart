@@ -1712,6 +1712,14 @@ void main() {
       // Straight to the maps app, at the course's own start.
       expect(opened, hasLength(1));
       expect(opened.single.host, anyOf('www.google.com', 'maps.apple.com'));
+      final start = _loop().first;
+      expect(
+        Uri.decodeFull('${opened.single}'),
+        contains(
+          '${(start['lat'] as num).toStringAsFixed(5)},'
+          '${(start['lng'] as num).toStringAsFixed(5)}',
+        ),
+      );
       expect(find.byType(ParkCourseScreen), findsNothing);
       expect(find.byKey(const Key('park-overview-start-here-label')), findsOneWidget);
       expect(
@@ -1752,10 +1760,84 @@ void main() {
       await tester.tap(find.text('Lake Loop'));
       await _settle(tester);
       expect(find.byType(ParkCourseScreen), findsNothing);
-      await tester.tap(find.text('Lake Loop').first);
+      await tester.tap(find.byKey(const ValueKey('park-course-c1')));
       await _settle(tester);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(ParkCourseScreen), findsOneWidget);
+      expect(
+        tester.widget<ParkCourseScreen>(find.byType(ParkCourseScreen)).courseId,
+        'c1',
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a tap on another card picks that course instead of opening '
+        'the picked one', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(courses: [
+          _course(id: 'a', name: 'Lake Loop'),
+          _course(id: 'b', name: 'Bluff', distanceM: 4000),
+        ]),
+        listing: _park(id: 'p1', name: 'Deep Run Park'),
+      )));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('park-course-a')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('park-course-b')));
+      await _settle(tester);
+      expect(find.byType(ParkCourseScreen), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
+        'Bluff',
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a closed course offers no directions and no run, only its '
+        'page', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(courses: [
+          _course(id: 'shut', name: 'Closed loop', status: 'closed', routeId: 'route-1'),
+        ]),
+        listing: _park(id: 'p1', name: 'Deep Run Park'),
+      )));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('park-course-shut')));
+      await _settle(tester);
+      expect(find.byKey(const Key('park-picked-course')), findsOneWidget);
+      expect(find.byKey(const Key('park-picked-run')), findsNothing);
+      expect(find.byKey(const Key('park-picked-directions')), findsNothing);
+      expect(
+        tester.widget(find.byKey(const Key('park-picked-details'))),
+        isA<FilledButton>(),
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('with no course picked the back leaves the park', (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(_host(Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => ParkScreen(
+              api: _ParksApi(),
+              listing: _park(id: 'p1', name: 'Deep Run Park'),
+            ),
+          )),
+          child: const Text('open'),
+        ),
+      )));
+      await tester.tap(find.text('open'));
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ParkScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ParkScreen), findsNothing);
       await _unmount(tester);
     });
 
@@ -2015,6 +2097,7 @@ void main() {
       );
       await _settle(tester);
       expect(find.byKey(const Key('park-course-read-failed')), findsOneWidget);
+      expect(find.text("Couldn't load this course."), findsOneWidget);
       api.failCourseById = false;
       await tester.tap(find.text('Retry'));
       await _settle(tester);
@@ -3116,6 +3199,89 @@ void main() {
           matching: find.byType(FilledButton),
         ),
         findsNothing,
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a course with no official route has no Run this course: '
+        'directions is the filled action and the GPX is still offered', (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-run')), findsNothing);
+      expect(
+        tester.widget(find.byKey(const Key('course-ends-get-directions'))),
+        isA<FilledButton>(),
+      );
+      expect(find.byKey(const Key('park-course-share-gpx')), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('with Run this course pinned, directions is the outlined '
+        'action', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(routeId: 'route-1'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(
+        tester.widget(find.byKey(const Key('park-course-run'))),
+        isA<FilledButton>(),
+      );
+      expect(
+        tester.widget(find.byKey(const Key('course-ends-get-directions'))),
+        isA<OutlinedButton>(),
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a course with a guide and no line keeps the way in, in the '
+        'guide', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(
+              waypoints: const [],
+              routeGuide: {
+                'version': 1,
+                'lang': 'en',
+                'getting_there': 'Park by the boathouse.',
+                'steps': [
+                  {'kind': 'start', 'at_m': 0, 'name': 'Lake Trail'},
+                  {'kind': 'finish', 'at_m': 1990},
+                ],
+              },
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('course-ends')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('park-course-guide')),
+          matching: find.text('Park by the boathouse.'),
+        ),
+        findsOneWidget,
       );
       await _unmount(tester);
     });
