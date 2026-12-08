@@ -190,8 +190,10 @@ export function mapAtParam(at: MapAt): string {
 /** The view an `?at=` value names, or null when it is missing or not a place. */
 export function parseMapAt(raw: string | null): MapAt | null {
 	if (!raw) return null;
-	const parts = raw.split(',').map((x) => Number(x.trim()));
-	if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+	const fields = raw.split(',').map((x) => x.trim());
+	if (fields.length !== 3 || fields.some((x) => x === '')) return null;
+	const parts = fields.map(Number);
+	if (parts.some((n) => !Number.isFinite(n))) return null;
 	const [lat, lng, zoom] = parts;
 	if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || zoom < 0 || zoom > 22) return null;
 	return { lat, lng, zoom };

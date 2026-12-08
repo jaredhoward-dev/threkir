@@ -248,4 +248,16 @@ void main() {
     expect(state(inView: 0, loading: true), SheetState.peek);
     expect(state(), SheetState.peek);
   });
+
+  test('parseMapAt: an empty field is not a place', () {
+    expect(parseMapAt(',,'), isNull);
+    expect(parseMapAt('1,2,'), isNull);
+    expect(parseMapAt(' 1 , 2 , 3 '), equals(parseMapAt('1,2,3')));
+  });
+
+  test('mapAtParam: a coordinate that rounds to zero prints 0, never -0', () {
+    expect(mapAtParam(const MapAt(lat: -0.000001, lng: 0.000004, zoom: 12.004)),
+        '0,0,12');
+    expect(mapAtParam(const MapAt(lat: -0.0, lng: 0, zoom: 0)), '0,0,0');
+  });
 }

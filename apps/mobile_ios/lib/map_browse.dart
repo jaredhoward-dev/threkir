@@ -277,7 +277,9 @@ class MapAt {
 // A whole number prints without the ".0" Dart gives a double, as the web's
 // Number does.
 String _num(double n, int decimals) {
-  final s = double.parse(n.toStringAsFixed(decimals)).toString();
+  final rounded = double.parse(n.toStringAsFixed(decimals));
+  if (rounded == 0) return '0';
+  final s = rounded.toString();
   return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
 }
 
