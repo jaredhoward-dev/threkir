@@ -428,14 +428,25 @@ Future<void> loadParkCourseIntoRecorder(
 /// name, its distance, climb and surface, this season's fastest time and this
 /// month's runners. A card or a line picks its course: the map draws it over
 /// the others faded with "Start here" at its start, and a card pinned under
-/// the page offers Run this course and Board. The description, the website
+/// the page offers Run this course, Directions to the start and Course
+/// details; the phone's back closes that card before it leaves the park. The
+/// description, the website
 /// and the notices fold into About this park at the end. Mobile mirror of web
 /// `/parks/[region]/[park]`.
 class ParkScreen extends StatefulWidget {
   final ApiClient? api;
   final ParkListing listing;
 
-  const ParkScreen({super.key, required this.api, required this.listing});
+  /// Test seam for the picked course's directions; production opens the maps
+  /// app.
+  final Future<bool> Function(Uri uri)? launch;
+
+  const ParkScreen({
+    super.key,
+    required this.api,
+    required this.listing,
+    this.launch,
+  });
 
   @override
   State<ParkScreen> createState() => _ParkScreenState();
@@ -534,7 +545,7 @@ class _ParkScreenState extends State<ParkScreen> {
     }
   }
 
-  void _openBoard(ParkCourseListing c) => Navigator.of(context).push(
+  void _openCourse(ParkCourseListing c) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           settings: ScreenName.parkCourse.settings,
           builder: (_) => ParkCourseScreen(
@@ -601,7 +612,12 @@ class _ParkScreenState extends State<ParkScreen> {
         child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _load),
       );
     }
-    return DetailPage(
+    return PopScope(
+      canPop: pickedCourse == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _picked = null);
+      },
+      child: DetailPage(
       title: park.name,
       bottomBar: pickedCourse == null
           ? null
@@ -622,7 +638,12 @@ class _ParkScreenState extends State<ParkScreen> {
                   if (mounted) setState(() => _loadingRun = v);
                 },
               ),
-              onBoard: () => _openBoard(pickedCourse),
+              start: courseOffersWayfinding(pickedCourse.course.status)
+                  ? _startOf(pickedCourse)
+                  : null,
+              onDirections: (start) =>
+                  openCourseDirections(context, start, widget.launch),
+              onDetails: () => _openCourse(pickedCourse),
               onClose: () => setState(() => _picked = null),
             ),
       body: ListView(
@@ -687,7 +708,9 @@ class _ParkScreenState extends State<ParkScreen> {
                         _monthRunners[_courses[i].course.id],
                       ),
                       title: names[i],
-                      onTap: () => _pick(i),
+                      // A second tap on the picked card opens its course.
+                      onTap: () =>
+                          picked == i ? _openCourse(_courses[i]) : _pick(i),
                     ),
                   // Below the cards, so a line that arrives late never moves
                   // a card under a finger about to tap it. One line for the
@@ -742,6 +765,7 @@ class _ParkScreenState extends State<ParkScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -937,8 +961,8 @@ class _ParkCourseCard extends StatelessWidget {
 }
 
 /// The picked course, pinned under the park page: its whole name, its stats,
-/// this season's fastest time, Run this course and Board, and a close that
-/// returns to the plain park map.
+/// this season's fastest time, Run this course, Directions to the start,
+/// Course details and a close that returns to the plain park map.
 class _PickedCourseCard extends StatelessWidget {
   final ParkCourseListing course;
   final String title;
@@ -947,7 +971,12 @@ class _PickedCourseCard extends StatelessWidget {
   final ApiClient? api;
   final bool loadingRun;
   final void Function(ApiClient api, String routeId) onRun;
-  final VoidCallback onBoard;
+
+  /// Where the course starts; null when it is closed or has no line, and the
+  /// card then offers no directions.
+  final ({double lat, double lng})? start;
+  final ValueChanged<({double lat, double lng})> onDirections;
+  final VoidCallback onDetails;
   final VoidCallback onClose;
 
   const _PickedCourseCard({
@@ -959,7 +988,9 @@ class _PickedCourseCard extends StatelessWidget {
     required this.api,
     required this.loadingRun,
     required this.onRun,
-    required this.onBoard,
+    required this.start,
+    required this.onDirections,
+    required this.onDetails,
     required this.onClose,
   });
 
@@ -984,18 +1015,30 @@ class _PickedCourseCard extends StatelessWidget {
             label: Text(l10n.parksRunThisCourse),
           )
         : null;
-    final board = canRun
-        ? OutlinedButton.icon(
-            key: const Key('park-picked-board'),
-            onPressed: onBoard,
-            icon: const Icon(Icons.emoji_events_outlined),
-            label: Text(l10n.parksBoard),
+    final start = this.start;
+    final directions = start == null
+        ? null
+        : OutlinedButton.icon(
+            key: const Key('park-picked-directions'),
+            onPressed: () => onDirections(start),
+            icon: const Icon(Icons.directions),
+            label: Text(l10n.parksEndsDirectionsStart),
+          );
+    // One filled action: Run this course, else the course's own page.
+    final details = canRun
+        ? TextButton.icon(
+            key: const Key('park-picked-details'),
+            onPressed: onDetails,
+            icon: const Icon(Icons.chevron_right),
+            iconAlignment: IconAlignment.end,
+            label: Text(l10n.parksCourseDetails),
           )
         : FilledButton.icon(
-            key: const Key('park-picked-board'),
-            onPressed: onBoard,
-            icon: const Icon(Icons.emoji_events_outlined),
-            label: Text(l10n.parksBoard),
+            key: const Key('park-picked-details'),
+            onPressed: onDetails,
+            icon: const Icon(Icons.chevron_right),
+            iconAlignment: IconAlignment.end,
+            label: Text(l10n.parksCourseDetails),
           );
     return Material(
       color: theme.colorScheme.surfaceContainerHigh,
@@ -1068,7 +1111,7 @@ class _PickedCourseCard extends StatelessWidget {
                       Wrap(
                         spacing: 12,
                         runSpacing: 8,
-                        children: [?run, board],
+                        children: [?run, ?directions, details],
                       ),
                     ],
                   ),
@@ -1426,7 +1469,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
         child: _courseFailed
             ? AppErrorState(
                 key: const Key('park-course-read-failed'),
-                message: l10n.parksLoadFailed,
+                message: l10n.parksCourseLoadFailed,
                 onRetry: _retryCourse,
               )
             : _courseGone
@@ -1482,8 +1525,38 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       shape: course.courseShape,
     );
     final hasTurn = marks.any((k) => k.isTurn);
+    final instruction = zones == null
+        ? null
+        : courseBoxInstruction(l10n, zones,
+            hasTurn: hasTurn, laps: course.laps);
     return DetailPage(
       title: segment.name,
+      // Pinned, so the run is one tap away wherever the page is scrolled.
+      bottomBar: canNavigate
+          ? Material(
+              color: theme.colorScheme.surfaceContainerHigh,
+              elevation: 6,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: FilledButton.icon(
+                    key: const Key('park-course-run'),
+                    onPressed: _loadingRun
+                        ? null
+                        : () => _runThisCourse(api, routeId),
+                    icon: _loadingRun
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.directions_run),
+                    label: Text(l10n.parksRunThisCourse),
+                  ),
+                ),
+              ),
+            )
+          : null,
       actions: [
         AppBarAction(
           key: const Key('park-course-help'),
@@ -1579,67 +1652,6 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                   const SizedBox(height: 12),
                   Text(description, key: const Key('park-course-description')),
                 ],
-                if (ends != null) ...[
-                  const SizedBox(height: 16),
-                  CourseEndsCard(
-                    ends: ends,
-                    launch: widget.launch,
-                    // One filled action: Run this course when there is
-                    // one, the way to the start otherwise.
-                    primary: !canNavigate,
-                    instruction:
-                        zones == null
-                            ? null
-                            : courseBoxInstruction(l10n, zones,
-                                hasTurn: hasTurn, laps: course.laps),
-                  ),
-                ],
-                // Right under the way to the start, so the one filled
-                // action is in reach without scrolling past the page.
-                if (canNavigate || canShare) ...[
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      if (canNavigate)
-                        FilledButton.icon(
-                          key: const Key('park-course-run'),
-                          onPressed: _loadingRun
-                              ? null
-                              : () => _runThisCourse(api, routeId),
-                          icon: _loadingRun
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2),
-                                )
-                              : const Icon(Icons.directions_run),
-                          label: Text(l10n.parksRunThisCourse),
-                        ),
-                      if (canShare)
-                        Builder(
-                          builder: (anchor) => canNavigate || zones != null
-                              ? OutlinedButton.icon(
-                                  key: const Key('park-course-share-gpx'),
-                                  onPressed: _sharingGpx
-                                      ? null
-                                      : () => _shareGpx(anchor),
-                                  icon: const Icon(Icons.ios_share),
-                                  label: Text(l10n.parksShareGpx),
-                                )
-                              : FilledButton.icon(
-                                  key: const Key('park-course-share-gpx'),
-                                  onPressed: _sharingGpx
-                                      ? null
-                                      : () => _shareGpx(anchor),
-                                  icon: const Icon(Icons.ios_share),
-                                  label: Text(l10n.parksShareGpx),
-                                ),
-                        ),
-                    ],
-                  ),
-                ],
                 if (geometry.length >= 2) ...[
                   const SizedBox(height: 16),
                   KeyedSubtree(
@@ -1666,6 +1678,40 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     key: const Key('park-course-attribution'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (instruction != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    instruction,
+                    key: const Key('course-ends-instruction'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+                if (ends != null) ...[
+                  const SizedBox(height: 20),
+                  CourseEndsCard(
+                    ends: ends,
+                    launch: widget.launch,
+                    gettingThere: wayfinding ? guide?.gettingThere : null,
+                    // One filled action: Run this course when there is
+                    // one, the way to the start otherwise.
+                    primary: !canNavigate,
+                  ),
+                ],
+                if (canShare) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Builder(
+                      builder: (anchor) => OutlinedButton.icon(
+                        key: const Key('park-course-share-gpx'),
+                        onPressed:
+                            _sharingGpx ? null : () => _shareGpx(anchor),
+                        icon: const Icon(Icons.ios_share),
+                        label: Text(l10n.parksShareGpx),
+                      ),
                     ),
                   ),
                 ],
@@ -2022,7 +2068,6 @@ class _CourseRouteGuide extends StatelessWidget {
     final view = routeGuideView(guide);
     final lines = [for (final l in view.summary) formatGuideLine(l, fmt)];
     final checked = checkedAt;
-    final gettingThere = guide.gettingThere;
     return Column(
       key: const Key('park-course-guide'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2054,16 +2099,6 @@ class _CourseRouteGuide extends StatelessWidget {
             child: Text(l10n.parkGuidePending,
                 style: theme.textTheme.bodyMedium),
           ),
-        if (gettingThere != null) ...[
-          const SizedBox(height: 12),
-          Semantics(
-            header: true,
-            child: Text(l10n.parkGuideGettingThere,
-                style: theme.textTheme.titleSmall),
-          ),
-          const SizedBox(height: 4),
-          Text(gettingThere, key: const Key('park-course-guide-getting-there')),
-        ],
         const SizedBox(height: 12),
         Column(
           key: const Key('park-course-guide-steps'),

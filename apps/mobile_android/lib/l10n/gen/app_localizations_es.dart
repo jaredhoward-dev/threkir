@@ -23100,7 +23100,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Mostrar el recorrido completo';
 
   @override
-  String get parksEndsTitle => 'Puntos de salida y meta';
+  String get parksCourseLoadFailed => 'No se pudo cargar este recorrido.';
 
   @override
   String get parksEndsCopy => 'Copiar';
@@ -23130,9 +23130,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get parksEndsDirectionsFinish => 'Cómo llegar a la meta';
-
-  @override
-  String get parksEndsDirectionsStartFinish => 'Cómo llegar a la salida y meta';
 
   @override
   String get parksLegendCheckpoints =>
@@ -23169,9 +23166,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get parksEndsGetDirections => 'Cómo llegar a la salida';
-
-  @override
-  String get parksEndsCoordinates => 'Coordenadas';
 
   @override
   String get parksTurnAround => 'Media vuelta';
@@ -23326,7 +23320,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksStartHere => 'Salida aquí';
 
   @override
-  String get parksBoard => 'Clasificación';
+  String get parksCourseDetails => 'Detalles del recorrido';
 
   @override
   String get eventCourseLinesMapBoth =>

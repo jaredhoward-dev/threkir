@@ -1669,8 +1669,10 @@ void main() {
     });
 
     testWidgets('a card picks its course: the map draws it with Start here, '
-        'and a card offers Run this course and Board', (tester) async {
+        'and a card offers Run this course, Directions to the start and '
+        'Course details', (tester) async {
       tallView(tester);
+      final opened = <Uri>[];
       final api = _ParksApi(
         courses: [
           _course(id: 'a', name: 'Lake Loop', routeId: 'route-1'),
@@ -1683,6 +1685,10 @@ void main() {
       await tester.pumpWidget(_host(ParkScreen(
         api: api,
         listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+        launch: (uri) async {
+          opened.add(uri);
+          return true;
+        },
       )));
       await _settle(tester);
       expect(find.byKey(const Key('park-picked-course')), findsNothing);
@@ -1699,7 +1705,14 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('park-picked-run')), findsOneWidget);
-      expect(find.byKey(const Key('park-picked-board')), findsOneWidget);
+      expect(find.text('Directions to the start'), findsOneWidget);
+      expect(find.text('Course details'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('park-picked-directions')));
+      await _settle(tester);
+      // Straight to the maps app, at the course's own start.
+      expect(opened, hasLength(1));
+      expect(opened.single.host, anyOf('www.google.com', 'maps.apple.com'));
+      expect(find.byType(ParkCourseScreen), findsNothing);
       expect(find.byKey(const Key('park-overview-start-here-label')), findsOneWidget);
       expect(
         tester.widget<ParkCoursesOverviewMap>(find.byType(ParkCoursesOverviewMap)).selected,
@@ -1713,11 +1726,55 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('park-course-b')));
       await _settle(tester);
-      // No official route on Bluff, so Board is the one action.
+      // No official route on Bluff, so Course details is the filled action
+      // and the way to its start is still on the card.
       expect(find.byKey(const Key('park-picked-run')), findsNothing);
-      await tester.tap(find.byKey(const Key('park-picked-board')));
+      expect(find.byKey(const Key('park-picked-directions')), findsOneWidget);
+      expect(
+        tester.widget(find.byKey(const Key('park-picked-details'))),
+        isA<FilledButton>(),
+      );
+      await tester.tap(find.byKey(const Key('park-picked-details')));
       await _settle(tester);
       expect(find.byType(ParkCourseScreen), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a second tap on the picked card opens its course', (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(),
+        listing: _park(id: 'p1', name: 'Deep Run Park'),
+      )));
+      await _settle(tester);
+      await tester.tap(find.text('Lake Loop'));
+      await _settle(tester);
+      expect(find.byType(ParkCourseScreen), findsNothing);
+      await tester.tap(find.text('Lake Loop').first);
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ParkCourseScreen), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets("the phone's back closes the picked card before the park", (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(),
+        listing: _park(id: 'p1', name: 'Deep Run Park'),
+      )));
+      await _settle(tester);
+      await tester.tap(find.text('Lake Loop'));
+      await _settle(tester);
+      expect(find.byKey(const Key('park-picked-course')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(find.byKey(const Key('park-picked-course')), findsNothing);
+      expect(find.byType(ParkScreen), findsOneWidget);
       await _unmount(tester);
     });
 
@@ -2023,9 +2080,9 @@ void main() {
       await tester.tap(find.text('Lake Loop'));
       await _settle(tester);
       await tester.pump(const Duration(seconds: 1));
-      // The card picks the course; Board is what opens the course.
+      // The card picks the course; Course details opens it.
       expect(find.byType(ParkCourseScreen), findsNothing);
-      await tester.tap(find.byKey(const Key('park-picked-board')));
+      await tester.tap(find.byKey(const Key('park-picked-details')));
       await _settle(tester);
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(ParkCourseScreen), findsOneWidget);
@@ -2460,7 +2517,15 @@ void main() {
         ),
         findsOneWidget,
       );
+      // The way in is said once, with the directions, not again in the guide.
       expect(find.text('Park by the boathouse.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('course-ends')),
+          matching: find.text('Park by the boathouse.'),
+        ),
+        findsOneWidget,
+      );
       final steps = find.byKey(const Key('park-course-guide-steps'));
       expect(
         find.descendant(of: steps, matching: find.text('Start on Lake Trail.')),
@@ -2711,7 +2776,7 @@ void main() {
     for (final (shape, finishBearing) in [('out_and_back', 180.0), ('loop', 0.0)]) {
       testWidgets(
           'a $shape at one spot is one start box, flagged, with one sentence '
-          'and the coordinates folded away', (tester) async {
+          'under the map and the coordinates in sight', (tester) async {
       tallView(tester);
       await tester.pumpWidget(
         _host(
@@ -2762,14 +2827,22 @@ void main() {
         'Start recording in the start box. Follow the arrows and '
         'finish back in it.',
       );
-      expect(find.byKey(const Key('course-ends-get-directions')), findsOneWidget);
-      expect(find.byKey(const Key('course-ends-start-finish-coords')),
-          findsNothing);
-      await tester.ensureVisible(find.text('Coordinates'));
-      await tester.tap(find.text('Coordinates'));
-      await _settle(tester);
+      // In trip order: the map, the sentence about its box, then the way there.
+      final map = tester.getBottomLeft(find.byKey(const Key('park-course-map')));
+      final sentence =
+          tester.getTopLeft(find.byKey(const Key('course-ends-instruction')));
+      final directions =
+          tester.getTopLeft(find.byKey(const Key('course-ends-get-directions')));
+      expect(sentence.dy, greaterThan(map.dy));
+      expect(directions.dy, greaterThan(sentence.dy));
+      expect(find.text('Getting there'), findsOneWidget);
       expect(find.byKey(const Key('course-ends-start-finish-coords')),
           findsOneWidget);
+      expect(find.byKey(const Key('course-ends-start-finish-copy')),
+          findsOneWidget);
+      // The button above is the way to the start; the row does not repeat it.
+      expect(find.byKey(const Key('course-ends-start-finish-directions')),
+          findsNothing);
       await _unmount(tester);
     });
     }
@@ -2942,7 +3015,7 @@ void main() {
       expect(find.byKey(const ValueKey('park-course-boxes')), findsNothing);
       expect(find.byKey(const ValueKey('park-course-ends')), findsOneWidget);
       expect(find.byKey(const Key('course-ends-instruction')), findsNothing);
-      expect(find.byKey(const Key('course-ends-get-directions')), findsNothing);
+      expect(find.byKey(const Key('course-ends-get-directions')), findsOneWidget);
       expect(
         find.byKey(const Key('park-course-legend-start-finish')),
         findsOneWidget,
@@ -3511,7 +3584,7 @@ void main() {
       expect(find.byKey(const Key('park-course-report-sheet')), findsOneWidget);
     }
 
-    testWidgets('sits at the foot of the page, after the boards, not beside Run this course', (
+    testWidgets('sits at the foot of the page, after the boards; Run this course is pinned under the page', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 4000);
@@ -3531,7 +3604,14 @@ void main() {
       final run = tester.getTopLeft(find.byKey(const Key('park-course-run')));
       final boards = tester.getTopLeft(find.byKey(const Key('park-board-controls')));
       expect(report.dy, greaterThan(boards.dy));
-      expect(report.dy, greaterThan(run.dy));
+      expect(run.dy, greaterThan(report.dy));
+      expect(
+        find.ancestor(
+          of: find.byKey(const Key('park-course-run')),
+          matching: find.byType(ListView),
+        ),
+        findsNothing,
+      );
       expect(find.text('Report a problem with this course'), findsOneWidget);
       await _unmount(tester);
     });
