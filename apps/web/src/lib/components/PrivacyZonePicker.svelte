@@ -2,6 +2,7 @@
 	import type * as GeoJSON from 'geojson';
 	import { onMount, onDestroy } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 	import {
@@ -72,8 +73,6 @@
 		});
 
 		stopResizeWatch = watchMapResize(mapEl, map);
-
-		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
 		map.on('click', (e) => {
 			setMarker(e.lngLat.lat, e.lngLat.lng);
@@ -199,7 +198,10 @@
 	<p class="hint">{m('privacyZonePicker.hint')}</p>
 
 	{#if mapConsented}
-		<div class="map" bind:this={mapEl}></div>
+		<div class="map-frame">
+			<div class="map" bind:this={mapEl}></div>
+			<MapControlStack idPrefix="privacy-zone" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={useCurrentLocation} locating={geoBusy} />
+		</div>
 	{:else}
 		<!--
 			audit/cookie-consent: MapTiler logs the requester IP per tile
@@ -219,11 +221,6 @@
 	{/if}
 
 	<div class="controls">
-		<button type="button" class="btn btn-outline" onclick={useCurrentLocation} disabled={geoBusy}>
-			<span class="material-symbols" aria-hidden="true">my_location</span>
-			{geoBusy ? m('privacyZonePicker.locating') : m('privacyZonePicker.useCurrentLocation')}
-		</button>
-
 		<label class="radius">
 			<span>{radiusParts.before}<strong>{m('privacyZonePicker.radiusMeters', { meters: radius })}</strong>{radiusParts.after}</span>
 			<input
@@ -260,6 +257,10 @@
 		margin: 0;
 		color: var(--color-text-secondary);
 		font-size: 0.9rem;
+	}
+
+	.map-frame {
+		position: relative;
 	}
 
 	.map {
@@ -306,12 +307,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-md);
 		align-items: center;
-	}
-
-	.controls .btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
 	}
 
 	.radius {
