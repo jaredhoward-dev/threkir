@@ -18,6 +18,9 @@
 // scratch copy of OSM data, and the park's snapshot.json is the reviewed one):
 //   node scripts/parks/scout.mjs --save /tmp/x.json scripts/parks/catalogue/us-va/deep-run
 //   node scripts/parks/scout.mjs --from /tmp/x.json --name "Deep Run Park"
+// Each pick says how far its start sits from the nearest public car park the
+// same query fetched (`nwr[amenity=parking]`, issue #1431); a response saved
+// before that has none, and the report says so.
 // Options: --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
 // has shut), --distances 5k,10k, --json (machine-readable picks),
 // --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
@@ -39,7 +42,7 @@ import { readIfExists } from './lib/read_if_exists.mjs';
 import { JOIN_MAX_M } from './lib/course_geometry.mjs';
 import { NEAR_MISS_MAX_M, addLandManagerConnectors, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
 import { LEAD_IN_MIN_M } from './lib/golive_gate.mjs';
-import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance } from './lib/scout_routes.mjs';
+import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance, startParking } from './lib/scout_routes.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 
@@ -126,7 +129,8 @@ async function main() {
 		body = answer.body;
 		if (typeof opts.save === 'string') fs.writeFileSync(opts.save, JSON.stringify(body));
 	}
-	const { ways, nodes } = parseOverpass(body);
+	const { ways, nodes, lots } = parseOverpass(body);
+	const sawLots = body.elements.some((/** @type {any} */ el) => el?.tags?.amenity === 'parking');
 	const built = addLandManagerConnectors(ways, nodes, parkSpec?.trail_review, () => JSON.parse(readIfExists(path.join(rest[0], 'snapshot.json')) ?? '{}').land_manager_lines);
 	if (built) {
 		for (const u of built.unsourced) console.warn(`Land-manager connector ${u.spec.nodes.join('-')} ${u.why}; left out of the network.`);
@@ -166,10 +170,10 @@ async function main() {
 		}),
 	);
 	if (opts.json) {
-		const out = picks.map((p) => (p.lap ? { ...p, ...lapWays(net, p.lap) } : p));
-		console.log(JSON.stringify({ name, checks: net.checks, warnings: net.warnings, picks: out }, null, 1));
+		const out = picks.map((p) => (p.lap ? { ...p, ...lapWays(net, p.lap), startParking: sawLots ? startParking(net, p, lots) : null } : p));
+		console.log(JSON.stringify({ name, checks: net.checks, warnings: net.warnings, lots: sawLots ? lots : null, picks: out }, null, 1));
 	} else {
-		console.log(formatReport(name ?? 'Scouted area', net, picks, leadInM));
+		console.log(formatReport(name ?? 'Scouted area', net, picks, leadInM, sawLots ? lots : null));
 	}
 }
 

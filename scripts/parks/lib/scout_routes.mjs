@@ -33,7 +33,7 @@
 // Unit tests: scout_routes.test.mjs.
 
 import { JOIN_MAX_M, RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
-import { BACKTRACK_MAX, LEAD_IN_MIN_M, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS, backtrackShare } from './golive_gate.mjs';
+import { BACKTRACK_MAX, LEAD_IN_MIN_M, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS, PARKING_MAX_M, backtrackShare } from './golive_gate.mjs';
 import { distanceToLineM } from './road_proximity.mjs';
 
 /** The backtracking share up to which a lap rates Maybe (#1430); over it, Drop. */
@@ -634,6 +634,31 @@ function pointAlong(line, m) {
 }
 
 /**
+ * Where the build's cut puts a pick's start: `runM` = (distance - laps x lap) / 2
+ * up its lead-in from the lap (null with no lead-in), and how far that is from
+ * the nearest public car park the scout saw (`parseOverpass`'s `lots`; null
+ * when there are none). A start over the gate's `PARKING_MAX_M` from every lot
+ * is one the gate's `parking` check would hold (issue #1431).
+ *
+ * @param {Network} net
+ * @param {Pick} pick
+ * @param {import('./scout_network.mjs').Lot[]} lots
+ * @returns {{ start: { lat: number, lng: number }, lot: import('./scout_network.mjs').Lot | null, m: number | null, held: boolean } | null}
+ */
+export function startParking(net, pick, lots) {
+	if (!pick.lap?.leadIn || pick.laps === null) return null;
+	const runM = (RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (pick.distance)] - pick.laps * pick.lap.walkM) / 2;
+	const line = pick.lap.leadIn.walk.map((id) => ({ lat: net.nodes[String(id)].lat, lng: net.nodes[String(id)].lon }));
+	const start = pointAlong(line, runM);
+	let best = null;
+	for (const lot of lots) {
+		const m = haversineM(start, lot);
+		if (best === null || m < best.m) best = { lot, m };
+	}
+	return { start, lot: best?.lot ?? null, m: best === null ? null : Math.round(best.m), held: best === null || best.m > PARKING_MAX_M };
+}
+
+/**
  * `lap` with `leadIn` attached and its walk and pins starting where the
  * lead-in meets it.
  *
@@ -772,8 +797,9 @@ export function cell(pick) {
  * @param {Network} net
  * @param {Array<Pick & { truncated?: boolean }>} picks
  * @param {number} [leadInM] the `leadInM` the picks were planned with
+ * @param {import('./scout_network.mjs').Lot[] | null} [lots] the public car parks the scout saw; null for a response that holds none
  */
-export function formatReport(name, net, picks, leadInM = LEAD_IN_M) {
+export function formatReport(name, net, picks, leadInM = LEAD_IN_M, lots = null) {
 	const lines = [
 		`## ${name}`,
 		'',
@@ -800,7 +826,13 @@ export function formatReport(name, net, picks, leadInM = LEAD_IN_M) {
 		lines.push(`- **${p.distance}**: ${shape}${spur}; joins the lap at node ${p.lap.start}.`);
 		lines.push(`  - osm_ways: ${JSON.stringify(osmWays)}`);
 		const runM = p.laps === null ? 0 : (RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (p.distance)] - p.laps * p.lap.walkM) / 2;
-		if (p.lap.leadIn) lines.push(`  - lead_in_via: ${JSON.stringify(p.lap.leadIn.via)} (${Math.round(p.lap.leadIn.m)} m; the build's cut puts the start about ${Math.round(runM)} m up it)`);
+		if (p.lap.leadIn) {
+			lines.push(`  - lead_in_via: ${JSON.stringify(p.lap.leadIn.via)} (${Math.round(p.lap.leadIn.m)} m; the build's cut puts the start about ${Math.round(runM)} m up it)`);
+			const sp = lots === null ? null : startParking(net, p, lots);
+			if (sp === null) lines.push('  - start to car park: unknown; the response holds no public car park (one saved before the scout asked for them has none).');
+			else if (sp.lot === null || sp.m === null) lines.push(`  - no public car park in the scouted area: the gate's parking check holds a start over ${PARKING_MAX_M} m from one.`);
+			else lines.push(`  - start ${sp.m} m from public car park ${sp.lot.id}${sp.held ? `, over the gate's ${PARKING_MAX_M} m: the parking check would hold it` : ''}; a race starts at a lot where the trail allows (#1431).`);
+		}
 		else if (p.lap.leadIn === null) lines.push(`  - no trail off the lap reaches ${Math.round(runM + leadInM)} m for a lead-in: pick a start on a way the lap does not walk, or the start lands on the loop.`);
 		if ('leadInProblem' in p && p.leadInProblem) lines.push(`  - Drop: ${p.leadInProblem}; the build would refuse it or the gate hold it (lead_in).`);
 		lines.push(`  - loop_via: ${JSON.stringify(p.lap.loopVia)} (${km(p.lap.walkM)} as walked)`);

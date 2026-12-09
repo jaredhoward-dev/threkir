@@ -7,8 +7,8 @@ import test from 'node:test';
 import { JOIN_MAX_M, pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
 import { BACKTRACK_MAX, LONG_LAP_MIN_M, backtrackShare } from './golive_gate.mjs';
 import { buildNetwork } from './scout_network.mjs';
-import { LEAD_IN_M, MAYBE_MAX, bestLap, cell, findCycles, formatReport, lapWays, leadInProblem, planDistance, rate } from './scout_routes.mjs';
-import { graph } from './scout_test_graphs.mjs';
+import { LEAD_IN_M, MAYBE_MAX, bestLap, cell, findCycles, formatReport, lapWays, leadInProblem, planDistance, rate, startParking } from './scout_routes.mjs';
+import { M_PER_DEG, graph } from './scout_test_graphs.mjs';
 
 const near = (/** @type {number} */ a, /** @type {number} */ b, tol = 1) => assert.ok(Math.abs(a - b) < tol, `${a} is not within ${tol} of ${b}`);
 
@@ -149,6 +149,33 @@ test("a marathon takes the gate's three laps at most, each at least its long-lap
 	assert.equal(pick.laps, 3);
 	assert.equal(pick.rating, 'Build');
 	assert.ok(/** @type {number} */ (pick.lap?.lapM) >= LONG_LAP_MIN_M);
+});
+
+test("startParking puts the start where the build's cut does and measures it to the nearest public car park", () => {
+	const g = graph();
+	const lapM = 5000 - 2 * LEAD_IN_M;
+	const ring = g.ring(1, 0, 0, lapM / 4, lapM / 4 / 4);
+	g.node(900, 0, -200);
+	g.way([ring[0], 900]);
+	const net = buildNetwork(g);
+	const pick = planDistance(net, '5k');
+	assert.equal(pick.rating, 'Build');
+	const lot = (/** @type {string} */ id, /** @type {number} */ x, /** @type {number} */ y) => ({ id, lat: y / M_PER_DEG, lng: x / M_PER_DEG, tags: { amenity: 'parking' } });
+	const near = startParking(net, pick, [lot('way/1', 0, -60), lot('way/2', 0, -1000)]);
+	assert.ok(near && near.lot && near.m !== null);
+	assert.equal(near.lot.id, 'way/1');
+	assert.ok(near.m >= 30 && near.m <= 40, `the start sits about 25 m down the 200 m spur, so about 35 m from a lot 60 m down it, not ${near.m}`);
+	assert.equal(near.held, false);
+	const far = startParking(net, pick, [lot('way/2', 0, -1000)]);
+	assert.ok(far && far.held && far.m !== null && far.m > 900, 'over PARKING_MAX_M, the gate would hold it');
+	const none = startParking(net, pick, []);
+	assert.deepEqual(none && { lot: none.lot, m: none.m, held: none.held }, { lot: null, m: null, held: true });
+	assert.equal(startParking(net, planDistance(net, '5k', { leadInM: 0 }), [lot('way/1', 0, -60)]), null, 'no lead-in, no start to measure');
+	const report = formatReport('P', net, [pick], LEAD_IN_M, [lot('way/1', 0, -60)]);
+	assert.match(report, /- start 3\d m from public car park way\/1; a race starts at a lot where the trail allows/);
+	assert.match(formatReport('P', net, [pick], LEAD_IN_M, []), /no public car park in the scouted area/);
+	assert.match(formatReport('P', net, [pick], LEAD_IN_M, null), /start to car park: unknown; the response holds no public car park/);
+	assert.match(formatReport('P', net, [pick]), /start to car park: unknown/, 'told nothing, the report says so');
 });
 
 test('a network with no loop gives no pick', () => {
