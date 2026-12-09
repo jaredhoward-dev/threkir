@@ -26,6 +26,7 @@
 
 import { renderShareRunHeadTags, type ShareRunMeta } from './share_run_meta';
 import { spliceIntoHead, stripStaleHeadSignals, type HeadSignal } from './head_splice';
+import { spliceShareFallback } from './share_body_fallback';
 
 export function injectShareRunMeta(
 	spaShellHtml: string,
@@ -34,5 +35,6 @@ export function injectShareRunMeta(
 	const newTags = renderShareRunHeadTags(meta);
 	const signals: HeadSignal[] = ['title', 'social', 'canonical'];
 	if (meta.jsonLd) signals.push('jsonLd');
-	return spliceIntoHead(stripStaleHeadSignals(spaShellHtml, signals), newTags);
+	const withHead = spliceIntoHead(stripStaleHeadSignals(spaShellHtml, signals), newTags);
+	return spliceShareFallback(withHead, { title: meta.title, description: meta.description });
 }

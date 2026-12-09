@@ -323,6 +323,8 @@
 		path.startsWith('/share/') ||
 		path.startsWith('/live/') ||
 		path.startsWith('/learn') ||
+		// Search-intent landing pages: public marketing, the learn chrome.
+		path.startsWith('/running/') ||
 		path.startsWith('/clubs/join/') ||
 		path.startsWith('/challenges/join/') ||
 		path.startsWith('/coaching/accept/');

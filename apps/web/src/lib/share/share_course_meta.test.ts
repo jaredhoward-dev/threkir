@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	buildCourseGuideText,
 	buildCourseJsonLd,
+	buildCourseLongDescription,
 	buildCourseShareCanonical,
 	buildCourseShareDescription,
 	buildCourseShareTitle,
@@ -175,6 +176,30 @@ test('the route guide is the JSON-LD description\'s indexable text, in English',
 	);
 	const ld = JSON.parse(buildCourseJsonLd(c({ route_guide: GUIDE }), { key: KEY, base: SITE }));
 	assert.match(ld.description, /Start on Lake Trail\. Run the loop clockwise\./);
+});
+
+test('a draft guide\'s caveat appears once in the long description and the JSON-LD', () => {
+	const draft = c({ route_guide: GUIDE });
+	const long = buildCourseLongDescription(draft);
+	assert.equal(
+		long,
+		'5.1 km loop course at Fixture State Park, Virginia. Run it any time: every run that covers it ' +
+			'is timed on a yearly leaderboard. Route guide: drafted from map data, not yet checked on the ' +
+			'ground. Start on Lake Trail. Run the loop clockwise. 5.1 km: finish.',
+	);
+	assert.equal(long.match(/not yet checked on the ground/gi)?.length, 1);
+	const ld = JSON.parse(buildCourseJsonLd(draft, { key: KEY, base: SITE }));
+	assert.equal(ld.description, long);
+});
+
+test('a checked guide opens with its checked date; a course with no guide keeps the short description', () => {
+	const checked = c({ route_guide: GUIDE, route_guide_checked_at: '2026-12-01' });
+	assert.match(
+		buildCourseLongDescription(checked),
+		/ Route guide: checked on the ground on 2026-12-01\. Start on Lake Trail\./,
+	);
+	assert.equal(buildCourseLongDescription(c()), buildCourseShareDescription(c()));
+	assert.equal(buildCourseLongDescription(null), buildCourseShareDescription(null));
 });
 
 test('a closed course gives its route guide to no description, JSON-LD included', () => {

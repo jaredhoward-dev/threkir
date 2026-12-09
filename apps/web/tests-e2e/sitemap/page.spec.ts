@@ -14,7 +14,8 @@ import { allSitemapLocs, sitemapChildPaths } from '../fixtures/sitemap';
  *   - The index exists at /sitemap.xml and every child it lists is a
  *     valid <urlset> on the same canonical origin.
  *   - Content-Type is application/xml.
- *   - Top-level surfaces (/, /feed, /explore, /segments) appear.
+ *   - Top-level surfaces (/, /explore, /segments, /compare) appear, and the
+ *     signed-in /feed does not.
  *   - At least one seeded public run + route appear via their share URLs.
  *   - robots.txt advertises the sitemap by an absolute URL so crawlers find it.
  */
@@ -55,15 +56,23 @@ test.describe('/sitemap.xml — prerendered SEO sitemap', () => {
 
 	test('top-level surfaces are present', async ({ request }) => {
 		const body = (await allSitemapLocs(request)).map((l) => `<loc>${l}</loc>`).join('\n');
-		// Each of the four top-level surfaces should appear. The host
-		// is whatever PUBLIC_SITE_URL is set to at build time (defaults
-		// to threkir.com); match the path suffix to stay env-agnostic.
+		// The host is whatever PUBLIC_SITE_URL is set to at build time
+		// (defaults to threkir.com); match the path suffix to stay
+		// env-agnostic.
 		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/<\/loc>/);
-		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/feed<\/loc>/);
 		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/explore<\/loc>/);
+		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/compare<\/loc>/);
 		// The segment catalogue — world-readable curated content that was
 		// crawl-invisible until decisions.md § 677.
 		expect(body).toMatch(/<loc>https?:\/\/[^<]+\/segments<\/loc>/);
+	});
+
+	test('a signed-in surface is not listed', async ({ request }) => {
+		// /feed redirects a signed-out reader to /login, so a crawler sent
+		// there indexes nothing; the route registry classes it disallowed
+		// (decisions § 2896).
+		const body = (await allSitemapLocs(request)).map((l) => `<loc>${l}</loc>`).join('\n');
+		expect(body).not.toMatch(/<loc>https?:\/\/[^<]+\/feed<\/loc>/);
 	});
 
 	test('individual segment pages are NOT enumerated', async ({ request }) => {

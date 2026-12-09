@@ -36,13 +36,17 @@ Lambdas, not a change to the builders. The English still has to be correct
 English: a count agrees with its noun through `englishCount` in
 `share_meta.ts`. `src/lib/i18n/english_text_guard.test.ts` lists each share
 module as English by design, with this reason, and fails any other `src/lib`
-module that carries English prose a reader would see.
+module that carries English prose a reader would see. The served body's no-JS
+text (below) is built from the same head object, so it is English for the same
+reason.
 
 ## Per-surface render map
 
 | Surface | Mode | `<head>` owner | Structured data |
 |---|---|---|---|
-| `/` landing | prerendered | `SeoHead.svelte` + `+page.ts` | `Organization` + `WebSite` |
+| `/` landing | prerendered | `SeoHead.svelte` + `+page.ts` | `Organization` + `WebSite` + one `MobileApplication` per live store listing in `marketing/platforms.ts` (no `FAQPage`: the page shows no FAQ) |
+| `/running/[slug]` | prerendered (`entries()` over `src/lib/running/pages/*.md`) | `SeoHead.svelte` + `noindex` while the page's `approved` is not `true` | — (search-intent landing pages; draft copy is `noindex` and out of the sitemap until the owner approves it, see below) |
+| `/privacy`, `/terms`, `/cookie-notice`, `/health-data-notice` | prerendered (static legal text: no session, locale or data read) | `SeoHead.svelte` + `+page.ts` | — |
 | `/learn/[slug]` | prerendered (`entries()`) | inline `<svelte:head>` + `buildGuideJsonLd` | `Article` (with an embedded `BreadcrumbList`) |
 | `/learn` | prerendered | inline `<svelte:head>` + `buildLearnCollectionJsonLd` | `CollectionPage` (with an embedded `BreadcrumbList` + an `ItemList` of the guides listed) |
 | `/learn/category/[category]` | prerendered (`entries()`) | inline `<svelte:head>` + `buildLearnCollectionJsonLd` | `CollectionPage` (with an embedded `BreadcrumbList` + an `ItemList` of the guides listed) |
@@ -94,6 +98,33 @@ at. `src/lib/share/spa_shell_head_signals.test.ts` measures the shell's four
 head signals, all still zero, so the four strips in the share injectors are
 still acting on nothing.
 
+**The `MobileApplication` nodes are derived, not written.** `buildMobileApplicationJsonLd`
+(`share/site_meta.ts`) reads the platform registry and emits one node per
+`live` platform with a store URL, folding platforms that share a listing
+(iPhone + Apple Watch) into one node naming both operating systems. A listing
+reaches the JSON-LD the same moment the landing page's platform strip links
+to it. `applicationCategory` is `HealthApplication` because both stores file
+the app under Health & Fitness; the offer is a price of 0 because the app is
+free to install and Pro is an optional in-app subscription
+([paywall.md](paywall.md)). There is deliberately no `aggregateRating`: the
+repo holds no rating to state.
+
+**The `/running/<slug>` landing pages are owner-approved copy, gated fail-closed.**
+Each is a markdown file under `apps/web/src/lib/running/pages/` (the Learn
+guides' shape, served in the learn chrome) for a search a runner makes: a free
+GPS run tracker, a training plan generator, a route planner. A page links to
+the Learn guide that already answers a nearby question rather than repeating
+it (couch-to-5K and park-course timing are Learn guides, so they have no
+landing page). Its frontmatter carries `approved: false` until the owner
+signs off the copy; until then the page renders `<meta name="robots"
+content="noindex">` and `landingPageEntries` (`share/sitemap.ts`) leaves it
+out of the `pages` sitemap. Approving is one word in the frontmatter. The
+draft prose is English only; unlike the guides, nothing yet requires a
+translation per locale, so translating the approved copy is owed with the
+approval. `running/landing_pages.test.ts` checks the frontmatter and the
+sitemap filter; `seo/prerendered_head_contract.test.ts` checks the built
+pages.
+
 Two rows above are easy to misread, and both were wrong in this table before:
 
 - **`/clubs/*`, `/events/[id]`, `/live/[id]`, `/recap/*` are NOT auth-gated.**
@@ -123,8 +154,10 @@ Two rows above are easy to misread, and both were wrong in this table before:
   course map is behind `requireExplicitConsent`, as on the route share page.
   Its written text is the course's **route guide** (issue #1344, decisions
   § 2448): the page body lists it in the reader's language, the JSON-LD
-  `description` carries it in canonical English (`buildCourseGuideText`, from
-  `GUIDE_EN`), and while nobody has checked it at the park the meta
+  `description` and the served body's no-JS text carry it in canonical English
+  (`buildCourseLongDescription`: the course summary, then "Route guide:" and
+  `buildCourseGuideText` from `GUIDE_EN`, whose own first line says draft or
+  checked, once), and while nobody has checked it at the park the meta
   description ends "Route guide: drafted from map data, not yet checked on the
   ground." so search text never presents a draft as verified.
   The `/parks` index and the park pages stay CSR and out of the sitemap for
@@ -226,6 +259,32 @@ Lambda-answered share page and a shell-booted page from a production build,
 and `tests-e2e/cross-cutting/head-tags-unique.spec.ts` the same shapes on the
 dev server, signed in where the branch can differ; both assert one canonical,
 one `og:url` and no owned tag twice.
+
+### Visible text for readers that run no JavaScript
+
+The shell's body is only the SvelteKit boot script, so a share page used to
+serve a correct head over an empty body: a crawler or unfurler that runs no
+JavaScript saw no text at all. Every share injector now also splices a small
+block straight after `<body>`, before the app's mount element
+(`share/share_body_fallback.ts`):
+
+```html
+<main id="share-fallback"><h1>{title, without " — Threkir"}</h1><p>{description}</p></main>
+```
+
+It is built from the head object the injector already has, so it says what the
+meta description says: `injectShareRunMeta` (run and badge),
+`injectShareRouteMeta`, `injectShareRecapMeta`, and `injectEntityHead` for
+every `share-entity` route. A course's paragraph is `buildCourseLongDescription`,
+the same text as its JSON-LD description, route guide included. Every value is
+escaped with `escapeHtml`, because titles carry user content. `notFoundShell`
+passes no body, so a page that says the entity is gone carries no text about
+it, and a document with no `</head>` before its `<body>` is returned unchanged,
+as the head splice does. The client removes `#share-fallback` in
+`hooks.client.ts`'s `init`, beside the head hand-off above and before the app
+mounts, so a browser never shows it next to the rendered page.
+`share/share_body_fallback.test.ts` pins the placement, the escaping, the
+not-found case and the removal.
 
 ### Deploying a change to the shell filename
 
@@ -546,9 +605,12 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
 ## Crawl & redirect contract
 
 - **`/robots.txt`** (`robots.txt/+server.ts`, prerendered from
-  `#lib/share/robots.ts`) — allows `/`, disallows the auth-gated app paths
-  (`/dashboard`, `/settings`, …) plus the signed-out-but-`noindex` `/help` and
-  `/nutrition`; `/share/*` is allowed. Its `Sitemap:` line is absolute,
+  `#lib/share/robots.ts`) — allows `/`, then one `Disallow` prefix per
+  signed-in, personal or transient section (`/admin`, `/dashboard`, `/feed`,
+  `/gym`, `/live`, `/messages`, `/settings`, `/u/`, …) plus the
+  signed-out-but-`noindex` `/help` and `/nutrition`; `/share/*` is allowed.
+  The list is proven against the route tree, not trusted: see *Every route is
+  classified* below. Its `Sitemap:` line is absolute,
   `Sitemap: <origin>/sitemap.xml`, on `sitemapBase()` — the same
   `siteOrigin(PUBLIC_SITE_URL)` the sitemap's `<loc>`s use, so the two never
   name different hosts. RFC 9309 and the sitemaps protocol require an absolute
@@ -561,8 +623,10 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
 - **`/sitemap.xml`** (`sitemap.xml/+server.ts`) is a **sitemap index**
   over child files at **`/sitemaps/<name>.xml`** (`sitemaps/[name].xml/+server.ts`),
   built by `#lib/share/sitemap.ts` from the anon reads in
-  `#lib/share/sitemap_source.ts`. `pages` holds the top-level surfaces
-  (`/`, `/feed`, `/explore`, `/segments`) and the learn pages;
+  `#lib/share/sitemap_source.ts`. `pages` holds the fixed pages (every
+  param-less `indexed` row of the route registry: `/`, `/explore`,
+  `/segments`, `/compare`, `/guided`, the legal pages), the learn pages and
+  the approved `/running` landing pages;
   every other child is `<kind>-<hex>`: the public **routes** (popularity-
   weighted), **runs**, **events**, **clubs**, **races** or **park courses**
   whose uuid starts with that hex digit. Contract:
@@ -640,6 +704,59 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
   `no-store`: caching a transient failure for five minutes at the edge turns a
   blip into a five-minute outage for every viewer behind the same cache node
   ([decisions § 969](../architecture/decisions.md)).
+
+## Every route is classified
+
+`src/lib/seo/route_registry.ts` names how search engines may treat each page
+route, keyed on the SvelteKit route id: `indexed` (in the sitemap; a route with
+params names the source that enumerates it), `share` (a Lambda page, `listed`
+or deliberately not, with the reason), `unlisted` (crawlable, not listed: a
+redirect, a canonical to a share twin, thin) or `disallowed` (robots.txt must
+block it). `route_registry.test.ts` walks `src/routes` and fails on a page route
+the table does not name and on a row whose route is gone; proves every
+`disallowed` row falls under a `Disallow` prefix and no `indexed` page or listed
+share page does; and checks the sitemap's fixed pages are exactly the
+param-less `indexed` rows. A new page therefore cannot ship without someone
+deciding whether search engines should see it (decisions § 2896).
+
+## Edge routing: prerendered pages, the app shell, real 404s
+
+The site is static files on S3 behind CloudFront. A path with no S3 key used to
+fall to the distribution's `403 -> 200 /200.html` mapping, which had two
+effects measured on prod 2026-12-09: an unknown path (`/no-such-page-xyz`)
+answered **200** with the empty shell (a soft 404), and every prerendered
+`/learn` page answered the same empty shell, because adapter-static writes
+`learn/<slug>.html` and the request is `/learn/<slug>`. The pages this doc
+records as prerendered were never served.
+
+`site_router.js`, a viewer-request CloudFront Function on the default (S3)
+behaviour, now decides before S3 is asked. For an extensionless path it reads a
+CloudFront KeyValueStore:
+
+| Key | Value | Router does |
+|---|---|---|
+| `p:/learn/couch-to-5k` | `learn/couch-to-5k.html` | serves that file |
+| `r:runs` | `runs;runs/*;runs/heatmap;runs/new` | a match is served `/200.html` |
+| neither | — | a generated **404** page, `noindex` |
+| `_v` absent | — | passes through: the 403 fallback, as before |
+
+The web release writes the table on every deploy (`apps/web/scripts/
+sync_edge_routes.mjs`, manifest from `#lib/seo/route_tree.ts`): every page
+route's pattern under its first segment, every prerendered `.html` page, and
+any extensionless file (`apple-app-site-association`). A route whose `+page.ts`
+prerenders gets no pattern, so an unknown `/learn/<slug>` is a 404, not the
+shell. Because the table ships with the release, a new app route works on its
+first deploy and never waits on a Terraform apply. The router fails open: before
+the first table, or if the store cannot be read, it passes the request through
+and the old fallback serves the shell. After invalidation the release checks
+that an unknown path is 404, `/learn` has a `<title>` and `/dashboard` is 200.
+The www -> apex redirect runs first in the router too; the Lambda behaviours
+keep `www_redirect.js`, and `site_router.test.mjs` runs every www case against
+both files. Setup is a one-time Terraform apply of the web stack (the store, the
+function and the deploy role's grant on that one store).
+
+The 403 mapping stays: it is the fail-open path, and a deep link must never
+break because the router is unsure.
 
 ## Deploy gate
 

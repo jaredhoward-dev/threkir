@@ -388,8 +388,27 @@ jobs:
             exit 1
           fi
           echo "distribution=${DIST_ID}" >> "$GITHUB_OUTPUT"
+          echo "site_host=${ALIAS}" >> "$GITHUB_OUTPUT"
+          echo "routes_kvs=threkir-web-${ENV}-routes" >> "$GITHUB_OUTPUT"
 
       # ──────────────────── Deploy ────────────────────
+
+      - name: Sync edge route table
+        id: edge_routes
+        working-directory: apps/web
+        env:
+          KVS_NAME: ${{ steps.aws.outputs.routes_kvs }}
+        run: |
+          # The CloudFront router (site_router.js) answers every extensionless
+          # path from this table: a prerendered page gets its .html file, an
+          # app route the shell, anything else a real 404 (decisions § 2896).
+          # Written before the S3 sync so a new route is known at the edge
+          # before the app that links to it is live. Skips with a warning
+          # until the web-stack Terraform that creates the store is applied.
+          if ! npx tsx scripts/sync_edge_routes.mjs --kvs-name "$KVS_NAME"; then
+            echo "::error::Writing the edge route table to ${KVS_NAME} failed. Reproduce the manifest with: cd apps/web && npx tsx scripts/sync_edge_routes.mjs --print"
+            exit 1
+          fi
 
       - name: Sync static build to S3
         env:
@@ -577,6 +596,23 @@ jobs:
           aws cloudfront create-invalidation \
             --distribution-id "$DISTRIBUTION_ID" \
             --paths "/*" > /dev/null
+
+      - name: Check the edge answers 404 for an unknown path
+        if: steps.edge_routes.outputs.synced == 'true'
+        env:
+          SITE_HOST: ${{ steps.aws.outputs.site_host }}
+        run: |
+          # Proves the router is live: an unknown path must be a real 404, a
+          # learn guide must be its prerendered page, an app route the shell.
+          # Before the store existed this step is skipped, not passed.
+          unknown=$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/no-such-page-${GITHUB_RUN_ID}")
+          guide=$(curl -s "https://${SITE_HOST}/learn" | grep -c '<title>' || true)
+          app=$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/dashboard")
+          echo "unknown=${unknown} learn_titles=${guide} dashboard=${app}"
+          if [[ "$unknown" != "404" || "$guide" -lt 1 || "$app" != "200" ]]; then
+            echo "::error::Edge routing check failed on ${SITE_HOST}: unknown path ${unknown} (want 404), /learn title count ${guide} (want >= 1), /dashboard ${app} (want 200)."
+            exit 1
+          fi
 
       # ──────────────────── Attach build to the Release (prod only) ────────────────────
       #

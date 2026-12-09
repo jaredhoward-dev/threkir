@@ -4,8 +4,10 @@
 	// the edge on every viewer request to the site. Its own root rather than
 	// a line in `tsconfig.scripts.json` for the reason § 752 gave the service
 	// worker: the runtime is not Node and not a browser. `cloudfront-js-2.0`
-	// is ECMAScript 5.1 plus a subset of later features, with no `Promise`,
-	// no timers and no `fetch` — so `lib` is `es5` and `types` is empty, and a
+	// is ECMAScript 5.1 plus a subset of later features — async/await and
+	// `Promise` (which the KeyValueStore API returns, decisions § 2896), but
+	// no timers and no `fetch` — so `lib` is `es5` plus the Promise lib, and
+	// `types` is empty, and a
 	// `setTimeout` or a `fetch` that would throw at the edge fails here
 	// instead. (`target` stays inherited: TypeScript 6 deprecates `es5` there,
 	// and with `noEmit` it governs nothing `lib` does not already.) The
@@ -17,7 +19,7 @@
 	// The include list is guarded by scripts/tsconfig_coverage.test.mjs.
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
-		"lib": ["es5"],
+		"lib": ["es5", "es2015.promise"],
 		"types": []
 	},
 	"include": [

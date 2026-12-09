@@ -1,14 +1,17 @@
 <script lang="ts">
+	import SeoHead from '#lib/components/SeoHead.svelte';
+	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
+
 	const lastUpdated = '2026-11-13';
+
+	let { data } = $props();
 </script>
 
-<svelte:head>
-	<title>Consumer Health Data Privacy Policy — Threkir</title>
-	<meta
-		name="description"
-		content="How Threkir collects, uses, and shares consumer health data, and the rights of Washington residents under the My Health My Data Act."
-	/>
-</svelte:head>
+<SeoHead
+	title="Consumer Health Data Privacy Policy — Threkir"
+	description="How Threkir collects, uses, and shares consumer health data, and the rights of Washington residents under the My Health My Data Act."
+	canonical={`${normaliseSiteUrl(data.siteUrl)}/health-data-notice`}
+/>
 
 <div class="legal-page">
 	<h1>Consumer Health Data Privacy Policy</h1>

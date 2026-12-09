@@ -14,16 +14,43 @@ import { normaliseBase } from './sitemap';
 /// crawl budget. /help and /nutrition are readable signed out (in-app help; the
 /// fuelling planner a Coach hands off to) but carry `noindex`; the indexable
 /// guides are /learn.
+// Prefixes, so one line covers a section. `route_registry.test.ts` proves the
+// list against the route tree both ways: every `disallowed` route falls under
+// a line, and no `indexed` page or listed share page does. `/segments/` and
+// `/u/` keep their slash because `/segments` is an indexed page and `/u`
+// would also match any future `/u…` section.
 export const ROBOTS_DISALLOW = [
-	'/dashboard',
-	'/settings',
-	'/coach',
-	'/plans',
-	'/runs',
-	'/clubs',
-	'/help',
-	'/nutrition',
+	'/admin',
+	'/api/',
 	'/auth',
+	'/challenges',
+	'/club-verification',
+	'/clubs',
+	'/coach',
+	'/course-alerts',
+	'/dashboard',
+	'/disputes',
+	'/events',
+	'/feed',
+	'/follow-requests',
+	'/gym',
+	'/help',
+	'/history',
+	'/live',
+	'/messages',
+	'/notifications',
+	'/nutrition',
+	'/onboarding',
+	'/plans',
+	'/races',
+	'/routes',
+	'/runs',
+	'/safety',
+	'/segments/',
+	'/sessions',
+	'/settings',
+	'/social',
+	'/u/',
 ] as const;
 
 export function buildRobotsTxt(origin: string): string {

@@ -16,6 +16,7 @@ import { buildEventShareCanonical } from './share_event_meta';
 import { buildRaceShareCanonical } from './share_race_meta';
 import { buildRouteShareCanonical, buildRunShareCanonical } from './share_meta';
 import { escapeXml } from '../util/html_escape';
+import { indexedStaticRoutes } from '../seo/route_registry';
 
 export type SitemapEntry = {
 	loc: string;
@@ -74,26 +75,17 @@ export function changefreqForRunCount(
 	return 'monthly';
 }
 
-/// The top-level surfaces (landing, feed, explore, segment catalogue). They
-/// head the `pages` child sitemap, ahead of the learn entries.
+/// The fixed, param-less pages: every `indexed` row of the route registry, in
+/// its order (landing first). They head the `pages` child sitemap, ahead of
+/// the learn entries. The registry, not this function, decides what is listed:
+/// `route_registry.test.ts` fails on a page route nobody classified.
 export function topLevelEntries(base: string): SitemapEntry[] {
 	const b = normaliseBase(base);
-	return [
-		{ loc: `${b}/`, changefreq: 'weekly', priority: 1.0 },
-		// /feed is auth-gated but the URL is well-known; let crawlers
-		// know it exists so the login redirect resolves to a stable
-		// destination.
-		{ loc: `${b}/feed`, changefreq: 'daily', priority: 0.5 },
-		// Explore is the public discovery entry point (issue #1558).
-		{ loc: `${b}/explore`, changefreq: 'daily', priority: 0.6 },
-		// The segment catalogue: world-readable curated content at a stable
-		// URL, so the INDEX is listed. The per-segment pages are not — each
-		// is a leaderboard of named runners, which is the people-directory
-		// objection that keeps profiles out, and they are CSR besides, so a
-		// crawler would only ever be handed the empty shell (decisions.md
-		// § 677).
-		{ loc: `${b}/segments`, changefreq: 'weekly', priority: 0.6 },
-	];
+	return indexedStaticRoutes().map((r) => ({
+		loc: r.path === '/' ? `${b}/` : `${b}${r.path}`,
+		changefreq: r.changefreq,
+		priority: r.priority,
+	}));
 }
 
 /// Public route share pages. `runCountByRouteId` is an optional popularity
@@ -225,6 +217,25 @@ export function learnEntries(
 		});
 	}
 	return entries;
+}
+
+/// The search-intent landing pages (`/running/<slug>`) the owner has
+/// approved. A draft page renders `noindex`, so listing it here would ask a
+/// crawler to index a page that refuses; the filter fails closed on anything
+/// but `approved: true`. Pure — the caller passes the build-time page index.
+export function landingPageEntries(
+	base: string,
+	pages: Array<{ slug: string; updated?: string | null; approved: boolean }>,
+): SitemapEntry[] {
+	const b = normaliseBase(base);
+	return pages
+		.filter((p) => p.approved === true)
+		.map((p) => ({
+			loc: `${b}/running/${p.slug}`,
+			lastmod: p.updated ?? undefined,
+			changefreq: 'monthly',
+			priority: 0.7,
+		}));
 }
 
 /// Tally `public_runs.route_id` into a Map keyed by route_id. Used

@@ -54,3 +54,54 @@ export function buildWebSiteJsonLd(base: string | null | undefined): string {
 	};
 	return serialiseJsonLd(graph);
 }
+
+/// The operating system schema.org should name for each platform in the
+/// registry. A platform missing here has no store app to describe (the web).
+const STORE_OS: Record<string, string> = {
+	Android: 'Android',
+	'Wear OS': 'Wear OS',
+	iOS: 'iOS',
+	'Apple Watch': 'watchOS',
+};
+
+/// schema.org `MobileApplication` nodes, one per public store listing, built
+/// from the platform registry (`#lib/marketing/platforms.ts`) so a listing
+/// appears here the moment the landing page's strip links to it and not
+/// before. Platforms that share a listing (iPhone and Apple Watch) fold into
+/// one node naming both operating systems.
+///
+/// `applicationCategory` is `HealthApplication`: both stores file the app
+/// under Health & Fitness (apps/mobile_ios/deployment.md), and that is the
+/// schema.org value Google's software-app guidance pairs with it.
+/// `SportsApplication` is equally valid schema.org, but would describe a
+/// category the listings do not use.
+///
+/// The offer is the price to install, which is zero: every screen is free and
+/// Pro is an optional in-app subscription (docs/features/paywall.md). No
+/// `aggregateRating`: the repo holds no rating, and an invented one is a
+/// structured-data policy violation.
+export function buildMobileApplicationJsonLd(
+	platforms: readonly { name: string; status: string; storeUrl?: string }[],
+): string[] {
+	const byListing = new Map<string, string[]>();
+	for (const p of platforms) {
+		const os = STORE_OS[p.name];
+		if (p.status !== 'live' || !p.storeUrl || !os) continue;
+		const systems = byListing.get(p.storeUrl) ?? [];
+		if (!systems.includes(os)) systems.push(os);
+		byListing.set(p.storeUrl, systems);
+	}
+	return [...byListing].map(([storeUrl, systems]) =>
+		serialiseJsonLd({
+			'@context': 'https://schema.org',
+			'@type': 'MobileApplication',
+			name: SITE_NAME,
+			operatingSystem: systems.join(', '),
+			applicationCategory: 'HealthApplication',
+			url: storeUrl,
+			downloadUrl: storeUrl,
+			installUrl: storeUrl,
+			offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+		}),
+	);
+}

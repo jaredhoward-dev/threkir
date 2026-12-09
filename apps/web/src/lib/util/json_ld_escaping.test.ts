@@ -41,7 +41,11 @@ import { parseRouteGuide } from '../parks/route_guide';
 import { buildSessionJsonLd } from '../share/share_session_meta';
 import { buildWorkoutJsonLd } from '../share/share_workout_meta';
 import { buildPlanJsonLd } from '../share/share_plan_meta';
-import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '../share/site_meta';
+import {
+	buildMobileApplicationJsonLd,
+	buildOrganizationJsonLd,
+	buildWebSiteJsonLd,
+} from '../share/site_meta';
 
 const __dirname = resolve(new URL('.', import.meta.url).pathname);
 const webRoot = resolve(__dirname, '../../..');
@@ -188,6 +192,8 @@ const REGISTER: Record<string, Record<string, () => string>> = {
 	'src/lib/share/site_meta.ts': {
 		buildOrganizationJsonLd: () => buildOrganizationJsonLd(hostileBase),
 		buildWebSiteJsonLd: () => buildWebSiteJsonLd(hostileBase),
+		buildMobileApplicationJsonLd: () =>
+			buildMobileApplicationJsonLd([{ name: 'Android', status: 'live', storeUrl: INJ }])[0],
 	},
 };
 

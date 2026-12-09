@@ -56,6 +56,7 @@ const LIST_JOIN_EXEMPT: Record<string, [number, string]> = {
 	'lib/i18n/vite_plugin.ts': [1, 'generated code'],
 	'lib/parks/course_place_search.ts': [1, "rejoins the first two parts of the geocoder's own place name"],
 	'lib/integrations/strava_clubs.ts': [1, 'an address as Strava gives it, not a list'],
+	'lib/share/site_meta.ts': [1, "schema.org operatingSystem, a machine-read comma list, not prose"],
 	'lib/routes/route_gpx.ts': [1, 'GPX file text, the same on both platforms'],
 	'lib/training/plan_edit/ops.ts': [1, "the Coach model's English prompt"],
 	'csv_run_importer.dart': [1, 'an English import diagnostic naming the stored activity-type codes'],

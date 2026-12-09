@@ -1963,7 +1963,7 @@ as `<prefix>:environment:<name>`, a wildcard environment in it fails, a list
 over anything else reads as no `sub` at all, and crossing the two environments
 in the list form fails as the string form does.
 
-### `scripts/check_infra_coverage.test.mjs` — 83 tests
+### `scripts/check_infra_coverage.test.mjs` — 85 tests
 
 What in `infra/` is watched by nothing ([decisions § 890](../architecture/decisions.md)).
 Two halves, each mutated on its own. Stack coverage: a new directory missing from
