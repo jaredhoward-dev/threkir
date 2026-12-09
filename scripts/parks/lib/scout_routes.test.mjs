@@ -203,6 +203,9 @@ test('planFromLot fixes the lead-in to the lot\'s own trail, plans laps through 
 	const sp = startParking(net, pick, [{ id: 'way/1', lat: -200 / M_PER_DEG, lng: 0, tags: { amenity: 'parking' } }]);
 	assert.ok(sp && sp.m !== null && sp.m <= 200 - runM + 1, `the start is ${sp?.m} m from the lot, within the lead-in's slack`);
 	assert.equal(planFromLot(net, '5k', { lotNode: 12345 }), null, 'a node off the network plans nothing');
+	const asked = planFromLot(net, '5k', { lotNode: 900, junction: far });
+	assert.ok(asked && asked.junction === far && Math.abs(asked.lotSpurM - (200 + 2 * 1150)) < 1, 'a named junction fixes the lead-in to the trail that reaches it');
+	assert.equal(planFromLot(net, '5k', { lotNode: 900, junction: 901 }), null, 'a dead end is no junction');
 	const noLoop = graph();
 	noLoop.node(1, 0, 0);
 	noLoop.node(2, 300, 0);

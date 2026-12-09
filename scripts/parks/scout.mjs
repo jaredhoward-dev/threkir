@@ -23,7 +23,8 @@
 // before that has none, and the report says so.
 // --lot way/<id> fixes the lead-in to that public car park's own trail and
 // searches laps through its junction only, so the start sits at the lot
-// (planFromLot).
+// (planFromLot); --lot-junction <node> names the junction instead of the
+// nearest.
 // Options: --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
 // has shut), --distances 5k,10k, --json (machine-readable picks),
 // --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
@@ -168,6 +169,7 @@ async function main() {
 	};
 	/** @type {number | null} */
 	let lotNode = null;
+	const junction = opts['lot-junction'] === undefined ? undefined : numberOpt(opts, 'lot-junction', NaN, (n) => Number.isInteger(n) && n > 0, 'an OSM node id');
 	if (typeof opts.lot === 'string') {
 		const lot = lots.find((l) => l.id === opts.lot);
 		if (!lot) throw new Error(`--lot ${opts.lot} is not a public car park in the response (${lots.map((l) => l.id).join(', ') || 'none'})`);
@@ -181,10 +183,10 @@ async function main() {
 			}
 		}
 		if (lotNode === null) throw new Error('the network has no node to start from');
-		console.warn(`--lot ${opts.lot}: the lead-in is fixed to the trail from node ${lotNode}, ${Math.round(bestM)} m from the lot's centre, to the nearest junction a loop can use; laps are searched through that junction only.`);
+		console.warn(`--lot ${opts.lot}: the lead-in is fixed to the trail from node ${lotNode}, ${Math.round(bestM)} m from the lot's centre, to ${junction === undefined ? 'the nearest junction a loop can use' : `node ${junction}`}; laps are searched through that junction only.`);
 	}
 	const picks = distances.map((d) =>
-		lotNode !== null ? (planFromLot(net, d, { lotNode, budget, onSearch: onSearchFor(d), onProgress }) ?? { distance: d, laps: null, lap: null, rating: null, why: `node ${lotNode} reaches no junction a loop can use`, truncated: false }) :
+		lotNode !== null ? (planFromLot(net, d, { lotNode, junction, budget, onSearch: onSearchFor(d), onProgress }) ?? { distance: d, laps: null, lap: null, rating: null, why: junction === undefined ? `node ${lotNode} reaches no junction a loop can use` : `node ${junction} is not a loop junction the lot's node ${lotNode} reaches`, truncated: false }) :
 		planDistance(net, d, {
 			cache,
 			budget,

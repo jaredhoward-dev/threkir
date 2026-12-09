@@ -774,10 +774,10 @@ export const LOT_LAP_MARGIN_M = 50;
  *
  * @param {Network} net
  * @param {string} distance
- * @param {{ lotNode: number, budget?: number, onSearch?: (e: { distance: string, laps: number, lapM: number, done: boolean, ms?: number, truncated?: boolean }) => void, onProgress?: (p: SearchProgress) => void }} options
+ * @param {{ lotNode: number, junction?: number, budget?: number, onSearch?: (e: { distance: string, laps: number, lapM: number, done: boolean, ms?: number, truncated?: boolean }) => void, onProgress?: (p: SearchProgress) => void }} options `junction`: the loop junction the lead-in runs to, in place of the nearest; null when a loop cannot pass it or the lot does not reach it
  * @returns {(Pick & { truncated: boolean, lotSpurM: number, junction: number }) | null}
  */
-export function planFromLot(net, distance, { lotNode, budget, onSearch, onProgress }) {
+export function planFromLot(net, distance, { lotNode, junction: asked, budget, onSearch, onProgress }) {
 	const totalM = RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (distance)];
 	const maxLaps = MAX_LAPS[/** @type {keyof typeof MAX_LAPS} */ (distance)];
 	if (totalM === undefined || maxLaps === undefined) throw new Error(`no race distance or lap limit for ${distance}`);
@@ -786,7 +786,12 @@ export function planFromLot(net, distance, { lotNode, budget, onSearch, onProgre
 	const tree = shortestFrom(net, [lotNode], new Set());
 	/** @type {number | null} */
 	let junction = null;
-	for (const [n, t] of tree) if (core.has(n) && (junction === null || t.m < /** @type {any} */ (tree.get(junction)).m)) junction = n;
+	if (asked !== undefined) {
+		if (!core.has(asked) || !tree.has(asked)) return null;
+		junction = asked;
+	} else {
+		for (const [n, t] of tree) if (core.has(n) && (junction === null || t.m < /** @type {any} */ (tree.get(junction)).m)) junction = n;
+	}
 	if (junction === null) return null;
 	const toLot = treePath(tree, junction).edges;
 	const spurEdges = [...toLot].reverse();
