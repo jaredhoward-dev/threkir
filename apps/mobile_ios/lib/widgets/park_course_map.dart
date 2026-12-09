@@ -988,6 +988,19 @@ class _BoxSwatchPainter extends CustomPainter {
       old.casing != casing;
 }
 
+/// Which course a tap on the park overview picks, from every line under the
+/// finger ([hits], course indexes in any order). Courses often share a trail,
+/// so a tap lands on several: the one drawn on top is picked, the lowest
+/// index while none of them is [selected], and a tap where the picked course
+/// runs steps to the next one sharing that trail, wrapping round. Null when
+/// the tap hit no line.
+int? tappedCourse(Iterable<int> hits, int? selected) {
+  final under = hits.toSet().toList()..sort();
+  if (under.isEmpty) return null;
+  final at = selected == null ? -1 : under.indexOf(selected);
+  return under[(at + 1) % under.length];
+}
+
 /// One park on the parks map (decisions § 2612): where `parkMarkerPoint`
 /// puts it, its name, its `region_code` and how many courses it has.
 @immutable
@@ -2019,7 +2032,9 @@ class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
                 behavior: HitTestBehavior.deferToChild,
                 onTap: () {
                   final hit = _hits.value?.hitValues;
-                  if (hit != null && hit.isNotEmpty) onSelect(hit.first);
+                  if (hit == null) return;
+                  final next = tappedCourse(hit, selected);
+                  if (next != null) onSelect(next);
                 },
                 child: PolylineLayer<int>(
                   key: const ValueKey('park-overview-hits'),

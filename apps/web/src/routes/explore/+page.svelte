@@ -40,6 +40,7 @@
 	import { parkMarkerPoint, coursePreviewExtent, pointInView, type MapBounds } from '#lib/parks/park_map.ts';
 	import { regionName, regionSlug } from '#lib/parks/park_courses.ts';
 	import { parkSearchMatches, parkSearchTerms } from '#lib/parks/any_time_courses.ts';
+	import { courseSearch, searchedCourseSlug } from '#lib/parks/course_preview.ts';
 	import { fold } from '#lib/segments/catalogue_browse.ts';
 	import {
 		distanceBucketBounds,
@@ -359,7 +360,14 @@
 			if (!point) continue;
 			out.push({
 				id: p.id,
-				href: `/parks/${regionSlug(p.region_code)}/${p.slug}`,
+				href: `/parks/${regionSlug(p.region_code)}/${p.slug}${courseSearch(
+					'',
+					searchedCourseSlug(
+						terms,
+						{ name: p.name, regionCode: p.region_code },
+						own.map((c) => ({ slug: c.slug, name: c.segment.name })),
+					),
+				)}`,
 				name: p.name,
 				regionCode: p.region_code,
 				count: coursesKnown ? own.length : null,

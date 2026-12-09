@@ -130,7 +130,7 @@ src/
     parks/park_course_distance.ts # park_course_distance parity pair (↔ mobile park_course_distance.dart): course distance labels (5 km, 21.1 km, never two decimals) and ranges, sortParkCourses (closed last, shortest first), courseShapeShown (no bare Loop), courseLapsChip. Issue #1352
     parks/course_distance_format.ts # The unit- and locale-aware face of park_course_distance for templates
     parks/course_jump.ts       # Where a park course map's jump-to controls go and the bounds each fits (`course_jump` pair)
-    parks/course_map.ts        # Web-only: distinct start areas of a park's courses, whether a line finishes at its start, the checkpoint pin colour
+    parks/course_map.ts        # Web-only: distinct start areas of a park's courses, whether a line finishes at its start, the checkpoint pin colour, the overview map's draw order (first course on top) and tappedCourse (which course a tap on a shared trail picks, the phone's rule)
     parks/park_map.ts          # park_map parity pair (↔ mobile park_map.dart): a park's pin point (centroid, else the middle of its course lines) and how many pins a map view holds (decisions § 2612)
     explore/map_browse.ts      # MapBrowsePage's pure rules (issue #1558): the ?show= layers, the layer summary, the Filters badge, the opening camera, the locate action, the sheet state. Intended parity pair with mobile map_browse.dart once the twin lands
     explore/explore_overlays.ts # Explore's routes / races / segments pins, selected line and route heat, painted onto the parks map with the ground the page resolves

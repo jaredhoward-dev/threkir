@@ -23107,7 +23107,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Ganze Strecke zeigen';
 
   @override
-  String get parksEndsTitle => 'Start- und Zielpunkt';
+  String get parksCourseLoadFailed =>
+      'Diese Strecke konnte nicht geladen werden.';
 
   @override
   String get parksEndsCopy => 'Kopieren';
@@ -23136,9 +23137,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksEndsDirectionsFinish => 'Route zum Ziel';
-
-  @override
-  String get parksEndsDirectionsStartFinish => 'Route zu Start und Ziel';
 
   @override
   String get parksLegendCheckpoints =>
@@ -23175,9 +23173,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksEndsGetDirections => 'Weg zum Start';
-
-  @override
-  String get parksEndsCoordinates => 'Koordinaten';
 
   @override
   String get parksTurnAround => 'Wenden';
@@ -23331,7 +23326,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksStartHere => 'Hier starten';
 
   @override
-  String get parksBoard => 'Bestenliste';
+  String get parksCourseDetails => 'Streckendetails';
 
   @override
   String get eventCourseLinesMapBoth =>

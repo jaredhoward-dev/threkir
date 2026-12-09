@@ -121,6 +121,19 @@ test.describe('park course SEO', () => {
 					'href',
 					`/parks/${key}`,
 				);
+				// Where the course starts, with directions, for a visitor with no account.
+				const ends = page.getByTestId('share-course-ends');
+				await expect(ends.getByRole('heading', { name: 'Getting there' })).toBeVisible();
+				await expect(ends.getByTestId('share-course-ends-get-directions')).toHaveAttribute(
+					'href',
+					/destination=36\.60000%2C-77\.70000/,
+				);
+				await expect(ends.getByTestId('share-course-ends-start-coords')).toHaveText('36.60000, -77.70000');
+				// The sign-up link names this course as where to come back to.
+				await expect(page.getByTestId('share-course-signup')).toHaveAttribute(
+					'href',
+					`/login?signup=1&return_to=${encodeURIComponent(`/share/course/${key}`)}`,
+				);
 				// The crawler surface is the course: no board and no runner link.
 				await expect(page.locator('a[href^="/u/"]')).toHaveCount(0);
 			} finally {

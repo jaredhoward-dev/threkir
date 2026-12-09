@@ -22869,7 +22869,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Show the whole course';
 
   @override
-  String get parksEndsTitle => 'Start and finish points';
+  String get parksCourseLoadFailed => 'Couldn\'t load this course.';
 
   @override
   String get parksEndsCopy => 'Copy';
@@ -22898,10 +22898,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get parksEndsDirectionsFinish => 'Directions to the finish';
-
-  @override
-  String get parksEndsDirectionsStartFinish =>
-      'Directions to the start and finish';
 
   @override
   String get parksLegendCheckpoints => 'Checkpoint: your run must pass it';
@@ -22937,9 +22933,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get parksEndsGetDirections => 'Get directions to the start';
-
-  @override
-  String get parksEndsCoordinates => 'Coordinates';
 
   @override
   String get parksTurnAround => 'Turn around';
@@ -23091,7 +23084,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksStartHere => 'Start here';
 
   @override
-  String get parksBoard => 'Board';
+  String get parksCourseDetails => 'Course details';
 
   @override
   String get eventCourseLinesMapBoth =>

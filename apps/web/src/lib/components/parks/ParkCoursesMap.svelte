@@ -5,7 +5,8 @@
 	// (`highlightId`) or previewing one (`selectedId`) draws its line wider on
 	// a halo over the others faded; a previewed course is also framed, and its
 	// start is pinned with a "Start here" label and its finish with a pin.
-	// Tapping a line previews its course (`onselect`).
+	// Tapping a line previews its course (`onselect`); where courses share a
+	// trail, tapping again steps through them (tappedCourse).
 	//
 	// The camera frames the lines whenever the map's box changes size, until
 	// the reader moves the map themselves: a fit taken against a box that was
@@ -26,12 +27,13 @@
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
-	import { distinctStarts, type LatLng } from '#lib/parks/course_map.ts';
+	import { distinctStarts, overviewDrawOrder, tappedCourse, type LatLng } from '#lib/parks/course_map.ts';
 	import { boundsOf } from '#lib/parks/course_preview.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
 	interface Props {
+		/** In the page's order: the first is drawn on top and is the one a tap on a shared trail picks first. */
 		courses: { id: string; points: LatLng[]; colour: string }[];
 		/** A tap on a course line. */
 		onselect?: (id: string) => void;
@@ -76,7 +78,7 @@
 	function linesData(): GeoJSON.FeatureCollection<GeoJSON.LineString, { id: string; colour: string }> {
 		return {
 			type: 'FeatureCollection',
-			features: courses
+			features: overviewDrawOrder(courses)
 				.filter((c) => c.points.length >= 2)
 				.map((c) => ({
 					type: 'Feature',
@@ -182,8 +184,12 @@
 				paint: { 'line-color': mapOverlayOutline(darkBasemap), 'line-width': 22, 'line-opacity': 0 },
 			});
 			map.on('click', 'park-course-hit', (e) => {
-				const id = e.features?.[0]?.properties?.id;
-				if (typeof id === 'string') onselect?.(id);
+				const hits = (e.features ?? []).map((f) => courses.findIndex((c) => c.id === f.properties?.id));
+				const next = tappedCourse(
+					hits.filter((i) => i >= 0),
+					selectedId ? courses.findIndex((c) => c.id === selectedId) : null,
+				);
+				if (next !== null) onselect?.(courses[next].id);
 			});
 			map.on('mouseenter', 'park-course-hit', () => {
 				if (map && onselect) map.getCanvas().style.cursor = 'pointer';

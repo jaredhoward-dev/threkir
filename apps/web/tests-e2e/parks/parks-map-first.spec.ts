@@ -8,8 +8,8 @@ import { USER_A } from '../fixtures/users';
  * is Explore with Park courses on (issue #1558), which plain `/parks` opens,
  * and the parks list is `/parks?view=list`, whose Map button opens Explore
  * with its search. A park page opens on its map, with roomy course cards
- * under it; a card previews its course in a floating card with See the route
- * and Board, and the notices sit in About this park.
+ * under it; a card previews its course in a floating card with Directions to
+ * the start and Course details, and the notices sit in About this park.
  *
  * Planted (service role) in one park under a unique slug at (36.4, -79.6),
  * which no seed row or other spec uses, and removed afterwards. Two more
@@ -407,7 +407,28 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByRole('heading', { level: 1, name: PARK_NAME })).toBeVisible();
 	});
 
-	test('a park opens on its map, and a card previews its course with Board', async ({ page }) => {
+	test('a search by a course name opens the park showing that course', async ({ page }) => {
+		await page.goto('/parks?view=list');
+		await page.getByTestId('parks-search').fill(`Hardwood ${TAG}`);
+		const card = page.getByTestId('park-card').filter({ hasText: PARK_NAME });
+		await expect(card).toHaveAttribute('href', `${PARK_PATH}?course=long`, { timeout: 15_000 });
+		await card.click();
+		await page.waitForURL(`**${PARK_PATH}?course=long`);
+		await expect(page.getByTestId('park-course-preview').getByRole('heading', { level: 2 })).toHaveText(LONG_NAME, {
+			timeout: 15_000,
+		});
+	});
+
+	test("a search by a course name on Explore opens the park's card with a link to that course", async ({ page }) => {
+		await page.goto(`/explore?show=parks&q=${encodeURIComponent(`Hardwood ${TAG}`)}`);
+		const pin = page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME });
+		await expect(pin).toHaveCount(1, { timeout: 15_000 });
+		await pin.click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText(PARK_NAME);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `${PARK_PATH}?course=long`);
+	});
+
+	test('a park opens on its map, and a card previews its course with directions and Course details', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1, { timeout: 15_000 });
 		const map = page.getByTestId('park-overview-map');
@@ -430,10 +451,15 @@ test.describe('park courses on a phone', () => {
 		const preview = page.getByTestId('park-course-preview');
 		await expect(preview).toBeVisible();
 		await expect(preview.getByRole('heading', { level: 2 })).toHaveText(LONG_NAME);
-		const board = preview.getByTestId('park-course-preview-open');
-		await expect(board).toHaveAccessibleName('Board');
-		// No official route planted, so there is nothing to see on /routes.
-		await expect(preview.getByTestId('park-course-preview-route')).toHaveCount(0);
+		// The way to the start is the filled action; the course page is the other.
+		const directions = preview.getByTestId('park-course-preview-directions');
+		await expect(directions).toHaveAccessibleName('Directions to the start');
+		await expect(directions).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/);
+		await expect(directions).toHaveAttribute('target', '_blank');
+		await expect(directions).toHaveClass(/btn-primary/);
+		const details = preview.getByTestId('park-course-preview-open');
+		await expect(details).toHaveAccessibleName('Course details');
+		await expect(details).toHaveClass(/btn-outline/);
 		await expect(page.getByTestId('park-map-start-here')).toBeVisible();
 		// The map's credit sits on its top edge, clear of the floating preview (issue #1484).
 		const credit = map.locator('.maplibregl-ctrl-attrib');
