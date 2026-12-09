@@ -2200,7 +2200,7 @@ aggregates in `scripts/parks/catalogue/<region>/<park>/line_survey.json` and
 lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
-decisions § 2891). The helper has no mobile twin: only the server job calls
+decisions § 2893). The helper has no mobile twin: only the server job calls
 it. The table, the job kind and its default-off flag, `survey_pull.mjs` and
 the correction path (OSM first, else a `line_corrections` entry in the park
 spec) are tracked on the issue; the privacy review gates the flag.
