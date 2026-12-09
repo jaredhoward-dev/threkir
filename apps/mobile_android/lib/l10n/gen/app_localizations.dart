@@ -39383,6 +39383,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open the store. Update Threkir from the store app.'**
   String get updateStoreFailed;
+
+  /// Row at the end of the Explore map's list, under the parks in view, that opens the whole parks catalogue grouped by region.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all parks'**
+  String get exploreShowAllParks;
+
+  /// Accessible name of the reader's own place marker (blue dot) on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Your location'**
+  String get exploreYourPlace;
 }
 
 class _AppLocalizationsDelegate

@@ -6727,5 +6727,7 @@
   "updateRequiredAction": "Atualizar o Threkir",
   "updateRecommendedMessage": "Uma nova versão do Threkir está disponível.",
   "updateRecommendedAction": "Atualizar",
-  "updateStoreFailed": "Não foi possível abrir a loja. Atualize o Threkir pelo app da loja."
+  "updateStoreFailed": "Não foi possível abrir a loja. Atualize o Threkir pelo app da loja.",
+  "exploreShowAllParks": "Mostrar todos os parques",
+  "exploreYourPlace": "Sua localização"
 }

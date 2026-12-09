@@ -2,9 +2,12 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/map_browse.dart';
@@ -12,6 +15,7 @@ import '../lib/preferences.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/routes_views.dart';
 import '../lib/screens/explore_screen.dart';
+import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
@@ -53,6 +57,19 @@ cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10})
       ),
       season: 2026,
       month: 6,
+    );
+
+Position _fix(double lat, double lng, {double accuracy = 50}) => Position(
+      latitude: lat,
+      longitude: lng,
+      timestamp: DateTime.utc(2026, 1, 1),
+      accuracy: accuracy,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
     );
 
 const _line = [
@@ -181,6 +198,9 @@ Finder _count(int n) => find.text('$n in view');
 
 Finder _summary(String text) => find.byWidgetPredicate((w) =>
     w is Text && w.key == const ValueKey('map-browse-summary') && w.data == text);
+
+MapController _mapOf(WidgetTester tester) =>
+    tester.widget<FlutterMap>(find.byKey(const ValueKey('explore-map'))).mapController!;
 
 /// Lets the sheet's raise animation (a note or a card coming into view) run.
 Future<void> _raised(WidgetTester tester) async {
@@ -351,5 +371,71 @@ void main() {
     expect(find.byKey(const ValueKey('explore-locate-settings')), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     expect(_count(1), findsOneWidget, reason: 'the list stays under the note');
+  });
+
+  testWidgets('the locate button goes to the reader at a nearby zoom, never '
+      'zooms out from a closer view, and marks their place with the accuracy '
+      'ring', (tester) async {
+    var fixes = 0;
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api, layers: const [MapLayerId.routes], locateFn: () async {
+      fixes++;
+      return _fix(20.001, 0.001, accuracy: 40);
+    });
+    await _settle(tester, _count(1), 'a route in view');
+    final map = _mapOf(tester);
+    expect(map.camera.zoom, 2, reason: 'the map opened on the world');
+    expect(find.byKey(const ValueKey('explore-reader-place')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('explore-locate')));
+    await pumpUntil(tester, () => fixes == 1 && map.camera.zoom == 12,
+        describe: 'the nearby zoom');
+    await tester.pump();
+    expect(map.camera.center.latitude, closeTo(20.001, 1e-6));
+    expect(map.camera.center.longitude, closeTo(0.001, 1e-6));
+    expect(find.byKey(const ValueKey('explore-reader-place')), findsOneWidget);
+    expect(find.byType(ReaderPlaceDot), findsOneWidget);
+    final ring = tester.widget<CircleLayer>(find.byType(CircleLayer));
+    expect(ring.circles.single.radius, 40);
+    expect(ring.circles.single.useRadiusInMeter, isTrue);
+    expect(find.byKey(const ValueKey('explore-locate-note')), findsNothing);
+
+    map.move(const LatLng(21, 1), 15);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('explore-locate')));
+    await pumpUntil(tester, () => fixes == 2 && map.camera.center.latitude < 20.5,
+        describe: 'the second fix');
+    await tester.pump();
+    expect(map.camera.zoom, 15, reason: 'a closer view keeps its zoom');
+    expect(find.byKey(const ValueKey('explore-reader-place')), findsOneWidget,
+        reason: 'the marker stays while the place is known');
+  });
+
+  testWidgets('the list follows the view, and Show all parks opens the whole '
+      'catalogue one step further', (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Beaver Lake Park'),
+      _park('p2', 'Far Park', lat: 30, lng: 60),
+    ]);
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(2), 'both parks in the opening view');
+
+    _mapOf(tester).move(const LatLng(30, 10), 10);
+    // The view's read waits on the screen's 300 ms debounce, a fake-clock timer.
+    await tester.pump(const Duration(milliseconds: 350));
+    await _settle(tester, _count(1), 'one park in the moved view');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-row-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-row-p2')), findsNothing,
+        reason: 'the list is the view, not the catalogue');
+    expect(find.byKey(const ValueKey('explore-show-all-parks')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.tap(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ParksListScreen), findsOneWidget);
+    expect(find.text('Far Park'), findsOneWidget);
+    expect(find.text('Beaver Lake Park'), findsOneWidget);
   });
 }

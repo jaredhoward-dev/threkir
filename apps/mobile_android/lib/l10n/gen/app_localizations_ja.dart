@@ -23684,4 +23684,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。';
+
+  @override
+  String get exploreShowAllParks => 'すべての公園を表示';
+
+  @override
+  String get exploreYourPlace => '現在地';
 }
