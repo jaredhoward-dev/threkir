@@ -3,6 +3,8 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
+	import MapSearchBar from '#lib/components/MapSearchBar.svelte';
+	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV, PUBLIC_TILE_STYLE_URL } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -45,6 +47,7 @@
 	import { searchPlaces } from '#lib/routes/geocoding.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { lockNorthUp } from '#lib/map_north_up.ts';
 	import { fetchElevations, sampleCoordinates, calculateElevationGain } from '#lib/routes/elevation.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import {
@@ -190,7 +193,7 @@
 	} = $props();
 
 	let mapContainer: HTMLDivElement;
-	let searchInput = $state<HTMLInputElement>();
+	let searchInput = $state<HTMLInputElement | null>(null);
 	let map: maplibregl.Map;
 	// MapTiler logs the requester IP per tile fetch, so the basemap is
 	// not instantiated before the user has accepted the cookie banner
@@ -2427,6 +2430,7 @@
 		// have their final rect at mount) AND any later SplitPane
 		// drag. See `#lib/routes/map_resize` for the why.
 		stopResizeWatch = watchMapResize(mapContainer, map);
+		lockNorthUp(map);
 
 		// Single load handler for all map setup
 		let locationMarker: maplibregl.Marker | null = null;
@@ -2560,57 +2564,59 @@
 	style:--map-pin-ink={mapPinInk(darkBasemap)}
 >
 	{#if mapConsented}
-	<div class="search-box" bind:this={searchWrap}>
-		<div class="search-row">
-			<input
-				bind:this={searchInput}
+	<MapSearchBar>
+		<div
+			class="search-box"
+			bind:this={searchWrap}
+			onfocusout={(e) => {
+				// Tabbing into the dropdown (the retry control) must not
+				// dismiss the thing being tabbed into.
+				const next = e.relatedTarget as Node | null;
+				if (next && searchWrap?.contains(next)) return;
+				setTimeout(() => (showResults = false), 200);
+			}}
+			onfocusin={() => {
+				if (searchResults.length > 0 || searchUnavailable) showResults = true;
+			}}
+		>
+			<AppSearchField
 				bind:value={searchQuery}
+				bind:input={searchInput}
 				oninput={onSearchInput}
-				onfocusout={(e) => {
-					// Tabbing into the dropdown (the retry control) must not
-					// dismiss the thing being tabbed into.
-					const next = e.relatedTarget as Node | null;
-					if (next && searchWrap?.contains(next)) return;
-					setTimeout(() => (showResults = false), 200);
-				}}
-				onfocusin={() => {
-					if (searchResults.length > 0 || searchUnavailable) showResults = true;
-				}}
-				type="text"
 				placeholder={t('routeBuilder.searchPlaceholder')}
-				aria-label={t('routeBuilder.searchAriaLabel')}
+				label={t('routeBuilder.searchAriaLabel')}
 			/>
-		</div>
-		{#if showResults}
-			{#if searchUnavailable}
-				<div class="search-status" role="status" data-testid="builder-search-unavailable">
-					<span>{t('placeSearch.unavailable')}</span>
-					<button
-						type="button"
-						class="search-retry"
-						onmousedown={(e) => e.preventDefault()}
-						onclick={() => handleSearch(searchQuery)}
-					>
-						{t('placeSearch.retry')}
-					</button>
-				</div>
-			{:else if searchResults.length === 0}
-				<div class="search-status" role="status" data-testid="builder-search-empty">
-					{t('placeSearch.noResults')}
-				</div>
-			{:else}
-				<ul class="search-results">
-					{#each searchResults as result}
-						<li>
-							<button onmousedown={() => selectSearchResult(result)}>
-								{result.name}
-							</button>
-						</li>
-					{/each}
-				</ul>
+			{#if showResults}
+				{#if searchUnavailable}
+					<div class="search-status" role="status" data-testid="builder-search-unavailable">
+						<span>{t('placeSearch.unavailable')}</span>
+						<button
+							type="button"
+							class="search-retry"
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => handleSearch(searchQuery)}
+						>
+							{t('placeSearch.retry')}
+						</button>
+					</div>
+				{:else if searchResults.length === 0}
+					<div class="search-status" role="status" data-testid="builder-search-empty">
+						{t('placeSearch.noResults')}
+					</div>
+				{:else}
+					<ul class="search-results">
+						{#each searchResults as result}
+							<li>
+								<button onmousedown={() => selectSearchResult(result)}>
+									{result.name}
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			{/if}
-		{/if}
-	</div>
+		</div>
+	</MapSearchBar>
 
 	{#if isRouting}
 		<div class="routing-indicator">
@@ -2735,57 +2741,16 @@
 			sans-serif;
 	}
 
-	/* Search */
+	/* Search: the bar is MapSearchBar's; the dropdown opens inside it. */
 	.search-box {
-		position: absolute;
-		top: 12px;
-		inset-inline-start: 12px;
-		z-index: 10;
-		/* Absolutely positioned over the map, so a fixed 320px runs past a
-		   320px viewport's right edge and takes the document with it. */
-		width: min(320px, calc(100% - 24px));
+		display: grid;
 	}
-
-	.search-row {
-		display: flex;
-		gap: 6px;
-	}
-
-	.search-box input {
-		flex: 1;
-		min-width: 0;
-		padding: 10px 14px;
-		border: none;
-		border-radius: 8px;
-		font-size: 0.9rem;
-		background: var(--color-surface);
-		color: var(--color-text);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-	}
-
-	.search-box input:focus {
-		outline: none;
-		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
-	}
-	/* audit/accessibility (May 2026) WCAG 2.4.7 + 2.4.11: pair the
-	   :focus rule above with :focus-visible so keyboard users get a real
-	   outline. The :focus rule still removes the default ring on mouse
-	   focus (no visible outline on click); :focus-visible re-adds a
-	   proper one for keyboard / programmatic focus. */
-	.search-box input:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
-	}
-
 
 	.search-results {
 		list-style: none;
-		margin: 4px 0 0;
+		margin: var(--space-xs) 0 0;
 		padding: 0;
-		background: var(--color-surface);
-		border-radius: 8px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		overflow: hidden;
+		border-top: 1px solid var(--color-border);
 	}
 
 	.search-status {
@@ -2793,13 +2758,11 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		margin: 4px 0 0;
+		margin: var(--space-xs) 0 0;
 		padding: 10px 14px;
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
-		background: var(--color-surface);
-		border-radius: 8px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+		border-top: 1px solid var(--color-border);
 	}
 
 	.search-retry {
@@ -2860,7 +2823,7 @@
 
 	.routing-indicator {
 		position: absolute;
-		top: 12px;
+		top: calc(var(--space-sm) + var(--tap-target-min) + var(--space-md));
 		left: 50%;
 		transform: translateX(-50%);
 		z-index: 10;
