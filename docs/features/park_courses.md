@@ -2207,8 +2207,9 @@ rather than corrects: `surveyCourseLine` in
 stations and gives, per station, the distinct runners, the median sideways
 offset (negative left, positive right of the drawn direction) and its
 interquartile range, over one track per runner with fixes reported worse than
-15 m dropped and a revisited stretch (a lap, a lead-in run back) folded onto
-its first pass; `node scripts/parks/survey_report.mjs` reads the pulled
+15 m dropped, fixes before the start or past the finish dropped (their distance
+to the line is along the course, not across it) and a revisited stretch (a lap,
+a lead-in run back) folded onto its first pass; `node scripts/parks/survey_report.mjs` reads the pulled
 aggregates in `scripts/parks/catalogue/<region>/<park>/line_survey.json` and
 lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map

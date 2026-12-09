@@ -5,10 +5,12 @@
 //
 // The line is walked in STATION_M stations. A fix projects onto the nearest
 // point of the whole line and lands in the station that holds that point;
-// where the line passes over its own earlier ground (a lapped race course
-// repeats its loop, and runs its lead-in out and back), the later station is
-// folded onto the earlier one, so every pass over one stretch of trail counts
-// toward one row. The offset is a property of the ground, not of the runner's
+// A fix before the line's start or past its finish is dropped: its distance
+// to the line is distance along the course, not across it, and the start and
+// finish pens are where every runner lingers. Where the line passes over its
+// own earlier ground (a lapped race course repeats its loop, and runs its
+// lead-in out and back), the later station is folded onto the earlier one, so
+// every pass over one stretch of trail counts toward one row. The offset is a property of the ground, not of the runner's
 // heading: it is signed by the drawn line's direction at the station the fix
 // is folded onto, negative to the left and positive to the right, and a fold
 // onto a stretch drawn the other way flips it.
@@ -64,6 +66,8 @@ interface Projection {
 	/** Signed sideways offset in the frame of the segment the fix projects onto. */
 	offsetM: number;
 	segment: number;
+	/** The nearest point is the line's first or last point and the fix lies before or past it, off the course's ends. */
+	pastEnd: boolean;
 }
 
 function planeLine(line: readonly CourseLinePosition[]): PlaneLine | null {
@@ -99,12 +103,13 @@ function project(pl: PlaneLine, x: number, y: number, maxAlongM = Infinity): Pro
 		const dy = ys[i + 1] - ys[i];
 		const rx = x - xs[i];
 		const ry = y - ys[i];
-		let t = (rx * dx + ry * dy) / (len * len);
-		t = Math.min(Math.max(t, 0), 1, (maxAlongM - along[i]) / len);
+		const raw = (rx * dx + ry * dy) / (len * len);
+		const t = Math.min(Math.max(raw, 0), 1, (maxAlongM - along[i]) / len);
 		const d = Math.hypot(xs[i] + t * dx - x, ys[i] + t * dy - y);
 		if (best !== null && !(d < best.distM)) continue;
 		const cross = dx * ry - dy * rx;
-		best = { distM: d, alongM: along[i] + t * len, offsetM: cross > 0 ? -d : d, segment: i };
+		const pastEnd = (i === 0 && raw < 0) || (i === xs.length - 2 && raw > 1);
+		best = { distM: d, alongM: along[i] + t * len, offsetM: cross > 0 ? -d : d, segment: i, pastEnd };
 	}
 	return best;
 }
@@ -183,7 +188,7 @@ export function surveyCourseLine(line: readonly CourseLinePosition[], tracks: re
 			if (typeof fix.accuracy_m === 'number' && fix.accuracy_m > MAX_ACCURACY_M) continue;
 			const q = planeXY(origin, fix);
 			const hit = project(pl, q.x, q.y);
-			if (hit === null || hit.distM > MAX_OFFSET_M) continue;
+			if (hit === null || hit.pastEnd || hit.distM > MAX_OFFSET_M) continue;
 			const k = Math.min(Math.floor(hit.alongM / STATION_M), count - 1);
 			const station = fold.to[k];
 			const offset = hit.offsetM * fold.sign[k];

@@ -119,6 +119,23 @@ test('a fix further than MAX_OFFSET_M from the line is not on the course and doe
 	for (const s of stations) near(s.median_offset_m, 1, 0.05, `median at ${s.station_m}`);
 });
 
+test('a runner waiting behind the start or past the finish is not read as a sideways offset', () => {
+	const pens: SurveyFix[] = [fix(1, -20), fix(-1, -20), fix(1, 220), fix(-1, 220)];
+	const stations = surveyCourseLine(northLine, [
+		{ runner_id: 'a', fixes: [...walk(NORTH_200, 1), ...pens] },
+		{ runner_id: 'b', fixes: pens },
+	]);
+	assert.deepEqual(runners(stations), Array.from({ length: 20 }, () => 1));
+	near(stations[0].median_offset_m, 1, 0.05, 'median at the start');
+	near(stations[19].median_offset_m, 1, 0.05, 'median at the finish');
+});
+
+test('a fix beside the first point, level with it, is on the course and keeps its offset', () => {
+	const stations = surveyCourseLine(northLine, [{ runner_id: 'a', fixes: [fix(3, 0)] }]);
+	assert.equal(stations[0].runners, 1);
+	near(stations[0].median_offset_m, 3, 0.05, 'median at the start');
+});
+
 test('stations no runner reached are returned with zero runners and null offsets', () => {
 	const stations = surveyCourseLine(northLine, [{ runner_id: 'a', fixes: walk([[0, 0], [0, 50]], 1) }]);
 	assert.deepEqual(runners(stations), [1, 1, 1, 1, 1, ...Array.from({ length: 15 }, () => 0)]);
