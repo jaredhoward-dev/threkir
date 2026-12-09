@@ -412,3 +412,47 @@ class MapLayersSection extends StatelessWidget {
     );
   }
 }
+
+/// The reader's own place on a browse map: a blue dot in a white halo, the
+/// twin of MapLibre's `GeolocateControl` marker. The host lays it in its map's
+/// marker layer above the layer pins once a fix is known, and draws the fix's
+/// accuracy as a ring in metres round it with the map's own circle layer, so
+/// the ring scales with the zoom and the dot does not.
+class ReaderPlaceDot extends StatelessWidget {
+  const ReaderPlaceDot({super.key, this.size = 24});
+
+  /// The halo's diameter; the dot inside is a fixed 14.
+  final double size;
+
+  static const Color dotColour = Color(0xFF1A73E8);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.6),
+          ),
+          child: Center(
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dotColour,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}

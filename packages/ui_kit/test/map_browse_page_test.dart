@@ -180,4 +180,25 @@ void main() {
     expect(changes, [('heat', true), ('routes', false)]);
     expect(find.text('Layers'), findsOneWidget);
   });
+
+  testWidgets('ReaderPlaceDot is a fixed-size blue dot in a halo, whatever the '
+      'text scale', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: MediaQuery.withClampedTextScaling(
+        minScaleFactor: 2,
+        maxScaleFactor: 2,
+        child: const Scaffold(
+          body: Center(child: ReaderPlaceDot(key: ValueKey('reader'))),
+        ),
+      ),
+    ));
+    final halo = tester.getSize(find.byKey(const ValueKey('reader')));
+    expect(halo, const Size(24, 24));
+    final dot = tester.widget<Container>(find.descendant(
+        of: find.byKey(const ValueKey('reader')), matching: find.byType(Container)));
+    expect(dot.constraints?.maxWidth, 14);
+    expect((dot.decoration as BoxDecoration).color, ReaderPlaceDot.dotColour);
+    expect((dot.decoration as BoxDecoration).shape, BoxShape.circle);
+  });
 }
