@@ -288,6 +288,24 @@ on the Wear internal track by hand in Play Console never reaches production
 from the daily job. The upload itself still fails
 while a phone release is in review; re-run it once the review clears.
 
+**After Google rejects a submission.** While a rejection is open, Play takes
+no change for review from the API: every commit is refused until the pending
+changes are sent by hand. The release jobs do not fail on this. `upload` and
+`promote` save the build in Play unsent and the step ends green with a
+warning annotation (*"saved on … but NOT sent for review"*); nothing is with
+Google yet. To send it: Play Console → Publishing overview → **Send changes
+for review**, which sends everything waiting there in one go, so a phone and
+a watch build saved while the rejection was open go together. Re-running the
+job adds nothing. The daily `play-rollout.yml` saves nothing while the
+rejection is open: a rollout already under way stays at its percentage, with
+a warning on each day's run, and moves again once the sent changes are
+approved ([decisions § 2885](../architecture/decisions.md)). One step is not
+covered yet: the phone's Internal upload is made by a third-party action with
+its own commit, and it fails while a rejection is open. Upload the `.aab`
+attached to the GitHub Release by hand (Play Console → Test and release →
+Internal testing → Create release, named with the tag), then re-run the job;
+it skips the upload and saves the promotion unsent.
+
 **Approving a phone and a watch release together is safe.** Both can be cut
 from one batch and approved minutes apart. Whichever promote commits first
 goes to review; the other ends green with a notice (*"Google Play has other

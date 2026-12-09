@@ -14,7 +14,11 @@ name: Advance the Play production rollout
 # later day, which costs a day, never a cancelled review. It does nothing while the release is in review
 # or waiting to be published, while other changes are in review, or when the
 # rollout is halted: a halt in Play Console is the brake, and only Play
-# Console lifts it.
+# Console lifts it. While Google has an open rejection for the app, a rollout
+# stays at its percentage with a warning, since a step saved unsent each day
+# would reach users all at once when the owner sends the pending changes; a
+# build left on the internal track is saved on production unsent, with a
+# warning, for that same send (decisions § 2885).
 #
 # Secret, on the `play-rollout` environment:
 #   PLAY_SERVICE_ACCOUNT_JSON  the same service account key release-android.yml

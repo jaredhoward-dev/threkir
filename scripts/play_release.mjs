@@ -59,6 +59,11 @@
 //       review, or when the rollout is halted: a halt in Play Console is the
 //       brake and is never resumed from here.
 //
+// While Google has an open rejection for the app, Play takes no change for
+// review from the API. `upload` and `promote` then save the edit unsent and
+// end with a warning: the owner sends it from Play Console → Publishing
+// overview. `advance` leaves the rollout where it is (decisions § 2885).
+//
 // Every command takes `--package <name>` (default com.threkir.app).
 //
 // Reads PLAY_SERVICE_ACCOUNT_JSON, the service-account key file's contents.
@@ -366,12 +371,27 @@ async function openEdit(api, packageName) {
 			const list = await api.get(`${at}/bundles`);
 			return (Array.isArray(list?.bundles) ? list.bundles : []).map((/** @type {{ versionCode?: unknown }} */ b) => String(b.versionCode));
 		},
-		async commit() {
+		/**
+		 * @param {{ saveUnsent?: boolean }} [options]
+		 * @returns {Promise<boolean>} whether Play took the edit for review; false when it is saved unsent
+		 */
+		async commit({ saveUnsent = true } = {}) {
 			// ERROR_IF_IN_REVIEW rather than the default, which cancels whatever
 			// is in review (a listing change, the previous release) and
 			// resubmits it with this edit, restarting that review.
-			await api.post(`${at}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`);
+			try {
+				await api.post(`${at}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`);
+			} catch (err) {
+				if (!saveUnsent || !isRejectionRefusal(err)) throw err;
+				// Sent alone: Google's reference does not say the two parameters
+				// combine, and Play refuses this one whenever it would have sent
+				// the edit for review itself, so it is never the first request.
+				await api.post(`${at}:commit?changesNotSentForReview=true`);
+				committed = true;
+				return false;
+			}
 			committed = true;
+			return true;
 		},
 		async discard() {
 			if (committed) return;
@@ -388,6 +408,20 @@ async function openEdit(api, packageName) {
 export function isInReviewRefusal(err) {
 	return err instanceof PlayError && err.status === 400 && /changes in review/i.test(err.detail);
 }
+
+/**
+ * Play's answer to a commit while Google has an open rejection for the app:
+ * nothing is sent for review from the API until the owner sends the pending
+ * changes from Play Console. watch_wear@1.5.0's upload met it first.
+ *
+ * @param {unknown} err
+ */
+export function isRejectionRefusal(err) {
+	return err instanceof PlayError && err.status === 400 && /changesNotSentForReview to true/i.test(err.detail);
+}
+
+const UNSENT =
+	'Google Play has an open rejection for this app and takes no change for review from the API while it is open. The owner sends this one, with everything else waiting there, from Play Console → Publishing overview → Send changes for review; re-running this job adds nothing.';
 
 /** @param {Release} release @param {string} versionCode */
 const holds = (release, versionCode) => (release.versionCodes ?? []).map(String).includes(versionCode);
@@ -432,7 +466,7 @@ function requireTrack(track, packageName, names) {
 	}
 }
 
-/** @typedef {{ level: 'info' | 'notice', message: string }} Outcome */
+/** @typedef {{ level: 'info' | 'notice' | 'warning', message: string }} Outcome */
 
 // --- Commands -------------------------------------------------------------------
 
@@ -502,8 +536,9 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 			: { versionCodes: [versionCode], status: 'inProgress', userFraction: RAMP[0], releaseNotes: [{ language: NOTES_LANGUAGE, text }] };
 		log(`Putting version code ${versionCode} on ${track} as ${first ? 'a full release (the first, which Play cannot stage)' : `a staged rollout at ${percent(release)}`}.`);
 		await edit.putReleases([release], track);
+		let sent;
 		try {
-			await edit.commit();
+			sent = await edit.commit();
 		} catch (err) {
 			if (isInReviewRefusal(err)) {
 				return busy(
@@ -512,6 +547,12 @@ export async function promote({ api, packageName = PACKAGE_NAME, versionCode, no
 				);
 			}
 			throw err;
+		}
+		if (!sent) {
+			return {
+				level: 'warning',
+				message: `Version code ${versionCode} is saved on ${track} as ${first ? 'a full release' : `a staged rollout at ${percent(release)}`} but NOT sent for review. ${UNSENT}`,
+			};
 		}
 		const where = track === TRACK ? "the app's first production release" : `the first release on ${track}`;
 		return first
@@ -621,8 +662,9 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 			[{ versionCodes: [versionCode], status: 'completed', ...(releaseName ? { name: releaseName } : {}), ...(releaseNotes ? { releaseNotes } : {}) }],
 			track,
 		);
+		let sent;
 		try {
-			await edit.commit();
+			sent = await edit.commit();
 		} catch (err) {
 			if (isInReviewRefusal(err)) {
 				throw new Error(
@@ -630,6 +672,9 @@ export async function uploadToFormFactor({ api, packageName = PACKAGE_NAME, form
 				);
 			}
 			throw err;
+		}
+		if (!sent) {
+			return { level: 'warning', message: `Version code ${versionCode} is saved on ${track} of ${packageName} but NOT sent for review. ${UNSENT}` };
 		}
 		return { level: 'info', message: `Version code ${versionCode} is on ${track} of ${packageName}.` };
 	} finally {
@@ -687,12 +732,22 @@ export async function advance({ api, packageName = PACKAGE_NAME, formFactor, log
 		log(`Moving version code ${codes.join(', ')} from ${percent(rolling)} to ${next === null ? '100% (completed)' : percent(moved)}.`);
 		await edit.putReleases([...others, moved], track);
 		try {
-			await edit.commit();
+			// A step saved unsent takes effect only when the owner sends it, and
+			// the next day's run would stack another on it, so the one click
+			// that clears a rejection would widen the rollout by every step
+			// saved since, at once.
+			await edit.commit({ saveUnsent: false });
 		} catch (err) {
 			if (isInReviewRefusal(err)) {
 				return {
 					level: 'notice',
 					message: `Google Play has changes in review, so version code ${codes.join(', ')} stays at ${percent(rolling)} today rather than cancel that review.`,
+				};
+			}
+			if (isRejectionRefusal(err)) {
+				return {
+					level: 'warning',
+					message: `Google Play has an open rejection for this app and takes no change for review from the API while it is open, so version code ${codes.join(', ')} stays at ${percent(rolling)} and nothing was saved. The rollout moves again once the owner has cleared the rejection: Play Console → Publishing overview.`,
 				};
 			}
 			throw err;
@@ -770,7 +825,7 @@ export async function main(argv, env, { apiFor = apiFromEnv, print = (/** @type 
 	}
 	const flags = parseFlags(args);
 	/** @param {Outcome} outcome */
-	const report = ({ level, message }) => print(level === 'notice' ? `::notice::${message}` : message);
+	const report = ({ level, message }) => print(level === 'info' ? message : `::${level}::${message}`);
 	if (command === 'uploaded') {
 		const versionCode = versionCodeOf(flags);
 		const uploaded = await isUploaded({ api: apiFor(env), packageName: packageOf(flags), versionCode });

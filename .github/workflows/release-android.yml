@@ -377,7 +377,11 @@ jobs:
       # the same batch, or the previous phone rollout still running) ends the
       # step green with a notice and leaves the build on Internal, where
       # play-rollout.yml's promote-pending sends it once Play is free; nothing
-      # in review is cancelled (decisions § 2659, § 2687).
+      # in review is cancelled (decisions § 2659, § 2687). While Google has an
+      # open rejection for the app, the release is saved on production unsent
+      # and the step ends green with a warning: the owner sends it from Play
+      # Console → Publishing overview. The Internal upload above makes its own
+      # commit and still fails in that state (decisions § 2885).
       - name: Send the build to production as a staged rollout
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
