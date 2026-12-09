@@ -56,6 +56,14 @@ export const END_MATCH_M = 10;
  * past the lead-in" refusal by a node moving a few metres.
  */
 export const LEAD_IN_MIN_M = 10;
+/**
+ * A public car park whose centroid (all `course_ends` keeps of it) is this
+ * close to a lap, in a straight line, is one the lap passes (`gateCourseNotes`):
+ * a lot's edge is often 20-50 m from its centroid.
+ */
+export const START_PARKING_LAP_M = 100;
+/** A start this far from every public car park is not at one (`gateCourseNotes`). */
+export const START_PARKING_START_M = 150;
 
 export const GATE_CHECKS = Object.freeze([
 	'source_data',
@@ -79,6 +87,7 @@ export const GATE_CHECKS = Object.freeze([
  * @typedef {import('./course_geometry.mjs').TrailReview} TrailReview
  * @typedef {{ lat: number, lng: number }} LatLng
  * @typedef {{ check: string, detail: string }} GateFailure
+ * @typedef {{ check: 'start_parking', detail: string }} GateNote
  * @typedef {{
  *   shape: 'loop' | 'out_and_back' | 'point_to_point',
  *   raceDistance: string | null,
@@ -435,6 +444,39 @@ export function gateCourse(input) {
 		}
 	}
 	return failures;
+}
+
+/**
+ * Notes that hold nothing (issue #1431): advice the build prints beside its
+ * warnings. `start_parking`: the lap (the course itself when it has no laps)
+ * passes within `START_PARKING_LAP_M` of a public car park `course_ends`
+ * lists while the start sits over `START_PARKING_START_M` from every one, so
+ * the course could start at a lot and does not. A point-to-point or
+ * out-and-back start moves only with its course, so neither is noted. Only lots `course_ends`
+ * fetched around the ends are seen, so a lot the lap passes far from them is
+ * not; `fetch_snapshot.mjs --course-ends-only` after moving an end finds its
+ * own.
+ *
+ * @param {GateInput} input
+ * @returns {GateNote[]}
+ */
+export function gateCourseNotes(input) {
+	const ends = input.snapshot.course_ends?.ends;
+	if (input.shape !== 'loop' || !Array.isArray(ends) || input.line.length === 0) return [];
+	const start = input.line[0];
+	const lots = [...new Map(ends.flatMap((e) => e.parking).filter(publicParking).map((p) => [p.id, p])).values()];
+	const fromStart = lots.map((p) => ({ p, startM: haversineM(start, p) }));
+	if (fromStart.length === 0 || fromStart.some((x) => x.startM <= START_PARKING_START_M)) return [];
+	const lap = toPoints(input.lapSequence ?? input.sequence, input.nodes);
+	const nearestM = Math.round(Math.min(...fromStart.map((x) => x.startM)));
+	return fromStart
+		.map((x) => ({ ...x, lapM: distanceToLineM(x.p, lap) }))
+		.filter((x) => x.lapM <= START_PARKING_LAP_M)
+		.sort((a, b) => a.lapM - b.lapM)
+		.map((x) => ({
+			check: /** @type {const} */ ('start_parking'),
+			detail: `${input.lapSequence ? 'the lap' : 'the course'} passes ${Math.round(x.lapM)} m from public car park ${x.p.id}, which the start does not use: the start is ${Math.round(x.startM)} m from it${Math.round(x.startM) === nearestM ? ', the nearest public car park' : ` and ${nearestM} m from the nearest public car park`}; start at the lot where the trail allows`,
+		}));
 }
 
 /**
