@@ -2563,6 +2563,8 @@
 	style:--map-finish={mapFinishColour(darkBasemap)}
 	style:--map-pin-ink={mapPinInk(darkBasemap)}
 >
+	<div bind:this={mapContainer} class="map-container"></div>
+
 	{#if mapConsented}
 	<MapSearchBar>
 		<div
@@ -2639,7 +2641,6 @@
 	</div>
 	{/if}
 
-	<div bind:this={mapContainer} class="map-container"></div>
 	{#if mapConsented}
 		<MapControlStack idPrefix="route-builder" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={goToMyLocation} />
 	{/if}
