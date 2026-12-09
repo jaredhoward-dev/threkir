@@ -1,5 +1,5 @@
 -- The `parks` challenge metric and a collection-scoped park challenge
--- (migration 20280130100000, issue #1586 S3, decisions § 2903): a park unit
+-- (migration 20280130110000, issue #1586 S3, decisions § 2903): a park unit
 -- counts once however many of its courses were run, a collection narrows the
 -- count to its units, and a DNF or an excluded effort counts for nothing.
 --

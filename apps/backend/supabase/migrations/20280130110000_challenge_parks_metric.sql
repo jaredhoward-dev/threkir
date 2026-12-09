@@ -261,7 +261,7 @@ alter table challenges
 
 alter table challenges
   add constraint challenges_park_collection_id_ck check (
-    park_collection_id is null or metric in ('park_courses', 'parks'));
+    park_collection_id is null or metric = 'park_courses' or metric = 'parks');
 
 comment on column challenges.park_collection_id is
   'Narrows a park_courses or parks challenge to one park collection: only its units count, under its course '
