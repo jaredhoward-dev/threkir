@@ -219,6 +219,25 @@ export function learnEntries(
 	return entries;
 }
 
+/// The search-intent landing pages (`/running/<slug>`) the owner has
+/// approved. A draft page renders `noindex`, so listing it here would ask a
+/// crawler to index a page that refuses; the filter fails closed on anything
+/// but `approved: true`. Pure — the caller passes the build-time page index.
+export function landingPageEntries(
+	base: string,
+	pages: Array<{ slug: string; updated?: string | null; approved: boolean }>,
+): SitemapEntry[] {
+	const b = normaliseBase(base);
+	return pages
+		.filter((p) => p.approved === true)
+		.map((p) => ({
+			loc: `${b}/running/${p.slug}`,
+			lastmod: p.updated ?? undefined,
+			changefreq: 'monthly',
+			priority: 0.7,
+		}));
+}
+
 /// Tally `public_runs.route_id` into a Map keyed by route_id. Used
 /// by the sitemap endpoint to popularity-weight routes. Rows with a
 /// null `route_id` (the most common case — most runs aren't matched

@@ -106,7 +106,7 @@ test.describe('/ (landing)', () => {
 		expect((desc ?? '').length).toBeGreaterThan(0);
 	});
 
-	test('canonical, Open Graph, and Organization/WebSite JSON-LD are present', async ({
+	test('canonical, Open Graph, and Organization/WebSite/MobileApplication JSON-LD are present', async ({
 		page,
 	}) => {
 		await page.goto('/');
@@ -139,6 +139,8 @@ test.describe('/ (landing)', () => {
 		const types = ldBlocks.map((t) => JSON.parse(t)['@type']);
 		expect(types).toContain('Organization');
 		expect(types).toContain('WebSite');
+		// The store listings the platform strip links to (platforms.ts).
+		expect(types).toContain('MobileApplication');
 	});
 
 	test('first-paint hints: color-scheme meta + Supabase preconnect', async ({ page }) => {
