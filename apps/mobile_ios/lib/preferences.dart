@@ -227,6 +227,7 @@ class Preferences extends ChangeNotifier {
   // basemap every map surface renders. One of the values in
   // [kMapStyles]; anything else resolves to 'streets'.
   static const _kMapStyle = 'map_style';
+  static const _kMapHeadingUp = 'map_heading_up';
   // Mirrors the universal `weight_unit` settings-bag key. Display +
   // entry unit for body / lift weights (Phase 4 gym/nutrition).
   // 'kg' (default) | 'lbs'. Storage stays canonical kg — this only
@@ -313,6 +314,7 @@ class Preferences extends ChangeNotifier {
   double _fluidPerHourMl = _defaultFluidPerHourMl;
   String _privacyDefault = 'private';
   String _mapStyle = kDefaultMapStyle;
+  bool _mapHeadingUp = true;
   WeightUnit _weightUnit = WeightUnit.kg;
   bool _keepRunPrimary = false;
   String? _lastLogType;
@@ -430,6 +432,11 @@ class Preferences extends ChangeNotifier {
   /// resolves to a light or dark street basemap by app theme, matching
   /// web's `buildMapStyleUrl`.
   String get mapStyle => _mapStyle;
+
+  /// The recording map turns to face the direction of travel (decisions
+  /// § 2894). Per-device, default on; the compass control on the live map
+  /// flips it.
+  bool get mapHeadingUp => _mapHeadingUp;
 
   /// Force the run-detail map to draw the RAW recorded track even when a
   /// map-matched line exists. Off by default (matched-when-present). A
@@ -791,6 +798,7 @@ class Preferences extends ChangeNotifier {
     _fluidPerHourMl = (fph != null && fph > 0) ? fph : _defaultFluidPerHourMl;
     _privacyDefault = _prefs.getString(_kPrivacyDefault) ?? 'private';
     _mapStyle = normaliseMapStyle(_prefs.getString(_kMapStyle));
+    _mapHeadingUp = _prefs.getBool(_kMapHeadingUp) ?? true;
     _weightUnit = WeightFormat.unitFromWire(_prefs.getString(_kWeightUnit));
     _keepRunPrimary = _prefs.getBool(_kKeepRunPrimary) ?? false;
     _lastLogType = _prefs.getString(_kLastLogType);
@@ -1085,6 +1093,13 @@ class Preferences extends ChangeNotifier {
     _mapStyle = next;
     await _prefs.setString(_kMapStyle, next);
     notifyListeners();
+  }
+
+  Future<void> setMapHeadingUp(bool v) async {
+    if (v == _mapHeadingUp) return;
+    _mapHeadingUp = v;
+    notifyListeners();
+    await _prefs.setBool(_kMapHeadingUp, v);
   }
 
   /// Update the cached weight_unit. Any value other than `lbs` resolves

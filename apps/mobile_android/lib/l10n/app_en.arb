@@ -16718,6 +16718,10 @@
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"
   },
+  "liveRunMapHeadingUp": "Heading up",
+  "@liveRunMapHeadingUp": {
+    "description": "Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up"
+  },
   "ttsRunStarted": "Run started",
   "@ttsRunStarted": {
     "description": "Spoken cue when a run starts"

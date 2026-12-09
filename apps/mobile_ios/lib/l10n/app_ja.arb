@@ -3338,6 +3338,7 @@
   "liveRunMapWaitingGps": "GPS を待っています…",
   "liveRunMapApproximateLocation": "正確な位置情報がオフです — 地図に現在地を表示できません",
   "liveRunMapRecentre": "現在地に再センタリング",
+  "liveRunMapHeadingUp": "進行方向を上に",
   "ttsRunStarted": "ランを開始しました",
   "ttsRunComplete": "ラン完了。{mins}分で{distance}。",
   "ttsOffRoute": "ルートから外れています",

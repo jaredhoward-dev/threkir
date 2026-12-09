@@ -11921,6 +11921,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapRecentre => '現在地に再センタリング';
 
   @override
+  String get liveRunMapHeadingUp => '進行方向を上に';
+
+  @override
   String get ttsRunStarted => 'ランを開始しました';
 
   @override

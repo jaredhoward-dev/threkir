@@ -12783,6 +12783,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
 
   @override
+  String get liveRunMapHeadingUp => 'Direção para cima';
+
+  @override
   String get ttsRunStarted => 'Corrida iniciada';
 
   @override
@@ -38219,6 +38222,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
+
+  @override
+  String get liveRunMapHeadingUp => 'Direção para cima';
 
   @override
   String get ttsRunStarted => 'Corrida iniciada';

@@ -3338,6 +3338,7 @@
   "liveRunMapWaitingGps": "Warte auf GPS…",
   "liveRunMapApproximateLocation": "Genauer Standort ist aus — die Karte kann deine Position nicht anzeigen",
   "liveRunMapRecentre": "Auf meinen Standort zentrieren",
+  "liveRunMapHeadingUp": "Laufrichtung oben",
   "ttsRunStarted": "Lauf gestartet",
   "ttsRunComplete": "Lauf beendet. {distance} in {mins, plural, one{{mins} Minute} other{{mins} Minuten}}.",
   "ttsOffRoute": "Abseits der Route",
