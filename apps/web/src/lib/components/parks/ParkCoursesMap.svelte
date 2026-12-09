@@ -25,7 +25,7 @@
 		mapStartColour,
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { lockNorthUp } from '#lib/map_north_up.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { distinctStarts, type LatLng } from '#lib/parks/course_map.ts';
 	import { boundsOf } from '#lib/parks/course_preview.ts';

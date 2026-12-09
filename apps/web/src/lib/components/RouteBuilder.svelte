@@ -47,7 +47,7 @@
 	import { searchPlaces } from '#lib/routes/geocoding.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { lockNorthUp } from '#lib/map_north_up.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { fetchElevations, sampleCoordinates, calculateElevationGain } from '#lib/routes/elevation.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import {

@@ -20,7 +20,7 @@
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { mapStyleUrlFromEnv as mapStyleUrl } from '#lib/routes/map-style.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { lockNorthUp } from '#lib/map_north_up.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { fitView, groupByPlace, type FitFrame, type LatLng, type MapBounds, type PlaceGroup } from '#lib/parks/park_map.ts';
 	import { placeName } from '#lib/parks/place_names.svelte.ts';

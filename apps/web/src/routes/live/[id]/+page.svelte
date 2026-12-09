@@ -9,7 +9,7 @@
 	import { basemapIsDarkFromEnv, mapStyleUrlFromEnv } from '#lib/routes/map-style.svelte.ts';
 	import { mapLiveLine } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { lockNorthUp } from '#lib/map_north_up.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { formatPace, formatDistance } from '#lib/core/mock-data.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import {
