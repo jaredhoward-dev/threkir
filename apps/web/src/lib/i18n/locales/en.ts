@@ -8186,6 +8186,7 @@ export const en = {
 	"collections.partOfItem": "{title}, {done} of {total}",
 	"collections.stripTitle": "Collections",
 	"collections.stripAll": "All collections",
+	"collections.markerDone": "{label}, done",
 	"parks.title": "Park courses",
 	"parks.intro": "Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year's board.",
 	"parks.loading": "Loading park courses…",

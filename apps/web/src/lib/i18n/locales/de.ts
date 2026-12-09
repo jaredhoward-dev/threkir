@@ -8154,6 +8154,7 @@ export const messages = {
 	"collections.partOfItem": "{title}, {done} von {total}",
 	"collections.stripTitle": "Sammlungen",
 	"collections.stripAll": "Alle Sammlungen",
+	"collections.markerDone": "{label}, erledigt",
 	"parks.title": "Parkstrecken",
 	"parks.intro": "Feste Zeitfahrstrecken in State- und Nationalparks. Lauf eine, wann immer der Park geöffnet ist, und deine Zeit landet auf der Bestenliste dieses Jahres.",
 	"parks.loading": "Parkstrecken werden geladen…",

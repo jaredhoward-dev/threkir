@@ -8154,6 +8154,7 @@ export const messages = {
 	"collections.partOfItem": "{title}, {done} de {total}",
 	"collections.stripTitle": "Colecciones",
 	"collections.stripAll": "Todas las colecciones",
+	"collections.markerDone": "{label}, hecho",
 	"parks.title": "Recorridos de parques",
 	"parks.intro": "Recorridos contrarreloj permanentes en parques estatales y nacionales. Corre uno cuando el parque esté abierto y tu tiempo entra en la clasificación de este año.",
 	"parks.loading": "Cargando recorridos…",

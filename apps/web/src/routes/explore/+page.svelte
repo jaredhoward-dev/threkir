@@ -19,6 +19,7 @@
 		fetchExploreNearest,
 		fetchGlobalSegmentSummaries,
 		fetchHeatmapPoints,
+		fetchParkCollectionTicks,
 		fetchParks,
 		fetchUpcomingRacesInBbox,
 		searchPublicRoutes,
@@ -32,6 +33,7 @@
 		type UpcomingRacePin,
 	} from '#lib/core/data.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { tickedParkIds } from '#lib/parks/park_collections.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { PublicRouteSummary } from '#lib/routes/route_list_columns.ts';
@@ -154,6 +156,7 @@
 	// --- Data ---------------------------------------------------------------
 
 	let parks = $state<Park[]>([]);
+	let ticked = $state<Set<string>>(new Set());
 	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesKnown = $state(false);
 	let segments = $state<GlobalSegmentSummary[]>([]);
@@ -174,8 +177,14 @@
 
 	async function loadCatalogues() {
 		failed = false;
-		const [p, c, s] = await Promise.allSettled([fetchParks(), fetchAllParkCourses(), fetchGlobalSegmentSummaries()]);
+		const [p, c, s, t] = await Promise.allSettled([
+			fetchParks(),
+			fetchAllParkCourses(),
+			fetchGlobalSegmentSummaries(),
+			auth.ready().then(() => (auth.loggedIn ? fetchParkCollectionTicks() : [])),
+		]);
 		if (p.status === 'fulfilled') parks = p.value;
+		if (t.status === 'fulfilled') ticked = tickedParkIds(t.value);
 		if (c.status === 'fulfilled') {
 			courses = c.value;
 			coursesKnown = true;
@@ -370,6 +379,7 @@
 				)}`,
 				name: p.name,
 				regionCode: p.region_code,
+				done: ticked.has(p.id),
 				count: coursesKnown ? own.length : null,
 				point,
 			});

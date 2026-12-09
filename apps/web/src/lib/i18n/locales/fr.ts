@@ -8154,6 +8154,7 @@ export const messages = {
 	"collections.partOfItem": "{title}, {done} sur {total}",
 	"collections.stripTitle": "Collections",
 	"collections.stripAll": "Toutes les collections",
+	"collections.markerDone": "{label}, fait",
 	"parks.title": "Parcours des parcs",
 	"parks.intro": "Des parcours chronométrés permanents dans les parcs d'État et nationaux. Courez-en un quand le parc est ouvert et votre temps entre dans le classement de l'année.",
 	"parks.loading": "Chargement des parcours…",

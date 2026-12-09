@@ -8149,6 +8149,7 @@ export const messages = {
 	"collections.partOfItem": "{title}、{total}件中{done}件",
 	"collections.stripTitle": "コレクション",
 	"collections.stripAll": "すべてのコレクション",
+	"collections.markerDone": "{label}、達成",
 	"parks.title": "公園コース",
 	"parks.intro": "州立公園や国立公園にある常設のタイムトライアルコースです。公園の開園中ならいつ走ってもタイムが今年のランキングに載ります。",
 	"parks.loading": "公園コースを読み込み中…",
