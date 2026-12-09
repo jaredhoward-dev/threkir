@@ -2310,9 +2310,10 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 ### Park collections (issue #1586, decisions § 2890)
 
 A collection is a named list of parks a runner ticks off by running a course
-in each: "US National Parks", "Virginia parks". **Only the backend is built**:
-no screen, badge or challenge reads it yet, and no collection is committed, so
-the table is empty in every environment. The later slices are in issue #1586.
+in each: "US National Parks", "Virginia parks". **The backend and the badge
+are built** (S1, S2): no screen or challenge reads it yet, and no collection is
+committed, so the table is empty in every environment. The later slices are in
+issue #1586.
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
@@ -2364,6 +2365,21 @@ the table is empty in every environment. The later slices are in issue #1586.
   the device from a place the runner picks; nothing about it is stored, so no
   stored collection may take its slug (the table, the loader and the catalogue
   check each refuse it).
+- **Badge: `park_collection`** (migration `20280129100000`, decisions
+  § 2900). One ladder per collection on the percent of its units ticked:
+  25 / 50 / 75 / 100 for bronze / silver / gold / platinum, graded only while
+  the collection has three or more units with an open course (the total the
+  checklist shows). The award names its collection: `badge_key` is
+  `park_collection:<slug>` and `source_id` the collection's id; the catalogue
+  (`badges.ts` ↔ `badges.dart`) resolves a stored key through `badgeFamily`,
+  so the grid, the feed and `/share/badge/<id>` render it with the other park
+  families. `value_num` is the percent. The awarder only inserts, so a park
+  loaded later lowers the percent and takes no tier back, and a course that
+  closes can raise it; a collection inserted or re-ruled by the loader
+  re-derives for every runner with a park course effort
+  (`park_collections_award_achievements`). The badge words name the share of
+  a collection, not its title; showing the title (a join on `source_id`) is the
+  mobile and web screens' slice. pgTAP `park_collection_badge_test.sql`.
 
 ## Pre-deploy checklist
 
