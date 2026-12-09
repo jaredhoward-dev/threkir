@@ -1,0 +1,151 @@
+import { haversineMetres } from '#lib/geo/haversine.ts';
+
+/// A collection's membership and progress on the client (issue #1586 S4,
+/// decisions § 2901). What a collection ticks is a park UNIT, not a `parks`
+/// row (§ 2890): the rows that share a `unit_key` are one entry on the
+/// checklist, named by `unit_name` when a row of a multi-area unit carries
+/// one, else by the row's own name. A unit none of whose parks has an open
+/// course is listed but leaves the total, so a closed unit neither blocks the
+/// checklist nor leaves it short by a unit nobody can run.
+
+export type CollectionUnitRow = {
+	collection_id: string | null;
+	collection_slug: string | null;
+	unit_key: string | null;
+	park_id: string | null;
+	has_open_course: boolean | null;
+};
+
+export type CollectionTickRow = {
+	collection_id: string;
+	unit_key: string;
+	done_at: string;
+	park_id: string;
+};
+
+export type UnitPark = {
+	id: string;
+	name: string;
+	slug: string;
+	region_code: string;
+	unit_name: string | null;
+	centroid_lat: number | null;
+	centroid_lng: number | null;
+};
+
+export type ChecklistUnit = {
+	unitKey: string;
+	name: string;
+	parks: UnitPark[];
+	hasOpenCourse: boolean;
+	/** The tick's time; null when the unit is not done. */
+	doneAt: string | null;
+	/** The park the tick was earned in; the first park otherwise. */
+	linkPark: UnitPark | null;
+};
+
+export type CollectionProgress = { done: number; total: number };
+
+/** The units of one collection, in the order of the parks given. */
+export function checklistUnits(
+	collectionId: string,
+	units: readonly CollectionUnitRow[],
+	parks: readonly UnitPark[],
+	ticks: readonly CollectionTickRow[] = [],
+): ChecklistUnit[] {
+	const parkById = new Map(parks.map((p) => [p.id, p]));
+	const tickByUnit = new Map<string, CollectionTickRow>();
+	for (const t of ticks) {
+		if (t.collection_id !== collectionId) continue;
+		const prev = tickByUnit.get(t.unit_key);
+		if (!prev || t.done_at < prev.done_at) tickByUnit.set(t.unit_key, t);
+	}
+	const out = new Map<string, ChecklistUnit>();
+	for (const u of units) {
+		if (u.collection_id !== collectionId || !u.unit_key || !u.park_id) continue;
+		const park = parkById.get(u.park_id);
+		if (!park) continue;
+		let unit = out.get(u.unit_key);
+		if (!unit) {
+			unit = { unitKey: u.unit_key, name: park.unit_name ?? park.name, parks: [], hasOpenCourse: false, doneAt: null, linkPark: null };
+			out.set(u.unit_key, unit);
+		}
+		unit.parks.push(park);
+		if (park.unit_name) unit.name = park.unit_name;
+		unit.hasOpenCourse ||= u.has_open_course === true;
+	}
+	for (const unit of out.values()) {
+		const tick = tickByUnit.get(unit.unitKey);
+		unit.doneAt = tick?.done_at ?? null;
+		unit.linkPark = (tick && parkById.get(tick.park_id)) || unit.parks[0] || null;
+	}
+	return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Done over the units that count: a unit with no open course is outside the total unless already done. */
+export function collectionProgress(units: readonly ChecklistUnit[]): CollectionProgress {
+	let done = 0;
+	let total = 0;
+	for (const u of units) {
+		if (u.doneAt) {
+			done += 1;
+			total += 1;
+		} else if (u.hasOpenCourse) total += 1;
+	}
+	return { done, total };
+}
+
+/** Progress from the raw rows, without naming parks: the list page and the strip. */
+export function progressFromRows(
+	collectionId: string,
+	units: readonly CollectionUnitRow[],
+	ticks: readonly CollectionTickRow[],
+): CollectionProgress {
+	const open = new Map<string, boolean>();
+	for (const u of units) {
+		if (u.collection_id !== collectionId || !u.unit_key) continue;
+		open.set(u.unit_key, (open.get(u.unit_key) ?? false) || u.has_open_course === true);
+	}
+	const done = new Set<string>();
+	for (const t of ticks) if (t.collection_id === collectionId && open.has(t.unit_key)) done.add(t.unit_key);
+	let total = done.size;
+	for (const [key, isOpen] of open) if (isOpen && !done.has(key)) total += 1;
+	return { done: done.size, total };
+}
+
+export type PartOfLine = { slug: string; title: string; progress: CollectionProgress };
+
+/** The collections a park is a member of, each with the reader's progress: the "Part of" line. */
+export function partOfCollections(
+	parkId: string,
+	collections: readonly { id: string; slug: string; title: string }[],
+	units: readonly CollectionUnitRow[],
+	ticks: readonly CollectionTickRow[],
+): PartOfLine[] {
+	const memberOf = new Set(units.filter((u) => u.park_id === parkId).map((u) => u.collection_id));
+	return collections
+		.filter((c) => memberOf.has(c.id))
+		.map((c) => ({ slug: c.slug, title: c.title, progress: progressFromRows(c.id, units, ticks) }));
+}
+
+export const NEAR_YOU_RADII_KM = [25, 50, 100, 200] as const;
+export const NEAR_YOU_DEFAULT_RADIUS_KM = 50;
+export type NearYouRadiusKm = (typeof NEAR_YOU_RADII_KM)[number];
+
+export type NearPark<P extends UnitPark> = { park: P; distanceM: number };
+
+/** Parks within the radius of a place, nearest first; a park without a centroid is never near. */
+export function parksNear<P extends UnitPark>(
+	parks: readonly P[],
+	place: { lat: number; lng: number },
+	radiusKm: number,
+): NearPark<P>[] {
+	const limit = radiusKm * 1000;
+	const out: NearPark<P>[] = [];
+	for (const park of parks) {
+		if (park.centroid_lat == null || park.centroid_lng == null) continue;
+		const d = haversineMetres(place.lat, place.lng, park.centroid_lat, park.centroid_lng);
+		if (d <= limit) out.push({ park, distanceM: d });
+	}
+	return out.sort((a, b) => a.distanceM - b.distanceM);
+}
