@@ -303,3 +303,40 @@ test("each legal page is prerendered with its own head and its text in the HTML"
     assert.doesNotMatch(h, /name="robots" content="noindex/, `${file}: a legal page is meant to be found`);
   }
 });
+
+/// The search-intent landing pages: each `.md` under src/lib/running/pages is
+/// a page at /running/<slug>. A draft (`approved` not `true`) must say
+/// `noindex` and stay out of the sitemap; an approved page must do neither.
+const LANDING_DIR = resolve(webRoot, "src", "lib", "running", "pages");
+
+test("each running landing page prerenders with its head, noindex while a draft", (t) => {
+  if (skipWithoutBuild(t)) return;
+  const sitemap = readFileSync(resolve(BUILD, "sitemaps", "pages.xml"), "utf8");
+  const files = readdirSync(LANDING_DIR).filter((f) => f.endsWith(".md"));
+  assert.ok(files.length > 0, "no landing pages found");
+  for (const md of files) {
+    const slug = md.replace(/\.md$/, "");
+    const approved = /^approved:\s*true\s*$/m.test(readFileSync(resolve(LANDING_DIR, md), "utf8"));
+    const file = `running/${slug}.html`;
+    assert.ok(existsSync(resolve(BUILD, file)), `build/${file} was not written`);
+    const h = head(file);
+    const title = /<title[^>]*>([\s\S]*?)<\/title(?=[\s/>])[^>]*>/i.exec(h);
+    assert.ok(title && title[1].trim() !== "" && title[1].trim() !== "Threkir", `${file}: no title of its own`);
+    assert.match(h, /<meta name="description" content="[^"]+"/, `${file}: no description`);
+    const canonical = /<link rel="canonical" href="([^"]+)"/.exec(h);
+    assert.ok(canonical, `${file}: no canonical`);
+    assert.equal(new URL(canonical[1]).pathname, `/running/${slug}`);
+    assert.equal(
+      /<meta name="robots" content="noindex"/.test(h),
+      !approved,
+      `${file}: noindex must be present exactly while the copy is unapproved`,
+    );
+    assert.equal(
+      sitemap.includes(`/running/${slug}<`),
+      approved,
+      `${file}: listed in the sitemap exactly when approved`,
+    );
+    const body = readFileSync(resolve(BUILD, file), "utf8").slice(h.length);
+    assert.match(body, /<h1[^>]*>[^<]+<\/h1>/, `${file}: the heading is not in the HTML`);
+  }
+});
