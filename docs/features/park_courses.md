@@ -36,7 +36,7 @@ decisions § 2383.
 | Server-side matching (issue #1313 Phase 1) | Shipped (migration `20271117002392`, decisions § 2392 / § 2393). See *Matching* |
 | Launch backfill (`enqueue_segment_backfill`) | Shipped; an operator call per new course |
 | Start and end lines; loop courses | Shipped (#1308, migration `20271122002402`, decisions § 2402 / § 2403). See *Matching* |
-| Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections* |
+| Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections*. The `parks` metric and `park_collection_id` scope: migration `20280130110000`, decisions § 2903 |
 | "Report a problem with this course" (issue #1346, migrations `20271213000001`..`005`, decisions § 2449): signed in or signed out, on web and mobile, reviewed and acted on from `/admin/reports`. See *Reports and closures* | Shipped |
 | NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, never closing one itself. Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
 | Run detail park course chips: the owner sees each park course the run completed, its time and its place on that season's board, linking to the course (web + mobile). A course the run started and got no time on gets a card below the chips saying which rule it missed (stopped short, a missed checkpoint, too far off the course, the wrong way round) with a bar of how far along it got, linking to the course; owner only, and a failed read leaves the cards out (web `RunParkCourseAttempts.svelte` over `fetchParkCourseAttempts`, issue #1446) | Shipped |
@@ -2287,6 +2287,17 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   ten could not be met. Add it once enough are. The create forms offer the
   metric without a region. A new effort re-checks the runner's open park challenges, and the
   daily sweep is the backstop.
+- **Parks challenge** (issue #1586 S3, migration `20280130110000`, [decisions
+  § 2903](../architecture/decisions.md)): the `parks` metric counts distinct
+  park units (the `nps:<code>` / `park:<id>` key of § 2890), so five
+  Yellowstone courses are one park; `challenges.park_collection_id` narrows
+  either park metric to one collection's units under its course rule, and
+  `park_region_code` is accepted on both. Every reader of a runner's park
+  efforts (`achievement_tiers_met`, `park_collection_ticks_for`,
+  `park_courses_challenge_value`, the boards) goes through
+  `private.park_efforts_for`, so a tick, a badge and a challenge never
+  disagree about a run. Both create forms offer `parks`; the collection
+  picker and the detail line naming the collection are owed.
 - **Recap**: the year and month recaps carry `parkCourseCount` and
   `parkCount` (`recapParkSummary` in the `park_courses` pair) and show a
   park courses card when there are any; the owner's page also lists the parks
@@ -2311,8 +2322,10 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 
 A collection is a named list of parks a runner ticks off by running a course
 in each: "US National Parks", "Virginia parks". The backend (S1), the badge
-(S2) and the web pages (S4) are built; no challenge reads it yet (S3), mobile
-has nothing (S5), and no collection is committed, so the table is empty in
+(S2), the web pages (S4) and the `parks` challenge metric with its collection
+scope (S3, server and both metric lists; the collection picker and the "N of M
+parks" detail line are owed) are built, mobile has nothing (S5), and no
+collection is committed, so the table is empty in
 every environment and every surface below renders nothing or its empty
 state. The later slices are in issue #1586.
 

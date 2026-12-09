@@ -16143,7 +16143,24 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get challengesMetricParks => 'Parques';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques',
+      one: '$n parque',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'percursos';
+
+  @override
+  String get challengesGoalSuffixParks => 'parques';
 
   @override
   String challengesParkRegion(String region) {
@@ -41531,7 +41548,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get challengesMetricParks => 'Parques';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques',
+      one: '$n parque',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'percursos';
+
+  @override
+  String get challengesGoalSuffixParks => 'parques';
 
   @override
   String challengesParkRegion(String region) {

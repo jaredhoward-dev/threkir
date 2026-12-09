@@ -16119,7 +16119,24 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get challengesMetricParks => 'Parks';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Parks',
+      one: '$n Park',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'Strecken';
+
+  @override
+  String get challengesGoalSuffixParks => 'Parks';
 
   @override
   String challengesParkRegion(String region) {

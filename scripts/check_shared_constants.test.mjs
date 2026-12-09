@@ -1703,3 +1703,27 @@ test('route guide kinds: the iOS twin is a rail of its own', () => {
 	assert.equal(errors.length, 1, errors.join('\n'));
 	assert.match(errors[0], /ios/);
 });
+
+// ── On-foot board activities through the one park-efforts helper (§ 2903) ──
+
+test('on-foot entry: a reader that goes through private.park_efforts_for has asked the rule', () => {
+	const dir = onFootFixture({
+		'20280130110000_helper.sql':
+			'create or replace function achievement_tiers_met() returns int language sql as $$ select 1 from private.park_efforts_for(p_user) pe; $$;',
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(dir) });
+	assert.deepEqual(errors, []);
+});
+
+test('on-foot entry: the helper recreated without the rule fails itself and every reader through it', () => {
+	const dir = onFootFixture({
+		'20280130110000_helper.sql':
+			'create or replace function achievement_tiers_met() returns int language sql as $$ select 1 from private.park_efforts_for(p_user) pe; $$;',
+		'20280130110001_bare_helper.sql':
+			'create or replace function private.park_efforts_for(p_user uuid) returns int language sql as $$ select 1 from global_segment_efforts e; $$;',
+	});
+	const { errors } = checkEntry(onFootEntry(), { read: onFootClients, sql: indexMigrations(dir) });
+	assert.equal(errors.length, 2);
+	assert.match(errors.join('\n'), /achievement_tiers_met\(\) in 20280130110000_helper\.sql/);
+	assert.match(errors.join('\n'), /private\.park_efforts_for\(\) in 20280130110001_bare_helper\.sql/);
+});

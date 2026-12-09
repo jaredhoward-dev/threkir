@@ -33,6 +33,8 @@ export function challengeGoalStable(c: Pick<SharedChallenge, 'metric' | 'goal_va
 			return englishCount(Math.round(v), 'day', 'days');
 		case 'park_courses':
 			return englishCount(Math.round(v), 'park course', 'park courses');
+		case 'parks':
+			return englishCount(Math.round(v), 'park', 'parks');
 	}
 }
 

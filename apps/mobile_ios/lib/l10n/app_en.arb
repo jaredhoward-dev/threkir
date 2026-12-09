@@ -20614,9 +20614,26 @@
       }
     }
   },
+  "challengesMetricParks": "Parks",
+  "@challengesMetricParks": {
+    "description": "Challenge metric counting distinct park units (challenges.metricParks)"
+  },
+  "challengesUnitParks": "{n, plural, one {{n} park} other {{n} parks}}",
+  "@challengesUnitParks": {
+    "description": "A parks challenge value (challenges.unitParks)",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "challengesGoalSuffixCourses": "courses",
   "@challengesGoalSuffixCourses": {
     "description": "Park courses phase 5 (challenges.goalSuffixCourses)"
+  },
+  "challengesGoalSuffixParks": "parks",
+  "@challengesGoalSuffixParks": {
+    "description": "Goal field suffix for a parks challenge (challenges.goalSuffixParks)"
   },
   "challengesParkRegion": "Counts park courses in {region}",
   "@challengesParkRegion": {

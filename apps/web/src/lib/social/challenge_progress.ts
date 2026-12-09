@@ -9,7 +9,7 @@
 
 import { isPlausibleRunDuration } from '../runs/run_duration';
 
-export type ChallengeMetric = 'distance' | 'duration' | 'vert' | 'activity_count' | 'streak_days' | 'park_courses';
+export type ChallengeMetric = 'distance' | 'duration' | 'vert' | 'activity_count' | 'streak_days' | 'park_courses' | 'parks';
 
 /** Fraction of the goal reached, clamped to 0..1. Null goal (pure-ranking
  * board) → null: there is no bar to fill. */
@@ -92,6 +92,7 @@ export function metricFromActivity(
 		case 'streak_days':
 			return 1;
 		case 'park_courses':
+		case 'parks':
 			// A course completion lands in global_segment_efforts, not in the
 			// activity summary, so only the server board can count it.
 			return 0;

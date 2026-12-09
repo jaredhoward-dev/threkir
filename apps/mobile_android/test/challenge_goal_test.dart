@@ -11,6 +11,7 @@ const List<String> _metrics = [
   'activity_count',
   'streak_days',
   'park_courses',
+  'parks',
 ];
 
 void main() {
@@ -23,6 +24,7 @@ void main() {
       ChallengeGoalUnit.activities,
       ChallengeGoalUnit.days,
       ChallengeGoalUnit.courses,
+      ChallengeGoalUnit.parks,
     ]);
   });
 

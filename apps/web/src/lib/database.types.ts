@@ -265,6 +265,7 @@ export type Database = {
           id: string
           is_public: boolean
           metric: string
+          park_collection_id: string | null
           park_region_code: string | null
           participant_count: number
           scope: string
@@ -282,6 +283,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           metric: string
+          park_collection_id?: string | null
           park_region_code?: string | null
           participant_count?: number
           scope: string
@@ -299,6 +301,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           metric?: string
+          park_collection_id?: string | null
           park_region_code?: string | null
           participant_count?: number
           scope?: string
@@ -319,6 +322,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "public_race_listings"
             referencedColumns: ["organiser_club_id"]
+          },
+          {
+            foreignKeyName: "challenges_park_collection_id_fkey"
+            columns: ["park_collection_id"]
+            isOneToOne: false
+            referencedRelation: "park_collections"
+            referencedColumns: ["id"]
           },
         ]
       }
