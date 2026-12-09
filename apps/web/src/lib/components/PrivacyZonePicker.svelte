@@ -11,6 +11,7 @@
 	} from '#lib/routes/map-style.svelte.ts';
 	import { mapZoneBoundary } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import type { PrivacyZone } from '#lib/routes/privacy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
@@ -73,6 +74,7 @@
 		});
 
 		stopResizeWatch = watchMapResize(mapEl, map);
+		lockNorthUp(map);
 
 		map.on('click', (e) => {
 			setMarker(e.lngLat.lat, e.lngLat.lng);

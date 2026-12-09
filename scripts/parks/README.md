@@ -15,6 +15,7 @@ scripts/parks/
   lib/course_ends.mjs            pure: the car parks (nearest three of any access, nearest three public), the grounds each lies inside, and motor roads around each course end
   lib/compact_json.mjs           pure: the compact one-point-per-line layout of course GeoJSON and snapshots
   lib/golive_gate.mjs            pure: the go-live gate, whose checks decide a park's release
+  lib/survey_report.mjs          pure: the line survey report: the pulled file's checked parse and the flagged-stretch rule
   lib/scout_network.mjs          pure: a park's OSM foot network as the scout's junction graph
   lib/scout_routes.mjs           pure: the scout's lap search and Build / Maybe / Drop rating
   scout.mjs                      network step: one Overpass query -> the scouting table and way ids
@@ -32,12 +33,14 @@ scripts/parks/
   load.mjs                       fallback: one built park -> one SQL statement on stdout
   local_load.mjs                 local stacks only: every park, staged too, for bin/seed-demo.sh
   lib/catalogue_local.mjs        pure: that load's SQL (seed guard + local official club + the sync)
+  survey_report.mjs              offline step: every pulled line_survey.json -> where each course line looks wrong
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
     park.json                    the spec, written by hand
     snapshot.json                source data, written by fetch_snapshot.mjs (layout kept by build.mjs)
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
+    line_survey.json             aggregates of the runs recorded on each course, written by survey_pull.mjs (owed, issue #1588)
 ```
 
 Course GeoJSON and `snapshot.json` are written by `lib/compact_json.mjs`: one-space indent, but an array of scalars or an object of only numbers sits on one line, so each position (`[lng,lat,ele]`), each snapshot node (`{"lat":…,"lon":…,"ele":…}`) and each way's node list is one line, and a moved point shows as one changed line in a diff. Numbers are written exactly as `JSON.stringify` writes them (the build already rounds positions to 6 decimal places, about 0.1 m, and elevations to 0.1 m), so nothing the matcher, gate or tests read changes. Tags and every other object with a string in it stay one key per line. `build.mjs` rewrites a snapshot in this layout without changing its value, and `--check` refuses one that is not in it, so a park folder made with an older layout only needs a plain build (decisions § 2738). `manifest.json` keeps its two-space layout: it is the route guide and gate result a reviewer reads line by line, and it is a small share of a park's bytes.
@@ -469,6 +472,69 @@ rollback). `load.mjs` prints one park's call; with `--enqueue-backfill` it has
 the same backfill rule as the sync.
 
 The steps around a load are in [park_courses.md § Loading courses](../../docs/features/park_courses.md#loading-courses).
+
+## Line survey
+
+Issue [#1588](https://github.com/jaredhoward-dev/threkir/issues/1588): a course
+line traced from OSM can sit metres off the ground, and the public runs
+recorded on a course show where. The measurement is
+`apps/web/src/lib/segments/course_line_survey.ts` (`surveyCourseLine`): the
+line is walked in `STATION_M` (10 m) stations, a fix projects onto the nearest
+point of the line, fixes reported worse than `MAX_ACCURACY_M` (15 m) or
+further than `MAX_OFFSET_M` (50 m) from the line are dropped, each runner
+counts once per station (their fixes averaged first), and a stretch the line
+revisits (a lap, a lead-in run back) folds onto its first pass. Per station it
+gives the distinct runners, the median sideways offset in metres (negative
+left, positive right of the drawn direction) and the interquartile range.
+
+An operator pulls the aggregates to `catalogue/<region>/<park>/line_survey.json`
+and commits nothing by itself; no run, runner id or fix leaves production. The
+file's shape:
+
+```
+{
+  "pulled_at": "2026-12-08T20:00:00Z",
+  "station_length_m": 10,
+  "courses": [
+    {
+      "course": "beaver-lake-trail",
+      "matcher_version": 4,
+      "line_version": "<the line's version as the table records it>",
+      "surveyed_at": "2026-12-07T03:00:00Z",
+      "stations": [
+        { "station_m": 0, "runners": 7, "median_offset_m": -4.6, "iqr_m": 1.2 },
+        { "station_m": 10, "runners": 0, "median_offset_m": null, "iqr_m": null }
+      ]
+    }
+  ]
+}
+```
+
+`station_m` is where the station's stretch starts and must increase along the
+course; a station with runners carries both offsets; `station_length_m` is the
+spacing the pull was made at, so the report shares no constant with the
+TypeScript. The report:
+
+```
+node scripts/parks/survey_report.mjs [--region us-va] [--park <slug>]
+```
+
+It connects to nothing and exits 0. For each surveyed course it lists the
+stretches where the line looks wrong: runs of adjacent stations, each with
+`MIN_RUNNERS` (5, the vetted-runner floor) or more runners, a median offset of
+`FLAG_OFFSET_M` (4 m) or more to one side and a spread (`iqr_m`) of
+`FLAG_MAX_IQR_M` (6 m) or less, held for `FLAG_MIN_LENGTH_M` (50 m) or more,
+each with from and to in metres, the mean offset and side, the fewest runners
+of its stations, and an OpenStreetMap link to its middle from the course's
+built GeoJSON (`lib/survey_report.mjs`). A wide spread is trees or a canyon
+and is not flagged. A course with nothing flagged says so; one with fewer than
+five runners at every station says how many it has; with no `line_survey.json`
+anywhere it says no survey has been pulled. What a flagged stretch leads to is
+Slice 3 of the issue: fix the OSM way first, else a `line_corrections` entry.
+
+**Still owed on #1588:** the `park_course_line_surveys` table (service-role
+write, no client read, rows only at five or more runners), the
+`course_line_survey` job kind and its default-off flag, and `survey_pull.mjs`.
 
 ## Licence
 

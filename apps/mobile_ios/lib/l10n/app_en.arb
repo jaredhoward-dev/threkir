@@ -16718,6 +16718,10 @@
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"
   },
+  "liveRunMapHeadingUp": "Heading up",
+  "@liveRunMapHeadingUp": {
+    "description": "Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up"
+  },
   "ttsRunStarted": "Run started",
   "@ttsRunStarted": {
     "description": "Spoken cue when a run starts"
@@ -32027,6 +32031,91 @@
       }
     }
   },
+  "exploreTitle": "Explore",
+  "@exploreTitle":   {
+    "description": "Title of the Routes tab's Explore view: one map with layers (routes, park courses, segments)."
+  },
+  "exploreSearchHint": "Search routes, parks and segments…",
+  "@exploreSearchHint":   {
+    "description": "Label on the Explore map's floating search bar."
+  },
+  "exploreLayerRoutes": "Routes",
+  "@exploreLayerRoutes":   {
+    "description": "Explore layer switch: public routes."
+  },
+  "exploreLayerSegments": "Segments",
+  "@exploreLayerSegments":   {
+    "description": "Explore layer switch: the segment catalogue."
+  },
+  "exploreNothingShown": "Nothing shown",
+  "@exploreNothingShown":   {
+    "description": "The Explore search bar's layer line when every layer is off."
+  },
+  "exploreShowOnMap": "Show on the map",
+  "@exploreShowOnMap":   {
+    "description": "Heading over the layer switches at the top of the Explore Filters sheet."
+  },
+  "exploreInView": "{count, plural, one {{count} in view} other {{count} in view}}",
+  "@exploreInView":   {
+    "description": "The Explore sheet's peek line: how many pins are in view.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exploreInViewCapped": "100+ in view",
+  "@exploreInViewCapped":   {
+    "description": "The Explore sheet's peek line when the routes read came back full, so more may be there."
+  },
+  "exploreEveryLayerOff": "Every layer is off. Turn one on in Filters to see what's here.",
+  "@exploreEveryLayerOff":   {
+    "description": "Explore sheet note when no layer is switched on."
+  },
+  "exploreLoadFailed": "Couldn't load what's here.",
+  "@exploreLoadFailed":   {
+    "description": "Explore sheet note when a layer's read failed; Retry follows."
+  },
+  "exploreNothingHere": "Nothing here",
+  "@exploreNothingHere":   {
+    "description": "Explore sheet title when the view holds nothing on the layers that are on."
+  },
+  "exploreNothingHereHint": "Move the map, zoom out or change the filters. The closest things are below.",
+  "@exploreNothingHereHint":   {
+    "description": "Explore sheet body under Nothing here."
+  },
+  "exploreNearestRoute": "Nearest route",
+  "@exploreNearestRoute":   {
+    "description": "Explore empty view: label over the closest route's name."
+  },
+  "exploreNearestPark": "Nearest park",
+  "@exploreNearestPark":   {
+    "description": "Explore empty view: label over the closest park's name."
+  },
+  "exploreNearestSegment": "Nearest segment",
+  "@exploreNearestSegment":   {
+    "description": "Explore empty view: label over the closest segment's name."
+  },
+  "exploreBuildRouteHere": "Build a route here",
+  "@exploreBuildRouteHere":   {
+    "description": "Explore empty view button opening the route builder."
+  },
+  "exploreMapZoomIn": "Zoom in",
+  "@exploreMapZoomIn":   {
+    "description": "Round button zooming the Explore map in."
+  },
+  "exploreOpenPark": "Open park",
+  "@exploreOpenPark":   {
+    "description": "Action on a park's card on the Explore map."
+  },
+  "exploreOpenSegment": "Open segment",
+  "@exploreOpenSegment":   {
+    "description": "Action on a segment's card on the Explore map."
+  },
+  "exploreWhichPark": "Which park?",
+  "@exploreWhichPark":   {
+    "description": "Title of the picker when a tap lands on several overlapping park pins."
+  },
   "exploreMapViewMenuLabel": "{view}, change view",
   "@exploreMapViewMenuLabel": {
     "description": "Accessible name of the Routes view menu button; {view} is the view showing.",
@@ -32570,5 +32659,13 @@
   "updateStoreFailed": "Couldn't open the store. Update Threkir from the store app.",
   "@updateStoreFailed": {
     "description": "Banner shown when neither the in-app update nor the store listing could be opened"
+  },
+  "exploreShowAllParks": "Show all parks",
+  "@exploreShowAllParks": {
+    "description": "Row at the end of the Explore map's list, under the parks in view, that opens the whole parks catalogue grouped by region."
+  },
+  "exploreYourPlace": "Your location",
+  "@exploreYourPlace": {
+    "description": "Accessible name of the reader's own place marker (blue dot) on the Explore map."
   }
 }

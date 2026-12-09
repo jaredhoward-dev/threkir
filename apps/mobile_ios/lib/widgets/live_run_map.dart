@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../basemap_credits.dart' show tileEnv;
 import '../l10n/gen/app_localizations.dart';
+import '../map_heading.dart';
 import '../map_tile_readiness.dart' show BasemapHealth;
 import 'package:core_models/core_models.dart' show ActivityType;
 import '../preferences.dart' show activeMapStyle;
@@ -556,6 +557,14 @@ class LiveRunMap extends StatefulWidget {
   /// Whether to auto-follow the runner's position.
   final bool followRunner;
 
+  /// While following, turn the camera so the direction of travel is at the
+  /// top (decisions § 2895). North-up when false, when stopped, and until
+  /// two moving fixes have given a heading.
+  final bool headingUp;
+
+  /// Shows the compass control that flips [headingUp]; null hides it.
+  final ValueChanged<bool>? onHeadingUpChanged;
+
   /// Logical pixels at the bottom of the widget that are covered by an
   /// overlay (e.g. the run stats panel). The follow-cam shifts the dot up by
   /// half of this so it sits in the visible area above the overlay instead
@@ -657,6 +666,8 @@ class LiveRunMap extends StatefulWidget {
     this.currentPositionIndex,
     this.plannedRoute,
     this.followRunner = true,
+    this.headingUp = false,
+    this.onHeadingUpChanged,
     this.bottomPadding = 0,
     this.activity,
     this.finishedRun = false,
@@ -734,6 +745,11 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   final MapController _mapController = MapController();
   bool _userPanned = false;
   bool _mapReady = false;
+
+  final HeadingSmoother _heading = HeadingSmoother();
+  double _rotationStart = 0;
+  double _rotationEnd = 0;
+  double _rotation = 0;
 
   // Currently-highlighted segment from the most-recent tap, when
   // segment-selection is enabled. Null when no segment is selected (or
@@ -821,6 +837,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       vsync: this,
       duration: _positionTweenDuration,
     )..addListener(_onPositionTick);
+    final first = _latestPosition;
+    if (first != null && widget.followRunner) _feedHeading(first);
   }
 
   @override
@@ -904,6 +922,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final next = LatLng(
       start.latitude + (end.latitude - start.latitude) * t,
       start.longitude + (end.longitude - start.longitude) * t,
+    );
+    _rotation = normalizeHeading(
+      _rotationStart + headingDelta(_rotationStart, _rotationEnd) * t,
     );
     setState(() => _animatedLatLng = next);
 
@@ -1152,6 +1173,40 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         zoom ??
         (_mapController.camera.zoom < 17 ? 19.0 : _mapController.camera.zoom);
     _mapController.move(target, z, offset: _cameraOffset);
+    _applyRotation();
+  }
+
+  double get _targetRotation =>
+      widget.followRunner && widget.headingUp ? _rotation : 0;
+
+  /// L2 beside the camera move: a failed turn leaves the map north-up and
+  /// never reaches the trace, the distance or the clock.
+  void _applyRotation() {
+    if (!_mapReady) return;
+    try {
+      final r = _targetRotation;
+      if ((headingDelta(_mapController.camera.rotation, r)).abs() < 0.01) {
+        return;
+      }
+      _mapController.rotate(r);
+    } catch (e) {
+      debugPrint('live run map: heading-up rotation failed: $e');
+    }
+  }
+
+  void _feedHeading(Waypoint pos) {
+    try {
+      final heading = _heading.update(
+        lat: pos.lat,
+        lng: pos.lng,
+        speedMps: pos.speedMps,
+        courseDeg: pos.bearingDeg,
+      );
+      _rotationStart = _rotation;
+      _rotationEnd = rotationForHeading(heading);
+    } catch (e) {
+      debugPrint('live run map: heading update failed: $e');
+    }
   }
 
   @override
@@ -1176,6 +1231,10 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       _idxTweenStart = null;
       _idxTweenEnd = null;
       _userPanned = false;
+      _heading.reset();
+      _rotationStart = 0;
+      _rotationEnd = 0;
+      _rotation = 0;
       _cachedSmoothedTrack = null;
       _cachedSmoothedForLength = -1;
       _cachedPaceBuckets = null;
@@ -1253,12 +1312,23 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // smoothed polyline — replay dot visibly drifted off the line.
     final target = _smoothedDotLatLng() ?? LatLng(pos.lat, pos.lng);
 
+    if (widget.headingUp != oldWidget.headingUp) {
+      _rotation = _rotationEnd;
+      _applyRotation();
+    }
+    if (widget.followRunner &&
+        (widget.currentPosition != oldWidget.currentPosition ||
+            widget.track.length != oldWidget.track.length)) {
+      _feedHeading(pos);
+    }
+
     // First fix — snap, don't animate. Subsequent fixes tween from the
     // current interpolated position to the new target.
     if (_animatedLatLng == null) {
       _animatedLatLng = target;
       _tweenStart = target;
       _tweenEnd = target;
+      _rotation = _rotationEnd;
       if (widget.followRunner && !_userPanned) {
         _moveCamera(target);
       }
@@ -1285,6 +1355,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       return [
         MarkerLayer(
           key: const ValueKey('live-course-checkpoints'),
+          rotate: true,
           markers: [
             for (final m in widget.liveCheckpoints)
               if (m.lat.isFinite && m.lng.isFinite)
@@ -1615,6 +1686,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             if (widget.courseMarkers.isNotEmpty)
               MarkerLayer(
                 key: const ValueKey('course-markers'),
+                rotate: true,
                 markers: [
                   for (final m in widget.courseMarkers)
                     Marker(
@@ -1655,6 +1727,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             if (currentLatLng != null)
               MarkerLayer(
                 key: const ValueKey('current-position-marker'),
+                rotate: true,
                 markers: [
                   Marker(
                     point: currentLatLng,
@@ -1684,6 +1757,20 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             ),
           ],
         ),
+
+        if (widget.onHeadingUpChanged != null)
+          Positioned(
+            right: 12,
+            bottom: widget.bottomPadding + 64,
+            child: MapControlButton(
+              key: const ValueKey('heading-up-toggle'),
+              label: AppLocalizations.of(context).liveRunMapHeadingUp,
+              icon: Icons.explore,
+              selectedIcon: Icons.near_me,
+              selected: widget.headingUp,
+              onPressed: () => widget.onHeadingUpChanged!(!widget.headingUp),
+            ),
+          ),
 
         // Re-center button (appears after user pans)
         if (_userPanned && currentLatLng != null)
@@ -2121,7 +2208,7 @@ class _DistanceMarkerLayerState extends State<_DistanceMarkerLayer> {
           ),
       ];
     }
-    return MarkerLayer(markers: _markers);
+    return MarkerLayer(rotate: true, markers: _markers);
   }
 }
 

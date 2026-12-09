@@ -5951,6 +5951,7 @@ void main() {
       // as its bottomClearance and owns the insets.
       const mapFirst = {
         'lib/screens/explore_routes_screen.dart',
+        'lib/screens/explore_screen.dart',
         'lib/screens/global_segments_screen.dart',
       };
       final offenders = <String>[];
@@ -5970,8 +5971,10 @@ void main() {
               '(a tab with a primary action) or listEndClearance (one with '
               'none), from fab_clearance.dart');
       for (final f in mapFirst) {
-        expect(File(f).readAsStringSync(), contains('MapFirstPage('),
-            reason: '$f is exempt only while it is a MapFirstPage');
+        expect(File(f).readAsStringSync(),
+            anyOf(contains('MapFirstPage('), contains('MapBrowsePage(')),
+            reason: '$f is exempt only while it is a MapFirstPage '
+                '(MapBrowsePage is one)');
       }
     });
 

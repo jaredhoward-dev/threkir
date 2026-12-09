@@ -5,6 +5,8 @@
 	import AppSearchField from './AppSearchField.svelte';
 	import MapLayersSection, { type MapLayerOption } from './MapLayersSection.svelte';
 	import MapControlStack from './MapControlStack.svelte';
+	import MapSearchBar from './MapSearchBar.svelte';
+	import MapSheet from './MapSheet.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { layerSummary, type MapLayerId, type SheetState } from '#lib/explore/map_browse.ts';
 
@@ -133,7 +135,7 @@
 	<h1 class="visually-hidden">{heading}</h1>
 	<div class="map-pane">
 		{@render map()}
-		<div class="top">
+		<MapSearchBar>
 			<FilterBar
 				{idPrefix}
 				bind:filtersOpen
@@ -151,23 +153,20 @@
 					{#if facets}<div class="editor-form facets">{@render facets()}</div>{/if}
 				{/snippet}
 			</FilterBar>
-		</div>
+		</MapSearchBar>
 		<MapControlStack {idPrefix} {onzoom} {onlocate} {locating} />
 	</div>
 
-	<section class="sheet" bind:offsetHeight={sheetHeight} class:expanded={listOpen || sheet === 'selected' || !!results} aria-label={heading} data-testid="{idPrefix}-sheet" data-state={sheet}>
-		{#if sheet !== 'selected'}
-			<button
-				type="button"
-				class="grip"
-				aria-expanded={listOpen}
-				aria-label={listOpen ? m('exploreMap.backToMap') : m('mapBrowse.openList')}
-				onclick={() => onlist(!listOpen)}
-				data-testid="{idPrefix}-sheet-toggle"
-			>
-				<span class="bar" aria-hidden="true"></span>
-			</button>
-		{/if}
+	<MapSheet
+		{idPrefix}
+		label={heading}
+		state={sheet}
+		expanded={listOpen || sheet === 'selected' || !!results}
+		grip={sheet !== 'selected'}
+		gripLabel={listOpen ? m('exploreMap.backToMap') : m('mapBrowse.openList')}
+		ongrip={() => onlist(!listOpen)}
+		bind:cover={sheetHeight}
+	>
 		{#if note}
 			<div class="note" role="status" data-testid="{idPrefix}-note">
 				<p>{note}</p>
@@ -216,12 +215,12 @@
 				</div>
 			{:else}
 				{#if !listOpen}<p class="hint">{m('mapBrowse.peekHint')}</p>{/if}
-				<div class="list" data-testid="{idPrefix}-list">
+				<div class="list" class:collapsed={!listOpen && !results} data-testid="{idPrefix}-list">
 					{#if list}{@render list()}{/if}
 				</div>
 			{/if}
 		{/if}
-	</section>
+	</MapSheet>
 
 	<p class="visually-hidden" aria-live="polite" data-testid="{idPrefix}-announce">{announce}</p>
 </div>
@@ -240,19 +239,6 @@
 		border-radius: var(--radius-lg);
 		overflow: hidden;
 		background: var(--color-bg-secondary);
-	}
-	.top {
-		position: absolute;
-		inset-block-start: var(--space-sm);
-		inset-inline: var(--space-sm);
-		/* No z-index: one would make this bar a stacking context, and the
-		   Filters sheet FilterBar renders inside it would then sit under the
-		   controls, the bottom sheet and the sidebar instead of over the page.
-		   Coming after the map in the document already paints it above. */
-		padding: var(--space-xs) var(--space-sm);
-		border-radius: var(--radius-xl);
-		background: var(--color-surface);
-		box-shadow: var(--shadow-lg);
 	}
 	/* A grid, not a flex column: AppSearchField's own `flex: 1 1 12rem` is a
 	   width basis in the bar's row, and in a column it became a 12rem height. */
@@ -286,48 +272,14 @@
 		bottom: var(--sheet-cover, 0px);
 	}
 
-	.grip:focus-visible,
 	.peek:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
 
-	/* Phone: the sheet floats over the map's foot, collapsed to its peek. */
-	.sheet {
-		position: absolute;
-		inset-inline: 0;
-		inset-block-end: 0;
-		z-index: 3;
-		max-height: 30%;
-		display: flex;
-		flex-direction: column;
-		padding: 0 var(--space-md) var(--space-md);
-		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-		background: var(--color-surface);
-		box-shadow: var(--shadow-lg);
-		overflow-y: auto;
-	}
-	.sheet.expanded {
-		max-height: 75%;
-	}
-	.sheet:not(.expanded) .list {
+	/* Phone: the sheet (MapSheet) floats over the map's foot, collapsed to its peek. */
+	.list.collapsed {
 		display: none;
-	}
-	.grip {
-		align-self: center;
-		display: grid;
-		place-items: center;
-		min-width: var(--tap-target-min);
-		min-height: 1.75rem;
-		border: none;
-		background: none;
-		cursor: pointer;
-	}
-	.grip .bar {
-		width: 2.5rem;
-		height: 0.3rem;
-		border-radius: 999px;
-		background: var(--color-border);
 	}
 	.peek {
 		display: flex;
@@ -402,7 +354,8 @@
 		border-bottom: 1px solid var(--color-border);
 	}
 
-	/* Wide: the sheet is a column beside the map, its list always open. */
+	/* Wide: the sheet is a column beside the map, its list always open. It
+	   takes the grid's first cell by auto-placement, the map pane the second. */
 	@media (min-width: 64rem) {
 		.map-browse {
 			grid-template-columns: minmax(20rem, 26rem) 1fr;
@@ -413,19 +366,9 @@
 			grid-row: 1;
 			--sheet-cover: 0px;
 		}
-		.sheet {
-			position: static;
-			grid-column: 1;
-			grid-row: 1;
-			max-height: none;
-			border-radius: var(--radius-lg);
-			box-shadow: none;
-			border: 1px solid var(--color-border);
-		}
-		.sheet:not(.expanded) .list {
+		.list.collapsed {
 			display: block;
 		}
-		.grip,
 		.hint {
 			display: none;
 		}

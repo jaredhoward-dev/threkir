@@ -19,7 +19,7 @@ import '../lib/local_gym_store.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
-import '../lib/screens/explore_routes_screen.dart';
+import '../lib/screens/explore_screen.dart';
 import '../lib/screens/fitness_hub_screen.dart';
 import '../lib/training_service.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
@@ -111,7 +111,7 @@ void main() {
 
   /// Explore's map: the page under the strip, with nothing stacked above it.
   Rect exploreMap(WidgetTester tester) => tester.getRect(find.descendant(
-      of: find.byType(ExploreRoutesScreen),
+      of: find.byType(ExploreScreen),
       matching: find.byType(MapFirstPage)));
 
   Rect strip(WidgetTester tester) => tester.getRect(find.byType(TabBar));

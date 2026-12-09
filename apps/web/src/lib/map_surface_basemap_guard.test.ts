@@ -73,6 +73,8 @@ const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 /// ground the surface resolved still holds. An override naming the local
 /// `dark` style keeps its dark-ground palette over the light fallback, a
 /// dev-only mismatch accepted over a second fallback style.
+/// The north-up lock imports MapLibre's types only, to turn rotation and
+/// pitch off on a map its caller made.
 const NOT_SURFACES = new Set([
 	'lib/routes/maplibre.ts',
 	'lib/routes/dev_basemap_fallback.ts',
@@ -80,6 +82,7 @@ const NOT_SURFACES = new Set([
 	'lib/components/course_preview/course_layers.ts',
 	'lib/races/course_gate_layers.ts',
 	'lib/explore/explore_overlays.ts',
+	'lib/geo/map_north_up.ts',
 ]);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
