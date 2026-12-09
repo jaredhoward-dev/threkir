@@ -52,6 +52,7 @@
 	import { anyTimeCourseLimit, parseRacesShow, racesShowSearch, type RacesShow } from '#lib/races/races_show.ts';
 	import { COURSE_SHAPES, regionName, regionSlug } from '#lib/parks/park_courses.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
+	import CollectionsStrip from '#lib/components/parks/CollectionsStrip.svelte';
 	import { SHAPE_LABEL, STATUS_LABEL, labelKey } from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
 	import { fmtCourseDistance } from '#lib/parks/course_distance_format.ts';
@@ -952,6 +953,8 @@
 					<p class="section-intro">{m('races.anyTimeIntro')}</p>
 				{/if}
 			</div>
+
+			<CollectionsStrip />
 
 			<!-- The race filters are hidden here. The search above finds places
 			     too, so all this view adds beside the course filters is the way to

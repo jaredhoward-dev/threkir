@@ -46,6 +46,8 @@
 	import ParkCoursesMap from '#lib/components/parks/ParkCoursesMap.svelte';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
+	import { partOfCollections, type PartOfLine } from '#lib/parks/park_collections.ts';
+	import { fetchParkCollectionTicks, fetchParkCollectionUnits, fetchParkCollections } from '#lib/core/data.ts';
 
 	// Map first (decisions § 2612): the park's name once, a large map with
 	// every course in its own colour, then roomy course cards whose strip
@@ -76,6 +78,22 @@
 	let monthRunners = $state<Map<string, number>>(new Map());
 	let monthRunnersFailed = $state(false);
 	let highlightId = $state<string | null>(null);
+	// The collections this park is a member of, with the reader's progress
+	// (issue #1586 S4): an auxiliary read of its own, a failure leaves the line out.
+	let partOf = $state<PartOfLine[]>([]);
+	async function loadPartOf(parkId: string) {
+		try {
+			const [collections, units, ticks] = await Promise.all([
+				fetchParkCollections(),
+				fetchParkCollectionUnits(),
+				auth.loggedIn ? fetchParkCollectionTicks() : Promise.resolve([]),
+			]);
+			partOf = partOfCollections(parkId, collections, units, ticks);
+		} catch (e) {
+			console.error('park collections read failed', e);
+			partOf = [];
+		}
+	}
 
 	const sorted = $derived(
 		sortParkCourses(courses, (c) => ({
@@ -286,6 +304,8 @@
 		park = nextPark;
 		courses = nextCourses;
 		monthRunners = new Map();
+		partOf = [];
+		if (nextPark) void loadPartOf(nextPark.id);
 		if (park && courses.length > 0) {
 			void loadRecords();
 			void loadMonthRunners(park.id, seq);
@@ -335,6 +355,21 @@
 				</li>
 				{#if agencyKey}<li>{m(agencyKey)}</li>{/if}
 			</ul>
+			{#if partOf.length > 0}
+				<p class="part-of" data-testid="park-part-of">
+					{m('collections.partOf')}:
+					{#each partOf as line, i (line.slug)}
+						{#if i > 0}·{/if}
+						<a href="/collections/{line.slug}" data-testid="park-part-of-link">
+							{#if auth.loggedIn}
+								{m('collections.partOfItem', { title: line.title, done: line.progress.done, total: line.progress.total })}
+							{:else}
+								{line.title}, {m('collections.unitCount', { n: line.progress.total })}
+							{/if}
+						</a>
+					{/each}
+				</p>
+			{/if}
 		</header>
 
 		{#if courses.length === 0}
@@ -612,6 +647,11 @@
 	.detail-header h1 {
 		margin: 0 0 var(--space-xs);
 		overflow-wrap: anywhere;
+	}
+	.part-of {
+		margin: var(--space-xs) 0 0;
+		color: var(--color-text-secondary);
+		font-size: 0.9rem;
 	}
 	.meta {
 		list-style: none;
