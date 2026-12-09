@@ -278,3 +278,28 @@ test("seo.md's `/` row says what the route does, not what it was meant to do", (
       row[0][2],
   );
 });
+
+/// The public legal pages. Each was the empty SPA shell to a crawler or a
+/// reader without JavaScript until it prerendered; the text is static, so
+/// there is nothing a build cannot know. `/safety` is not here: there is no
+/// such page, only the token-link `/safety/confirm`, which reads its token at
+/// run time and is not for indexing.
+const LEGAL_PAGES = ["privacy", "terms", "cookie-notice", "health-data-notice"];
+
+test("each legal page is prerendered with its own head and its text in the HTML", (t) => {
+  if (skipWithoutBuild(t)) return;
+  for (const name of LEGAL_PAGES) {
+    const file = `${name}.html`;
+    assert.ok(existsSync(resolve(BUILD, file)), `build/${file} was not written`);
+    const h = head(file);
+    const title = /<title[^>]*>([\s\S]*?)<\/title(?=[\s/>])[^>]*>/i.exec(h);
+    assert.ok(title && title[1].trim() !== "" && title[1].trim() !== "Threkir", `${file}: no title of its own`);
+    const canonical = /<link rel="canonical" href="([^"]+)"/.exec(h);
+    assert.ok(canonical, `${file}: no canonical`);
+    assert.equal(new URL(canonical[1]).pathname, `/${name}`);
+    assert.match(h, /<meta name="description" content="[^"]+"/, `${file}: no description`);
+    const body = readFileSync(resolve(BUILD, file), "utf8").slice(h.length);
+    assert.match(body, /<h1[^>]*>[^<]+<\/h1>/, `${file}: the document's heading is not in the HTML`);
+    assert.doesNotMatch(h, /name="robots" content="noindex/, `${file}: a legal page is meant to be found`);
+  }
+});

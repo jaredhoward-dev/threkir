@@ -1,13 +1,18 @@
 <script lang="ts">
+	import SeoHead from '#lib/components/SeoHead.svelte';
+	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
 	const lastUpdated = '2026-11-13';
+
+	let { data } = $props();
 </script>
 
-<svelte:head>
-	<title>Privacy Policy — Threkir</title>
-	<meta name="description" content="How Threkir collects, uses, and protects your personal data." />
-</svelte:head>
+<SeoHead
+	title="Privacy Policy — Threkir"
+	description="How Threkir collects, uses, and protects your personal data."
+	canonical={`${normaliseSiteUrl(data.siteUrl)}/privacy`}
+/>
 
 <div class="legal-page">
 	{#if !OPERATOR_FACTS_COMPLETE}
