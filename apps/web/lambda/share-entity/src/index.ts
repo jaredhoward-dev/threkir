@@ -68,10 +68,12 @@ import {
 	renderShareChallengeHeadTags,
 } from '../../../src/lib/share/share_challenge_meta';
 import {
+	buildCourseLongDescription,
 	buildShareCourseHead,
 	renderShareCourseHeadTags,
 } from '../../../src/lib/share/share_course_meta';
 import { injectEntityHead } from '../../../src/lib/share/entity_spa_shell';
+import type { ShareBodyFallback } from '../../../src/lib/share/share_body_fallback';
 import { siteOrigin } from '../../../src/lib/core/site_url';
 import { shareMethodRefusal } from '../../../src/lib/share/share_method_gate';
 import { notFoundShell } from '../../../src/lib/share/entity_spa_shell';
@@ -93,16 +95,34 @@ interface Config {
 	siteUrl: string;
 }
 
+interface EntityPage {
+	tags: string;
+	body: ShareBodyFallback;
+}
+
+/// The head tags and the body's no-JS text, both from the one head object, so
+/// the body says exactly what the description says.
+function entityPage<H extends { title: string; description: string }>(
+	render: (head: H) => string,
+	head: H,
+	body: ShareBodyFallback = { title: head.title, description: head.description },
+): EntityPage {
+	return { tags: render(head), body };
+}
+
 const ROUTES: Array<{
 	re: RegExp;
-	render: (key: string, config: Config) => Promise<string | null>;
+	render: (key: string, config: Config) => Promise<EntityPage | null>;
 }> = [
 	{
 		re: /^\/share\/event\/([^/]+)\/?$/,
 		render: async (id, c) => {
 			const { event } = await lookupSharedEvent(id, c);
 			if (!event) return null;
-			return renderShareEventHeadTags(buildShareEventHead({ id, event, siteUrl: c.siteUrl }));
+			return entityPage(
+				renderShareEventHeadTags,
+				buildShareEventHead({ id, event, siteUrl: c.siteUrl }),
+			);
 		},
 	},
 	{
@@ -110,7 +130,8 @@ const ROUTES: Array<{
 		render: async (id, c) => {
 			const { profile } = await lookupSharedProfile(id, c);
 			if (!profile) return null;
-			return renderShareProfileHeadTags(
+			return entityPage(
+				renderShareProfileHeadTags,
 				buildShareProfileHead({ id, profile, siteUrl: c.siteUrl }),
 			);
 		},
@@ -120,7 +141,10 @@ const ROUTES: Array<{
 		render: async (slug, c) => {
 			const { club } = await lookupSharedClub(slug, c);
 			if (!club) return null;
-			return renderShareClubHeadTags(buildShareClubHead({ slug, club, siteUrl: c.siteUrl }));
+			return entityPage(
+				renderShareClubHeadTags,
+				buildShareClubHead({ slug, club, siteUrl: c.siteUrl }),
+			);
 		},
 	},
 	{
@@ -128,7 +152,7 @@ const ROUTES: Array<{
 		render: async (id, c) => {
 			const { race } = await lookupSharedRace(id, c);
 			if (!race) return null;
-			return renderShareRaceHeadTags(buildShareRaceHead({ id, race, siteUrl: c.siteUrl }));
+			return entityPage(renderShareRaceHeadTags, buildShareRaceHead({ id, race, siteUrl: c.siteUrl }));
 		},
 	},
 	{
@@ -136,7 +160,8 @@ const ROUTES: Array<{
 		render: async (id, c) => {
 			const { session, displayName } = await lookupSharedSession(id, c);
 			if (!session) return null;
-			return renderShareSessionHeadTags(
+			return entityPage(
+				renderShareSessionHeadTags,
 				buildShareSessionHead({ id, session, displayName, siteUrl: c.siteUrl }),
 			);
 		},
@@ -146,7 +171,8 @@ const ROUTES: Array<{
 		render: async (id, c) => {
 			const { workout, displayName } = await lookupSharedWorkout(id, c);
 			if (!workout) return null;
-			return renderShareWorkoutHeadTags(
+			return entityPage(
+				renderShareWorkoutHeadTags,
 				buildShareWorkoutHead({ id, workout, displayName, siteUrl: c.siteUrl }),
 			);
 		},
@@ -156,7 +182,7 @@ const ROUTES: Array<{
 		render: async (id, c) => {
 			const { plan } = await lookupSharedPlan(id, c);
 			if (!plan) return null;
-			return renderSharePlanHeadTags(buildSharePlanHead({ id, plan, siteUrl: c.siteUrl }));
+			return entityPage(renderSharePlanHeadTags, buildSharePlanHead({ id, plan, siteUrl: c.siteUrl }));
 		},
 	},
 	{
@@ -164,7 +190,8 @@ const ROUTES: Array<{
 		render: async (id, c) => {
 			const { challenge } = await lookupSharedChallenge(id, c);
 			if (!challenge) return null;
-			return renderShareChallengeHeadTags(
+			return entityPage(
+				renderShareChallengeHeadTags,
 				buildShareChallengeHead({ id, challenge, siteUrl: c.siteUrl }),
 			);
 		},
@@ -178,9 +205,11 @@ const ROUTES: Array<{
 		render: async (key, c) => {
 			const { course } = await lookupSharedCourse(key, c);
 			if (!course) return null;
-			return renderShareCourseHeadTags(
-				buildShareCourseHead({ key, course, siteUrl: c.siteUrl }),
-			);
+			const head = buildShareCourseHead({ key, course, siteUrl: c.siteUrl });
+			return entityPage(renderShareCourseHeadTags, head, {
+				title: head.title,
+				description: buildCourseLongDescription(course),
+			});
 		},
 	},
 ];
@@ -230,12 +259,12 @@ export const handler = async (
 			const key = decodeKey(match[1]);
 			// A missing Supabase config, a malformed key, or a private/missing
 			// entity all resolve to the branded 404 (the render fn returns null).
-			const headTags =
+			const page =
 				key !== null && config.supabaseUrl && config.supabaseAnonKey
 					? await route.render(key, config)
 					: null;
-			if (!headTags) return html(404, notFoundShell(__SPA_SHELL_HTML__, 'Not found — Threkir'));
-			return html(200, injectEntityHead(__SPA_SHELL_HTML__, headTags));
+			if (!page) return html(404, notFoundShell(__SPA_SHELL_HTML__, 'Not found — Threkir'));
+			return html(200, injectEntityHead(__SPA_SHELL_HTML__, page.tags, page.body));
 		}
 		return json(404, { error: 'not found' }, CACHE_CONTROL);
 	} catch (err) {
