@@ -14983,7 +14983,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get challengesMetricParks => '公園';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nか所の公園',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'コース';
+
+  @override
+  String get challengesGoalSuffixParks => 'か所の公園';
 
   @override
   String challengesParkRegion(String region) {

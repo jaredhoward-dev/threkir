@@ -27,6 +27,7 @@ const List<String> kChallengeMetrics = [
   'activity_count',
   'streak_days',
   'park_courses',
+  'parks',
 ];
 
 /// The scope vocabulary `challenges_scope_ck` admits.
@@ -57,6 +58,8 @@ String challengeGoalSuffix(
       return l10n.challengesSuffixDays;
     case ChallengeGoalUnit.courses:
       return l10n.challengesGoalSuffixCourses;
+    case ChallengeGoalUnit.parks:
+      return l10n.challengesGoalSuffixParks;
     case ChallengeGoalUnit.distance:
       return UnitFormat.distanceLabel(unit);
   }

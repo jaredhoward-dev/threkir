@@ -25130,11 +25130,29 @@ abstract class AppLocalizations {
   /// **'{n, plural, one {{n} course} other {{n} courses}}'**
   String challengesUnitParkCourses(int n);
 
+  /// Challenge metric counting distinct park units (challenges.metricParks)
+  ///
+  /// In en, this message translates to:
+  /// **'Parks'**
+  String get challengesMetricParks;
+
+  /// A parks challenge value (challenges.unitParks)
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one {{n} park} other {{n} parks}}'**
+  String challengesUnitParks(int n);
+
   /// Park courses phase 5 (challenges.goalSuffixCourses)
   ///
   /// In en, this message translates to:
   /// **'courses'**
   String get challengesGoalSuffixCourses;
+
+  /// Goal field suffix for a parks challenge (challenges.goalSuffixParks)
+  ///
+  /// In en, this message translates to:
+  /// **'parks'**
+  String get challengesGoalSuffixParks;
 
   /// Park courses phase 5 (challenges.parkRegion)
   ///
