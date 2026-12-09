@@ -12,6 +12,7 @@ import {
 	MIN_RUNNERS,
 	courseReportLines,
 	flaggedStretches,
+	lineLengthM,
 	maxRunners,
 	osmLink,
 	parseLineSurvey,
@@ -176,6 +177,24 @@ test('a course with a flagged stretch prints where, which side, how many runners
 	assert.equal(lines[1], '    0-60 m: runners 4.6 m left of the line over 60 m, 7 runners');
 	assert.match(lines[2], /^ {6}https:\/\/www\.openstreetmap\.org\/\?mlat=37\.50027\d&mlon=-77\.500000#map=18\//);
 	assert.equal(lines.length, 3);
+});
+
+test('a stretch reaching the finish ends at the line, not a whole station past it', () => {
+	// 55 m of line: six stations, the last one 5 m long.
+	const line = [
+		{ lat: 37.5, lng: -77.5 },
+		{ lat: 37.5 + 55 / 111_195, lng: -77.5 },
+	];
+	assert.ok(Math.abs(lineLengthM(line) - 55) < 0.05, `${lineLengthM(line)}`);
+	const [stretch] = flaggedStretches(stations(6), STATION, lineLengthM(line));
+	assert.ok(Math.abs(stretch.to_m - 55) < 0.05, `${stretch.to_m}`);
+	assert.equal(flaggedStretches(stations(6), STATION)[0].to_m, 60);
+	const lines = courseReportLines(
+		{ course: 'c', matcher_version: 4, line_version: '1', surveyed_at: 'd', stations: stations(6) },
+		STATION,
+		line,
+	);
+	assert.match(lines[1], /^ {4}0-55(\.\d+)? m: /);
 });
 
 test('a course the manifest no longer names gets its stretch but no map link', () => {

@@ -126,9 +126,10 @@ function flagSide(s) {
  *
  * @param {SurveyStation[]} stations in course order
  * @param {number} stationLengthM
+ * @param {number} [lengthM] the line's length, when known: the last station is shorter than the rest unless the length is a whole number of stations, so a stretch reaching the finish ends there
  * @returns {FlaggedStretch[]}
  */
-export function flaggedStretches(stations, stationLengthM) {
+export function flaggedStretches(stations, stationLengthM, lengthM = Infinity) {
 	/** @type {FlaggedStretch[]} */
 	const out = [];
 	/** @type {SurveyStation[]} */
@@ -138,7 +139,7 @@ export function flaggedStretches(stations, stationLengthM) {
 		if (run.length * stationLengthM >= FLAG_MIN_LENGTH_M) {
 			out.push({
 				from_m: run[0].station_m,
-				to_m: run[run.length - 1].station_m + stationLengthM,
+				to_m: Math.min(run[run.length - 1].station_m + stationLengthM, lengthM),
 				mean_offset_m: run.reduce((sum, s) => sum + /** @type {number} */ (s.median_offset_m), 0) / run.length,
 				runners: Math.min(...run.map((s) => s.runners)),
 			});
@@ -167,6 +168,17 @@ export function flaggedStretches(stations, stationLengthM) {
  */
 export function maxRunners(stations) {
 	return stations.reduce((max, s) => Math.max(max, s.runners), 0);
+}
+
+/**
+ * The length of a line in metres, summed over its hops.
+ *
+ * @param {LatLng[]} line
+ */
+export function lineLengthM(line) {
+	let m = 0;
+	for (let i = 0; i + 1 < line.length; i++) m += haversineM(line[i], line[i + 1]);
+	return m;
 }
 
 /**
@@ -219,7 +231,7 @@ export function courseReportLines(survey, stationLengthM, line) {
 		const have = most === 1 ? '1 distinct runner' : `${most} distinct runners`;
 		return [head, `    too few runners: at most ${have} at any station, ${MIN_RUNNERS} needed`];
 	}
-	const stretches = flaggedStretches(survey.stations, stationLengthM);
+	const stretches = flaggedStretches(survey.stations, stationLengthM, line === null ? Infinity : lineLengthM(line));
 	if (stretches.length === 0) {
 		return [
 			head,
