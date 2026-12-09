@@ -7209,7 +7209,7 @@ export const messages = {
 	"admin.homeMetrics.redesignNote": "ホームのリニューアルは日曜日の{date}に公開されたため、この週はほぼ以前のホームです。それより前の週は以前のホーム、後の週は新しいホームです。",
 	"admin.homeMetrics.inProgress": "集計中",
 	"admin.homeMetrics.supplyHeading": "「近くの情報」の供給量",
-	"admin.homeMetrics.supplyHint": "「近くの情報」セクションが種類ごとに利用できる件数。半径なしで世界全体を数えます: 公開クラブの今後の公開イベント、位置情報のある公開クラブ、今後の認証済みレース、開放中の公園コース、見つけられるルート。",
+	"admin.homeMetrics.supplyHint": "「近くの情報」セクションが種類ごとに利用できる件数。半径なしで世界全体を数えます：公開クラブの今後の公開イベント、位置情報のある公開クラブ、今後の認証済みレース、開放中の公園コース、見つけられるルート。",
 	"admin.homeMetrics.supplyLeansContent": "コースとルートがクラブイベントとクラブを上回っているため、他のユーザーを必要としないコンテンツに依存しています。",
 	"admin.homeMetrics.supplyLeansSocial": "クラブイベントとクラブがコースとルートを上回っているため、クラブが投稿した内容に依存しています。",
 	"admin.homeMetrics.colKind": "種類",
