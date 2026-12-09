@@ -47,6 +47,7 @@
 	import { searchPlaces } from '#lib/routes/geocoding.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { lockNorthUp } from '#lib/map_north_up.ts';
 	import { fetchElevations, sampleCoordinates, calculateElevationGain } from '#lib/routes/elevation.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import {
@@ -2429,6 +2430,7 @@
 		// have their final rect at mount) AND any later SplitPane
 		// drag. See `#lib/routes/map_resize` for the why.
 		stopResizeWatch = watchMapResize(mapContainer, map);
+		lockNorthUp(map);
 
 		// Single load handler for all map setup
 		let locationMarker: maplibregl.Marker | null = null;

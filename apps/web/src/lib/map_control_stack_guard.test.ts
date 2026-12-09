@@ -3,6 +3,12 @@
 // draws its own zoom or locate button, gives the reader two looks for one
 // job, which is what the tool maps had before they adopted the stack.
 //
+// The same holds for the other two shared parts (§ 2890): the bar floating on
+// the map's top edge is MapSearchBar and the sheet over its foot is MapSheet,
+// so a map that draws its own grip, or positions a sheet or search shell of
+// its own, fails here. And every map on the stack stays north-up through
+// `lockNorthUp`, because the stack carries no compass.
+//
 // Invocation:
 //   npx tsx --test src/lib/map_control_stack_guard.test.ts
 
@@ -23,6 +29,14 @@ const ON_THE_STACK = [
 	'routes/live/event/[id]/[instance]/+page.svelte',
 	'lib/components/parks/ParkCoursesMap.svelte',
 ];
+
+/// The Explore canvas is on the stack through MapBrowsePage, so it is held
+/// north-up with the rest.
+const NORTH_UP = [...ON_THE_STACK, 'lib/components/parks/ParksMap.svelte'];
+
+/// Maps that still draw a sheet or search shell of their own. Empty, and may
+/// only shrink: an adopter removes itself, nothing joins.
+const DRAWS_OWN_CHROME: Record<string, string> = {};
 
 /// Maps that keep MapLibre's own control group, each with the reason.
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
@@ -74,5 +88,34 @@ test('the zoom pair and the round locate button are drawn by MapControlStack alo
 		if (path === STACK || !/maplibregl\.Map\(/.test(source)) continue;
 		assert.doesNotMatch(source, /-zoom-in"|-zoom-out"/, `${path} draws its own zoom button`);
 		assert.doesNotMatch(source, />\s*near_me\s*</, `${path} draws its own locate button`);
+	}
+});
+
+test('every map on the stack is held north-up by lockNorthUp, and no map shows a compass', () => {
+	for (const path of NORTH_UP) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is registered but missing`);
+		if (!/maplibregl\.Map\(/.test(source)) continue;
+		assert.match(source, /lockNorthUp\(/, `${path} constructs a map without lockNorthUp`);
+	}
+	for (const [path, source] of files) {
+		assert.doesNotMatch(source, /showCompass:\s*true/, `${path} shows MapLibre's compass; the stack has none`);
+	}
+});
+
+test('the floating search bar and the sheet frame are MapSearchBar and MapSheet alone', () => {
+	const own = ['lib/components/MapSearchBar.svelte', 'lib/components/MapSheet.svelte'];
+	const shell = /\.[\w-]*(sheet|search)[\w-]*[^{}]*\{[^}]*position:\s*(absolute|fixed)/;
+	for (const [path, source] of files) {
+		if (own.includes(path) || !/MapControlStack|maplibregl\.Map\(/.test(source)) continue;
+		if (DRAWS_OWN_CHROME[path]) {
+			assert.ok(
+				/class="grip"/.test(source) || shell.test(source),
+				`${path} no longer draws its own chrome; drop it from DRAWS_OWN_CHROME`,
+			);
+			continue;
+		}
+		assert.doesNotMatch(source, /class="grip"/, `${path} draws its own sheet grip; render MapSheet`);
+		assert.doesNotMatch(source, shell, `${path} positions its own sheet or search shell; render MapSheet or MapSearchBar`);
 	}
 });
