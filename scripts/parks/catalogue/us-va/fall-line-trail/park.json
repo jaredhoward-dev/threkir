@@ -55,6 +55,53 @@
   "courses": [],
   "race_courses": [
     {
+      "slug": "flt-ashland-5k",
+      "name": "Ashland, 5 km",
+      "race_distance": "5k",
+      "course_shape": "out_and_back",
+      "surface": "road",
+      "osm_ways": [
+        96284745,
+        610557809,
+        790755518,
+        1236075348,
+        1328267704,
+        1328267705,
+        1418422730,
+        1419573364,
+        1419573365,
+        1448676650,
+        1448676651,
+        1448676652,
+        1448676653,
+        1448676656,
+        1448676657,
+        1448676658,
+        1448676659,
+        1448676660,
+        1448676661,
+        1448676662,
+        1448676663,
+        1448676664,
+        1449494694,
+        1449494695,
+        1449494696,
+        1449494697
+      ],
+      "via": [
+        7392451986,
+        11476489086
+      ],
+      "anchor": "via_start",
+      "offset_m": 50,
+      "start_note": "Start and finish on the trail about 50 m south of its north end in Ashland, by Ashcake Road and Maple Street, on the same line as the 10 km; run south on the Ashland Trolley Line section into the Hanover Power Line section and turn on the trail 2.5 km out, between Gwathmey Church Road and Cobbs Road.",
+      "route_guide": {
+        "getting_there": "Park in the lots beside the trail's north end off Maple Street in Ashland (unnamed in OSM, about 70 m from the start line). The trail's site lists Carter Park (1112 Maple St, limited during pool season) and the Ashland Library lot (201 S Railroad Ave) as access points.",
+        "ground_checked_at": null
+      },
+      "checkpoint_count": 2
+    },
+    {
       "slug": "flt-ashland-10k",
       "name": "Ashland, 10 km",
       "race_distance": "10k",
