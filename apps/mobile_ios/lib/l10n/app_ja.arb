@@ -6727,5 +6727,7 @@
   "updateRequiredAction": "Threkir をアップデート",
   "updateRecommendedMessage": "Threkir の新しいバージョンがあります。",
   "updateRecommendedAction": "アップデート",
-  "updateStoreFailed": "ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。"
+  "updateStoreFailed": "ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。",
+  "exploreShowAllParks": "すべての公園を表示",
+  "exploreYourPlace": "現在地"
 }

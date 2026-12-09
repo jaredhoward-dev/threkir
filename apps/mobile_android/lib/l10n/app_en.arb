@@ -32663,5 +32663,13 @@
   "updateStoreFailed": "Couldn't open the store. Update Threkir from the store app.",
   "@updateStoreFailed": {
     "description": "Banner shown when neither the in-app update nor the store listing could be opened"
+  },
+  "exploreShowAllParks": "Show all parks",
+  "@exploreShowAllParks": {
+    "description": "Row at the end of the Explore map's list, under the parks in view, that opens the whole parks catalogue grouped by region."
+  },
+  "exploreYourPlace": "Your location",
+  "@exploreYourPlace": {
+    "description": "Accessible name of the reader's own place marker (blue dot) on the Explore map."
   }
 }

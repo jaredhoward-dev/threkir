@@ -25454,6 +25454,12 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja.';
+
+  @override
+  String get exploreShowAllParks => 'Mostrar todos os parques';
+
+  @override
+  String get exploreYourPlace => 'A sua localização';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -50884,4 +50890,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get updateStoreFailed =>
       'Não foi possível abrir a loja. Atualize o Threkir pelo app da loja.';
+
+  @override
+  String get exploreShowAllParks => 'Mostrar todos os parques';
+
+  @override
+  String get exploreYourPlace => 'Sua localização';
 }

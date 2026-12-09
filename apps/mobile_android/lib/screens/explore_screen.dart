@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -16,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
         MapBrowseSheet,
         MapLayerSwitch,
         MapLayersSection,
+        ReaderPlaceDot,
         showFilterSheet;
 
 import '../auth_error.dart';
@@ -45,6 +47,7 @@ import '../widgets/map_attribution.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
+import 'parks_screen.dart' show ParksListScreen;
 import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 
@@ -221,6 +224,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   int _routesGeneration = 0;
 
   List<ExploreParkItem>? _parks;
+  Map<String, List<cm.ParkCourseSummary>> _coursesByPark = const {};
+  final _parksSearch = TextEditingController();
   bool _parksLoading = false;
   bool _parksFailed = false;
 
@@ -249,6 +254,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String? _locateNote;
   bool _locateOffersSettings = false;
   bool _locating = false;
+  ({LatLng at, double accuracyM})? _readerPlace;
 
   SheetState? _raisedFor;
 
@@ -261,8 +267,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
-    _fixes = widget.quietFixes().listen((pos) => _open(
-        LatLng(pos.latitude, pos.longitude), _openZoom, MapOpening.here));
+    _fixes = widget.quietFixes().listen((pos) {
+      _placeReader(pos);
+      _open(LatLng(pos.latitude, pos.longitude), _openZoom, MapOpening.here);
+    });
     _recall();
     _loadBookmarkedIds();
     _ensureCatalogues();
@@ -274,6 +282,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     _fixes?.cancel();
     _map.dispose();
     _sheet.dispose();
+    _parksSearch.dispose();
     super.dispose();
   }
 
@@ -367,6 +376,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           for (final p in parks)
             ?exploreParkItem(p, byPark[p.park.id] ?? const []),
         ];
+        _coursesByPark = byPark;
         _parksLoading = false;
       });
       _fitAll();
@@ -569,6 +579,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  void _placeReader(Position pos) {
+    if (!mounted) return;
+    setState(() => _readerPlace =
+        (at: LatLng(pos.latitude, pos.longitude), accuracyM: pos.accuracy));
+  }
+
+  /// Goes to the reader's place at a nearby zoom, and never zooms out: a
+  /// closer view keeps its zoom (web's `focus` does the same).
+  void _goToReader(Position pos) {
+    var zoom = _openZoom;
+    try {
+      zoom = math.max(_map.camera.zoom, _openZoom);
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to read zoom: $e');
+    }
+    _moveTo(LatLngPoint(pos.latitude, pos.longitude), zoom);
+  }
+
   Future<void> _locate() async {
     if (_locating) return;
     final l10n = AppLocalizations.of(context);
@@ -580,7 +608,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _locateNote = null;
         _locateOffersSettings = false;
       });
-      _moveTo(LatLngPoint(pos.latitude, pos.longitude), _openZoom);
+      _placeReader(pos);
+      _goToReader(pos);
     } on LocationPermanentlyDeniedException {
       if (!mounted) return;
       setState(() {
@@ -697,6 +726,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     } finally {
       if (mounted) setState(() => _arming = false);
     }
+  }
+
+  /// The whole parks catalogue, grouped by region: one step past the list of
+  /// what the view holds.
+  void _openParksList() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.parksList.settings,
+      builder: (_) => ParksListScreen(
+        api: widget.apiClient,
+        parks: [for (final p in _parks ?? const <ExploreParkItem>[]) p.listing],
+        coursesByPark: _coursesByPark,
+        search: _parksSearch,
+        onSearch: (_) {},
+      ),
+    ));
   }
 
   void _openItem(ExploreItem item) {
@@ -1032,6 +1076,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return best;
   }
 
+  /// The rows under a list that follows the view: the full catalogue of each
+  /// layer that has one, one step further.
+  List<Widget> _showAllRows(AppLocalizations l10n) => [
+        if (_layers.contains(MapLayerId.parks) && _parks != null)
+          ListTile(
+            key: const ValueKey('explore-show-all-parks'),
+            leading: const Icon(Icons.list),
+            title: Text(l10n.exploreShowAllParks),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openParksList,
+          ),
+      ];
+
   List<Widget> _emptySlivers(AppLocalizations l10n, ThemeData theme) {
     final center = _center;
     final unit = widget.preferences.unit;
@@ -1111,7 +1168,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
         ),
       ),
-      SliverList.list(children: rows),
+      SliverList.list(children: [...rows, ..._showAllRows(l10n)]),
     ];
   }
 
@@ -1174,6 +1231,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 subtitle: Text(_stats(l10n, item)),
                 onTap: () => _select(item),
               ),
+            ..._showAllRows(l10n),
           ]),
         ],
     };
@@ -1347,6 +1405,31 @@ class _ExploreScreenState extends State<ExploreScreen> {
           }
           return MarkerLayer(markers: markers);
         }),
+        if (_readerPlace case final reader?) ...[
+          if (reader.accuracyM > 0)
+            CircleLayer(circles: [
+              CircleMarker(
+                point: reader.at,
+                radius: reader.accuracyM,
+                useRadiusInMeter: true,
+                color: ReaderPlaceDot.dotColour.withValues(alpha: 0.15),
+                borderColor: ReaderPlaceDot.dotColour.withValues(alpha: 0.4),
+                borderStrokeWidth: 1,
+              ),
+            ]),
+          MarkerLayer(markers: [
+            Marker(
+              point: reader.at,
+              width: 24,
+              height: 24,
+              child: Semantics(
+                label: l10n.exploreYourPlace,
+                excludeSemantics: true,
+                child: const ReaderPlaceDot(key: ValueKey('explore-reader-place')),
+              ),
+            ),
+          ]),
+        ],
       ],
     );
   }
