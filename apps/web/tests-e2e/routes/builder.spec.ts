@@ -1436,7 +1436,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await page.goto('/routes/new');
 		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
 		await waitForRouteBuilder(page);
-		await page.locator('.locate-btn').click();
+		await page.getByTestId('route-builder-locate').click();
 
 		const toast = page.locator('.toast.toast-error');
 		await expect(toast).toBeVisible({ timeout: 5_000 });

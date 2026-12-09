@@ -35,7 +35,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Abre [[route:/settings/privacy|Privacidad y uso compartido]] en Ajustes.',
 						'En **Zonas de privacidad**, selecciona **Añadir una zona**.',
-						'Haz clic en el mapa donde quieras centrar la zona, o selecciona **Usar ubicación actual**, y luego arrastra el marcador para ajustarla.',
+						'Haz clic en el mapa donde quieras centrar la zona, o selecciona **Mostrar mi ubicación**, y luego arrastra el marcador para ajustarla.',
 						'Fija el **Radio**. Todo lo que quede dentro del círculo rojo se oculta en lo que compartes públicamente.',
 						'Selecciona **Añadir zona**. La zona se guarda al instante.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's1.heading': 'cc3973572fe81b73',
 		's1.b0.i0': 'a9f7c5a79d8779f0',
 		's1.b0.i1': 'de234d8646b8454f',
-		's1.b0.i2': '35c82b7aef764872',
+		's1.b0.i2': '080125d2fec35a17',
 		's1.b0.i3': '1d8fc63d18b8641a',
 		's1.b0.i4': '150b03da903ccf27',
 		's1.b1': 'b395019ec1836f1e',

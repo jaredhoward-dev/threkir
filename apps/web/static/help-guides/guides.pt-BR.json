@@ -3936,7 +3936,7 @@
             "items": [
               "Abra [[route:/settings/privacy|Privacidade e compartilhamento]] em Configurações.",
               "Em **Zonas de privacidade**, selecione **Adicionar uma zona**.",
-              "Clique no mapa onde a zona deve ficar centralizada, ou selecione **Usar localização atual**, e depois arraste o marcador para ajustar.",
+              "Clique no mapa onde a zona deve ficar centralizada, ou selecione **Mostrar minha localização**, e depois arraste o marcador para ajustar.",
               "Defina o **Raio**. Tudo dentro do círculo vermelho fica oculto dos compartilhamentos públicos.",
               "Selecione **Adicionar zona**. A zona é salva na hora."
             ]

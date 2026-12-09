@@ -35,7 +35,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Abra [[route:/settings/privacy|Privacidade e partilha]] nas Definições.',
 						'Em **Zonas de privacidade**, selecione **Adicionar uma zona**.',
-						'Clique no mapa onde a zona deve ficar centrada, ou selecione **Utilizar localização atual**, e depois arraste o marcador para afinar a posição.',
+						'Clique no mapa onde a zona deve ficar centrada, ou selecione **Mostrar a minha localização**, e depois arraste o marcador para afinar a posição.',
 						'Defina o **Raio**. Tudo o que estiver dentro do círculo vermelho fica oculto nas partilhas públicas.',
 						'Selecione **Adicionar zona**. A zona é guardada de imediato.',
 					],
@@ -95,7 +95,7 @@ export const translation: GuideTranslation = {
 		's1.heading': 'cc3973572fe81b73',
 		's1.b0.i0': 'a9f7c5a79d8779f0',
 		's1.b0.i1': 'de234d8646b8454f',
-		's1.b0.i2': '35c82b7aef764872',
+		's1.b0.i2': '080125d2fec35a17',
 		's1.b0.i3': '1d8fc63d18b8641a',
 		's1.b0.i4': '150b03da903ccf27',
 		's1.b1': 'b395019ec1836f1e',

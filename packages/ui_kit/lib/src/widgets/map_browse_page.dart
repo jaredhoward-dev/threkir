@@ -1,0 +1,396 @@
+import 'package:flutter/material.dart';
+
+import '../theme/corner_radii.dart';
+import '../theme/spacing.dart';
+import 'map_first_page.dart';
+
+/// The bottom sheet of a [MapBrowsePage]: everything on the page that is not
+/// the map. Collapsed it shows [countLabel] and the page's layer summary;
+/// raised, [slivers] (the list in view, or the sheet's empty / error /
+/// "closest" note as a sliver). A [card] replaces all of that: the tapped pin
+/// or line as one card with its actions, until the host clears it.
+@immutable
+class MapBrowseSheet {
+  const MapBrowseSheet({
+    required this.countLabel,
+    required this.slivers,
+    this.card,
+    this.controller,
+    this.onScroll,
+  });
+
+  /// Already localized: "12 in view", "100+ routes".
+  final String countLabel;
+  final List<Widget> slivers;
+  final Widget? card;
+  final DraggableScrollableController? controller;
+  final bool Function(ScrollNotification notification)? onScroll;
+
+  static const double peekSize = 0.18;
+  static const double listSize = 0.5;
+  static const double fullSize = 0.85;
+}
+
+/// One browse map (issue #1558, decisions § 2881): a [MapFirstPage] whose top
+/// edge carries a floating search bar naming the query and the layers that
+/// are on, with a Filters button badged by [filtersCount]; whose end edge
+/// stacks one round locate button and zoom; and whose bottom is a
+/// [MapBrowseSheet]. The web `MapBrowsePage` is the canonical; the layer
+/// logic both read is the `map_browse` parity pair.
+///
+/// [leading] floats at the bar's start (a hub's view menu). Keys the host
+/// passes ([searchKey], [filtersKey], [locateKey]) land on the hit-testable
+/// buttons, so a layout test can find them.
+class MapBrowsePage extends StatelessWidget {
+  const MapBrowsePage({
+    super.key,
+    required this.map,
+    required this.query,
+    required this.searchLabel,
+    required this.layerSummary,
+    required this.onSearch,
+    required this.filtersLabel,
+    required this.filtersCount,
+    required this.onFilters,
+    required this.locateLabel,
+    required this.onLocate,
+    required this.zoomInLabel,
+    required this.onZoomIn,
+    required this.zoomOutLabel,
+    required this.onZoomOut,
+    required this.sheet,
+    this.leading,
+    this.appBar,
+    this.overlays = const [],
+    this.controls = const [],
+    this.attribution,
+    this.bottomClearance = 0,
+    this.searchKey,
+    this.filtersKey,
+    this.locateKey,
+  });
+
+  final Widget map;
+
+  /// The search text, or empty when there is none; the bar shows
+  /// [searchLabel] then.
+  final String query;
+
+  /// Already localized; also the search bar's accessible name.
+  final String searchLabel;
+
+  /// One line naming the layers that are on, from `layerSummary`.
+  final String layerSummary;
+  final VoidCallback onSearch;
+  final String filtersLabel;
+  final int filtersCount;
+  final VoidCallback onFilters;
+  final String locateLabel;
+  final VoidCallback onLocate;
+  final String zoomInLabel;
+  final VoidCallback onZoomIn;
+  final String zoomOutLabel;
+  final VoidCallback onZoomOut;
+  final MapBrowseSheet sheet;
+  final Widget? leading;
+  final PreferredSizeWidget? appBar;
+
+  /// Laid over the map under the search bar.
+  final List<Widget> overlays;
+
+  /// More buttons for the end-edge stack, above locate and zoom.
+  final List<Widget> controls;
+  final Widget? attribution;
+  final double bottomClearance;
+  final Key? searchKey;
+  final Key? filtersKey;
+  final Key? locateKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = sheet.card;
+    return MapFirstPage(
+      map: map,
+      appBar: appBar,
+      overlays: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (leading case final lead?) ...[
+                Flexible(flex: 0, child: lead),
+                const SizedBox(width: AppSpace.xs),
+              ],
+              Expanded(
+                child: _SearchBar(
+                  key: searchKey,
+                  query: query,
+                  label: searchLabel,
+                  summary: layerSummary,
+                  onPressed: onSearch,
+                ),
+              ),
+              MapRoundButton(
+                key: filtersKey,
+                icon: Icons.tune,
+                label: filtersLabel,
+                count: filtersCount,
+                onPressed: onFilters,
+              ),
+            ],
+          ),
+        ),
+        for (final overlay in overlays)
+          Padding(
+              padding: const EdgeInsets.only(top: 64), child: overlay),
+      ],
+      controls: [
+        ...controls,
+        MapRoundButton(
+          key: locateKey,
+          icon: Icons.my_location,
+          label: locateLabel,
+          onPressed: onLocate,
+        ),
+        MapRoundButton(
+            icon: Icons.add, label: zoomInLabel, onPressed: onZoomIn),
+        MapRoundButton(
+            icon: Icons.remove, label: zoomOutLabel, onPressed: onZoomOut),
+      ],
+      attribution: attribution,
+      bottomClearance: bottomClearance,
+      sheet: MapFirstSheet(
+        controller: sheet.controller,
+        onScroll: sheet.onScroll,
+        initialSize: MapBrowseSheet.peekSize,
+        minSize: MapBrowseSheet.peekSize,
+        maxSize: MapBrowseSheet.fullSize,
+        snapSizes: const [MapBrowseSheet.listSize],
+        slivers: card != null
+            ? [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    key: const ValueKey('map-browse-card'),
+                    padding: const EdgeInsets.fromLTRB(
+                        AppInsets.gutter, 0, AppInsets.gutter, AppSpace.md),
+                    child: card,
+                  ),
+                ),
+              ]
+            : [
+                SliverToBoxAdapter(
+                  child: _Peek(count: sheet.countLabel, summary: layerSummary),
+                ),
+                ...sheet.slivers,
+              ],
+      ),
+    );
+  }
+}
+
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({
+    super.key,
+    required this.query,
+    required this.label,
+    required this.summary,
+    required this.onPressed,
+  });
+
+  final String query;
+  final String label;
+  final String summary;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted =
+        theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final hasQuery = query.trim().isNotEmpty;
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: '${hasQuery ? query : label}, $summary',
+      onTap: onPressed,
+      child: Material(
+        color: scheme.surface,
+        elevation: 2,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpace.smPlus, AppSpace.xs, AppSpace.md, AppSpace.xs),
+              child: Row(
+                children: [
+                  Icon(Icons.search, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hasQuery ? query : label,
+                          key: const ValueKey('map-browse-query'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: hasQuery
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          summary,
+                          key: const ValueKey('map-browse-summary'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Peek extends StatelessWidget {
+  const _Peek({required this.count, required this.summary});
+
+  final String count;
+  final String summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppInsets.gutter, 0, AppInsets.gutter, AppSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            count,
+            key: const ValueKey('map-browse-count'),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          Text(
+            summary,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A round 48 dp button over a map, named by [label] for a screen reader and
+/// a long press. [count] badges it.
+class MapRoundButton extends StatelessWidget {
+  const MapRoundButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.count = 0,
+  });
+
+  final IconData icon;
+
+  /// Already localized.
+  final String label;
+  final VoidCallback onPressed;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: label,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        elevation: 2,
+        shadowColor: scheme.shadow,
+        minimumSize: const Size.square(48),
+      ),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        child: Icon(icon),
+      ),
+    );
+  }
+}
+
+/// One layer row of [MapLayersSection].
+@immutable
+class MapLayerSwitch {
+  const MapLayerSwitch({required this.id, required this.label, required this.on});
+
+  /// The layer's wire name; also its test key, `map-layer-<id>`.
+  final String id;
+
+  /// Already localized.
+  final String label;
+  final bool on;
+}
+
+/// The layer switches at the top of a browse map's Filters sheet: one
+/// `SwitchListTile` per layer, in the canonical order the host passes.
+class MapLayersSection extends StatelessWidget {
+  const MapLayersSection({
+    super.key,
+    required this.title,
+    required this.layers,
+    required this.onChanged,
+  });
+
+  /// Already localized.
+  final String title;
+  final List<MapLayerSwitch> layers;
+  final void Function(String id, bool on) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: Text(title, style: theme.textTheme.titleSmall),
+        ),
+        for (final layer in layers)
+          SwitchListTile(
+            key: ValueKey('map-layer-${layer.id}'),
+            contentPadding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.sm)),
+            title: Text(layer.label),
+            value: layer.on,
+            onChanged: (v) => onChanged(layer.id, v),
+          ),
+      ],
+    );
+  }
+}

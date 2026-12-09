@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV, PUBLIC_TILE_STYLE_URL } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -2421,7 +2422,6 @@
 	}
 
 	function setupMap() {
-		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		// Auto-resize on any container dimension change. Catches the
 		// initial-mount mismeasurement (flex children don't always
 		// have their final rect at mount) AND any later SplitPane
@@ -2580,9 +2580,6 @@
 				placeholder={t('routeBuilder.searchPlaceholder')}
 				aria-label={t('routeBuilder.searchAriaLabel')}
 			/>
-			<button class="locate-btn" onclick={goToMyLocation} title={t('routeBuilder.goToMyLocation')} aria-label={t('routeBuilder.goToMyLocation')}>
-				<span class="material-symbols">my_location</span>
-			</button>
 		</div>
 		{#if showResults}
 			{#if searchUnavailable}
@@ -2637,6 +2634,9 @@
 	{/if}
 
 	<div bind:this={mapContainer} class="map-container"></div>
+	{#if mapConsented}
+		<MapControlStack idPrefix="route-builder" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={goToMyLocation} />
+	{/if}
 
 	{#if !mapConsented}
 		<!--
@@ -2777,31 +2777,6 @@
 		outline-offset: 2px;
 	}
 
-
-	.locate-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		border: none;
-		border-radius: 8px;
-		background: var(--color-surface);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		cursor: pointer;
-		color: var(--color-text);
-		flex-shrink: 0;
-	}
-
-	.locate-btn:hover {
-		background: var(--color-bg-tertiary);
-		color: var(--color-primary);
-	}
-
-	.locate-btn .material-symbols {
-		font-family: 'Material Symbols Outlined';
-		font-size: 1.2rem;
-	}
 
 	.search-results {
 		list-style: none;

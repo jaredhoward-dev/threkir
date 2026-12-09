@@ -40,7 +40,7 @@ export const guide: Guide = {
 					items: [
 						'Open [[route:/settings/privacy|Privacy & sharing]] in Settings.',
 						'Under **Privacy zones**, select **Add a zone**.',
-						'Click the map where the zone should be centred, or select **Use current location**, then drag the marker to fine-tune it.',
+						'Click the map where the zone should be centred, or select **Show my location**, then drag the marker to fine-tune it.',
 						'Set the **Radius**. Anything inside the red circle is hidden from public shares.',
 						'Select **Add zone**. The zone is saved straight away.',
 					],

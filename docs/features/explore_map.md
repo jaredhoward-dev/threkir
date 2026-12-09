@@ -16,10 +16,12 @@ anonymous public route.
 Web: `apps/web/src/lib/components/MapBrowsePage.svelte`, with
 `MapLayersSection.svelte` for the layer switches. Its pure rules are in
 `apps/web/src/lib/explore/map_browse.ts` (unit tests beside it). The mobile
-twin (`ui_kit`'s `MapBrowsePage` over `MapFirstPage`, and
-`apps/mobile_android/lib/map_browse.dart`) is owed; `map_browse` becomes a
-declared parity pair in [parity_pairs.md](../architecture/parity_pairs.md)
-when both sides exist.
+twin is `ui_kit`'s `MapBrowsePage` over `MapFirstPage` (the floating search
+bar with the layer line and the badged Filters button, the locate + zoom
+stack, the peek / list / card sheet, and `MapLayersSection` for the Filters
+sheet) with `apps/mobile_android/lib/map_browse.dart` as its pure half;
+`map_browse` is a declared parity pair in
+[parity_pairs.md](../architecture/parity_pairs.md) (decisions § 2886).
 
 | Part | Contract |
 |---|---|
@@ -82,8 +84,8 @@ redirect (Page list below).
 | `/routes?tab=explore`, `/routes/heatmap`, `/runs/heatmap`, `/parks` | Redirect to Explore with the layers and facets each showed (`lib/explore/legacy_redirects.ts`, decisions § 2881): `?show=routes`; `?show=routes,races,heat&clubs=1`; `?show=heat&heat=mine`; `?show=parks`, keeping `q` and `view=list`. |
 | `/segments`, `/parks?view=list` | Lists (the catalogue is in the sitemap); their Map opens Explore. Routes' `Routes · Segments` row shows under Mine too, since Explore's map carries no copy of that nav: it is the wide screen's door to `/segments` from the run surface (decisions § 677), as the phone view menu's Segments entry is. |
 | Render | `/explore` and `/segments` set `ssr = false` (production serves both as the app shell); the redirecting `+page.ts` loads set `prerender = false`. |
-| Tool maps: route builder, privacy zones, live tracking, course pages | Owed: adopt the shared control stack, search bar style, credit placement and sheet without changing what they do. |
-| Mobile | Owed: `MapBrowsePage` in `ui_kit`, the Explore screen replacing the Routes tab's Explore views and `ParksScreen`. |
+| Tool maps: route builder, privacy zones, live tracking, course pages | On the shared control stack (`MapControlStack`, decisions § 2887): the route builder's locate button and the privacy-zone picker's "Use current location" are its round button, the live page's re-centre sits in its seat, the live event hub and the park courses map take the zoom pair alone. Still owed: the floating search-bar style on the route builder, the sheet frame for the builder's step panel, the live runner card and the course list (the park courses map keeps its top-left credit until then), and the mobile tool maps. |
+| Mobile | `MapBrowsePage` in `ui_kit` and the `map_browse` pair are in (decisions § 2886). Owed: the Explore screen on it, replacing the Routes tab's Explore routes / Explore segments views and `ParksScreen`'s map, and the entry points that open them. |
 
 ## Tests
 
