@@ -42,7 +42,9 @@ module that carries English prose a reader would see.
 
 | Surface | Mode | `<head>` owner | Structured data |
 |---|---|---|---|
-| `/` landing | prerendered | `SeoHead.svelte` + `+page.ts` | `Organization` + `WebSite` |
+| `/` landing | prerendered | `SeoHead.svelte` + `+page.ts` | `Organization` + `WebSite` + one `MobileApplication` per live store listing in `marketing/platforms.ts` (no `FAQPage`: the page shows no FAQ) |
+| `/running/[slug]` | prerendered (`entries()` over `src/lib/running/pages/*.md`) | `SeoHead.svelte` + `noindex` while the page's `approved` is not `true` | — (search-intent landing pages; draft copy is `noindex` and out of the sitemap until the owner approves it, see below) |
+| `/privacy`, `/terms`, `/cookie-notice`, `/health-data-notice` | prerendered (static legal text: no session, locale or data read) | `SeoHead.svelte` + `+page.ts` | — |
 | `/learn/[slug]` | prerendered (`entries()`) | inline `<svelte:head>` + `buildGuideJsonLd` | `Article` (with an embedded `BreadcrumbList`) |
 | `/learn` | prerendered | inline `<svelte:head>` + `buildLearnCollectionJsonLd` | `CollectionPage` (with an embedded `BreadcrumbList` + an `ItemList` of the guides listed) |
 | `/learn/category/[category]` | prerendered (`entries()`) | inline `<svelte:head>` + `buildLearnCollectionJsonLd` | `CollectionPage` (with an embedded `BreadcrumbList` + an `ItemList` of the guides listed) |
@@ -93,6 +95,33 @@ emitted HTML: the landing page's title, canonical, description, `og:`/
 at. `src/lib/share/spa_shell_head_signals.test.ts` measures the shell's four
 head signals, all still zero, so the four strips in the share injectors are
 still acting on nothing.
+
+**The `MobileApplication` nodes are derived, not written.** `buildMobileApplicationJsonLd`
+(`share/site_meta.ts`) reads the platform registry and emits one node per
+`live` platform with a store URL, folding platforms that share a listing
+(iPhone + Apple Watch) into one node naming both operating systems. A listing
+reaches the JSON-LD the same moment the landing page's platform strip links
+to it. `applicationCategory` is `HealthApplication` because both stores file
+the app under Health & Fitness; the offer is a price of 0 because the app is
+free to install and Pro is an optional in-app subscription
+([paywall.md](paywall.md)). There is deliberately no `aggregateRating`: the
+repo holds no rating to state.
+
+**The `/running/<slug>` landing pages are owner-approved copy, gated fail-closed.**
+Each is a markdown file under `apps/web/src/lib/running/pages/` (the Learn
+guides' shape, served in the learn chrome) for a search a runner makes: a free
+GPS run tracker, a training plan generator, a route planner. A page links to
+the Learn guide that already answers a nearby question rather than repeating
+it (couch-to-5K and park-course timing are Learn guides, so they have no
+landing page). Its frontmatter carries `approved: false` until the owner
+signs off the copy; until then the page renders `<meta name="robots"
+content="noindex">` and `landingPageEntries` (`share/sitemap.ts`) leaves it
+out of the `pages` sitemap. Approving is one word in the frontmatter. The
+draft prose is English only; unlike the guides, nothing yet requires a
+translation per locale, so translating the approved copy is owed with the
+approval. `running/landing_pages.test.ts` checks the frontmatter and the
+sitemap filter; `seo/prerendered_head_contract.test.ts` checks the built
+pages.
 
 Two rows above are easy to misread, and both were wrong in this table before:
 
