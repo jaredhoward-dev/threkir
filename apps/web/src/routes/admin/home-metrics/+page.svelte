@@ -6,19 +6,31 @@
 	import {
 		amIAdmin,
 		fetchCoachEngagementWeeks,
+		fetchNearYouSupply,
 		fetchPlanCompletionWeeks,
 		type CoachEngagementWeek,
+		type NearYouSupply,
 		type PlanCompletionWeek,
 	} from '#lib/core/data.ts';
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
+	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { HOME_REDESIGN_DATE, formatPct, formatWeekStart, isCurrentWeek, weekContains } from './home_metrics.ts';
+	import {
+		HOME_REDESIGN_DATE,
+		formatPct,
+		formatWeekStart,
+		isCurrentWeek,
+		leansOnContent,
+		supplyRows,
+		weekContains,
+	} from './home_metrics.ts';
 
 	let isAdmin = $state<boolean | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let coachWeeks = $state<CoachEngagementWeek[]>([]);
 	let planWeeks = $state<PlanCompletionWeek[]>([]);
+	let supply = $state<NearYouSupply | null>(null);
 	const now = new Date();
 
 	const coachEmpty = $derived(coachWeeks.every((w) => w.active_runners === 0));
@@ -39,7 +51,11 @@
 	async function load() {
 		loadError = null;
 		try {
-			[coachWeeks, planWeeks] = await Promise.all([fetchCoachEngagementWeeks(), fetchPlanCompletionWeeks()]);
+			[coachWeeks, planWeeks, supply] = await Promise.all([
+				fetchCoachEngagementWeeks(),
+				fetchPlanCompletionWeeks(),
+				fetchNearYouSupply(),
+			]);
 		} catch (e) {
 			loadError = t('admin.homeMetrics.loadFailed', { error: errorCopy(e, t, 'admin.homeMetrics.loadFailed') });
 		}
@@ -164,6 +180,34 @@
 					</div>
 				{/if}
 			</section>
+
+			{#if supply}
+				<section class="card-elevated" aria-labelledby="home-metrics-supply-heading">
+					<h2 id="home-metrics-supply-heading">{t('admin.homeMetrics.supplyHeading')}</h2>
+					<p class="muted hint">{t('admin.homeMetrics.supplyHint')}</p>
+					<p class="muted hint" data-testid="home-metrics-supply-verdict">
+						{leansOnContent(supply) ? t('admin.homeMetrics.supplyLeansContent') : t('admin.homeMetrics.supplyLeansSocial')}
+					</p>
+					<div class="table-scroll">
+						<table data-testid="home-metrics-supply">
+							<thead>
+								<tr>
+									<th scope="col">{t('admin.homeMetrics.colKind')}</th>
+									<th scope="col" class="num">{t('admin.homeMetrics.colCount')}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each supplyRows(supply) as row (row.kind)}
+									<tr data-testid="home-metrics-supply-row" data-kind={row.kind}>
+										<th scope="row">{t(`admin.homeMetrics.supply.${row.kind}` as MessageKey)}</th>
+										<td class="num">{row.count}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			{/if}
 		{/if}
 	{/if}
 </div>
