@@ -589,6 +589,12 @@ const GUARD_DIRS = ['scripts', 'apps/web/scripts', 'apps/backend/scripts'];
 /// being spelled a certain way.
 const NOT_A_GUARD = new Map([
 	[
+		'apps/web/scripts/sync_edge_routes.mjs',
+		'the web release step that writes the edge route table to CloudFront '
+			+ '(release-web.yml); it enforces nothing, and the logic it runs is '
+			+ 'route_tree.ts, proven by route_tree.test.ts and route_registry.test.ts (decisions § 2896)',
+	],
+	[
 		'apps/web/scripts/browser_baseline.mjs',
 		'the browserslist floor reader, consumed by vite.config.ts and by '
 			+ 'browser_baseline_guard.test.ts — it resolves the declaration, it does not '

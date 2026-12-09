@@ -63,7 +63,7 @@ export function edgeMatches(pattern: string, path: string): boolean {
 	return p.length === s.length;
 }
 
-/// The manifest for one build. `files` are the build output's paths relative
+/// The manifest for one build. The input file list is the build output's paths relative
 /// to `build/`. Prerendered `x.html` / `x/index.html` pages are served for `/x`;
 /// an extensionless file (apple-app-site-association) is served as itself.
 /// The landing page and the shell are excluded: `/` is the distribution's

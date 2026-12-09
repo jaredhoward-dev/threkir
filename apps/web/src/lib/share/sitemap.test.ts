@@ -109,13 +109,15 @@ test('buildSitemap — priority renders with one decimal place even when whole',
 // ---------------- top-level, route and run entries ----------------
 
 test('topLevelEntries — the registry indexed pages, landing first, no signed-in page', () => {
-	const locs = topLevelEntries('https://threkir.com').map((e) => e.loc);
-	assert.equal(locs[0], 'https://threkir.com/');
+	const entries = topLevelEntries('https://threkir.com');
+	assert.ok(entries.every((e) => new URL(e.loc).origin === 'https://threkir.com'));
+	const paths = entries.map((e) => new URL(e.loc).pathname);
+	assert.equal(paths[0], '/');
 	for (const want of ['/explore', '/segments', '/compare', '/privacy', '/terms']) {
-		assert.ok(locs.includes(`https://threkir.com${want}`), want);
+		assert.ok(paths.includes(want), want);
 	}
-	assert.ok(!locs.includes('https://threkir.com/feed'), '/feed is signed-in');
-	assert.ok(!locs.some((l) => l.includes('/learn')), 'learn is listed by learnEntries');
+	assert.ok(!paths.includes('/feed'), '/feed is signed-in');
+	assert.ok(!paths.some((p) => p.startsWith('/learn')), 'learn is listed by learnEntries');
 	assert.equal(topLevelEntries('https://threkir.com')[0].priority, 1.0);
 });
 
