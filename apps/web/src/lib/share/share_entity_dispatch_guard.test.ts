@@ -94,7 +94,8 @@ test('every share-entity branch renders through a build/render meta pair', () =>
 		);
 		assert.match(
 			dispatcher,
-			new RegExp(`renderShare${cap}HeadTags\\(`),
+			// Called, or handed to entityPage() to call: either way the renderer writes the head.
+			new RegExp(`renderShare${cap}HeadTags\\b`),
 			`the /share/${entity} branch does not call renderShare${cap}HeadTags — a hand-rolled ` +
 				'head string would escape the share_head_escaping guard',
 		);

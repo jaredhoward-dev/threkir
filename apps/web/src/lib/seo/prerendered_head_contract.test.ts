@@ -24,6 +24,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
+import { PLATFORMS } from "../marketing/platforms";
+
 const webRoot = resolve(import.meta.dirname, "..", "..", "..");
 const BUILD = resolve(webRoot, "build");
 const VITE_CONFIG = resolve(webRoot, "vite.config.ts");
@@ -143,7 +145,7 @@ test("the built landing page carries every head signal the render map promises",
   assert.match(h, /name="twitter:card"/, "/ carries no twitter:card");
 });
 
-test("the built landing page carries the Organization + WebSite JSON-LD", (t) => {
+test("the built landing page carries the Organization + WebSite + MobileApplication JSON-LD", (t) => {
   if (skipWithoutBuild(t)) return;
   const blocks = [
     ...head("index.html").matchAll(
@@ -151,12 +153,33 @@ test("the built landing page carries the Organization + WebSite JSON-LD", (t) =>
     ),
   ].map((m) => JSON.parse(m[1]) as { "@type"?: string; "@context"?: string });
 
+  // One MobileApplication per live store listing in the platform registry;
+  // iPhone and Apple Watch share one. No FAQPage: the landing page shows no
+  // FAQ, and Google requires FAQ structured data to match visible text.
+  const listings = new Set(
+    PLATFORMS.filter((p) => p.status === "live" && p.storeUrl).map((p) => p.storeUrl),
+  );
   assert.deepEqual(
     blocks.map((b) => b["@type"]).sort(),
-    ["Organization", "WebSite"],
-    "docs/features/seo.md names both for /; a missing one is a rich result the site " +
+    [
+      ...Array.from(listings, () => "MobileApplication"),
+      "Organization",
+      "WebSite",
+    ],
+    "docs/features/seo.md names every type for /; a missing one is a rich result the site " +
       "cannot earn, and an unexpected one is a claim nothing reviewed.",
   );
+  const apps = blocks.filter((b) => b["@type"] === "MobileApplication") as Array<
+    Record<string, unknown>
+  >;
+  assert.deepEqual(new Set(apps.map((a) => a.url)), listings);
+  for (const app of apps) {
+    assert.equal(
+      "aggregateRating" in app,
+      false,
+      "no rating exists in the repo to state",
+    );
+  }
   for (const block of blocks) {
     assert.equal(
       block["@context"],
@@ -254,4 +277,66 @@ test("seo.md's `/` row says what the route does, not what it was meant to do", (
     "the mode cell hedges about the artifact; the artifact cases above are what state it: " +
       row[0][2],
   );
+});
+
+/// The public legal pages. Each was the empty SPA shell to a crawler or a
+/// reader without JavaScript until it prerendered; the text is static, so
+/// there is nothing a build cannot know. `/safety` is not here: there is no
+/// such page, only the token-link `/safety/confirm`, which reads its token at
+/// run time and is not for indexing.
+const LEGAL_PAGES = ["privacy", "terms", "cookie-notice", "health-data-notice"];
+
+test("each legal page is prerendered with its own head and its text in the HTML", (t) => {
+  if (skipWithoutBuild(t)) return;
+  for (const name of LEGAL_PAGES) {
+    const file = `${name}.html`;
+    assert.ok(existsSync(resolve(BUILD, file)), `build/${file} was not written`);
+    const h = head(file);
+    const title = /<title[^>]*>([\s\S]*?)<\/title(?=[\s/>])[^>]*>/i.exec(h);
+    assert.ok(title && title[1].trim() !== "" && title[1].trim() !== "Threkir", `${file}: no title of its own`);
+    const canonical = /<link rel="canonical" href="([^"]+)"/.exec(h);
+    assert.ok(canonical, `${file}: no canonical`);
+    assert.equal(new URL(canonical[1]).pathname, `/${name}`);
+    assert.match(h, /<meta name="description" content="[^"]+"/, `${file}: no description`);
+    const body = readFileSync(resolve(BUILD, file), "utf8").slice(h.length);
+    assert.match(body, /<h1[^>]*>[^<]+<\/h1>/, `${file}: the document's heading is not in the HTML`);
+    assert.doesNotMatch(h, /name="robots" content="noindex/, `${file}: a legal page is meant to be found`);
+  }
+});
+
+/// The search-intent landing pages: each `.md` under src/lib/running/pages is
+/// a page at /running/<slug>. A draft (`approved` not `true`) must say
+/// `noindex` and stay out of the sitemap; an approved page must do neither.
+const LANDING_DIR = resolve(webRoot, "src", "lib", "running", "pages");
+
+test("each running landing page prerenders with its head, noindex while a draft", (t) => {
+  if (skipWithoutBuild(t)) return;
+  const sitemap = readFileSync(resolve(BUILD, "sitemaps", "pages.xml"), "utf8");
+  const files = readdirSync(LANDING_DIR).filter((f) => f.endsWith(".md"));
+  assert.ok(files.length > 0, "no landing pages found");
+  for (const md of files) {
+    const slug = md.replace(/\.md$/, "");
+    const approved = /^approved:\s*true\s*$/m.test(readFileSync(resolve(LANDING_DIR, md), "utf8"));
+    const file = `running/${slug}.html`;
+    assert.ok(existsSync(resolve(BUILD, file)), `build/${file} was not written`);
+    const h = head(file);
+    const title = /<title[^>]*>([\s\S]*?)<\/title(?=[\s/>])[^>]*>/i.exec(h);
+    assert.ok(title && title[1].trim() !== "" && title[1].trim() !== "Threkir", `${file}: no title of its own`);
+    assert.match(h, /<meta name="description" content="[^"]+"/, `${file}: no description`);
+    const canonical = /<link rel="canonical" href="([^"]+)"/.exec(h);
+    assert.ok(canonical, `${file}: no canonical`);
+    assert.equal(new URL(canonical[1]).pathname, `/running/${slug}`);
+    assert.equal(
+      /<meta name="robots" content="noindex"/.test(h),
+      !approved,
+      `${file}: noindex must be present exactly while the copy is unapproved`,
+    );
+    assert.equal(
+      sitemap.includes(`/running/${slug}<`),
+      approved,
+      `${file}: listed in the sitemap exactly when approved`,
+    );
+    const body = readFileSync(resolve(BUILD, file), "utf8").slice(h.length);
+    assert.match(body, /<h1[^>]*>[^<]+<\/h1>/, `${file}: the heading is not in the HTML`);
+  }
 });

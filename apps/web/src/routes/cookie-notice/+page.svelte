@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SeoHead from '#lib/components/SeoHead.svelte';
+	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 
 	const lastUpdated = '2026-11-05';
@@ -15,12 +17,15 @@
 		// the banner gate fires once at $effect time).
 		if (typeof location !== 'undefined') location.reload();
 	}
+
+	let { data } = $props();
 </script>
 
-<svelte:head>
-	<title>Cookie Notice — Threkir</title>
-	<meta name="description" content="What cookies and similar technologies Threkir uses and why." />
-</svelte:head>
+<SeoHead
+	title="Cookie Notice — Threkir"
+	description="What cookies and similar technologies Threkir uses and why."
+	canonical={`${normaliseSiteUrl(data.siteUrl)}/cookie-notice`}
+/>
 
 <div class="legal-page">
 	<h1>Cookie Notice</h1>

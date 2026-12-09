@@ -16,7 +16,7 @@
 	import { isLive, PLATFORMS, platformsNote, platformStatusLabelKey, platformStoreHref } from '#lib/marketing/platforms.ts';
 	import { DEMO_DISTANCE_LABEL, DEMO_HR_ZONES, DEMO_SPLITS, DEMO_TRACK } from '#lib/marketing/demo_preview.ts';
 	import { reveal, seen, spotlight, tilt } from '#lib/motion/actions.ts';
-	import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '#lib/share/site_meta.ts';
+	import { buildMobileApplicationJsonLd, buildOrganizationJsonLd, buildWebSiteJsonLd } from '#lib/share/site_meta.ts';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
 	let { data } = $props();
@@ -29,6 +29,10 @@
 	const jsonLd = $derived([
 		buildOrganizationJsonLd(data.siteUrl),
 		buildWebSiteJsonLd(data.siteUrl),
+		// One per store listing the platform strip below links to. The page
+		// has no FAQ section, so it carries no FAQPage: Google requires the
+		// questions to be visible on the page.
+		...buildMobileApplicationJsonLd(PLATFORMS),
 	]);
 
 	$effect(() => {

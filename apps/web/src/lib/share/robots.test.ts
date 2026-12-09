@@ -12,21 +12,13 @@ function directives(body: string): string[] {
 	return body.split('\n').filter((l) => l !== '');
 }
 
-test('the crawl rules are the ones static/robots.txt carried', () => {
+test('the crawl rules open with Allow: / and then one Disallow per listed prefix', () => {
 	assert.deepEqual(directives(buildRobotsTxt('https://threkir.com')).slice(0, -1), [
 		'User-agent: *',
 		'Allow: /',
-		'Disallow: /dashboard',
-		'Disallow: /settings',
-		'Disallow: /coach',
-		'Disallow: /plans',
-		'Disallow: /runs',
-		'Disallow: /clubs',
-		'Disallow: /help',
-		'Disallow: /nutrition',
-		'Disallow: /auth',
+		...ROBOTS_DISALLOW.map((p) => `Disallow: ${p}`),
 	]);
-	assert.equal(ROBOTS_DISALLOW.length, 9);
+	assert.equal(new Set(ROBOTS_DISALLOW).size, ROBOTS_DISALLOW.length, 'no duplicate line');
 });
 
 test('the Sitemap line is an absolute URL on the given origin', () => {

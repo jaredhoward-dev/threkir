@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
 	SITE_DESCRIPTION,
 	buildOrganizationJsonLd,
+	buildMobileApplicationJsonLd,
 	buildWebSiteJsonLd,
 } from './site_meta';
+import { PLATFORMS } from '../marketing/platforms';
 
 // ---------------- buildOrganizationJsonLd ----------------
 
@@ -48,6 +50,59 @@ test('buildWebSiteJsonLd — WebSite node with name + url + description', () => 
 test('buildWebSiteJsonLd — no SearchAction (no public search endpoint to target)', () => {
 	const parsed = JSON.parse(buildWebSiteJsonLd('https://threkir.com'));
 	assert.equal('potentialAction' in parsed, false);
+});
+
+// ---------------- buildMobileApplicationJsonLd ----------------
+
+test('buildMobileApplicationJsonLd — one node per live store listing in the registry', () => {
+	const nodes = buildMobileApplicationJsonLd(PLATFORMS).map((n) => JSON.parse(n));
+	const listings = new Set(PLATFORMS.filter((p) => p.status === 'live' && p.storeUrl).map((p) => p.storeUrl));
+	assert.equal(nodes.length, listings.size);
+	assert.deepEqual(new Set(nodes.map((n) => n.url)), listings);
+	for (const n of nodes) {
+		assert.equal(n['@context'], 'https://schema.org');
+		assert.equal(n['@type'], 'MobileApplication');
+		assert.equal(n.name, 'Threkir');
+		assert.equal(n.applicationCategory, 'HealthApplication');
+		assert.equal(n.downloadUrl, n.url);
+		assert.equal(n.installUrl, n.url);
+		assert.deepEqual(n.offers, { '@type': 'Offer', price: '0', priceCurrency: 'USD' });
+	}
+});
+
+test('buildMobileApplicationJsonLd — a shared listing names every OS it serves once', () => {
+	const nodes = buildMobileApplicationJsonLd([
+		{ name: 'Web', status: 'live' },
+		{ name: 'Android', status: 'live', storeUrl: 'https://play.example/app' },
+		{ name: 'iOS', status: 'live', storeUrl: 'https://apps.example/app' },
+		{ name: 'Apple Watch', status: 'live', storeUrl: 'https://apps.example/app' },
+	]).map((n) => JSON.parse(n));
+	assert.deepEqual(
+		nodes.map((n) => [n.url, n.operatingSystem]),
+		[
+			['https://play.example/app', 'Android'],
+			['https://apps.example/app', 'iOS, watchOS'],
+		],
+	);
+});
+
+test('buildMobileApplicationJsonLd — a platform in testing, or with no listing, is left out', () => {
+	assert.deepEqual(
+		buildMobileApplicationJsonLd([
+			{ name: 'Wear OS', status: 'testing', storeUrl: 'https://play.example/app' },
+			{ name: 'Android', status: 'live' },
+		]),
+		[],
+	);
+});
+
+test('buildMobileApplicationJsonLd — claims no rating, review count or download count', () => {
+	for (const raw of buildMobileApplicationJsonLd(PLATFORMS)) {
+		const n = JSON.parse(raw);
+		for (const key of ['aggregateRating', 'review', 'interactionStatistic', 'downloads']) {
+			assert.equal(key in n, false, key);
+		}
+	}
 });
 
 // ---------------- escaping ----------------

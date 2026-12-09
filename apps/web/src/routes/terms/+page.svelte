@@ -1,13 +1,18 @@
 <script lang="ts">
+	import SeoHead from '#lib/components/SeoHead.svelte';
+	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
 	const lastUpdated = '2026-11-11';
+
+	let { data } = $props();
 </script>
 
-<svelte:head>
-	<title>Terms of Service — Threkir</title>
-	<meta name="description" content="Terms of Service for the Threkir running app." />
-</svelte:head>
+<SeoHead
+	title="Terms of Service — Threkir"
+	description="Terms of Service for the Threkir running app."
+	canonical={`${normaliseSiteUrl(data.siteUrl)}/terms`}
+/>
 
 <div class="legal-page">
 	{#if !OPERATOR_FACTS_COMPLETE}
