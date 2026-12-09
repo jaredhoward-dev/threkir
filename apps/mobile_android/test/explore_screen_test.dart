@@ -246,8 +246,8 @@ void main() {
     expect(find.byKey(const ValueKey('explore-nothing-shown')), findsNothing);
   });
 
-  testWidgets('a tapped route pin is a card with Run this route and Details; '
-      'back closes the card before the page', (tester) async {
+  testWidgets('a tapped route pin is a card with Run this route and Details, '
+      'and Close returns to the peek', (tester) async {
     final api = _Api(pins: [_pin('a', 'Alpha')]);
     await _pump(tester, api, layers: const [MapLayerId.routes]);
     await _settle(tester, _count(1), 'a route in view');
@@ -260,10 +260,9 @@ void main() {
     expect(find.byKey(const ValueKey('explore-card-save')), findsOneWidget);
     expect(_count(1), findsNothing, reason: 'the card replaces the peek');
 
-    await tester.binding.handlePopRoute();
+    await tester.tap(find.byKey(const ValueKey('explore-card-close')));
     await tester.pump();
     expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
-    expect(find.byType(ExploreScreen), findsOneWidget, reason: 'still here');
     expect(_count(1), findsOneWidget);
   });
 
@@ -304,6 +303,8 @@ void main() {
     await _pump(tester, api, onBuildRoute: () => built++);
     await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
         'the empty view');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
     await _raised(tester);
     await _settle(tester, find.byKey(const ValueKey('explore-nearest-routes')),
         'the server nearest route');

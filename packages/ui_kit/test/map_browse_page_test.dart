@@ -138,8 +138,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a leading widget wider than its share is capped, so the search '
-      'bar keeps its room', (tester) async {
+  testWidgets('a leading widget that would crowd the search bar is capped, so '
+      'the bar keeps its least width', (tester) async {
     await _pump(
       tester,
       _page(
@@ -154,8 +154,8 @@ void main() {
     final filters = tester.getRect(find.byKey(const ValueKey('explore-filters')));
     final row = _size.width - 2 * AppInsets.gutter;
     expect(menu.width,
-        closeTo((row - filters.width - AppSpace.xs) * MapBrowsePage.leadingShare, 1));
-    expect(search.width, greaterThan(100));
+        closeTo(row - filters.width - AppSpace.xs - MapBrowsePage.minSearchWidth, 1));
+    expect(search.width, closeTo(MapBrowsePage.minSearchWidth, 1));
     expect(filters.right, lessThanOrEqualTo(_size.width));
     expect(tester.takeException(), isNull);
   });

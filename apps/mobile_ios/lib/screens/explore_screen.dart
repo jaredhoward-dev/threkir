@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppInsets,
         AppSpace,
+        HubControlsHold,
         HubTabBody,
         MapBrowsePage,
         MapBrowseSheet,
@@ -157,8 +158,8 @@ ExploreParkItem? exploreParkItem(
 /// per view from `discoverable_routes_in_bbox` through the lens and distance
 /// band; the park and segment catalogues load once. A tapped pin is a card in
 /// the sheet; the empty view offers the closest thing per layer, routes from
-/// `explore_nearest`. It is the Routes tab's Explore view, and a page of its
-/// own when pushed (a park list's Map, a test).
+/// `explore_nearest`. It is the Routes tab's Explore view; mounted on its own
+/// (a test) it is a page titled Explore.
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
     super.key,
@@ -1122,7 +1123,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         : SliverToBoxAdapter(
             child: _SheetNote(
               key: const ValueKey('explore-locate-note'),
-              icon: Icons.location_off_outlined,
+              icon: Icons.location_off,
               title: note,
               action: _locateOffersSettings
                   ? TextButton(
@@ -1151,7 +1152,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           SliverToBoxAdapter(
             child: _SheetNote(
               key: const ValueKey('explore-load-failed'),
-              icon: Icons.cloud_off_outlined,
+              icon: Icons.cloud_off,
               title: l10n.exploreLoadFailed,
               action: TextButton(
                 key: const ValueKey('explore-retry'),
@@ -1364,11 +1365,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
       inView: inView.length,
     );
     final capped = _layers.contains(MapLayerId.routes) && routesCapped(_routes.length);
-    // A note or a card is raised into view; the peek is left where the reader
-    // put it.
+    // A card, a failed read or every-layer-off is raised into view; the peek
+    // and the empty view are left where the reader put the sheet, since a
+    // map that opens on open water would otherwise rise over itself.
     if (state != _raisedFor) {
       _raisedFor = state;
-      if (state != SheetState.peek) {
+      if (state != SheetState.peek && state != SheetState.empty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_sheet.isAttached) return;
           if (_sheet.size < MapBrowseSheet.listSize) {
@@ -1410,27 +1412,65 @@ class _ExploreScreenState extends State<ExploreScreen> {
         slivers: _sheetSlivers(l10n, theme, state, inView),
       ),
     );
-    // Back closes a selected card before it leaves the page.
-    final body = PopScope(
-      canPop: selected == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
-      },
-      child: page,
-    );
-    if (widget.chrome == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(l10n.exploreTitle)),
-        body: body,
-      );
-    }
     return HubTabBody(
       title: l10n.exploreTitle,
       // A map never scrolls the hub's large title away (decisions § 2610).
       collapsesHubTitle: true,
-      body: body,
+      body: _CardBack(open: selected != null, onClose: _close, child: page),
     );
   }
+}
+
+/// Back closes a selected card before it leaves the page, through the hub's
+/// registry rather than a `PopScope` of this body's own: a tab body shares the
+/// shell's route, and a hidden tab's scope would answer Back pressed elsewhere
+/// (issue #1374 NS-2).
+class _CardBack extends StatefulWidget {
+  const _CardBack({
+    required this.open,
+    required this.onClose,
+    required this.child,
+  });
+
+  final bool open;
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  State<_CardBack> createState() => _CardBackState();
+}
+
+class _CardBackState extends State<_CardBack> {
+  bool? _registered;
+  HubControlsHold? _hold;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hold = HubTabBody.controlsOf(context);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CardBack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    if (_registered == widget.open) return;
+    _registered = widget.open;
+    _hold?.registerBack(this, widget.open ? widget.onClose : null);
+  }
+
+  @override
+  void dispose() {
+    _hold?.registerBack(this, null);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _SheetNote extends StatelessWidget {

@@ -106,8 +106,9 @@ class MapBrowsePage extends StatelessWidget {
   final Key? filtersKey;
   final Key? locateKey;
 
-  /// The most of the bar's width (less the Filters button) [leading] may take.
-  static const double leadingShare = 0.55;
+  /// The least the search bar keeps when [leading] is wide: its icon and a
+  /// few characters of each line.
+  static const double minSearchWidth = 96;
   static const double _roundButtonSize = 48;
 
   @override
@@ -121,12 +122,14 @@ class MapBrowsePage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(
               AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
           child: LayoutBuilder(builder: (context, constraints) {
-            // The leading widget takes its own width up to a share of the
-            // row, so a long view-menu label at a large text size shrinks
-            // and the search bar keeps room for its two lines.
-            final leadMax =
-                (constraints.maxWidth - _roundButtonSize - AppSpace.xs) *
-                    leadingShare;
+            // The leading widget takes its own width as long as the search
+            // bar keeps [minSearchWidth], so a long view-menu label at a
+            // large text size shrinks before the bar loses its two lines.
+            final leadMax = (constraints.maxWidth -
+                    _roundButtonSize -
+                    AppSpace.xs -
+                    minSearchWidth)
+                .clamp(0.0, double.infinity);
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
