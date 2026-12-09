@@ -245,6 +245,7 @@ export const BOARD_READERS = [
 	'private.park_courses_challenge_value',
 	'private.refresh_park_month_notices_for_effort',
 	'head_to_head',
+	'private.park_collection_ticks_for',
 ];
 
 // Every reader must ask `private.effort_counts_on_boards(run_id, state)`, not

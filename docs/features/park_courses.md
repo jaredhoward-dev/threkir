@@ -2306,6 +2306,64 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   owner-only; `pickShareCourse` chooses among several, and never a time that
   does not count on the boards, issue #1494).
 
+### Park collections (issue #1586, decisions § 2890)
+
+A collection is a named list of parks a runner ticks off by running a course
+in each: "US National Parks", "Virginia parks". **Only the backend is built**:
+no screen, badge or challenge reads it yet, and no collection is committed, so
+the table is empty in every environment. The later slices are in issue #1586.
+
+- **A collection is a rule, not a list.** `park_collections` holds a slug, a
+  title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
+  `rule_designations`, `rule_park_slugs`. A list is ORed within itself, the
+  lists are ANDed, and a null one does not constrain; at least one must be
+  set. A park loaded later joins by itself. `min_course_distance_m` /
+  `max_course_distance_m` narrow which courses count.
+  `private.park_in_collection` is the one copy of the park rule and
+  `private.park_collection_courses` the one copy of the course rule; the
+  catalogue check's `parkInCollection` mirrors the first for the committed
+  parks.
+- **What is ticked is a park unit, not a `parks` row.** Yellowstone is five
+  rows, one per area. Rows that share an `nps_park_code` are one unit
+  (`nps:yell`); any other park is its own (`park:<id>`).
+- **Two columns on `parks` make the lists sayable.** `agency = 'nps'` is who
+  runs a place, not what it is (a battlefield and Rock Creek Park are NPS
+  units), so `designation` marks a designated National Park
+  (`national_park`, else null). A row of a multi-area unit is named for its
+  area, so `unit_name` holds the unit's own name ("Yellowstone National
+  Park"); null when the row is its own unit. `park.json` sets both and the
+  load writes them. No committed park carries either yet: the park sync
+  prints a warning naming the units loaded as several parks with no shared
+  `unit_name`, and the official catalogue check refuses a collection that
+  lists one.
+- **Members: `park_collection_units`** (a view, run as the caller): a row per
+  member park with `collection_id`, `collection_slug`, `unit_key`, `park_id`
+  and `has_open_course`. A park with no course inside the distance window is
+  not a member. A park whose courses there are all closed is a member with
+  `has_open_course` false; a checklist's total is the units with an open
+  course in at least one park, so a unit whose courses are all closed leaves
+  the total instead of blocking it. A `seasonal` course is open, as it is to the
+  `park_complete` badge.
+- **Ticks: `park_collection_ticks()`**, signed-in only, takes no user
+  argument and returns the caller's own `(collection_id, unit_key, done_at,
+  park_id)`. A unit is done by an effort the park badges would count: a run
+  of a counted source that is not a DNF, an effort that counts on boards
+  (`private.effort_counts_on_boards`: on foot, recorded, state `ok`), an
+  active park, a course not closed and inside the window, in any park of the
+  unit. `done_at` is the earliest such effort's start. It is computed on read
+  from efforts that already exist, so nothing new is stored and a private run
+  counts for its owner. `private.park_collection_ticks_for` is in
+  `BOARD_READERS`.
+- **Loading.** A collection is one JSON under
+  `scripts/official/catalogue/park_collections/`; every backend release loads
+  the list through `private.load_park_collections` before the rest of the
+  official catalogue ([official_content.md § The catalogue](official_content.md#the-catalogue)).
+  A collection the list drops is retired (`is_active` false), never deleted.
+- **`near-you` is a reserved slug.** The "parks near you" list is computed on
+  the device from a place the runner picks; nothing about it is stored, so no
+  stored collection may take its slug (the table, the loader and the catalogue
+  check each refuse it).
+
 ## Pre-deploy checklist
 
 These gate going live, not the code:
@@ -2513,6 +2571,18 @@ These gate going live, not the code:
   row and park links, a host notifier choosing the view); the hub, segments
   and course-screen tests pin the Segments action landing on Courses, the
   segment-to-course link and the course screen's link back to its park.
+- Collections (decisions § 2890): pgTAP `park_collections_test.sql` (the rule
+  to its members, two areas of one NPS unit as one unit, the distance window,
+  a closed-only unit out of the total, a retired collection with no members;
+  ticks dated by the earliest counted effort, with an excluded effort, an
+  effort under review, a DNF, a ride and a closed course ticking nothing until
+  each counts; another runner's ticks never returned, a signed-out caller
+  refused, no client write, a newly loaded park joining) and
+  `park_collections_load_test.sql` (created, unchanged with no write, updated,
+  retired once and brought back, `near-you` and a malformed rule refused, no
+  client role may call it); `scripts/official/lib/official_catalogue.test.mjs`
+  for the catalogue check, and `catalogue_payload.test.mjs` for the two park
+  columns.
 - Load: pgTAP `apps/backend/supabase/tests/park_catalogue_load_test.sql`
   (creation, an unchanged re-run, changed geometry in place with efforts
   kept, status untouched, a deleted route recreated, the backfill flag, the

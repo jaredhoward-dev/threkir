@@ -5,11 +5,12 @@
 -- course that already matches as unchanged (§ 2429, park_catalogue_sync_test); a course's curated
 -- start_gate / end_gate is written as a curator line and survives a re-load,
 -- and an end the manifest drops it for goes back to derived; it refuses an
--- author who is not an official publisher, and no client role can call it.
+-- author who is not an official publisher, and no client role can call it;
+-- it writes the park's designation and unit name and compares them (§ 2890).
 
 begin;
 
-select plan(39);
+select plan(44);
 
 -- ── Fixture ──
 -- O owns the verified public club; X belongs to no club; U owns a public club
@@ -349,6 +350,68 @@ select is(
      from load8 l join global_segments gs on gs.id = l.global_segment_id where l.course_slug = 'pcl-5k'),
   array['derived', '90', '15', 'derived', '270', '15'],
   'a manifest that drops the curated lines resets both ends to the derived lines');
+
+-- ── Designation and unit name (§ 2890) ──
+select is(
+  (select array[coalesce(designation, '<null>'), coalesce(unit_name, '<null>')]
+     from parks where slug = 'pcl-test-park'),
+  array['<null>', '<null>'],
+  'a manifest that names no designation or unit name leaves both null');
+
+insert into manifests (k, j)
+select 'v1-unit', jsonb_set(jsonb_set(j, '{park,designation}', '"national_park"'),
+                            '{park,unit_name}', '"PCL National Park"')
+  from manifests where k = 'v1';
+
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+create temp table load9 as
+  select * from private.load_park_catalogue(
+    (select j from manifests where k = 'v1-unit'),
+    '00000000-0000-0000-0000-0000000c1b01', '00000000-0000-0000-0000-0000000c1a01');
+reset role;
+set local "request.jwt.claims" = '{}';
+
+select is(
+  (select array[designation, unit_name] from parks where slug = 'pcl-test-park'),
+  array['national_park', 'PCL National Park'],
+  'the load writes the park''s designation and unit name');
+
+create temp table park_version as select xmin::text as v from parks where slug = 'pcl-test-park';
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+create temp table load10 as
+  select * from private.load_park_catalogue(
+    (select j from manifests where k = 'v1-unit'),
+    '00000000-0000-0000-0000-0000000c1b01', '00000000-0000-0000-0000-0000000c1a01');
+reset role;
+set local "request.jwt.claims" = '{}';
+
+select is(
+  (select xmin::text from parks where slug = 'pcl-test-park'),
+  (select v from park_version),
+  'a re-load of the same designation and unit name does not rewrite the park');
+
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+select throws_ok(
+  $$ select * from private.load_park_catalogue(
+       jsonb_set((select j from manifests where k = 'v1'), '{park,designation}', '"national_monument"'),
+       '00000000-0000-0000-0000-0000000c1b01', '00000000-0000-0000-0000-0000000c1a01') $$,
+  '23514', 'new row for relation "parks" violates check constraint "parks_designation_chk"',
+  'a designation outside the list is refused');
+create temp table load11 as
+  select * from private.load_park_catalogue(
+    (select j from manifests where k = 'v1'),
+    '00000000-0000-0000-0000-0000000c1b01', '00000000-0000-0000-0000-0000000c1a01');
+reset role;
+set local "request.jwt.claims" = '{}';
+
+select is(
+  (select array[coalesce(designation, '<null>'), coalesce(unit_name, '<null>')]
+     from parks where slug = 'pcl-test-park'),
+  array['<null>', '<null>'],
+  'a manifest that drops them clears both');
 
 -- ── Refusals ──
 select throws_ok(

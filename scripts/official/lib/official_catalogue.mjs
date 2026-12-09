@@ -8,18 +8,36 @@
 // fails the PR rather than the release. The set-shaped lists below are rails
 // of apps/web/scripts/check_constraint_unions.mjs, and the three Postgres
 // enums are compared with database.types.ts by this module's tests.
+//
+// Park collections (issue #1586, decisions § 2890) are the one kind with a
+// loader of its own, `private.load_park_collections`, which the stage calls
+// first: a collection is not published by the club, and a later kind may name
+// one.
+
+import { PARK_AGENCIES, PARK_DESIGNATIONS, PARK_KINDS, unitsMissingName } from '../../parks/lib/catalogue_payload.mjs';
 
 /** @typedef {{ clubSlug: string, clubId: string }} Publisher */
 /**
  * @typedef {{
  *   plans: any[],
  *   gym_routines: any[],
+ *   park_collections: any[],
  *   challenges: any[],
  *   race_courses: any[],
  * }} Catalogue
  */
+/**
+ * A live catalogue park as a collection's rule reads it: the payload's park,
+ * and the length of each course the sync loads.
+ *
+ * @typedef {{
+ *   slug: string, agency: string, kind: string, region_code: string, nps_park_code: string | null,
+ *   designation: string | null, unit_name: string | null, course_distances_m: number[],
+ * }} CataloguePark
+ */
 
-export const KINDS = /** @type {const} */ (['plans', 'gym_routines', 'challenges', 'race_courses']);
+/** In load order: a kind loads after every kind it may name. */
+export const KINDS = /** @type {const} */ (['plans', 'gym_routines', 'park_collections', 'challenges', 'race_courses']);
 
 export const GOAL_EVENTS = ['distance_5k', 'distance_10k', 'distance_half', 'distance_full', 'custom'];
 export const PLAN_PHASES = ['base', 'build', 'peak', 'taper', 'race', 'graduation'];
@@ -34,6 +52,19 @@ export const CHALLENGE_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'cycle', 'stroll
 export const RECURRENCES = ['monthly', 'yearly'];
 export const ROUTE_SURFACES = ['road', 'trail', 'mixed'];
 export const RACE_PROVIDERS = ['runsignup', 'manual', 'chronotrack', 'raceresult', 'ultrasignup'];
+
+/** The rule columns of `park_collections`, each with the vocabulary its values come from (null: checked by shape). */
+const COLLECTION_RULES = /** @type {const} */ ({
+	rule_agencies: PARK_AGENCIES,
+	rule_kinds: PARK_KINDS,
+	rule_region_codes: null,
+	rule_designations: PARK_DESIGNATIONS,
+	rule_park_slugs: null,
+});
+/** The slug the clients route the list a device computes under; `park_collections_slug_chk` refuses it too. */
+export const RESERVED_COLLECTION_SLUG = 'near-you';
+/** A checklist of fewer units is not a collection, and its badge ladder has no rungs. */
+export const MIN_COLLECTION_UNITS = 3;
 
 /** The shortest window a recurrence can have, in days, which caps a streak goal. */
 const SHORTEST_WINDOW_DAYS = { monthly: 28, yearly: 365 };
@@ -318,21 +349,121 @@ export function checkRaceCourse(course) {
 	}
 }
 
+/**
+ * Whether a park satisfies every rule a collection sets: the JavaScript copy
+ * of `private.park_in_collection` (20280128100000), over live catalogue parks.
+ *
+ * @param {any} collection
+ * @param {CataloguePark} park
+ */
+export function parkInCollection(collection, park) {
+	/** @param {string} rule @param {string | null} value */
+	const allows = (rule, value) => collection[rule] == null || (value !== null && collection[rule].includes(value));
+	return (
+		allows('rule_agencies', park.agency) &&
+		allows('rule_kinds', park.kind) &&
+		allows('rule_region_codes', park.region_code) &&
+		allows('rule_designations', park.designation) &&
+		allows('rule_park_slugs', park.slug)
+	);
+}
+
+/**
+ * The units of a collection and the parks of each: a park is a member when
+ * the rule names it and one of its courses is inside the distance window, as
+ * `private.park_collection_courses` decides it. The park id the database keys
+ * a unit without an NPS park code by is not known here, so its slug stands in.
+ *
+ * @param {any} collection
+ * @param {CataloguePark[]} parks
+ * @returns {Map<string, CataloguePark[]>}
+ */
+export function collectionUnits(collection, parks) {
+	const min = collection.min_course_distance_m ?? 0;
+	const max = collection.max_course_distance_m ?? Infinity;
+	/** @type {Map<string, CataloguePark[]>} */
+	const units = new Map();
+	for (const park of parks) {
+		if (!parkInCollection(collection, park) || !park.course_distances_m.some((m) => m >= min && m <= max)) continue;
+		const key = park.nps_park_code ? `nps:${park.nps_park_code}` : `park:${park.slug}`;
+		units.set(key, [...(units.get(key) ?? []), park]);
+	}
+	return units;
+}
+
+/**
+ * A park collection: a rule over the live park catalogue. Refused when the
+ * rule names nothing the catalogue has, so a typo cannot ship an empty list.
+ *
+ * @param {any} collection
+ * @param {CataloguePark[]} parks the live catalogue parks
+ */
+export function checkParkCollection(collection, parks) {
+	const where = `park collection ${collection?.slug ?? '?'}`;
+	keys(where, collection, ['slug', 'title'], [
+		'description',
+		'sort_order',
+		...Object.keys(COLLECTION_RULES),
+		'min_course_distance_m',
+		'max_course_distance_m',
+	]);
+	slugOf(where, collection.slug);
+	if (collection.slug.length > 48) fail(where, 'slug is longer than 48 characters');
+	if (collection.slug === RESERVED_COLLECTION_SLUG) {
+		fail(where, `the slug ${RESERVED_COLLECTION_SLUG} is reserved for the list a device computes`);
+	}
+	text(`${where} title`, collection.title, 1, 80);
+	optionalText(`${where} description`, collection.description, 500);
+	optionalInt(`${where} sort_order`, collection.sort_order, 0, 100000);
+	const rules = /** @type {(keyof typeof COLLECTION_RULES)[]} */ (Object.keys(COLLECTION_RULES));
+	for (const rule of rules) {
+		const list = collection[rule];
+		if (list === undefined) continue;
+		if (!Array.isArray(list) || list.length === 0 || new Set(list).size !== list.length) {
+			fail(`${where} ${rule}`, 'must be a non-empty list with no repeats; leave the key out for no rule');
+		}
+		const allowed = COLLECTION_RULES[rule];
+		for (const value of list) {
+			if (allowed) oneOf(`${where} ${rule}`, value, allowed);
+			else if (rule === 'rule_region_codes') {
+				if (typeof value !== 'string' || !REGION_CODE.test(value)) fail(`${where} ${rule}`, `${JSON.stringify(value)} is not an ISO 3166-2 code such as US-VA`);
+			} else if (!parks.some((p) => p.slug === value)) {
+				fail(`${where} ${rule}`, `${JSON.stringify(value)} is not a live park in scripts/parks/catalogue`);
+			}
+		}
+	}
+	if (rules.every((rule) => collection[rule] === undefined)) fail(where, 'needs at least one rule, or it would list every park');
+	optionalInt(`${where} min_course_distance_m`, collection.min_course_distance_m, 1);
+	optionalInt(`${where} max_course_distance_m`, collection.max_course_distance_m, 1);
+	ordered(`${where} course distance`, collection.min_course_distance_m, collection.max_course_distance_m);
+
+	const units = collectionUnits(collection, parks);
+	if (units.size < MIN_COLLECTION_UNITS) {
+		fail(where, `resolves to ${units.size} park unit(s) in the live catalogue; a collection needs at least ${MIN_COLLECTION_UNITS}`);
+	}
+	const unnamed = unitsMissingName(parks).filter((code) => units.has(`nps:${code}`));
+	if (unnamed.length > 0) {
+		fail(where, `lists unit(s) loaded as several parks with no shared unit_name to show: ${unnamed.join(', ')}`);
+	}
+}
+
 const CHECKS = { plans: checkPlan, gym_routines: checkRoutine, challenges: checkChallenge, race_courses: checkRaceCourse };
 
 /**
  * Checks every item and that slugs are unique within a kind.
  *
  * @param {Catalogue} catalogue
+ * @param {CataloguePark[]} [parks] the live catalogue parks a collection's rule is resolved against
  * @returns {Catalogue}
  */
-export function checkCatalogue(catalogue) {
+export function checkCatalogue(catalogue, parks = []) {
 	for (const kind of KINDS) {
 		const items = catalogue[kind];
 		if (!Array.isArray(items)) fail(kind, 'must be a list');
 		const slugs = new Set();
 		for (const item of items) {
-			CHECKS[kind](item);
+			if (kind === 'park_collections') checkParkCollection(item, parks);
+			else CHECKS[kind](item);
 			if (slugs.has(item.slug)) fail(kind, `repeats the slug ${item.slug}`);
 			slugs.add(item.slug);
 		}
@@ -341,9 +472,10 @@ export function checkCatalogue(catalogue) {
 }
 
 /**
- * The item as the loader reads it: a plan's `preset` (the generator inputs
- * its weeks were built from, read by the web test that pins them) stays out
- * of the payload.
+ * The item as `private.load_official_catalogue` reads it: a plan's `preset`
+ * (the generator inputs its weeks were built from, read by the web test that
+ * pins them) stays out of the payload, and so do the park collections, which
+ * `private.load_park_collections` takes as they are.
  *
  * @param {Catalogue} catalogue
  */
@@ -357,33 +489,58 @@ export function payloadOf(catalogue) {
 }
 
 /**
+ * A JSON value as a dollar-quoted jsonb literal, under a tag the value cannot close.
+ *
+ * @param {unknown} value
+ * @param {string} name
+ */
+function jsonLiteral(value, name) {
+	const json = JSON.stringify(value);
+	let tag = `$${name}$`;
+	for (let n = 1; json.includes(tag); n++) tag = `$${name}_${n}$`;
+	return `${tag}${json}${tag}::jsonb`;
+}
+
+/**
  * The stage body: resolves the club's publishing account the way the park
- * stage does (`private.resolve_club_publisher`), loads the whole catalogue as
- * it in one call, and selects a row per item. The caller wraps it in the
- * transaction that commits or, on a dry run, rolls back.
+ * stage does (`private.resolve_club_publisher`), loads the park collections,
+ * then the rest of the catalogue as that account in one call, and selects a
+ * row per item in load order. The caller wraps it in the transaction that
+ * commits or, on a dry run, rolls back.
  *
  * @param {Catalogue} catalogue
  * @param {Publisher} publisher
+ * @param {CataloguePark[]} [parks] the live catalogue parks
  */
-export function officialCatalogueSql(catalogue, publisher) {
+export function officialCatalogueSql(catalogue, publisher, parks = []) {
 	if (!SLUG.test(publisher.clubSlug) || !UUID.test(publisher.clubId)) throw new Error('the publisher is not a club slug and id');
-	const json = JSON.stringify(payloadOf(checkCatalogue(catalogue)));
-	let tag = '$official_catalogue$';
-	for (let n = 1; json.includes(tag); n++) tag = `$official_catalogue_${n}$`;
+	checkCatalogue(catalogue, parks);
 	const club = `'${publisher.clubId}'::uuid`;
 	return (
-		// Both functions are granted to service_role only (decisions § 2429, § 2446).
+		// Every function here is granted to service_role only (decisions § 2429, § 2446, § 2890).
 		'set local role service_role;\n' +
 		'create temp table official_catalogue_publisher on commit drop as\n' +
 		`  select private.resolve_club_publisher('${publisher.clubSlug}', ${club}) as author_id;\n` +
-		`select l.kind, l.slug, l.action, l.target_id, p.author_id as published_by\n` +
-		`  from official_catalogue_publisher p\n` +
-		`  cross join lateral private.load_official_catalogue(\n` +
-		`    ${tag}${json}${tag}::jsonb,\n` +
+		'create temp table official_catalogue_sync (\n' +
+		'  seq bigint generated always as identity,\n' +
+		'  kind text not null, slug text not null, action text not null, target_id uuid\n' +
+		') on commit drop;\n' +
+		'insert into pg_temp.official_catalogue_sync (kind, slug, action, target_id)\n' +
+		"select 'park_collection', l.slug, l.action, l.collection_id\n" +
+		'  from private.load_park_collections(\n' +
+		`    ${jsonLiteral(catalogue.park_collections, 'park_collections')}\n` +
+		'  ) with ordinality l(slug, collection_id, action, n)\n' +
+		' order by l.n;\n' +
+		'insert into pg_temp.official_catalogue_sync (kind, slug, action, target_id)\n' +
+		'select l.kind, l.slug, l.action, l.target_id\n' +
+		'  from private.load_official_catalogue(\n' +
+		`    ${jsonLiteral(payloadOf(catalogue), 'official_catalogue')},\n` +
 		`    ${club},\n` +
-		'    p.author_id\n' +
+		'    (select author_id from pg_temp.official_catalogue_publisher)\n' +
 		'  ) with ordinality l(kind, slug, target_id, action, n)\n' +
-		' order by l.n;\n'
+		' order by l.n;\n' +
+		`select s.${SYNC_COLUMNS.slice(0, -1).join(', s.')}, p.author_id as published_by\n` +
+		'  from pg_temp.official_catalogue_sync s cross join pg_temp.official_catalogue_publisher p order by s.seq;\n'
 	);
 }
 

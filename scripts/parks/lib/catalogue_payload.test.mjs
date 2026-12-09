@@ -8,7 +8,16 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { parseArgs, readPayload } from '../load.mjs';
-import { MAX_CHECKPOINTS, RACE_DISTANCE_WORDS, SHARED_USES, cataloguePayload, courseLine, loadSql } from './catalogue_payload.mjs';
+import {
+	MAX_CHECKPOINTS,
+	PARK_DESIGNATIONS,
+	RACE_DISTANCE_WORDS,
+	SHARED_USES,
+	cataloguePayload,
+	courseLine,
+	loadSql,
+	unitsMissingName,
+} from './catalogue_payload.mjs';
 import { RACE_DISTANCES_M } from './course_geometry.mjs';
 import { THIRD_PARTY_MARK, assertNoThirdPartyMarks, thirdPartyMarks } from './third_party_marks.mjs';
 
@@ -284,6 +293,30 @@ test('an nps park carries its NPS park code into the payload, and no other park 
 	assert.throws(refused((m) => Object.assign(m.park, { agency: 'nps', nps_park_code: 'SHEN' })), /nps_park_code/);
 	assert.throws(refused((m) => Object.assign(m.park, { agency: 'nps', nps_park_code: 'sh' })), /nps_park_code/);
 	assert.throws(refused((m) => (m.park.nps_park_code = 'shen')), /only an nps park takes an nps_park_code/);
+});
+
+test('a park carries its designation and unit name into the payload, null when its spec names neither', () => {
+	const bare = cataloguePayload(manifest(), squareOnly).park;
+	assert.deepEqual([bare.designation, bare.unit_name], [null, null]);
+	assert.deepEqual(PARK_DESIGNATIONS, ['national_park']);
+	const m = manifest();
+	Object.assign(m.park, { agency: 'nps', nps_park_code: 'yell', designation: 'national_park', unit_name: 'Yellowstone National Park' });
+	const park = cataloguePayload(m, squareOnly).park;
+	assert.deepEqual([park.designation, park.unit_name], ['national_park', 'Yellowstone National Park']);
+	assert.match(loadSql(cataloguePayload(m, squareOnly), { clubId: CLUB, authorId: AUTHOR }), /"designation":"national_park","unit_name":"Yellowstone National Park"/);
+	assert.throws(refused((m) => (m.park.designation = 'national_monument')), /park designation national_monument is not one of national_park/);
+	assert.throws(refused((m) => (m.park.unit_name = ' ')), /unit_name must be 1-120 characters/);
+	assert.throws(refused((m) => (m.park.unit_name = 'x'.repeat(121))), /unit_name must be 1-120 characters/);
+	assert.throws(refused((m) => (m.park.unit_name = 7)), /unit_name must be 1-120 characters/);
+});
+
+test('a unit loaded as several parks is reported until every area carries the one unit name', () => {
+	/** @param {string | null} code @param {string | null} unit */
+	const park = (code, unit) => ({ slug: 'p', nps_park_code: code, unit_name: unit });
+	assert.deepEqual(unitsMissingName([park('shen', null), park(null, null), park(null, null)]), [], 'a park that is its own unit needs none');
+	assert.deepEqual(unitsMissingName([park('yell', null), park('yell', null), park('grca', 'Grand Canyon National Park'), park('grca', null)]), ['grca', 'yell']);
+	assert.deepEqual(unitsMissingName([park('yell', 'Yellowstone'), park('yell', 'Yellowstone National Park')]), ['yell'], 'two names for one unit');
+	assert.deepEqual(unitsMissingName([park('yell', 'Yellowstone National Park'), park('yell', 'Yellowstone National Park')]), []);
 });
 
 test('a national forest or a wildlife refuge loads with its own agency and no NPS park code', () => {
