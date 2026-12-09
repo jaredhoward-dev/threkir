@@ -513,7 +513,7 @@ The first fix snaps (no animation). Same-target fixes are ignored.
 
 `run_screen.dart` measures the actual `CollapsiblePanel` height with `_LaidOutSizeReporter`, a proxy render object that reports its child's size after every layout that changes it, the first layout included, and adopts it in a post-frame `setState` (a `setState` from inside layout asserts). The same height places the map credit (`MapAttribution.bottomInset`), the re-centre button and the bottom utility stack, so when the panel collapses the camera offset shrinks and the dot re-centres in the freed space automatically. It used to listen for `SizeChangedLayoutNotification`, which never fires for a widget's first layout; since the panel rarely resizes after it, most runs kept the initial 300 px guess, and once the panel grew past that the licence-required map credit was drawn behind it.
 
-### Heading-up camera (#1589, decisions § 2894)
+### Heading-up camera (#1589, decisions § 2895)
 
 While `LiveRunMap` follows the runner and `headingUp` is on, the camera turns so the direction of travel is at the top, the way a car's navigation map does. The heading comes from the recorder's fixes, not the magnetometer: `lib/map_heading.dart` (pure Dart, no Flutter imports) takes the great-circle bearing between consecutive fixes, folds it into an exponential average across the 359 → 0 wrap (`HeadingSmoother`, α = 0.35), holds the last heading while stopped (a fix slower than 1 m/s or closer than 3 m to the last one), and only hands the map a new heading once it differs from the last one by 5°, so GPS jitter does not swing the screen. Until two moving fixes have arrived the map is north-up. `rotationForHeading` turns the heading into flutter_map's clockwise camera rotation (`-heading`).
 

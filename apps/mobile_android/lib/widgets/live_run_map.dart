@@ -558,7 +558,7 @@ class LiveRunMap extends StatefulWidget {
   final bool followRunner;
 
   /// While following, turn the camera so the direction of travel is at the
-  /// top (decisions § 2894). North-up when false, when stopped, and until
+  /// top (decisions § 2895). North-up when false, when stopped, and until
   /// two moving fixes have given a heading.
   final bool headingUp;
 

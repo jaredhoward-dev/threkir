@@ -434,7 +434,7 @@ class Preferences extends ChangeNotifier {
   String get mapStyle => _mapStyle;
 
   /// The recording map turns to face the direction of travel (decisions
-  /// § 2894). Per-device, default on; the compass control on the live map
+  /// § 2895). Per-device, default on; the compass control on the live map
   /// flips it.
   bool get mapHeadingUp => _mapHeadingUp;
 
