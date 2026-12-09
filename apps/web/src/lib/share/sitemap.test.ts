@@ -108,14 +108,15 @@ test('buildSitemap — priority renders with one decimal place even when whole',
 
 // ---------------- top-level, route and run entries ----------------
 
-test('topLevelEntries — the four top-level surfaces, landing first', () => {
-	const entries = topLevelEntries('https://threkir.com');
-	assert.equal(entries.length, 4);
-	assert.equal(entries[0].loc, 'https://threkir.com/');
-	assert.equal(entries[1].loc, 'https://threkir.com/feed');
-	assert.equal(entries[2].loc, 'https://threkir.com/explore');
-	assert.equal(entries[3].loc, 'https://threkir.com/segments');
-	assert.equal(entries[0].priority, 1.0);
+test('topLevelEntries — the registry indexed pages, landing first, no signed-in page', () => {
+	const locs = topLevelEntries('https://threkir.com').map((e) => e.loc);
+	assert.equal(locs[0], 'https://threkir.com/');
+	for (const want of ['/explore', '/segments', '/compare', '/privacy', '/terms']) {
+		assert.ok(locs.includes(`https://threkir.com${want}`), want);
+	}
+	assert.ok(!locs.includes('https://threkir.com/feed'), '/feed is signed-in');
+	assert.ok(!locs.some((l) => l.includes('/learn')), 'learn is listed by learnEntries');
+	assert.equal(topLevelEntries('https://threkir.com')[0].priority, 1.0);
 });
 
 // The catalogue index is crawlable content; a per-segment page is a
