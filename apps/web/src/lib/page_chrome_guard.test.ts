@@ -48,6 +48,9 @@ const ALLOW: { file: string; kind: Kind; why: string }[] = [
 		'routes/learn/[slug]/+page.svelte',
 		'routes/learn/category/[category]/+page.svelte',
 	]),
+	...h1Allow('a public /running landing page, long-form prose under the learn chrome', [
+		'routes/running/[slug]/+page.svelte',
+	]),
 	...h1Allow('a legal document: the h1 opens `.legal-page` prose with its lead and last-updated line', [
 		'routes/cookie-notice/+page.svelte',
 		'routes/delete-account/+page.svelte',

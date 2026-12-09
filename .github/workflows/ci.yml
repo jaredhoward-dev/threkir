@@ -1438,6 +1438,11 @@ jobs:
             echo "Reproduce with: node --test infra/modules/web-stack/functions/www_redirect.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
+          if ! node --test infra/modules/web-stack/functions/site_router.test.mjs; then
+            echo "::error::The site_router CloudFront Function does not behave as specified. It decides, at the edge, whether a path is a prerendered page, an app route or a real 404 (decisions § 2896)."
+            echo "Reproduce with: node --test infra/modules/web-stack/functions/site_router.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
       # bin/supabase is how every local script and the e2e harness run the
       # CLI: the ci.yml pin, against a config that version can read
       # (decisions § 2712). Stdlib only; it stubs the CLI, so it needs no stack.

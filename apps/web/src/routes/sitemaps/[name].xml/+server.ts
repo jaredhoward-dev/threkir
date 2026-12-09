@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { EntryGenerator, RequestHandler } from './$types';
 import {
 	allSitemapChildren,
+	landingPageEntries,
 	learnEntries,
 	parseSitemapChild,
 	renderSitemapFile,
@@ -12,6 +13,7 @@ import {
 import { SITEMAP_HEADERS, sitemapBase, sitemapRows } from '#lib/share/sitemap_server.ts';
 import { listGuides } from '#lib/learn/guides.ts';
 import { CATEGORIES } from '#lib/learn/categories.ts';
+import { listLandingPages } from '#lib/running/landing_pages.ts';
 
 // One child file of the /sitemap.xml index. `pages` holds the top-level
 // surfaces and the learn hub; `<kind>-<hex>` holds the public rows of that
@@ -34,7 +36,8 @@ export const GET: RequestHandler = async ({ params }) => {
 			listGuides().map((g) => ({ slug: g.slug, updated: g.updated })),
 			CATEGORIES.map((c) => c.id),
 		);
-		return new Response(renderSitemapFile([...topLevelEntries(base), ...learn]), {
+		const landing = landingPageEntries(base, listLandingPages());
+		return new Response(renderSitemapFile([...topLevelEntries(base), ...learn, ...landing]), {
 			headers: SITEMAP_HEADERS,
 		});
 	}

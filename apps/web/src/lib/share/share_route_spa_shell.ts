@@ -21,14 +21,16 @@ import {
 	type ShareRouteHead,
 } from './share_route_meta';
 import { spliceIntoHead, stripStaleHeadSignals } from './head_splice';
+import { spliceShareFallback } from './share_body_fallback';
 
 export function injectShareRouteMeta(
 	spaShellHtml: string,
 	head: ShareRouteHead,
 ): string {
 	const newTags = renderShareRouteHeadTags(head);
-	return spliceIntoHead(
+	const withHead = spliceIntoHead(
 		stripStaleHeadSignals(spaShellHtml, ['title', 'social', 'canonical', 'jsonLd']),
 		newTags,
 	);
+	return spliceShareFallback(withHead, { title: head.title, description: head.description });
 }

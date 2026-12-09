@@ -16,14 +16,16 @@
 
 import { renderShareRecapHeadTags, type ShareRecapMeta } from './share_recap_meta';
 import { spliceIntoHead, stripStaleHeadSignals } from './head_splice';
+import { spliceShareFallback } from './share_body_fallback';
 
 export function injectShareRecapMeta(
 	spaShellHtml: string,
 	meta: ShareRecapMeta,
 ): string {
 	const newTags = renderShareRecapHeadTags(meta);
-	return spliceIntoHead(
+	const withHead = spliceIntoHead(
 		stripStaleHeadSignals(spaShellHtml, ['title', 'social', 'canonical']),
 		newTags,
 	);
+	return spliceShareFallback(withHead, { title: meta.title, description: meta.description });
 }

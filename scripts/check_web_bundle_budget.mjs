@@ -435,7 +435,16 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // 2793 + 2 + the same 6 KB of cover = 2801, the value PR #1557 also
 // lands on independently in its own entry, so the two merge to one number:
 // with both on main the measure is about 2797, leaving 4 KB of cover.
-export const MAX_CODE_KB = 2801;
+// Raised for search-engine readiness (PR #1591, issue #1590, decisions
+// § 2896): the /running/[slug] landing route and its three markdown drafts,
+// a +page.ts each for the four legal pages so they prerender, the
+// MobileApplication JSON-LD on the landing page and the share-fallback
+// release in the client hook. Route-level code only, no dependency change,
+// and the largest chunk stayed 296 KB. CI measured 2802 KB across 663 files
+// on the branch (run 48234973393) against 2794 across 657 on its base (run
+// 48225785947), so this PR adds 8 KB; main has since moved to 2796 (run
+// 48249820056). 2796 + 8 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2810;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
