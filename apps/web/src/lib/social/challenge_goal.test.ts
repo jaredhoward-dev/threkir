@@ -19,12 +19,13 @@ const METRICS: ChallengeMetric[] = [
 	'activity_count',
 	'streak_days',
 	'park_courses',
+	'parks',
 ];
 
 test('challengeGoalUnit names one unit for every metric the CHECK admits', () => {
 	assert.deepEqual(
 		METRICS.map(challengeGoalUnit),
-		['distance', 'hours', 'elevation', 'activities', 'days', 'courses'],
+		['distance', 'hours', 'elevation', 'activities', 'days', 'courses', 'parks'],
 	);
 });
 

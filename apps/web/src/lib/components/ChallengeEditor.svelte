@@ -33,13 +33,14 @@
 	}
 	let { existing, oncreated, onsaved, oncancel }: Props = $props();
 
-	const METRICS: { id: ChallengeMetric; labelKey: 'challenges.metricDistance' | 'challenges.metricDuration' | 'challenges.metricVert' | 'challenges.metricActivityCount' | 'challenges.metricStreak' | 'challenges.metricParkCourses' }[] = [
+	const METRICS: { id: ChallengeMetric; labelKey: 'challenges.metricDistance' | 'challenges.metricDuration' | 'challenges.metricVert' | 'challenges.metricActivityCount' | 'challenges.metricStreak' | 'challenges.metricParkCourses' | 'challenges.metricParks' }[] = [
 		{ id: 'distance', labelKey: 'challenges.metricDistance' },
 		{ id: 'duration', labelKey: 'challenges.metricDuration' },
 		{ id: 'vert', labelKey: 'challenges.metricVert' },
 		{ id: 'activity_count', labelKey: 'challenges.metricActivityCount' },
 		{ id: 'streak_days', labelKey: 'challenges.metricStreak' },
-		{ id: 'park_courses', labelKey: 'challenges.metricParkCourses' }
+		{ id: 'park_courses', labelKey: 'challenges.metricParkCourses' },
+		{ id: 'parks', labelKey: 'challenges.metricParks' }
 	];
 	const SCOPES: { id: ChallengeScope; labelKey: 'challenges.scopeIndividual' | 'challenges.scopeClubVsClub' | 'challenges.scopeGroupGoal' }[] = [
 		{ id: 'individual', labelKey: 'challenges.scopeIndividual' },
@@ -125,6 +126,8 @@
 				return m('challenges.goalSuffixDays');
 			case 'courses':
 				return m('challenges.goalSuffixCourses');
+			case 'parks':
+				return m('challenges.goalSuffixParks');
 		}
 	});
 
