@@ -38,3 +38,31 @@ export function formatPct(pct: number | null, locale: string): string | null {
 		pct / 100,
 	);
 }
+
+/** The kinds `happening_near` blends, in the order the Near you section lists
+ *  them (issue #1596), each with the supply count that feeds it. */
+export const SUPPLY_KINDS = [
+	'public_upcoming_events',
+	'located_public_clubs',
+	'upcoming_verified_races',
+	'open_park_courses',
+	'discoverable_routes',
+] as const;
+
+export type SupplyKind = (typeof SUPPLY_KINDS)[number];
+
+export type NearYouSupplyCounts = Record<SupplyKind, number>;
+
+/** The counts in blend order, for the table. */
+export function supplyRows(supply: NearYouSupplyCounts): { kind: SupplyKind; count: number }[] {
+	return SUPPLY_KINDS.map((kind) => ({ kind, count: supply[kind] }));
+}
+
+/** Whether the blend leans on place-bound content that needs no other users
+ *  (park courses and routes) more than on what clubs have posted (events and
+ *  clubs). The question the supply check exists to answer. */
+export function leansOnContent(supply: NearYouSupplyCounts): boolean {
+	const social = supply.public_upcoming_events + supply.located_public_clubs;
+	const content = supply.open_park_courses + supply.discoverable_routes;
+	return content > social;
+}

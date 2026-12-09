@@ -118,6 +118,12 @@ test.describe('admin home metrics — operator view', () => {
 		await expect(planRow).toContainText('%');
 
 		await expect(page.getByText('ISO weeks starting Monday, in UTC')).toBeVisible();
+
+		const supply = page.getByTestId('home-metrics-supply');
+		await expect(supply.getByTestId('home-metrics-supply-row')).toHaveCount(5);
+		await expect(supply.locator('[data-testid="home-metrics-supply-row"][data-kind="public_upcoming_events"]')).toBeVisible();
+		await expect(supply.locator('[data-testid="home-metrics-supply-row"][data-kind="discoverable_routes"]')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-supply-verdict')).toContainText('the blend leans on');
 	});
 });
 
@@ -129,5 +135,6 @@ test.describe('admin home metrics — non-admin', () => {
 		await expect(page.getByTestId('home-metrics-not-authorized')).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('home-metrics-coach')).toHaveCount(0);
 		await expect(page.getByTestId('home-metrics-plan')).toHaveCount(0);
+		await expect(page.getByTestId('home-metrics-supply')).toHaveCount(0);
 	});
 });

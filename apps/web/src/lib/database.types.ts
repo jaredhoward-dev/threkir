@@ -7724,6 +7724,16 @@ export type Database = {
           week_start: string
         }[]
       }
+      admin_near_you_supply: {
+        Args: never
+        Returns: {
+          discoverable_routes: number
+          located_public_clubs: number
+          open_park_courses: number
+          public_upcoming_events: number
+          upcoming_verified_races: number
+        }[]
+      }
       admin_park_nps_alerts: {
         Args: { p_status?: string }
         Returns: {
@@ -8974,6 +8984,22 @@ export type Database = {
           exercise_count: number
           is_pr: boolean
           workout_id: string
+        }[]
+      }
+      happening_near: {
+        Args: { p_lat: number; p_lng: number; p_radius_m?: number }
+        Returns: {
+          details: Json
+          distance_m: number
+          fallback: boolean
+          id: string
+          kind: string
+          lat: number
+          lng: number
+          name: string
+          search_radius_m: number
+          starts_at: string
+          widened: boolean
         }[]
       }
       head_to_head: {
