@@ -14,7 +14,14 @@
 		guide,
 		checkedAt,
 		testidPrefix,
-	}: { guide: RouteGuide; checkedAt: string | null; testidPrefix: 'park-course' | 'share-course' } = $props();
+		gettingThereAbove = false,
+	}: {
+		guide: RouteGuide;
+		checkedAt: string | null;
+		testidPrefix: 'park-course' | 'share-course';
+		/** Whether the page's Getting there block already carries the guide's note. */
+		gettingThereAbove?: boolean;
+	} = $props();
 
 	const headingId = $derived(`${testidPrefix}-guide-title`);
 	const text = (line: GuideLine) =>
@@ -49,7 +56,7 @@
 	{:else}
 		<p class="status pending" data-testid="{testidPrefix}-guide-pending">{m('parks.guide.pending')}</p>
 	{/if}
-	{#if guide.gettingThere}
+	{#if guide.gettingThere && !gettingThereAbove}
 		<h3 class="sub">{m('parks.guide.gettingThere')}</h3>
 		<p class="getting-there" lang={guide.lang} data-testid="{testidPrefix}-guide-getting-there">{guide.gettingThere}</p>
 	{/if}

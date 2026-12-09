@@ -3,7 +3,9 @@
 // committed item under `catalogue/<kind>/<slug>.json`, loaded through
 // `private.load_official_catalogue` as the official club in
 // scripts/parks/publisher.json, by the account
-// `private.resolve_club_publisher` picks when it runs.
+// `private.resolve_club_publisher` picks when it runs. The park collections
+// load first, through `private.load_park_collections` (issue #1586, decisions
+// § 2890), each rule checked against the live parks under scripts/parks/catalogue.
 //
 // The release runs this as a stage of scripts/prod_sync/run.mjs ("Sync
 // production state" in release-backend.yml), after the prod config stages so a
@@ -19,12 +21,30 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { KINDS, catalogueNote, checkCatalogue, officialCatalogueSql } from './lib/official_catalogue.mjs';
-import { parsePublisher } from '../parks/lib/catalogue_sync.mjs';
-import { PUBLISHER_FILE } from '../parks/sync.mjs';
+import { parsePublisher, splitByRelease } from '../parks/lib/catalogue_sync.mjs';
+import { readPayload, readRelease } from '../parks/load.mjs';
+import { CATALOGUE_ROOT as PARKS_ROOT, PUBLISHER_FILE, findParkDirs } from '../parks/sync.mjs';
 import { stageScript } from '../prod_sync/lib/stages.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CATALOGUE_ROOT = path.join(HERE, 'catalogue');
+
+/**
+ * The parks the park sync loads, as a collection's rule reads them: a staged
+ * park and a held course are not in the database, so they are not here.
+ *
+ * @param {string} root
+ * @returns {import('./lib/official_catalogue.mjs').CataloguePark[]}
+ */
+export function readLiveParks(root = PARKS_ROOT) {
+	const { live } = splitByRelease(
+		findParkDirs(root).map((dir) => ({ payload: readPayload(dir), release: readRelease(dir) })),
+	);
+	return live.map((p) => ({
+		.../** @type {Omit<import('./lib/official_catalogue.mjs').CataloguePark, 'course_distances_m'>} */ (/** @type {unknown} */ (p.park)),
+		course_distances_m: p.courses.map((c) => c.distance_m),
+	}));
+}
 
 /**
  * Every `<kind>/<slug>.json` under the root, sorted by file name so the load
@@ -34,9 +54,10 @@ export const CATALOGUE_ROOT = path.join(HERE, 'catalogue');
  * its slug is refused, so a rename cannot load a second copy.
  *
  * @param {string} root
+ * @param {import('./lib/official_catalogue.mjs').CataloguePark[]} [parks] the live parks; read from the park catalogue when left out
  * @returns {import('./lib/official_catalogue.mjs').Catalogue}
  */
-export function readCatalogue(root = CATALOGUE_ROOT) {
+export function readCatalogue(root = CATALOGUE_ROOT, parks = readLiveParks()) {
 	/** @type {any} */
 	const catalogue = {};
 	for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
@@ -57,21 +78,22 @@ export function readCatalogue(root = CATALOGUE_ROOT) {
 			return item;
 		});
 	}
-	return checkCatalogue(catalogue);
+	return checkCatalogue(catalogue, parks);
 }
 
 /**
  * The stage the production sync runs.
  *
- * @param {{ root?: string, publisherFile?: string }} [opts]
+ * @param {{ root?: string, publisherFile?: string, parksRoot?: string }} [opts]
  */
-export function officialCatalogueStage({ root = CATALOGUE_ROOT, publisherFile = PUBLISHER_FILE } = {}) {
+export function officialCatalogueStage({ root = CATALOGUE_ROOT, publisherFile = PUBLISHER_FILE, parksRoot = PARKS_ROOT } = {}) {
 	const publisher = parsePublisher(JSON.parse(fs.readFileSync(publisherFile, 'utf8')));
-	const catalogue = readCatalogue(root);
+	const parks = readLiveParks(parksRoot);
+	const catalogue = readCatalogue(root, parks);
 	return {
 		id: 'official-catalogue',
 		title: 'Official content catalogue',
-		sql: officialCatalogueSql(catalogue, publisher),
+		sql: officialCatalogueSql(catalogue, publisher, parks),
 		note: catalogueNote(catalogue),
 	};
 }

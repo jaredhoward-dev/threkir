@@ -4,35 +4,32 @@
 	import { formatLatLng, type CourseEnds } from '#lib/parks/park_courses.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
 
-	// A course's start and finish as coordinates to copy, and a directions link
-	// for each. `ends` comes from `courseEnds`, over the line this page already
-	// draws, so it shows nothing the page does not.
+	// Getting to a course: the guide's sentence about where to park when it
+	// has one, one button for directions to the start, then the start and
+	// finish as coordinates to copy, in the open. `ends` comes from
+	// `courseEnds`, over the line this page already draws, so it shows nothing
+	// the page does not.
 	let {
 		ends,
 		testidPrefix,
 		headingLevel = 2,
-		instruction = null,
+		gettingThere = null,
+		primary = false,
 	}: {
 		ends: CourseEnds;
 		testidPrefix: string;
 		headingLevel?: 2 | 3;
-		/**
-		 * The course page's one sentence about its start and finish boxes. Set,
-		 * the block leads with it and a button to the start, and folds the
-		 * coordinates away under it (decisions § 2582).
-		 */
-		instruction?: string | null;
+		/** The route guide's free-text note, in the guide's own language. */
+		gettingThere?: { text: string; lang: string } | null;
+		/** Whether the directions button is the page's one filled action. */
+		primary?: boolean;
 	} = $props();
 
 	type Which = 'start' | 'finish' | 'startFinish';
-	const KEYS: Record<Which, { label: MessageKey; copy: MessageKey; directions: MessageKey }> = {
-		start: { label: 'parks.legendStart', copy: 'parks.endsCopyStart', directions: 'parks.endsDirectionsStart' },
-		finish: { label: 'parks.legendFinish', copy: 'parks.endsCopyFinish', directions: 'parks.endsDirectionsFinish' },
-		startFinish: {
-			label: 'parks.legendStartFinish',
-			copy: 'parks.endsCopyStartFinish',
-			directions: 'parks.endsDirectionsStartFinish',
-		},
+	const KEYS: Record<Which, { label: MessageKey; copy: MessageKey }> = {
+		start: { label: 'parks.legendStart', copy: 'parks.endsCopyStart' },
+		finish: { label: 'parks.legendFinish', copy: 'parks.endsCopyFinish' },
+		startFinish: { label: 'parks.legendStartFinish', copy: 'parks.endsCopyStartFinish' },
 	};
 
 	const rows = $derived<{ which: Which; point: { lat: number; lng: number } }[]>(
@@ -60,7 +57,26 @@
 	}
 </script>
 
-{#snippet points()}
+<section class="course-ends" aria-labelledby="{testidPrefix}-ends-title" data-testid="{testidPrefix}-ends">
+	<svelte:element this={`h${headingLevel}`} id="{testidPrefix}-ends-title" class="title">
+		{m('parks.guide.gettingThere')}
+	</svelte:element>
+	{#if gettingThere}
+		<p class="getting-there" lang={gettingThere.lang} data-testid="{testidPrefix}-ends-getting-there">{gettingThere.text}</p>
+	{/if}
+	<a
+		class="btn get-directions"
+		class:btn-primary={primary}
+		class:btn-outline={!primary}
+		class:btn-sm={!primary}
+		href={mapsStartUrl('google', ends.start)}
+		target="_blank"
+		rel="noopener noreferrer"
+		data-testid="{testidPrefix}-ends-get-directions"
+	>
+		<span class="material-symbols" aria-hidden="true">directions</span>
+		{m('parks.endsGetDirections')}
+	</a>
 	<ul>
 		{#each rows as { which, point } (which)}
 			{@const text = formatLatLng(point)}
@@ -78,17 +94,20 @@
 						<span class="material-symbols" aria-hidden="true">content_copy</span>
 						{m('parks.endsCopy')}
 					</button>
-					<a
-						class="btn btn-outline btn-sm"
-						href={mapsStartUrl('google', point)}
-						target="_blank"
-						rel="noopener noreferrer"
-						aria-label={m(KEYS[which].directions)}
-						data-testid="{testidPrefix}-ends-{which}-directions"
-					>
-						<span class="material-symbols" aria-hidden="true">directions</span>
-						{m('parks.endsDirections')}
-					</a>
+					<!-- The start's directions are the button above. -->
+					{#if which === 'finish'}
+						<a
+							class="btn btn-outline btn-sm"
+							href={mapsStartUrl('google', point)}
+							target="_blank"
+							rel="noopener noreferrer"
+							aria-label={m('parks.endsDirectionsFinish')}
+							data-testid="{testidPrefix}-ends-finish-directions"
+						>
+							<span class="material-symbols" aria-hidden="true">directions</span>
+							{m('parks.endsDirections')}
+						</a>
+					{/if}
 				</span>
 				<span class="status" role="status" data-testid="{testidPrefix}-ends-{which}-status">
 					{#if copied === which}
@@ -100,29 +119,6 @@
 			</li>
 		{/each}
 	</ul>
-{/snippet}
-
-<section class="course-ends" aria-labelledby="{testidPrefix}-ends-title" data-testid="{testidPrefix}-ends">
-	<svelte:element this={`h${headingLevel}`} id="{testidPrefix}-ends-title" class="title">{m('parks.endsTitle')}</svelte:element>
-	{#if instruction}
-		<p class="instruction" data-testid="{testidPrefix}-ends-instruction">{instruction}</p>
-		<a
-			class="btn btn-primary get-directions"
-			href={mapsStartUrl('google', ends.start)}
-			target="_blank"
-			rel="noopener noreferrer"
-			data-testid="{testidPrefix}-ends-get-directions"
-		>
-			<span class="material-symbols" aria-hidden="true">directions</span>
-			{m('parks.endsGetDirections')}
-		</a>
-		<details class="coordinates" data-testid="{testidPrefix}-ends-coordinates">
-			<summary>{m('parks.endsCoordinates')}</summary>
-			{@render points()}
-		</details>
-	{:else}
-		{@render points()}
-	{/if}
 </section>
 
 <style>
@@ -130,18 +126,12 @@
 		margin: 0 0 var(--space-sm);
 		font-size: 1rem;
 	}
-	.instruction {
+	.getting-there {
 		margin: 0 0 var(--space-sm);
-		font-size: 1.05rem;
-		font-weight: 600;
+		line-height: 1.5;
 	}
 	.get-directions {
 		margin-bottom: var(--space-sm);
-	}
-	.coordinates summary {
-		cursor: pointer;
-		color: var(--color-text-secondary);
-		margin-bottom: var(--space-xs);
 	}
 	ul {
 		list-style: none;

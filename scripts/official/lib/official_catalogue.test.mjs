@@ -8,19 +8,24 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { CATALOGUE_ROOT, officialCatalogueStage, readCatalogue } from '../sync.mjs';
+import { CATALOGUE_ROOT, officialCatalogueStage, readCatalogue, readLiveParks } from '../sync.mjs';
 import {
 	GOAL_EVENTS,
+	KINDS,
+	MIN_COLLECTION_UNITS,
 	PLAN_PHASES,
 	SYNC_COLUMNS,
 	WORKOUT_KINDS,
 	catalogueNote,
 	checkCatalogue,
 	checkChallenge,
+	checkParkCollection,
 	checkPlan,
 	checkRaceCourse,
 	checkRoutine,
+	collectionUnits,
 	officialCatalogueSql,
+	parkInCollection,
 	payloadOf,
 } from './official_catalogue.mjs';
 import { STAGES } from '../../prod_sync/run.mjs';
@@ -68,7 +73,42 @@ const course = () =>
 		{ lat: 1.001, lng: 2 },
 	],
 });
-const empty = () => ({ plans: [], gym_routines: [], challenges: [], race_courses: [] });
+const collection = () =>
+	/** @type {any} */ ({
+	slug: 'national-parks',
+	title: 'National parks',
+	rule_agencies: ['nps'],
+	rule_designations: ['national_park'],
+});
+/**
+ * Yellowstone as two areas, two more national parks, a battlefield (an NPS
+ * unit that is no national park) and a state park.
+ *
+ * @returns {import('./official_catalogue.mjs').CataloguePark[]}
+ */
+const parks = () => {
+	/** @param {string} slug @param {Partial<import('./official_catalogue.mjs').CataloguePark>} [over] */
+	const park = (slug, over = {}) => ({
+		slug,
+		agency: 'nps',
+		kind: 'park',
+		region_code: 'US-WY',
+		nps_park_code: slug.slice(0, 4),
+		designation: 'national_park',
+		unit_name: null,
+		course_distances_m: [5000, 10000],
+		...over,
+	});
+	return [
+		park('yellowstone-canyon', { unit_name: 'Yellowstone National Park' }),
+		park('yellowstone-old-faithful', { unit_name: 'Yellowstone National Park', course_distances_m: [1500] }),
+		park('grand-teton'),
+		park('shenandoah', { region_code: 'US-VA' }),
+		park('cold-harbor', { region_code: 'US-VA', nps_park_code: 'rich', designation: null }),
+		park('pocahontas', { agency: 'state', region_code: 'US-VA', nps_park_code: null, designation: null }),
+	];
+};
+const empty = () => ({ plans: [], gym_routines: [], park_collections: [], challenges: [], race_courses: [] });
 
 test('the committed catalogue reads and passes every check', () => {
 	const catalogue = readCatalogue();
@@ -183,9 +223,70 @@ test('a race course names its race once, its published source, and real geometry
 	assert.throws(() => checkRaceCourse({ ...course(), surface: 'grass' }), /surface/);
 });
 
+test('a park collection is a rule over the live parks: the units it resolves to, areas of one unit counted once', () => {
+	assert.doesNotThrow(() => checkParkCollection(collection(), parks()));
+	assert.deepEqual([...collectionUnits(collection(), parks()).keys()], ['nps:yell', 'nps:gran', 'nps:shen']);
+	assert.deepEqual(
+		collectionUnits(collection(), parks()).get('nps:yell')?.map((p) => p.slug),
+		['yellowstone-canyon', 'yellowstone-old-faithful'],
+	);
+	const byRegion = { slug: 'virginia', title: 'Virginia', rule_region_codes: ['US-VA'] };
+	assert.deepEqual([...collectionUnits(byRegion, parks()).keys()], ['nps:shen', 'nps:rich', 'park:pocahontas'], 'a park with no NPS code is its own unit');
+	const battlefield = parks()[4];
+	assert.equal(parkInCollection(collection(), battlefield), false, 'an nps unit with no designation is not a national park');
+	assert.equal(parkInCollection({ ...collection(), rule_park_slugs: ['grand-teton'] }, parks()[3]), false, 'the rules are ANDed');
+	const long = { ...collection(), min_course_distance_m: 5000 };
+	assert.deepEqual(collectionUnits(long, parks()).get('nps:yell')?.map((p) => p.slug), ['yellowstone-canyon'], 'a park with no course inside the window is not a member');
+});
+
+test('a park collection is refused for what the database would refuse, or for a rule the catalogue cannot fill', () => {
+	/** @param {Record<string, unknown>} over */
+	const refused = (over) => () => checkParkCollection({ ...collection(), ...over }, parks());
+	assert.throws(refused({ slug: 'near-you' }), /near-you is reserved/);
+	assert.throws(refused({ slug: 'x'.repeat(49) }), /longer than 48/);
+	assert.throws(refused({ title: 'x'.repeat(81) }), /title/);
+	assert.throws(refused({ description: 'x'.repeat(501) }), /description/);
+	assert.throws(refused({ rule_agencies: ['federal'] }), /rule_agencies: must be one of/);
+	assert.throws(refused({ rule_kinds: ['forest'] }), /rule_kinds: must be one of/);
+	assert.throws(refused({ rule_designations: ['national_monument'] }), /rule_designations: must be one of/);
+	assert.throws(refused({ rule_region_codes: ['us-va'] }), /not an ISO 3166-2 code/);
+	assert.throws(refused({ rule_park_slugs: ['yosemite-valley'] }), /not a live park/);
+	assert.throws(refused({ rule_agencies: [] }), /non-empty list/);
+	assert.throws(refused({ rule_agencies: ['nps', 'nps'] }), /no repeats/);
+	assert.throws(refused({ rule_agencies: null }), /non-empty list/);
+	assert.throws(refused({ min_course_distance_m: 10000, max_course_distance_m: 5000 }), /minimum above its maximum/);
+	assert.throws(refused({ parks: ['shenandoah'] }), /unknown key parks/);
+	assert.throws(() => checkParkCollection({ slug: 'all', title: 'All' }, parks()), /at least one rule/);
+
+	assert.equal(MIN_COLLECTION_UNITS, 3);
+	assert.throws(refused({ rule_region_codes: ['US-WY'] }), /resolves to 2 park unit\(s\) in the live catalogue; a collection needs at least 3/);
+	assert.throws(refused({ min_course_distance_m: 20000 }), /resolves to 0 park unit\(s\)/);
+	assert.throws(() => checkParkCollection(collection(), []), /resolves to 0 park unit\(s\)/, 'with no parks to resolve against, nothing passes');
+
+	const unnamed = parks().map((p) => ({ ...p, unit_name: null }));
+	assert.throws(() => checkParkCollection(collection(), unnamed), /no shared unit_name to show: yell/);
+	const elsewhere = [...parks(), { ...parks()[4], slug: 'gaines-mill' }];
+	assert.doesNotThrow(() => checkParkCollection(collection(), elsewhere), 'an unnamed unit the collection does not list is not its problem');
+});
+
 test('the catalogue refuses a repeated slug and a missing list', () => {
 	assert.throws(() => checkCatalogue({ ...empty(), challenges: [challenge(), challenge()] }), /repeats the slug c/);
-	assert.throws(() => checkCatalogue(/** @type {any} */ ({ plans: [], gym_routines: [], challenges: [] })), /race_courses: must be a list/);
+	assert.throws(() => checkCatalogue({ ...empty(), park_collections: [collection(), collection()] }, parks()), /repeats the slug national-parks/);
+	assert.throws(() => checkCatalogue({ ...empty(), park_collections: [collection()] }), /resolves to 0 park unit/, 'a collection is never checked against nothing');
+	assert.throws(() => checkCatalogue(/** @type {any} */ ({ plans: [], gym_routines: [], park_collections: [], challenges: [] })), /race_courses: must be a list/);
+	assert.throws(() => checkCatalogue(/** @type {any} */ ({ plans: [], gym_routines: [], challenges: [], race_courses: [] })), /park_collections: must be a list/);
+});
+
+test('the live parks a rule is resolved against are the ones the park sync loads', () => {
+	const live = readLiveParks();
+	assert.ok(live.length > 0);
+	const shenandoah = live.filter((p) => p.nps_park_code === 'shen');
+	assert.ok(shenandoah.length > 0, 'Shenandoah is live');
+	for (const park of live) {
+		assert.ok(park.course_distances_m.length > 0 && park.course_distances_m.every((m) => m >= 100), `${park.slug} has its courses' lengths`);
+		assert.ok('designation' in park && 'unit_name' in park, `${park.slug} carries the two columns a rule reads`);
+	}
+	assert.equal(new Set(live.map((p) => p.slug)).size, live.length);
 });
 
 test('the catalogue files are named by their slug, under every known kind', () => {
@@ -194,7 +295,7 @@ test('the catalogue files are named by their slug, under every known kind', () =
 		fs.mkdirSync(path.join(root, 'challenges'));
 		fs.writeFileSync(path.join(root, 'challenges', 'c.json'), JSON.stringify(challenge()));
 		assert.throws(() => readCatalogue(root), /catalogue\/plans is missing/, 'a missing kind is refused, not read as empty');
-		for (const kind of ['plans', 'gym_routines', 'race_courses']) {
+		for (const kind of ['plans', 'gym_routines', 'park_collections', 'race_courses']) {
 			fs.mkdirSync(path.join(root, kind));
 			fs.writeFileSync(path.join(root, kind, '.gitkeep'), '');
 		}
@@ -209,11 +310,12 @@ test('the catalogue files are named by their slug, under every known kind', () =
 	}
 });
 
-test('the payload drops a plan preset and keeps everything else', () => {
-	const catalogue = { ...empty(), plans: [{ ...plan(), preset: { goalEvent: 'distance_5k' } }] };
+test('the payload drops a plan preset and the park collections, and keeps everything else', () => {
+	const catalogue = { ...empty(), plans: [{ ...plan(), preset: { goalEvent: 'distance_5k' } }], park_collections: [collection()] };
 	const payload = payloadOf(catalogue);
 	assert.equal('preset' in payload.plans[0], false);
 	assert.deepEqual(payload.plans[0], plan());
+	assert.deepEqual(Object.keys(payload), ['plans', 'gym_routines', 'challenges', 'race_courses'], 'what load_official_catalogue takes');
 });
 
 test('the stage SQL resolves the author at run time and loads the whole catalogue in one call', () => {
@@ -221,10 +323,26 @@ test('the stage SQL resolves the author at run time and loads the whole catalogu
 	assert.match(sql, /^set local role service_role;/);
 	assert.match(sql, /private\.resolve_club_publisher\('official', '11111111-1111-4111-8111-111111111111'::uuid\)/);
 	assert.equal(sql.match(/private\.load_official_catalogue\(/g)?.length, 1);
-	assert.match(sql, /select l\.kind, l\.slug, l\.action, l\.target_id, p\.author_id as published_by/);
+	assert.match(sql, /select s\.kind, s\.slug, s\.action, s\.target_id, p\.author_id as published_by/);
+	assert.match(sql, /\(select author_id from pg_temp\.official_catalogue_publisher\)\n/);
+	assert.match(sql, /order by s\.seq;\n$/);
 	assert.match(sql, /\$official_catalogue\$\{"plans":\[\],/);
 	assert.throws(() => officialCatalogueSql(empty(), { clubSlug: 'x', clubId: 'nope' }), /not a club slug and id/);
 	assert.throws(() => officialCatalogueSql({ ...empty(), plans: [{ slug: 'x' }] }, PUBLISHER), /plan x/);
+});
+
+test('the stage loads the park collections first, through their own loader, and reports them in the one result', () => {
+	assert.ok(KINDS.indexOf('park_collections') < KINDS.indexOf('challenges'), 'a challenge may name a collection');
+	const sql = officialCatalogueSql({ ...empty(), park_collections: [collection()], challenges: [challenge()] }, PUBLISHER, parks());
+	assert.equal(sql.match(/private\.load_park_collections\(/g)?.length, 1);
+	assert.ok(sql.indexOf('private.load_park_collections(') < sql.indexOf('private.load_official_catalogue('));
+	assert.match(sql, /\$park_collections\$\[\{"slug":"national-parks","title":"National parks","rule_agencies":\["nps"\],"rule_designations":\["national_park"\]\}\]\$park_collections\$::jsonb/);
+	assert.match(sql, /select 'park_collection', l\.slug, l\.action, l\.collection_id\n/);
+	assert.doesNotMatch(sql.slice(sql.indexOf('private.load_official_catalogue(')), /national-parks/, 'the collections stay out of the other payload');
+	assert.match(officialCatalogueSql(empty(), PUBLISHER), /\$park_collections\$\[\]\$park_collections\$::jsonb/, 'an empty list still loads, so a dropped collection is retired');
+	assert.throws(() => officialCatalogueSql({ ...empty(), park_collections: [collection()] }, PUBLISHER), /resolves to 0 park unit/);
+	const sneaky = { ...collection(), description: 'ends with $park_collections$ here' };
+	assert.match(officialCatalogueSql({ ...empty(), park_collections: [sneaky] }, PUBLISHER, parks()), /\$park_collections_1\$\[/);
 });
 
 test('a dollar tag inside the payload cannot end the literal', () => {
@@ -239,7 +357,7 @@ test('the release runs the catalogue last, after the prod config, so a flag it f
 	assert.ok(STAGES.indexOf(prodConfigStages) < STAGES.indexOf(officialCatalogueStage));
 	const stage = officialCatalogueStage();
 	assert.equal(stage.id, 'official-catalogue');
-	assert.match(stage.note, /\d+ plans, \d+ gym routines, \d+ challenges, 0 race courses/);
+	assert.match(stage.note, /\d+ plans, \d+ gym routines, \d+ park collections, \d+ challenges, 0 race courses/);
 });
 
 test('the stage summary counts each action, and a course reads as waiting on its flag', () => {

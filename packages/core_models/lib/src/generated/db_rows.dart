@@ -5430,6 +5430,8 @@ class ParkRow {
   static const String colCreatedAt = 'created_at';
   static const String colNpsParkCode = 'nps_park_code';
   static const String colKind = 'kind';
+  static const String colDesignation = 'designation';
+  static const String colUnitName = 'unit_name';
 
   final String id;
   final String slug;
@@ -5450,6 +5452,8 @@ class ParkRow {
   final DateTime createdAt;
   final String? npsParkCode;
   final String kind;
+  final String? designation;
+  final String? unitName;
 
   const ParkRow({
     required this.id,
@@ -5471,6 +5475,8 @@ class ParkRow {
     required this.createdAt,
     this.npsParkCode,
     required this.kind,
+    this.designation,
+    this.unitName,
   });
 
   factory ParkRow.fromJson(Map<String, dynamic> json) => ParkRow(
@@ -5493,6 +5499,8 @@ class ParkRow {
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     npsParkCode: json['nps_park_code'] as String?,
     kind: json['kind'] as String,
+    designation: json['designation'] as String?,
+    unitName: json['unit_name'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5515,6 +5523,8 @@ class ParkRow {
     colCreatedAt: createdAt.toIso8601String(),
     colNpsParkCode: npsParkCode,
     colKind: kind,
+    colDesignation: designation,
+    colUnitName: unitName,
   };
 
   ParkRow copyWith({
@@ -5537,6 +5547,8 @@ class ParkRow {
     DateTime? createdAt,
     String? npsParkCode,
     String? kind,
+    String? designation,
+    String? unitName,
   }) => ParkRow(
     id: id ?? this.id,
     slug: slug ?? this.slug,
@@ -5557,6 +5569,8 @@ class ParkRow {
     createdAt: createdAt ?? this.createdAt,
     npsParkCode: npsParkCode ?? this.npsParkCode,
     kind: kind ?? this.kind,
+    designation: designation ?? this.designation,
+    unitName: unitName ?? this.unitName,
   );
 }
 

@@ -23128,7 +23128,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Mostrar o percurso completo';
 
   @override
-  String get parksEndsTitle => 'Pontos de partida e chegada';
+  String get parksCourseLoadFailed =>
+      'Não foi possível carregar este percurso.';
 
   @override
   String get parksEndsCopy => 'Copiar';
@@ -23158,10 +23159,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksEndsDirectionsFinish => 'Como chegar ao local de chegada';
-
-  @override
-  String get parksEndsDirectionsStartFinish =>
-      'Como chegar à partida e chegada';
 
   @override
   String get parksLegendCheckpoints =>
@@ -23198,9 +23195,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksEndsGetDirections => 'Como chegar à partida';
-
-  @override
-  String get parksEndsCoordinates => 'Coordenadas';
 
   @override
   String get parksTurnAround => 'Meia-volta';
@@ -23356,7 +23350,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksStartHere => 'Partida aqui';
 
   @override
-  String get parksBoard => 'Classificação';
+  String get parksCourseDetails => 'Detalhes do percurso';
 
   @override
   String get eventCourseLinesMapBoth =>
@@ -48570,7 +48564,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksMapJumpWholeCourse => 'Mostrar o percurso inteiro';
 
   @override
-  String get parksEndsTitle => 'Pontos de largada e chegada';
+  String get parksCourseLoadFailed =>
+      'Não foi possível carregar este percurso.';
 
   @override
   String get parksEndsCopy => 'Copiar';
@@ -48600,10 +48595,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksEndsDirectionsFinish => 'Como chegar ao local de chegada';
-
-  @override
-  String get parksEndsDirectionsStartFinish =>
-      'Como chegar à largada e chegada';
 
   @override
   String get parksLegendCheckpoints =>
@@ -48640,9 +48631,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksEndsGetDirections => 'Como chegar à largada';
-
-  @override
-  String get parksEndsCoordinates => 'Coordenadas';
 
   @override
   String get parksTurnAround => 'Retorno';
@@ -48798,7 +48786,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksStartHere => 'Largada aqui';
 
   @override
-  String get parksBoard => 'Classificação';
+  String get parksCourseDetails => 'Detalhes do percurso';
 
   @override
   String get eventCourseLinesMapBoth =>

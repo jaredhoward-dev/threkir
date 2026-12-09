@@ -686,6 +686,7 @@ class LiveRunMap extends StatefulWidget {
     this.courseStartGate,
     this.courseFinishGate,
     this.courseBoxes,
+    this.keepInView,
     this.liveCheckpoints = const [],
     this.markerPlacing = false,
     this.onMarkerPlace,
@@ -719,6 +720,11 @@ class LiveRunMap extends StatefulWidget {
 
   /// A park course's start and finish boxes, drawn as its course page does.
   final ({Gate start, Gate finish})? courseBoxes;
+
+  /// A place the follow camera frames together with the runner, with a
+  /// dashed pointer between the two: a followed course's start while the
+  /// runner is not yet in its box.
+  final Waypoint? keepInView;
 
   /// A timed park course's checkpoints: numbered and grey until passed, then
   /// ticked. Empty = no checkpoint layer.
@@ -1152,6 +1158,17 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
   void _moveCamera(LatLng target, {double? zoom}) {
     if (!_mapReady) return;
+    final also = widget.keepInView;
+    if (also != null && zoom == null) {
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints([target, LatLng(also.lat, also.lng)]),
+          padding: const EdgeInsets.fromLTRB(40, 88, 40, 40),
+          maxZoom: 19,
+        ),
+      );
+      return;
+    }
     final z =
         zoom ??
         (_mapController.camera.zoom < 17 ? 19.0 : _mapController.camera.zoom);
@@ -1226,6 +1243,19 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       _cachedPaceSegmentsForActivity = null;
       _cachedHaloPolylines = null;
       _cachedHaloForLength = -1;
+    }
+
+    final also = widget.keepInView;
+    final was = oldWidget.keepInView;
+    if ((also?.lat != was?.lat || also?.lng != was?.lng) &&
+        widget.followRunner &&
+        !_userPanned) {
+      final pos = _animatedLatLng;
+      if (pos != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _moveCamera(pos);
+        });
+      }
     }
 
     // Replay path — the only caller that passes currentPositionIndex.
@@ -1430,7 +1460,10 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             onMapReady: () {
               _mapReady = true;
               // Apply the bottom-padding offset once we know the viewport.
-              final pos = _animatedLatLng;
+              // A map built on its first fix has no tweened position yet,
+              // and still has to frame [LiveRunMap.keepInView].
+              final pos = _animatedLatLng ??
+                  (widget.keepInView == null ? null : currentLatLng);
               if (pos != null && widget.followRunner && !_userPanned) {
                 WidgetsBinding.instance.addPostFrameCallback(
                   (_) => _moveCamera(pos),
@@ -1479,6 +1512,22 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                       ? mapCourseGuideLine(darkBasemap: darkBasemap)
                       : mapTrackLine(darkBasemap: darkBasemap),
                 ),
+              ),
+
+            if (widget.keepInView != null && currentLatLng != null)
+              PolylineLayer(
+                key: const ValueKey('keep-in-view-pointer'),
+                polylines: [
+                  Polyline(
+                    points: [
+                      currentLatLng,
+                      LatLng(widget.keepInView!.lat, widget.keepInView!.lng),
+                    ],
+                    color: outline,
+                    strokeWidth: 3,
+                    pattern: StrokePattern.dashed(segments: const [6, 6]),
+                  ),
+                ],
               ),
 
             // Recorded track — Nike-Run-Club-style glowing line.

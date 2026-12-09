@@ -6,6 +6,7 @@
  * keeps nothing in an address.
  */
 
+import { parkSearchMatches } from './any_time_courses.ts';
 import { formatGuideLine, routeGuideLines, type GuideFormat, type RouteGuide } from './route_guide.ts';
 
 export const COURSE_PARAM = 'course';
@@ -23,6 +24,24 @@ export function courseSearch(search: string, slug: string | null): string {
 	else params.set(COURSE_PARAM, slug);
 	const rest = params.toString();
 	return rest ? `?${rest}` : '';
+}
+
+/**
+ * The course a park search found by its own name, so the park's link can
+ * open on it: the one course of the park the words match, when the park's
+ * name and place alone do not. Null with no words, when the park itself
+ * matches, or when several of its courses do.
+ */
+export function searchedCourseSlug(
+	terms: readonly string[],
+	park: { name: string; regionCode: string },
+	courses: readonly { slug: string; name: string }[],
+): string | null {
+	if (terms.length === 0) return null;
+	const place = { parkName: park.name, regionCode: park.regionCode };
+	if (parkSearchMatches(terms, place)) return null;
+	const hits = courses.filter((c) => parkSearchMatches(terms, { courseName: c.name, ...place }));
+	return hits.length === 1 ? hits[0].slug : null;
 }
 
 export interface LatLngPoint {

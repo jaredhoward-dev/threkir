@@ -29521,9 +29521,9 @@
   "@parksMapJumpWholeCourse": {
     "description": "Name and tooltip of the icon button in a park course map's controls that zooms the map back out to the whole course."
   },
-  "parksEndsTitle": "Start and finish points",
-  "@parksEndsTitle": {
-    "description": "Heading of the block on a course page that gives the start and finish as coordinates to copy or open in a maps app."
+  "parksCourseLoadFailed": "Couldn't load this course.",
+  "@parksCourseLoadFailed": {
+    "description": "Course page: the one course could not be read; shown with Retry. Web key parks.courseLoadFailed."
   },
   "parksEndsCopy": "Copy",
   "@parksEndsCopy": {
@@ -29561,10 +29561,6 @@
   "@parksEndsDirectionsFinish": {
     "description": "Screen-reader name of the directions link for the finish."
   },
-  "parksEndsDirectionsStartFinish": "Directions to the start and finish",
-  "@parksEndsDirectionsStartFinish": {
-    "description": "Screen-reader name of the directions link for a course that starts and finishes in the same place."
-  },
   "parksLegendCheckpoints": "Checkpoint: your run must pass it",
   "@parksLegendCheckpoints": {
     "description": "Map key item: the numbered checkpoint markers (#1352)."
@@ -29594,10 +29590,6 @@
   "parksEndsGetDirections": "Get directions to the start",
   "@parksEndsGetDirections": {
     "description": "The main button in the start and finish block: opens the maps app with directions to the start."
-  },
-  "parksEndsCoordinates": "Coordinates",
-  "@parksEndsCoordinates": {
-    "description": "The heading of the folded-away start and finish coordinates, under the directions button."
   },
   "parksTurnAround": "Turn around",
   "@parksTurnAround": {
@@ -29754,9 +29746,9 @@
   "@parksStartHere": {
     "description": "Park page map (decisions § 2612): the label at a picked course's start. Web key parks.startHere."
   },
-  "parksBoard": "Board",
-  "@parksBoard": {
-    "description": "Park page (decisions § 2612): the picked course's button that opens its season board and course page. Web key parks.board."
+  "parksCourseDetails": "Course details",
+  "@parksCourseDetails": {
+    "description": "Park page: the picked course's button that opens the course page (map, getting there, route guide, boards). Web key parks.courseDetails."
   },
   "eventCourseLinesMapBoth": "Map of the course's start and finish lines",
   "@eventCourseLinesMapBoth": {

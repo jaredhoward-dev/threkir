@@ -35996,11 +35996,11 @@ abstract class AppLocalizations {
   /// **'Show the whole course'**
   String get parksMapJumpWholeCourse;
 
-  /// Heading of the block on a course page that gives the start and finish as coordinates to copy or open in a maps app.
+  /// Course page: the one course could not be read; shown with Retry. Web key parks.courseLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Start and finish points'**
-  String get parksEndsTitle;
+  /// **'Couldn\'t load this course.'**
+  String get parksCourseLoadFailed;
 
   /// Visible label of the button that copies a point's coordinates; its screen-reader name says which point.
   ///
@@ -36056,12 +36056,6 @@ abstract class AppLocalizations {
   /// **'Directions to the finish'**
   String get parksEndsDirectionsFinish;
 
-  /// Screen-reader name of the directions link for a course that starts and finishes in the same place.
-  ///
-  /// In en, this message translates to:
-  /// **'Directions to the start and finish'**
-  String get parksEndsDirectionsStartFinish;
-
   /// Map key item: the numbered checkpoint markers (#1352).
   ///
   /// In en, this message translates to:
@@ -36091,12 +36085,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get directions to the start'**
   String get parksEndsGetDirections;
-
-  /// The heading of the folded-away start and finish coordinates, under the directions button.
-  ///
-  /// In en, this message translates to:
-  /// **'Coordinates'**
-  String get parksEndsCoordinates;
 
   /// The tag on an out-and-back course's map at its last checkpoint, the point to turn around at, with a U-turn icon. A short sign word, as on a race course.
   ///
@@ -36242,11 +36230,11 @@ abstract class AppLocalizations {
   /// **'Start here'**
   String get parksStartHere;
 
-  /// Park page (decisions § 2612): the picked course's button that opens its season board and course page. Web key parks.board.
+  /// Park page: the picked course's button that opens the course page (map, getting there, route guide, boards). Web key parks.courseDetails.
   ///
   /// In en, this message translates to:
-  /// **'Board'**
-  String get parksBoard;
+  /// **'Course details'**
+  String get parksCourseDetails;
 
   /// Accessible label of the event course map showing start and finish timing lines (#1305)
   ///

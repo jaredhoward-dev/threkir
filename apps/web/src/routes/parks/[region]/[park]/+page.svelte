@@ -25,6 +25,7 @@
 	import { courseSearch, selectedCourseSlug, startSentence } from '#lib/parks/course_preview.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
+	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { BACK_PLACE_KEY } from '#lib/util/back_target.ts';
 	import {
@@ -50,8 +51,9 @@
 	// every course in its own colour, then roomy course cards whose strip
 	// repeats that colour. A card or a line previews its course: the line is
 	// drawn over the others faded, its start says "Start here", and a card
-	// floats at the bottom with See the route and Board. The description, the
-	// website and the notices fold into "About this park" at the end.
+	// floats at the bottom with Directions to the start and Course details; a
+	// second click on the picked card opens its course page. The description,
+	// the website and the notices fold into "About this park" at the end.
 
 	let { data } = $props();
 
@@ -369,7 +371,7 @@
 						{@const statusKey = selected.status === 'open' ? null : labelKey(STATUS_LABEL, selected.status)}
 						{@const closed = selected.status === 'closed'}
 						{@const record = recordLine(selected.id)}
-						{@const canSeeRoute = !!selected.route_id && courseOffersWayfinding(selected.status)}
+						{@const directionsTo = courseOffersWayfinding(selected.status) ? selectedEnds?.start : null}
 						<section
 							class="preview card-elevated"
 							aria-labelledby="park-preview-title"
@@ -442,23 +444,27 @@
 								</p>
 							{/if}
 							<div class="preview-actions">
-								{#if canSeeRoute}
-									<!-- The web records no runs, so the phone's Run this course is
-									     See the route here, as on the course page. -->
-									<a class="btn btn-primary preview-action" href="/routes/{selected.route_id}" data-testid="park-course-preview-route">
-										<span class="material-symbols" aria-hidden="true">route</span>
-										{m('parks.seeRoute')}
+								{#if directionsTo}
+									<a
+										class="btn btn-primary preview-action"
+										href={mapsStartUrl('google', directionsTo)}
+										target="_blank"
+										rel="noopener noreferrer"
+										data-testid="park-course-preview-directions"
+									>
+										<span class="material-symbols" aria-hidden="true">directions</span>
+										{m('parks.endsDirectionsStart')}
 									</a>
 								{/if}
 								<a
 									class="btn preview-action"
-									class:btn-primary={!canSeeRoute}
-									class:btn-outline={canSeeRoute}
+									class:btn-primary={!directionsTo}
+									class:btn-outline={!!directionsTo}
 									href={courseHref(selected.slug)}
 									data-testid="park-course-preview-open"
 								>
-									<span class="material-symbols" aria-hidden="true">emoji_events</span>
-									{m('parks.board')}
+									<span class="material-symbols" aria-hidden="true">info</span>
+									{m('parks.courseDetails')}
 								</a>
 							</div>
 						</section>
@@ -491,7 +497,7 @@
 								onfocusout={() => (highlightId = null)}
 							>
 								<ListCard
-									onclick={() => void select(course.slug)}
+									onclick={() => void (selected?.id === course.id ? goto(courseHref(course.slug)) : select(course.slug))}
 									selected={selected?.id === course.id}
 									title={name}
 									class="course-card{course.status === 'closed' ? ' closed' : ''}"

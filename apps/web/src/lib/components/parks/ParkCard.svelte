@@ -2,6 +2,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { Park, ParkCourseSummary } from '#lib/core/data.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
+	import { courseSearch } from '#lib/parks/course_preview.ts';
 	import { parkTypeKey } from '#lib/parks/park_labels.ts';
 	import { fmtCourseDistanceRange } from '#lib/parks/course_distance_format.ts';
 	import ParkCourseLinesThumb from '#lib/components/parks/ParkCourseLinesThumb.svelte';
@@ -16,7 +17,16 @@
 	// thumbnail waits until the card nears the viewport, so a list of every
 	// park draws a screenful of lines rather than the whole catalogue's
 	// (decisions § 2733).
-	let { park, courses }: { park: Park; courses: readonly ParkCourseSummary[] } = $props();
+	let {
+		park,
+		courses,
+		courseSlug = null,
+	}: {
+		park: Park;
+		courses: readonly ParkCourseSummary[];
+		/** The course a search found by name; the park opens showing it. */
+		courseSlug?: string | null;
+	} = $props();
 
 	let near = $state(false);
 
@@ -25,7 +35,7 @@
 	const lines = $derived<TrackPoint[][]>(courses.map((c) => c.segment.preview?.line ?? []));
 </script>
 
-<a href="/parks/{regionSlug(park.region_code)}/{park.slug}" class="park-card" data-testid="park-card">
+<a href="/parks/{regionSlug(park.region_code)}/{park.slug}{courseSearch('', courseSlug)}" class="park-card" data-testid="park-card">
 	<span class="thumb" aria-hidden="true" data-testid="park-card-thumb" use:nearViewport={() => (near = true)}>
 		{#if !near}
 			<!-- The box keeps its 2:1 shape, so nothing moves when it draws. -->

@@ -10,19 +10,18 @@ import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show CourseEnds, formatLatLng;
 import 'top_banner.dart';
 
-/// A course's start and finish as coordinates to copy, and directions to
-/// each in the phone's maps app. Mirrors web's `CourseEndsBlock`. [ends]
-/// comes from `courseEnds` over the line the screen already draws.
+/// Getting to a course's start: the route guide's own note on where to park
+/// and walk in, directions to the start in the phone's maps app, and the
+/// start and finish as coordinates to copy. Mirrors web's `CourseEndsBlock`.
+/// [ends] comes from `courseEnds` over the line the screen already draws.
 class CourseEndsCard extends StatelessWidget {
   final CourseEnds ends;
 
   /// Test seam; production opens the link in the maps app.
   final Future<bool> Function(Uri uri)? launch;
 
-  /// The course page's one sentence about its start and finish boxes. Set,
-  /// the card leads with it and a button to the start, and folds the
-  /// coordinates away under it (decisions § 2582).
-  final String? instruction;
+  /// The guide's getting-there note, in the guide's own language.
+  final String? gettingThere;
 
   /// Whether "Get directions to the start" is the screen's one filled action:
   /// not when the screen has Run this course.
@@ -32,53 +31,41 @@ class CourseEndsCard extends StatelessWidget {
     super.key,
     required this.ends,
     this.launch,
-    this.instruction,
+    this.gettingThere,
     this.primary = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final points = _points(l10n);
-    final text = instruction;
+    final note = gettingThere;
+    void directions() => openCourseDirections(context, ends.start, launch);
     return Column(
       key: const Key('course-ends'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader.title(label: l10n.parksEndsTitle),
+        SectionHeader.title(label: l10n.parkGuideGettingThere),
         const SizedBox(height: 4),
-        if (text == null)
-          ...points
-        else ...[
-          Text(
-            text,
-            key: const Key('course-ends-instruction'),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+        if (note != null) ...[
+          Text(note, key: const Key('park-course-guide-getting-there')),
           const SizedBox(height: 8),
-          if (primary)
-            FilledButton.icon(
-              key: const Key('course-ends-get-directions'),
-              onPressed: () => _openDirections(context, ends.start, launch),
-              icon: const Icon(Icons.directions),
-              label: Text(l10n.parksEndsGetDirections),
-            )
-          else
-            OutlinedButton.icon(
-              key: const Key('course-ends-get-directions'),
-              onPressed: () => _openDirections(context, ends.start, launch),
-              icon: const Icon(Icons.directions),
-              label: Text(l10n.parksEndsGetDirections),
-            ),
-          ExpansionTile(
-            key: const Key('course-ends-coordinates'),
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: EdgeInsets.zero,
-            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-            title: Text(l10n.parksEndsCoordinates),
-            children: points,
-          ),
         ],
+        if (primary)
+          FilledButton.icon(
+            key: const Key('course-ends-get-directions'),
+            onPressed: directions,
+            icon: const Icon(Icons.directions),
+            label: Text(l10n.parksEndsGetDirections),
+          )
+        else
+          OutlinedButton.icon(
+            key: const Key('course-ends-get-directions'),
+            onPressed: directions,
+            icon: const Icon(Icons.directions),
+            label: Text(l10n.parksEndsGetDirections),
+          ),
+        const SizedBox(height: 8),
+        ..._points(l10n),
       ],
     );
   }
@@ -91,7 +78,6 @@ class CourseEndsCard extends StatelessWidget {
           which: 'start-finish',
           label: l10n.parksLegendStartFinish,
           copyLabel: l10n.parksEndsCopyStartFinish,
-          directionsLabel: l10n.parksEndsDirectionsStartFinish,
           point: ends.start,
           launch: launch,
         )
@@ -100,7 +86,6 @@ class CourseEndsCard extends StatelessWidget {
           which: 'start',
           label: l10n.parksLegendStart,
           copyLabel: l10n.parksEndsCopyStart,
-          directionsLabel: l10n.parksEndsDirectionsStart,
           point: ends.start,
           launch: launch,
         ),
@@ -117,8 +102,9 @@ class CourseEndsCard extends StatelessWidget {
   }
 }
 
-// The Drive this course hand-off's link, to the platform's own maps app.
-Future<void> _openDirections(
+/// Opens directions to [point] in the platform's own maps app, with the Drive
+/// this course hand-off's link; says so when no maps app takes it.
+Future<void> openCourseDirections(
   BuildContext context,
   ({double lat, double lng}) point,
   Future<bool> Function(Uri uri)? launch,
@@ -144,7 +130,9 @@ class _EndRow extends StatelessWidget {
   final String which;
   final String label;
   final String copyLabel;
-  final String directionsLabel;
+
+  /// Set on a separate finish; the start's directions is the card's button.
+  final String? directionsLabel;
   final ({double lat, double lng}) point;
   final Future<bool> Function(Uri uri)? launch;
 
@@ -152,7 +140,7 @@ class _EndRow extends StatelessWidget {
     required this.which,
     required this.label,
     required this.copyLabel,
-    required this.directionsLabel,
+    this.directionsLabel,
     required this.point,
     required this.launch,
   });
@@ -169,7 +157,7 @@ class _EndRow extends StatelessWidget {
   }
 
   Future<void> _directions(BuildContext context) =>
-      _openDirections(context, point, launch);
+      openCourseDirections(context, point, launch);
 
   @override
   Widget build(BuildContext context) {
@@ -206,18 +194,19 @@ class _EndRow extends StatelessWidget {
                   label: Text(l10n.parksEndsCopy),
                 ),
               ),
-              Semantics(
-                label: directionsLabel,
-                button: true,
-                excludeSemantics: true,
-                onTap: () => _directions(context),
-                child: OutlinedButton.icon(
-                  key: Key('course-ends-$which-directions'),
-                  onPressed: () => _directions(context),
-                  icon: const Icon(Icons.directions),
-                  label: Text(l10n.parksEndsDirections),
+              if (directionsLabel != null)
+                Semantics(
+                  label: directionsLabel,
+                  button: true,
+                  excludeSemantics: true,
+                  onTap: () => _directions(context),
+                  child: OutlinedButton.icon(
+                    key: Key('course-ends-$which-directions'),
+                    onPressed: () => _directions(context),
+                    icon: const Icon(Icons.directions),
+                    label: Text(l10n.parksEndsDirections),
+                  ),
                 ),
-              ),
             ],
           ),
         ],

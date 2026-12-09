@@ -44,6 +44,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. The pointer is a straight line: the walk from the car park is not stored, which #1584 tracks | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -1295,12 +1296,16 @@ platforms:
   and a floating card (web: fixed to the bottom below 64rem, under the
   sticky map from 64rem; mobile: pinned under the page as `DetailPage`'s
   bottom bar) gives the full name, distance, climb, laps, shape, this
-  season's fastest time, the start sentence on web, and two actions:
-  **Run this course** on mobile (the course page's loader,
-  `loadParkCourseIntoRecorder`, decisions § 2604; only where the course has
-  an official route and is not closed) or **See the route** on web (the web
-  records no runs), and **Board**, which opens the course page with its
-  boards. Close returns to the plain park map. The web choice stays in
+  season's fastest time, the start sentence on web, and its actions
+  (decisions § 2889): **Run this course** on mobile (the course page's
+  loader, `loadParkCourseIntoRecorder`, decisions § 2604; only where the
+  course has an official route and is not closed), **Directions to the
+  start** (labelled Directions on the phone's card, named in full for a
+  screen reader; the maps app at the course's start, `courseEnds`; not for a
+  closed course) and **Course details**, which opens the course page. A second tap
+  on the picked card opens it too. On Android the system back closes the
+  card before it leaves the park; iOS keeps its edge swipe, which leaves the
+  park (a route that blocks its pop loses the swipe there). Close returns to the plain park map. The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card covers the
   map's lower part and took MapLibre's default bottom-right credit with it
@@ -1340,8 +1345,9 @@ platforms:
     course's colour strip, the whole name, distance · climb · surface, the
     laps / shape / difficulty / status chips, this season's record and
     holder when there is one, and this month's runners. The card itself
-    previews the course; Board in the preview opens it (§ 2612 replaced the
-    card's Open link and route thumbnail). From 64rem the courses column
+    previews the course; Course details in the preview, or a second click on
+    the picked card, opens it (§ 2612 replaced the card's Open link and route
+    thumbnail; § 2889 named the button). From 64rem the courses column
     and the map start on one line. A course with no time says nothing; when
     no course in the park has one, one line under the list says so.
   - **Names** (`courseDisplayNames`, one rule for the whole list): the park's
@@ -1365,8 +1371,9 @@ platforms:
     a course that is not open, distance, elevation gain, laps as "2 × 5 km",
     shape, difficulty, this season's fastest time, one sentence of where to
     start (the route guide's own getting-there note, else its first line,
-    `startSentence`; not for a closed course), **See the route** and
-    **Board**. Directions to the start stay on the course page. From 64rem
+    `startSentence`; not for a closed course), **Directions to the start** and
+    **Course details** (decisions § 2889; See the route is on the course
+    page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
     of the screen, the list staying where it was, and the page keeps its
     height clear at the end; on a phone a pick from a card below the map
@@ -1421,10 +1428,13 @@ platforms:
   recorder ready to start and does not start it (decisions § 2604); on the web,
   which records no runs, it is "See the route", opening the course's route
   page. "Download GPX" is the outline one (primary when there is no route).
-  There is one filled action: Run this course / See the route when the course
-  has a route, with "Get directions to the start" as an outline
-  button above it; with no route, "Get directions to the start" is the filled
-  one and the GPX an outline (decisions § 2582). A stored `road` surface
+  There is one filled action, and the platforms differ on purpose (decisions
+  § 2889). Mobile: Run this course, pinned under the page, with "Get
+  directions to the start" an outline button; with no route, the directions
+  are the filled one. Web, which records no runs: "Get directions to the
+  start" whenever the page shows Getting there, with See the route and the
+  GPX outline; without that block, See the route, or the GPX when there is no
+  route. A closed course has no Getting there block on either. A stored `road` surface
   reads "Paved" in the facts, never "Road" (`parks.surfacePaved`; the stored
   vocabulary is unchanged). The facts box (distance, gain, shape, surface,
   difficulty) wraps with its last row stretched and each cell drawing its own
@@ -1484,16 +1494,19 @@ platforms:
   them), and with a turn-around "…Follow the arrows to the Turn around mark,
   then back to the box." It names the map's direction arrows, not a
   rotation, and a "mark", since nothing on the ground is signed or
-  marshalled. Then a "Get directions to the start" button, and the
-  coordinates folded under "Coordinates". On a phone the block comes right
-  after the facts, above the map. The coordinates give the start and the finish as
+  marshalled. That sentence sits directly under the map it describes. The
+  block under it is headed **Getting there** (decisions § 2889): the route
+  guide's own getting-there note when it has one (the guide no longer repeats
+  it), a "Get directions to the start" button, and the coordinates in sight,
+  never folded. On mobile Run this course is pinned under the page. The coordinates give the start and the finish as
   "lat, lng" to five decimals (about 1 m), the order Google and Apple Maps
   read when it is pasted, e.g. `37.39124, -77.57620`. Each row has a copy
   button named for its point ("Copy start coordinates"; web shows "Coordinates
   copied" under the row, or a failure message when the browser refuses, and
   the coordinates stay selectable; mobile copies with `Clipboard.setData` and
-  says so in a top banner) and a Directions action that opens the maps app at
-  the point through the Drive this course hand-off's `mapsStartUrl` (Google
+  says so in a top banner); a separate finish also has a Directions action
+  that opens the maps app at the point, as the block's button does for the
+  start, through the Drive this course hand-off's `mapsStartUrl` (Google
   Maps on web and Android, Apple Maps on iOS). A loop, or a course whose two
   ends are within 30 m (the map key's start-and-finish distance), has one
   "Start and finish" row. The points come from `courseEnds` in the
@@ -2314,6 +2327,64 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   owner-only; `pickShareCourse` chooses among several, and never a time that
   does not count on the boards, issue #1494).
 
+### Park collections (issue #1586, decisions § 2890)
+
+A collection is a named list of parks a runner ticks off by running a course
+in each: "US National Parks", "Virginia parks". **Only the backend is built**:
+no screen, badge or challenge reads it yet, and no collection is committed, so
+the table is empty in every environment. The later slices are in issue #1586.
+
+- **A collection is a rule, not a list.** `park_collections` holds a slug, a
+  title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
+  `rule_designations`, `rule_park_slugs`. A list is ORed within itself, the
+  lists are ANDed, and a null one does not constrain; at least one must be
+  set. A park loaded later joins by itself. `min_course_distance_m` /
+  `max_course_distance_m` narrow which courses count.
+  `private.park_in_collection` is the one copy of the park rule and
+  `private.park_collection_courses` the one copy of the course rule; the
+  catalogue check's `parkInCollection` mirrors the first for the committed
+  parks.
+- **What is ticked is a park unit, not a `parks` row.** Yellowstone is five
+  rows, one per area. Rows that share an `nps_park_code` are one unit
+  (`nps:yell`); any other park is its own (`park:<id>`).
+- **Two columns on `parks` make the lists sayable.** `agency = 'nps'` is who
+  runs a place, not what it is (a battlefield and Rock Creek Park are NPS
+  units), so `designation` marks a designated National Park
+  (`national_park`, else null). A row of a multi-area unit is named for its
+  area, so `unit_name` holds the unit's own name ("Yellowstone National
+  Park"); null when the row is its own unit. `park.json` sets both and the
+  load writes them. No committed park carries either yet: the park sync
+  prints a warning naming the units loaded as several parks with no shared
+  `unit_name`, and the official catalogue check refuses a collection that
+  lists one.
+- **Members: `park_collection_units`** (a view, run as the caller): a row per
+  member park with `collection_id`, `collection_slug`, `unit_key`, `park_id`
+  and `has_open_course`. A park with no course inside the distance window is
+  not a member. A park whose courses there are all closed is a member with
+  `has_open_course` false; a checklist's total is the units with an open
+  course in at least one park, so a unit whose courses are all closed leaves
+  the total instead of blocking it. A `seasonal` course is open, as it is to the
+  `park_complete` badge.
+- **Ticks: `park_collection_ticks()`**, signed-in only, takes no user
+  argument and returns the caller's own `(collection_id, unit_key, done_at,
+  park_id)`. A unit is done by an effort the park badges would count: a run
+  of a counted source that is not a DNF, an effort that counts on boards
+  (`private.effort_counts_on_boards`: on foot, recorded, state `ok`), an
+  active park, a course not closed and inside the window, in any park of the
+  unit. `done_at` is the earliest such effort's start. It is computed on read
+  from efforts that already exist, so nothing new is stored and a private run
+  counts for its owner. `private.park_collection_ticks_for` is in
+  `BOARD_READERS`.
+- **Loading.** A collection is one JSON under
+  `scripts/official/catalogue/park_collections/`; every backend release loads
+  the list through `private.load_park_collections` before the rest of the
+  official catalogue ([official_content.md § The catalogue](official_content.md#the-catalogue)).
+  A collection the list drops is retired (`is_active` false), never deleted.
+- **`near-you` is a reserved slug.** The "parks near you" list is computed on
+  the device from a place the runner picks; nothing about it is stored, so no
+  stored collection may take its slug (the table, the loader and the catalogue
+  check each refuse it).
+
 ## Pre-deploy checklist
 
 These gate going live, not the code:
@@ -2398,14 +2469,17 @@ These gate going live, not the code:
   list in the sheet, a long park name
   ellipsizes and its chip stays inside the viewport with its point dragged
   near the right edge (§ 2663), a park opens on its map with the whole long name on
-  its card, a card previews with Board (and no See the route without an
-  official route), About this park holds the description, website and
+  its card, a card previews with Directions to the start and Course details
+  (no directions for a closed course), About this park holds the description, website and
   notices, and nothing scrolls sideways at 320 px. Flutter
   `park_courses_screen_test.dart`: pins and the List count, a centroid pin,
   How park courses work, a pin opens its park, the search filters the pins,
   Near me, the list page and its shared search, the park page's single
   spoken title with the map above the cards, a long name whole at 1.3x, About
-  this park, picking a course (Start here, Run this course, Board, Close),
+  this park, picking a course (Start here, Run this course, Directions to
+  the start, Course details, Close), a second tap opening the course, back
+  closing the card, the whole trip from a pick to a loaded run at 1x and
+  1.5x text with the directions checked against the picked course's start,
   Run this course from the picked card, and 320 x 640 at 2x with a course
   picked; worst-case harness runs for the map and the list page.
 
@@ -2518,6 +2592,18 @@ These gate going live, not the code:
   row and park links, a host notifier choosing the view); the hub, segments
   and course-screen tests pin the Segments action landing on Courses, the
   segment-to-course link and the course screen's link back to its park.
+- Collections (decisions § 2890): pgTAP `park_collections_test.sql` (the rule
+  to its members, two areas of one NPS unit as one unit, the distance window,
+  a closed-only unit out of the total, a retired collection with no members;
+  ticks dated by the earliest counted effort, with an excluded effort, an
+  effort under review, a DNF, a ride and a closed course ticking nothing until
+  each counts; another runner's ticks never returned, a signed-out caller
+  refused, no client write, a newly loaded park joining) and
+  `park_collections_load_test.sql` (created, unchanged with no write, updated,
+  retired once and brought back, `near-you` and a malformed rule refused, no
+  client role may call it); `scripts/official/lib/official_catalogue.test.mjs`
+  for the catalogue check, and `catalogue_payload.test.mjs` for the two park
+  columns.
 - Load: pgTAP `apps/backend/supabase/tests/park_catalogue_load_test.sql`
   (creation, an unchanged re-run, changed geometry in place with efforts
   kept, status untouched, a deleted route recreated, the backfill flag, the

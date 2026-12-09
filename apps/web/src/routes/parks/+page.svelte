@@ -12,6 +12,7 @@
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { parkSearchMatches, parkSearchTerms } from '#lib/parks/any_time_courses.ts';
+	import { searchedCourseSlug } from '#lib/parks/course_preview.ts';
 	import { ANY_FACETS, browseHref } from '#lib/explore/map_browse.ts';
 
 	// The parks list (`?view=list`): every park as a card, grouped by state.
@@ -72,6 +73,14 @@
 						),
 				),
 	);
+
+	// A park found by one course's name opens showing that course.
+	const searchedSlug = (p: Park) =>
+		searchedCourseSlug(
+			terms,
+			{ name: p.name, regionCode: p.region_code },
+			(byPark.get(p.id) ?? []).map((c) => ({ slug: c.slug, name: c.segment.name })),
+		);
 
 	const groups = $derived(groupParksByRegion(shownParks));
 
@@ -182,7 +191,7 @@
 					<SectionHeader label={regionName(group.regionCode)} id="region-{group.regionCode}" class="parks-region-head" />
 					<ul class="park-grid">
 						{#each group.parks as park (park.id)}
-							<li><ParkCard {park} courses={byPark.get(park.id) ?? []} /></li>
+							<li><ParkCard {park} courses={byPark.get(park.id) ?? []} courseSlug={searchedSlug(park)} /></li>
 						{/each}
 					</ul>
 				</section>

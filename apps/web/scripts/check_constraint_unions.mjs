@@ -836,6 +836,11 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'parks.designation',
+		clients: [{ file: 'scripts/parks/lib/catalogue_payload.mjs', decl: 'PARK_DESIGNATIONS', shape: 'strings' }],
+		note: 'No client enumerates it: the app reads a park through its collections (park_collection_units), and the catalogue payload check is the one writer-side list.',
+	},
+	{
 		tableColumn: 'parks.kind',
 		clients: [
 			{ file: 'apps/web/src/lib/parks/park_courses.ts', decl: 'PARK_KINDS', shape: 'strings' },

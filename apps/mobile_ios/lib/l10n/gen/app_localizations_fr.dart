@@ -23166,7 +23166,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Afficher le parcours entier';
 
   @override
-  String get parksEndsTitle => 'Points de départ et d\'arrivée';
+  String get parksCourseLoadFailed => 'Impossible de charger ce parcours.';
 
   @override
   String get parksEndsCopy => 'Copier';
@@ -23196,10 +23196,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get parksEndsDirectionsFinish => 'Itinéraire vers l\'arrivée';
-
-  @override
-  String get parksEndsDirectionsStartFinish =>
-      'Itinéraire vers le départ et l\'arrivée';
 
   @override
   String get parksLegendCheckpoints =>
@@ -23236,9 +23232,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get parksEndsGetDirections => 'Itinéraire jusqu\'au départ';
-
-  @override
-  String get parksEndsCoordinates => 'Coordonnées';
 
   @override
   String get parksTurnAround => 'Demi-tour';
@@ -23394,7 +23387,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksStartHere => 'Départ ici';
 
   @override
-  String get parksBoard => 'Classement';
+  String get parksCourseDetails => 'Détails du parcours';
 
   @override
   String get eventCourseLinesMapBoth =>
