@@ -23,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart'
         showFilterSheet;
 
 import '../widgets/grisnir_moments.dart';
+import '../map_browse.dart' show MapLayerId;
 import '../widgets/explore_map_chrome.dart';
 import '../auth_error.dart';
 import '../catalogue_browse.dart' show compareFoldedNames, fold;
@@ -39,7 +40,7 @@ import '../social_service.dart';
 import '../backend_timeout.dart';
 import '../widgets/error_state.dart';
 import '../widgets/route_track_preview.dart';
-import 'explore_routes_screen.dart';
+import 'explore_screen.dart';
 import 'global_segments_screen.dart';
 import 'routes_heatmap_screen.dart';
 import 'route_builder_screen.dart';
@@ -755,13 +756,13 @@ class RoutesScreenState extends State<RoutesScreen> {
       children: [
         _buildMine(context),
         if (_opened.contains(RoutesShow.routes))
-          ExploreRoutesScreen(
+          ExploreScreen(
             key: const PageStorageKey('routes-explore-routes'),
             apiClient: widget.apiClient,
-            routeStore: widget.routeStore,
             preferences: widget.preferences,
             chrome: chrome,
-            mapButtons: _mapButtons(l10n),
+            initialLayers: const [MapLayerId.routes],
+            controls: _mapButtons(l10n),
             onBuildRoute: widget.apiClient == null ? null : _openBuilder,
             lastRunStart: lastRunStart(widget.runStore),
           )
