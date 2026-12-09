@@ -444,7 +444,7 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // on the branch (run 48234973393) against 2794 across 657 on its base (run
 // 48225785947), so this PR adds 8 KB; main has since moved to 2796 (run
 // 48249820056). 2796 + 8 + the same 6 KB of cover.
-// Raised for park collections on the web (issue #1586 S4, decisions § 2890):
+// Raised for park collections on the web (issue #1586 S4, decisions § 2901):
 // the /collections list and /collections/[slug] checklist routes, the
 // CollectionsStrip on Races & courses, ParkPartOf under a park's and a
 // course's name, the tick on park cards and Explore pins, and the
