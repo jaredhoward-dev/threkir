@@ -73,6 +73,7 @@
 	import { basemapIsDarkFromEnv } from '#lib/routes/map-style.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import OldMatchNote from '#lib/components/OldMatchNote.svelte';
+	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import RunMap from '#lib/components/RunMap.svelte';
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
@@ -518,6 +519,7 @@
 				<span class="material-symbols" aria-hidden="true">park</span>
 				{park.name}&nbsp;·&nbsp;{regionName(park.region_code)}
 			</p>
+			<ParkPartOf parkId={park.id} />
 			{#if course.status === 'closed'}
 				<p class="closed-banner" role="status" data-testid="park-course-closed">
 					<span class="material-symbols" aria-hidden="true">block</span>

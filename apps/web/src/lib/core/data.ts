@@ -12074,6 +12074,39 @@ export async function fetchPark(regionCode: string, slug: string): Promise<Park 
 	return (data as unknown as Park | null) ?? null;
 }
 
+export type ParkCollection = Database['public']['Tables']['park_collections']['Row'];
+export type ParkCollectionUnit = Database['public']['Views']['park_collection_units']['Row'];
+export type ParkCollectionTick = Database['public']['Functions']['park_collection_ticks']['Returns'][number];
+
+/// Every active park collection, in its sort order. Throws on a failed read.
+export async function fetchParkCollections(): Promise<ParkCollection[]> {
+	const { data, error } = await supabase
+		.from(TABLES.park_collections)
+		.select('*')
+		.order('sort_order', { ascending: true })
+		.order('title', { ascending: true });
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+/// The members of every collection (or of one, by slug): a row per park with
+/// the unit it belongs to. The view runs as the caller. Throws on a failed read.
+export async function fetchParkCollectionUnits(slug?: string): Promise<ParkCollectionUnit[]> {
+	let q = supabase.from('park_collection_units').select('*');
+	if (slug) q = q.eq('collection_slug', slug);
+	const { data, error } = await q;
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+/// The signed-in reader's ticks across every collection, owner only (the RPC
+/// reads `auth.uid()`). Signed out, there are none. Throws on a failed read.
+export async function fetchParkCollectionTicks(): Promise<ParkCollectionTick[]> {
+	const { data, error } = await supabase.rpc('park_collection_ticks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
 /// A park's courses with their catalogue segment, by slug. A course whose
 /// segment was pulled is dropped (RLS hides the segment). Throws on a failed read.
 export async function fetchParkCourses(parkId: string): Promise<ParkCourse[]> {
