@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -232,6 +232,12 @@ select throws_ok(
   $$ insert into park_collections (slug, title) values ('pcol-no-rule', 'No rule') $$,
   '23514', null,
   'a collection with no rule column set is refused: no row means every park');
+
+select throws_ok(
+  $$ insert into park_collections (slug, title, sort_order, rule_agencies)
+     values ('pcol-order', 'Out of range', 100001, array['nps']) $$,
+  '23514', null,
+  'a sort_order past the range the catalogue check allows is refused');
 
 select * from finish();
 rollback;

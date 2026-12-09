@@ -71,7 +71,8 @@ create table public.park_collections (
   description            text
                            constraint park_collections_description_len_chk
                            check (description is null or length(description) <= 500),
-  sort_order             integer not null default 0,
+  sort_order             integer not null default 0
+                           constraint park_collections_sort_order_chk check (sort_order between 0 and 100000),
   is_active              boolean not null default true,
   -- The rule. Each list is ORed within itself and ANDed with the others; null
   -- does not constrain. Values are the vocabularies of the `parks` columns
