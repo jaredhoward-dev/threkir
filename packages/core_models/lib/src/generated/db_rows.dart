@@ -292,6 +292,7 @@ class ChallengeRow {
   static const String colCreatedAt = 'created_at';
   static const String colParticipantCount = 'participant_count';
   static const String colParkRegionCode = 'park_region_code';
+  static const String colParkCollectionId = 'park_collection_id';
 
   final String id;
   final String? creatorId;
@@ -308,6 +309,7 @@ class ChallengeRow {
   final DateTime createdAt;
   final int participantCount;
   final String? parkRegionCode;
+  final String? parkCollectionId;
 
   const ChallengeRow({
     required this.id,
@@ -325,6 +327,7 @@ class ChallengeRow {
     required this.createdAt,
     required this.participantCount,
     this.parkRegionCode,
+    this.parkCollectionId,
   });
 
   factory ChallengeRow.fromJson(Map<String, dynamic> json) => ChallengeRow(
@@ -343,6 +346,7 @@ class ChallengeRow {
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     participantCount: (json['participant_count'] as num).toInt(),
     parkRegionCode: json['park_region_code'] as String?,
+    parkCollectionId: json['park_collection_id'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -361,6 +365,7 @@ class ChallengeRow {
     colCreatedAt: createdAt.toIso8601String(),
     colParticipantCount: participantCount,
     colParkRegionCode: parkRegionCode,
+    colParkCollectionId: parkCollectionId,
   };
 
   ChallengeRow copyWith({
@@ -379,6 +384,7 @@ class ChallengeRow {
     DateTime? createdAt,
     int? participantCount,
     String? parkRegionCode,
+    String? parkCollectionId,
   }) => ChallengeRow(
     id: id ?? this.id,
     creatorId: creatorId ?? this.creatorId,
@@ -395,6 +401,7 @@ class ChallengeRow {
     createdAt: createdAt ?? this.createdAt,
     participantCount: participantCount ?? this.participantCount,
     parkRegionCode: parkRegionCode ?? this.parkRegionCode,
+    parkCollectionId: parkCollectionId ?? this.parkCollectionId,
   );
 }
 
