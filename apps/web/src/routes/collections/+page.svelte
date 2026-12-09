@@ -3,6 +3,8 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import ListCard from '#lib/components/ListCard.svelte';
+	import { formatList } from '#lib/i18n/list_format.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
@@ -53,9 +55,9 @@
 	function ruleSummary(c: ParkCollection): string {
 		const parts: string[] = [];
 		if (c.rule_designations?.includes('national_park')) parts.push(m('collections.ruleNationalParks'));
-		if (c.rule_region_codes?.length) parts.push(c.rule_region_codes.map(regionName).join(', '));
-		if (c.rule_agencies?.length) parts.push(c.rule_agencies.join(', '));
-		if (c.rule_kinds?.length) parts.push(c.rule_kinds.join(', '));
+		if (c.rule_region_codes?.length) parts.push(formatList(c.rule_region_codes.map(regionName)));
+		if (c.rule_agencies?.length) parts.push(formatList(c.rule_agencies));
+		if (c.rule_kinds?.length) parts.push(formatList(c.rule_kinds));
 		if (c.rule_park_slugs?.length) parts.push(m('collections.ruleNamedParks', { n: c.rule_park_slugs.length }));
 		if (c.min_course_distance_m || c.max_course_distance_m) {
 			parts.push(
@@ -159,21 +161,22 @@
 		<ul class="list" data-testid="collections-list">
 			{#each collections as c (c.id)}
 				{@const progress = progressFromRows(c.id, units, ticks)}
+				{@const summary = ruleSummary(c)}
 				<li>
-					<a href="/collections/{c.slug}" class="card-elevated collection-card" data-testid="collection-card">
-						<span class="name">{c.title}</span>
-						{#if ruleSummary(c)}<span class="rule">{ruleSummary(c)}</span>{/if}
-						<span class="facts" data-testid="collection-card-facts">
-							{#if auth.loggedIn && !ticksFailed}
-								{m('collections.progress', { done: progress.done, total: progress.total })}
-							{:else}
-								{m('collections.unitCount', { n: unitCount(c) })}
+					<ListCard href="/collections/{c.slug}" title={c.title} subtitle={summary || undefined} chevron testid="collection-card">
+						{#snippet meta()}
+							<span data-testid="collection-card-facts">
+								{#if auth.loggedIn && !ticksFailed}
+									{m('collections.progress', { done: progress.done, total: progress.total })}
+								{:else}
+									{m('collections.unitCount', { n: unitCount(c) })}
+								{/if}
+							</span>
+							{#if auth.loggedIn && !ticksFailed && progress.total > 0}
+								<progress class="bar" max={progress.total} value={progress.done} aria-hidden="true"></progress>
 							{/if}
-						</span>
-						{#if auth.loggedIn && !ticksFailed && progress.total > 0}
-							<progress class="bar" max={progress.total} value={progress.done} aria-hidden="true"></progress>
-						{/if}
-					</a>
+						{/snippet}
+					</ListCard>
 				</li>
 			{/each}
 		</ul>
@@ -209,10 +212,13 @@
 				<ul class="near-list" data-testid="collections-near-list">
 					{#each nearParks as { park, distanceM } (park.id)}
 						<li>
-							<a href="/parks/{regionSlug(park.region_code)}/{park.slug}" class="near-row">
-								<span class="name">{park.name}</span>
-								<span class="dist">{m('collections.nearAway', { distance: formatDistance(distanceM) })}</span>
-							</a>
+							<ListCard
+								href="/parks/{regionSlug(park.region_code)}/{park.slug}"
+								title={park.name}
+								subtitle={m('collections.nearAway', { distance: formatDistance(distanceM) })}
+								chevron
+								testid="collections-near-park"
+							/>
 						</li>
 					{/each}
 				</ul>
@@ -226,29 +232,16 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: 0.75rem;
-		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-	}
-	.collection-card {
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
-		padding: 1rem;
-		color: inherit;
-		text-decoration: none;
+		gap: 0.5rem;
 	}
-	.name {
-		font-weight: 600;
-	}
-	.rule,
-	.facts,
-	.dist,
 	.intro {
 		color: var(--color-text-secondary);
 		font-size: 0.9rem;
 	}
 	.bar {
+		display: block;
 		width: 100%;
 		height: 0.4rem;
 		margin-top: 0.25rem;
@@ -274,12 +267,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
-	}
-	.near-row {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-		color: inherit;
-		text-decoration: none;
 	}
 </style>

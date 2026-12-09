@@ -156,7 +156,7 @@
 		color: var(--color-text-secondary);
 	}
 	.unit.done .tick {
-		color: var(--color-success, var(--color-primary));
+		color: var(--color-success-text);
 	}
 	.unit.closed .unit-name {
 		color: var(--color-text-secondary);

@@ -12102,7 +12102,7 @@ export async function fetchParkCollectionUnits(slug?: string): Promise<ParkColle
 /// The signed-in reader's ticks across every collection, owner only (the RPC
 /// reads `auth.uid()`). Signed out, there are none. Throws on a failed read.
 export async function fetchParkCollectionTicks(): Promise<ParkCollectionTick[]> {
-	const { data, error } = await supabase.rpc('park_collection_ticks');
+	const { data, error } = await supabase.rpc('park_collection_ticks', undefined, { get: true });
 	if (error) throw dbError(error);
 	return data ?? [];
 }

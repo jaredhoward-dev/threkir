@@ -1,7 +1,7 @@
 import { haversineMetres } from '#lib/geo/haversine.ts';
 
 /// A collection's membership and progress on the client (issue #1586 S4,
-/// decisions § 2901). What a collection ticks is a park UNIT, not a `parks`
+/// decisions § 2890). What a collection ticks is a park UNIT, not a `parks`
 /// row (§ 2890): the rows that share a `unit_key` are one entry on the
 /// checklist, named by `unit_name` when a row of a multi-area unit carries
 /// one, else by the row's own name. A unit none of whose parks has an open
