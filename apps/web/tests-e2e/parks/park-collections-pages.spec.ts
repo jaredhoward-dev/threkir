@@ -106,6 +106,19 @@ test.describe('park collections pages (web)', () => {
 		await expect(link).toHaveAttribute('href', `/collections/${collectionSlug}`);
 	});
 
+	test('the course page carries the same Part of line', async ({ page }) => {
+		await page.goto(`/parks/us-va/${parkSlug}/loop`);
+		const link = page.getByTestId('park-part-of').getByTestId('park-part-of-link').filter({ hasText: title });
+		await expect(link).toHaveText(`${title}, 0 of 1`);
+	});
+
+	test('a park card carries no tick for a reader who has run none of it', async ({ page }) => {
+		await page.goto('/parks?view=list');
+		const card = page.getByTestId('park-card').filter({ hasText: `E2E Collection Page Park ${tag}` });
+		await expect(card).toBeVisible();
+		await expect(card.getByTestId('park-card-done')).toHaveCount(0);
+	});
+
 	test('Races & courses carries a strip with the collection and its progress', async ({ page }) => {
 		await page.goto('/races?show=courses');
 		const chip = page.getByTestId('races-collection-chip').filter({ hasText: title });
