@@ -36,7 +36,9 @@ Lambdas, not a change to the builders. The English still has to be correct
 English: a count agrees with its noun through `englishCount` in
 `share_meta.ts`. `src/lib/i18n/english_text_guard.test.ts` lists each share
 module as English by design, with this reason, and fails any other `src/lib`
-module that carries English prose a reader would see.
+module that carries English prose a reader would see. The served body's no-JS
+text (below) is built from the same head object, so it is English for the same
+reason.
 
 ## Per-surface render map
 
@@ -123,8 +125,10 @@ Two rows above are easy to misread, and both were wrong in this table before:
   course map is behind `requireExplicitConsent`, as on the route share page.
   Its written text is the course's **route guide** (issue #1344, decisions
   § 2448): the page body lists it in the reader's language, the JSON-LD
-  `description` carries it in canonical English (`buildCourseGuideText`, from
-  `GUIDE_EN`), and while nobody has checked it at the park the meta
+  `description` and the served body's no-JS text carry it in canonical English
+  (`buildCourseLongDescription`: the course summary, then "Route guide:" and
+  `buildCourseGuideText` from `GUIDE_EN`, whose own first line says draft or
+  checked, once), and while nobody has checked it at the park the meta
   description ends "Route guide: drafted from map data, not yet checked on the
   ground." so search text never presents a draft as verified.
   The `/parks` index and the park pages stay CSR and out of the sitemap for
@@ -226,6 +230,32 @@ Lambda-answered share page and a shell-booted page from a production build,
 and `tests-e2e/cross-cutting/head-tags-unique.spec.ts` the same shapes on the
 dev server, signed in where the branch can differ; both assert one canonical,
 one `og:url` and no owned tag twice.
+
+### Visible text for readers that run no JavaScript
+
+The shell's body is only the SvelteKit boot script, so a share page used to
+serve a correct head over an empty body: a crawler or unfurler that runs no
+JavaScript saw no text at all. Every share injector now also splices a small
+block straight after `<body>`, before the app's mount element
+(`share/share_body_fallback.ts`):
+
+```html
+<main id="share-fallback"><h1>{title, without " — Threkir"}</h1><p>{description}</p></main>
+```
+
+It is built from the head object the injector already has, so it says what the
+meta description says: `injectShareRunMeta` (run and badge),
+`injectShareRouteMeta`, `injectShareRecapMeta`, and `injectEntityHead` for
+every `share-entity` route. A course's paragraph is `buildCourseLongDescription`,
+the same text as its JSON-LD description, route guide included. Every value is
+escaped with `escapeHtml`, because titles carry user content. `notFoundShell`
+passes no body, so a page that says the entity is gone carries no text about
+it, and a document with no `</head>` before its `<body>` is returned unchanged,
+as the head splice does. The client removes `#share-fallback` in
+`hooks.client.ts`'s `init`, beside the head hand-off above and before the app
+mounts, so a browser never shows it next to the rendered page.
+`share/share_body_fallback.test.ts` pins the placement, the escaping, the
+not-found case and the removal.
 
 ### Deploying a change to the shell filename
 

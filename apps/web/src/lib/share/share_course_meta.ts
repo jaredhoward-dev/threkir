@@ -28,19 +28,28 @@ export function buildCourseShareTitle(course: SharedCourse | null | undefined): 
 	return `${name} at ${park} — ${SITE_NAME}`;
 }
 
-export function buildCourseShareDescription(course: SharedCourse | null | undefined): string {
-	if (!course) return `A standing time-trial course in a park, timed on ${SITE_NAME}.`;
+/// The course in a sentence or two, with no word about its route guide.
+function buildCourseSummary(course: SharedCourse): string {
 	const km = formatKmStable(course.segment.distance_m);
 	const shape = SHAPE_WORD[course.course_shape] ?? '';
 	const what = [km, shape, 'course'].filter(Boolean).join(' ');
 	const where = `${collapseAndClip(course.park.name, 60)}, ${regionName(course.park.region_code)}`;
 	const lead = `${what.charAt(0).toUpperCase()}${what.slice(1)} at ${where}.`;
 	if (course.status === 'closed') return `${lead} Currently closed.`;
-	const body = `${lead} Run it any time: every run that covers it is timed on a yearly leaderboard.`;
+	return `${lead} Run it any time: every run that covers it is timed on a yearly leaderboard.`;
+}
+
+function lowerFirst(s: string): string {
+	return `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+}
+
+export function buildCourseShareDescription(course: SharedCourse | null | undefined): string {
+	if (!course) return `A standing time-trial course in a park, timed on ${SITE_NAME}.`;
+	const summary = buildCourseSummary(course);
 	// A draft guide says so wherever the guide's text goes, search included.
-	return course.route_guide && !course.route_guide_checked_at
-		? `${body} Route guide: ${GUIDE_EN.pending.charAt(0).toLowerCase()}${GUIDE_EN.pending.slice(1)}`
-		: body;
+	return course.status !== 'closed' && course.route_guide && !course.route_guide_checked_at
+		? `${summary} Route guide: ${lowerFirst(GUIDE_EN.pending)}`
+		: summary;
 }
 
 /// The course's route guide as one canonical-English paragraph, for the
@@ -49,6 +58,16 @@ export function buildCourseShareDescription(course: SharedCourse | null | undefi
 export function buildCourseGuideText(course: SharedCourse | null | undefined): string {
 	if (!course?.route_guide || !courseOffersWayfinding(course.status)) return '';
 	return routeGuideEnglish(course.route_guide, course.route_guide_checked_at).join(' ');
+}
+
+/// The course's summary followed by its whole route guide: the JSON-LD
+/// description and the page body's text. The guide opens with its own draft
+/// or checked line, so the summary goes in without the short description's
+/// draft caveat, which would otherwise say the same thing twice.
+export function buildCourseLongDescription(course: SharedCourse | null | undefined): string {
+	const guide = buildCourseGuideText(course);
+	if (!course || !guide) return buildCourseShareDescription(course);
+	return `${buildCourseSummary(course)} Route guide: ${lowerFirst(guide)}`;
 }
 
 export function buildCourseShareCanonical(
@@ -70,7 +89,7 @@ export function buildCourseJsonLd(
 		'@context': 'https://schema.org',
 		'@type': 'SportsActivityLocation',
 		name: collapseAndClip(course?.segment.name, 120) || 'Park course',
-		description: [buildCourseShareDescription(course), buildCourseGuideText(course)].filter(Boolean).join(' '),
+		description: buildCourseLongDescription(course),
 		url: buildCourseShareCanonical(base, opts.key),
 	};
 	const start = course?.segment.waypoints[0];

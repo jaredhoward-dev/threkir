@@ -20,12 +20,21 @@
 
 import { escapeHtml } from '../util/html_escape';
 import { spliceIntoHead, stripStaleHeadSignals } from './head_splice';
+import { spliceShareFallback, type ShareBodyFallback } from './share_body_fallback';
 
-export function injectEntityHead(spaShellHtml: string, headTags: string): string {
-	return spliceIntoHead(
+/// `body` is the entity's visible text for readers that run no JavaScript
+/// (share_body_fallback.ts). `notFoundShell` passes none: a page saying the
+/// entity is gone carries no text about it in the body either.
+export function injectEntityHead(
+	spaShellHtml: string,
+	headTags: string,
+	body?: ShareBodyFallback,
+): string {
+	const withHead = spliceIntoHead(
 		stripStaleHeadSignals(spaShellHtml, ['title', 'social', 'canonical', 'jsonLd']),
 		headTags,
 	);
+	return body ? spliceShareFallback(withHead, body) : withHead;
 }
 
 /// The 404 body: the app's own shell, told not to be indexed.

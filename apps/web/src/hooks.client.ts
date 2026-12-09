@@ -12,6 +12,7 @@ import { SENTRY_DATA_COLLECTION } from "#lib/sentry/data_collection.ts";
 import { hasAcceptedConsent } from "#lib/settings/consent.svelte.ts";
 import { logClientError } from "#lib/core/client_error_log.ts";
 import { releaseServerHead } from "#lib/share/server_head.ts";
+import { releaseShareFallback } from "#lib/share/share_body_fallback.ts";
 
 const dsn = PUBLIC_SENTRY_DSN ?? "";
 const release = PUBLIC_APP_RELEASE || "dev";
@@ -49,8 +50,10 @@ export const handleError: HandleClientError = (input) => {
 	return handleErrorViaSentry(input);
 };
 
-// A share Lambda's head is for readers that never run the app; the page's own
-// `<svelte:head>` replaces it from here on (decisions § 2710).
+// A share Lambda's head and body text are for readers that never run the app;
+// the page's own `<svelte:head>` and render replace them from here on
+// (decisions § 2710).
 export const init: ClientInit = () => {
 	releaseServerHead(document.head);
+	releaseShareFallback(document);
 };
