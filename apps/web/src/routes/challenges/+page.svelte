@@ -105,6 +105,8 @@
 				return m('challenges.metricStreak');
 			case 'park_courses':
 				return m('challenges.metricParkCourses');
+			case 'parks':
+				return m('challenges.metricParks');
 		}
 	}
 
@@ -114,7 +116,8 @@
 		vert: 'terrain',
 		activity_count: 'format_list_numbered',
 		streak_days: 'local_fire_department',
-		park_courses: 'park'
+		park_courses: 'park',
+		parks: 'park'
 	};
 </script>
 
