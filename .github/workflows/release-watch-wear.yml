@@ -16,6 +16,11 @@ name: Release Wear OS
 # left on the internal track with a notice, and play-rollout.yml's
 # `promote-pending` sends it to production once Play is free.
 #
+# While Google has an open rejection for the app, Play takes no change for
+# review from the API. The upload and the promotion then save the build in
+# Play unsent and end green with a warning: the owner sends it from Play
+# Console → Publishing overview (decisions § 2885).
+#
 # One package means one app signing key and one upload key, so this signs with
 # the phone app's upload keystore, and one set of version codes across every
 # track of the app, so the watch's are offset into a range the phone's

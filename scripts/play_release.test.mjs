@@ -10,6 +10,7 @@ import {
 	API,
 	NOTES_MAX,
 	PUBLISHED,
+	PlayError,
 	RAMP,
 	SCOPE,
 	TOKEN_LIFETIME_S,
@@ -19,6 +20,8 @@ import {
 	buildAssertion,
 	describeError,
 	extractPlayNotes,
+	isInReviewRefusal,
+	isRejectionRefusal,
 	isUploaded,
 	main,
 	makeApi,
@@ -38,6 +41,11 @@ import {
  * reference gives, and refuses what that reference says Play refuses (a
  * userFraction outside (0, 1) on a staged release, one on a completed release,
  * a status outside the enum, a stale edit). Every request is recorded.
+ *
+ * `rejected` is Google's open rejection for the app: Play then refuses a
+ * commit that would send changes for review, in the words it answered
+ * watch_wear@1.5.0 with, and takes one with changesNotSentForReview=true.
+ * Without a rejection it refuses that parameter.
  */
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,7 +67,7 @@ const PKG = 'com.threkir.app';
  * Form-factor tracks (`wear:qa`, ...) live beside production in `tracks`; a
  * media upload adds the version code `uploadReads` names to `bundles`.
  *
- * @param {{ bundles?: string[], releases?: Release[], states?: Record<string, string>, inReview?: boolean, commitStatus?: number,
+ * @param {{ bundles?: string[], releases?: Release[], states?: Record<string, string>, inReview?: boolean, rejected?: boolean, commitStatus?: number,
  *   tracks?: Record<string, Release[]>, uploadReads?: string }} [seed]
  */
 function fakePlay(seed = {}) {
@@ -69,6 +77,9 @@ function fakePlay(seed = {}) {
 		releases: structuredClone(seed.releases ?? []),
 		states: seed.states ?? {},
 		inReview: seed.inReview ?? false,
+		rejected: seed.rejected ?? false,
+		/** @type {string[]} */
+		savedUnsent: [],
 		commitStatus: seed.commitStatus ?? 0,
 		/** @type {Record<string, Release[]>} */
 		tracks: structuredClone(seed.tracks ?? {}),
@@ -220,9 +231,18 @@ function fakePlay(seed = {}) {
 		}
 		if (init.method === 'POST' && tail === ':commit') {
 			if (init.body !== undefined) return refuse(400, 'The request body must be empty.');
-			if (query !== 'changesInReviewBehavior=ERROR_IF_IN_REVIEW') return refuse(400, `commit sent with "${query}", which would cancel a review in progress`);
+			const unsent = query === 'changesNotSentForReview=true';
+			if (!unsent && query !== 'changesInReviewBehavior=ERROR_IF_IN_REVIEW') return refuse(400, `commit sent with "${query}", which would cancel a review in progress`);
 			if (state.commitStatus) return refuse(state.commitStatus, 'Backend error.');
 			if (state.inReview) return refuse(400, 'You already have changes in review. Cancel this review or wait for it to complete before you try again.');
+			if (unsent && !state.rejected) return refuse(400, 'Changes are sent for review automatically. The query parameter changesNotSentForReview must not be set.');
+			if (!unsent && state.rejected) {
+				return refuse(
+					400,
+					'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true. Once committed, the changes in this edit can be sent for review from the Google Play Console UI.',
+				);
+			}
+			if (unsent) state.savedUnsent.push(editId);
 			state.releases = structuredClone(staged);
 			state.tracks = structuredClone(extras.tracks);
 			state.bundles = [...extras.bundles];
@@ -385,6 +405,87 @@ test('changes already in review fail the promote rather than cancel that review'
 	const play = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], inReview: true });
 	await assert.rejects(promote({ api: play.api, versionCode: '5158', notes: NOTES }), /other changes in review.*re-run/);
 	assert.deepEqual(play.releases, [SERVING]);
+});
+
+// --- An open rejection ------------------------------------------------------------
+
+const COMMIT_FIRST = ':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW';
+const COMMIT_UNSENT = ':commit?changesNotSentForReview=true';
+/** @param {ReturnType<typeof fakePlay>} play */
+const commits = (play) => play.requests.filter((r) => r.path.includes(':commit')).map((r) => r.path.slice(r.path.indexOf(':commit')));
+
+test('only the 400 that asks for changesNotSentForReview is the rejection refusal', () => {
+	const asked = 'INVALID_ARGUMENT: Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.';
+	assert.ok(isRejectionRefusal(new PlayError('x', 400, asked)));
+	assert.ok(!isInReviewRefusal(new PlayError('x', 400, asked)));
+	assert.ok(!isRejectionRefusal(new PlayError('x', 403, asked)));
+	assert.ok(!isRejectionRefusal(new PlayError('x', 400, 'INVALID_ARGUMENT: Changes are sent for review automatically. The query parameter changesNotSentForReview must not be set.')));
+	assert.ok(!isRejectionRefusal(new PlayError('x', 400, 'INVALID_ARGUMENT: You already have changes in review.')));
+	assert.ok(!isRejectionRefusal(new Error(asked)));
+});
+
+test('with a rejection open, promote saves the same edit unsent and ends with a warning naming the Console step', async () => {
+	const play = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], rejected: true });
+	const out = await promote({ api: play.api, versionCode: '5158', notes: NOTES });
+	assert.equal(out.level, 'warning');
+	assert.match(out.message, /Version code 5158 is saved on production as a staged rollout at 1% but NOT sent for review\./);
+	assert.match(out.message, /open rejection.*Play Console → Publishing overview → Send changes for review/);
+	assert.deepEqual(commits(play), [COMMIT_FIRST, COMMIT_UNSENT]);
+	const [first, second] = play.requests.filter((r) => r.path.includes(':commit'));
+	assert.equal(first.path.split(':commit')[0], second.path.split(':commit')[0], 'the retry committed a different edit');
+	assert.equal(second.body, undefined);
+	assert.deepEqual(play.savedUnsent, ['edit1']);
+	assert.deepEqual(play.releases[0], { versionCodes: ['5158'], status: 'inProgress', userFraction: 0.01, releaseNotes: [{ language: 'en-US', text: NOTES }] });
+	assert.ok(!play.requests.some((r) => r.method === 'DELETE'), 'the saved edit was deleted afterwards');
+	assert.match((await promote({ api: play.api, versionCode: '5158', notes: NOTES })).message, /already on production/);
+	assert.deepEqual(commits(play), [COMMIT_FIRST, COMMIT_UNSENT], 'a re-run committed again');
+});
+
+test('with a rejection open, the Wear upload saves the build unsent with a warning, and the CLI prints it as one', async () => {
+	const play = fakePlay({ tracks: { 'wear:qa': [] }, uploadReads: WEAR_CODE, rejected: true });
+	const out = await uploadToFormFactor({ api: play.api, formFactor: 'wear', versionCode: WEAR_CODE, bundle: AAB });
+	assert.equal(out.level, 'warning');
+	assert.match(out.message, new RegExp(`Version code ${WEAR_CODE} is saved on wear:qa of ${PKG} but NOT sent for review\\..*open rejection.*Publishing overview`));
+	assert.deepEqual(commits(play), [COMMIT_FIRST, COMMIT_UNSENT]);
+	assert.deepEqual(play.tracks['wear:qa'], [{ versionCodes: [WEAR_CODE], status: 'completed' }]);
+
+	const dir = mkdtempSync(join(tmpdir(), 'play-unsent-'));
+	const notes = join(dir, 'notes.txt');
+	writeFileSync(notes, WEAR_NOTES);
+	const cli = fakePlay({ bundles: [WEAR_OLD, WEAR_NEW], tracks: { 'wear:production': [WEAR_SERVING] }, rejected: true });
+	const lines = /** @type {string[]} */ ([]);
+	const deps = { apiFor: () => cli.api, print: (/** @type {string} */ l) => lines.push(l) };
+	await main(['promote', '--form-factor', 'wear', '--version-code', WEAR_NEW, '--notes', notes, '--when-busy', 'leave'], {}, deps);
+	assert.match(lines.at(-1) ?? '', /^::warning::Version code 1000005300 is saved on wear:production as a staged rollout at 1% but NOT sent for review\./);
+});
+
+test('with a rejection open, advance saves nothing and warns that the rollout stays where it is', async () => {
+	const play = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING, { versionCodes: ['5158'], status: 'inProgress', userFraction: 0.2 }], rejected: true });
+	for (let day = 0; day < 2; day++) {
+		const out = await advance({ api: play.api });
+		assert.equal(out.level, 'warning');
+		assert.match(out.message, /open rejection.*version code 5158 stays at 20% and nothing was saved.*Publishing overview/);
+	}
+	assert.deepEqual(commits(play), [COMMIT_FIRST, COMMIT_FIRST]);
+	assert.deepEqual(play.savedUnsent, []);
+	assert.equal(play.releases[1].userFraction, 0.2);
+});
+
+test('without that refusal the commit is sent once: a review in progress and any other 400 behave as before', async () => {
+	const busy = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], inReview: true, rejected: true });
+	assert.equal((await promote({ api: busy.api, versionCode: '5158', notes: NOTES, whenBusy: 'leave' })).level, 'notice');
+	assert.deepEqual(commits(busy), [COMMIT_FIRST]);
+	assert.deepEqual(busy.releases, [SERVING]);
+
+	const other = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING], commitStatus: 400 });
+	await assert.rejects(promote({ api: other.api, versionCode: '5158', notes: NOTES }), /:commit with HTTP 400: INVALID_ARGUMENT: Backend error\./);
+	assert.deepEqual(commits(other), [COMMIT_FIRST]);
+	assert.deepEqual(other.releases, [SERVING]);
+
+	const clear = fakePlay({ bundles: ['5100', '5158'], releases: [SERVING] });
+	assert.equal((await promote({ api: clear.api, versionCode: '5158', notes: NOTES })).level, 'info');
+	assert.deepEqual(commits(clear), [COMMIT_FIRST]);
+	assert.deepEqual(clear.refused, []);
 });
 
 // --- advance --------------------------------------------------------------------
