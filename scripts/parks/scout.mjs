@@ -21,6 +21,9 @@
 // Each pick says how far its start sits from the nearest public car park the
 // same query fetched (`nwr[amenity=parking]`, issue #1431); a response saved
 // before that has none, and the report says so.
+// --lot way/<id> fixes the lead-in to that public car park's own trail and
+// searches laps through its junction only, so the start sits at the lot
+// (planFromLot).
 // Options: --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
 // has shut), --distances 5k,10k, --json (machine-readable picks),
 // --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
@@ -39,10 +42,10 @@ import path from 'node:path';
 
 import { fetchOverpass } from './lib/overpass.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
-import { JOIN_MAX_M } from './lib/course_geometry.mjs';
+import { JOIN_MAX_M, haversineM } from './lib/course_geometry.mjs';
 import { NEAR_MISS_MAX_M, addLandManagerConnectors, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
 import { LEAD_IN_MIN_M } from './lib/golive_gate.mjs';
-import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance, startParking } from './lib/scout_routes.mjs';
+import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance, planFromLot, startParking } from './lib/scout_routes.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 
@@ -144,7 +147,44 @@ async function main() {
 	// says how far through its start nodes it is every 15 s.
 	let lastBeat = 0;
 	let started = 0;
+	/** @param {string} _d */
+	const onSearchFor = (_d) => (/** @type {{ distance: string, laps: number, lapM: number, done: boolean, ms?: number, truncated?: boolean }} */ { distance, laps, lapM, done, ms, truncated }) => {
+		const what = `${distance}, ${laps} × ${(lapM / 1000).toFixed(2)} km`;
+		if (!done) {
+			started = Date.now();
+			lastBeat = started;
+			console.warn(`Searching ${what}...`);
+		} else if (truncated) {
+			console.warn(`  ${what}: budget exhausted after ${seconds(ms ?? 0)}: a start node used up its share of the ${budget.toLocaleString('en-US')} steps, so a longer loop may exist (--budget raises it).`);
+		} else {
+			console.warn(`  ${what}: searched in ${seconds(ms ?? 0)}.`);
+		}
+	};
+	const onProgress = (/** @type {{ done: number, of: number, steps: number }} */ { done, of, steps }) => {
+		const now = Date.now();
+		if (now - lastBeat < 15_000) return;
+		lastBeat = now;
+		console.warn(`  ... ${done} of ${of} start nodes, ${steps.toLocaleString('en-US')} steps, ${seconds(now - started)}`);
+	};
+	/** @type {number | null} */
+	let lotNode = null;
+	if (typeof opts.lot === 'string') {
+		const lot = lots.find((l) => l.id === opts.lot);
+		if (!lot) throw new Error(`--lot ${opts.lot} is not a public car park in the response (${lots.map((l) => l.id).join(', ') || 'none'})`);
+		let bestM = Infinity;
+		for (const id of net.adj.keys()) {
+			const n = net.nodes[String(id)];
+			const m = haversineM({ lat: n.lat, lng: n.lon }, lot);
+			if (m < bestM) {
+				bestM = m;
+				lotNode = id;
+			}
+		}
+		if (lotNode === null) throw new Error('the network has no node to start from');
+		console.warn(`--lot ${opts.lot}: the lead-in is fixed to the trail from node ${lotNode}, ${Math.round(bestM)} m from the lot's centre, to the nearest junction a loop can use; laps are searched through that junction only.`);
+	}
 	const picks = distances.map((d) =>
+		lotNode !== null ? (planFromLot(net, d, { lotNode, budget, onSearch: onSearchFor(d), onProgress }) ?? { distance: d, laps: null, lap: null, rating: null, why: `node ${lotNode} reaches no junction a loop can use`, truncated: false }) :
 		planDistance(net, d, {
 			cache,
 			budget,

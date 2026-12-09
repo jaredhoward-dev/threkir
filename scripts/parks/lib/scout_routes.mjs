@@ -105,10 +105,10 @@ function otherEnd(net, edgeId, from) {
  *
  * @param {Network} net
  * @param {number} maxM
- * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void }} [options]
+ * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void, through?: number }} [options] `through`: keep only loops through this node
  * @returns {{ cycles: Cycle[], truncated: boolean }}
  */
-export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET, onProgress } = {}) {
+export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET, onProgress, through } = {}) {
 	if (!(Number.isInteger(budget) && budget > 0)) throw new Error(`the step budget must be a positive whole number, not ${budget}`);
 	const core = twoCore(net);
 	const order = [...core].sort((x, y) => x - y);
@@ -165,7 +165,12 @@ export function findCycles(net, maxM, { budget = CYCLE_SEARCH_BUDGET, onProgress
 		totalSteps += Math.min(steps, perStart);
 		onProgress?.({ done: k + 1, of: order.length, steps: totalSteps });
 	}
-	return { cycles: [...found.values()].sort((x, y) => y.m - x.m || x.edges.length - y.edges.length), truncated };
+	// A search seeded from `through` alone, with the lowest-node prune off,
+	// walks every simple path through it and found nothing in 20 M steps at
+	// Poor Farm; the pruned search over every start, filtered, is the same
+	// set of loops at the usual cost (planFromLot, #1431).
+	const cycles = [...found.values()].filter((c) => through === undefined || c.nodes.includes(through));
+	return { cycles: cycles.sort((x, y) => y.m - x.m || x.edges.length - y.edges.length), truncated };
 }
 
 /**
@@ -452,12 +457,14 @@ export function pinsForWalk(net, walk) {
  *
  * @param {Network} net
  * @param {number} lapM
- * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void }} [options]
+ * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void, through?: number, blocked?: Set<number> }} [options] `blocked`: edges no spur may use (a lead-in fixed in advance)
  * @returns {{ lap: Lap | null, truncated: boolean }}
  */
 export function bestLap(net, lapM, options = {}) {
 	const fitM = lapM + LENGTH_EPSILON_M;
-	const { cycles, truncated } = findCycles(net, fitM, options);
+	const { blocked = new Set(), ...search } = options;
+	const { cycles, truncated } = findCycles(net, fitM, search);
+	const keepOut = (/** @type {Iterable<number>} */ edges) => new Set([...blocked, ...edges]);
 	// A holder, not a `let`: TypeScript does not see a closure reassign a local.
 	const pick = { best: /** @type {Lap | null} */ (null) };
 	const bestShare = () => pick.best?.share ?? Infinity;
@@ -478,9 +485,9 @@ export function bestLap(net, lapM, options = {}) {
 		const rest = Math.max(0, lapM - c.m);
 		// No spur, however it runs, re-runs less than its own return.
 		if (rest / 2 / lapM >= bestShare()) break;
-		const spur = rest > LENGTH_EPSILON_M ? spurFrom(net, new Set(c.nodes), new Set(c.edges), rest / 2) : null;
+		const spur = rest > LENGTH_EPSILON_M ? spurFrom(net, new Set(c.nodes), keepOut(c.edges), rest / 2) : null;
 		if (rest > LENGTH_EPSILON_M && spur === null) {
-			const mixed = k < PAIR_POOL ? mixedSpurFrom(net, new Set(c.nodes), new Set(c.edges), rest / 2) : null;
+			const mixed = k < PAIR_POOL ? mixedSpurFrom(net, new Set(c.nodes), keepOut(c.edges), rest / 2) : null;
 			if (mixed === null) continue;
 			const { newM, ...out } = mixed;
 			const done = finish(cycleWalk(net, c, out.from), out);
@@ -510,9 +517,9 @@ export function bestLap(net, lapM, options = {}) {
 			if (c1.m + c2.m > fitM) continue;
 			const e1 = new Set(c1.edges);
 			if (c2.edges.some((e) => e1.has(e))) continue;
-			const blocked = new Set([...c1.edges, ...c2.edges]);
+			const pair = keepOut([...c1.edges, ...c2.edges]);
 			const n2 = new Set(c2.nodes);
-			const tree = shortestFrom(net, new Set(c1.nodes), blocked);
+			const tree = shortestFrom(net, new Set(c1.nodes), pair);
 			/** @type {number | null} */
 			let stemTo = null;
 			let stemM = Infinity;
@@ -528,7 +535,7 @@ export function bestLap(net, lapM, options = {}) {
 			const rest = Math.max(0, lapM - c1.m - c2.m - 2 * stemM);
 			const repeatM = stemM + rest / 2;
 			if (repeatM / lapM >= bestShare()) continue;
-			const used = new Set([...blocked, ...stem.edges]);
+			const used = new Set([...pair, ...stem.edges]);
 			const spur = rest > LENGTH_EPSILON_M ? spurFrom(net, new Set([...c1.nodes, ...c2.nodes]), used, rest / 2) : null;
 			if (rest > LENGTH_EPSILON_M && spur === null) continue;
 			// Round loop one from the stem's foot, out the stem, round loop two, back down the stem.
@@ -750,6 +757,79 @@ export function planDistance(net, distance, { budget, leadInM = LEAD_IN_M, cache
 	if (noStart) return { distance, laps: noStart.laps, lap: noStart.lap, rating: 'Drop', leadInProblem: noStart.problem, truncated };
 	if (unusable) return { distance, laps: unusable.laps, lap: unusable.lap, rating: 'Drop', wideJoins: unusable.wide, truncated };
 	return { distance, laps: null, lap: null, rating: null, why: `no loop fits in up to ${maxLaps} lap${maxLaps === 1 ? '' : 's'}`, truncated };
+}
+
+/** Each lap planned from a lot is this much over its share, so the build's equal cut puts the start 25 m a lap in from the lot end, never past the lead-in. */
+export const LOT_LAP_MARGIN_M = 50;
+
+/**
+ * The pick for one race distance that starts at a car park (issue #1431,
+ * decisions § 2899): the lead-in is fixed to the lot's own access, the trail
+ * from `lotNode` (the trail node at the lot) to the nearest junction J that
+ * can lie on a loop, S metres long; laps are searched through J only, each
+ * `(distance - 2 S) / laps + LOT_LAP_MARGIN_M` long, so the build's cut puts
+ * the start `25 x laps` m in from the lot end of the lead-in. Rated as
+ * `planDistance` rates: backtracking, wide joins and the lead_in check. Null
+ * when `lotNode` is not in the network or reaches no junction.
+ *
+ * @param {Network} net
+ * @param {string} distance
+ * @param {{ lotNode: number, budget?: number, onSearch?: (e: { distance: string, laps: number, lapM: number, done: boolean, ms?: number, truncated?: boolean }) => void, onProgress?: (p: SearchProgress) => void }} options
+ * @returns {(Pick & { truncated: boolean, lotSpurM: number, junction: number }) | null}
+ */
+export function planFromLot(net, distance, { lotNode, budget, onSearch, onProgress }) {
+	const totalM = RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (distance)];
+	const maxLaps = MAX_LAPS[/** @type {keyof typeof MAX_LAPS} */ (distance)];
+	if (totalM === undefined || maxLaps === undefined) throw new Error(`no race distance or lap limit for ${distance}`);
+	if (!net.adj.has(lotNode)) return null;
+	const core = twoCore(net);
+	const tree = shortestFrom(net, [lotNode], new Set());
+	/** @type {number | null} */
+	let junction = null;
+	for (const [n, t] of tree) if (core.has(n) && (junction === null || t.m < /** @type {any} */ (tree.get(junction)).m)) junction = n;
+	if (junction === null) return null;
+	const toLot = treePath(tree, junction).edges;
+	const spurEdges = [...toLot].reverse();
+	const walk = chainWalk(net, spurEdges, junction);
+	const spurM = walkLengthM(net, walk);
+	/** @type {LeadIn} */
+	const leadIn = { edges: spurEdges, from: junction, m: spurM, via: pinsForWalk(net, [...walk].reverse()), walk };
+	/** @type {{ laps: number, lap: Lap } | null} */
+	let fallback = null;
+	/** @type {{ laps: number, lap: Lap, wide: string[] } | null} */
+	let unusable = null;
+	/** @type {{ laps: number, lap: Lap, problem: string } | null} */
+	let noStart = null;
+	let truncated = false;
+	const J = junction;
+	const tail = () => ({ truncated, lotSpurM: spurM, junction: J });
+	for (let laps = 1; laps <= maxLaps; laps++) {
+		const lapM = (totalM - 2 * spurM) / laps + LOT_LAP_MARGIN_M;
+		if (lapM <= 0 || (LONG_DISTANCES.includes(distance) && lapM < LONG_LAP_MIN_M)) continue;
+		onSearch?.({ distance, laps, lapM, done: false });
+		const t0 = Date.now();
+		const found = bestLap(net, lapM, { budget, onProgress, through: junction, blocked: new Set(spurEdges) });
+		onSearch?.({ distance, laps, lapM, done: true, ms: Date.now() - t0, truncated: found.truncated });
+		truncated ||= found.truncated;
+		if (!found.lap) continue;
+		const lap = withLeadIn(net, found.lap, leadIn);
+		const wide = wideJoins(net, lap);
+		if (wide.length > 0) {
+			unusable ??= { laps, lap, wide };
+			continue;
+		}
+		const problem = leadInProblem(net, lap, laps, totalM);
+		if (problem !== null) {
+			noStart ??= { laps, lap, problem };
+			continue;
+		}
+		if (lap.share <= BACKTRACK_MAX) return { distance, laps, lap, rating: 'Build', ...tail() };
+		if (fallback === null || lap.share < fallback.lap.share - 1e-9) fallback = { laps, lap };
+	}
+	if (fallback) return { distance, laps: fallback.laps, lap: fallback.lap, rating: rate(fallback.lap.share), ...tail() };
+	if (noStart) return { distance, laps: noStart.laps, lap: noStart.lap, rating: 'Drop', leadInProblem: noStart.problem, ...tail() };
+	if (unusable) return { distance, laps: unusable.laps, lap: unusable.lap, rating: 'Drop', wideJoins: unusable.wide, ...tail() };
+	return { distance, laps: null, lap: null, rating: null, why: `no loop through node ${J} fits in up to ${maxLaps} lap${maxLaps === 1 ? '' : 's'} with the ${Math.round(spurM)} m lead-in from the lot`, ...tail() };
 }
 
 /**
