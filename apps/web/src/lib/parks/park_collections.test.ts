@@ -8,6 +8,7 @@ import {
 	parksNear,
 	partOfCollections,
 	progressFromRows,
+	tickedParkIds,
 	type CollectionTickRow,
 	type CollectionUnitRow,
 	type UnitPark,
@@ -124,4 +125,14 @@ test('parksNear filters by the radius, nearest first, skipping parks with no cen
 test('the radii are the four offered, default 50', () => {
 	assert.deepEqual([...NEAR_YOU_RADII_KM], [25, 50, 100, 200]);
 	assert.ok((NEAR_YOU_RADII_KM as readonly number[]).includes(NEAR_YOU_DEFAULT_RADIUS_KM));
+});
+
+test('tickedParkIds names the parks the ticks were earned in, once each', () => {
+	const ids = tickedParkIds([
+		tick('nps:yell', 'yell-1', '2026-05-01T10:00:00Z'),
+		tick('nps:yell', 'yell-1', '2026-05-01T10:00:00Z', 'c2'),
+		tick('park:shen', 'shen', '2026-07-01T10:00:00Z'),
+	]);
+	assert.deepEqual([...ids].sort(), ['shen', 'yell-1']);
+	assert.equal(tickedParkIds([]).size, 0);
 });

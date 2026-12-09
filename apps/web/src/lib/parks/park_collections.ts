@@ -128,6 +128,11 @@ export function partOfCollections(
 		.map((c) => ({ slug: c.slug, title: c.title, progress: progressFromRows(c.id, units, ticks) }));
 }
 
+/** The parks the reader has a tick in, for the tick on a park card or pin. */
+export function tickedParkIds(ticks: readonly CollectionTickRow[]): Set<string> {
+	return new Set(ticks.map((t) => t.park_id));
+}
+
 export const NEAR_YOU_RADII_KM = [25, 50, 100, 200] as const;
 export const NEAR_YOU_DEFAULT_RADIUS_KM = 50;
 export type NearYouRadiusKm = (typeof NEAR_YOU_RADII_KM)[number];
