@@ -3,7 +3,7 @@
 // draws its own zoom or locate button, gives the reader two looks for one
 // job, which is what the tool maps had before they adopted the stack.
 //
-// The same holds for the other two shared parts (§ 2890): the bar floating on
+// The same holds for the other two shared parts (§ 2891): the bar floating on
 // the map's top edge is MapSearchBar and the sheet over its foot is MapSheet,
 // so a map that draws its own grip, or positions a sheet or search shell of
 // its own, fails here. And every map on the stack stays north-up through

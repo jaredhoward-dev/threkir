@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	// The one sheet frame a map page draws for everything that is not the map
-	// (decisions § 2890). On a phone it floats over the map's foot, collapsed
+	// (decisions § 2891). On a phone it floats over the map's foot, collapsed
 	// to its peek and taller when `expanded`; from 64rem it stands as a column
 	// beside the map in the owner's grid, grip hidden. The owner binds `cover`
 	// and sets `--sheet-cover` on an ancestor of the map, so the control stack

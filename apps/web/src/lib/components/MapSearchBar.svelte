@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// The one bar floating on a map's top edge (decisions § 2890): a surface
+	// The one bar floating on a map's top edge (decisions § 2891): a surface
 	// with the sheet's radius and shadow, inset from the pane's edges, holding
 	// whatever the page puts in it. MapBrowsePage puts FilterBar there; the
 	// route builder its place search. It has no z-index on purpose: one would

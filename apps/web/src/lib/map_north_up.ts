@@ -1,6 +1,6 @@
 import type * as maplibregl from 'maplibre-gl';
 
-// Every map on the control stack stays north-up (decisions § 2890). The stack
+// Every map on the control stack stays north-up (decisions § 2891). The stack
 // carries no compass, so a map a two-finger twist or a right-drag had turned
 // would have no way back; Explore never showed one either (`showCompass:
 // false`), so the maps agree by taking rotation and pitch away rather than by

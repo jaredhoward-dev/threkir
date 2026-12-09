@@ -38538,6 +38538,126 @@ abstract class AppLocalizations {
   /// **'Checkpoint {number}, passed'**
   String runCourseCheckpointPassedLabel(int number);
 
+  /// Title of the Routes tab's Explore view: one map with layers (routes, park courses, segments).
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get exploreTitle;
+
+  /// Label on the Explore map's floating search bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Search routes, parks and segments…'**
+  String get exploreSearchHint;
+
+  /// Explore layer switch: public routes.
+  ///
+  /// In en, this message translates to:
+  /// **'Routes'**
+  String get exploreLayerRoutes;
+
+  /// Explore layer switch: the segment catalogue.
+  ///
+  /// In en, this message translates to:
+  /// **'Segments'**
+  String get exploreLayerSegments;
+
+  /// The Explore search bar's layer line when every layer is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing shown'**
+  String get exploreNothingShown;
+
+  /// Heading over the layer switches at the top of the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on the map'**
+  String get exploreShowOnMap;
+
+  /// The Explore sheet's peek line: how many pins are in view.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one {{count} in view} other {{count} in view}}'**
+  String exploreInView(int count);
+
+  /// The Explore sheet's peek line when the routes read came back full, so more may be there.
+  ///
+  /// In en, this message translates to:
+  /// **'100+ in view'**
+  String get exploreInViewCapped;
+
+  /// Explore sheet note when no layer is switched on.
+  ///
+  /// In en, this message translates to:
+  /// **'Every layer is off. Turn one on in Filters to see what\'s here.'**
+  String get exploreEveryLayerOff;
+
+  /// Explore sheet note when a layer's read failed; Retry follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load what\'s here.'**
+  String get exploreLoadFailed;
+
+  /// Explore sheet title when the view holds nothing on the layers that are on.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here'**
+  String get exploreNothingHere;
+
+  /// Explore sheet body under Nothing here.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the map, zoom out or change the filters. The closest things are below.'**
+  String get exploreNothingHereHint;
+
+  /// Explore empty view: label over the closest route's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest route'**
+  String get exploreNearestRoute;
+
+  /// Explore empty view: label over the closest park's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest park'**
+  String get exploreNearestPark;
+
+  /// Explore empty view: label over the closest segment's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest segment'**
+  String get exploreNearestSegment;
+
+  /// Explore empty view button opening the route builder.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a route here'**
+  String get exploreBuildRouteHere;
+
+  /// Round button zooming the Explore map in.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get exploreMapZoomIn;
+
+  /// Action on a park's card on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Open park'**
+  String get exploreOpenPark;
+
+  /// Action on a segment's card on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Open segment'**
+  String get exploreOpenSegment;
+
+  /// Title of the picker when a tap lands on several overlapping park pins.
+  ///
+  /// In en, this message translates to:
+  /// **'Which park?'**
+  String get exploreWhichPark;
+
   /// Accessible name of the Routes view menu button; {view} is the view showing.
   ///
   /// In en, this message translates to:

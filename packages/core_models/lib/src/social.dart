@@ -713,6 +713,27 @@ class UpcomingRacePin {
   });
 }
 
+/// The closest thing per layer to a point, from `explore_nearest` (migration
+/// 20280126100000): Explore's empty view offers it instead of a bare "nothing
+/// here". [layer] is `routes` or `races`. Mirrors the web `ExploreNearestHit`.
+class ExploreNearestHit {
+  final String layer;
+  final String id;
+  final String name;
+  final double lat;
+  final double lng;
+  final double distanceM;
+
+  const ExploreNearestHit({
+    required this.layer,
+    required this.id,
+    required this.name,
+    required this.lat,
+    required this.lng,
+    required this.distanceM,
+  });
+}
+
 /// A safety contact the owner added (decisions §131). Mobile mirror of the
 /// web `SafetyContact` interface. Carries only the owner-readable columns the
 /// settings list shows — never `confirm_token` (the email-link capability) or

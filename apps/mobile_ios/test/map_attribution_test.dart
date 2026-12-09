@@ -347,6 +347,7 @@ void main() {
       'lib/screens/run_heatmap_screen.dart',
       'lib/widgets/explore_routes_map.dart',
       'lib/widgets/explore_segments_map.dart',
+      'lib/screens/explore_screen.dart',
     ];
 
     test('the file list is exactly the files that mount a FlutterMap', () {

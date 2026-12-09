@@ -106,6 +106,11 @@ class MapBrowsePage extends StatelessWidget {
   final Key? filtersKey;
   final Key? locateKey;
 
+  /// The least the search bar keeps when [leading] is wide: its icon and a
+  /// few characters of each line.
+  static const double minSearchWidth = 96;
+  static const double _roundButtonSize = 48;
+
   @override
   Widget build(BuildContext context) {
     final card = sheet.card;
@@ -116,31 +121,44 @@ class MapBrowsePage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(
               AppInsets.gutter, AppSpace.sm, AppInsets.gutter, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (leading case final lead?) ...[
-                Flexible(flex: 0, child: lead),
-                const SizedBox(width: AppSpace.xs),
-              ],
-              Expanded(
-                child: _SearchBar(
-                  key: searchKey,
-                  query: query,
-                  label: searchLabel,
-                  summary: layerSummary,
-                  onPressed: onSearch,
+          child: LayoutBuilder(builder: (context, constraints) {
+            // The leading widget takes its own width as long as the search
+            // bar keeps [minSearchWidth], so a long view-menu label at a
+            // large text size shrinks before the bar loses its two lines.
+            final leadMax = (constraints.maxWidth -
+                    _roundButtonSize -
+                    AppSpace.xs -
+                    minSearchWidth)
+                .clamp(0.0, double.infinity);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (leading case final lead?) ...[
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: leadMax),
+                    child: lead,
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                ],
+                Expanded(
+                  child: _SearchBar(
+                    key: searchKey,
+                    query: query,
+                    label: searchLabel,
+                    summary: layerSummary,
+                    onPressed: onSearch,
+                  ),
                 ),
-              ),
-              MapRoundButton(
-                key: filtersKey,
-                icon: Icons.tune,
-                label: filtersLabel,
-                count: filtersCount,
-                onPressed: onFilters,
-              ),
-            ],
-          ),
+                MapRoundButton(
+                  key: filtersKey,
+                  icon: Icons.tune,
+                  label: filtersLabel,
+                  count: filtersCount,
+                  onPressed: onFilters,
+                ),
+              ],
+            );
+          }),
         ),
         for (final overlay in overlays)
           Padding(

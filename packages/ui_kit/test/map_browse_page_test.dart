@@ -138,6 +138,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a leading widget that would crowd the search bar is capped, so '
+      'the bar keeps its least width', (tester) async {
+    await _pump(
+      tester,
+      _page(
+        leading: const ColoredBox(
+            key: ValueKey('routes-view-menu'),
+            color: Colors.red,
+            child: SizedBox(width: 400, height: 48)),
+      ),
+    );
+    final menu = tester.getRect(find.byKey(const ValueKey('routes-view-menu')));
+    final search = tester.getRect(find.byKey(const ValueKey('explore-search')));
+    final filters = tester.getRect(find.byKey(const ValueKey('explore-filters')));
+    final row = _size.width - 2 * AppInsets.gutter;
+    expect(menu.width,
+        closeTo(row - filters.width - AppSpace.xs - MapBrowsePage.minSearchWidth, 1));
+    expect(search.width, closeTo(MapBrowsePage.minSearchWidth, 1));
+    expect(filters.right, lessThanOrEqualTo(_size.width));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('MapLayersSection flips one layer at a time', (tester) async {
     final changes = <(String, bool)>[];
     await tester.pumpWidget(MaterialApp(

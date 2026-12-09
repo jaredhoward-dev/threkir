@@ -24651,6 +24651,76 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get exploreTitle => 'Explore';
+
+  @override
+  String get exploreSearchHint => 'Search routes, parks and segments…';
+
+  @override
+  String get exploreLayerRoutes => 'Routes';
+
+  @override
+  String get exploreLayerSegments => 'Segments';
+
+  @override
+  String get exploreNothingShown => 'Nothing shown';
+
+  @override
+  String get exploreShowOnMap => 'Show on the map';
+
+  @override
+  String exploreInView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count in view',
+      one: '$count in view',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreInViewCapped => '100+ in view';
+
+  @override
+  String get exploreEveryLayerOff =>
+      'Every layer is off. Turn one on in Filters to see what\'s here.';
+
+  @override
+  String get exploreLoadFailed => 'Couldn\'t load what\'s here.';
+
+  @override
+  String get exploreNothingHere => 'Nothing here';
+
+  @override
+  String get exploreNothingHereHint =>
+      'Move the map, zoom out or change the filters. The closest things are below.';
+
+  @override
+  String get exploreNearestRoute => 'Nearest route';
+
+  @override
+  String get exploreNearestPark => 'Nearest park';
+
+  @override
+  String get exploreNearestSegment => 'Nearest segment';
+
+  @override
+  String get exploreBuildRouteHere => 'Build a route here';
+
+  @override
+  String get exploreMapZoomIn => 'Zoom in';
+
+  @override
+  String get exploreOpenPark => 'Open park';
+
+  @override
+  String get exploreOpenSegment => 'Open segment';
+
+  @override
+  String get exploreWhichPark => 'Which park?';
+
+  @override
   String exploreMapViewMenuLabel(String view) {
     return '$view, change view';
   }

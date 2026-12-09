@@ -1,0 +1,355 @@
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' as cm;
+import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/map_browse.dart';
+import '../lib/preferences.dart';
+import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
+import '../lib/routes_views.dart';
+import '../lib/screens/explore_screen.dart';
+import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
+import 'pump_until.dart';
+import 'supabase_test_init.dart';
+
+// The Explore map (issue #1558, decisions § 2886): one map whose layers are
+// switches in Filters, a sheet that counts what is in view and becomes a
+// tapped pin's card, and an empty view that offers the closest thing per
+// layer instead of a bare "nothing here".
+
+cm.DiscoverableRoutePin _pin(String id, String name,
+        {double lat = 20, double lng = 0}) =>
+    cm.DiscoverableRoutePin(
+      id: id,
+      name: name,
+      featured: false,
+      distanceM: 12500,
+      elevationM: 80,
+      surface: 'trail',
+      runCount: 3,
+      lat: lat,
+      lng: lng,
+    );
+
+cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10}) =>
+    cm.ParkListing(
+      park: cm.ParkRow(
+        id: id,
+        slug: id,
+        name: name,
+        kind: 'park',
+        agency: 'state',
+        regionCode: 'US-VA',
+        countryCode: 'US',
+        timezone: 'America/New_York',
+        centroidLat: lat,
+        centroidLng: lng,
+        isActive: true,
+        createdAt: DateTime.utc(2026),
+      ),
+      season: 2026,
+      month: 6,
+    );
+
+const _line = [
+  cm.Waypoint(lat: 20, lng: 0),
+  cm.Waypoint(lat: 20.01, lng: 0.01),
+];
+
+class _Api extends ApiClient {
+  _Api({
+    this.pins = const [],
+    this.parks = const [],
+    this.nearest = const [],
+    this.failRoutes = false,
+  });
+
+  final List<cm.DiscoverableRoutePin> pins;
+  final List<cm.ParkListing> parks;
+  final List<cm.ExploreNearestHit> nearest;
+  final bool failRoutes;
+  int routeReads = 0;
+  int nearestReads = 0;
+  String? lastFilter;
+
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
+      const [];
+
+  @override
+  Future<List<cm.DiscoverableRoutePin>> fetchDiscoverableRoutesInBbox({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+    int limit = 100,
+    String filter = 'popular',
+    List<double>? distMin,
+    List<double?>? distMax,
+  }) async {
+    routeReads++;
+    lastFilter = filter;
+    if (failRoutes) throw StateError('offline');
+    return pins;
+  }
+
+  @override
+  Future<List<cm.ParkListing>> fetchParks() async => parks;
+
+  @override
+  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async => const [];
+
+  @override
+  Future<List<cm.GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
+      const [];
+
+  @override
+  Future<List<cm.ExploreNearestHit>> fetchExploreNearest({
+    required double lat,
+    required double lng,
+    List<String> layers = const ['routes', 'races'],
+    String filter = 'popular',
+    double? distMin,
+    double? distMax,
+  }) async {
+    nearestReads++;
+    return nearest;
+  }
+
+  @override
+  Future<({cm.Route? route, String? ownerId})> fetchRouteById(
+          String routeId) async =>
+      (
+        route: cm.Route(
+          id: routeId,
+          name: pins.firstWhere((p) => p.id == routeId).name,
+          waypoints: _line,
+          distanceMetres: 12500,
+        ),
+        ownerId: 'someone-else',
+      );
+
+  @override
+  Future<List<cm.Waypoint>> clipRouteForViewer(String routeId) async => _line;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  ApiClient api, {
+  List<MapLayerId> layers = defaultLayers,
+  Future<Position> Function()? locateFn,
+  VoidCallback? onBuildRoute,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = Preferences();
+  await prefs.init();
+  tester.view.physicalSize = const Size(412, 915);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: ExploreScreen(
+      apiClient: api,
+      preferences: prefs,
+      initialLayers: layers,
+      locateFn: locateFn,
+      onBuildRoute: onBuildRoute,
+      quietFixes: () => const Stream.empty(),
+      chrome: RoutesExploreChrome(
+        menu: RoutesViewMenu(
+          show: RoutesShow.routes,
+          onSelected: (_) {},
+          floating: true,
+        ),
+      ),
+    ),
+  ));
+}
+
+Future<void> _settle(WidgetTester tester, Finder what, String describe) =>
+    pumpUntil(tester, () => what.evaluate().isNotEmpty, describe: describe);
+
+Finder _count(int n) => find.text('$n in view');
+
+Finder _summary(String text) => find.byWidgetPredicate((w) =>
+    w is Text && w.key == const ValueKey('map-browse-summary') && w.data == text);
+
+/// Lets the sheet's raise animation (a note or a card coming into view) run.
+Future<void> _raised(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    dotenv.loadFromString(isOptional: true);
+    await initializeTestSupabase();
+  });
+
+  testWidgets('the bar names the layers that are on, the sheet counts what is '
+      'in view across them, and the locate, search and Filters buttons are '
+      'there', (tester) async {
+    final api = _Api(
+      pins: [_pin('a', 'Alpha'), _pin('b', 'Bravo', lng: 30)],
+      parks: [_park('p1', 'Beaver Lake Park')],
+    );
+    await _pump(tester, api);
+    await _settle(tester, _count(3), 'two routes and a park in view');
+    expect(_summary('Routes · Park courses'), findsOneWidget);
+    for (final key in ['explore-search', 'explore-filters', 'explore-locate']) {
+      expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget, reason: key);
+    }
+    expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-row-a')), findsOneWidget);
+    expect(api.lastFilter, 'popular');
+  });
+
+  testWidgets('Filters switches a layer off and on, and with every layer off '
+      'the sheet says so instead of counting', (tester) async {
+    final api = _Api(
+      pins: [_pin('a', 'Alpha')],
+      parks: [_park('p1', 'Beaver Lake Park')],
+    );
+    await _pump(tester, api);
+    await _settle(tester, _count(2), 'a route and a park in view');
+
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('map-layer-parks')));
+    await tester.pumpAndSettle();
+    expect(_summary('Routes'), findsOneWidget);
+    expect(_count(1), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('map-layer-routes')));
+    await tester.pumpAndSettle();
+    expect(_summary('Nothing shown'), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-nothing-shown')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-a')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('map-layer-parks')));
+    await tester.pumpAndSettle();
+    expect(_summary('Park courses'), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-nothing-shown')), findsNothing);
+  });
+
+  testWidgets('a tapped route pin is a card with Run this route and Details, '
+      'and Close returns to the peek', (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, _count(1), 'a route in view');
+
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-card-run')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-details')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-save')), findsOneWidget);
+    expect(_count(1), findsNothing, reason: 'the card replaces the peek');
+
+    await tester.tap(find.byKey(const ValueKey('explore-card-close')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
+    expect(_count(1), findsOneWidget);
+  });
+
+  testWidgets('a park pin is a card whose one action opens the park',
+      (tester) async {
+    final api = _Api(parks: [_park('p1', 'Beaver Lake Park')]);
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(1), 'a park in view');
+    expect(_summary('Park courses'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('explore-pin-p1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget);
+    expect(find.text('Beaver Lake Park'), findsWidgets);
+    expect(find.byKey(const ValueKey('explore-card-open-park')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-run')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('explore-card-close')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsNothing);
+  });
+
+  testWidgets('an empty view offers the closest route from the server and the '
+      'closest park from the catalogue, and Build a route here', (tester) async {
+    var built = 0;
+    final api = _Api(
+      parks: [_park('p1', 'Far Park', lat: -40, lng: 150)],
+      nearest: const [
+        cm.ExploreNearestHit(
+            layer: 'routes',
+            id: 'far',
+            name: 'Far loop',
+            lat: 10,
+            lng: 100,
+            distanceM: 12000),
+      ],
+    );
+    await _pump(tester, api, onBuildRoute: () => built++);
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await _settle(tester, find.byKey(const ValueKey('explore-nearest-routes')),
+        'the server nearest route');
+    expect(find.text('Far loop'), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-nearest-parks')), findsOneWidget);
+    expect(find.text('Far Park'), findsOneWidget);
+    expect(api.nearestReads, 1);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-build-route')));
+    await tester.tap(find.byKey(const ValueKey('explore-build-route')));
+    expect(built, 1);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-nearest-parks')));
+    await tester.tap(find.byKey(const ValueKey('explore-nearest-parks')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget,
+        reason: 'the closest park opens as its card');
+  });
+
+  testWidgets('a failed routes read is a note in the sheet with Retry',
+      (tester) async {
+    final api = _Api(failRoutes: true);
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, find.byKey(const ValueKey('explore-load-failed')),
+        'the failed note');
+    await _raised(tester);
+    final reads = api.routeReads;
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));
+    await tester.tap(find.byKey(const ValueKey('explore-retry')));
+    await tester.pump();
+    expect(api.routeReads, reads + 1);
+  });
+
+  testWidgets('a refused location is a note in the sheet offering Settings, '
+      'never a toast over the map', (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.routes],
+        locateFn: () async => throw const LocationPermanentlyDeniedException());
+    await _settle(tester, _count(1), 'a route in view');
+    await tester.tap(find.byKey(const ValueKey('explore-locate')));
+    await _settle(tester, find.byKey(const ValueKey('explore-locate-note')),
+        'the location note');
+    expect(find.byKey(const ValueKey('explore-locate-settings')), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(_count(1), findsOneWidget, reason: 'the list stays under the note');
+  });
+}
