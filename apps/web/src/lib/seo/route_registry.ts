@@ -13,7 +13,7 @@ export type SitemapFreq = 'daily' | 'weekly' | 'monthly';
 
 export type RouteSeo =
 	/** In the sitemap's `pages` child. A route with params names the source that enumerates it. */
-	| { kind: 'indexed'; changefreq: SitemapFreq; priority: number; enumeratedBy?: 'learn' }
+	| { kind: 'indexed'; changefreq: SitemapFreq; priority: number; enumeratedBy?: 'learn' | 'landing' }
 	/** A Lambda-rendered share page. Listed from the database, or deliberately not, per `listed`. */
 	| { kind: 'share'; listed: boolean; reason: string }
 	/** Reachable and crawlable, but not listed: a redirect, a canonical to a share twin, or thin. */
@@ -33,6 +33,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/learn': { kind: 'indexed', changefreq: 'weekly', priority: 0.8, enumeratedBy: 'learn' },
 	'/learn/[slug]': { kind: 'indexed', changefreq: 'monthly', priority: 0.7, enumeratedBy: 'learn' },
 	'/learn/category/[category]': { kind: 'indexed', changefreq: 'weekly', priority: 0.6, enumeratedBy: 'learn' },
+	'/running/[slug]': { kind: 'indexed', changefreq: 'monthly', priority: 0.7, enumeratedBy: 'landing' },
 	'/privacy': { kind: 'indexed', changefreq: 'monthly', priority: 0.3 },
 	'/terms': { kind: 'indexed', changefreq: 'monthly', priority: 0.3 },
 	'/cookie-notice': { kind: 'indexed', changefreq: 'monthly', priority: 0.2 },
