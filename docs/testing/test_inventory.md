@@ -1600,7 +1600,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,768 declared tests across 715 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,776 declared tests across 715 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3268,6 +3268,14 @@ The Dart half of the table above (`segments` pair): every case to the millisecon
 ### `apps/backend/supabase/tests/park_course_boards_test.sql` — 43 tests
 
 The real catalogue loaded through `private.load_park_catalogue`, the database's lines checked against the fixture's, then runs landed as a phone sync lands them (a `segment_match` job queued) and recorded with the matcher's efforts. Reads back the season board, most completions, `park_course_records()` and `run_park_course_times`; a refused shortcut and wrong way earn nothing; one lap of the 10K is a 5K; a private run stays off another reader's board; 23:30 on 31 December in New York is that year's; a closed course times no new run (from the scorer, a payload naming it, or the owner's own insert), keeps the effort it had through a re-match without it and one with another time, still ranks it on its board and records, and times again once seasonal (decisions § 2465).
+
+### `apps/backend/supabase/tests/park_collections_test.sql` — 20 tests
+
+Pins migration `20280128100000` (issue #1586, decisions § 2890): who is in a park collection and what a runner has ticked. Six parks in two fictional regions under three collections. The rule columns are ANDed; two areas that share an `nps_park_code` are one unit and a park without one is its own; a park whose courses are all under the minimum distance is not a member; a unit whose only course is closed is a member with no open course; a retired collection has no members and is hidden from a signed-out reader, who still reads the members of a live one. One runner's ticks are exactly the units done by an earliest counted effort inside the distance window, while an excluded effort, an effort under review, a DNF, a ride and a closed course tick nothing until the effort is put back or the course reopens; the second runner gets only their own. A signed-out caller is refused the ticks, no client can write a collection, a park loaded later joins once it has a course, and a collection with no rule is refused.
+
+### `apps/backend/supabase/tests/park_collections_load_test.sql` — 17 tests
+
+`private.load_park_collections` (same migration): the first load creates, a second with a rule list reordered reports `unchanged` and rewrites neither row, a changed title is `updated`, a collection the list drops is `retired` once and keeps its row, and naming it again brings it back. Refuses the reserved slug `near-you`, a repeated slug, an empty rule list and a collection with no rule, writing nothing; a signed-in or signed-out client cannot call it.
 
 ### `apps/backend/supabase/tests/segment_match_activity_type_rematch_test.sql` — 10 tests
 

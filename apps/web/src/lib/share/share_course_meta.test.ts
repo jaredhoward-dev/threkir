@@ -46,6 +46,8 @@ function c(over: Partial<SharedCourse> = {}): SharedCourse {
 				{ lat: 37.1, lng: -77.5, ele: null },
 				{ lat: 37.2, lng: -77.6, ele: 12 },
 			],
+			start_gate: null,
+			end_gate: null,
 		},
 		park: {
 			slug: 'fixture-state-park',

@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { readPayload, readRelease } from './load.mjs';
+import { unitsMissingName } from './lib/catalogue_payload.mjs';
 import { catalogueSyncSql, parkDirsFromManifests, parsePublisher, splitByRelease } from './lib/catalogue_sync.mjs';
 import { stageScript } from '../prod_sync/lib/stages.mjs';
 
@@ -57,11 +58,18 @@ export function parkCatalogueStage({ root = CATALOGUE_ROOT, publisherFile = PUBL
 	const courses = (n) => `${n} course${n === 1 ? '' : 's'}`;
 	const loaded = `${live.length} park(s): ${live.map((p) => `${p.park.slug} (${courses(p.courses.length)}${p.held ? `, ${p.held.length} held` : ''})`).join(', ') || 'none'}`;
 	const held = staged.map((s) => `${s.park} (${s.courses.length === 1 ? s.courses[0] : courses(s.courses.length)}): ${s.reason}`);
+	// A warning, not a refusal: a unit needs its name once a collection lists
+	// it, and the official catalogue check refuses that collection (§ 2890).
+	const unnamed = unitsMissingName(live.map((p) => p.park));
+	const notes = [
+		held.length > 0 ? `${loaded}. Held out of the load: ${held.join('; ')}` : loaded,
+		...(unnamed.length > 0 ? [`Warning: ${unnamed.length} NPS unit(s) loaded as several parks carry no shared unit_name: ${unnamed.join(', ')}`] : []),
+	];
 	return {
 		id: 'park-catalogue',
 		title: 'Park catalogue',
 		sql: catalogueSyncSql(live, publisher, staged),
-		note: held.length > 0 ? `${loaded}. Held out of the load: ${held.join('; ')}` : loaded,
+		note: notes.join('. '),
 	};
 }
 

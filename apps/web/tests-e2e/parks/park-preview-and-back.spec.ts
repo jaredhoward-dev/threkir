@@ -5,8 +5,10 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * The park page's course preview and the back links around it: a card
- * previews its course on the page (the map, the facts, where to start and
- * a Board button) with the choice kept in `?course=`, and back goes
+ * previews its course on the page (the map, the facts, where to start,
+ * Directions to the start and Course details) with the choice kept in
+ * `?course=`, a second click on the picked card opens its course page, a
+ * closed course's preview gives no directions, and back goes
  * where the reader came from, Races & courses with its `show=courses`
  * included, falling back to Races & courses on a direct link.
  *
@@ -22,6 +24,7 @@ const PARK_SLUG = `e2e-preview-park-${TAG}`;
 const PARK_NAME = `E2E Preview State Park ${TAG}`;
 const PARK_PATH = `/parks/us-va/${PARK_SLUG}`;
 const START_NOTE = 'Start at the boat-ramp lot.';
+const CLOSED_NOTE = 'Closed for bridge repairs.';
 
 const COURSES = [
 	// Trimmed to "Lakeside Loop" both would read the same, so each keeps its
@@ -184,13 +187,16 @@ test.describe('park preview and back', () => {
 		await expect(preview.getByTestId('park-course-preview-laps')).toHaveText('2 × 5 km');
 		await expect(preview.getByTestId('park-course-preview-shape')).toHaveText('Loop');
 		await expect(preview.getByTestId('park-course-preview-start')).toHaveText(START_NOTE);
-		const board = preview.getByRole('link', { name: 'Board' });
-		await expect(board).toHaveAttribute('href', `${PARK_PATH}/10k`);
+		const details = preview.getByRole('link', { name: 'Course details' });
+		await expect(details).toHaveAttribute('href', `${PARK_PATH}/10k`);
 
-		// Tapping the picked card again keeps the preview: only Close or Escape close it.
+		// Tapping the picked card again opens its course page, and back from
+		// there returns to the preview.
 		await pick.click();
+		await page.waitForURL(`**${PARK_PATH}/10k`);
+		await page.getByTestId('park-course-back').click();
+		await page.waitForURL(`**${PARK_PATH}?course=10k`);
 		await expect(preview).toBeVisible();
-		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}\\?course=10k$`));
 
 		await page.reload();
 		await expect(page.getByTestId('park-course-preview').getByRole('heading', { level: 2 })).toHaveText(
@@ -204,7 +210,7 @@ test.describe('park preview and back', () => {
 		await expect(page.getByTestId('park-course-card').nth(1).locator('button.lc-tap')).toBeFocused();
 	});
 
-	test('the preview closes from its button, and Board opens the course', async ({ page }) => {
+	test('the preview closes from its button, and Course details opens the course', async ({ page }) => {
 		await page.goto(`${PARK_PATH}?course=5k`);
 		const preview = page.getByTestId('park-course-preview');
 		await expect(preview).toBeVisible({ timeout: 15_000 });
@@ -212,13 +218,39 @@ test.describe('park preview and back', () => {
 		await expect(preview).toHaveCount(0);
 
 		await page.getByTestId('park-course-card').first().locator('button.lc-tap').click();
-		await page.getByTestId('park-course-preview').getByRole('link', { name: 'Board' }).click();
+		await page.getByTestId('park-course-preview').getByRole('link', { name: 'Course details' }).click();
 		await page.waitForURL(`**${PARK_PATH}/5k`);
 		// Back from the course pops to the park with the preview as it was.
 		await page.getByTestId('park-course-back').click();
 		await page.waitForURL(`**${PARK_PATH}?course=5k`);
 		await expect(page.getByTestId('park-course-preview')).toBeVisible();
 		await expect(page.getByTestId('park-back')).toHaveAccessibleName('Races & courses');
+	});
+
+	test('picking one card and then another previews the second without opening a course page, and Escape closes it', async ({
+		page,
+	}) => {
+		await page.goto(PARK_PATH);
+		const cards = page.getByTestId('park-course-card');
+		await expect(cards).toHaveCount(2, { timeout: 15_000 });
+		const first = cards.nth(0).locator('button.lc-tap');
+		const second = cards.nth(1).locator('button.lc-tap');
+		const heading = page.getByTestId('park-course-preview').getByRole('heading', { level: 2 });
+
+		await first.click();
+		await expect(heading).toHaveText(COURSES[0].shown);
+		await second.click();
+		await expect(heading).toHaveText(COURSES[1].shown);
+		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}\\?course=10k$`));
+		await expect(second).toHaveAttribute('aria-pressed', 'true');
+		await expect(first).not.toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('park-course-back')).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1, name: PARK_NAME })).toBeVisible();
+
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('park-course-preview')).toHaveCount(0);
+		await expect(page).toHaveURL(new RegExp(`${PARK_PATH}$`));
+		await expect(second).toBeFocused();
 	});
 
 	test('back closes an opened preview, and the park back link steps over it', async ({ page }) => {
@@ -252,5 +284,35 @@ test.describe('park preview and back', () => {
 		const preview = await page.getByTestId('park-course-preview').boundingBox();
 		expect((preview?.y ?? 0) > (frame?.y ?? 0) + (frame?.height ?? 0) - 1, 'the preview sits under the map').toBe(true);
 		await expect(page.getByTestId('park-website')).toHaveCount(0);
+	});
+
+	test("a closed course's preview gives no directions, and Course details is its filled action", async ({ page }) => {
+		const admin = getAdminClient();
+		const closed = await admin
+			.from('park_courses')
+			.update({ status: 'closed', status_note: CLOSED_NOTE })
+			.eq('park_id', parkId as string)
+			.eq('slug', '10k');
+		if (closed.error) throw closed.error;
+		try {
+			await page.goto(`${PARK_PATH}?course=10k`);
+			const preview = page.getByTestId('park-course-preview');
+			await expect(preview.getByTestId('park-course-preview-closed')).toHaveText(CLOSED_NOTE, { timeout: 15_000 });
+			await expect(preview.getByTestId('park-course-preview-status')).toHaveText('Closed');
+			await expect(preview.getByTestId('park-course-preview-directions')).toHaveCount(0);
+			await expect(preview.getByTestId('park-course-preview-start')).toHaveCount(0);
+			const details = preview.getByTestId('park-course-preview-open');
+			await expect(details).toHaveAccessibleName('Course details');
+			await expect(details).toHaveClass(/btn-primary/);
+			await expect(details).not.toHaveClass(/btn-outline/);
+			await expect(preview.locator('.btn-primary')).toHaveCount(1);
+		} finally {
+			const reopened = await admin
+				.from('park_courses')
+				.update({ status: 'open', status_note: null })
+				.eq('park_id', parkId as string)
+				.eq('slug', '10k');
+			if (reopened.error) throw reopened.error;
+		}
 	});
 });

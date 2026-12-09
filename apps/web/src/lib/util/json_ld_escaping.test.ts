@@ -160,6 +160,8 @@ const REGISTER: Record<string, Record<string, () => string>> = {
 						elevation_m: null,
 						surface: INJ,
 						waypoints: [{ lat: 37.1, lng: -77.5, ele: null }],
+						start_gate: null,
+						end_gate: null,
 					},
 					park: {
 						slug: 'p',

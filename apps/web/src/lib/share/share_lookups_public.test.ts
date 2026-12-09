@@ -180,6 +180,7 @@ test('course: reads park_courses with inner joins on its park and segment, keyed
 	const select = requests[0].searchParams.get('select') ?? '';
 	assert.match(select, /global_segments!inner\(/);
 	assert.match(select, /parks!inner\(/);
+	assert.match(select, /start_gate_lat,start_gate_lng,end_gate_lat,end_gate_lng\)/);
 	// Nothing about a runner: no effort, board or profile is read.
 	assert.doesNotMatch(select, /effort|user_id|display_name|profile/);
 	assert.equal(requests[0].searchParams.get('slug'), 'eq.lake-loop');
@@ -241,6 +242,10 @@ test('course: a row maps onto the course, its segment geometry and its park', as
 						elevation_m: null,
 						surface: 'trail',
 						waypoints: [{ lat: 37.1, lng: -77.5 }, { lat: 'x', lng: 1 }, { lat: 37.2, lng: -77.6, ele: 3 }],
+						start_gate_lat: 37.10002,
+						start_gate_lng: -77.50003,
+						end_gate_lat: null,
+						end_gate_lng: -77.6,
 					},
 					parks: {
 						slug: 'fixture-state-park',
@@ -261,6 +266,10 @@ test('course: a row maps onto the course, its segment geometry and its park', as
 		{ lat: 37.1, lng: -77.5, ele: null },
 		{ lat: 37.2, lng: -77.6, ele: 3 },
 	]);
+	// The stored start line's centre, as the course page gives it; half a
+	// finish line is no point.
+	assert.deepEqual(course?.segment.start_gate, { lat: 37.10002, lng: -77.50003 });
+	assert.equal(course?.segment.end_gate, null);
 	assert.equal(course?.park.name, 'Fixture State Park');
 	assert.equal(course?.laps, 2);
 	assert.equal(course?.attribution, '© OpenStreetMap contributors (ODbL)');

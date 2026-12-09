@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { boundsOf, courseSearch, selectedCourseSlug, startSentence } from './course_preview';
+import { boundsOf, courseSearch, searchedCourseSlug, selectedCourseSlug, startSentence } from './course_preview';
+import { parkSearchTerms } from './any_time_courses';
 import type { GuideFormat, RouteGuide } from './route_guide';
 
 const SLUGS = ['5k', '10k', 'beaver-lake'];
@@ -19,6 +20,49 @@ test('courseSearch: sets or clears course and keeps the rest', () => {
 	assert.equal(courseSearch('?course=5k', null), '');
 	assert.equal(courseSearch('?period=2026&course=5k', null), '?period=2026');
 	assert.equal(courseSearch('?period=2026', 'a b'), '?period=2026&course=a+b');
+});
+
+test('searchedCourseSlug: the one course the words name, never the park itself', () => {
+	const park = { name: 'Pocahontas State Park', regionCode: 'US-VA' };
+	const courses = [
+		{ slug: 'beaver-lake', name: 'Beaver Lake Trail' },
+		{ slug: '5k', name: 'Swift Creek 5 km' },
+		{ slug: '10k', name: 'Swift Creek 10 km' },
+	];
+	const slug = (query: string) => searchedCourseSlug(parkSearchTerms(query), park, courses);
+	assert.equal(slug('beaver'), 'beaver-lake');
+	assert.equal(slug('pocahontas beaver'), 'beaver-lake');
+	// The park's own name or place: the park, with nothing picked.
+	assert.equal(slug('pocahontas'), null);
+	assert.equal(slug('virginia'), null);
+	// Two courses match, so there is no one course to open.
+	assert.equal(slug('swift'), null);
+	assert.equal(slug(''), null);
+	assert.equal(slug('nowhere'), null);
+	assert.equal(searchedCourseSlug(['beaver'], park, []), null);
+});
+
+test('selectedCourseSlug: a slug the park no longer has selects nothing', () => {
+	assert.equal(selectedCourseSlug('?course=retired-loop', SLUGS), null);
+	assert.equal(selectedCourseSlug('?period=2026&course=retired-loop', SLUGS), null);
+	assert.equal(selectedCourseSlug('?course=5k', []), null);
+	// Never a near miss: the slug is matched whole.
+	assert.equal(selectedCourseSlug('?course=5', SLUGS), null);
+	assert.equal(selectedCourseSlug('?course=5K', SLUGS), null);
+});
+
+test('searchedCourseSlug: words in both the park name and one course name open the park, not the course', () => {
+	const park = { name: 'Beaver Creek State Park', regionCode: 'US-VA' };
+	const courses = [
+		{ slug: 'beaver-lake', name: 'Beaver Lake Trail' },
+		{ slug: 'ridge', name: 'Ridge Loop' },
+	];
+	const slug = (query: string) => searchedCourseSlug(parkSearchTerms(query), park, courses);
+	assert.equal(slug('beaver'), null);
+	assert.equal(slug('beaver creek'), null);
+	// A word only the course has still finds it.
+	assert.equal(slug('beaver lake'), 'beaver-lake');
+	assert.equal(slug('ridge'), 'ridge');
 });
 
 test('boundsOf: frames every real point and skips the rest', () => {

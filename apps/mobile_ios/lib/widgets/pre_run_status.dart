@@ -10,6 +10,8 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
+import '../live_course_timing.dart'
+    show CourseInStartBox, CourseToFinish, CourseToStart, courseApproach;
 import '../map_tile_readiness.dart';
 import '../pre_run_status.dart';
 import '../preferences.dart' show UnitFormat;
@@ -38,6 +40,10 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 /// the foreground) and stops the moment either changes, or the page leaves
 /// idle and this sliver is disposed. RunRecorder opens its own stream at the
 /// countdown.
+/// The idle map frames the runner and a followed course's start together
+/// up to this far apart; further off, the chip alone says how far.
+const double kPreRunStartInViewM = 5000;
+
 class PreRunStatusSliver extends StatefulWidget {
   const PreRunStatusSliver({
     super.key,
@@ -431,6 +437,19 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     final current = _fix != null && gps != PreRunGps.searching;
     // The visible "±" is read as an accuracy sentence instead.
     final chip = MapOverlayChip(label: label, leading: Icon(icon, size: 14));
+    final boxes = widget.courseBoxes;
+    final approach = boxes == null || !current
+        ? null
+        : courseApproach(
+            boxes.start, boxes.finish, position.latitude, position.longitude);
+    final courseLabel = switch (approach) {
+      CourseToStart(:final metres) =>
+        l10n.runCourseToStart(UnitFormat.shortDistance(metres, widget.unit)),
+      CourseInStartBox() => l10n.runCourseInStartBox,
+      CourseToFinish() || null => null,
+    };
+    final startInView =
+        approach is CourseToStart && approach.metres <= kPreRunStartInViewM;
     return _StageFrame(
       child: Stack(
         children: [
@@ -443,6 +462,9 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               plannedRoute: widget.plannedRoute,
               offlinePackRouteId: widget.offlinePackRouteId,
               courseBoxes: widget.courseBoxes,
+              keepInView: startInView
+                  ? Waypoint(lat: boxes!.start.lat, lng: boxes.start.lng)
+                  : null,
               interactive: false,
               tileHealth: _tiles,
               coarsePosition: !current,
@@ -454,15 +476,29 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
             top: AppSpace.smPlus,
             left: AppSpace.smPlus,
             right: AppSpace.smPlus,
-            child: Center(
-              child: a11y == null
-                  ? Semantics(container: true, child: chip)
-                  : Semantics(
-                      container: true,
-                      label: a11y,
-                      excludeSemantics: true,
-                      child: chip,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                a11y == null
+                    ? Semantics(container: true, child: chip)
+                    : Semantics(
+                        container: true,
+                        label: a11y,
+                        excludeSemantics: true,
+                        child: chip,
+                      ),
+                if (courseLabel != null) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  Semantics(
+                    container: true,
+                    child: MapOverlayChip(
+                      key: const ValueKey('pre-run-course-chip'),
+                      label: courseLabel,
+                      leading: const Icon(Icons.flag_outlined, size: 14),
                     ),
+                  ),
+                ],
+              ],
             ),
           ),
           if (_tiles.unavailable)

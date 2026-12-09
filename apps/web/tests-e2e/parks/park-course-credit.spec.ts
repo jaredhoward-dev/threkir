@@ -8,7 +8,9 @@ import { USER_A, USER_B } from '../fixtures/users';
  * its segment's or route's description (issue #1352, decisions § 2438), so
  * the two pages that show a park course outside its own page read the
  * column: the catalogue segment page and the official route page each show
- * the credit once, and an ordinary route shows none.
+ * the credit once, and an ordinary route shows none. Its course is the one
+ * planted with a route to open, so the course page's filled action is
+ * checked here too.
  *
  * Fixtures sit at (51, 11), which no seed row or other spec touches, inside a
  * club this spec verifies with the service role.
@@ -126,6 +128,20 @@ test.describe('park course credit (web)', () => {
 			'href',
 			`/parks/us-va/e2e-credit-park-${TAG}/credit-loop`,
 		);
+	});
+
+	test('on the course page the way to the start is the one filled action, over See the route and the GPX', async ({
+		page,
+	}) => {
+		await page.goto(`/parks/us-va/e2e-credit-park-${TAG}/credit-loop`);
+		const directions = page.getByTestId('park-course-ends-get-directions');
+		await expect(directions).toHaveClass(/btn-primary/, { timeout: 15_000 });
+		const route = page.getByTestId('park-course-route');
+		await expect(route).toHaveAttribute('href', `/routes/${ROUTE_ID}`);
+		await expect(route).toHaveClass(/btn-outline/);
+		await expect(route).not.toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('park-course-gpx')).toHaveClass(/btn-outline/);
+		await expect(page.locator('.course-layout .btn-primary')).toHaveCount(1);
 	});
 
 	test('the official route page shows the course credit; an ordinary route shows none', async ({ page }) => {
