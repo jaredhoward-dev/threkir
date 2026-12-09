@@ -12764,6 +12764,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get liveRunMapRecentre => 'Centrar en mi ubicación';
 
   @override
+  String get liveRunMapHeadingUp => 'Dirección arriba';
+
+  @override
   String get ttsRunStarted => 'Carrera iniciada';
 
   @override

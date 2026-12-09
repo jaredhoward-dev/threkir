@@ -12644,6 +12644,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveRunMapRecentre => 'Re-centre on my location';
 
   @override
+  String get liveRunMapHeadingUp => 'Heading up';
+
+  @override
   String get ttsRunStarted => 'Run started';
 
   @override

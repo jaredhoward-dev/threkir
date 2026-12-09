@@ -513,6 +513,14 @@ The first fix snaps (no animation). Same-target fixes are ignored.
 
 `run_screen.dart` measures the actual `CollapsiblePanel` height with `_LaidOutSizeReporter`, a proxy render object that reports its child's size after every layout that changes it, the first layout included, and adopts it in a post-frame `setState` (a `setState` from inside layout asserts). The same height places the map credit (`MapAttribution.bottomInset`), the re-centre button and the bottom utility stack, so when the panel collapses the camera offset shrinks and the dot re-centres in the freed space automatically. It used to listen for `SizeChangedLayoutNotification`, which never fires for a widget's first layout; since the panel rarely resizes after it, most runs kept the initial 300 px guess, and once the panel grew past that the licence-required map credit was drawn behind it.
 
+### Heading-up camera (#1589, decisions § 2894)
+
+While `LiveRunMap` follows the runner and `headingUp` is on, the camera turns so the direction of travel is at the top, the way a car's navigation map does. The heading comes from the recorder's fixes, not the magnetometer: `lib/map_heading.dart` (pure Dart, no Flutter imports) takes the great-circle bearing between consecutive fixes, folds it into an exponential average across the 359 → 0 wrap (`HeadingSmoother`, α = 0.35), holds the last heading while stopped (a fix slower than 1 m/s or closer than 3 m to the last one), and only hands the map a new heading once it differs from the last one by 5°, so GPS jitter does not swing the screen. Until two moving fixes have arrived the map is north-up. `rotationForHeading` turns the heading into flutter_map's clockwise camera rotation (`-heading`).
+
+The turn rides the blue-dot tween: `_feedHeading` records the new target rotation when a fix lands and `_onPositionTick` interpolates the camera rotation by the shortest arc alongside the position, so the map swings over the same 900 ms the dot glides. `_moveCamera` applies it through `MapController.rotate` after the move, inside its own try/catch with a `debugPrint`: a failed turn leaves the map north-up and never reaches the trace, the distance or the clock (L2). The runner dot, the live checkpoints, the course markers and the distance markers are `MarkerLayer(rotate: true)` so they stay upright; the course lines, the lead-in and the start / finish boxes are map layers and turn with the map. A user pan or rotate gesture latches follow off exactly as before; re-centring resumes the turn on the next fix. The summary map (`followRunner: false`) is always north-up.
+
+The compass control (`MapControlButton`, `explore` glyph north-up, `near_me` heading-up, labelled "Heading up", heard as a toggle) sits above the re-centre slot and flips `Preferences.mapHeadingUp`, a per-device preference that defaults to heading-up ([settings.md § Device-local](../backend/settings.md#device-local-pairing-prefs-not-in-the-synced-bag)). `run_screen.dart` passes it with a `ListenableBuilder` over the preferences, and hides the control during the countdown.
+
 ---
 
 ## Pause: manual only, moving time derived
@@ -615,7 +623,7 @@ The recording stack is organised so a failure at a higher layer cannot break a l
 | **L0 — Clock** | `Stopwatch` only | The Dart VM dies. That's it. |
 | **L1a — Pedometer distance** | L0 + accelerometer | Phone lacks a step sensor. Used as the indoor-run fallback. |
 | **L1b — GPS distance + pace** | L0 + location services + permission + signal | Location off, permission denied, sky blocked. Falls back to L1a. |
-| **L2 — Live map tiles + polyline** | L1b + network or tile cache + `flutter_map` | Offline and no cached tiles, or a `flutter_map` crash. Caught by the error boundary (row 15) so L0/L1 stay visible. |
+| **L2 — Live map tiles + polyline** | L1b + network or tile cache + `flutter_map` | Offline and no cached tiles, or a `flutter_map` crash. Caught by the error boundary (row 15) so L0/L1 stay visible. The heading-up turn is its own try/catch inside this layer: a failed rotate leaves the map north-up (§ Heading-up camera). |
 | **L3 — Route overlay** | L2 + a selected `Route` | Usually silent — no route, no overlay. |
 | **L4 — Auxiliary effects** | Everything above + TTS + network + pedometer + BLE HR + platform channels | Individually wrapped in try/catch (row 13) so a single failure (e.g. TTS init error) doesn't bring down L0–L2. |
 

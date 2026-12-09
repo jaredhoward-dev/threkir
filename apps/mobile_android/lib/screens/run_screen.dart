@@ -6137,20 +6137,27 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // recording starts (_onSnapshot writes both).
         ValueListenableBuilder<_LiveStats>(
           valueListenable: _statsNotifier,
-          builder: (context, stats, _) => LiveRunMap(
-            track: stats.track,
-            currentPosition: stats.currentPosition ?? _currentPosition,
-            plannedRoute:
-                _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
-            liveCheckpoints: isCountdown ? const [] : _liveCheckpointMarks(),
-            offlinePackRouteId: _selectedRoute?.id,
-            bottomPadding: isCountdown ? 0 : _statsOverlayHeight,
-            activity: isCountdown ? null : _activityType,
-            ghostPosition: _computeGhostPosition(),
-            approximateLocation: !isCountdown && _preciseLocationOff,
-            courseStartGate: _raceCourse?.startGate,
-            courseFinishGate: _raceCourse?.finishGate,
-            courseBoxes: _courseBoxes,
+          builder: (context, stats, _) => ListenableBuilder(
+            listenable: widget.preferences,
+            builder: (context, _) => LiveRunMap(
+              track: stats.track,
+              currentPosition: stats.currentPosition ?? _currentPosition,
+              plannedRoute:
+                  _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
+              liveCheckpoints:
+                  isCountdown ? const [] : _liveCheckpointMarks(),
+              offlinePackRouteId: _selectedRoute?.id,
+              bottomPadding: isCountdown ? 0 : _statsOverlayHeight,
+              activity: isCountdown ? null : _activityType,
+              ghostPosition: _computeGhostPosition(),
+              approximateLocation: !isCountdown && _preciseLocationOff,
+              courseStartGate: _raceCourse?.startGate,
+              courseFinishGate: _raceCourse?.finishGate,
+              courseBoxes: _courseBoxes,
+              headingUp: widget.preferences.mapHeadingUp,
+              onHeadingUpChanged:
+                  isCountdown ? null : widget.preferences.setMapHeadingUp,
+            ),
           ),
         ),
 

@@ -19936,6 +19936,12 @@ abstract class AppLocalizations {
   /// **'Re-centre on my location'**
   String get liveRunMapRecentre;
 
+  /// Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up
+  ///
+  /// In en, this message translates to:
+  /// **'Heading up'**
+  String get liveRunMapHeadingUp;
+
   /// Spoken cue when a run starts
   ///
   /// In en, this message translates to:

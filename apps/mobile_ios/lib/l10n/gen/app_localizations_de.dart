@@ -12777,6 +12777,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';
 
   @override
+  String get liveRunMapHeadingUp => 'Laufrichtung oben';
+
+  @override
   String get ttsRunStarted => 'Lauf gestartet';
 
   @override
