@@ -1200,6 +1200,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         lat: pos.lat,
         lng: pos.lng,
         speedMps: pos.speedMps,
+        courseDeg: pos.bearingDeg,
       );
       _rotationStart = _rotation;
       _rotationEnd = rotationForHeading(heading);

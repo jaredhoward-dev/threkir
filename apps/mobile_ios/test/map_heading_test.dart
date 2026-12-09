@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/map_heading.dart';
@@ -46,7 +48,7 @@ void main() {
       expect(s.heading, held);
     });
 
-    test('holds the last heading when fixes are closer than 3 m', () {
+    test('holds the last heading when fixes are closer than the baseline', () {
       final s = HeadingSmoother();
       s.update(lat: 51.5, lng: -0.1);
       s.update(lat: 51.5001, lng: -0.1);
@@ -99,6 +101,53 @@ void main() {
         s.update(lat: 51.5001, lng: -0.1 + i * 0.0001);
       }
       expect(s.heading, closeTo(90, 5));
+    });
+
+    test('a fix carrying its own course is believed over the position bearing',
+        () {
+      final s = HeadingSmoother();
+      expect(s.update(lat: 51.5, lng: -0.1, courseDeg: 90), closeTo(90, 0.01));
+      s.update(lat: 51.5001, lng: -0.1, courseDeg: 90);
+      expect(s.heading, closeTo(90, 0.01));
+    });
+
+    test('without a course, the position bearing waits for a 10 m baseline',
+        () {
+      final s = HeadingSmoother();
+      s.update(lat: 51.5, lng: -0.1);
+      expect(s.update(lat: 51.50004, lng: -0.1), isNull, reason: '4.4 m');
+      expect(s.update(lat: 51.50008, lng: -0.1), isNull, reason: '8.9 m');
+      expect(s.update(lat: 51.5001, lng: -0.1), closeTo(0, 0.01),
+          reason: '11.1 m');
+    });
+
+    test('scattered fixes on a straight road hold the heading within bounds',
+        () {
+      // 1 Hz at 3 m/s due north with about 3 m of scatter per axis on each
+      // fix, from a fixed-seed generator so the run is the same every time.
+      var seed = 12345;
+      double noise() {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return (seed / 0x7fffffff - 0.5) * 2 * 3 * 1.7320508;
+      }
+
+      final byPosition = HeadingSmoother();
+      final byCourse = HeadingSmoother();
+      var worstPosition = 0.0;
+      var worstCourse = 0.0;
+      for (var i = 0; i < 240; i++) {
+        final north = i * 3.0 + noise();
+        final east = noise();
+        final lat = 51.5 + north / 111_320;
+        final lng = -0.1 + east / 69_300;
+        final a = byPosition.update(lat: lat, lng: lng, speedMps: 3);
+        if (a != null) worstPosition = math.max(worstPosition, headingDelta(0, a).abs());
+        final c = byCourse.update(
+            lat: lat, lng: lng, speedMps: 3, courseDeg: 360 + noise());
+        if (c != null) worstCourse = math.max(worstCourse, headingDelta(0, c).abs());
+      }
+      expect(worstPosition, lessThan(30), reason: '$worstPosition');
+      expect(worstCourse, lessThan(6), reason: '$worstCourse');
     });
 
     test('reset forgets everything', () {

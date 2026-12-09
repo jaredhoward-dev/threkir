@@ -37,54 +37,74 @@ double _distanceMetres(double lat1, double lng1, double lat2, double lng2) {
 
 /// Turns a run's GPS fixes into the heading a heading-up map should face.
 ///
-/// The bearing is taken between consecutive fixes rather than read from the
-/// magnetometer, so it is the direction the runner is actually moving in and
-/// is unaffected by how the phone is held. Each new bearing is folded into an
-/// exponential average across the 359 -> 0 wrap; a fix slower than
-/// [stoppedSpeedMps] or closer than [stoppedDistanceM] to the last one is a
-/// standstill, where GPS scatter would spin the map, so the last heading is
-/// held. The map is only told a new heading once it differs from the last
-/// one it was told by [minChangeDeg], so jitter does not swing it.
+/// The heading is the direction the runner is actually moving in, never the
+/// magnetometer's, so it is unaffected by how the phone is held. A fix that
+/// carries the chip's own course over ground ([courseDeg], the Doppler
+/// bearing the recorder keeps as `Waypoint.bearingDeg`) gives it directly;
+/// a fix without one gives it as the bearing from the last anchored fix,
+/// which is only moved on once the runner is [minBaselineM] from it: the
+/// bearing between two fixes a few metres apart is mostly position error (a
+/// 3 m baseline under 3 m of scatter per fix is good to about 55 degrees),
+/// while a 10 m one is good to about 20 degrees before smoothing. Each new
+/// bearing is folded into an exponential average across the 359 -> 0 wrap;
+/// a fix slower than [stoppedSpeedMps] is a standstill, where GPS scatter
+/// would spin the map, so the last heading is held. The map is only told a
+/// new heading once it differs from the last one it was told by
+/// [minChangeDeg], so jitter does not swing it.
 ///
-/// [heading] is null until two moving fixes have arrived: the map stays
+/// [heading] is null until a moving fix has given a bearing: the map stays
 /// north-up until the direction of travel is known.
 class HeadingSmoother {
   HeadingSmoother({
     this.alpha = 0.35,
     this.stoppedSpeedMps = 1.0,
-    this.stoppedDistanceM = 3.0,
+    this.minBaselineM = 10.0,
     this.minChangeDeg = 5.0,
   });
 
   final double alpha;
   final double stoppedSpeedMps;
-  final double stoppedDistanceM;
+  final double minBaselineM;
   final double minChangeDeg;
 
-  double? _lastLat;
-  double? _lastLng;
+  double? _anchorLat;
+  double? _anchorLng;
   double? _smoothed;
   double? _applied;
 
   /// The heading the map should face, or null for north-up.
   double? get heading => _applied;
 
-  /// Feeds a fix and returns [heading] after it.
-  double? update({required double lat, required double lng, double? speedMps}) {
-    final lastLat = _lastLat;
-    final lastLng = _lastLng;
-    if (lastLat == null || lastLng == null) {
-      _lastLat = lat;
-      _lastLng = lng;
-      return _applied;
+  /// Feeds a fix and returns [heading] after it. [courseDeg] is the fix's own
+  /// course over ground when the chip reported one.
+  double? update({
+    required double lat,
+    required double lng,
+    double? speedMps,
+    double? courseDeg,
+  }) {
+    final anchorLat = _anchorLat;
+    final anchorLng = _anchorLng;
+    if (anchorLat == null || anchorLng == null) {
+      _anchorLat = lat;
+      _anchorLng = lng;
     }
     if (speedMps != null && speedMps < stoppedSpeedMps) return _applied;
-    if (_distanceMetres(lastLat, lastLng, lat, lng) < stoppedDistanceM) {
+    final moved = anchorLat == null || anchorLng == null
+        ? 0.0
+        : _distanceMetres(anchorLat, anchorLng, lat, lng);
+    if (moved >= minBaselineM) {
+      _anchorLat = lat;
+      _anchorLng = lng;
+    }
+    final double bearing;
+    if (courseDeg != null && courseDeg.isFinite) {
+      bearing = normalizeHeading(courseDeg);
+    } else if (moved >= minBaselineM && anchorLat != null && anchorLng != null) {
+      bearing = bearingBetween(anchorLat, anchorLng, lat, lng);
+    } else {
       return _applied;
     }
-    final bearing = bearingBetween(lastLat, lastLng, lat, lng);
-    _lastLat = lat;
-    _lastLng = lng;
     final prev = _smoothed;
     final next = prev == null
         ? bearing
@@ -99,8 +119,8 @@ class HeadingSmoother {
 
   /// Forgets every fix, for a new run.
   void reset() {
-    _lastLat = null;
-    _lastLng = null;
+    _anchorLat = null;
+    _anchorLng = null;
     _smoothed = null;
     _applied = null;
   }
