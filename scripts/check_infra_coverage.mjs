@@ -130,6 +130,13 @@ import {
   stripComments,
 } from './hcl_lex.mjs';
 
+/// The default (S3) behaviour runs `site_router`, which routes the site's
+/// extensionless paths through the edge route table and carries the same www
+/// redirect as `www_redirect`, the function every other behaviour shares.
+/// `site_router.test.mjs` runs every www case against both files, which is what
+/// keeps the host consolidation one rule across two functions (decisions § 2896).
+export const DEFAULT_ROUTER_SOURCE = 'aws_cloudfront_function.site_router.arn';
+
 export const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const INFRA_DIR = process.env.INFRA_COVERAGE_DIR ?? join(REPO_ROOT, 'infra');
@@ -1044,7 +1051,17 @@ function distributionCoverage(distribution, errors, ok) {
           'duplicate-content split the function exists to close.',
       );
     }
-    for (const source of b.viewerRequestSources) viewerRequestSources.add(source);
+    if (b.pattern === '(default)') {
+      if (b.viewerRequestSources.length > 0 && !b.viewerRequestSources.includes(DEFAULT_ROUTER_SOURCE)) {
+        errors.push(
+          `the default behaviour associates ${b.viewerRequestSources.join(', ')}, not ` +
+            `${DEFAULT_ROUTER_SOURCE}. The S3 site's paths are routed by site_router (prerendered ` +
+            'pages, the app shell, real 404s), which also carries the www redirect.',
+        );
+      }
+    } else {
+      for (const source of b.viewerRequestSources) viewerRequestSources.add(source);
+    }
   }
 
   if (policies.size > 1) {
@@ -1086,13 +1103,14 @@ function distributionCoverage(distribution, errors, ok) {
 
   if (viewerRequestSources.size > 1) {
     errors.push(
-      `the behaviours associate ${viewerRequestSources.size} different viewer-request functions ` +
+      `the non-default behaviours associate ${viewerRequestSources.size} different viewer-request functions ` +
         `(${[...viewerRequestSources].sort().join(', ')}). Every path on this distribution runs the ` +
         'same edge function or the host consolidation is per-path, which nothing states.',
     );
   } else if (viewerRequestSources.size === 1) {
     ok.push(
-      `all ${behaviours.length} cache behaviours: viewer-request function from ${[...viewerRequestSources][0]}`,
+      `all ${behaviours.length - 1} non-default cache behaviours: viewer-request function from ` +
+        `${[...viewerRequestSources][0]}; the default behaviour: ${DEFAULT_ROUTER_SOURCE}`,
     );
   }
   if (originsMissingOac.length === 0 && insecureOrigins.length === 0) {

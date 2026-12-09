@@ -4,7 +4,8 @@
 // nothing here is uploaded; Terraform reads each function's `.js` by name.
 //
 // Deliberately narrow. The runtime is ECMAScript 5.1 plus a subset of later
-// features and has no `Promise`, no timers, no `fetch` and no module system,
+// features: async/await and `Promise`, but no timers, no `fetch`, and no
+// module system beyond the one built-in `cloudfront` module declared below,
 // which `tsconfig.cloudfront.json` expresses with `lib: es5` and `types: []`.
 // This file adds back only what CloudFront documents as present, so reaching
 // for anything else is an error here instead of a 5xx at the edge.
@@ -53,4 +54,17 @@ interface CloudFrontEvent {
 	viewer: { ip: string };
 	request: CloudFrontRequest;
 	response?: CloudFrontResponse;
+}
+
+/**
+ * The runtime's one module: the KeyValueStore associated with the function.
+ * `get` rejects on a missing key, so callers test `exists` first.
+ */
+declare module 'cloudfront' {
+	interface KeyValueStoreHandle {
+		get(key: string): Promise<string>;
+		exists(key: string): Promise<boolean>;
+	}
+	const cf: { kvs(id?: string): KeyValueStoreHandle };
+	export default cf;
 }

@@ -80,7 +80,11 @@ function distribution(over = {}) {
     originsMissingOac: [],
     insecureOrigins: [],
     behaviours: [
-      behaviour({ pattern: '(default)', origin: 's3-site' }),
+      behaviour({
+        pattern: '(default)',
+        origin: 's3-site',
+        viewerRequestSources: ['aws_cloudfront_function.site_router.arn'],
+      }),
       behaviour(),
     ],
     headerPolicies: new Map([['security', { csp: true, permissionsPolicy: true }]]),
@@ -413,16 +417,41 @@ test('a behaviour with no viewer-request function association is reported', () =
   assert.ok(has(errors, /"\/share\/new\/\*": no viewer-request function_association/), errors.join('\n'));
 });
 
-test('two behaviours associating different viewer-request functions are reported', () => {
+test('two non-default behaviours associating different viewer-request functions are reported', () => {
   const { errors } = run({
     distribution: distribution({
       behaviours: [
         behaviour(),
+        behaviour({ pattern: '/share/run/*' }),
         behaviour({ pattern: '/og/run/*', viewerRequestSources: ['local.other_associations'] }),
       ],
     }),
   });
   assert.ok(has(errors, /2 different viewer-request functions/), errors.join('\n'));
+});
+
+test('the default behaviour must run site_router, not the shared www function', () => {
+  const { errors } = run({
+    distribution: distribution({
+      behaviours: [
+        behaviour({ pattern: '(default)', viewerRequestSources: ['local.www_redirect_associations'] }),
+        behaviour(),
+      ],
+    }),
+  });
+  assert.ok(has(errors, /the default behaviour associates/), errors.join('\n'));
+});
+
+test('the default behaviour on site_router and the rest on www_redirect is clean', () => {
+  const { errors } = run({
+    distribution: distribution({
+      behaviours: [
+        behaviour({ pattern: '(default)', viewerRequestSources: ['aws_cloudfront_function.site_router.arn'] }),
+        behaviour({ pattern: '/share/run/*' }),
+      ],
+    }),
+  });
+  assert.ok(!has(errors, /viewer-request/), errors.join('\n'));
 });
 
 test('an allow-all viewer protocol policy is reported', () => {

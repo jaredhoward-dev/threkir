@@ -2173,6 +2173,49 @@ resource "aws_cloudfront_function" "www_redirect" {
   code    = file("${path.module}/functions/www_redirect.js")
 }
 
+# The edge route table (decisions § 2896). `site_router` on the default (S3)
+# behaviour reads it to decide what an extensionless path is: a prerendered
+# page is served from its `.html` file, an app route gets /200.html, anything
+# else is a real 404 instead of the shell at 200. The web release writes the
+# keys (apps/web/scripts/sync_edge_routes.mjs), so a new app route never waits
+# on a Terraform apply; Terraform owns only the empty store. Until the first
+# release writes it the router passes every request through unchanged.
+resource "aws_cloudfront_key_value_store" "routes" {
+  name    = "${local.resource_prefix}-routes"
+  comment = "Edge route table for site_router; written by release-web.yml"
+}
+
+resource "aws_cloudfront_function" "site_router" {
+  name                         = "${local.resource_prefix}-site-router"
+  runtime                      = "cloudfront-js-2.0"
+  comment                      = "www->apex redirect, prerendered pages, real 404s for unknown paths"
+  publish                      = true
+  code                         = file("${path.module}/functions/site_router.js")
+  key_value_store_associations = [aws_cloudfront_key_value_store.routes.arn]
+}
+
+# The release role for this env writes this env's table and no other. Granted
+# here rather than in github-oidc because a store's ARN carries a generated id
+# that only exists once this stack is applied (github-oidc is applied first).
+resource "aws_iam_role_policy" "deploy_edge_routes" {
+  role = "threkir-web-deploy-${var.env}"
+  name = "edge-route-table"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid    = "EdgeRouteTable"
+      Effect = "Allow"
+      Action = [
+        "cloudfront:DescribeKeyValueStore",
+        "cloudfront-keyvaluestore:DescribeKeyValueStore",
+        "cloudfront-keyvaluestore:ListKeys",
+        "cloudfront-keyvaluestore:UpdateKeys",
+      ]
+      Resource = aws_cloudfront_key_value_store.routes.arn
+    }]
+  })
+}
+
 # Association list is empty (no www redirect) or a single-element list
 # (associate the function). Consumed by a `dynamic "function_association"`
 # in every cache behavior so the redirect applies to ALL paths, not just
@@ -2316,12 +2359,11 @@ resource "aws_cloudfront_distribution" "this" {
     cache_policy_id            = aws_cloudfront_cache_policy.static.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
 
-    dynamic "function_association" {
-      for_each = local.www_redirect_associations
-      content {
-        event_type   = "viewer-request"
-        function_arn = function_association.value
-      }
+    # site_router carries the www -> apex redirect too, so the default
+    # behaviour takes it in place of www_redirect, in every env.
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.site_router.arn
     }
   }
 
