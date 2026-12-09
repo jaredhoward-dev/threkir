@@ -232,6 +232,15 @@ export const ON_FOOT_MOBILE = 'apps/mobile_android/lib/widgets/run_park_course_a
  * head_to_head, whose catalogue branch counts as a board for provenance
  * (decisions § 2637; its explicit `cycle` mode keeps `state = 'ok'`).
  */
+/**
+ * The functions a board reader may ask the rule through (decisions § 2903):
+ * `private.park_efforts_for` is the one join from a runner's efforts to the
+ * park, unit and course they count on, and the two challenge helpers read it.
+ * Each is a board reader itself, so a carrier that stops asking fails by name.
+ */
+/** @type {readonly string[]} */
+export const RULE_CARRIERS = ['private.park_efforts_for', 'private.park_challenge_items', 'private.park_courses_challenge_value'];
+
 /** @type {readonly string[]} */
 export const BOARD_READERS = [
 	'global_segment_leaderboard',
@@ -246,6 +255,8 @@ export const BOARD_READERS = [
 	'private.refresh_park_month_notices_for_effort',
 	'head_to_head',
 	'private.park_collection_ticks_for',
+	'private.park_efforts_for',
+	'private.park_challenge_items',
 ];
 
 // Every reader must ask `private.effort_counts_on_boards(run_id, state)`, not
@@ -256,6 +267,21 @@ export const BOARD_READERS = [
 // decisions § 2626), which neither `is_on_foot_activity(activity_type)` nor
 // `run_counts_on_boards(run_id)` ever sees.
 const ON_FOOT_RULE_CALL = /private\.effort_counts_on_boards\s*\(/i;
+
+/**
+ * Whether a live function asks the rule, directly or through a RULE_CARRIERS
+ * function that does.
+ * @param {Ctx} ctx @param {string} name @param {Set<string>} seen @returns {boolean}
+ */
+function asksOnFootRule(ctx, name, seen = new Set()) {
+	const live = ctx.sql.live.get(name);
+	if (live === undefined || seen.has(name)) return false;
+	if (ON_FOOT_RULE_CALL.test(live.sql)) return true;
+	seen.add(name);
+	return RULE_CARRIERS.some(
+		(carrier) => carrier !== name && new RegExp(`${carrier.replace('.', '\\.')}\\s*\\(`, 'i').test(live.sql) && asksOnFootRule(ctx, carrier, seen),
+	);
+}
 
 /** @param {Ctx} ctx @returns {Site[]} */
 function onFootRuleSites(ctx) {
@@ -287,7 +313,7 @@ function onFootBoardReaderSites(ctx) {
 	const rule = onFootRuleSites(ctx)[0]?.values ?? [];
 	return BOARD_READERS.map((name) => {
 		const live = ctx.sql.live.get(name);
-		const calls = live !== undefined && ON_FOOT_RULE_CALL.test(live.sql);
+		const calls = asksOnFootRule(ctx, name);
 		return {
 			key: 'on-foot',
 			where: `${name}() in ${live?.file ?? '(no live definition)'}`,
