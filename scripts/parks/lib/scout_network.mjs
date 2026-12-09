@@ -27,6 +27,7 @@
 
 import { JOIN_MAX_M, MOTOR_ACCESS_KEYS, MOTOR_ROADS, footAccessRefusal, footAccessWarning, haversineM, motorRoadClass, pedestrianMotorAccess } from './course_geometry.mjs';
 import { connectorSpecs, connectorWays } from './land_manager_connectors.mjs';
+import { publicParking } from './course_ends.mjs';
 
 /** The OSM highway values a scout treats as trail (sidewalks among footways aside). */
 export const SCOUT_HIGHWAYS = Object.freeze(['footway', 'path', 'track', 'cycleway', 'bridleway', 'pedestrian']);
@@ -90,14 +91,22 @@ export function overpassQuery(where) {
 		'out body;',
 		'>;',
 		'out skel qt;',
+		// Public car parks, so a pick can say how far its start sits from one
+		// (issue #1431); `center` stands in for a lot's outline.
+		`nwr${scope}[amenity=parking];`,
+		'out center;',
 	].join('\n');
 }
 
 /**
- * Ways and nodes from an Overpass JSON response (`out body; >; out skel`).
+ * Ways and nodes from an Overpass JSON response (`out body; >; out skel`),
+ * and the public car parks in it (`amenity=parking`, kept by the gate's
+ * `publicParking` on its own tags, with no grounds to judge it by here), each
+ * at its `center`, the mean of its `geometry`, or its own position. A
+ * response saved before the scout asked for car parks has none.
  *
  * @param {any} body
- * @returns {{ ways: OsmWay[], nodes: Record<string, OsmNode> }}
+ * @returns {{ ways: OsmWay[], nodes: Record<string, OsmNode>, lots: Lot[] }}
  */
 export function parseOverpass(body) {
 	if (!body || !Array.isArray(body.elements)) throw new Error('Overpass response has no elements');
@@ -105,14 +114,32 @@ export function parseOverpass(body) {
 	const ways = [];
 	/** @type {Record<string, OsmNode>} */
 	const nodes = {};
+	/** @type {Lot[]} */
+	const lots = [];
 	for (const el of body.elements) {
-		if (el.type === 'node' && Number.isInteger(el.id) && Number.isFinite(el.lat) && Number.isFinite(el.lon)) {
+		if (el.tags?.amenity === 'parking' && Number.isInteger(el.id)) {
+			const at = lotCentre(el);
+			if (at && publicParking({ tags: el.tags })) lots.push({ id: `${el.type}/${el.id}`, lat: at.lat, lng: at.lng, tags: el.tags });
+		} else if (el.type === 'node' && Number.isInteger(el.id) && Number.isFinite(el.lat) && Number.isFinite(el.lon)) {
 			nodes[String(el.id)] = { lat: el.lat, lon: el.lon };
 		} else if (el.type === 'way' && Number.isInteger(el.id) && Array.isArray(el.nodes) && el.nodes.length >= 2) {
 			ways.push({ id: el.id, nodes: el.nodes, tags: el.tags ?? {} });
 		}
 	}
-	return { ways, nodes };
+	return { ways, nodes, lots };
+}
+
+/** @typedef {{ id: string, lat: number, lng: number, tags: Record<string, string> }} Lot */
+
+/** @param {any} el */
+function lotCentre(el) {
+	const c = el.center ?? (el.type === 'node' ? el : null);
+	if (c && Number.isFinite(c.lat) && Number.isFinite(c.lon)) return { lat: c.lat, lng: c.lon };
+	if (Array.isArray(el.geometry) && el.geometry.length > 0 && el.geometry.every((/** @type {any} */ g) => Number.isFinite(g?.lat) && Number.isFinite(g?.lon))) {
+		const n = el.geometry.length;
+		return { lat: el.geometry.reduce((/** @type {number} */ a, /** @type {any} */ g) => a + g.lat, 0) / n, lng: el.geometry.reduce((/** @type {number} */ a, /** @type {any} */ g) => a + g.lon, 0) / n };
+	}
+	return null;
 }
 
 /**

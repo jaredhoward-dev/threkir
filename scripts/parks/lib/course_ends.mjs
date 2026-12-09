@@ -302,7 +302,7 @@ export function insideRings(p, rings) {
  * the grounds were (no `inside` at all) is judged by its `access` alone, as it
  * was then; `fetch_snapshot.mjs --course-ends-only` brings it up to date.
  *
- * @param {Parking} p
+ * @param {Partial<Parking> & Pick<Parking, 'tags'>} p
  */
 export function publicParking(p) {
 	const access = p.tags.access ?? '';

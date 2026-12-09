@@ -33,7 +33,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-11-20",
+  "snapshot_fetched_at": "2026-12-09",
   "courses": [],
   "race_courses": [
     {
@@ -69,7 +69,7 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/266237940,way/266237950,way/279650389,way/279650390,way/279650391,way/279650392,way/279650395,way/279650397,way/279650398,way/279650399,way/585264337,way/585264622,way/628463297,way/628463299,way/629077955,way/629077956,way/629077957,way/629077958,way/629081206,way/629081695,way/652497512,way/1023792749,way/1023792750,way/1023792751,way/1023792752,way/585264621",
-      "source_checked_at": "2026-11-20",
+      "source_checked_at": "2026-12-09",
       "geojson": "poor-farm-5k.geojson",
       "elevation_m": 62,
       "checkpoints": [
@@ -240,22 +240,15 @@
       "course_shape": "loop",
       "distance_m": 10000,
       "laps": 2,
-      "lap_m": 4854.5,
-      "lead_in_m": 210.1,
-      "start_line_from_lead_in_start_m": 64.6,
+      "lap_m": 4567.1,
+      "lead_in_m": 482.9,
+      "start_line_from_lead_in_start_m": 50,
       "start_finish": {
-        "lat": 37.776771,
-        "lng": -77.539028
+        "lat": 37.781374,
+        "lng": -77.539446
       },
       "surface": "trail",
       "joins": [
-        {
-          "nodes": [
-            2838581297,
-            5593459850
-          ],
-          "gap_m": 0.5
-        },
         {
           "nodes": [
             5593458344,
@@ -265,41 +258,53 @@
         }
       ],
       "geometry_source": "osm",
-      "source_ref": "way/266237940,way/266237950,way/279650389,way/279650390,way/279650391,way/279650392,way/279650395,way/279650397,way/279650398,way/279650399,way/585264337,way/585264622,way/628463297,way/628463299,way/629077955,way/629077956,way/629077957,way/629077958,way/629081206,way/629081695,way/652497512,way/1023792749,way/1023792750,way/1023792751,way/1023792752,way/585264621",
-      "source_checked_at": "2026-11-20",
+      "source_ref": "way/266237940,way/266237943,way/266237950,way/279650389,way/279650390,way/279650392,way/279650393,way/279650394,way/279650395,way/279650401,way/585264337,way/585264621,way/585264622,way/585264623,way/585265316,way/585266870,way/628463290,way/628463292,way/628463297,way/628464258,way/628464261,way/629077956,way/629077957,way/629078485,way/629078486,way/629081205,way/629081206,way/629081209,way/629081211,way/629081695,way/1023792737,way/1023792738,way/1023792739,way/1023792740,way/1023792743,way/1023792744,way/1023792745,way/1023792746,way/1023792747,way/1023792753,way/1023792754",
+      "source_checked_at": "2026-12-09",
       "geojson": "poor-farm-10k.geojson",
-      "elevation_m": 130,
+      "elevation_m": 188,
       "checkpoints": [
         {
-          "lat": 37.780274,
-          "lng": -77.53999
+          "lat": 37.785849,
+          "lng": -77.543502
         },
         {
-          "lat": 37.784966,
-          "lng": -77.54258
+          "lat": 37.777397,
+          "lng": -77.540821
         },
         {
-          "lat": 37.778838,
-          "lng": -77.539236
+          "lat": 37.780649,
+          "lng": -77.540798
         },
         {
-          "lat": 37.776684,
-          "lng": -77.536902
+          "lat": 37.784802,
+          "lng": -77.541509
         },
         {
-          "lat": 37.78409,
-          "lng": -77.543385
+          "lat": 37.779052,
+          "lng": -77.541868
         },
         {
-          "lat": 37.780811,
-          "lng": -77.544031
+          "lat": 37.779038,
+          "lng": -77.538503
         }
       ],
-      "waypoint_count": 603,
+      "start_gate": {
+        "lat": 37.781374,
+        "lng": -77.539446,
+        "bearing_deg": 305,
+        "half_width_m": 15
+      },
+      "end_gate": {
+        "lat": 37.781374,
+        "lng": -77.539446,
+        "bearing_deg": 125,
+        "half_width_m": 15
+      },
+      "waypoint_count": 559,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in the small lot the loop passes within 20 m of, on the park road. The start is in the woods, about 900 m back along the loop from that lot (each lap passes the lot about 900 m in), on a short connector trail off the loop. Check the course map before you set off.",
+        "getting_there": "Park in the lot on the park road that the start trail leaves from (OSM way 264554721); the start is about 25 m along that trail. Check the course map before you set off.",
         "steps": [
           {
             "kind": "start",
@@ -312,33 +317,87 @@
             "rotation": "counterclockwise"
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 146
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
+            "at_m": 66
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 90
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 113
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 433
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 608
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
             "at_m": 621
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 904
+            "at_m": 659
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 160,
+            "at_m": 762
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 996
+            "at_m": 824
           },
           {
             "kind": "crossing",
-            "crossing": "road",
-            "at_m": 1366
+            "crossing": "bridge",
+            "at_m": 825
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1087
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1159
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1328
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1425
           },
           {
             "kind": "checkpoint",
@@ -348,37 +407,15 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 1721
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 1981
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 2318
-          },
-          {
-            "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 2370
+            "at_m": 2339
           },
           {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 2577
-          },
-          {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 2619
+            "kind": "junction",
+            "turn": "left",
+            "name": "Fence Trail",
+            "at_m": 2486
           },
           {
             "kind": "checkpoint",
@@ -388,20 +425,50 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "straight",
             "way": "path",
-            "at_m": 3009
+            "at_m": 2898
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3265
+            "at_m": 3239
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3478
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3668
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3753
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3849
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 3919
           },
           {
             "kind": "crossing",
             "crossing": "road",
-            "at_m": 4169
+            "at_m": 4141
           },
           {
             "kind": "checkpoint",
@@ -413,19 +480,31 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4358
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Muscle Loop",
-            "at_m": 4424
+            "at_m": 4495
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 4911
+            "at_m": 4701
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4775
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4836
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 4975
           },
           {
             "kind": "lap",
@@ -455,7 +534,23 @@
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 9854
+            "at_m": 9887
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9900
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 9934
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 9970
           },
           {
             "kind": "finish",
@@ -473,22 +568,15 @@
       "course_shape": "loop",
       "distance_m": 21097.5,
       "laps": 3,
-      "lap_m": 6916.9,
-      "lead_in_m": 228.1,
-      "start_line_from_lead_in_start_m": 54.6,
+      "lap_m": 6767.3,
+      "lead_in_m": 482.9,
+      "start_line_from_lead_in_start_m": 85,
       "start_finish": {
-        "lat": 37.779173,
-        "lng": -77.542235
+        "lat": 37.781647,
+        "lng": -77.539505
       },
       "surface": "trail",
       "joins": [
-        {
-          "nodes": [
-            2838581297,
-            5593459850
-          ],
-          "gap_m": 0.5
-        },
         {
           "nodes": [
             5593458344,
@@ -498,135 +586,148 @@
         }
       ],
       "geometry_source": "osm",
-      "source_ref": "way/266237940,way/266237950,way/279650389,way/279650390,way/279650391,way/279650392,way/279650393,way/279650394,way/279650395,way/279650396,way/279650397,way/279650399,way/585264337,way/585264621,way/585264622,way/628463297,way/628463299,way/628464261,way/629077955,way/629077956,way/629077957,way/629077958,way/629081205,way/629081206,way/629081208,way/629081209,way/629081211,way/629081212,way/629081213,way/629081695,way/629088819,way/1023792749,way/1023792750,way/1023792751,way/1023792752",
-      "source_checked_at": "2026-11-20",
+      "source_ref": "way/266237940,way/266237943,way/266237950,way/279650389,way/279650390,way/279650392,way/279650393,way/279650394,way/279650395,way/279650397,way/279650398,way/279650399,way/279650401,way/279650402,way/585264337,way/585264621,way/585264622,way/585264623,way/585265316,way/585266870,way/628463290,way/628463292,way/628463297,way/628464258,way/628464259,way/628464261,way/629077955,way/629077958,way/629078485,way/629081205,way/629081206,way/629081209,way/629081211,way/629081695,way/629083557,way/629083558,way/629084307,way/629084308,way/629088819,way/1023792737,way/1023792738,way/1023792739,way/1023792740,way/1023792743,way/1023792744,way/1023792745,way/1023792746,way/1023792747,way/1023792753,way/1023792754",
+      "source_checked_at": "2026-12-09",
       "geojson": "poor-farm-half.geojson",
-      "elevation_m": 330,
+      "elevation_m": 362,
       "checkpoints": [
         {
-          "lat": 37.778774,
-          "lng": -77.538944
+          "lat": 37.785034,
+          "lng": -77.54167
         },
         {
-          "lat": 37.779517,
-          "lng": -77.543407
+          "lat": 37.78598,
+          "lng": -77.54283
         },
         {
-          "lat": 37.785127,
-          "lng": -77.542817
+          "lat": 37.779399,
+          "lng": -77.542484
         },
         {
-          "lat": 37.780079,
-          "lng": -77.5396
+          "lat": 37.77882,
+          "lng": -77.539006
         },
         {
-          "lat": 37.776637,
-          "lng": -77.538333
+          "lat": 37.780877,
+          "lng": -77.541429
         },
         {
-          "lat": 37.776828,
-          "lng": -77.539151
+          "lat": 37.783779,
+          "lng": -77.541526
         },
         {
-          "lat": 37.779794,
-          "lng": -77.543179
+          "lat": 37.787011,
+          "lng": -77.541441
         },
         {
-          "lat": 37.785213,
-          "lng": -77.544571
+          "lat": 37.7803,
+          "lng": -77.543112
         },
         {
-          "lat": 37.781809,
-          "lng": -77.542236
+          "lat": 37.777931,
+          "lng": -77.539821
         },
         {
-          "lat": 37.776113,
-          "lng": -77.537172
+          "lat": 37.780132,
+          "lng": -77.539698
         },
         {
-          "lat": 37.777029,
-          "lng": -77.539208
+          "lat": 37.784324,
+          "lng": -77.540504
         },
         {
-          "lat": 37.780069,
-          "lng": -77.54204
+          "lat": 37.787775,
+          "lng": -77.540971
         },
         {
-          "lat": 37.78437,
-          "lng": -77.54504
+          "lat": 37.781226,
+          "lng": -77.544321
         },
         {
-          "lat": 37.783471,
-          "lng": -77.544218
+          "lat": 37.776748,
+          "lng": -77.539804
         },
         {
-          "lat": 37.776142,
-          "lng": -77.537384
+          "lat": 37.778994,
+          "lng": -77.538464
         }
       ],
-      "waypoint_count": 1261,
+      "waypoint_count": 1269,
       "route_guide": {
         "version": 1,
         "lang": "en",
-        "getting_there": "Park in one of the lots on the park road; the nearest is about 300 m from the start, which is on the Fence Trail in the woods, about 290 m before it meets the Muscle Loop. Check the course map before you set off.",
+        "getting_there": "Park in the lot on the park road that the start trail leaves from (OSM way 264554721); the start is about 25 m along that trail. Check the course map before you set off.",
         "steps": [
           {
             "kind": "start",
             "at_m": 0,
-            "name": "Fence Trail"
+            "way": "path"
           },
           {
             "kind": "direction",
             "at_m": 0,
-            "rotation": "clockwise"
-          },
-          {
-            "kind": "climb",
-            "gain_m": 18,
-            "length_m": 380,
-            "at_m": 21
+            "rotation": "counterclockwise"
           },
           {
             "kind": "junction",
-            "turn": "straight",
+            "turn": "left",
             "way": "path",
-            "at_m": 173
+            "at_m": 31
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 55
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 220
+            "at_m": 78
           },
           {
-            "kind": "junction",
-            "turn": "left",
-            "name": "Muscle Loop",
-            "at_m": 286
-          },
-          {
-            "kind": "junction",
-            "turn": "left",
-            "way": "path",
-            "at_m": 773
+            "kind": "turnaround",
+            "at_m": 398
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 862
+            "at_m": 573
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 586
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1072
+            "at_m": 624
+          },
+          {
+            "kind": "climb",
+            "gain_m": 14,
+            "length_m": 200,
+            "at_m": 727
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 1251
+            "at_m": 789
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 790
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 1224
           },
           {
             "kind": "checkpoint",
@@ -636,44 +737,55 @@
           },
           {
             "kind": "junction",
-            "turn": "left",
+            "turn": "right",
             "way": "path",
-            "at_m": 1602
+            "at_m": 1516
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "at_m": 1757
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 1810
           },
           {
             "kind": "climb",
-            "gain_m": 15,
-            "length_m": 160,
-            "at_m": 2177
+            "gain_m": 27,
+            "length_m": 260,
+            "at_m": 1819
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Jumpy and Bermy",
+            "at_m": 1913
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
+            "at_m": 1968
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 2074
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "name": "Jumpy and Bermy",
             "at_m": 2181
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2266
+            "at_m": 2235
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 2338
-          },
-          {
-            "kind": "junction",
-            "turn": "straight",
-            "name": "Fence Trail",
-            "at_m": 2582
+            "at_m": 2330
           },
           {
             "kind": "checkpoint",
@@ -682,46 +794,39 @@
             "of": 15
           },
           {
-            "kind": "junction",
-            "turn": "straight",
-            "way": "path",
-            "at_m": 2680
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 3292
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 2698
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3427
+            "at_m": 2903
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 2950
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 3054
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 3530
+            "at_m": 3188
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 3578
-          },
-          {
-            "kind": "climb",
-            "gain_m": 14,
-            "length_m": 290,
-            "at_m": 3769
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 3776
+            "at_m": 3840
           },
           {
             "kind": "checkpoint",
@@ -730,44 +835,40 @@
             "of": 15
           },
           {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 4159
+            "kind": "junction",
+            "turn": "left",
+            "name": "Fence Trail",
+            "at_m": 3987
           },
           {
-            "kind": "climb",
-            "gain_m": 17,
-            "length_m": 340,
-            "at_m": 4166
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 4399
           },
           {
-            "kind": "crossing",
-            "crossing": "bridge",
-            "at_m": 4203
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 4739
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4390
+            "at_m": 4979
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4553
-          },
-          {
-            "kind": "climb",
-            "gain_m": 17,
-            "length_m": 170,
-            "at_m": 4687
+            "at_m": 5168
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 4941
+            "at_m": 5254
           },
           {
             "kind": "checkpoint",
@@ -776,45 +877,39 @@
             "of": 15
           },
           {
-            "kind": "crossing",
-            "crossing": "road",
-            "at_m": 5293
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 5349
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 5666
+            "at_m": 5410
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 5758
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 6081
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 6162
-          },
-          {
-            "kind": "junction",
-            "turn": "right",
-            "way": "path",
-            "at_m": 6318
+            "at_m": 5652
           },
           {
             "kind": "junction",
             "turn": "left",
             "way": "path",
-            "at_m": 6592
+            "at_m": 5925
+          },
+          {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 6017
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 6387
           },
           {
             "kind": "checkpoint",
@@ -824,21 +919,21 @@
           },
           {
             "kind": "junction",
-            "turn": "straight",
-            "name": "Fence Trail",
-            "at_m": 6906
-          },
-          {
-            "kind": "lap",
-            "at_m": 7090,
-            "lap": 2,
-            "of": 3
+            "turn": "left",
+            "way": "path",
+            "at_m": 6741
           },
           {
             "kind": "junction",
             "turn": "right",
             "way": "path",
-            "at_m": 7090
+            "at_m": 7140
+          },
+          {
+            "kind": "lap",
+            "at_m": 7165,
+            "lap": 2,
+            "of": 3
           },
           {
             "kind": "checkpoint",
@@ -872,7 +967,7 @@
           },
           {
             "kind": "lap",
-            "at_m": 14007,
+            "at_m": 13932,
             "lap": 3,
             "of": 3
           },
@@ -907,8 +1002,25 @@
             "of": 15
           },
           {
+            "kind": "junction",
+            "turn": "left",
+            "way": "path",
+            "at_m": 21019
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21032
+          },
+          {
+            "kind": "junction",
+            "turn": "right",
+            "way": "path",
+            "at_m": 21067
+          },
+          {
             "kind": "finish",
-            "at_m": 21098
+            "at_m": 21097
           }
         ]
       },

@@ -13,6 +13,9 @@ import {
 	LEAD_IN_MIN_M,
 	MAX_LAPS,
 	PARKING_MAX_M,
+	START_PARKING_LAP_M,
+	START_PARKING_START_M,
+	gateCourseNotes,
 	atGradeCrossings,
 	atGradeRailCrossings,
 	deadEndReversals,
@@ -342,6 +345,25 @@ test('parking: a start needs a public car park within 800 m; a point-to-point fi
 	const f = gateCourse(input({ shape: 'point_to_point', sequence: p2p, line: p2pLine, snapshot: { ...cleanSnapshot, course_ends: { ends } } }));
 	assert.deepEqual(checks(f), ['parking']);
 	assert.match(f[0].detail, /of the finish/);
+});
+
+test('start_parking: a note, never a failure, when the lap passes a public lot the start is far from', () => {
+	const passed = { id: 'way/7', lat: 0.0005, lng: 0.0014, m: 165, tags: { amenity: 'parking' }, inside: [] };
+	const snap = (/** @type {any[]} */ p) => ({ ...cleanSnapshot, course_ends: { ends: [{ lat: 0, lng: 0, parking: p, roads: [] }] } });
+	const lapped = input({ snapshot: snap([passed]), lapSequence: loopSeq, laps: 1, lapM: 444 });
+	const notes = gateCourseNotes(lapped);
+	assert.equal(notes.length, 1);
+	assert.equal(notes[0].check, 'start_parking');
+	assert.match(notes[0].detail, /^the lap passes 44 m from public car park way\/7, which the start does not use: the start is 165 m from it, the nearest public car park/);
+	assert.ok(44 <= START_PARKING_LAP_M && 165 > START_PARKING_START_M);
+	assert.deepEqual(checks(gateCourse(lapped)), [], 'the note holds nothing');
+	assert.match(gateCourseNotes(input({ snapshot: snap([passed]) }))[0].detail, /^the course passes/, 'a course with no laps is read whole');
+	assert.deepEqual(gateCourseNotes(input({ snapshot: snap([passed, { ...parking, lng: 0.0012, m: 133 }]) })), [], 'a lot within START_PARKING_START_M of the start is the start\'s lot');
+	assert.deepEqual(gateCourseNotes(input({ snapshot: snap([passed]), shape: 'out_and_back' })), [], 'an out-and-back start moves only with its course');
+	const priv = { ...passed, tags: { amenity: 'parking', access: 'private' } };
+	assert.deepEqual(gateCourseNotes(input({ snapshot: snap([priv]) })), [], 'a private lot is no lot');
+	assert.deepEqual(gateCourseNotes(input({ snapshot: snap([{ ...passed, lat: 0.0005, lng: 0.0022, m: 250 }]) })), [], 'a lot the lap does not pass');
+	assert.deepEqual(gateCourseNotes(input({ snapshot: { ...cleanSnapshot, course_ends: undefined } })), [], 'missing course_ends is the gate\'s source_data failure, not a note');
 });
 
 test('end runout: a start whose waiting area reaches a roadway fails', () => {
