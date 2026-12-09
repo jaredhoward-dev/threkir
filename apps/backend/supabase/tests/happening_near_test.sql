@@ -143,11 +143,13 @@ select is(
   'an event''s pin is the club''s public location_point'
 );
 
--- 4. No meeting point anywhere in the result.
+-- 4. An event's details are exactly its public fields: no meet_lat, meet_lng
+--    or meet_label, though the series has a meeting point stored.
 select is(
-  (select count(*) from hn_here where details ?| array['meet_lat', 'meet_lng', 'meet_label']),
-  0::bigint,
-  'no row carries a meet_* key'
+  (select array_agg(k order by k) from hn_here, jsonb_object_keys(details) k
+    where id = '0e572222-0000-0000-0000-000000000001'),
+  array['category', 'club_id', 'club_name', 'club_slug', 'discipline', 'duration_min', 'recurrence_freq', 'timezone'],
+  'an event''s details carry its public fields only, never a meet_* key'
 );
 
 -- 5. Clubs: five of the eight public located ones, nearest first, A first; never B, C or D.
