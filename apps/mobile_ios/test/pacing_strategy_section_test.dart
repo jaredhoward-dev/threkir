@@ -2,7 +2,9 @@ import 'package:core_models/core_models.dart' show DistanceUnit, Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/pace_adherence_mark.dart';
 import '../lib/widgets/pacing_strategy_section.dart';
+import 'package:run_recorder/run_recorder.dart' show PaceAdherence;
 
 const double _mPerDegLat = 111320;
 const double _tenMileFraction = 16093.44 / 42195;
@@ -101,6 +103,31 @@ void main() {
       expect(_inPhase('hold_back', '−16s'), findsOneWidget);
       expect(_inPhase('race', '4:50 /km'), findsOneWidget);
       expect(find.textContaining('1.5%'), findsOneWidget);
+    });
+
+    testWidgets('each graded phase tells its band by a glyph and a spoken status',
+        (tester) async {
+      // #1374 A11Y-8: on target / fast / slow was the gap's hue alone.
+      final handle = tester.ensureSemantics();
+      await _pump(tester, metadata: _strategy, track: _tooFastFiveK);
+      for (final (intent, adherence, glyph, status) in [
+        ('hold_back', PaceAdherence.ahead, Icons.keyboard_arrow_up, 'Ahead of pace'),
+        ('settle', PaceAdherence.onPace, Icons.check, 'On pace'),
+        ('race', PaceAdherence.behind, Icons.keyboard_arrow_down, 'Behind pace'),
+      ]) {
+        final mark = find.descendant(
+            of: find.byKey(Key('pacing-strategy-phase-$intent')),
+            matching: find.byType(PaceAdherenceMark));
+        expect(mark, findsOneWidget, reason: intent);
+        expect(tester.widget<PaceAdherenceMark>(mark).adherence, adherence,
+            reason: intent);
+        expect(find.descendant(of: mark, matching: find.byIcon(glyph)),
+            findsOneWidget, reason: intent);
+        final data = tester.getSemantics(mark).getSemanticsData();
+        expect(data.label, status, reason: intent);
+        expect(data.value, isNotEmpty, reason: '$intent carries its gap');
+      }
+      handle.dispose();
     });
 
     testWidgets('pace cells and the gap follow the miles preference',

@@ -1,5 +1,6 @@
 import 'package:core_models/core_models.dart' show DistanceUnit, Waypoint;
 import 'package:flutter/material.dart';
+import 'package:run_recorder/run_recorder.dart' show PaceAdherence;
 import 'package:ui_kit/ui_kit.dart'
     show AppSemanticColors, ListCard, StatusPill;
 
@@ -7,6 +8,7 @@ import '../goal_time.dart' show formatGoalTimeS;
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart' show UnitFormat;
 import '../race_phases.dart';
+import 'pace_adherence_mark.dart';
 
 /// Post-run review of the race strategy the run was executed under. Reads
 /// `runs.metadata.pacing_strategy` (registered in `docs/backend/metadata.md`),
@@ -148,7 +150,6 @@ class PacingStrategySection extends StatelessWidget {
       PhaseResult p,
       {required bool last}) {
     final muted = theme.colorScheme.onSurfaceVariant;
-    final semantic = AppSemanticColors.ofTheme(theme);
     final unreached = p.coverage == PhaseCoverage.notReached;
     final range =
         '${UnitFormat.distance(p.startM, unit)}–${UnitFormat.distance(p.endM, unit)}'
@@ -162,10 +163,11 @@ class PacingStrategySection extends StatelessWidget {
         : unreached && review.ungradedReason != PhaseUngradedReason.noTrack
             ? l10n.runDetailStrategyNotReached
             : '—';
-    final gapColor = switch (p.grade) {
-      null => muted,
-      PhaseGrade.onTarget => semantic.success,
-      PhaseGrade.fast || PhaseGrade.slow => semantic.warning,
+    final adherence = switch (p.grade) {
+      null => null,
+      PhaseGrade.onTarget => PaceAdherence.onPace,
+      PhaseGrade.fast => PaceAdherence.ahead,
+      PhaseGrade.slow => PaceAdherence.behind,
     };
 
     Widget cell(String text, {int flex = 2, Color? color, FontWeight? weight}) {
@@ -213,7 +215,18 @@ class PacingStrategySection extends StatelessWidget {
           ),
           cell(pace(p.targetPaceSecPerKm)),
           cell(actual),
-          cell(_gapLabel(l10n, p), color: gapColor, weight: FontWeight.w700),
+          if (adherence == null)
+            cell(_gapLabel(l10n, p), color: muted, weight: FontWeight.w700)
+          else
+            Expanded(
+              flex: 2,
+              child: PaceAdherenceMark(
+                adherence: adherence,
+                value: _gapLabel(l10n, p),
+                style: theme.textTheme.bodySmall,
+                alignment: WrapAlignment.end,
+              ),
+            ),
         ],
       ),
     );
