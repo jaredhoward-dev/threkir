@@ -24,6 +24,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
+import { PLATFORMS } from "../marketing/platforms";
+
 const webRoot = resolve(import.meta.dirname, "..", "..", "..");
 const BUILD = resolve(webRoot, "build");
 const VITE_CONFIG = resolve(webRoot, "vite.config.ts");
@@ -143,7 +145,7 @@ test("the built landing page carries every head signal the render map promises",
   assert.match(h, /name="twitter:card"/, "/ carries no twitter:card");
 });
 
-test("the built landing page carries the Organization + WebSite JSON-LD", (t) => {
+test("the built landing page carries the Organization + WebSite + MobileApplication JSON-LD", (t) => {
   if (skipWithoutBuild(t)) return;
   const blocks = [
     ...head("index.html").matchAll(
@@ -151,12 +153,33 @@ test("the built landing page carries the Organization + WebSite JSON-LD", (t) =>
     ),
   ].map((m) => JSON.parse(m[1]) as { "@type"?: string; "@context"?: string });
 
+  // One MobileApplication per live store listing in the platform registry;
+  // iPhone and Apple Watch share one. No FAQPage: the landing page shows no
+  // FAQ, and Google requires FAQ structured data to match visible text.
+  const listings = new Set(
+    PLATFORMS.filter((p) => p.status === "live" && p.storeUrl).map((p) => p.storeUrl),
+  );
   assert.deepEqual(
     blocks.map((b) => b["@type"]).sort(),
-    ["Organization", "WebSite"],
-    "docs/features/seo.md names both for /; a missing one is a rich result the site " +
+    [
+      ...Array.from(listings, () => "MobileApplication"),
+      "Organization",
+      "WebSite",
+    ],
+    "docs/features/seo.md names every type for /; a missing one is a rich result the site " +
       "cannot earn, and an unexpected one is a claim nothing reviewed.",
   );
+  const apps = blocks.filter((b) => b["@type"] === "MobileApplication") as Array<
+    Record<string, unknown>
+  >;
+  assert.deepEqual(new Set(apps.map((a) => a.url)), listings);
+  for (const app of apps) {
+    assert.equal(
+      "aggregateRating" in app,
+      false,
+      "no rating exists in the repo to state",
+    );
+  }
   for (const block of blocks) {
     assert.equal(
       block["@context"],
