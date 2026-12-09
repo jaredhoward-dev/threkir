@@ -240,8 +240,9 @@ String badgeText(AppLocalizations l10n, String key, String distance) {
   DistanceUnit? unit,
   String? localeTag,
 }) {
+  final family = badgeFamily(badgeKey);
   for (final b in kBadgeCatalogue) {
-    if (b.id != badgeKey) continue;
+    if (b.id != family) continue;
     for (final t in b.tiers) {
       if (t.tier != tier) continue;
       final digits = b.distanceDigits;

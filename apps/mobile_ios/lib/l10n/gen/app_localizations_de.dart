@@ -17235,6 +17235,34 @@ class AppLocalizationsDe extends AppLocalizations {
       'In 24 verschiedenen Monaten eine Parkstrecke absolviert';
 
   @override
+  String get badgesParkCollection25Label => 'Sammlung begonnen';
+
+  @override
+  String get badgesParkCollection25Desc =>
+      'In einem Viertel der Parks einer Parksammlung eine Parkstrecke gelaufen';
+
+  @override
+  String get badgesParkCollection50Label => 'Halbe Sammlung';
+
+  @override
+  String get badgesParkCollection50Desc =>
+      'In der Hälfte der Parks einer Parksammlung eine Parkstrecke gelaufen';
+
+  @override
+  String get badgesParkCollection75Label => 'Drei Viertel einer Sammlung';
+
+  @override
+  String get badgesParkCollection75Desc =>
+      'In drei Vierteln der Parks einer Parksammlung eine Parkstrecke gelaufen';
+
+  @override
+  String get badgesParkCollection100Label => 'Sammlung vollständig';
+
+  @override
+  String get badgesParkCollection100Desc =>
+      'In jedem Park einer Parksammlung eine Parkstrecke gelaufen';
+
+  @override
   String get racePredictorTitle => 'Wettkampfzeit-Prognose';
 
   @override

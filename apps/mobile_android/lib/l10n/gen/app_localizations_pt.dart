@@ -17268,6 +17268,34 @@ class AppLocalizationsPt extends AppLocalizations {
       'Concluiu um percurso de parque em 24 meses diferentes';
 
   @override
+  String get badgesParkCollection25Label => 'Coleção iniciada';
+
+  @override
+  String get badgesParkCollection25Desc =>
+      'Correu um percurso de parque num quarto dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection50Label => 'Meia coleção';
+
+  @override
+  String get badgesParkCollection50Desc =>
+      'Correu um percurso de parque em metade dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection75Label => 'Três quartos de uma coleção';
+
+  @override
+  String get badgesParkCollection75Desc =>
+      'Correu um percurso de parque em três quartos dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection100Label => 'Coleção completa';
+
+  @override
+  String get badgesParkCollection100Desc =>
+      'Correu um percurso de parque em todos os parques de uma coleção';
+
+  @override
   String get racePredictorTitle => 'Previsão de tempo de prova';
 
   @override
@@ -42624,6 +42652,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get badgesParkMonths24Desc =>
       'Concluiu um percurso de parque em 24 meses diferentes';
+
+  @override
+  String get badgesParkCollection25Label => 'Coleção iniciada';
+
+  @override
+  String get badgesParkCollection25Desc =>
+      'Correu um percurso de parque em um quarto dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection50Label => 'Meia coleção';
+
+  @override
+  String get badgesParkCollection50Desc =>
+      'Correu um percurso de parque em metade dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection75Label => 'Três quartos de uma coleção';
+
+  @override
+  String get badgesParkCollection75Desc =>
+      'Correu um percurso de parque em três quartos dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection100Label => 'Coleção completa';
+
+  @override
+  String get badgesParkCollection100Desc =>
+      'Correu um percurso de parque em todos os parques de uma coleção';
 
   @override
   String get racePredictorTitle => 'Previsão de tempo de prova';

@@ -16042,6 +16042,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgesParkMonths24Desc => '異なる24か月で公園コースを完走';
 
   @override
+  String get badgesParkCollection25Label => 'コレクション開始';
+
+  @override
+  String get badgesParkCollection25Desc => '公園コレクションの公園の4分の1で公園コースを完走';
+
+  @override
+  String get badgesParkCollection50Label => 'コレクション半分';
+
+  @override
+  String get badgesParkCollection50Desc => '公園コレクションの公園の半分で公園コースを完走';
+
+  @override
+  String get badgesParkCollection75Label => 'コレクション4分の3';
+
+  @override
+  String get badgesParkCollection75Desc => '公園コレクションの公園の4分の3で公園コースを完走';
+
+  @override
+  String get badgesParkCollection100Label => 'コレクション達成';
+
+  @override
+  String get badgesParkCollection100Desc => '公園コレクションのすべての公園で公園コースを完走';
+
+  @override
   String get racePredictorTitle => 'レースタイム予測';
 
   @override

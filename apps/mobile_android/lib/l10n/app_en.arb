@@ -22165,6 +22165,38 @@
   "@badgesParkMonths24Desc": {
     "description": "Park course monthly boards (#1343) (badges.parkMonths24.desc)"
   },
+  "badgesParkCollection25Label": "Collection started",
+  "@badgesParkCollection25Label": {
+    "description": "Park collections (#1586) (badges.parkCollection25.label)"
+  },
+  "badgesParkCollection25Desc": "Ran a park course in a quarter of a park collection's parks",
+  "@badgesParkCollection25Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection25.desc)"
+  },
+  "badgesParkCollection50Label": "Half a collection",
+  "@badgesParkCollection50Label": {
+    "description": "Park collections (#1586) (badges.parkCollection50.label)"
+  },
+  "badgesParkCollection50Desc": "Ran a park course in half of a park collection's parks",
+  "@badgesParkCollection50Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection50.desc)"
+  },
+  "badgesParkCollection75Label": "Three quarters of a collection",
+  "@badgesParkCollection75Label": {
+    "description": "Park collections (#1586) (badges.parkCollection75.label)"
+  },
+  "badgesParkCollection75Desc": "Ran a park course in three quarters of a park collection's parks",
+  "@badgesParkCollection75Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection75.desc)"
+  },
+  "badgesParkCollection100Label": "Collection complete",
+  "@badgesParkCollection100Label": {
+    "description": "Park collections (#1586) (badges.parkCollection100.label)"
+  },
+  "badgesParkCollection100Desc": "Ran a park course in every park of a park collection",
+  "@badgesParkCollection100Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection100.desc)"
+  },
   "racePredictorTitle": "Race-time predictor",
   "@racePredictorTitle": {
     "description": "Title of the dashboard race-time predictor card"

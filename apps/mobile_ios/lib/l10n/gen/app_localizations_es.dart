@@ -17237,6 +17237,34 @@ class AppLocalizationsEs extends AppLocalizations {
       'Completaste un recorrido de parque en 24 meses distintos';
 
   @override
+  String get badgesParkCollection25Label => 'Colección iniciada';
+
+  @override
+  String get badgesParkCollection25Desc =>
+      'Corriste un recorrido de parque en una cuarta parte de los parques de una colección';
+
+  @override
+  String get badgesParkCollection50Label => 'Media colección';
+
+  @override
+  String get badgesParkCollection50Desc =>
+      'Corriste un recorrido de parque en la mitad de los parques de una colección';
+
+  @override
+  String get badgesParkCollection75Label => 'Tres cuartos de una colección';
+
+  @override
+  String get badgesParkCollection75Desc =>
+      'Corriste un recorrido de parque en tres cuartos de los parques de una colección';
+
+  @override
+  String get badgesParkCollection100Label => 'Colección completa';
+
+  @override
+  String get badgesParkCollection100Desc =>
+      'Corriste un recorrido de parque en todos los parques de una colección';
+
+  @override
   String get racePredictorTitle => 'Predictor de tiempo de carrera';
 
   @override

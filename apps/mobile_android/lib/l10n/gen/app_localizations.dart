@@ -26990,6 +26990,54 @@ abstract class AppLocalizations {
   /// **'Completed a park course in 24 different months'**
   String get badgesParkMonths24Desc;
 
+  /// Park collections (#1586) (badges.parkCollection25.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Collection started'**
+  String get badgesParkCollection25Label;
+
+  /// Park collections (#1586) (badges.parkCollection25.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in a quarter of a park collection\'s parks'**
+  String get badgesParkCollection25Desc;
+
+  /// Park collections (#1586) (badges.parkCollection50.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Half a collection'**
+  String get badgesParkCollection50Label;
+
+  /// Park collections (#1586) (badges.parkCollection50.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in half of a park collection\'s parks'**
+  String get badgesParkCollection50Desc;
+
+  /// Park collections (#1586) (badges.parkCollection75.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Three quarters of a collection'**
+  String get badgesParkCollection75Label;
+
+  /// Park collections (#1586) (badges.parkCollection75.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in three quarters of a park collection\'s parks'**
+  String get badgesParkCollection75Desc;
+
+  /// Park collections (#1586) (badges.parkCollection100.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Collection complete'**
+  String get badgesParkCollection100Label;
+
+  /// Park collections (#1586) (badges.parkCollection100.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in every park of a park collection'**
+  String get badgesParkCollection100Desc;
+
   /// Title of the dashboard race-time predictor card
   ///
   /// In en, this message translates to:
