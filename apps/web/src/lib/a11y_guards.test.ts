@@ -512,3 +512,48 @@ test('accessibility: no timer is a live region', () => {
 	roots.forEach(walk);
 	assert.deepEqual(offenders, [], `timers marked as live regions:\n${offenders.join('\n')}`);
 });
+
+// Reason: WCAG 1.4.1 Use of Color. On / near / off pace was green, amber and
+// red text alone. Each band must also change shape (a glyph the CSS draws
+// from the band class) and carry a spoken status. The mobile twin is
+// `PaceAdherenceMark` and its tests.
+test('accessibility: a pace band is told by a glyph and a spoken status, not colour alone', () => {
+	const page = read('src/routes/runs/[id]/+page.svelte');
+	const marks = [
+		...page.matchAll(
+			/class="material-symbols pace-mark pace-mark-\{band\}"\s+role="img"\s+aria-label=\{paceBandStatus\(band\)\}/g,
+		),
+	];
+	assert.equal(marks.length, 2, 'the workout table and the pacing-strategy table each mark the Δ cell');
+	for (const band of ['on', 'ahead', 'behind', 'wayAhead', 'wayBehind']) {
+		assert.match(
+			page,
+			new RegExp(`\\.pace-mark-${band}::before \\{ content: '[a-z_]+'; \\}`),
+			`the ${band} band draws a glyph`,
+		);
+	}
+});
+
+// Reason: WCAG 1.4.1 Use of Color. An implicated waypoint was a red pin
+// beside the green start, the deuteranopia pair. A flagged pin must also
+// change shape (a dashed ring and a `!` badge) and say so in its name.
+test('accessibility: a flagged route-builder pin changes shape and is named, not red alone', () => {
+	const builder = read('src/lib/components/RouteBuilder.svelte');
+	assert.match(
+		builder,
+		/if \(implicated\) \{[\s\S]{0,600}?flag\.className = 'waypoint-marker-flag';[\s\S]{0,200}?flag\.textContent = '!';/,
+		'an implicated pin carries the ! badge',
+	);
+	assert.match(
+		builder,
+		/\.waypoint-marker-implicated \.waypoint-marker-dot\) \{\s*border-style: dashed;/,
+		'an implicated pin has a dashed ring',
+	);
+	assert.match(
+		builder,
+		/t\(implicated \? 'routeBuilder\.waypointPinFlagged' : 'routeBuilder\.waypointPin'/,
+		'the pin is named by its number and its flag',
+	);
+	const en = read('src/lib/i18n/locales/en.ts');
+	assert.match(en, /"routeBuilder\.waypointPinFlagged": "Waypoint \{n\}, flagged/);
+});

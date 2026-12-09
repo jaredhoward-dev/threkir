@@ -422,12 +422,24 @@
 			dot.appendChild(label);
 		}
 		el.appendChild(dot);
+		if (implicated) {
+			// Red alone is the deuteranopia pair with the green start pin, so
+			// a flagged pin also changes shape, a dashed ring and a ! badge,
+			// and its name says so below.
+			el.classList.add('waypoint-marker-implicated');
+			const flag = document.createElement('span');
+			flag.className = 'waypoint-marker-flag';
+			flag.setAttribute('aria-hidden', 'true');
+			flag.textContent = '!';
+			el.appendChild(flag);
+		}
 		const marker = new maplibregl.Marker({
 			element: el,
 			draggable: true,
 		})
 			.setLngLat([lngLat.lng, lngLat.lat])
 			.addTo(map);
+		labelWaypointMarker(el, index, implicated);
 		// Tagged so updateMarkerStyles can detect implicated → default
 		// transitions and only rebuild the markers that actually changed.
 		(marker as unknown as { __implicated: boolean; __hidden: boolean }).__implicated = implicated;
@@ -585,11 +597,28 @@
 	// iterations) carry no label span and are skipped.
 	function renumberMarkers() {
 		for (let i = 0; i < markers.length; i++) {
-			const label = markers[i]
-				.getElement()
-				.querySelector('.waypoint-marker-label');
+			const el = markers[i].getElement();
+			const label = el.querySelector('.waypoint-marker-label');
 			if (label) label.textContent = String(i + 1);
+			labelWaypointMarker(
+				el,
+				i,
+				(markers[i] as unknown as { __implicated?: boolean }).__implicated === true,
+			);
 		}
+	}
+
+	// MapLibre names every marker "Map marker" when it is added. The pin's
+	// own name carries its number and whether the quality pass flagged it,
+	// so the flag is never red alone.
+	function labelWaypointMarker(el: HTMLElement, index: number, implicated: boolean) {
+		el.setAttribute('role', 'img');
+		el.setAttribute(
+			'aria-label',
+			t(implicated ? 'routeBuilder.waypointPinFlagged' : 'routeBuilder.waypointPin', {
+				n: index + 1,
+			}),
+		);
 	}
 
 	function clearImplicatedMarkers() {
@@ -2712,7 +2741,30 @@
 	   the label (the dot is still here but `display:none` on the
 	   parent .maplibregl-marker hides the whole element). */
 	:global(.waypoint-marker) {
+		position: relative;
 		cursor: pointer;
+	}
+	:global(.waypoint-marker-implicated .waypoint-marker-dot) {
+		border-style: dashed;
+	}
+	:global(.waypoint-marker-flag) {
+		position: absolute;
+		top: -6px;
+		inset-inline-end: -6px;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		background: #fff;
+		color: #111;
+		font-size: 13px;
+		font-weight: 700;
+		line-height: 16px;
+		text-align: center;
+		font-family:
+			system-ui,
+			-apple-system,
+			sans-serif;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 	}
 	:global(.waypoint-marker-dot) {
 		display: flex;

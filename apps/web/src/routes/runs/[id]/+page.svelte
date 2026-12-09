@@ -699,6 +699,47 @@
 		return 'off';
 	}
 
+	type PaceBand = 'on' | 'ahead' | 'behind' | 'wayAhead' | 'wayBehind';
+
+	// A band is told three ways: the hue the class paints, the glyph the CSS
+	// draws from the band class, and this spoken status.
+	function paceDeltaBand(s: WorkoutStepResult): PaceBand | null {
+		const tone = paceDeltaClass(s);
+		if (tone === 'neutral') return null;
+		if (tone === 'on') return 'on';
+		const faster = (s.actual_pace_sec_per_km ?? 0) < s.target_pace_sec_per_km;
+		if (tone === 'amber') return faster ? 'ahead' : 'behind';
+		return faster ? 'wayAhead' : 'wayBehind';
+	}
+
+	function phaseBand(p: PhaseResult): PaceBand | null {
+		switch (p.grade) {
+			case 'on_target':
+				return 'on';
+			case 'fast':
+				return 'ahead';
+			case 'slow':
+				return 'behind';
+			default:
+				return null;
+		}
+	}
+
+	function paceBandStatus(band: PaceBand): string {
+		switch (band) {
+			case 'on':
+				return m('runDetail.onPace');
+			case 'ahead':
+				return m('runDetail.paceAhead');
+			case 'behind':
+				return m('runDetail.paceBehind');
+			case 'wayAhead':
+				return m('runDetail.paceWayAhead');
+			case 'wayBehind':
+				return m('runDetail.paceWayBehind');
+		}
+	}
+
 	function startEdit() {
 		editTitle = runTitle;
 		editNotes = runNotes;
@@ -2656,6 +2697,7 @@
 					</thead>
 					<tbody>
 						{#each workoutStepResults as s}
+							{@const band = s.status === 'skipped' ? null : paceDeltaBand(s)}
 							<tr class:skipped={s.status === 'skipped'}>
 								<td>{stepLabel(s)}</td>
 								<td class="num">
@@ -2674,6 +2716,13 @@
 								</td>
 								<td class="num">{fmtPace(s.actual_pace_sec_per_km)}</td>
 								<td class="num pace-delta pace-delta-{paceDeltaClass(s)}">
+									{#if band}
+										<span
+											class="material-symbols pace-mark pace-mark-{band}"
+											role="img"
+											aria-label={paceBandStatus(band)}
+										></span>
+									{/if}
 									{s.status === 'skipped' ? m('runDetail.skip') : paceDeltaLabel(s)}
 								</td>
 							</tr>
@@ -2717,6 +2766,7 @@
 					</thead>
 					<tbody>
 						{#each review.phases as p}
+							{@const band = phaseBand(p)}
 							<tr class:skipped={p.coverage === 'not_reached'}>
 								<td>
 									<span class="strategy-phase">{phaseIntentLabel(p.intent)}</span>
@@ -2744,6 +2794,13 @@
 											? 'on'
 											: 'amber'}"
 								>
+									{#if band}
+										<span
+											class="material-symbols pace-mark pace-mark-{band}"
+											role="img"
+											aria-label={paceBandStatus(band)}
+										></span>
+									{/if}
 									{phaseGapLabel(p)}
 								</td>
 							</tr>
@@ -4247,6 +4304,15 @@
 	.pace-delta-amber { color: var(--color-warning-text); }
 	.pace-delta-off { color: var(--color-danger-text); }
 	.pace-delta-neutral { color: var(--color-text-tertiary); }
+	.pace-mark {
+		vertical-align: -0.25em;
+		margin-inline-end: 0.125rem;
+	}
+	.pace-mark-on::before { content: 'check'; }
+	.pace-mark-ahead::before { content: 'expand_less'; }
+	.pace-mark-behind::before { content: 'expand_more'; }
+	.pace-mark-wayAhead::before { content: 'arrow_upward'; }
+	.pace-mark-wayBehind::before { content: 'arrow_downward'; }
 
 	.split-elev.negative {
 		color: var(--color-secondary-text);

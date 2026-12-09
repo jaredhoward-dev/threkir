@@ -33,6 +33,7 @@ function distanceStep(opts: {
 	actual_pace_sec_per_km: number;
 	duration_s: number;
 	status?: 'completed' | 'skipped';
+	target_pace_sec_per_km?: number;
 }): Record<string, unknown> {
 	return {
 		step_idx: opts.step_idx,
@@ -40,6 +41,9 @@ function distanceStep(opts: {
 		target_distance_m: opts.target_distance_m,
 		actual_distance_m: opts.actual_distance_m,
 		actual_pace_sec_per_km: opts.actual_pace_sec_per_km,
+		...(opts.target_pace_sec_per_km == null
+			? {}
+			: { target_pace_sec_per_km: opts.target_pace_sec_per_km }),
 		duration_s: opts.duration_s,
 		status: opts.status ?? 'completed',
 	};
@@ -231,6 +235,66 @@ test.describe('/runs/[id] — Workout review section', () => {
 		await expect(section.locator('tbody tr.skipped')).toHaveCount(1);
 		// Skip badge in the Δ column of the skipped row.
 		await expect(section.locator('tbody tr.skipped .pace-delta')).toHaveText('skip');
+	});
+
+	test('the Δ cell tells its band by a glyph and a spoken status, not colour alone', async ({
+		page
+	}) => {
+		// Each step carries its 10 s/km tolerance: within it is on pace, up to
+		// twice it is near (ahead or behind), past that is well ahead or
+		// behind. The hue stays; a glyph and the status word are added.
+		runId = await insertRun({
+			user_id: USER_A.id,
+			distance_m: PLANNED_M,
+			duration_s: 1500,
+			is_public: false
+		});
+		const admin = getAdminClient();
+		const step = (step_idx: number, actual_pace_sec_per_km: number) =>
+			distanceStep({
+				step_idx,
+				target_distance_m: 1000,
+				actual_distance_m: 1000,
+				actual_pace_sec_per_km,
+				duration_s: actual_pace_sec_per_km,
+				target_pace_sec_per_km: 335
+			});
+		await admin
+			.from('runs')
+			.update({
+				metadata: {
+					activity_type: 'run',
+					workout_adherence: 'amber',
+					workout_step_results: [
+						step(0, 335),
+						step(1, 350),
+						step(2, 300),
+						step(3, 320),
+						step(4, 370)
+					]
+				}
+			})
+			.eq('id', runId);
+
+		await page.goto(`/runs/${runId}`);
+		const rows = page.locator('section.workout-review tbody tr');
+		await expect(rows).toHaveCount(5);
+		const mark = (i: number) => rows.nth(i).locator('.pace-delta .pace-mark');
+		await expect(mark(0)).toHaveAttribute('aria-label', 'on pace');
+		await expect(mark(0)).toHaveClass(/pace-mark-on/);
+		await expect(rows.nth(0).locator('.pace-delta')).toHaveClass(/pace-delta-on/);
+		await expect(mark(1)).toHaveAttribute('aria-label', 'Behind pace');
+		await expect(mark(1)).toHaveClass(/pace-mark-behind/);
+		await expect(rows.nth(1).locator('.pace-delta')).toHaveClass(/pace-delta-amber/);
+		await expect(mark(2)).toHaveAttribute('aria-label', 'Well ahead of pace');
+		await expect(mark(2)).toHaveClass(/pace-mark-wayAhead/);
+		await expect(rows.nth(2).locator('.pace-delta')).toHaveClass(/pace-delta-off/);
+		await expect(mark(3)).toHaveAttribute('aria-label', 'Ahead of pace');
+		await expect(mark(3)).toHaveClass(/pace-mark-ahead/);
+		await expect(mark(4)).toHaveAttribute('aria-label', 'Well behind pace');
+		await expect(mark(4)).toHaveClass(/pace-mark-wayBehind/);
+		// The glyph is drawn by the CSS, so the cell's text is still the delta.
+		await expect(rows.nth(1).locator('.pace-delta')).toHaveText('+15s/km');
 	});
 
 	test('table header carries the canonical column labels', async ({ page }) => {
