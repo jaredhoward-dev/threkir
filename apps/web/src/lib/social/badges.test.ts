@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	BADGE_CATALOGUE,
 	TIER_ORDER,
+	badgeFamily,
 	badgeWords,
 	englishBadge,
 	evaluateBadges,
@@ -23,6 +24,7 @@ const ZERO: BadgeInput = {
 	completeParkCount: 0,
 	passportRegionCount: 0,
 	parkMonthCount: 0,
+	parkCollectionPercents: {},
 };
 
 function earned(input: Partial<BadgeInput>) {
@@ -143,10 +145,11 @@ test('a maxed-out user earns one badge per family at the top tier', () => {
 		completeParkCount: 10,
 		passportRegionCount: 10,
 		parkMonthCount: 30,
+		parkCollectionPercents: { 'us-national-parks': 100 },
 	});
 	assert.equal(all.length, BADGE_CATALOGUE.length);
 	for (const b of BADGE_CATALOGUE) {
-		const e = all.filter((x) => x.badgeKey === b.id);
+		const e = all.filter((x) => badgeFamily(x.badgeKey) === b.id);
 		assert.equal(e.length, 1, `${b.id} should appear once`);
 	}
 	assert.equal(all.find((e) => e.badgeKey === 'distance_single')?.tier, 'platinum');
@@ -164,11 +167,43 @@ test('output order follows catalogue order', () => {
 		completeParkCount: 1,
 		passportRegionCount: 1,
 		parkMonthCount: 3,
+		parkCollectionPercents: { 'virginia-parks': 25 },
 	});
 	assert.deepEqual(
-		all.map((e) => e.badgeKey),
+		all.map((e) => badgeFamily(e.badgeKey)),
 		BADGE_CATALOGUE.map((b) => b.id),
 	);
+});
+
+test('park collection: 25 bronze, 50 silver, 75 gold, 100 platinum, one award per collection', () => {
+	const pct = (n: number) => find({ parkCollectionPercents: { 'us-national-parks': n } }, 'park_collection:us-national-parks');
+	assert.equal(pct(24), undefined);
+	assert.equal(pct(25)?.tier, 'bronze');
+	assert.equal(pct(50)?.tier, 'silver');
+	assert.equal(pct(75)?.tier, 'gold');
+	assert.equal(pct(100)?.tier, 'platinum');
+	assert.equal(pct(80)?.valueNum, 80);
+	assert.equal(pct(25)?.sourceKind, 'segment');
+	const two = earned({ parkCollectionPercents: { 'us-national-parks': 50, 'virginia-parks': 100 } });
+	assert.deepEqual(
+		two.map((e) => [e.badgeKey, e.tier]),
+		[
+			['park_collection:us-national-parks', 'silver'],
+			['park_collection:virginia-parks', 'platinum'],
+		],
+	);
+	assert.equal(find({ parkCollectionPercents: {} }, 'park_collection'), undefined);
+});
+
+test('a stored park_collection award resolves through its family', () => {
+	assert.equal(badgeFamily('park_collection:us-national-parks'), 'park_collection');
+	assert.equal(badgeFamily('streak'), 'streak');
+	assert.equal(tierFor('park_collection:us-national-parks', 'bronze')?.threshold, 25);
+	assert.equal(tierFor('park_collection', 'gold')?.threshold, 75);
+	const t: BadgeTranslate = (key) => en[key] ?? key;
+	assert.equal(badgeWords('park_collection:virginia-parks', 'gold', t, 'km', 'en')?.label, 'Three quarters of a collection');
+	assert.equal(englishBadge('park_collection:virginia-parks', 'platinum')?.desc, 'Ran a park course in every park of a park collection');
+	assert.equal(englishBadge('park_collection:virginia-parks', 'platinum')?.icon, 'workspace_premium');
 });
 
 test('tierFor resolves a stored award to its catalogue tier', () => {
