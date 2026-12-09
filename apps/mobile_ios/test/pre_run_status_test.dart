@@ -10,8 +10,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
+import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/pre_run_status.dart';
 import '../lib/tile_cache.dart';
@@ -122,13 +124,17 @@ Future<void> _pump(
   ValueListenable<bool>? shown,
   ValueListenable<bool>? fixesAllowed,
   _Clock? clock,
+  ({Gate start, Gate finish})? courseBoxes,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
         body: _host(probe,
-            shown: shown, fixesAllowed: fixesAllowed, clock: clock)),
+            shown: shown,
+            fixesAllowed: fixesAllowed,
+            clock: clock,
+            courseBoxes: courseBoxes)),
   ));
   await _settleChecks(tester);
 }
@@ -136,7 +142,8 @@ Future<void> _pump(
 Widget _host(_FakeProbe probe,
         {ValueListenable<bool>? shown,
         ValueListenable<bool>? fixesAllowed,
-        _Clock? clock}) =>
+        _Clock? clock,
+        ({Gate start, Gate finish})? courseBoxes}) =>
     CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -147,6 +154,7 @@ Widget _host(_FakeProbe probe,
             shown: shown,
             fixesAllowed: fixesAllowed,
             unit: DistanceUnit.km,
+            courseBoxes: courseBoxes,
             clock: (clock ?? _Clock()).call,
           ),
         ),
@@ -359,6 +367,79 @@ void main() {
       await _settleChecks(tester);
       expect(find.byKey(const ValueKey('pre-run-services-off')), findsOneWidget);
       expect(probe.listening, isFalse);
+    });
+  });
+
+  // At Cold Harbor the runner stood in the car park with the course loaded
+  // and the map showed only their own dot: the start was 353 yd off screen
+  // until Start was pressed.
+  group('a followed course before Start', () {
+    ({Gate start, Gate finish}) loopAt(double lat) {
+      final gate = Gate(lat: lat, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+      return (start: gate, finish: gate);
+    }
+
+    LiveRunMap map(WidgetTester tester) =>
+        tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+
+    testWidgets('away from the start: says how far and frames both',
+        (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, courseBoxes: loopAt(37.423));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      final chip = find.byKey(const ValueKey('pre-run-course-chip'));
+      expect(
+          find.descendant(of: chip, matching: find.text('334 m to the start')),
+          findsOneWidget);
+      expect(map(tester).keepInView?.lat, 37.423);
+      expect(
+          find.byKey(const ValueKey('keep-in-view-pointer')), findsOneWidget);
+
+      await _settleChecks(tester);
+      final view = MapCamera.of(tester.element(find.byKey(const ValueKey('keep-in-view-pointer')))).visibleBounds;
+      expect(view.contains(const LatLng(37.42, -122.08)), isTrue);
+      expect(view.contains(const LatLng(37.423, -122.08)), isTrue);
+    });
+
+    testWidgets('in the start box: says so and stays on the runner',
+        (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, courseBoxes: loopAt(37.42));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(find.text('In the start box'), findsOneWidget);
+      expect(map(tester).keepInView, isNull);
+      expect(find.byKey(const ValueKey('keep-in-view-pointer')), findsNothing);
+    });
+
+    testWidgets('a start too far to frame still says how far', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, courseBoxes: loopAt(37.92));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(find.textContaining('km to the start'), findsOneWidget);
+      expect(map(tester).keepInView, isNull);
+    });
+
+    testWidgets('the last known place is not measured from', (tester) async {
+      final probe = _FakeProbe()..lastKnown = _position();
+      await _pump(tester, probe, courseBoxes: loopAt(37.423));
+
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
+    });
+
+    testWidgets('no course: no second chip', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
     });
   });
 

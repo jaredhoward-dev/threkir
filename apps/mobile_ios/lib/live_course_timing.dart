@@ -194,6 +194,23 @@ class CourseToFinish extends LiveCourseProgress {
   final double metres;
 }
 
+/// Where ([lat], [lng]) stands before a course is started: in its start box,
+/// or how far from its start line. The tracker's own waiting rule, for the
+/// page that shows it before a recording exists.
+LiveCourseProgress courseApproach(
+        Gate start, Gate finish, double lat, double lng) =>
+    _approach(gateTimingEdges(start, finish), start, lat, lng);
+
+LiveCourseProgress _approach(
+    GateTimingEdges edges, Gate start, double lat, double lng) {
+  final exit = edges.startExit;
+  final at = gateProjection(exit, lat, lng);
+  if (at.s <= 0 && at.s >= -edges.depthM && at.u.abs() <= exit.halfWidthM) {
+    return const CourseInStartBox();
+  }
+  return CourseToStart(haversineMetres(lat, lng, start.lat, start.lng));
+}
+
 /// Fed the recorder's line ([offer]) as it grows. One start and one finish
 /// per recording: after the finish it says nothing more, so a runner going
 /// round a loop again is not told a slower lap's time over the one that
@@ -340,14 +357,7 @@ class LiveCourseTracker {
       case LiveCoursePhase.waiting:
         final fix = _prevFix;
         if (fix == null) return null;
-        final exit = _edges.startExit;
-        final at = gateProjection(exit, fix.lineLat, fix.lineLng);
-        if (at.s <= 0 && at.s >= -_edges.depthM && at.u.abs() <= exit.halfWidthM) {
-          return const CourseInStartBox();
-        }
-        final start = segment.startGate!;
-        return CourseToStart(
-            haversineMetres(fix.lineLat, fix.lineLng, start.lat, start.lng));
+        return _approach(_edges, segment.startGate!, fix.lineLat, fix.lineLng);
     }
   }
 

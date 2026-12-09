@@ -21512,7 +21512,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'コース全体を表示';
 
   @override
-  String get parksEndsTitle => 'スタート・フィニッシュ地点';
+  String get parksCourseLoadFailed => 'このコースを読み込めませんでした。';
 
   @override
   String get parksEndsCopy => 'コピー';
@@ -21540,9 +21540,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksEndsDirectionsFinish => 'フィニッシュまでの経路';
-
-  @override
-  String get parksEndsDirectionsStartFinish => 'スタート兼フィニッシュまでの経路';
 
   @override
   String get parksLegendCheckpoints => 'チェックポイント：必ず通過してください';
@@ -21574,9 +21571,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksEndsGetDirections => 'スタートへの行き方';
-
-  @override
-  String get parksEndsCoordinates => '座標';
 
   @override
   String get parksTurnAround => '折り返し';
@@ -21719,7 +21713,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksStartHere => 'ここからスタート';
 
   @override
-  String get parksBoard => 'ランキング';
+  String get parksCourseDetails => 'コースの詳細';
 
   @override
   String get eventCourseLinesMapBoth => 'コースのスタートラインとフィニッシュラインの地図';

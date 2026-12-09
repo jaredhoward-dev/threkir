@@ -88,6 +88,32 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  group('tappedCourse', () {
+    test('a tap on no line picks nothing', () {
+      expect(tappedCourse(const [], null), isNull);
+      expect(tappedCourse(const [], 1), isNull);
+    });
+
+    test('where courses share a trail the one drawn on top is picked, '
+        'whatever order the hits arrive in', () {
+      expect(tappedCourse(const [1, 0], null), 0);
+      expect(tappedCourse(const [0, 1], null), 0);
+      expect(tappedCourse(const [2], null), 2);
+    });
+
+    test('a tap on the picked course steps to the next one on that trail '
+        'and wraps round', () {
+      expect(tappedCourse(const [1, 0, 2], 0), 1);
+      expect(tappedCourse(const [1, 0, 2], 1), 2);
+      expect(tappedCourse(const [1, 0, 2], 2), 0);
+      expect(tappedCourse(const [0], 0), 0);
+    });
+
+    test('a tap away from the picked course picks the top line there', () {
+      expect(tappedCourse(const [3, 1], 0), 1);
+    });
+  });
+
   testWidgets('the start and finish tags on the map, their key entries and '
       'the whole-course control each move the map', (tester) async {
     await _pump(tester, zones: (

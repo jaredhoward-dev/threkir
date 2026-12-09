@@ -37,6 +37,30 @@ export function distinctStarts(lines: readonly (readonly LatLng[])[]): LatLng[] 
 	return out;
 }
 
+/**
+ * The order a park's overview map draws its course lines in, bottom first:
+ * the page's first course ends up on top, where [tappedCourse] picks it.
+ */
+export function overviewDrawOrder<T>(courses: readonly T[]): T[] {
+	return [...courses].reverse();
+}
+
+/**
+ * Which course a tap on the park overview picks, from every line under the
+ * pointer (`hits`: indexes in the page's sorted order, in any order, repeats
+ * allowed). Courses often share a trail, so a tap lands on several: the one
+ * drawn on top is picked, the lowest index, while none of them is
+ * `selected`; a tap where the picked course runs steps to the next one
+ * sharing that trail, wrapping round. Null when the tap hit no line. The
+ * phone's `tappedCourse` is the same rule.
+ */
+export function tappedCourse(hits: Iterable<number>, selected: number | null): number | null {
+	const under = [...new Set(hits)].sort((a, b) => a - b);
+	if (under.length === 0) return null;
+	const at = selected === null ? -1 : under.indexOf(selected);
+	return under[(at + 1) % under.length];
+}
+
 /** Whether a line ends within [SAME_PLACE_M] of where it starts. */
 export function finishesAtStart(line: readonly LatLng[]): boolean {
 	if (line.length < 2) return false;
