@@ -2310,9 +2310,38 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 ### Park collections (issue #1586, decisions § 2890)
 
 A collection is a named list of parks a runner ticks off by running a course
-in each: "US National Parks", "Virginia parks". **Only the backend is built**:
-no screen, badge or challenge reads it yet, and no collection is committed, so
-the table is empty in every environment. The later slices are in issue #1586.
+in each: "US National Parks", "Virginia parks". The backend (S1) and the web
+pages (S4, decisions § 2901) are built; no badge or challenge reads it yet
+(S2), mobile has nothing (S5), and no collection is committed, so the table
+is empty in every environment and every surface below renders nothing or its
+empty state. The later slices are in issue #1586.
+
+**Web (S4).** `/collections` lists every active collection as a card: its
+title, a rule summary (National parks, the regions, a course distance window),
+how many units it has and, signed in, the reader's progress ("4 of 34" with a
+bar). `/collections/[slug]` is the checklist: every unit, ticked or not, named
+by `unit_name` where a multi-area unit carries one, sorted by name, the tick
+linking the park the tick was earned in (else the unit's first park), with
+"Closed for now" on a unit none of whose parks has an open course. Signed in
+the ticks come from `park_collection_ticks()`; signed out the list is the
+membership view `park_collection_units` with a sign-in line. The pure side is
+`apps/web/src/lib/parks/park_collections.ts`: `checklistUnits` folds the
+view's rows into units, `collectionProgress` / `progressFromRows` count done
+over the units that count (a unit with no open course is outside the total
+unless already done, matching the view's `has_open_course`), and
+`partOfCollections` builds the "Part of" line. Races & courses carries a strip
+of chips under *Run any time* (`CollectionsStrip`) with the same progress,
+and the park page's header says "Part of: National parks, 4 of 34" with a
+link per collection. Every one of these is an auxiliary read: a failure
+leaves the line, strip or progress out and says so, never a broken page.
+**Parks near you** sits at the foot of `/collections`: from the device's own
+fix (`navigator.geolocation`, never sent anywhere), a radius of 25 / 50 /
+100 / 200 km (default 50) and `parksNear` over the park centroids, nearest
+first, linking each park; nothing is stored and no badge reads it (the
+`near-you` slug is reserved for it in § 2890). Still owed by S4: ticks on the
+park cards and Explore's park pins, the "Part of" line on the course and
+share-course pages, a place search beside the device fix, and the Playwright
+specs (the unit tests in `park_collections.test.ts` cover the helpers).
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
