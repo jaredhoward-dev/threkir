@@ -2311,7 +2311,7 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 
 A collection is a named list of parks a runner ticks off by running a course
 in each: "US National Parks", "Virginia parks". The backend (S1) and the web
-pages (S4, decisions § 2901) are built; no badge or challenge reads it yet
+pages (S4) are built; no badge or challenge reads it yet
 (S2), mobile has nothing (S5), and no collection is committed, so the table
 is empty in every environment and every surface below renders nothing or its
 empty state. The later slices are in issue #1586.
