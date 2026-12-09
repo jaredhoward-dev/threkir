@@ -66,7 +66,7 @@ test.describe('placeholder-only text inputs now expose accessible names', () => 
 	test('RouteBuilder place-search input has an accessible name', async ({ page }) => {
 		await page.goto('/routes/new');
 		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByRole('textbox', { name: 'Search for a place', exact: true })).toBeVisible({
+		await expect(page.getByRole('searchbox', { name: 'Search for a place', exact: true })).toBeVisible({
 			timeout: 10_000
 		});
 	});
