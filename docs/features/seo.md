@@ -605,9 +605,12 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
 ## Crawl & redirect contract
 
 - **`/robots.txt`** (`robots.txt/+server.ts`, prerendered from
-  `#lib/share/robots.ts`) — allows `/`, disallows the auth-gated app paths
-  (`/dashboard`, `/settings`, …) plus the signed-out-but-`noindex` `/help` and
-  `/nutrition`; `/share/*` is allowed. Its `Sitemap:` line is absolute,
+  `#lib/share/robots.ts`) — allows `/`, then one `Disallow` prefix per
+  signed-in, personal or transient section (`/admin`, `/dashboard`, `/feed`,
+  `/gym`, `/live`, `/messages`, `/settings`, `/u/`, …) plus the
+  signed-out-but-`noindex` `/help` and `/nutrition`; `/share/*` is allowed.
+  The list is proven against the route tree, not trusted: see *Every route is
+  classified* below. Its `Sitemap:` line is absolute,
   `Sitemap: <origin>/sitemap.xml`, on `sitemapBase()` — the same
   `siteOrigin(PUBLIC_SITE_URL)` the sitemap's `<loc>`s use, so the two never
   name different hosts. RFC 9309 and the sitemaps protocol require an absolute
@@ -620,8 +623,10 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
 - **`/sitemap.xml`** (`sitemap.xml/+server.ts`) is a **sitemap index**
   over child files at **`/sitemaps/<name>.xml`** (`sitemaps/[name].xml/+server.ts`),
   built by `#lib/share/sitemap.ts` from the anon reads in
-  `#lib/share/sitemap_source.ts`. `pages` holds the top-level surfaces
-  (`/`, `/feed`, `/explore`, `/segments`) and the learn pages;
+  `#lib/share/sitemap_source.ts`. `pages` holds the fixed pages (every
+  param-less `indexed` row of the route registry: `/`, `/explore`,
+  `/segments`, `/compare`, `/guided`, the legal pages), the learn pages and
+  the approved `/running` landing pages;
   every other child is `<kind>-<hex>`: the public **routes** (popularity-
   weighted), **runs**, **events**, **clubs**, **races** or **park courses**
   whose uuid starts with that hex digit. Contract:
@@ -699,6 +704,59 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
   `no-store`: caching a transient failure for five minutes at the edge turns a
   blip into a five-minute outage for every viewer behind the same cache node
   ([decisions § 969](../architecture/decisions.md)).
+
+## Every route is classified
+
+`src/lib/seo/route_registry.ts` names how search engines may treat each page
+route, keyed on the SvelteKit route id: `indexed` (in the sitemap; a route with
+params names the source that enumerates it), `share` (a Lambda page, `listed`
+or deliberately not, with the reason), `unlisted` (crawlable, not listed: a
+redirect, a canonical to a share twin, thin) or `disallowed` (robots.txt must
+block it). `route_registry.test.ts` walks `src/routes` and fails on a page route
+the table does not name and on a row whose route is gone; proves every
+`disallowed` row falls under a `Disallow` prefix and no `indexed` page or listed
+share page does; and checks the sitemap's fixed pages are exactly the
+param-less `indexed` rows. A new page therefore cannot ship without someone
+deciding whether search engines should see it (decisions § 2896).
+
+## Edge routing: prerendered pages, the app shell, real 404s
+
+The site is static files on S3 behind CloudFront. A path with no S3 key used to
+fall to the distribution's `403 -> 200 /200.html` mapping, which had two
+effects measured on prod 2026-12-09: an unknown path (`/no-such-page-xyz`)
+answered **200** with the empty shell (a soft 404), and every prerendered
+`/learn` page answered the same empty shell, because adapter-static writes
+`learn/<slug>.html` and the request is `/learn/<slug>`. The pages this doc
+records as prerendered were never served.
+
+`site_router.js`, a viewer-request CloudFront Function on the default (S3)
+behaviour, now decides before S3 is asked. For an extensionless path it reads a
+CloudFront KeyValueStore:
+
+| Key | Value | Router does |
+|---|---|---|
+| `p:/learn/couch-to-5k` | `learn/couch-to-5k.html` | serves that file |
+| `r:runs` | `runs;runs/*;runs/heatmap;runs/new` | a match is served `/200.html` |
+| neither | — | a generated **404** page, `noindex` |
+| `_v` absent | — | passes through: the 403 fallback, as before |
+
+The web release writes the table on every deploy (`apps/web/scripts/
+sync_edge_routes.mjs`, manifest from `#lib/seo/route_tree.ts`): every page
+route's pattern under its first segment, every prerendered `.html` page, and
+any extensionless file (`apple-app-site-association`). A route whose `+page.ts`
+prerenders gets no pattern, so an unknown `/learn/<slug>` is a 404, not the
+shell. Because the table ships with the release, a new app route works on its
+first deploy and never waits on a Terraform apply. The router fails open: before
+the first table, or if the store cannot be read, it passes the request through
+and the old fallback serves the shell. After invalidation the release checks
+that an unknown path is 404, `/learn` has a `<title>` and `/dashboard` is 200.
+The www -> apex redirect runs first in the router too; the Lambda behaviours
+keep `www_redirect.js`, and `site_router.test.mjs` runs every www case against
+both files. Setup is a one-time Terraform apply of the web stack (the store, the
+function and the deploy role's grant on that one store).
+
+The 403 mapping stays: it is the fail-open path, and a deep link must never
+break because the router is unsure.
 
 ## Deploy gate
 

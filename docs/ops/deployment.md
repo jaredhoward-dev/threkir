@@ -183,8 +183,11 @@ The distribution maps `403 -> 200 /200.html` for **every** origin at once —
 `CustomErrorResponses` is a member of `DistributionConfig` and `CacheBehavior`
 has no error-response member at all, so the API behaviours cannot opt out of it
 ([CloudFront API reference](https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CacheBehavior.html),
-confirmed 2026-09-18). The mapping is load-bearing — every SPA deep link is a
-missing S3 key, i.e. a 403 — and its cost is that **a refusal from any origin
+confirmed 2026-09-18). The mapping was load-bearing — every SPA deep link was a
+missing S3 key, i.e. a 403 — and is now the fail-open path behind the
+`site_router` edge function, which serves app routes `/200.html` directly
+([seo.md § Edge routing](../features/seo.md#edge-routing-prerendered-pages-the-app-shell-real-404s));
+its cost is unchanged: **a refusal from any origin
 reaches the caller as `200 text/html`**. No status-code check can tell that from
 a working endpoint, which is how a malformed request read as a production outage
 in September 2026 and produced a merged fix for a bug that did not exist (#938,
