@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'run_stats.dart' show haversineMetres;
+
 /// Initial great-circle bearing from the first fix to the second, in degrees
 /// clockwise from north, in `[0, 360)`.
 double bearingBetween(double lat1, double lng1, double lat2, double lng2) {
@@ -22,17 +24,6 @@ double normalizeHeading(double deg) {
 double headingDelta(double from, double to) {
   final d = normalizeHeading(to - from);
   return d > 180 ? d - 360 : d;
-}
-
-double _distanceMetres(double lat1, double lng1, double lat2, double lng2) {
-  const r = 6371000.0;
-  final p1 = lat1 * math.pi / 180;
-  final p2 = lat2 * math.pi / 180;
-  final dp = p2 - p1;
-  final dl = (lng2 - lng1) * math.pi / 180;
-  final a = math.sin(dp / 2) * math.sin(dp / 2) +
-      math.cos(p1) * math.cos(p2) * math.sin(dl / 2) * math.sin(dl / 2);
-  return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a));
 }
 
 /// Turns a run's GPS fixes into the heading a heading-up map should face.
@@ -92,7 +83,7 @@ class HeadingSmoother {
     if (speedMps != null && speedMps < stoppedSpeedMps) return _applied;
     final moved = anchorLat == null || anchorLng == null
         ? 0.0
-        : _distanceMetres(anchorLat, anchorLng, lat, lng);
+        : haversineMetres(anchorLat, anchorLng, lat, lng);
     if (moved >= minBaselineM) {
       _anchorLat = lat;
       _anchorLng = lng;
