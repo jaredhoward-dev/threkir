@@ -39,10 +39,6 @@ const ALLOW: { file: string; kind: Kind; why: string }[] = [
 		kind: 'search',
 		why: 'a GET form submitted with its own button (`name="q"`), not a live list filter',
 	},
-	...searchAllow(
-		'a place-search combobox over the map: its results dropdown opens on focus and stays open while focus moves into it (`onfocusin` / `onfocusout`), which AppSearchField does not carry',
-		['lib/components/RouteBuilder.svelte'],
-	),
 	...h1Allow(
 		'the marketing landing and comparison pages: a hero headline, not an app title block',
 		['routes/+page.svelte', 'routes/compare/+page.svelte'],
