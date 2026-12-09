@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppInsets,
+        AppMotion,
         AppSpace,
         HubControlsHold,
         HubTabBody,
@@ -1458,8 +1459,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (!mounted || !_sheet.isAttached) return;
           if (_sheet.size < MapBrowseSheet.listSize) {
             _sheet.animateTo(MapBrowseSheet.listSize,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut);
+                duration: AppMotion.brief, curve: AppMotion.curveStandard);
           }
         });
       }
