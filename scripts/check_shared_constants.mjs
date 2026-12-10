@@ -228,11 +228,6 @@ export const ON_FOOT_WEB = 'apps/web/src/lib/parks/park_course_standing.ts';
 export const ON_FOOT_MOBILE = 'apps/mobile_android/lib/widgets/run_park_course_attempts.dart';
 
 /**
- * The live readers of global_segment_efforts that rank, record or award, and
- * head_to_head, whose catalogue branch counts as a board for provenance
- * (decisions § 2637; its explicit `cycle` mode keeps `state = 'ok'`).
- */
-/**
  * The functions a board reader may ask the rule through (decisions § 2903):
  * `private.park_efforts_for` is the one join from a runner's efforts to the
  * park, unit and course they count on, and the two challenge helpers read it.
@@ -241,6 +236,11 @@ export const ON_FOOT_MOBILE = 'apps/mobile_android/lib/widgets/run_park_course_a
 /** @type {readonly string[]} */
 export const RULE_CARRIERS = ['private.park_efforts_for', 'private.park_challenge_items', 'private.park_courses_challenge_value'];
 
+/**
+ * The live readers of global_segment_efforts that rank, record or award, and
+ * head_to_head, whose catalogue branch counts as a board for provenance
+ * (decisions § 2637; its explicit `cycle` mode keeps `state = 'ok'`).
+ */
 /** @type {readonly string[]} */
 export const BOARD_READERS = [
 	'global_segment_leaderboard',
