@@ -6716,5 +6716,18 @@
   "updateRequiredAction": "Atualizar o Threkir",
   "updateRecommendedMessage": "Está disponível uma nova versão do Threkir.",
   "updateRecommendedAction": "Atualizar",
-  "updateStoreFailed": "Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja."
+  "updateStoreFailed": "Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja.",
+  "collectionsTitle": "Coleções",
+  "collectionsAll": "Todas as coleções",
+  "collectionsLoading": "A carregar coleções…",
+  "collectionsFailed": "Não foi possível carregar as coleções. Verifica a tua ligação e tenta novamente.",
+  "collectionsEmptyTitle": "Ainda não há coleções",
+  "collectionsEmptyBody": "As coleções de parques para ir completando aparecerão aqui. Até lá, corre qualquer percurso de parque em Corridas e percursos.",
+  "collectionsProgress": "{done} de {total}",
+  "collectionsProgressFailed": "Não foi possível carregar o progresso.",
+  "collectionsSignIn": "Inicia sessão para ver em que parques já correste.",
+  "collectionsClosedForNow": "Fechado por agora",
+  "collectionsUnitDone": "Concluído",
+  "collectionsPartOf": "Parte de: {collections}",
+  "collectionsChecklistEmpty": "Ainda não há parques nesta coleção."
 }
