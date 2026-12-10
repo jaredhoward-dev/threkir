@@ -4,14 +4,22 @@ import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_map/flutter_map.dart'
-    show FlutterMap, MarkerLayer, TileCoordinates, TileLayer, TileProvider;
+    show
+        FlutterMap,
+        MarkerLayer,
+        PolylineLayer,
+        TileCoordinates,
+        TileLayer,
+        TileProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/course_jump.dart';
+import '../lib/course_line_geometry.dart' show checkpointNumbersZoom;
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/park_courses.dart' show CourseCheckpoint;
 import '../lib/tile_cache.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'hermetic_tile_provider.dart';
@@ -249,6 +257,136 @@ void main() {
     await tester.pump();
     expect(state.camera.zoom, greaterThan(whole));
     await _unmount(tester);
+  });
+
+  group('the course line (issue #1601, decisions § 2920)', () {
+    // 2.2 km north in 100 m steps, so the line carries two kilometre marks.
+    final longLine = [
+      for (var i = 0; i <= 22; i++)
+        Waypoint(lat: _lat + 100.0 * i / _mPerDegLat, lng: _lng),
+    ];
+    // Two checkpoints 150 m apart, 500 m up: too far to share a marker
+    // (`checkpointMarks` merges within 110 m here), ~14 px apart at the
+    // framed zoom.
+    const close = [
+      CourseCheckpoint(lat: _lat + 500 / _mPerDegLat, lng: _lng),
+      CourseCheckpoint(lat: _lat + 650 / _mPerDegLat, lng: _lng),
+    ];
+    final zones = (
+      start: _gate(_lat, 0),
+      finish: _gate(_lat + 2200 / _mPerDegLat, 0),
+    );
+
+    Future<void> pumpCourse(
+      WidgetTester tester, {
+      List<CourseCheckpoint> checkpoints = const [],
+      VoidCallback? onLookAround,
+    }) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(
+              size: Size(400, 800), disableAnimations: true),
+          child: Scaffold(
+            body: SizedBox(
+              width: 400,
+              child: ParkCourseMap(
+                key: _mapKey,
+                line: longLine,
+                checkpoints: checkpoints,
+                zones: zones,
+                distanceM: 2200,
+                onLookAround: onLookAround,
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    Finder dot(String id) =>
+        find.byKey(ValueKey('park-course-checkpoint-dot-$id'));
+    Finder tag(String id) => find.byKey(ValueKey('park-course-checkpoint-$id'));
+
+    testWidgets('a narrow cased line, white chevrons with a dark edge and '
+        'kilometre marks, with the line 3.5 dp over a 6 dp casing at the '
+        'framed zoom', (tester) async {
+      await pumpCourse(tester);
+      final layer = tester.widget<PolylineLayer>(
+          find.byKey(const ValueKey('park-course-line')));
+      expect(layer.polylines, hasLength(2));
+      expect(layer.polylines[0].strokeWidth, closeTo(6, 1e-9));
+      expect(layer.polylines[1].strokeWidth, closeTo(3.5, 1e-9));
+      final chevrons = find.byKey(const ValueKey('park-course-chevrons'));
+      expect(tester.widget<MarkerLayer>(chevrons).markers, isNotEmpty);
+      final glyph = tester.widget<Icon>(
+          find.descendant(of: chevrons, matching: find.byType(Icon)).first);
+      expect(glyph.color, Colors.white);
+      expect(glyph.shadows, isNotEmpty);
+      expect(find.text('1 km'), findsOneWidget);
+      expect(find.text('2 km'), findsOneWidget);
+      // Zoomed in two levels, the line is 6 dp.
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      final camera = map.mapController!.camera;
+      map.mapController!.move(camera.center, camera.zoom + 2);
+      await tester.pump();
+      final closer = tester.widget<PolylineLayer>(
+          find.byKey(const ValueKey('park-course-line')));
+      expect(closer.polylines[1].strokeWidth, closeTo(6, 1e-9));
+      await _unmount(tester);
+    });
+
+    testWidgets('checkpoints are dots at the framed zoom and numbered tags '
+        'once 24 dp apart, kept until half a zoom level back out',
+        (tester) async {
+      await pumpCourse(tester, checkpoints: close);
+      expect(dot('1'), findsOneWidget);
+      expect(dot('2'), findsOneWidget);
+      expect(tag('1'), findsNothing);
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      final controller = map.mapController!;
+      final numbersAt = checkpointNumbersZoom(
+          [for (final c in close) (lat: c.lat, lng: c.lng)]);
+      expect(controller.camera.zoom, lessThan(numbersAt));
+      final centre = LatLng(_lat + 575 / _mPerDegLat, _lng);
+      controller.move(centre, numbersAt + 0.1);
+      await tester.pump();
+      expect(tag('1'), findsOneWidget);
+      expect(tag('2'), findsOneWidget);
+      expect(dot('1'), findsNothing);
+      // A little back out keeps the numbers.
+      controller.move(centre, numbersAt - 0.3);
+      await tester.pump();
+      expect(tag('1'), findsOneWidget);
+      // Half a level out and they are dots again.
+      controller.move(centre, numbersAt - 0.6);
+      await tester.pump();
+      expect(dot('1'), findsOneWidget);
+      expect(tag('1'), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets('the Look around chip and a tap on the map both open the '
+        'movable map; without a handler there is no chip', (tester) async {
+      var opened = 0;
+      await pumpCourse(tester, onLookAround: () => opened++);
+      final chip = find.byKey(const ValueKey('park-course-look-around'));
+      expect(chip, findsOneWidget);
+      expect(find.text('Look around'), findsOneWidget);
+      await tester.tap(chip);
+      expect(opened, 1);
+      // Away from the chip, the tags and the whole-course control. The map
+      // reports a tap once its double-tap window (none here) has passed.
+      await tester.tapAt(tester.getRect(find.byType(FlutterMap)).center +
+          const Offset(-120, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opened, 2);
+      await pumpCourse(tester);
+      expect(chip, findsNothing);
+      await _unmount(tester);
+    });
   });
 
   group('ParksMap markers (issue #1508, decisions § 2663)', () {

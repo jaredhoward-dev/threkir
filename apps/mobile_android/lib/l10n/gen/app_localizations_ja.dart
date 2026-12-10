@@ -21515,6 +21515,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'コース全体を表示';
 
   @override
+  String get parksMapLookAround => '地図を見る';
+
+  @override
+  String get parksMapWholeCourse => 'コース全体';
+
+  @override
+  String get parksMapWhereIAm => '現在地';
+
+  @override
   String get parksCourseLoadFailed => 'このコースを読み込めませんでした。';
 
   @override

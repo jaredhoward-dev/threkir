@@ -23128,6 +23128,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Mostrar o percurso completo';
 
   @override
+  String get parksMapLookAround => 'Explorar o mapa';
+
+  @override
+  String get parksMapWholeCourse => 'Percurso completo';
+
+  @override
+  String get parksMapWhereIAm => 'A minha localização';
+
+  @override
   String get parksCourseLoadFailed =>
       'Não foi possível carregar este percurso.';
 
@@ -48562,6 +48571,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksMapJumpWholeCourse => 'Mostrar o percurso inteiro';
+
+  @override
+  String get parksMapLookAround => 'Explorar o mapa';
+
+  @override
+  String get parksMapWholeCourse => 'Percurso inteiro';
+
+  @override
+  String get parksMapWhereIAm => 'Minha localização';
 
   @override
   String get parksCourseLoadFailed =>

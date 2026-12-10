@@ -35996,6 +35996,24 @@ abstract class AppLocalizations {
   /// **'Show the whole course'**
   String get parksMapJumpWholeCourse;
 
+  /// Label of the chip on a park course page's map that opens the course on a full-screen map the runner can pan and zoom; a tap anywhere on the page's map does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Look around'**
+  String get parksMapLookAround;
+
+  /// Label of the button on the full-screen course map that frames the whole course again after the runner has moved the map.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole course'**
+  String get parksMapWholeCourse;
+
+  /// Name of the round locate button on the full-screen course map that centres the map on the runner's place and marks it with a dot.
+  ///
+  /// In en, this message translates to:
+  /// **'Where I am'**
+  String get parksMapWhereIAm;
+
   /// Course page: the one course could not be read; shown with Retry. Web key parks.courseLoadFailed.
   ///
   /// In en, this message translates to:

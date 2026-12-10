@@ -14,7 +14,7 @@ import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
 import '../park_courses.dart'
-    show CourseCheckpoint, checkpointMarks, regionName;
+    show CheckpointMark, CourseCheckpoint, checkpointMarks, regionName;
 import '../park_map.dart'
     show
         FitFrame,
@@ -24,13 +24,13 @@ import '../park_map.dart'
         PlaceLevel,
         fitView,
         groupByPlace;
+import '../preferences.dart' show activeDistanceUnit;
 import '../run_stats.dart' show haversineMetres;
+import 'course_line.dart';
 import 'live_run_map.dart'
     show
         basemapTileLayer,
         basemapVoidColour,
-        chevronInk,
-        chevronOutline,
         currentBasemapIsDark,
         currentTileUrl,
         mapFinishZoneColour,
@@ -41,7 +41,6 @@ import 'live_run_map.dart'
         mapZoneFillOpacity,
         solidMapLine;
 import 'map_attribution.dart';
-import 'track_decorations.dart' show computeChevrons;
 
 /// A course whose first and last points sit this close together starts and
 /// finishes in one place, so the map draws one marker for both.
@@ -49,9 +48,6 @@ const double kParkCourseSharedEndM = 60;
 
 /// Starts closer together than this share one start marker on the park map.
 const double kParkStartMergeM = 60;
-
-/// How many direction chevrons a course line carries, spread along its length.
-const int kParkCourseChevrons = 6;
 
 /// The colour of a park's [index]th course line, as the park map draws it and
 /// the course list's swatch repeats it. Keyed on the basemap, as the start and
@@ -76,19 +72,6 @@ bool courseEndsShared(List<Waypoint> line) =>
           line.last.lng,
         ) <=
         kParkCourseSharedEndM;
-
-double _lineMetres(List<LatLng> pts) {
-  var total = 0.0;
-  for (var i = 1; i < pts.length; i++) {
-    total += haversineMetres(
-      pts[i - 1].latitude,
-      pts[i - 1].longitude,
-      pts[i].latitude,
-      pts[i].longitude,
-    );
-  }
-  return total;
-}
 
 /// A course's start and finish lines as a page draws them: the segment's
 /// stored lines, the ones the matcher times, or null unless both are whole
@@ -322,65 +305,6 @@ class _BoxMarker extends StatelessWidget {
   }
 }
 
-class _EndMarker extends StatelessWidget {
-  final IconData icon;
-  final Color fill;
-  final Color ink;
-  final Color ring;
-
-  const _EndMarker({
-    required this.icon,
-    required this.fill,
-    required this.ink,
-    required this.ring,
-  });
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: fill,
-          shape: BoxShape.circle,
-          border: Border.all(color: ring, width: 2),
-        ),
-        child: Center(child: Icon(icon, size: 14, color: ink)),
-      );
-}
-
-class _CheckpointMarker extends StatelessWidget {
-  /// The numbers it stands for: one, or several checkpoints close enough to
-  /// share a marker ([checkpointMarks]).
-  final String number;
-  final Color fill;
-  final Color ink;
-
-  const _CheckpointMarker({
-    super.key,
-    required this.number,
-    required this.fill,
-    required this.ink,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context)
-        .textTheme
-        .labelSmall
-        ?.copyWith(color: ink, fontWeight: FontWeight.w700);
-    // A numbered dot on the map, widened to a stadium when two checkpoints
-    // share it; not a status pill.
-    return DecoratedBox(
-      decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(number, style: style),
-        ),
-      ),
-    );
-  }
-}
-
 /// An out-and-back's turn: a U-turn and its name, on the label halo, where
 /// the course's last checkpoint is. The key and the page's sentence name it
 /// for a screen reader, so the marker is excluded.
@@ -432,41 +356,92 @@ class _TurnMarker extends StatelessWidget {
   }
 }
 
-class _Chevron extends StatelessWidget {
-  final double angle;
-  const _Chevron(this.angle);
+/// Moves [map]'s camera to [fit], eased through [move] (a 450 ms controller
+/// the caller owns), or at once when the reader has asked for less motion.
+/// What the course maps' Whole course and start and finish jumps run.
+void animateCameraFit(
+  BuildContext context,
+  MapController map,
+  AnimationController move,
+  CameraFit fit,
+) {
+  move.stop();
+  if (MediaQuery.disableAnimationsOf(context)) {
+    map.fitCamera(fit);
+    return;
+  }
+  final from = map.camera;
+  final to = fit.fit(from);
+  final curve = CurvedAnimation(parent: move, curve: AppMotion.curveEmphasised);
+  void step() {
+    final t = curve.value;
+    map.move(
+      LatLng(
+        from.center.latitude + (to.center.latitude - from.center.latitude) * t,
+        from.center.longitude +
+            (to.center.longitude - from.center.longitude) * t,
+      ),
+      from.zoom + (to.zoom - from.zoom) * t,
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) => Transform.rotate(
-        angle: angle,
-        child: const Icon(
-          Icons.play_arrow,
-          size: 16,
-          color: chevronInk,
-          shadows: chevronOutline,
-        ),
-      );
+  move.addListener(step);
+  move.forward(from: 0).whenCompleteOrCancel(() {
+    move.removeListener(step);
+    curve.dispose();
+  });
 }
 
-/// One park course on a basemap: its line, the direction it is run in, the
-/// start and finish (one marker when they share a place) and its numbered
-/// checkpoints. Pair it with [ParkCourseMapLegend], which names each mark.
-/// It does not pan or pinch, because it sits inside the course page's scroll
-/// view; instead the start and finish tags (one where they share a box) take
-/// it to their box, and an icon button in its corner back to the whole course
-/// ([courseJumps]). The key's entries jump through [ParkCourseMapState.jumpTo].
+/// The numbered checkpoints of a course as [CourseLine] draws them: every
+/// [checkpointMarks] entry that is not the turn, its numbers formatted as a
+/// plain list ("1, 2" where two share a marker) and keyed by them ("1-2").
+List<CourseLineCheckpoint> courseLineCheckpoints(
+  AppLocalizations l10n,
+  List<CheckpointMark> marks,
+) =>
+    [
+      for (final k in marks)
+        if (!k.isTurn)
+          CourseLineCheckpoint(
+            point: LatLng(k.lat, k.lng),
+            label: formatList(l10n, [for (final n in k.numbers) '$n'],
+                kind: ListKind.plain),
+            id: k.numbers.join('-'),
+          ),
+    ];
+
+/// One park course on a basemap, drawn as a line to follow ([CourseLine],
+/// decisions § 2920): the narrow cased line with its direction chevrons and
+/// distance marks, the start and finish (one marker when they share a place)
+/// and its checkpoints, dots until the zoom gives their numbers room. Pair it
+/// with [ParkCourseMapLegend], which names each mark. It does not pan or
+/// pinch, because it sits inside the course page's scroll view; instead the
+/// start and finish tags (one where they share a box) take it to their box,
+/// an icon button in its corner back to the whole course ([courseJumps]), and
+/// a tap anywhere else, or its Look around chip, opens the course on a map
+/// the reader can move ([onLookAround]). The key's entries jump through
+/// [ParkCourseMapState.jumpTo].
 class ParkCourseMap extends StatefulWidget {
   final List<Waypoint> line;
   final List<CourseCheckpoint> checkpoints;
   final double aspectRatio;
 
   /// `park_courses.course_shape`: an out-and-back's last checkpoint is drawn
-  /// as its turn.
+  /// as its turn, and its distance marks stop there.
   final String? shape;
 
   /// The stored start and finish lines, drawn as boxes in place of the
   /// start and finish pins; null draws the pins ([courseBoxGates]).
   final ({Gate start, Gate finish})? zones;
+
+  /// The course's measured distance and its laps, which place the distance
+  /// marks over one pass of the course; null marks the drawn line as it is.
+  final double? distanceM;
+  final int? laps;
+
+  /// Opens the full-screen map: the Look around chip and a tap on the map.
+  /// Null draws neither.
+  final VoidCallback? onLookAround;
 
   const ParkCourseMap({
     super.key,
@@ -475,6 +450,9 @@ class ParkCourseMap extends StatefulWidget {
     this.aspectRatio = 1.5,
     this.shape,
     this.zones,
+    this.distanceM,
+    this.laps,
+    this.onLookAround,
   });
 
   @override
@@ -521,42 +499,20 @@ class ParkCourseMapState extends State<ParkCourseMap>
   }
 
   /// Fit the camera to [jump]'s bounds, never closer than [kCourseJumpMaxZoom]
-  /// on a start or finish, and as the map opens on the whole course. Eased,
-  /// or a jump when the reader has asked for less motion.
+  /// on a start or finish, and as the map opens on the whole course.
   void _jumpTo(CourseJump jump) {
     final b = jump.bounds;
-    final fit = CameraFit.bounds(
-      bounds: LatLngBounds(LatLng(b.south, b.west), LatLng(b.north, b.east)),
-      padding: const EdgeInsets.all(28),
-      maxZoom:
-          jump.target == CourseJumpTarget.course ? 17 : kCourseJumpMaxZoom,
+    animateCameraFit(
+      context,
+      _map,
+      _move,
+      CameraFit.bounds(
+        bounds: LatLngBounds(LatLng(b.south, b.west), LatLng(b.north, b.east)),
+        padding: const EdgeInsets.all(28),
+        maxZoom:
+            jump.target == CourseJumpTarget.course ? 17 : kCourseJumpMaxZoom,
+      ),
     );
-    _move.stop();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _map.fitCamera(fit);
-      return;
-    }
-    final from = _map.camera;
-    final to = fit.fit(from);
-    final curve =
-        CurvedAnimation(parent: _move, curve: AppMotion.curveEmphasised);
-    void step() {
-      final t = curve.value;
-      _map.move(
-        LatLng(
-          from.center.latitude + (to.center.latitude - from.center.latitude) * t,
-          from.center.longitude +
-              (to.center.longitude - from.center.longitude) * t,
-        ),
-        from.zoom + (to.zoom - from.zoom) * t,
-      );
-    }
-
-    _move.addListener(step);
-    _move.forward(from: 0).whenCompleteOrCancel(() {
-      _move.removeListener(step);
-      curve.dispose();
-    });
   }
 
   @override
@@ -567,18 +523,14 @@ class ParkCourseMapState extends State<ParkCourseMap>
     if (line.length < 2) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final darkBasemap = currentBasemapIsDark(context);
-    final ends = _endPalette(darkBasemap);
-    final ring = mapOverlayOutline(darkBasemap: darkBasemap);
     final pts = [for (final w in line) _ll(w)];
-    final shared = courseEndsShared(line);
-    final step = math.max(_lineMetres(pts) / kParkCourseChevrons, 25.0);
-    final chevrons = computeChevrons(pts, stepMetres: step);
     final marks = checkpointMarks(
       checkpoints: [for (final c in checkpoints) (lat: c.lat, lng: c.lng)],
       line: [for (final w in line) (lat: w.lat, lng: w.lng)],
       shape: widget.shape,
     );
     final jumps = _jumps();
+    final lookAround = widget.onLookAround;
     // semantics-children: the map's credit line keeps its own node
     return Semantics(
       container: true,
@@ -598,28 +550,25 @@ class ParkCourseMapState extends State<ParkCourseMap>
                 ),
                 interactionOptions:
                     const InteractionOptions(flags: InteractiveFlag.none),
+                onTap: lookAround == null ? null : (_, __) => lookAround(),
               ),
               children: [
                 basemapTileLayer(urlTemplate: currentTileUrl(context)),
-                PolylineLayer(
-                  key: const ValueKey('park-course-line'),
-                  polylines:
-                      solidMapLine(pts, mapTrackLine(darkBasemap: darkBasemap)),
+                CourseLine(
+                  points: pts,
+                  colour: mapTrackLine(darkBasemap: darkBasemap),
+                  darkBasemap: darkBasemap,
+                  checkpoints: courseLineCheckpoints(l10n, marks),
+                  unit: activeDistanceUnit,
+                  officialDistanceM: widget.distanceM,
+                  laps: widget.laps,
+                  outAndBack: widget.shape == 'out_and_back',
+                  // The boxes take the start and finish pins' place.
+                  drawEnds: zones == null,
+                  keyPrefix: 'park-course',
                 ),
                 MarkerLayer(
-                  key: const ValueKey('park-course-chevrons'),
-                  markers: [
-                    for (final c in chevrons)
-                      Marker(
-                        point: c.position,
-                        width: 18,
-                        height: 18,
-                        child: _Chevron(c.angleRadians),
-                      ),
-                  ],
-                ),
-                MarkerLayer(
-                  key: const ValueKey('park-course-checkpoints'),
+                  key: const ValueKey('park-course-turn'),
                   markers: [
                     for (final k in marks)
                       if (k.isTurn)
@@ -634,25 +583,9 @@ class ParkCourseMapState extends State<ParkCourseMap>
                               darkBasemap: darkBasemap,
                             ),
                           ),
-                        )
-                      else
-                        Marker(
-                          point: LatLng(k.lat, k.lng),
-                          width: 14.0 + 8 * k.numbers.join(',').length,
-                          height: 22,
-                          child: _CheckpointMarker(
-                            key: ValueKey(
-                                'park-course-checkpoint-${k.numbers.join('-')}'),
-                            number: formatList(
-                                l10n, [for (final n in k.numbers) '$n'],
-                                kind: ListKind.plain),
-                            fill: ring,
-                            ink: basemapVoidColour(darkBasemap: darkBasemap),
-                          ),
                         ),
                   ],
                 ),
-                // The boxes take the start and finish pins' place.
                 if (zones case final z?)
                   ...courseGateBoxLayers(
                     start: z.start,
@@ -674,35 +607,6 @@ class ParkCourseMapState extends State<ParkCourseMap>
                     centreLng: (pts.map((p) => p.longitude).reduce(math.min) +
                             pts.map((p) => p.longitude).reduce(math.max)) /
                         2,
-                  )
-                else
-                  MarkerLayer(
-                    key: const ValueKey('park-course-ends'),
-                    markers: [
-                      if (!shared)
-                        Marker(
-                          point: pts.last,
-                          width: 24,
-                          height: 24,
-                          child: _EndMarker(
-                            icon: Icons.flag_outlined,
-                            fill: ends.danger,
-                            ink: ends.onDanger,
-                            ring: ring,
-                          ),
-                        ),
-                      Marker(
-                        point: pts.first,
-                        width: 24,
-                        height: 24,
-                        child: _EndMarker(
-                          icon: shared ? Icons.flag_outlined : Icons.play_arrow,
-                          fill: ends.success,
-                          ink: ends.onSuccess,
-                          ring: ring,
-                        ),
-                      ),
-                    ],
                   ),
                 if (jumps.isNotEmpty)
                   Align(
@@ -714,6 +618,21 @@ class ParkCourseMapState extends State<ParkCourseMap>
                         tooltip: l10n.parksMapJumpWholeCourse,
                         onPressed: () => jumpTo(CourseJumpTarget.course),
                         icon: const Icon(Icons.zoom_out_map),
+                      ),
+                    ),
+                  ),
+                if (lookAround != null)
+                  Align(
+                    alignment: AlignmentDirectional.bottomEnd,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      // A chip, not a filled button: the page keeps one
+                      // filled action, Run this course.
+                      child: ActionChip(
+                        key: const ValueKey('park-course-look-around'),
+                        onPressed: lookAround,
+                        avatar: const Icon(Icons.open_in_full, size: 18),
+                        label: Text(l10n.parksMapLookAround),
                       ),
                     ),
                   ),
@@ -837,7 +756,7 @@ class ParkCourseMapLegend extends StatelessWidget {
           else if (shared)
             item(
               const Key('park-course-legend-start-finish'),
-              _EndMarker(
+              CourseEndMarker(
                 icon: Icons.flag_outlined,
                 fill: ends.success,
                 ink: ends.onSuccess,
@@ -849,7 +768,7 @@ class ParkCourseMapLegend extends StatelessWidget {
           else ...[
             item(
               const Key('park-course-legend-start'),
-              _EndMarker(
+              CourseEndMarker(
                 icon: Icons.play_arrow,
                 fill: ends.success,
                 ink: ends.onSuccess,
@@ -860,7 +779,7 @@ class ParkCourseMapLegend extends StatelessWidget {
             ),
             item(
               const Key('park-course-legend-finish'),
-              _EndMarker(
+              CourseEndMarker(
                 icon: Icons.flag_outlined,
                 fill: ends.danger,
                 ink: ends.onDanger,
@@ -873,7 +792,7 @@ class ParkCourseMapLegend extends StatelessWidget {
           if (checkpointCount > 0)
             item(
               const Key('park-course-legend-checkpoints'),
-              _CheckpointMarker(
+              CourseCheckpointTag(
                 number: '1',
                 fill: ring,
                 ink: basemapVoidColour(darkBasemap: darkBasemap),
@@ -891,7 +810,7 @@ class ParkCourseMapLegend extends StatelessWidget {
             ),
           item(
             const Key('park-course-legend-direction'),
-            const Center(child: _Chevron(0)),
+            const Center(child: CourseChevronGlyph(0)),
             l10n.parksLegendDirection,
           ),
         ],
@@ -2076,7 +1995,7 @@ class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
                       point: _ll(s),
                       width: 24,
                       height: 24,
-                      child: _EndMarker(
+                      child: CourseEndMarker(
                         icon: Icons.play_arrow,
                         fill: ends.success,
                         ink: ends.onSuccess,

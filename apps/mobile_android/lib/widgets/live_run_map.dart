@@ -434,6 +434,13 @@ List<Color> mapHeatRamp({required bool darkBasemap}) => darkBasemap
 /// strokes, which are baked into the tile and cannot be drawn under it.
 const Color mapLineCasing = Color(0x8C0B0A14);
 const double mapLineCasingWidth = 8;
+
+/// The opaque dark casing under a course drawn as a line to follow
+/// (`CourseLine`, decisions § 2920): near-black on either basemap, so the
+/// narrow line keeps a hard edge against the light basemap's pale roads and
+/// the dark one's grey ones alike, where a white casing read as a second
+/// road beside it.
+const Color mapCourseLineCasing = Color(0xFF101014);
 const double mapLineWidth = 5;
 
 /// [points] as one opaque line over its casing, round-capped and

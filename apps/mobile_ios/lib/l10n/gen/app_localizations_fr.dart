@@ -23166,6 +23166,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Afficher le parcours entier';
 
   @override
+  String get parksMapLookAround => 'Explorer la carte';
+
+  @override
+  String get parksMapWholeCourse => 'Parcours entier';
+
+  @override
+  String get parksMapWhereIAm => 'Ma position';
+
+  @override
   String get parksCourseLoadFailed => 'Impossible de charger ce parcours.';
 
   @override

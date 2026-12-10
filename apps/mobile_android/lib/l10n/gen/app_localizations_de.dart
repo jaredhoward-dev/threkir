@@ -23110,6 +23110,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Ganze Strecke zeigen';
 
   @override
+  String get parksMapLookAround => 'Karte erkunden';
+
+  @override
+  String get parksMapWholeCourse => 'Ganze Strecke';
+
+  @override
+  String get parksMapWhereIAm => 'Mein Standort';
+
+  @override
   String get parksCourseLoadFailed =>
       'Diese Strecke konnte nicht geladen werden.';
 

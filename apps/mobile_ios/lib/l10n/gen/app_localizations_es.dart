@@ -23103,6 +23103,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksMapJumpWholeCourse => 'Mostrar el recorrido completo';
 
   @override
+  String get parksMapLookAround => 'Explorar el mapa';
+
+  @override
+  String get parksMapWholeCourse => 'Recorrido completo';
+
+  @override
+  String get parksMapWhereIAm => 'Mi ubicación';
+
+  @override
   String get parksCourseLoadFailed => 'No se pudo cargar este recorrido.';
 
   @override
