@@ -77,15 +77,7 @@ const _maps = <String, _MapSite>{
           'and zoom"',
     ),
   ),
-  'lib/widgets/park_course_map.dart::_ParkCoursesOverviewMapState': _MapSite(
-    still: (
-      why: "the park page's map of its courses, which the page scrolls past "
-          'under one finger; it moves only to frame the picked course',
-      opener: null,
-      owed: '#1601, "A course can be previewed on a map the runner can pan '
-          'and zoom"',
-    ),
-  ),
+  'lib/widgets/park_course_map.dart::ParkCoursesOverviewMapState': _MapSite(),
   'lib/widgets/route_share_card.dart::RouteShareCard': _MapSite(
     still: (
       why: 'the share card the sheet rasterises to a PNG; the reader sees '
@@ -239,8 +231,9 @@ void main() {
       'pan', () {
     final byKey = {for (final s in sites) s.key: s.still};
     expect(
-        byKey['lib/widgets/park_course_map.dart::_ParkCoursesOverviewMapState'],
-        isTrue);
+        byKey['lib/widgets/park_course_map.dart::ParkCoursesOverviewMapState'],
+        isFalse,
+        reason: "the park page's map pans and zooms since decisions § 2919");
     expect(byKey['lib/widgets/park_course_map.dart::ParkCourseMapState'],
         isTrue);
     expect(byKey['lib/widgets/park_course_map.dart::ParksMapState'], isFalse,

@@ -385,6 +385,12 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 - **Route detail** — tap a route to see its map preview and stats
 - **Use during a run** — select a route on the run screen before pressing start
 
+### Park courses
+
+- **Parks** — Fitness → Races & courses → **Map** in the Run any time heading, or a park card; the seeded stack (`bin/seed-demo.sh`) carries the Virginia catalogue
+- **A park page** is the map: drag, pinch, + / −, **Where I am** (asks for location the usual way; refused, a note in the sheet) and **Whole course**; the courses are in the sheet over the map's foot
+- **Pick a course** by its card, its line or its start marker: the map frames it alone, the sheet holds its card with Run this course, Directions and Course details; × or back returns to every course
+
 ### History
 
 - **Tap a run** to see the route map, elevation chart, lap splits, distance splits, and full stats
