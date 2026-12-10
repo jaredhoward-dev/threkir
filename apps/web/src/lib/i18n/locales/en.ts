@@ -5747,6 +5747,7 @@ export const en = {
 	"runMap.stop": "Stop",
 	"runMap.replay": "Replay",
 	"runMap.paceColours": "Pace colours",
+	"runMap.wholeRoute": "Show the whole route",
 	"runMap.paceSlower": "Slower",
 	"runMap.paceFaster": "Faster",
 	"runMap.consentTitle": "Map disabled until you load it",
