@@ -6104,6 +6104,38 @@ class ApiClient {
     ];
   }
 
+  /// Every active park collection, in its sort order then title
+  /// (`park_collections`, decisions § 2890). Throws on a failed read.
+  Future<List<ParkCollection>> fetchParkCollections() async {
+    final rows = await _client
+        .from('park_collections')
+        .select('id, slug, title, description, sort_order')
+        .eq('is_active', true)
+        .order('sort_order', ascending: true)
+        .order('title', ascending: true);
+    return [for (final r in rows) ParkCollection.fromJson(r)];
+  }
+
+  /// Which parks are in which collection, with the unit each park belongs to
+  /// and whether that unit still has an open course (the membership view
+  /// `park_collection_units`); the whole catalogue is a few dozen units, so
+  /// one read serves every collection surface. Throws on a failed read.
+  Future<List<ParkCollectionUnitRow>> fetchParkCollectionUnits() async {
+    final rows = await _client.from('park_collection_units').select(
+        'collection_id, collection_slug, unit_key, park_id, has_open_course');
+    return [for (final r in rows) ParkCollectionUnitRow.fromJson(r)];
+  }
+
+  /// The units the signed-in runner has done, with the park each tick was
+  /// earned in (`park_collection_ticks()`, SECURITY INVOKER over the reader's
+  /// own runs: owner only, so signed out it is empty). Throws on a failed read.
+  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+    if (userId == null) return const [];
+    final rows = await _client.rpc<PostgrestList>('park_collection_ticks',
+        params: const {}, get: true);
+    return [for (final r in rows) ParkCollectionTickRow.fromJson(r)];
+  }
+
   /// One park course by its park's slug and its own slug, with the park and
   /// its current season, for opening a course from a run's park course chip
   /// (the run only knows the slugs). Null when RLS hides either (a pulled park
