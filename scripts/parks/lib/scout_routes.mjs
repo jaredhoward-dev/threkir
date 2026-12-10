@@ -457,13 +457,18 @@ export function pinsForWalk(net, walk) {
  *
  * @param {Network} net
  * @param {number} lapM
- * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void, through?: number, blocked?: Set<number> }} [options] `blocked`: edges no spur may use (a lead-in fixed in advance)
+ * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void, through?: number, blocked?: Set<number> }} [options] `blocked`: edges neither the loop nor its spur may use (a lead-in fixed in advance)
  * @returns {{ lap: Lap | null, truncated: boolean }}
  */
 export function bestLap(net, lapM, options = {}) {
 	const fitM = lapM + LENGTH_EPSILON_M;
 	const { blocked = new Set(), ...search } = options;
-	const { cycles, truncated } = findCycles(net, fitM, search);
+	const found = findCycles(net, fitM, search);
+	// A loop over a blocked edge would run the fixed lead-in's own trail
+	// again: Poor Farm's first lot 5K turned back down its start trail for
+	// 170 m at the junction (decisions § 2905).
+	const cycles = found.cycles.filter((c) => !c.edges.some((e) => blocked.has(e)));
+	const { truncated } = found;
 	const keepOut = (/** @type {Iterable<number>} */ edges) => new Set([...blocked, ...edges]);
 	// A holder, not a `let`: TypeScript does not see a closure reassign a local.
 	const pick = { best: /** @type {Lap | null} */ (null) };

@@ -246,6 +246,23 @@ test('a lot start is planned into every lap count at the same distance in from t
 	assert.ok(pick.rating === 'Build' ? shortRunM >= LEAD_IN_MIN_M - 1e-6 : /under the gate's 10 m/.test(pick.leadInProblem ?? ''), 'a start under the minimum is rated Drop with the reason, never Build');
 });
 
+test('a lot lap never runs its own lead-in: a loop over the lead-in\'s edges is left out of the search', () => {
+	const g = graph();
+	const ring = g.ring(1, 0, 0, 1150, 1150 / 4);
+	g.node(900, 0, -200);
+	g.way([ring[0], 900]);
+	g.way([900, ring[1]]);
+	g.node(902, 60, -200);
+	g.way([900, 902]);
+	const net = buildNetwork(g);
+	assert.ok(findCycles(net, 5000, { through: ring[0] }).cycles.some((c) => c.nodes.includes(900)), 'a loop through the junction runs over the lot and its trail');
+	const pick = planFromLot(net, '5k', { lotNode: 900, junction: ring[0] });
+	assert.ok(pick && pick.lap, 'the ring itself is a lap through the junction');
+	const leadIn = new Set(pick.lap.leadIn?.edges);
+	assert.ok(leadIn.size > 0 && !pick.lap.edges.some((e) => leadIn.has(e)), 'the loop leaves the lead-in\'s edges alone');
+	assert.ok(!pick.lap.spur || !pick.lap.spur.edges.some((e) => leadIn.has(e)), 'so does the spur');
+});
+
 test('planPreferringLot takes a Build lot start over the free pick and names both, and keeps the free pick when no lot rates Build', () => {
 	const g = graph();
 	const ring = g.ring(1, 0, 0, 1150, 1150 / 4);
