@@ -166,6 +166,9 @@ Only when the operator says so:
    `pnpm test:web:unit` when web changed, `pnpm check:flutter` and the
    touched Flutter test files when Dart changed, plus the targeted e2e specs,
    pgTAP files and native suites from **Each issue**. The full suite is CI's.
+   Then the tree-wide guards against the merged tree, listed in
+   `docs/testing/testing.md` § Before marking a long-lived draft ready: a
+   draft met none of main's newer guards, and each one costs a CI run.
 3. `/check` over the whole branch (`git diff origin/main...HEAD`). Apply the
    findings you agree with; say why for the rest in the PR body.
 4. Make the title name what the fixes are about, as a conventional commit:
