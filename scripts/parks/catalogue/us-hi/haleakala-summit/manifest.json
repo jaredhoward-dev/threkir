@@ -5,6 +5,7 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "hale",
+    "designation": "national_park",
     "region_code": "US-HI",
     "country_code": "US",
     "timezone": "Pacific/Honolulu",

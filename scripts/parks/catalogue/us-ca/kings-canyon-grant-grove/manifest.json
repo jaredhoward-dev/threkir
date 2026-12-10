@@ -5,6 +5,8 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "seki",
+    "designation": "national_park",
+    "unit_name": "Sequoia and Kings Canyon National Parks",
     "region_code": "US-CA",
     "country_code": "US",
     "timezone": "America/Los_Angeles",

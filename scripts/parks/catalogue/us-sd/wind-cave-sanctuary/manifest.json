@@ -5,6 +5,7 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "wica",
+    "designation": "national_park",
     "region_code": "US-SD",
     "country_code": "US",
     "timezone": "America/Denver",

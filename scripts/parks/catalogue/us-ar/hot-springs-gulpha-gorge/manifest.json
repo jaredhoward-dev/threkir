@@ -5,6 +5,8 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "hosp",
+    "designation": "national_park",
+    "unit_name": "Hot Springs National Park",
     "region_code": "US-AR",
     "country_code": "US",
     "timezone": "America/Chicago",
