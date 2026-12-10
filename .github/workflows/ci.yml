@@ -3470,15 +3470,14 @@ jobs:
     # Runs the `integration_test/` harness (decisions § 1820) on a real
     # Android emulator: the real `main()`, real plugins, real
     # SharedPreferences — the layer `test-mobile-android`'s headless widget tests
-    # cannot reach. No Supabase stack is started, on purpose. Neither suite
-    # touches the backend: onboarding is device-local, and Home is reachable
-    # without a session (main.dart routes on the device-scoped `onboarded`
-    # flag, not on auth). `.env.example` replaces `.env.development` exactly
-    # as in build-mobile-android, so the debug build carries no seed
-    # credentials and dev auto-login never fires; its SUPABASE_URL points at
-    # 10.0.2.2, where nothing listens, so every sync call takes the offline
-    # path the app already ships. A suite that needs the backend adds
-    # `.github/actions/start-supabase` here and says so (decisions § 1838).
+    # cannot reach. The local Supabase stack runs beside the emulator, which
+    # reaches it on the host alias 10.0.2.2 — `.env.example`'s SUPABASE_URL
+    # already — because `park_journey_test.dart` reads the seeded park
+    # catalogue and signs in (decisions § 1838 anticipated the first suite
+    # that would). `.env.example` replaces `.env.development` as in
+    # build-mobile-android, then the seed user's credentials go in so the
+    # loopback-only dev auto-login fires; onboarding and the bottom-nav suite
+    # still assert nothing that depends on a session.
     #
     # API 34 x86_64 `google_apis`: inside minSdk 26..targetSdk 36, a
     # KVM-accelerated x86_64 image (an arm64 image on an x86 runner is
@@ -3516,7 +3515,16 @@ jobs:
           key: gradle-mobile-android-${{ hashFiles('apps/mobile_android/android/**/*.gradle*', 'apps/mobile_android/android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
           restore-keys: |
             gradle-mobile-android-
-      - run: cp apps/mobile_android/.env.example apps/mobile_android/.env.development
+      - run: |
+          cp apps/mobile_android/.env.example apps/mobile_android/.env.development
+          sed -i 's/^DEV_USER_EMAIL=.*/DEV_USER_EMAIL=runner@test.com/; s/^DEV_USER_PASSWORD=.*/DEV_USER_PASSWORD=testtest/' apps/mobile_android/.env.development
+      - uses: ./.github/actions/setup-supabase-cli
+        with:
+          version: 2.84.2
+      # Retry + port-cleanup rationale lives in the composite action. Before
+      # the emulator so the stack is serving when the app's first read goes out.
+      - name: Start local Supabase stack
+        uses: ./.github/actions/start-supabase
       # GitHub's Ubuntu runners expose /dev/kvm but not to the runner user;
       # without this rule the emulator falls back to software emulation and
       # the boot alone outlasts the timeout.
