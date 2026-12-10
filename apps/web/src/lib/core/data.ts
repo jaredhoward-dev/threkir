@@ -58,6 +58,7 @@ import {
 	type PlanTargets,
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
+import { isParkChallengeMetric } from '../social/challenge_collection';
 import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration';
 import { globalSegmentEffortRefusal, writeEffortsIsolatingRefusals } from '../segments/effort_bounds';
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
@@ -18029,6 +18030,7 @@ export async function createChallenge(input: {
 	starts_at: string;
 	ends_at: string;
 	is_public?: boolean;
+	park_collection_id?: string | null;
 }): Promise<Challenge> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -18043,6 +18045,7 @@ export async function createChallenge(input: {
 			goal_value: input.goal_value ?? null,
 			activity_type: input.activity_type ?? null,
 			club_id: input.club_id ?? null,
+			park_collection_id: isParkChallengeMetric(input.metric) ? (input.park_collection_id ?? null) : null,
 			starts_at: input.starts_at,
 			ends_at: input.ends_at,
 			is_public: input.is_public ?? true
