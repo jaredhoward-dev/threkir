@@ -1,5 +1,5 @@
 import 'package:core_models/core_models.dart'
-    show ActivityType, DistanceUnit;
+    show ActivityType, DistanceUnit, ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -115,7 +115,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   List<ClubView> _adminClubs = const [];
 
   String? _parkCollectionId;
-  List<ParkCollectionRef> _collections = const [];
+  List<ParkCollection> _collections = const [];
 
   String? _titleError;
   String? _goalError;

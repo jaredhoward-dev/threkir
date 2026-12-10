@@ -50,7 +50,7 @@ class _Created {
 
 class _FakeSocial extends SocialService {
   final List<ClubView> clubs;
-  final List<ParkCollectionRef> collections;
+  final List<ParkCollection> collections;
   final Object? throwOnCreate;
   final Completer<void>? hold;
   final calls = <_Created>[];
@@ -65,7 +65,7 @@ class _FakeSocial extends SocialService {
   Future<List<ClubView>> fetchMyClubs() async => clubs;
 
   @override
-  Future<List<ParkCollectionRef>> fetchParkCollections() async => collections;
+  Future<List<ParkCollection>> fetchParkCollections() async => collections;
 
   @override
   Future<String> createChallenge({
@@ -571,7 +571,7 @@ void main() {
 
   group('park collection picker', () {
     const collections = [
-      ParkCollectionRef(id: 'col-1', title: 'National parks', slug: 'national-parks'),
+      ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
     ];
     final picker = find.byKey(const Key('challenge-collection'));
 

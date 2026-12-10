@@ -544,13 +544,6 @@ bool isParkChallengeMetric(String metric) =>
 
 /// A park collection as the challenge surfaces name it: the picker's option
 /// and the detail line's title.
-class ParkCollectionRef {
-  final String id;
-  final String title;
-  final String slug;
-  const ParkCollectionRef({required this.id, required this.title, required this.slug});
-}
-
 /// One row from the `challenge_leaderboard` RPC (not a table, so hand-modelled).
 class ChallengeLeaderboardEntry implements StandingEntry {
   @override
@@ -3066,20 +3059,14 @@ class SocialService extends ChangeNotifier {
 
   /// Every active park collection, in its sort order; RLS already hides the
   /// inactive ones.
-  Future<List<ParkCollectionRef>> fetchParkCollections() async {
+  Future<List<ParkCollection>> fetchParkCollections() async {
     final rows = await _c
         .from('park_collections')
-        .select('id, title, slug')
+        .select('id, slug, title, description, sort_order')
+        .eq('is_active', true)
         .order('sort_order', ascending: true)
         .order('title', ascending: true);
-    return [
-      for (final r in rows)
-        ParkCollectionRef(
-          id: r['id'] as String,
-          title: r['title'] as String,
-          slug: r['slug'] as String,
-        ),
-    ];
+    return [for (final r in rows) ParkCollection.fromJson(r)];
   }
 
   /// Challenges the caller can see (RLS scopes public + creator + participant +

@@ -1,3 +1,5 @@
+import 'package:api_client/api_client.dart' show ApiClient;
+import 'package:core_models/core_models.dart' show ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -5,6 +7,7 @@ import '../challenge_list.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../leaderboard_standing.dart';
 import '../social_service.dart';
+import 'collection_checklist_screen.dart';
 import '../widgets/challenge_invite_card.dart';
 import '../widgets/challenge_progress_bar.dart';
 import '../widgets/confirm_destructive.dart';
@@ -33,7 +36,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   List<ChallengeLeaderboardEntry> _board = const [];
   Map<String, String> _clubNames = const {};
   bool _loaded = false;
-  ParkCollectionRef? _collection;
+  ParkCollection? _collection;
   bool _notFound = false;
   bool _loadError = false;
   bool _busy = false;
@@ -64,7 +67,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         final clubs = await widget.social.fetchMyClubs();
         clubNames = {for (final cl in clubs) cl.row.id: cl.row.name};
       }
-      ParkCollectionRef? collection;
+      ParkCollection? collection;
       if (c.parkCollectionId != null) {
         // L4 auxiliary: a missing collection leaves the line without its name.
         try {
@@ -155,10 +158,9 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     }
   }
 
-  /// "N of M parks", the collection's title, or both joined by a middle dot
-  /// (the web page links the title to `/collections/<slug>`; mobile has no
-  /// collections screen yet). Without a goal the progress bar already counts
-  /// the parks, so the line carries only the title.
+  /// "N of M parks", the collection's title, or both joined by a middle dot.
+  /// Without a goal the progress bar already counts the parks, so the line
+  /// carries only the title.
   String _parksLine(AppLocalizations l10n, ChallengeView c) {
     final parts = <String>[];
     final goal = c.goalValue;
@@ -243,10 +245,29 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                             (_collection != null ||
                                 (c.joined && c.goalValue != null))) ...[
                           const SizedBox(height: 8),
-                          Text(
-                            _parksLine(l10n, c),
-                            key: const Key('challenge-parks-line'),
-                          ),
+                          _collection == null
+                              ? Text(
+                                  _parksLine(l10n, c),
+                                  key: const Key('challenge-parks-line'),
+                                )
+                              : InkWell(
+                                  key: const Key('challenge-collection-link'),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => CollectionChecklistScreen(
+                                        api: ApiClient(),
+                                        collection: _collection!,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _parksLine(l10n, c),
+                                    key: const Key('challenge-parks-line'),
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
                         ],
                         if (c.joined && c.scope != 'club_vs_club') ...[
                           const SizedBox(height: 16),

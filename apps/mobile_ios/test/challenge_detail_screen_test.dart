@@ -38,7 +38,7 @@ class _FakeSocial extends SocialService {
   final bool throwOnDelete;
   final List<ChallengeLeaderboardEntry> board;
   final List<ClubView> clubs;
-  final List<ParkCollectionRef> collections;
+  final List<ParkCollection> collections;
   _FakeSocial(
     this.challenge, {
     this.throwOnFetch = false,
@@ -49,7 +49,7 @@ class _FakeSocial extends SocialService {
   });
 
   @override
-  Future<List<ParkCollectionRef>> fetchParkCollections() async => collections;
+  Future<List<ParkCollection>> fetchParkCollections() async => collections;
 
   @override
   String? get currentUserId => 'me';
@@ -191,7 +191,7 @@ void main() {
     await tester.pumpWidget(_app(_FakeSocial(
       _ch(myValue: 2, goalValue: 5, metric: 'parks', parkCollectionId: 'col-1'),
       collections: const [
-        ParkCollectionRef(id: 'col-1', title: 'National parks', slug: 'national-parks'),
+        ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
       ],
     )));
     await tester.pump();
