@@ -19,7 +19,7 @@ import 'park_courses_screen.dart' show ParkScreen;
 /// collections and the membership view are one read each; the owner-only
 /// ticks are a third, auxiliary read whose failure keeps the list and says
 /// the progress could not load (conventions § Layered resilience). Parks near
-/// you closes the list (decisions § 2910): the parks read and the place are
+/// you closes the list (decisions § 2912): the parks read and the place are
 /// two more auxiliary steps, each failing into its own line under the heading.
 class CollectionsScreen extends StatefulWidget {
   final ApiClient api;

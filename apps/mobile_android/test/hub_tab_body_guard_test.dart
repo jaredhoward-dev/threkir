@@ -85,7 +85,7 @@ List<String> _tabBodies(String hub) {
 /// Listed rather than scanned, because a body's build also names the screens
 /// it pushes; the test below fails if an entry stops being mounted.
 const _tabViews = {
-  'RoutesScreen': ['ExploreRoutesScreen', 'GlobalSegmentsScreen'],
+  'RoutesScreen': ['ExploreScreen', 'GlobalSegmentsScreen'],
 };
 
 /// [name]'s widget class with its state class.

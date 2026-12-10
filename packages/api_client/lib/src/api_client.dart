@@ -2859,6 +2859,46 @@ class ApiClient {
     }
   }
 
+  /// The closest route and race to a point, for Explore's empty view
+  /// (issue #1558). Same visibility and lens as [fetchDiscoverableRoutesInBbox]
+  /// and [fetchUpcomingRacesInBbox]; [distMin] inclusive and [distMax]
+  /// exclusive narrow the route arm to a length range. Mirror of the web
+  /// `fetchExploreNearest`. Throws on a failed read.
+  Future<List<ExploreNearestHit>> fetchExploreNearest({
+    required double lat,
+    required double lng,
+    List<String> layers = const ['routes', 'races'],
+    String filter = 'popular',
+    double? distMin,
+    double? distMax,
+  }) async {
+    try {
+      final data = await _client.rpc('explore_nearest', params: {
+        'p_lat': lat,
+        'p_lng': lng,
+        'p_layers': layers,
+        'p_filter': filter,
+        'p_dist_min': distMin,
+        'p_dist_max': distMax,
+      });
+      if (data is! List) return const [];
+      return data.map<ExploreNearestHit>((row) {
+        final r = row as Map<String, dynamic>;
+        return ExploreNearestHit(
+          layer: r['layer'] as String,
+          id: r['id'] as String,
+          name: (r['name'] as String?) ?? '',
+          lat: (r['lat'] as num).toDouble(),
+          lng: (r['lng'] as num).toDouble(),
+          distanceM: (r['distance_m'] as num?)?.toDouble() ?? 0,
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('fetchExploreNearest failed: ${safeErrorLabel(e)}');
+      rethrow;
+    }
+  }
+
   /// Public clubs inside the viewport bbox for the discovery map's club
   /// layer. Mirror of the web `fetchClubsInBbox`. Throws on a failed read.
   Future<List<ClubPin>> fetchClubsInBbox({

@@ -1,0 +1,1651 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' as cm;
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppInsets,
+        AppMotion,
+        AppSpace,
+        HubControlsHold,
+        HubTabBody,
+        MapBrowsePage,
+        MapBrowseSheet,
+        MapLayerSwitch,
+        MapLayersSection,
+        ReaderPlaceDot,
+        showFilterSheet;
+
+import '../auth_error.dart';
+import '../explore_viewport.dart'
+    show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
+import '../fab_clearance.dart';
+import '../heatmap_clustering.dart';
+import '../l10n/gen/app_localizations.dart';
+import '../main.dart' show pendingArmRunWithRoute;
+import '../map_browse.dart';
+import '../map_view_memory.dart';
+import '../official_distance.dart';
+import '../park_courses.dart' show regionName;
+import '../preferences.dart';
+import '../park_map.dart'
+    show ParkMapPoint, coursePreviewExtent, parkMarkerPoint, parseCoursePreview;
+import '../quiet_location.dart';
+import '../route_surface_label.dart';
+import '../routes_views.dart';
+import '../run_stats.dart' show haversineMetres;
+import '../screen_names.dart';
+import '../widgets/explore_map_chrome.dart'
+    show ExploreSelectedCard, showExplorePicker, showExploreSearch;
+import '../widgets/live_run_map.dart'
+    show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
+import '../widgets/map_attribution.dart';
+import '../widgets/top_banner.dart';
+import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
+import 'park_courses_screen.dart' show ParkScreen;
+import 'parks_screen.dart' show ParksListScreen;
+import 'public_route_screen.dart';
+import 'run_screen.dart' show runRecordingActive;
+
+/// The preferences key for where Explore was last left.
+const String kExploreViewKey = 'explore_last_view';
+
+/// The layers this screen draws. The web page has five; Races and Heat are
+/// still owed here, so the Filters sheet does not offer a switch that would
+/// draw nothing.
+const List<MapLayerId> exploreBuiltLayers = [
+  MapLayerId.routes,
+  MapLayerId.parks,
+  MapLayerId.segments,
+];
+
+/// One thing on the Explore map: a route's start, a park, a segment's start.
+sealed class ExploreItem implements BrowseItem {
+  const ExploreItem();
+
+  MapLayerId get layer;
+}
+
+class ExploreRouteItem extends ExploreItem {
+  const ExploreRouteItem(this.pin);
+
+  final cm.DiscoverableRoutePin pin;
+
+  @override
+  MapLayerId get layer => MapLayerId.routes;
+  @override
+  String get id => pin.id;
+  @override
+  String get name => pin.name;
+  @override
+  double get lat => pin.lat;
+  @override
+  double get lng => pin.lng;
+  @override
+  int? get runCount => pin.runCount;
+}
+
+class ExploreParkItem extends ExploreItem {
+  const ExploreParkItem(this.listing, this.point, this.courseCount);
+
+  final cm.ParkListing listing;
+  final ParkMapPoint point;
+  final int courseCount;
+
+  @override
+  MapLayerId get layer => MapLayerId.parks;
+  @override
+  String get id => listing.park.id;
+  @override
+  String get name => listing.park.name;
+  @override
+  double get lat => point.lat;
+  @override
+  double get lng => point.lng;
+  @override
+  int? get runCount => null;
+}
+
+class ExploreSegmentItem extends ExploreItem {
+  const ExploreSegmentItem(this.segment, this.point);
+
+  final cm.GlobalSegmentSummary segment;
+  final ParkMapPoint point;
+
+  @override
+  MapLayerId get layer => MapLayerId.segments;
+  @override
+  String get id => segment.id;
+  @override
+  String get name => segment.name;
+  @override
+  double get lat => point.lat;
+  @override
+  double get lng => point.lng;
+  @override
+  int? get runCount => null;
+}
+
+/// Where a segment's pin goes: the start of its stored preview line.
+ExploreSegmentItem? exploreSegmentItem(cm.GlobalSegmentSummary s) {
+  final preview = parseCoursePreview(s.preview);
+  if (preview == null || preview.line.isEmpty) return null;
+  return ExploreSegmentItem(s, preview.line.first);
+}
+
+/// Where a park's pin goes ([parkMarkerPoint]): its stored centroid, else the
+/// box round its courses' previews (decisions § 2706).
+ExploreParkItem? exploreParkItem(
+    cm.ParkListing listing, List<cm.ParkCourseSummary> courses) {
+  final point = parkMarkerPoint(
+        (lat: listing.park.centroidLat, lng: listing.park.centroidLng),
+        const [],
+      ) ??
+      parkMarkerPoint(null, [
+        for (final c in courses)
+          [
+            for (final p in coursePreviewExtent(parseCoursePreview(c.preview)))
+              (lat: p.lat, lng: p.lng),
+          ],
+      ]);
+  if (point == null) return null;
+  return ExploreParkItem(listing, point, courses.length);
+}
+
+/// The Explore map (issue #1558, decisions § 2886): one map whose layers are
+/// switches at the top of Filters, on `ui_kit`'s [MapBrowsePage]. Routes come
+/// per view from `discoverable_routes_in_bbox` through the lens and distance
+/// band; the park and segment catalogues load once. A tapped pin is a card in
+/// the sheet; the empty view offers the closest thing per layer, routes from
+/// `explore_nearest`. It is the Routes tab's Explore view; mounted on its own
+/// (a test) it is a page titled Explore.
+class ExploreScreen extends StatefulWidget {
+  const ExploreScreen({
+    super.key,
+    required this.apiClient,
+    required this.preferences,
+    this.chrome,
+    this.initialLayers = defaultLayers,
+    this.controls = const [],
+    this.onBuildRoute,
+    this.locateFn,
+    this.quietFixes = quietPositionFixes,
+    this.lastRunStart,
+    this.memory = const MapViewMemory(kExploreViewKey),
+  });
+
+  final ApiClient? apiClient;
+  final Preferences preferences;
+
+  /// The Routes tab's view menu, floating at the search bar's start. Null on
+  /// its own.
+  final RoutesExploreChrome? chrome;
+  final List<MapLayerId> initialLayers;
+
+  /// More round buttons for the map's end-edge stack.
+  final List<Widget> controls;
+
+  /// "Build a route here" on the empty view; absent, the button is not shown.
+  final VoidCallback? onBuildRoute;
+
+  /// Test seam for the locate button; production gets [locateForBrowse].
+  final Future<Position> Function()? locateFn;
+
+  /// Test seam; production centres on [quietPositionFixes].
+  final Stream<Position> Function() quietFixes;
+  final LatLng? lastRunStart;
+  final MapViewMemory memory;
+
+  /// A cluster this small opens as a list; a bigger one zooms in.
+  static const pickClusterMax = 6;
+
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> {
+  static const _clusterRadiusPx = 44.0;
+  static const _openZoom = 12.0;
+  static const _pickZoom = 13.0;
+
+  final _map = MapController();
+  final _sheet = DraggableScrollableController();
+
+  late List<MapLayerId> _layers = canonicalLayers(widget.initialLayers);
+  MapFacets _facets = anyFacets;
+
+  List<cm.DiscoverableRoutePin> _routes = const [];
+  bool _routesLoading = false;
+  bool _routesFailed = false;
+  int _routesGeneration = 0;
+
+  List<ExploreParkItem>? _parks;
+  Map<String, List<cm.ParkCourseSummary>> _coursesByPark = const {};
+  final _parksSearch = TextEditingController();
+  bool _parksLoading = false;
+  bool _parksFailed = false;
+
+  List<ExploreSegmentItem>? _segments;
+  bool _segmentsLoading = false;
+  bool _segmentsFailed = false;
+
+  ViewBounds? _bounds;
+  LatLngPoint? _center;
+  Timer? _debounce;
+  StreamSubscription<Position>? _fixes;
+  ({LatLng at, double zoom, MapOpening by})? _pending;
+  late MapOpening _openedOn =
+      widget.lastRunStart == null ? MapOpening.world : MapOpening.lastRun;
+  bool _ready = false;
+  bool _moved = false;
+  bool _recalled = false;
+
+  ExploreItem? _selected;
+  List<LatLng> _selectedLine = const [];
+  ({cm.Route? route, List<cm.Waypoint> waypoints, bool isOwner})? _viewable;
+
+  List<cm.ExploreNearestHit> _nearest = const [];
+  LatLngPoint? _nearestFor;
+
+  String? _locateNote;
+  bool _locateOffersSettings = false;
+  bool _locating = false;
+  ({LatLng at, double accuracyM})? _readerPlace;
+
+  SheetState? _raisedFor;
+
+  Set<String> _bookmarkedIds = const {};
+  final Set<String> _bookmarkBusy = {};
+  bool _arming = false;
+
+  bool get _signedIn => widget.apiClient?.userId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _fixes = widget.quietFixes().listen((pos) {
+      _placeReader(pos);
+      _open(LatLng(pos.latitude, pos.longitude), _openZoom, MapOpening.here);
+    });
+    _recall();
+    _loadBookmarkedIds();
+    _ensureCatalogues();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _fixes?.cancel();
+    _map.dispose();
+    _sheet.dispose();
+    _parksSearch.dispose();
+    super.dispose();
+  }
+
+  Future<void> _recall() async {
+    final view = await widget.memory.load();
+    _recalled = true;
+    if (view == null || !mounted) return;
+    _open(LatLng(view.lat, view.lng), view.zoom, MapOpening.remembered);
+  }
+
+  /// Moves to [at] when [by] beats what the map opened on and the runner has
+  /// not moved it (decisions § 2613); held until the map is ready.
+  void _open(LatLng at, double zoom, MapOpening by) {
+    if (!mounted || !opensOn(_openedOn, by, touched: _moved)) return;
+    final pending = _pending;
+    if (pending != null && pending.by.index >= by.index) return;
+    if (!_ready) {
+      _pending = (at: at, zoom: zoom, by: by);
+      return;
+    }
+    _openedOn = by;
+    _map.move(at, zoom);
+  }
+
+  /// Opening on nothing better, the map frames everything it shows.
+  void _fitAll() {
+    if (!_ready || _moved || _openedOn != MapOpening.world) return;
+    final points = [for (final i in _catalogueItems) LatLng(i.lat, i.lng)];
+    if (points.length < 2) return;
+    try {
+      _map.fitCamera(CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints(points),
+        padding: const EdgeInsets.fromLTRB(40, 96, 40, 200),
+        maxZoom: 10,
+      ));
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to fit: $e');
+    }
+  }
+
+  Iterable<ExploreItem> get _catalogueItems => [
+        if (_layers.contains(MapLayerId.parks)) ...?_parks,
+        if (_layers.contains(MapLayerId.segments)) ...?_segments,
+      ];
+
+  Future<void> _loadBookmarkedIds() async {
+    final api = widget.apiClient;
+    if (api == null || api.userId == null) return;
+    try {
+      final saved = await api.fetchBookmarkedRoutes(limit: 1000);
+      if (mounted) setState(() => _bookmarkedIds = {for (final r in saved) r.id});
+    } catch (e) {
+      debugPrint('fetchBookmarkedRoutes failed: $e');
+    }
+  }
+
+  void _ensureCatalogues() {
+    if (_layers.contains(MapLayerId.parks) && _parks == null && !_parksLoading) {
+      unawaited(_loadParks());
+    }
+    if (_layers.contains(MapLayerId.segments) &&
+        _segments == null &&
+        !_segmentsLoading) {
+      unawaited(_loadSegments());
+    }
+  }
+
+  Future<void> _loadParks() async {
+    final api = widget.apiClient;
+    if (api == null) return;
+    setState(() {
+      _parksLoading = true;
+      _parksFailed = false;
+    });
+    try {
+      final parks = await api.fetchParks();
+      List<cm.ParkCourseSummary> courses = const [];
+      try {
+        courses = await api.fetchAllParkCourses();
+      } catch (e) {
+        // L4: a park with a stored centroid still gets its pin.
+        debugPrint('explore park courses read failed: ${safeErrorLabel(e)}');
+      }
+      final byPark = <String, List<cm.ParkCourseSummary>>{};
+      for (final c in courses) {
+        (byPark[c.parkId] ??= []).add(c);
+      }
+      if (!mounted) return;
+      setState(() {
+        _parks = [
+          for (final p in parks)
+            ?exploreParkItem(p, byPark[p.park.id] ?? const []),
+        ];
+        _coursesByPark = byPark;
+        _parksLoading = false;
+      });
+      _fitAll();
+    } catch (e) {
+      debugPrint('explore parks read failed: ${safeErrorLabel(e)}');
+      if (!mounted) return;
+      setState(() {
+        _parksLoading = false;
+        _parksFailed = true;
+      });
+    }
+  }
+
+  Future<void> _loadSegments() async {
+    final api = widget.apiClient;
+    if (api == null) return;
+    setState(() {
+      _segmentsLoading = true;
+      _segmentsFailed = false;
+    });
+    try {
+      final rows = await api.fetchGlobalSegmentSummaries();
+      if (!mounted) return;
+      setState(() {
+        _segments = [for (final s in rows) ?exploreSegmentItem(s)];
+        _segmentsLoading = false;
+      });
+      _fitAll();
+    } catch (e) {
+      debugPrint('explore segments read failed: ${safeErrorLabel(e)}');
+      if (!mounted) return;
+      setState(() {
+        _segmentsLoading = false;
+        _segmentsFailed = true;
+      });
+    }
+  }
+
+  void _schedule() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _refresh);
+  }
+
+  /// Reads the view's bounds, remembers the view and refetches the layers
+  /// that are read per view.
+  Future<void> _refresh() async {
+    if (!_ready || !mounted) return;
+    final camera = _map.camera;
+    final b = camera.visibleBounds;
+    final center = LatLngPoint(camera.center.latitude, camera.center.longitude);
+    setState(() {
+      _bounds =
+          ViewBounds(west: b.west, south: b.south, east: b.east, north: b.north);
+      _center = center;
+    });
+    if (_recalled) {
+      unawaited(widget.memory
+          .save((lat: center.lat, lng: center.lng, zoom: camera.zoom)));
+    }
+    if (_layers.contains(MapLayerId.routes)) await _loadRoutes();
+  }
+
+  Future<void> _loadRoutes() async {
+    final api = widget.apiClient;
+    final bounds = _bounds;
+    if (api == null || bounds == null) return;
+    final generation = ++_routesGeneration;
+    setState(() => _routesLoading = true);
+    final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
+    try {
+      final pins = await api.fetchDiscoverableRoutesInBbox(
+        minLng: bounds.west,
+        minLat: bounds.south,
+        maxLng: bounds.east,
+        maxLat: bounds.north,
+        filter: _facets.lens,
+        distMin: _facets.distance == DistanceBucket.any ? null : [band.min ?? 0],
+        distMax: _facets.distance == DistanceBucket.any ? null : [band.max],
+      );
+      if (!mounted || generation != _routesGeneration) return;
+      setState(() {
+        _routes = pins;
+        _routesLoading = false;
+        _routesFailed = false;
+      });
+    } catch (e) {
+      // L4: a failed read keeps the pins already shown and says so in the
+      // sheet.
+      debugPrint('explore routes read failed: ${safeErrorLabel(e)}');
+      if (!mounted || generation != _routesGeneration) return;
+      setState(() {
+        _routesLoading = false;
+        _routesFailed = true;
+      });
+    }
+  }
+
+  void _retry() {
+    if (_routesFailed) unawaited(_loadRoutes());
+    if (_parksFailed) unawaited(_loadParks());
+    if (_segmentsFailed) unawaited(_loadSegments());
+  }
+
+  bool get _loading =>
+      _bounds == null ||
+      (_layers.contains(MapLayerId.routes) && _routesLoading) ||
+      (_layers.contains(MapLayerId.parks) && _parksLoading) ||
+      (_layers.contains(MapLayerId.segments) && _segmentsLoading);
+
+  bool get _failed =>
+      (_layers.contains(MapLayerId.routes) && _routesFailed) ||
+      (_layers.contains(MapLayerId.parks) && _parksFailed) ||
+      (_layers.contains(MapLayerId.segments) && _segmentsFailed);
+
+  bool _fits(double distanceM, String surface) {
+    final s = _facets.surface;
+    if (s != null && surface != s) return false;
+    final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
+    final min = band.min;
+    final max = band.max;
+    return (min == null || distanceM >= min) && (max == null || distanceM < max);
+  }
+
+  /// Everything on the layers that are on, inside the view. Routes are
+  /// already the view's (the read is by bbox, through the lens and the
+  /// distance band); surface narrows them here.
+  List<ExploreItem> get _inView {
+    final bounds = _bounds;
+    if (bounds == null) return const [];
+    final out = <ExploreItem>[];
+    if (_layers.contains(MapLayerId.routes)) {
+      for (final p in _routes) {
+        if (_facets.surface == null || p.surface == _facets.surface) {
+          out.add(ExploreRouteItem(p));
+        }
+      }
+    }
+    if (_layers.contains(MapLayerId.parks)) {
+      for (final p in _parks ?? const <ExploreParkItem>[]) {
+        if (inBounds(p.lat, p.lng, bounds)) out.add(p);
+      }
+    }
+    if (_layers.contains(MapLayerId.segments)) {
+      for (final s in _segments ?? const <ExploreSegmentItem>[]) {
+        if (inBounds(s.lat, s.lng, bounds) &&
+            _fits(s.segment.distanceM, s.segment.surface)) {
+          out.add(s);
+        }
+      }
+    }
+    return out;
+  }
+
+  void _setLayers(List<MapLayerId> next) {
+    final routesOn = !_layers.contains(MapLayerId.routes) &&
+        next.contains(MapLayerId.routes);
+    setState(() => _layers = next);
+    _ensureCatalogues();
+    if (routesOn) unawaited(_loadRoutes());
+  }
+
+  void _setFacets(MapFacets next) {
+    if (next == _facets) return;
+    final reread = next.lens != _facets.lens || next.distance != _facets.distance;
+    setState(() => _facets = next);
+    if (reread) unawaited(_loadRoutes());
+  }
+
+  void _claim() => _moved = true;
+
+  void _moveTo(LatLngPoint at, double zoom) {
+    _claim();
+    try {
+      _map.move(LatLng(at.lat, at.lng), zoom);
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to move: $e');
+    }
+  }
+
+  void _zoomBy(double delta) {
+    _claim();
+    try {
+      final camera = _map.camera;
+      _map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to zoom: $e');
+    }
+  }
+
+  void _frame(List<LatLng> line) {
+    _claim();
+    try {
+      _map.fitCamera(CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints(line),
+        padding: const EdgeInsets.fromLTRB(40, 96, 40, 260),
+        maxZoom: 15,
+      ));
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to frame: $e');
+    }
+  }
+
+  void _placeReader(Position pos) {
+    if (!mounted) return;
+    setState(() => _readerPlace =
+        (at: LatLng(pos.latitude, pos.longitude), accuracyM: pos.accuracy));
+  }
+
+  /// Goes to the reader's place at a nearby zoom, and never zooms out: a
+  /// closer view keeps its zoom (web's `focus` does the same).
+  void _goToReader(Position pos) {
+    var zoom = _openZoom;
+    try {
+      zoom = math.max(_map.camera.zoom, _openZoom);
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to read zoom: $e');
+    }
+    _moveTo(LatLngPoint(pos.latitude, pos.longitude), zoom);
+  }
+
+  Future<void> _locate() async {
+    if (_locating) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _locating = true);
+    try {
+      final pos = await (widget.locateFn ?? locateForBrowse)();
+      if (!mounted) return;
+      setState(() {
+        _locateNote = null;
+        _locateOffersSettings = false;
+      });
+      _placeReader(pos);
+      _goToReader(pos);
+    } on LocationPermanentlyDeniedException {
+      if (!mounted) return;
+      setState(() {
+        _locateNote = l10n.exploreRoutesLocationOff;
+        _locateOffersSettings = true;
+      });
+    } on PermissionDeniedException {
+      if (!mounted) return;
+      setState(() {
+        _locateNote = l10n.exploreRoutesLocationPermissionRequired;
+        _locateOffersSettings = false;
+      });
+    } catch (e) {
+      debugPrint('ExploreScreen locate failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _locateNote = l10n
+            .exploreRoutesNearbyLocationUnavailable(browseLocateErrorText(l10n, e));
+        _locateOffersSettings = false;
+      });
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  /// Opens [item]'s card. A route's line is read through the viewer-aware
+  /// path, so a non-owner gets the privacy-clipped line (decisions § 33).
+  Future<void> _select(ExploreItem item, {bool frame = false}) async {
+    setState(() {
+      _selected = item;
+      _selectedLine = const [];
+      _viewable = null;
+    });
+    if (frame && item is! ExploreRouteItem) {
+      _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom);
+    }
+    if (item is! ExploreRouteItem) return;
+    final api = widget.apiClient;
+    if (api == null) return;
+    try {
+      final viewable = await loadViewableRoute(api, item.id);
+      if (!mounted || _selected?.id != item.id) return;
+      final line = [for (final w in viewable.waypoints) LatLng(w.lat, w.lng)];
+      setState(() {
+        _viewable = viewable;
+        _selectedLine = line;
+      });
+      if (frame && line.length > 1) _frame(line);
+    } catch (e) {
+      debugPrint('explore route line read failed: $e');
+    }
+  }
+
+  void _close() => setState(() {
+        _selected = null;
+        _selectedLine = const [];
+        _viewable = null;
+      });
+
+  Future<void> _onTapCluster(PinCluster<ExploreItem> c) async {
+    if (c.count == 1) {
+      await _select(c.first);
+      return;
+    }
+    if (c.count > ExploreScreen.pickClusterMax) {
+      _claim();
+      _map.move(LatLng(c.lat, c.lng), _map.camera.zoom + 2);
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final id = await showExplorePicker(
+      context,
+      title: switch (c.first.layer) {
+        MapLayerId.routes => l10n.exploreMapWhichRoute,
+        MapLayerId.parks => l10n.exploreWhichPark,
+        _ => l10n.exploreMapWhichSegment,
+      },
+      items: [
+        for (final i in c.items) (id: i.id, name: i.name, stats: _stats(l10n, i)),
+      ],
+    );
+    if (id == null || !mounted) return;
+    for (final i in c.items) {
+      if (i.id == id) await _select(i);
+    }
+  }
+
+  /// Loads the route into the recorder without starting it, as a park
+  /// course's Run this course does (decisions § 2604).
+  Future<void> _runThisRoute(ExploreRouteItem item) async {
+    final api = widget.apiClient;
+    if (api == null || _arming) return;
+    final l10n = AppLocalizations.of(context);
+    if (runRecordingActive.value) {
+      showTopBanner(context, l10n.exploreMapRunRecording);
+      return;
+    }
+    setState(() => _arming = true);
+    try {
+      final viewable = _viewable ?? await loadViewableRoute(api, item.id);
+      final route = viewable.route;
+      if (route == null || viewable.waypoints.length < 2) {
+        throw StateError('route ${item.id} has no line to follow');
+      }
+      if (!mounted) return;
+      pendingArmRunWithRoute.value =
+          publicRouteStartTarget(route, viewable.waypoints);
+    } catch (e) {
+      debugPrint('explore run this route failed: $e');
+      if (!mounted) return;
+      showTopBanner(context, l10n.exploreMapRunFailed,
+          actionLabel: l10n.errorStateRetry,
+          onAction: () => _runThisRoute(item));
+    } finally {
+      if (mounted) setState(() => _arming = false);
+    }
+  }
+
+  /// The whole parks catalogue, grouped by region: one step past the list of
+  /// what the view holds.
+  void _openParksList() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.parksList.settings,
+      builder: (_) => ParksListScreen(
+        api: widget.apiClient,
+        parks: [for (final p in _parks ?? const <ExploreParkItem>[]) p.listing],
+        coursesByPark: _coursesByPark,
+        search: _parksSearch,
+        onSearch: (_) {},
+      ),
+    ));
+  }
+
+  void _openItem(ExploreItem item) {
+    final api = widget.apiClient;
+    final nav = Navigator.of(context);
+    switch (item) {
+      case ExploreRouteItem():
+        if (api == null) return;
+        nav
+            .push(MaterialPageRoute<void>(
+              settings: ScreenName.publicRoute.settings,
+              builder: (_) => PublicRouteScreen(api: api, routeId: item.id),
+            ))
+            .then((_) => _loadBookmarkedIds());
+      case ExploreParkItem():
+        nav.push(MaterialPageRoute<void>(
+          settings: ScreenName.park.settings,
+          builder: (_) => ParkScreen(api: api, listing: item.listing),
+        ));
+      case ExploreSegmentItem():
+        nav.push(MaterialPageRoute<void>(
+          settings: ScreenName.segmentDetail.settings,
+          builder: (_) => GlobalSegmentDetailScreen(api: api, segmentId: item.id),
+        ));
+    }
+  }
+
+  /// Saving a public route is a `saved_routes` reference (decisions § 30); a
+  /// second tap removes it. The icon flips before the request and back if it
+  /// fails.
+  Future<void> _toggleBookmark(ExploreRouteItem item) async {
+    final api = widget.apiClient;
+    if (api == null || api.userId == null) return;
+    final id = item.id;
+    if (_bookmarkBusy.contains(id)) return;
+    final l10n = AppLocalizations.of(context);
+    final wasSaved = _bookmarkedIds.contains(id);
+    setState(() {
+      _bookmarkBusy.add(id);
+      _bookmarkedIds =
+          wasSaved ? ({..._bookmarkedIds}..remove(id)) : {..._bookmarkedIds, id};
+    });
+    try {
+      if (wasSaved) {
+        await api.unbookmarkRoute(id);
+      } else {
+        await api.bookmarkRoute(id);
+      }
+      if (!mounted) return;
+      showTopBanner(
+          context,
+          wasSaved
+              ? l10n.exploreRoutesRemoved(item.name)
+              : l10n.exploreRoutesSaved(item.name));
+    } catch (e) {
+      debugPrint('explore bookmark toggle failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _bookmarkedIds = wasSaved
+            ? {..._bookmarkedIds, id}
+            : ({..._bookmarkedIds}..remove(id));
+      });
+      showTopBanner(context, l10n.routeDetailBookmarkFailed(friendlyError(l10n, e)));
+    } finally {
+      if (mounted) setState(() => _bookmarkBusy.remove(id));
+    }
+  }
+
+  String _layerLabel(AppLocalizations l10n, MapLayerId id) => switch (id) {
+        MapLayerId.routes => l10n.exploreLayerRoutes,
+        MapLayerId.parks => l10n.parksTitle,
+        MapLayerId.segments => l10n.exploreLayerSegments,
+        MapLayerId.races || MapLayerId.heat => id.name,
+      };
+
+  /// "12.50 km · 80 m ↑ · Trail". Every space inside a fact is non-breaking,
+  /// so a raised text scale wraps between facts, never inside one.
+  String _stats(AppLocalizations l10n, ExploreItem item) {
+    final unit = widget.preferences.unit;
+    String glued(String s) => s.replaceAll(' ', ' ');
+    String line(double distanceM, double? climb, String surface) => [
+          glued(UnitFormat.distance(distanceM, unit)),
+          if (climb != null && climb > 0)
+            glued('${UnitFormat.elevation(climb, unit)} ↑'),
+          if (surface.isNotEmpty) routeSurfaceLabel(l10n, surface),
+        ].join(' · ');
+    return switch (item) {
+      ExploreRouteItem(:final pin) =>
+        line(pin.distanceM, pin.elevationM, pin.surface),
+      ExploreSegmentItem(:final segment) =>
+        line(segment.distanceM, segment.elevationM, segment.surface),
+      ExploreParkItem(:final listing, :final courseCount) => [
+          l10n.parksCourseCount(courseCount),
+          regionName(listing.park.regionCode),
+        ].join(' · '),
+    };
+  }
+
+  Color _layerColour(ColorScheme scheme, MapLayerId id) => switch (id) {
+        MapLayerId.routes => scheme.primary,
+        MapLayerId.parks => scheme.tertiary,
+        _ => scheme.secondary,
+      };
+
+  Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) {
+    final mi = widget.preferences.useMiles;
+    return {
+      DistanceBucket.any: l10n.exploreRoutesDistanceAny,
+      DistanceBucket.short:
+          mi ? l10n.exploreRoutesDistanceUnderMi : l10n.exploreRoutesDistanceUnderKm,
+      DistanceBucket.medium:
+          mi ? l10n.exploreRoutesDistanceMidMi : l10n.exploreRoutesDistanceMidKm,
+      DistanceBucket.long:
+          mi ? l10n.exploreRoutesDistanceLongMi : l10n.exploreRoutesDistanceLongKm,
+      DistanceBucket.ultra:
+          mi ? l10n.exploreRoutesDistanceUltraMi : l10n.exploreRoutesDistanceUltraKm,
+    };
+  }
+
+  Map<String?, String> _surfaceLabels(AppLocalizations l10n) => {
+        null: l10n.exploreRoutesSurfaceAny,
+        'road': l10n.exploreRoutesSurfaceRoad,
+        'trail': l10n.exploreRoutesSurfaceTrail,
+        'mixed': l10n.exploreRoutesSurfaceMixed,
+      };
+
+  String _lensLabel(AppLocalizations l10n, String lens) => switch (lens) {
+        'official' => l10n.heatmapLensOfficial,
+        'featured' => l10n.heatmapLensFeatured,
+        'friends' => l10n.heatmapLensFriends,
+        'hidden_gems' => l10n.heatmapLensHiddenGems,
+        _ => l10n.heatmapLensPopular,
+      };
+
+  Future<void> _openFilters() {
+    final l10n = AppLocalizations.of(context);
+    return showFilterSheet(
+      context: context,
+      title: l10n.filterBarFilters,
+      doneLabel: l10n.filterBarDone,
+      resetLabel: l10n.routesClearFilters,
+      onReset: () => _setFacets(anyFacets),
+      builder: (sheetContext, setSheet) {
+        final theme = Theme.of(sheetContext);
+        Widget group(String heading, List<Widget> chips) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(heading, style: theme.textTheme.titleSmall),
+                  const SizedBox(height: AppSpace.sm),
+                  // semantics-children: a group name, read once before the controls inside it
+                  Semantics(
+                    container: true,
+                    label: heading,
+                    child: Wrap(
+                        spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: chips),
+                  ),
+                ],
+              ),
+            );
+        final routesOn = _layers.contains(MapLayerId.routes);
+        final lengthsOn = routesOn || _layers.contains(MapLayerId.segments);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: MapLayersSection(
+                title: l10n.exploreShowOnMap,
+                layers: [
+                  for (final id in exploreBuiltLayers)
+                    MapLayerSwitch(
+                      id: id.name,
+                      label: _layerLabel(l10n, id),
+                      on: _layers.contains(id),
+                    ),
+                ],
+                onChanged: (id, on) {
+                  final layer = MapLayerId.values.byName(id);
+                  _setLayers(withLayer(_layers, layer, on));
+                  setSheet(() {});
+                },
+              ),
+            ),
+            if (routesOn)
+              group(l10n.heatmapLensShow, [
+                for (final lens in lenses)
+                  if (lens != 'friends' || _signedIn)
+                    ChoiceChip(
+                      key: ValueKey('explore-lens-$lens'),
+                      label: Text(_lensLabel(l10n, lens)),
+                      selected: _facets.lens == lens,
+                      onSelected: (_) {
+                        _setFacets(_facets.copyWith(lens: lens));
+                        setSheet(() {});
+                      },
+                    ),
+              ]),
+            if (lengthsOn)
+              group(l10n.filterBarDistance, [
+                for (final e in _distanceLabels(l10n).entries)
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _facets.distance == e.key,
+                    onSelected: (_) {
+                      _setFacets(_facets.copyWith(distance: e.key));
+                      setSheet(() {});
+                    },
+                  ),
+              ]),
+            if (lengthsOn)
+              group(l10n.filterBarSurface, [
+                for (final e in _surfaceLabels(l10n).entries)
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _facets.surface == e.key,
+                    onSelected: (_) {
+                      _setFacets(_facets.copyWith(surface: () => e.key));
+                      setSheet(() {});
+                    },
+                  ),
+              ]),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Finds a route anywhere, or a park or segment in the catalogue, and opens
+  /// it on the map.
+  Future<void> _openSearch() async {
+    final api = widget.apiClient;
+    final l10n = AppLocalizations.of(context);
+    final unit = widget.preferences.unit;
+    final found = <String, ExploreItem>{};
+    final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
+    final id = await showExploreSearch(
+      context,
+      hint: l10n.exploreSearchHint,
+      emptyText: l10n.exploreRoutesEmptyNoMatch,
+      failedText: l10n.exploreRoutesSearchFailed,
+      search: (q) async {
+        final needle = q.trim().toLowerCase();
+        final hits = <({String id, String name, String meta})>[];
+        for (final item in _catalogueItems) {
+          if (item.name.toLowerCase().contains(needle)) {
+            found[item.id] = item;
+            hits.add((id: item.id, name: item.name, meta: _stats(l10n, item)));
+          }
+        }
+        if (api != null && _layers.contains(MapLayerId.routes)) {
+          final page = await api.searchPublicRoutes(
+            query: q,
+            minDistanceM: band.min,
+            maxDistanceM: band.max,
+            surface: _facets.surface,
+            sort: 'popular',
+            limit: 20,
+          );
+          for (final r in page.rows) {
+            found[r.id] = ExploreRouteItem(cm.DiscoverableRoutePin(
+              id: r.id,
+              name: r.name,
+              featured: r.featured,
+              distanceM: r.distanceMetres,
+              elevationM: r.elevationGainMetres,
+              surface: r.surface ?? '',
+              runCount: r.runCount,
+              lat: 0,
+              lng: 0,
+              official: r.official,
+            ));
+            hits.add((
+              id: r.id,
+              name: r.name,
+              meta: UnitFormat.distance(
+                  routeDisplayDistanceM(r.distanceMetres, r.officialDistanceMetres),
+                  unit),
+            ));
+          }
+        }
+        return hits;
+      },
+    );
+    if (id == null || !mounted) return;
+    final item = found[id];
+    if (item != null) await _select(item, frame: true);
+  }
+
+  /// The closest route to the map's centre, asked once per empty view.
+  void _askNearest() {
+    final api = widget.apiClient;
+    final center = _center;
+    if (api == null || center == null || !_layers.contains(MapLayerId.routes)) {
+      return;
+    }
+    final asked = _nearestFor;
+    if (asked != null && asked.lat == center.lat && asked.lng == center.lng) {
+      return;
+    }
+    _nearestFor = center;
+    final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
+    unawaited(() async {
+      try {
+        final hits = await api.fetchExploreNearest(
+          lat: center.lat,
+          lng: center.lng,
+          layers: const ['routes'],
+          filter: _facets.lens,
+          distMin: band.min,
+          distMax: band.max,
+        );
+        if (!mounted || _nearestFor != center) return;
+        setState(() => _nearest = hits);
+      } catch (e) {
+        debugPrint('explore nearest read failed: ${safeErrorLabel(e)}');
+      }
+    }());
+  }
+
+  T? _closest<T extends ExploreItem>(Iterable<T>? items, LatLngPoint center) {
+    T? best;
+    var bestD = double.infinity;
+    for (final i in items ?? const Iterable.empty()) {
+      final d = haversineMetres(center.lat, center.lng, i.lat, i.lng);
+      if (d < bestD) {
+        best = i;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  /// The rows under a list that follows the view: the full catalogue of each
+  /// layer that has one, one step further.
+  List<Widget> _showAllRows(AppLocalizations l10n) => [
+        if (_layers.contains(MapLayerId.parks) && _parks != null)
+          ListTile(
+            key: const ValueKey('explore-show-all-parks'),
+            leading: const Icon(Icons.list),
+            title: Text(l10n.exploreShowAllParks),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openParksList,
+          ),
+      ];
+
+  List<Widget> _emptySlivers(AppLocalizations l10n, ThemeData theme) {
+    final center = _center;
+    final unit = widget.preferences.unit;
+    final rows = <Widget>[];
+    void nearest(String label, String name, double distanceM, MapLayerId layer,
+        VoidCallback onTap) {
+      rows.add(ListTile(
+        key: ValueKey('explore-nearest-${layer.name}'),
+        leading: _LayerDot(colour: _layerColour(theme.colorScheme, layer)),
+        title: Text(name),
+        subtitle: Text('$label · ${UnitFormat.distance(distanceM, unit)}'),
+        onTap: onTap,
+      ));
+    }
+
+    if (center != null) {
+      if (_layers.contains(MapLayerId.routes)) {
+        _askNearest();
+        for (final h in _nearest) {
+          if (h.layer != 'routes') continue;
+          nearest(l10n.exploreNearestRoute, h.name, h.distanceM, MapLayerId.routes,
+              () {
+            final item = ExploreRouteItem(cm.DiscoverableRoutePin(
+              id: h.id,
+              name: h.name,
+              featured: false,
+              distanceM: 0,
+              surface: '',
+              runCount: 0,
+              lat: h.lat,
+              lng: h.lng,
+            ));
+            _moveTo(LatLngPoint(h.lat, h.lng), _pickZoom);
+            unawaited(_select(item));
+          });
+        }
+      }
+      if (_layers.contains(MapLayerId.parks)) {
+        final p = _closest(_parks, center);
+        if (p != null) {
+          nearest(
+              l10n.exploreNearestPark,
+              p.name,
+              haversineMetres(center.lat, center.lng, p.lat, p.lng),
+              MapLayerId.parks,
+              () => _select(p, frame: true));
+        }
+      }
+      if (_layers.contains(MapLayerId.segments)) {
+        final s = _closest(
+            _segments?.where((s) => _fits(s.segment.distanceM, s.segment.surface)),
+            center);
+        if (s != null) {
+          nearest(
+              l10n.exploreNearestSegment,
+              s.name,
+              haversineMetres(center.lat, center.lng, s.lat, s.lng),
+              MapLayerId.segments,
+              () => _select(s, frame: true));
+        }
+      }
+    }
+    return [
+      SliverToBoxAdapter(
+        child: _SheetNote(
+          key: const ValueKey('explore-empty-view'),
+          icon: Icons.explore_off_outlined,
+          title: l10n.exploreNothingHere,
+          body: l10n.exploreNothingHereHint,
+          action: widget.onBuildRoute == null
+              ? null
+              : FilledButton.tonalIcon(
+                  key: const ValueKey('explore-build-route'),
+                  onPressed: widget.onBuildRoute,
+                  icon: const Icon(Icons.edit_road),
+                  label: Text(l10n.exploreBuildRouteHere),
+                ),
+        ),
+      ),
+      SliverList.list(children: [...rows, ..._showAllRows(l10n)]),
+    ];
+  }
+
+  List<Widget> _sheetSlivers(AppLocalizations l10n, ThemeData theme,
+      SheetState state, List<ExploreItem> inView) {
+    final note = _locateNote;
+    final locate = note == null
+        ? null
+        : SliverToBoxAdapter(
+            child: _SheetNote(
+              key: const ValueKey('explore-locate-note'),
+              icon: Icons.location_off,
+              title: note,
+              action: _locateOffersSettings
+                  ? TextButton(
+                      key: const ValueKey('explore-locate-settings'),
+                      onPressed: () => unawaited(Geolocator.openAppSettings()),
+                      child: Text(l10n.runOpenSettings),
+                    )
+                  : null,
+            ),
+          );
+    final body = switch (state) {
+      SheetState.nothing => [
+          SliverToBoxAdapter(
+            child: _SheetNote(
+              key: const ValueKey('explore-nothing-shown'),
+              icon: Icons.layers_clear_outlined,
+              title: l10n.exploreEveryLayerOff,
+              action: TextButton(
+                onPressed: _openFilters,
+                child: Text(l10n.filterBarFilters),
+              ),
+            ),
+          ),
+        ],
+      SheetState.error => [
+          SliverToBoxAdapter(
+            child: _SheetNote(
+              key: const ValueKey('explore-load-failed'),
+              icon: Icons.cloud_off,
+              title: l10n.exploreLoadFailed,
+              action: TextButton(
+                key: const ValueKey('explore-retry'),
+                onPressed: _retry,
+                child: Text(l10n.errorStateRetry),
+              ),
+            ),
+          ),
+        ],
+      SheetState.empty => _emptySlivers(l10n, theme),
+      SheetState.peek || SheetState.selected => [
+          SliverList.list(children: [
+            for (final item in sortBrowseItems(inView, ExploreSort.nearest, _center))
+              ListTile(
+                key: ValueKey('explore-row-${item.id}'),
+                leading: _LayerDot(
+                    colour: _layerColour(theme.colorScheme, item.layer)),
+                title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(_stats(l10n, item)),
+                onTap: () => _select(item),
+              ),
+            ..._showAllRows(l10n),
+          ]),
+        ],
+    };
+    return [?locate, ...body];
+  }
+
+  Widget _card(AppLocalizations l10n, ExploreItem item) {
+    final actions = switch (item) {
+      ExploreRouteItem() => [
+          FilledButton.icon(
+            key: const ValueKey('explore-card-run'),
+            onPressed: _arming ? null : () => _runThisRoute(item),
+            icon: const Icon(Icons.directions_run),
+            label: Text(l10n.exploreMapRunThisRoute),
+          ),
+          OutlinedButton(
+            key: const ValueKey('explore-card-details'),
+            onPressed: () => _openItem(item),
+            child: Text(l10n.exploreMapDetails),
+          ),
+          if (_signedIn)
+            IconButton(
+              key: const ValueKey('explore-card-save'),
+              onPressed: _bookmarkBusy.contains(item.id)
+                  ? null
+                  : () => _toggleBookmark(item),
+              tooltip: _bookmarkedIds.contains(item.id)
+                  ? l10n.exploreRoutesRemoveFromLibrary
+                  : l10n.exploreRoutesSaveToLibrary,
+              icon: Icon(_bookmarkedIds.contains(item.id)
+                  ? Icons.bookmark
+                  : Icons.bookmark_border),
+            ),
+        ],
+      ExploreParkItem() => [
+          FilledButton.icon(
+            key: const ValueKey('explore-card-open-park'),
+            onPressed: () => _openItem(item),
+            icon: const Icon(Icons.park_outlined),
+            label: Text(l10n.exploreOpenPark),
+          ),
+        ],
+      ExploreSegmentItem() => [
+          FilledButton.icon(
+            key: const ValueKey('explore-card-open-segment'),
+            onPressed: () => _openItem(item),
+            icon: const Icon(Icons.timeline),
+            label: Text(l10n.exploreOpenSegment),
+          ),
+        ],
+    };
+    return ExploreSelectedCard(
+      key: ValueKey('explore-card-${item.id}'),
+      name: item.name,
+      official: item is ExploreRouteItem && item.pin.official,
+      stats: _stats(l10n, item),
+      onClose: _close,
+      actions: actions,
+    );
+  }
+
+  Widget _mapWidget(BuildContext context, List<ExploreItem> inView) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final darkBasemap = currentBasemapIsDark(context);
+    final selected = _selected;
+    return FlutterMap(
+      key: const ValueKey('explore-map'),
+      mapController: _map,
+      options: MapOptions(
+        backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
+        initialCenter: widget.lastRunStart ?? const LatLng(20, 0),
+        initialZoom: widget.lastRunStart == null ? 2 : _openZoom,
+        minZoom: 2,
+        onMapReady: () {
+          _ready = true;
+          final pending = _pending;
+          _pending = null;
+          if (pending != null) _open(pending.at, pending.zoom, pending.by);
+          _fitAll();
+          _refresh();
+        },
+        onPositionChanged: (_, hasGesture) {
+          if (hasGesture) _moved = true;
+          _schedule();
+        },
+      ),
+      children: [
+        basemapTileLayer(urlTemplate: currentTileUrl(context)),
+        if (selected != null && _selectedLine.length > 1)
+          PolylineLayer(polylines: [
+            Polyline(
+              points: _selectedLine,
+              strokeWidth: 5,
+              color: theme.colorScheme.primary,
+              borderStrokeWidth: 2,
+              borderColor: theme.colorScheme.surface,
+            ),
+          ]),
+        Builder(builder: (context) {
+          final camera = MapCamera.of(context);
+          final markers = <Marker>[];
+          for (final layer in _layers) {
+            final items = [for (final i in inView) if (i.layer == layer) i];
+            final colour = _layerColour(theme.colorScheme, layer);
+            for (final c in clusterPins<ExploreItem>(
+              items: items,
+              latOf: (i) => i.lat,
+              lngOf: (i) => i.lng,
+              project: (lat, lng) {
+                final o = camera.latLngToScreenOffset(LatLng(lat, lng));
+                return (x: o.dx, y: o.dy);
+              },
+              radiusPx: _clusterRadiusPx,
+            )) {
+              final isSelected = !c.isCluster && c.first.id == selected?.id;
+              markers.add(Marker(
+                point: LatLng(c.lat, c.lng),
+                width: 48,
+                height: 48,
+                child: c.isCluster
+                    ? Semantics(
+                        excludeSemantics: true,
+                        onTap: () => _onTapCluster(c),
+                        button: true,
+                        label: layer == MapLayerId.routes
+                            ? l10n.heatmapRouteCount(c.count)
+                            : '${c.count}',
+                        child: GestureDetector(
+                          key: ValueKey('explore-cluster-${c.first.id}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _onTapCluster(c),
+                          child: Opacity(
+                            opacity: selected != null ? 0.4 : 1,
+                            child: _Dot(
+                              size: 32,
+                              color: colour,
+                              child: FittedBox(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Text(
+                                    '${c.count}',
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                        color: theme.colorScheme.onPrimary),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    // semantics-children: the child draws no text, and keeps its own tap
+                    : Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: c.first.name,
+                        child: GestureDetector(
+                          key: ValueKey('explore-pin-${c.first.id}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _onTapCluster(c),
+                          child: isSelected
+                              ? _Dot(size: 28, color: theme.colorScheme.tertiary)
+                              : Opacity(
+                                  opacity: selected != null ? 0.4 : 1,
+                                  child: _Dot(size: 20, color: colour),
+                                ),
+                        ),
+                      ),
+              ));
+            }
+          }
+          return MarkerLayer(markers: markers);
+        }),
+        if (_readerPlace case final reader?) ...[
+          if (reader.accuracyM > 0)
+            CircleLayer(circles: [
+              CircleMarker(
+                point: reader.at,
+                radius: reader.accuracyM,
+                useRadiusInMeter: true,
+                color: ReaderPlaceDot.dotColour.withValues(alpha: 0.15),
+                borderColor: ReaderPlaceDot.dotColour.withValues(alpha: 0.4),
+                borderStrokeWidth: 1,
+              ),
+            ]),
+          MarkerLayer(markers: [
+            Marker(
+              point: reader.at,
+              width: 24,
+              height: 24,
+              child: Semantics(
+                label: l10n.exploreYourPlace,
+                excludeSemantics: true,
+                child: const ReaderPlaceDot(key: ValueKey('explore-reader-place')),
+              ),
+            ),
+          ]),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final inView = _inView;
+    final selected = _selected;
+    final state = sheetState(
+      selected: selected != null,
+      layersOn: _layers.length,
+      failed: _failed,
+      loading: _loading,
+      inView: inView.length,
+    );
+    final capped = _layers.contains(MapLayerId.routes) && routesCapped(_routes.length);
+    // A card, a failed read or every-layer-off is raised into view; the peek
+    // and the empty view are left where the reader put the sheet, since a
+    // map that opens on open water would otherwise rise over itself.
+    if (state != _raisedFor) {
+      _raisedFor = state;
+      if (state != SheetState.peek && state != SheetState.empty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_sheet.isAttached) return;
+          if (_sheet.size < MapBrowseSheet.listSize) {
+            _sheet.animateTo(MapBrowseSheet.listSize,
+                duration: AppMotion.brief, curve: AppMotion.curveStandard);
+          }
+        });
+      }
+    }
+    final page = MapBrowsePage(
+      map: _mapWidget(context, inView),
+      leading: widget.chrome?.menu,
+      query: '',
+      searchLabel: l10n.exploreSearchHint,
+      layerSummary: layerSummary(
+          _layers, (id) => _layerLabel(l10n, id), l10n.exploreNothingShown),
+      onSearch: _openSearch,
+      filtersLabel: l10n.filterBarFilters,
+      filtersCount: filtersBadgeCount(_facets),
+      onFilters: _openFilters,
+      locateLabel: l10n.heatmapLocateMe,
+      onLocate: _locate,
+      zoomInLabel: l10n.exploreMapZoomIn,
+      onZoomIn: () => _zoomBy(1),
+      zoomOutLabel: l10n.exploreMapZoomOut,
+      onZoomOut: () => _zoomBy(-1),
+      controls: widget.controls,
+      searchKey: const ValueKey('explore-search'),
+      filtersKey: const ValueKey('explore-filters'),
+      locateKey: const ValueKey('explore-locate'),
+      attribution: MapAttribution(darkBasemap: currentBasemapIsDark(context)),
+      bottomClearance: DockedFabInset.of(context),
+      sheet: MapBrowseSheet(
+        controller: _sheet,
+        countLabel:
+            capped ? l10n.exploreInViewCapped : l10n.exploreInView(inView.length),
+        card: selected == null ? null : _card(l10n, selected),
+        slivers: _sheetSlivers(l10n, theme, state, inView),
+      ),
+    );
+    return HubTabBody(
+      title: l10n.exploreTitle,
+      // A map never scrolls the hub's large title away (decisions § 2610).
+      collapsesHubTitle: true,
+      body: _CardBack(open: selected != null, onClose: _close, child: page),
+    );
+  }
+}
+
+/// Back closes a selected card before it leaves the page, through the hub's
+/// registry rather than a `PopScope` of this body's own: a tab body shares the
+/// shell's route, and a hidden tab's scope would answer Back pressed elsewhere
+/// (issue #1374 NS-2).
+class _CardBack extends StatefulWidget {
+  const _CardBack({
+    required this.open,
+    required this.onClose,
+    required this.child,
+  });
+
+  final bool open;
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  State<_CardBack> createState() => _CardBackState();
+}
+
+class _CardBackState extends State<_CardBack> {
+  bool? _registered;
+  HubControlsHold? _hold;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hold = HubTabBody.controlsOf(context);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CardBack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    if (_registered == widget.open) return;
+    _registered = widget.open;
+    _hold?.registerBack(this, widget.open ? widget.onClose : null);
+  }
+
+  @override
+  void dispose() {
+    _hold?.registerBack(this, null);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _SheetNote extends StatelessWidget {
+  const _SheetNote({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.body,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppInsets.gutter, AppSpace.xs, AppInsets.gutter, AppSpace.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: Icon(icon, color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.bodyLarge),
+                if (body case final b?)
+                  Text(b,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                if (action case final a?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
+                    child: Align(alignment: AlignmentDirectional.centerStart, child: a),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LayerDot extends StatelessWidget {
+  const _LayerDot({required this.colour});
+
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 24,
+        height: 24,
+        child: Center(
+          child: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+          ),
+        ),
+      );
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.size, required this.color, this.child});
+
+  final double size;
+  final Color color;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+                color: Theme.of(context).colorScheme.surface, width: 2),
+          ),
+          child: child,
+        ),
+      );
+}

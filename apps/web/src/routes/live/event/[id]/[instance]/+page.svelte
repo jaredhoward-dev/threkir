@@ -24,6 +24,7 @@
 		mapOverlayOutline,
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
 	import {
@@ -725,6 +726,7 @@
 			zoom: 13
 		});
 		if (mapContainer) stopResizeWatch = watchMapResize(mapContainer, map);
+		lockNorthUp(map);
 		map.on('load', () => {
 			mapReady = true;
 			addOverlays();

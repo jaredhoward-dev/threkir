@@ -330,7 +330,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   /// Search, the category as the quick chips, and near (me or a typed place,
-  /// decisions § 2910), cadence, weekday, time of day and price in the
+  /// decisions § 2912), cadence, weekday, time of day and price in the
   /// Filters sheet, each shown as a removable chip while it is on. The always-open block of a field, two chip rows and three
   /// dropdowns took the first screen before any result (issue #1374).
   FilterBar _filterBar(AppLocalizations l10n) {

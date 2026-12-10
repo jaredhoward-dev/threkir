@@ -30,6 +30,7 @@ const _handPlaced = <String, int>{
 
 const _migrated = <String>{
   'lib/screens/explore_routes_screen.dart',
+  'lib/screens/explore_screen.dart',
   'lib/screens/live_spectator_screen.dart',
   'lib/screens/parks_screen.dart',
   'lib/screens/privacy_zones_screen.dart',
@@ -106,7 +107,8 @@ void main() {
     final problems = <String>[
       for (final path in _migrated)
         if (screens[path] case final s?) ...[
-          if (!s.contains('MapFirstPage(')) '$path no longer builds MapFirstPage',
+          if (!s.contains('MapFirstPage(') && !s.contains('MapBrowsePage('))
+            '$path no longer builds MapFirstPage',
           for (final m in _ownInset.allMatches(s))
             '$path reads an inset itself (${m.group(0)}); MapFirstPage owns it',
         ] else

@@ -432,7 +432,7 @@ void main() {
     expect(api.lastArgs['category'], isNull);
   });
 
-  group('near (decisions § 2910)', () {
+  group('near (decisions § 2912)', () {
     const here = (lat: 37.54, lng: -77.43);
 
     // The near group closes the sheet, under the price group, so it is

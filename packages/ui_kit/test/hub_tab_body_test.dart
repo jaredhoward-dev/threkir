@@ -728,8 +728,33 @@ void main() {
       expect(menuButton, findsOneWidget);
     });
 
-    testWidgets('one or two entries are labelled buttons under the controls, '
-        'with no ⋮', (tester) async {
+    testWidgets('one entry is a labelled button under the controls, with no ⋮',
+        (tester) async {
+      var added = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: _Hub(bodies: [
+          HubTabBody(
+            title: 'Races',
+            menu: [item('Add a race', () => added++)],
+            body: const Text('races'),
+          ),
+        ]),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(menuButton, findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(OutlinedButton),
+          matching: find.text('Add a race'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('item-Add a race')));
+      expect(added, 1);
+    });
+
+    testWidgets('two entries go behind the ⋮, as on Today', (tester) async {
       var added = 0;
       var imported = 0;
       await tester.pumpWidget(MaterialApp(
@@ -746,22 +771,20 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      expect(menuButton, findsNothing);
-      for (final label in ['Add past run', 'Import']) {
-        expect(
-          find.descendant(
-            of: find.byType(OutlinedButton),
-            matching: find.text(label),
-          ),
-          findsOneWidget,
-        );
-      }
-      await tester.tap(find.byKey(const Key('item-Add past run')));
-      await tester.tap(find.byKey(const Key('item-Import')));
+      expect(menuButton, findsOneWidget);
+      expect(find.byType(OutlinedButton), findsNothing);
+      await tester.tap(menuButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add past run'));
+      await tester.pumpAndSettle();
+      await tester.tap(menuButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
       expect((added, imported), (1, 1));
     });
 
-    testWidgets('on its own, one or two entries are buttons too',
+    testWidgets('on its own, one entry is a button too',
         (tester) async {
       var imported = 0;
       await tester.pumpWidget(MaterialApp(

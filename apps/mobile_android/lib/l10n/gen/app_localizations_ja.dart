@@ -11944,6 +11944,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapRecentre => '現在地に再センタリング';
 
   @override
+  String get liveRunMapHeadingUp => '進行方向を上に';
+
+  @override
   String get ttsRunStarted => 'ランを開始しました';
 
   @override
@@ -23295,6 +23298,75 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get exploreTitle => '探す';
+
+  @override
+  String get exploreSearchHint => 'ルート、公園、セグメントを検索…';
+
+  @override
+  String get exploreLayerRoutes => 'ルート';
+
+  @override
+  String get exploreLayerSegments => 'セグメント';
+
+  @override
+  String get exploreNothingShown => '表示なし';
+
+  @override
+  String get exploreShowOnMap => '地図に表示';
+
+  @override
+  String exploreInView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件表示中',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreInViewCapped => '100件以上表示中';
+
+  @override
+  String get exploreEveryLayerOff =>
+      'すべてのレイヤーがオフです。フィルターでオンにすると、ここにあるものが表示されます。';
+
+  @override
+  String get exploreLoadFailed => 'ここにあるものを読み込めませんでした。';
+
+  @override
+  String get exploreNothingHere => 'ここには何もありません';
+
+  @override
+  String get exploreNothingHereHint =>
+      '地図を動かす、縮小する、またはフィルターを変えてください。最も近いものは下にあります。';
+
+  @override
+  String get exploreNearestRoute => '最も近いルート';
+
+  @override
+  String get exploreNearestPark => '最も近い公園';
+
+  @override
+  String get exploreNearestSegment => '最も近いセグメント';
+
+  @override
+  String get exploreBuildRouteHere => 'ここでルートを作る';
+
+  @override
+  String get exploreMapZoomIn => '拡大';
+
+  @override
+  String get exploreOpenPark => '公園を開く';
+
+  @override
+  String get exploreOpenSegment => 'セグメントを開く';
+
+  @override
+  String get exploreWhichPark => 'どの公園ですか？';
+
+  @override
   String exploreMapViewMenuLabel(String view) {
     return '$view、表示を切り替え';
   }
@@ -23763,4 +23835,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => '公園を読み込めませんでした。';
+
+  @override
+  String get exploreShowAllParks => 'すべての公園を表示';
+
+  @override
+  String get exploreYourPlace => '現在地';
 }

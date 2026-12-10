@@ -1,5 +1,5 @@
 -- An official challenge may be scoped to a park collection (issue #1586, S6;
--- decisions § 2909). The catalogue item carries `park_collection_slug`, which
+-- decisions § 2911). The catalogue item carries `park_collection_slug`, which
 -- private.official_catalogue_challenge resolves against park_collections (the
 -- stage loads collections first) and writes as challenges.park_collection_id,
 -- the column S3 added (migration 20280130110000). Allowed, like

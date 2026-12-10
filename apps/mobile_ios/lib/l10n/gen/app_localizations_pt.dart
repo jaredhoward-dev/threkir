@@ -12807,6 +12807,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
 
   @override
+  String get liveRunMapHeadingUp => 'Direção para cima';
+
+  @override
   String get ttsRunStarted => 'Corrida iniciada';
 
   @override
@@ -25013,6 +25016,76 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get exploreTitle => 'Explorar';
+
+  @override
+  String get exploreSearchHint => 'Pesquisar rotas, parques e segmentos…';
+
+  @override
+  String get exploreLayerRoutes => 'Rotas';
+
+  @override
+  String get exploreLayerSegments => 'Segmentos';
+
+  @override
+  String get exploreNothingShown => 'Nada mostrado';
+
+  @override
+  String get exploreShowOnMap => 'Mostrar no mapa';
+
+  @override
+  String exploreInView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count à vista',
+      one: '$count à vista',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreInViewCapped => '100+ à vista';
+
+  @override
+  String get exploreEveryLayerOff =>
+      'Todas as camadas estão desligadas. Ligue uma em Filtros para ver o que há aqui.';
+
+  @override
+  String get exploreLoadFailed => 'Não foi possível carregar o que há aqui.';
+
+  @override
+  String get exploreNothingHere => 'Nada aqui';
+
+  @override
+  String get exploreNothingHereHint =>
+      'Mova o mapa, afaste ou altere os filtros. O mais próximo está abaixo.';
+
+  @override
+  String get exploreNearestRoute => 'Rota mais próxima';
+
+  @override
+  String get exploreNearestPark => 'Parque mais próximo';
+
+  @override
+  String get exploreNearestSegment => 'Segmento mais próximo';
+
+  @override
+  String get exploreBuildRouteHere => 'Criar uma rota aqui';
+
+  @override
+  String get exploreMapZoomIn => 'Aproximar';
+
+  @override
+  String get exploreOpenPark => 'Abrir parque';
+
+  @override
+  String get exploreOpenSegment => 'Abrir segmento';
+
+  @override
+  String get exploreWhichPark => 'Qual parque?';
+
+  @override
   String exploreMapViewMenuLabel(String view) {
     return '$view, mudar de vista';
   }
@@ -25544,6 +25617,12 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get collectionsNearParksFailed =>
       'Não foi possível carregar os parques.';
+
+  @override
+  String get exploreShowAllParks => 'Mostrar todos os parques';
+
+  @override
+  String get exploreYourPlace => 'A sua localização';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -38335,6 +38414,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
 
   @override
+  String get liveRunMapHeadingUp => 'Direção para cima';
+
+  @override
   String get ttsRunStarted => 'Corrida iniciada';
 
   @override
@@ -50534,6 +50616,76 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get exploreTitle => 'Explorar';
+
+  @override
+  String get exploreSearchHint => 'Buscar rotas, parques e segmentos…';
+
+  @override
+  String get exploreLayerRoutes => 'Rotas';
+
+  @override
+  String get exploreLayerSegments => 'Segmentos';
+
+  @override
+  String get exploreNothingShown => 'Nada exibido';
+
+  @override
+  String get exploreShowOnMap => 'Mostrar no mapa';
+
+  @override
+  String exploreInView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count à vista',
+      one: '$count à vista',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreInViewCapped => '100+ à vista';
+
+  @override
+  String get exploreEveryLayerOff =>
+      'Todas as camadas estão desligadas. Ative uma em Filtros para ver o que há aqui.';
+
+  @override
+  String get exploreLoadFailed => 'Não foi possível carregar o que há aqui.';
+
+  @override
+  String get exploreNothingHere => 'Nada aqui';
+
+  @override
+  String get exploreNothingHereHint =>
+      'Mova o mapa, diminua o zoom ou mude os filtros. O mais próximo está abaixo.';
+
+  @override
+  String get exploreNearestRoute => 'Rota mais próxima';
+
+  @override
+  String get exploreNearestPark => 'Parque mais próximo';
+
+  @override
+  String get exploreNearestSegment => 'Segmento mais próximo';
+
+  @override
+  String get exploreBuildRouteHere => 'Criar uma rota aqui';
+
+  @override
+  String get exploreMapZoomIn => 'Aumentar o zoom';
+
+  @override
+  String get exploreOpenPark => 'Abrir parque';
+
+  @override
+  String get exploreOpenSegment => 'Abrir segmento';
+
+  @override
+  String get exploreWhichPark => 'Qual parque?';
+
+  @override
   String exploreMapViewMenuLabel(String view) {
     return '$view, mudar de visualização';
   }
@@ -51065,4 +51217,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get collectionsNearParksFailed =>
       'Não foi possível carregar os parques.';
+
+  @override
+  String get exploreShowAllParks => 'Mostrar todos os parques';
+
+  @override
+  String get exploreYourPlace => 'Sua localização';
 }

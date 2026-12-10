@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart' show AppSemanticColors;
 import 'toolbar_actions.dart';
 
-/// Whether [actions] read better as labelled buttons than behind a ⋮: one or
-/// two of them, none destructive and none kept to the menu on purpose. A
-/// destructive action is never a visible button, where a mis-tap has no
-/// confirmation step before the dialog.
+/// Whether [actions] read better as a labelled button than behind a ⋮: a
+/// single one, neither destructive nor kept to the menu on purpose. A menu
+/// with one row is a tap spent to learn what the one choice is; from two the
+/// ⋮ holds them, on every tab as on Today (decisions § 2910). A destructive
+/// action is never a visible button, where a mis-tap has no confirmation
+/// step before the dialog.
 bool fitsAsLabelledButtons(List<AppBarAction> actions) =>
     actions.isNotEmpty &&
-    actions.length <= 2 &&
+    actions.length == 1 &&
     actions.every((a) => !a.destructive && !a.menuOnly);
 
 /// [actions] in the order a menu shows them: everything else first, in the
@@ -219,7 +221,7 @@ bool labelledButtonsFit(
   return true;
 }
 
-/// One or two actions as labelled buttons (icon and label) side by side,
+/// Actions as labelled buttons (icon and label) side by side,
 /// sharing the width, where a page has the room: what
 /// [labelledButtonsFit] keeps out of a menu.
 class LabelledActionButtons extends StatelessWidget {

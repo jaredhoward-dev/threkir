@@ -12788,6 +12788,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get liveRunMapRecentre => 'Centrar en mi ubicación';
 
   @override
+  String get liveRunMapHeadingUp => 'Dirección arriba';
+
+  @override
   String get ttsRunStarted => 'Carrera iniciada';
 
   @override
@@ -24990,6 +24993,76 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get exploreTitle => 'Explorar';
+
+  @override
+  String get exploreSearchHint => 'Buscar rutas, parques y segmentos…';
+
+  @override
+  String get exploreLayerRoutes => 'Rutas';
+
+  @override
+  String get exploreLayerSegments => 'Segmentos';
+
+  @override
+  String get exploreNothingShown => 'Nada mostrado';
+
+  @override
+  String get exploreShowOnMap => 'Mostrar en el mapa';
+
+  @override
+  String exploreInView(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count a la vista',
+      one: '$count a la vista',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreInViewCapped => '100+ a la vista';
+
+  @override
+  String get exploreEveryLayerOff =>
+      'Todas las capas están apagadas. Activa una en Filtros para ver qué hay aquí.';
+
+  @override
+  String get exploreLoadFailed => 'No se pudo cargar lo que hay aquí.';
+
+  @override
+  String get exploreNothingHere => 'Nada aquí';
+
+  @override
+  String get exploreNothingHereHint =>
+      'Mueve el mapa, aleja o cambia los filtros. Lo más cercano está abajo.';
+
+  @override
+  String get exploreNearestRoute => 'Ruta más cercana';
+
+  @override
+  String get exploreNearestPark => 'Parque más cercano';
+
+  @override
+  String get exploreNearestSegment => 'Segmento más cercano';
+
+  @override
+  String get exploreBuildRouteHere => 'Crear una ruta aquí';
+
+  @override
+  String get exploreMapZoomIn => 'Acercar';
+
+  @override
+  String get exploreOpenPark => 'Abrir parque';
+
+  @override
+  String get exploreOpenSegment => 'Abrir segmento';
+
+  @override
+  String get exploreWhichPark => '¿Qué parque?';
+
+  @override
   String exploreMapViewMenuLabel(String view) {
     return '$view, cambiar de vista';
   }
@@ -25525,4 +25598,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => 'No se pudieron cargar los parques.';
+
+  @override
+  String get exploreShowAllParks => 'Mostrar todos los parques';
+
+  @override
+  String get exploreYourPlace => 'Tu ubicación';
 }

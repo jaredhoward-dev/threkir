@@ -9,7 +9,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
-import '../lib/screens/explore_routes_screen.dart';
+import '../lib/screens/explore_screen.dart';
 import '../lib/screens/global_segments_screen.dart';
 import '../lib/screens/routes_screen.dart';
 import 'pump_until.dart';
@@ -232,7 +232,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('routes-empty-explore')));
       await tester.pump();
       expect(show.value, RoutesShow.routes);
-      expect(find.byType(ExploreRoutesScreen), findsOneWidget);
+      expect(find.byType(ExploreScreen), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing,
           reason: 'Build belongs to My routes, not to Explore');
     });
@@ -261,13 +261,21 @@ void main() {
           prefs: prefs, api: api, initialShow: RoutesShow.routes);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final failed = find.byKey(const Key('explore-map-load-failed'));
+      // The note lives in the sheet, which rises to show it (decisions
+      // § 2892), never over the map.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final failed = find.byKey(const ValueKey('explore-load-failed'));
       expect(failed, findsOneWidget);
       api.up = true;
       final before = api.calls;
-      await tester.tap(failed);
+      final retry = find.byKey(const ValueKey('explore-retry'));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
       await tester.pump();
       expect(api.calls, greaterThan(before));
+      await tester.pump();
       expect(failed, findsNothing);
     });
 
@@ -907,15 +915,16 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull, reason: 'no overflow stripe');
 
-        // The two other maps and Near me, stacked at the map's end edge:
-        // each whole on screen, a long label taking a second line rather
-        // than the screen's edge, each a full-height target.
+        // The two other maps, stacked at the map's end edge above the
+        // template's round buttons: each whole on screen, a long label
+        // taking a second line rather than the screen's edge, each a
+        // full-height target.
         final maps = find.descendant(
             of: find.byKey(const ValueKey('map-first-controls')),
             matching: find.byType(ElevatedButton));
-        expect(maps, findsNWidgets(3));
+        expect(maps, findsNWidgets(2));
         expectInsideScreen(tester, maps, 'map button');
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < 2; i++) {
           expect(tester.getSize(maps.at(i)).height,
               greaterThanOrEqualTo(kMinInteractiveDimension),
               reason: 'map button #$i keeps a full-height target');
@@ -1236,13 +1245,13 @@ void main() {
 
       await _pickView(tester, RoutesShow.routes);
       expect(show.value, RoutesShow.routes);
-      expect(find.byType(ExploreRoutesScreen), findsOneWidget);
+      expect(find.byType(ExploreScreen), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
 
       await _pickView(tester, RoutesShow.segments);
       expect(show.value, RoutesShow.segments);
       expect(find.byType(GlobalSegmentsScreen), findsOneWidget);
-      expect(find.byType(ExploreRoutesScreen), findsNothing,
+      expect(find.byType(ExploreScreen), findsNothing,
           reason: 'one Explore view on screen at a time');
 
       await _pickView(tester, RoutesShow.mine);

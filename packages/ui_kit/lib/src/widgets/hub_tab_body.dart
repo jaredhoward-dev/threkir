@@ -63,8 +63,8 @@ class PrimaryAction {
 }
 
 /// One entry in a tab's overflow menu: an action people take now and then,
-/// which would otherwise hold the FAB or a slot in the control row. With one
-/// or two of them a tab shows them as labelled buttons under its controls
+/// which would otherwise hold the FAB or a slot in the control row. A tab
+/// with a single one shows it as a labelled button under its controls
 /// instead of behind a ⋮ ([fitsAsLabelledButtons]).
 @immutable
 class HubMenuItem {
@@ -628,7 +628,7 @@ class _HubTabBodyState extends State<HubTabBody>
   /// What goes behind the hub's ⋮: nothing while rows are selected, as the
   /// primary action hides, nor when the entries show as buttons.
   /// Whether this tab's menu shows as labelled buttons under its controls:
-  /// one or two entries whose labels each fit a button on one line, and
+  /// a single entry whose label fits a button on one line, and
   /// never over a map, whose row lies on the map rather than above it.
   bool get _menuAsButtons =>
       !widget.collapsesHubTitle &&

@@ -138,6 +138,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a leading widget that would crowd the search bar is capped, so '
+      'the bar keeps its least width', (tester) async {
+    await _pump(
+      tester,
+      _page(
+        leading: const ColoredBox(
+            key: ValueKey('routes-view-menu'),
+            color: Colors.red,
+            child: SizedBox(width: 400, height: 48)),
+      ),
+    );
+    final menu = tester.getRect(find.byKey(const ValueKey('routes-view-menu')));
+    final search = tester.getRect(find.byKey(const ValueKey('explore-search')));
+    final filters = tester.getRect(find.byKey(const ValueKey('explore-filters')));
+    final row = _size.width - 2 * AppInsets.gutter;
+    expect(menu.width,
+        closeTo(row - filters.width - AppSpace.xs - MapBrowsePage.minSearchWidth, 1));
+    expect(search.width, closeTo(MapBrowsePage.minSearchWidth, 1));
+    expect(filters.right, lessThanOrEqualTo(_size.width));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('MapLayersSection flips one layer at a time', (tester) async {
     final changes = <(String, bool)>[];
     await tester.pumpWidget(MaterialApp(
@@ -157,5 +179,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('map-layer-routes')));
     expect(changes, [('heat', true), ('routes', false)]);
     expect(find.text('Layers'), findsOneWidget);
+  });
+
+  testWidgets('ReaderPlaceDot is a fixed-size blue dot in a halo, whatever the '
+      'text scale', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: MediaQuery.withClampedTextScaling(
+        minScaleFactor: 2,
+        maxScaleFactor: 2,
+        child: const Scaffold(
+          body: Center(child: ReaderPlaceDot(key: ValueKey('reader'))),
+        ),
+      ),
+    ));
+    final halo = tester.getSize(find.byKey(const ValueKey('reader')));
+    expect(halo, const Size(24, 24));
+    final dot = tester.widget<Container>(find.descendant(
+        of: find.byKey(const ValueKey('reader')), matching: find.byType(Container)));
+    expect(dot.constraints?.maxWidth, 14);
+    expect((dot.decoration as BoxDecoration).color, ReaderPlaceDot.dotColour);
+    expect((dot.decoration as BoxDecoration).shape, BoxShape.circle);
   });
 }

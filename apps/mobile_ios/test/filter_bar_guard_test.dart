@@ -38,6 +38,7 @@ const _listTabs = [
   'lib/screens/races_screen.dart',
   'lib/screens/routes_screen.dart',
   'lib/screens/explore_routes_screen.dart',
+  'lib/screens/explore_screen.dart',
   'lib/screens/global_segments_screen.dart',
   'lib/screens/gym_screen.dart',
   'lib/screens/nutrition_screen.dart',
