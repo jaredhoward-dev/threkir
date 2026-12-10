@@ -2716,14 +2716,11 @@
 								</td>
 								<td class="num">{fmtPace(s.actual_pace_sec_per_km)}</td>
 								<td class="num pace-delta pace-delta-{paceDeltaClass(s)}">
-									{#if band}
-										<span
+									{#if band}<span
 											class="material-symbols pace-mark pace-mark-{band}"
 											role="img"
 											aria-label={paceBandStatus(band)}
-										></span>
-									{/if}
-									{s.status === 'skipped' ? m('runDetail.skip') : paceDeltaLabel(s)}
+										></span>{/if}{s.status === 'skipped' ? m('runDetail.skip') : paceDeltaLabel(s)}
 								</td>
 							</tr>
 						{/each}
@@ -2794,14 +2791,11 @@
 											? 'on'
 											: 'amber'}"
 								>
-									{#if band}
-										<span
+									{#if band}<span
 											class="material-symbols pace-mark pace-mark-{band}"
 											role="img"
 											aria-label={paceBandStatus(band)}
-										></span>
-									{/if}
-									{phaseGapLabel(p)}
+										></span>{/if}{phaseGapLabel(p)}
 								</td>
 							</tr>
 						{/each}
