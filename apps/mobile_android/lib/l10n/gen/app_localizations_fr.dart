@@ -22945,6 +22945,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Choisissez un parcours pour voir son tracé et où il commence.';
 
   @override
+  String get parksMapWholeCourse => 'Tout le parcours';
+
+  @override
+  String get parksMapWhereIAm => 'Où je suis';
+
+  @override
   String get parksOpenCourse => 'Ouvrir le parcours';
 
   @override

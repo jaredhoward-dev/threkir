@@ -22655,6 +22655,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pick a course to see where it goes and where to start.';
 
   @override
+  String get parksMapWholeCourse => 'Whole course';
+
+  @override
+  String get parksMapWhereIAm => 'Where I am';
+
+  @override
   String get parksOpenCourse => 'Open course';
 
   @override

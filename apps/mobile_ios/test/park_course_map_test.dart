@@ -764,6 +764,190 @@ void main() {
       await _unmount(tester);
     });
   });
+  group('ParkCoursesOverviewMap (issue #1601, decisions § 2919)', () {
+    final overviewKey = GlobalKey<ParkCoursesOverviewMapState>();
+
+    /// A short course [northKm] north of the first line.
+    List<Waypoint> course(double northKm) => [
+          for (var i = 0; i <= 4; i++)
+            Waypoint(
+              lat: _lat + (northKm * 1000 + (i < 2 ? i : 4 - i) * 150) / _mPerDegLat,
+              lng: _lng + (i == 1 || i == 2 ? 0.002 : 0),
+            ),
+        ];
+
+    Future<void> pumpOverview(
+      WidgetTester tester, {
+      required List<List<Waypoint>> lines,
+      int? selected,
+      double covered = 0,
+      ValueChanged<int>? onSelect,
+      bool reduceMotion = true,
+    }) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: MediaQueryData(
+              size: const Size(400, 800), disableAnimations: reduceMotion),
+          child: Scaffold(
+            body: ParkCoursesOverviewMap(
+              key: overviewKey,
+              lines: lines,
+              selected: selected,
+              onSelect: onSelect ?? (_) {},
+              coveredBottom: () => covered,
+            ),
+          ),
+        ),
+      ));
+      // The map is ready a frame after its first, and frames the frame after.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+    }
+
+    void phone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    /// Where [points] land on the map, with the camera as it stands.
+    Iterable<Offset> onScreen(List<Waypoint> points) {
+      final camera = overviewKey.currentState!.camera;
+      return points.map((w) => camera.latLngToScreenOffset(LatLng(w.lat, w.lng)));
+    }
+
+    testWidgets('opens framing every course above what covers its foot',
+        (tester) async {
+      phone(tester);
+      final lines = [course(0), course(3)];
+      await pumpOverview(tester, lines: lines, covered: 300);
+      final state = overviewKey.currentState!;
+      expect(state.readerMoved, isFalse);
+      for (final p in onScreen([...lines[0], ...lines[1]])) {
+        expect(p.dx, inInclusiveRange(0, 400));
+        // Above the sheet's cover, inside the frame's own padding.
+        expect(p.dy, inInclusiveRange(0, 800 - 300 - 20));
+      }
+      await _unmount(tester);
+    });
+
+    testWidgets('a pick frames that course alone, and unpicking frames every '
+        'course again', (tester) async {
+      phone(tester);
+      final lines = [course(0), course(3)];
+      await pumpOverview(tester, lines: lines, covered: 200);
+      final state = overviewKey.currentState!;
+      final every = state.camera;
+
+      await pumpOverview(tester, lines: lines, selected: 0, covered: 200);
+      final picked = state.camera;
+      expect(picked.zoom, greaterThan(every.zoom + 0.5));
+      for (final p in onScreen(lines[0])) {
+        expect(p.dx, inInclusiveRange(0, 400));
+        expect(p.dy, inInclusiveRange(0, 600));
+      }
+      // The other course is out of the frame.
+      expect(onScreen(lines[1]).every((p) => p.dy < 0), isTrue);
+
+      await pumpOverview(tester, lines: lines, covered: 200);
+      expect(state.camera.zoom, closeTo(every.zoom, 0.01));
+      expect(state.camera.center.latitude, closeTo(every.center.latitude, 1e-6));
+      await _unmount(tester);
+    });
+
+    testWidgets('after a drag, Whole course frames the courses again',
+        (tester) async {
+      phone(tester);
+      final lines = [course(0), course(3)];
+      await pumpOverview(tester, lines: lines, covered: 200);
+      final state = overviewKey.currentState!;
+      final framed = state.camera;
+
+      await tester.drag(find.byType(FlutterMap), const Offset(120, -90));
+      await tester.pump();
+      expect(state.readerMoved, isTrue);
+      expect(state.camera.center.longitude,
+          isNot(closeTo(framed.center.longitude, 1e-5)));
+
+      state.frame();
+      await tester.pump();
+      expect(state.camera.center.latitude, closeTo(framed.center.latitude, 1e-6));
+      expect(state.camera.center.longitude, closeTo(framed.center.longitude, 1e-6));
+      expect(state.camera.zoom, closeTo(framed.zoom, 0.01));
+      await _unmount(tester);
+    });
+
+    testWidgets('a line arriving late frames the map only while the reader '
+        'has not moved it', (tester) async {
+      phone(tester);
+      await pumpOverview(tester, lines: [course(0)], covered: 200);
+      final state = overviewKey.currentState!;
+      final one = state.camera;
+      await pumpOverview(tester, lines: [course(0), course(3)], covered: 200);
+      expect(state.camera.zoom, lessThan(one.zoom - 0.5),
+          reason: 'untouched, the map frames the course that arrived');
+
+      await pumpOverview(tester, lines: [course(0)], covered: 200);
+      await tester.drag(find.byType(FlutterMap), const Offset(80, 60));
+      await tester.pump();
+      final moved = state.camera;
+      await pumpOverview(tester, lines: [course(0), course(3)], covered: 200);
+      expect(state.camera.zoom, closeTo(moved.zoom, 1e-9));
+      expect(state.camera.center.latitude, closeTo(moved.center.latitude, 1e-9));
+      expect(state.camera.center.longitude,
+          closeTo(moved.center.longitude, 1e-9),
+          reason: 'once moved by hand, late data leaves the camera alone');
+      await _unmount(tester);
+    });
+
+    testWidgets('the zoom buttons step one level and count as the reader\'s '
+        'move; Where I am marks the place and goes there', (tester) async {
+      phone(tester);
+      await pumpOverview(tester, lines: [course(0)], covered: 200);
+      final state = overviewKey.currentState!;
+      final framed = state.camera.zoom;
+      state.zoomBy(-1);
+      await tester.pump();
+      expect(state.camera.zoom, closeTo(framed - 1, 1e-9));
+      expect(state.readerMoved, isTrue);
+      state.zoomBy(1);
+      await tester.pump();
+      expect(state.camera.zoom, closeTo(framed, 1e-9));
+
+      expect(find.byKey(const ValueKey('park-reader-place')), findsNothing);
+      state.showPlace((lat: _lat + 0.02, lng: _lng - 0.02), accuracyM: 30);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('park-reader-place')), findsOneWidget);
+      expect(state.camera.zoom, greaterThanOrEqualTo(15));
+      final dot = state.camera.latLngToScreenOffset(LatLng(_lat + 0.02, _lng - 0.02));
+      // Centred in the map left above the cover.
+      expect(dot.dx, closeTo(200, 1));
+      expect(dot.dy, closeTo((800 - 200) / 2, 1));
+      await _unmount(tester);
+    });
+
+    testWidgets('a tap on a line picks its course', (tester) async {
+      phone(tester);
+      final lines = [course(0), course(3)];
+      int? picked;
+      await pumpOverview(
+        tester,
+        lines: lines,
+        covered: 200,
+        onSelect: (i) => picked = i,
+      );
+      final at = overviewKey.currentState!.camera
+          .latLngToScreenOffset(LatLng(lines[1][0].lat, lines[1][0].lng));
+      // Exactly on the start marker, which lets the tap through to the line.
+      await tester.tapAt(at);
+      await tester.pump();
+      expect(picked, 1);
+      await _unmount(tester);
+    });
+  });
 }
 
 double _luminance(Color c) {

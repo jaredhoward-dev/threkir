@@ -29275,6 +29275,14 @@
   "@parksPreviewHint": {
     "description": "Park courses (#1313): web key parks.previewHint."
   },
+  "parksMapWholeCourse": "Whole course",
+  "@parksMapWholeCourse": {
+    "description": "Park page (issue #1601): the labelled button at the bottom-left of the park map that frames the picked course, or every course of the park when none is picked, above the sheet."
+  },
+  "parksMapWhereIAm": "Where I am",
+  "@parksMapWhereIAm": {
+    "description": "Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it."
+  },
   "parksOpenCourse": "Open course",
   "@parksOpenCourse": {
     "description": "Park courses (#1313): web key parks.openCourse."

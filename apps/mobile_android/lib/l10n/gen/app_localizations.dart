@@ -35672,6 +35672,18 @@ abstract class AppLocalizations {
   /// **'Pick a course to see where it goes and where to start.'**
   String get parksPreviewHint;
 
+  /// Park page (issue #1601): the labelled button at the bottom-left of the park map that frames the picked course, or every course of the park when none is picked, above the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole course'**
+  String get parksMapWholeCourse;
+
+  /// Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Where I am'**
+  String get parksMapWhereIAm;
+
   /// Park courses (#1313): web key parks.openCourse.
   ///
   /// In en, this message translates to:

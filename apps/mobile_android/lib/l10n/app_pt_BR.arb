@@ -6096,6 +6096,8 @@
   "parksStatShape": "Formato",
   "parksStatLaps": "Voltas",
   "parksPreviewHint": "Escolha um percurso para ver por onde ele passa e onde começa.",
+  "parksMapWholeCourse": "Percurso inteiro",
+  "parksMapWhereIAm": "Onde estou",
   "parksOpenCourse": "Abrir percurso",
   "parksPreviewClose": "Fechar prévia",
   "parksNoTimesYet": "Ainda não há tempos aqui nesta temporada. O seu pode ser o primeiro.",

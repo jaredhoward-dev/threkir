@@ -6096,6 +6096,8 @@
   "parksStatShape": "Forma",
   "parksStatLaps": "Vueltas",
   "parksPreviewHint": "Elige un recorrido para ver por dónde va y dónde empieza.",
+  "parksMapWholeCourse": "Recorrido completo",
+  "parksMapWhereIAm": "Dónde estoy",
   "parksOpenCourse": "Abrir recorrido",
   "parksPreviewClose": "Cerrar vista previa",
   "parksNoTimesYet": "Todavía no hay tiempos aquí esta temporada. El tuyo podría ser el primero.",
