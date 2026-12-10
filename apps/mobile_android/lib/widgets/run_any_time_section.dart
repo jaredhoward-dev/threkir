@@ -105,12 +105,23 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   bool _recordsLoaded = false;
   ({double lat, double lng})? _origin;
   StreamSubscription<Position>? _fixes;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _loadCourses();
     _loadRecords();
+    _readOrigin();
+    _lifecycle = AppLifecycleListener(onResume: _readOrigin);
+  }
+
+  /// The quiet fix ends with nothing when location or its permission is off,
+  /// and this section outlives that: the tab stays built while the runner
+  /// turns location on in the shade or in Settings. So it is read again each
+  /// time the app comes back, which is also when they may have travelled.
+  void _readOrigin() {
+    unawaited(_fixes?.cancel());
     try {
       _fixes = (widget.positions ?? quietPositionFixes)().listen(
         (p) {
@@ -127,6 +138,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _fixes?.cancel();
     super.dispose();
   }

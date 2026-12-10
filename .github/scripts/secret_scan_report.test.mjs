@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { annotations, classify, parseResults, parseReviewed, run, summary } from './secret_scan_report.mjs';
+import { annotations, classify, parseResults, parseReviewed, parseReviewedFiles, run, summary } from './secret_scan_report.mjs';
 
 const SHA = '92959c5f31210d842f081bbbd4d18b2b08c38ded';
 const OTHER = 'a'.repeat(40);
@@ -33,6 +33,7 @@ const treeResult = {
 };
 
 const entry = { commit: SHA, file: 'a/b.test.mjs', line: 296, detector: 'Postgres', reason: 'fixture' };
+const fileEntry = { file: 'pubspec.lock', detector: 'SentryToken', reason: 'package hash' };
 
 /** @param {unknown[]} objs */
 const jsonl = (objs) => ['trufflehog log line', ...objs.map((o) => JSON.stringify(o))].join('\n');
@@ -76,9 +77,58 @@ test('a verified finding fails even when a reviewed entry names it', () => {
 	assert.deepEqual(stale, [], 'the entry still matched, so it is not stale');
 });
 
-test('a working-tree finding is never covered by a reviewed entry', () => {
+test('a working-tree finding is never covered by a commit entry', () => {
 	const tree = { ...gitResult(), SourceMetadata: { Data: { Filesystem: { file: 'a/b.test.mjs', line: 296 } } } };
 	assert.equal(classify(parseResults(jsonl([tree])), [entry], { fullHistory: false }).failing, 1);
+});
+
+test('parseReviewedFiles is optional and requires file, detector and a reason', () => {
+	assert.deepEqual(parseReviewedFiles({ findings: [] }), []);
+	assert.deepEqual(parseReviewedFiles({ files: [fileEntry] }), [fileEntry]);
+	assert.throws(() => parseReviewedFiles({ files: {} }), /array/);
+	assert.throws(() => parseReviewedFiles({ files: [{ ...fileEntry, file: '' }] }), /file/);
+	assert.throws(() => parseReviewedFiles({ files: [{ ...fileEntry, detector: '' }] }), /detector/);
+	assert.throws(() => parseReviewedFiles({ files: [{ ...fileEntry, reason: ' ' }] }), /reason/);
+});
+
+test('a file entry covers its detector in that file, in the tree and in any commit, on any line', () => {
+	const inTree = {
+		...gitResult({ DetectorName: 'SentryToken' }),
+		SourceMetadata: { Data: { Filesystem: { file: 'pubspec.lock', line: 1507 } } },
+	};
+	const inCommit = gitResult({
+		DetectorName: 'SentryToken',
+		SourceMetadata: { Data: { Git: { commit: OTHER, file: 'pubspec.lock', line: 9 } } },
+	});
+	const findings = parseResults(jsonl([inTree, inCommit]));
+	assert.equal(classify(findings, [], { fullHistory: false }).failing, 2);
+	const { rows, failing, staleFiles } = classify(findings, [], { fullHistory: true, files: [fileEntry] });
+	assert.equal(failing, 0);
+	assert.deepEqual(rows.map((r) => r.reviewed), [true, true]);
+	assert.deepEqual(staleFiles, []);
+	for (const miss of [{ file: 'deno.lock' }, { detector: 'URI' }]) {
+		assert.equal(classify(findings, [], { fullHistory: false, files: [{ ...fileEntry, ...miss }] }).failing, 2, JSON.stringify(miss));
+	}
+});
+
+test('a verified finding fails even when a file entry names its file and detector', () => {
+	const live = {
+		...gitResult({ DetectorName: 'SentryToken', Verified: true, VerificationError: undefined }),
+		SourceMetadata: { Data: { Filesystem: { file: 'pubspec.lock', line: 1507 } } },
+	};
+	const { rows, failing, staleFiles } = classify(parseResults(jsonl([live])), [], { fullHistory: true, files: [fileEntry] });
+	assert.equal(failing, 1);
+	assert.equal(rows[0].reviewed, false);
+	assert.deepEqual(staleFiles, [], 'the entry still matched, so it is not stale');
+});
+
+test('a file entry that matches nothing is stale in a full-history run only', () => {
+	assert.deepEqual(classify([], [], { fullHistory: true, files: [fileEntry] }).staleFiles, [fileEntry]);
+	assert.deepEqual(classify([], [], { fullHistory: false, files: [fileEntry] }).staleFiles, []);
+	assert.deepEqual(annotations([], [], [fileEntry]), [
+		'::error file=.github/secret-scan-reviewed.json::reviewed file SentryToken pubspec.lock matched nothing in the full-history scan; remove it',
+	]);
+	assert.match(summary([], [], 0, [fileEntry]), /\*\*1 stale reviewed file\*\* matched nothing/);
 });
 
 test('an entry that matches nothing is stale in a full-history run only', () => {
@@ -106,20 +156,25 @@ test('run exits 1 on a failing finding or a stale entry and 0 otherwise', (t) =>
 	const results = path.join(dir, 'r.jsonl');
 	const reviewed = path.join(dir, 'reviewed.json');
 	const summaryPath = path.join(dir, 'summary.md');
-	const go = (/** @type {unknown[]} */ objs, /** @type {unknown[]} */ entries, fullHistory = true) => {
+	const go = (/** @type {unknown[]} */ objs, /** @type {unknown[]} */ entries, fullHistory = true, /** @type {unknown[]} */ files = []) => {
 		fs.writeFileSync(results, jsonl(objs));
-		fs.writeFileSync(reviewed, JSON.stringify({ findings: entries }));
+		fs.writeFileSync(reviewed, JSON.stringify({ findings: entries, files }));
 		return run({ resultsPath: results, reviewedPath: reviewed, summaryPath, fullHistory });
 	};
 	assert.equal(go([gitResult()], []), 1);
 	assert.equal(go([gitResult()], [entry]), 0);
 	assert.equal(go([treeResult], [entry]), 1, 'stale entry in a full-history run');
 	assert.equal(go([treeResult], [entry], false), 0);
+	const lockHash = { ...treeResult, DetectorName: 'SentryToken', VerificationError: 'timeout', SourceMetadata: { Data: { Filesystem: { file: 'pubspec.lock', line: 1507 } } } };
+	assert.equal(go([lockHash], [], false), 1);
+	assert.equal(go([lockHash], [], false, [fileEntry]), 0);
+	assert.equal(go([treeResult], [], true, [fileEntry]), 1, 'stale file entry in a full-history run');
 	assert.doesNotMatch(fs.readFileSync(summaryPath, 'utf8'), new RegExp(SENTINEL));
 });
 
 test('the committed reviewed list parses', () => {
 	const file = fileURLToPath(new URL('../secret-scan-reviewed.json', import.meta.url));
-	const entries = parseReviewed(JSON.parse(fs.readFileSync(file, 'utf8')));
-	assert.ok(entries.length > 0);
+	const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+	assert.ok(parseReviewed(json).length > 0);
+	assert.ok(parseReviewedFiles(json).length > 0);
 });

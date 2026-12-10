@@ -672,6 +672,43 @@ void main() {
     });
 
     testWidgets(
+        'no fix on opening, then one once the app comes back: the parks '
+        'reorder nearest first', (tester) async {
+      tallView(tester);
+      var reads = 0;
+      await tester.pumpWidget(section(
+        _ParksApi(),
+        positions: () => reads++ == 0
+            ? const Stream.empty()
+            : Stream.value(_at(37.5, -77.5)),
+      ));
+      await coursesListed(tester);
+      expect(find.textContaining(' away'), findsNothing);
+      tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pumpUntil(
+        tester,
+        () => find.textContaining(' away').evaluate().isNotEmpty,
+        describe: 'the fix read on resume to reorder the parks',
+      );
+      expect(reads, 2);
+      expect(tester.getTopLeft(find.text('Swift Creek')).dy,
+          lessThan(tester.getTopLeft(find.text('Pocahontas')).dy));
+      // Resuming starts supabase_flutter's token refresh: a first tick at
+      // once and a ticker. The pump runs the first, pausing stops the second,
+      // so the test does not end with a timer pending.
+      await tester.pump(const Duration(milliseconds: 1));
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    });
+
+    testWidgets(
         'a park opens its park page; Map in the heading opens the parks map',
         (tester) async {
       tallView(tester);
