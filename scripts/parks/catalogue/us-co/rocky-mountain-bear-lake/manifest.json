@@ -5,6 +5,8 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "romo",
+    "designation": "national_park",
+    "unit_name": "Rocky Mountain National Park",
     "region_code": "US-CO",
     "country_code": "US",
     "timezone": "America/Denver",

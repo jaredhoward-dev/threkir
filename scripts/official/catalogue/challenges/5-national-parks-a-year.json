@@ -1,0 +1,10 @@
+{
+	"slug": "5-national-parks-a-year",
+	"recurrence": "yearly",
+	"title": "Run a course in 5 national parks in {period}",
+	"description": "An official Threkir challenge. Every National Park in which you complete a park course from 1 January to 31 December counts once, in UTC; a park with several areas, such as Yellowstone, is one park. The parks are the US National Parks collection.",
+	"metric": "parks",
+	"goal_value": 5,
+	"activity_type": "run",
+	"park_collection_slug": "us-national-parks"
+}

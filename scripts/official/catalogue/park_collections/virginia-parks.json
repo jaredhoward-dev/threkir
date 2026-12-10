@@ -1,0 +1,8 @@
+{
+	"slug": "virginia-parks",
+	"title": "Virginia parks",
+	"description": "Every park in Virginia with a park course: national, state, county and city parks, forests and refuges. Rail trails are not in this list.",
+	"sort_order": 20,
+	"rule_region_codes": ["US-VA"],
+	"rule_kinds": ["park"]
+}

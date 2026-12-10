@@ -2329,10 +2329,17 @@ A collection is a named list of parks a runner ticks off by running a course
 in each: "US National Parks", "Virginia parks". The backend (S1), the badge
 (S2), the web pages (S4) and the `parks` challenge metric with its collection
 scope (S3, with the collection picker on both create forms and the "N of M
-parks" detail line) and the mobile screens (S5, below) are built, and no
-collection is committed, so the table is empty in
-every environment and every surface below renders nothing or its empty
-state. The later slices are in issue #1586.
+parks" detail line) and the mobile screens (S5, below) are built. S6 commits
+the content (decisions § 2909): every `nps` park carries `designation` and,
+where several areas share an `nps_park_code`, `unit_name`; the US National
+Parks (32 live units) and Virginia parks (38 units) collections under
+`scripts/official/catalogue/park_collections/`; the yearly "Run a course in
+5 national parks" board on the `parks` metric, scoped to the collection
+through the loader's new `park_collection_slug`; and the `park-collections`
+help guide in seven languages ([official_content.md](official_content.md)
+§ Seeded official content, [help.md](help.md)). Until the next backend
+release loads them, the table is empty in every environment and every
+surface below renders its empty state. What is left is in issue #1586.
 
 **Web (S4).** `/collections` lists every active collection as a card: its
 title, a rule summary (National parks, the regions, a course distance window),

@@ -282,6 +282,7 @@ export function checkChallenge(challenge) {
 		'description',
 		'activity_type',
 		'park_region_code',
+		'park_collection_slug',
 	]);
 	slugOf(where, challenge.slug);
 	oneOf(`${where} recurrence`, challenge.recurrence, RECURRENCES);
@@ -292,12 +293,17 @@ export function checkChallenge(challenge) {
 	text(`${where} title`, longest, 1, 120);
 	optionalText(`${where} description`, challenge.description, 2000);
 	oneOf(`${where} metric`, challenge.metric, CHALLENGE_METRICS);
-	if (challenge.metric === 'park_courses') {
-		if (typeof challenge.park_region_code !== 'string' || !REGION_CODE.test(challenge.park_region_code)) {
-			fail(where, 'a park_courses board needs a park_region_code, an ISO 3166-2 code such as US-VA');
-		}
-	} else if (challenge.park_region_code !== undefined) {
-		fail(where, 'only a park_courses board takes a park_region_code');
+	const parkMetric = challenge.metric === 'park_courses' || challenge.metric === 'parks';
+	if (!parkMetric) {
+		if (challenge.park_region_code !== undefined) fail(where, 'only a park_courses or parks board takes a park_region_code');
+		if (challenge.park_collection_slug !== undefined) fail(where, 'only a park_courses or parks board takes a park_collection_slug');
+	}
+	if (challenge.park_region_code !== undefined && (typeof challenge.park_region_code !== 'string' || !REGION_CODE.test(challenge.park_region_code))) {
+		fail(where, 'park_region_code must be an ISO 3166-2 code such as US-VA');
+	}
+	if (challenge.park_collection_slug !== undefined) slugOf(`${where} park_collection_slug`, challenge.park_collection_slug);
+	if (challenge.metric === 'park_courses' && challenge.park_region_code === undefined && challenge.park_collection_slug === undefined) {
+		fail(where, 'a park_courses board needs a park_region_code (an ISO 3166-2 code such as US-VA) or a park_collection_slug');
 	}
 	optionalNumber(`${where} goal_value`, challenge.goal_value, Number.MIN_VALUE);
 	if (challenge.goal_value == null) fail(where, 'needs a goal_value, so a runner can finish it');
@@ -464,6 +470,10 @@ export function checkCatalogue(catalogue, parks = []) {
 		for (const item of items) {
 			if (kind === 'park_collections') checkParkCollection(item, parks);
 			else CHECKS[kind](item);
+			if (kind === 'challenges' && item.park_collection_slug !== undefined
+				&& !catalogue.park_collections.some((c) => c.slug === item.park_collection_slug)) {
+				fail(`challenge ${item.slug}`, `names a park collection ${JSON.stringify(item.park_collection_slug)} the catalogue does not have`);
+			}
 			if (slugs.has(item.slug)) fail(kind, `repeats the slug ${item.slug}`);
 			slugs.add(item.slug);
 		}
