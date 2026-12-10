@@ -39455,6 +39455,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No parks in this collection yet.'**
   String get collectionsChecklistEmpty;
+
+  /// Collections list — heading of the Parks near you section at its foot. Web twin collections.nearTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Parks near you'**
+  String get collectionsNearTitle;
+
+  /// Collections list — line under the Parks near you heading saying the centre is the place the app already knows and nothing is stored
+  ///
+  /// In en, this message translates to:
+  /// **'Worked out on this device from the place it already knows. Nothing is stored.'**
+  String get collectionsNearIntro;
+
+  /// Collections list — Parks near you while the place is being worked out. Web twin collections.nearLocating
+  ///
+  /// In en, this message translates to:
+  /// **'Finding you…'**
+  String get collectionsNearLocating;
+
+  /// Collections list — label before the Parks near you radius chips. Web twin collections.nearRadius
+  ///
+  /// In en, this message translates to:
+  /// **'Within'**
+  String get collectionsNearRadius;
+
+  /// Collections list — Parks near you when no remembered map view, granted fix or run start gives a place
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t work out where you are.'**
+  String get collectionsNearUnknown;
+
+  /// Collections list — button that works the Parks near you place out again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get collectionsNearRetry;
+
+  /// Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No park with a course within {radius}.'**
+  String collectionsNearEmpty(String radius);
+
+  /// Collections list — how far a near park's centroid is from the place. Web twin collections.nearAway
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String collectionsNearAway(String distance);
+
+  /// Collections list — Parks near you when the parks read failed; the collections above are unaffected
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the parks.'**
+  String get collectionsNearParksFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -17,10 +17,14 @@ const _national = ParkCollection(
 );
 const _virginia = ParkCollection(id: 'c2', slug: 'virginia', title: 'Virginia parks');
 
-ParkRow _park(String id, String name, {String? unitName}) => ParkRow(
+ParkRow _park(String id, String name,
+        {String? unitName, double? lat, double? lng}) =>
+    ParkRow(
       id: id,
       slug: id,
       name: name,
+      centroidLat: lat,
+      centroidLng: lng,
       agency: 'nps',
       regionCode: 'US-VA',
       countryCode: 'US',
@@ -42,10 +46,10 @@ ParkCollectionUnitRow _unit(String unitKey, String parkId,
     );
 
 final _parks = [
-  ParkListing(park: _park('yell-1', 'Old Faithful, Yellowstone', unitName: 'Yellowstone'), season: 2026, month: 6),
-  ParkListing(park: _park('yell-2', 'Canyon, Yellowstone', unitName: 'Yellowstone'), season: 2026, month: 6),
-  ParkListing(park: _park('shen', 'Shenandoah National Park With A Very Long Name Indeed'), season: 2026, month: 6),
-  ParkListing(park: _park('acad', 'Acadia'), season: 2026, month: 6),
+  ParkListing(park: _park('yell-1', 'Old Faithful, Yellowstone', unitName: 'Yellowstone', lat: 44.46, lng: -110.83), season: 2026, month: 6),
+  ParkListing(park: _park('yell-2', 'Canyon, Yellowstone', unitName: 'Yellowstone', lat: 44.73, lng: -110.49), season: 2026, month: 6),
+  ParkListing(park: _park('shen', 'Shenandoah National Park With A Very Long Name Indeed', lat: 38.29, lng: -78.68), season: 2026, month: 6),
+  ParkListing(park: _park('acad', 'Acadia', lat: 44.34, lng: -68.27), season: 2026, month: 6),
 ];
 final _units = [
   _unit('nps:yell', 'yell-1'),
@@ -63,12 +67,14 @@ class _FakeApi extends ApiClient {
   final bool signedIn;
   final bool failCollections;
   final bool failTicks;
+  final bool failParks;
   final List<ParkCollection> collections;
 
   _FakeApi({
     this.signedIn = true,
     this.failCollections = false,
     this.failTicks = false,
+    this.failParks = false,
     this.collections = const [_national, _virginia],
   });
 
@@ -94,8 +100,14 @@ class _FakeApi extends ApiClient {
   }
 
   @override
-  Future<List<ParkListing>> fetchParks() async => _parks;
+  Future<List<ParkListing>> fetchParks() async {
+    if (failParks) throw StateError('down');
+    return _parks;
+  }
 }
+
+Future<({double lat, double lng})?> _nearShenandoah() async =>
+    (lat: 38.5, lng: -78.68);
 
 Widget _app(Widget home, {Locale? locale}) => MaterialApp(
       locale: locale,
@@ -151,9 +163,76 @@ void main() {
       expect(find.byKey(const Key('collection-unit-nps:yell')), findsOneWidget);
     });
 
+    testWidgets('Parks near you lists the parks inside the radius, nearest '
+        'first, with how far, and opens one', (tester) async {
+      await tester.pumpWidget(_app(
+          CollectionsScreen(api: _FakeApi(), locate: _nearShenandoah)));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Parks near you'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+      expect(find.textContaining('23 km away'), findsOneWidget);
+      expect(find.byKey(const Key('collections-near-acad')), findsNothing);
+      expect(find.byKey(const Key('collections-near-empty')), findsNothing);
+    });
+
+    testWidgets('a wider radius takes in a farther park', (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(
+        api: _FakeApi(),
+        locate: () async => (lat: 37.4, lng: -78.68),
+      )));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Parks near you'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-empty')), findsOneWidget);
+      expect(find.textContaining('within 50 km'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('collections-near-radius-100')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+      expect(find.byKey(const Key('collections-near-empty')), findsNothing);
+    });
+
+    testWidgets('no known place says so with a retry, never a prompt',
+        (tester) async {
+      var asked = 0;
+      await tester.pumpWidget(_app(CollectionsScreen(
+        api: _FakeApi(),
+        locate: () async {
+          asked += 1;
+          return asked == 1 ? null : (lat: 38.5, lng: -78.68);
+        },
+      )));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Parks near you'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't work out where you are."), findsOneWidget);
+      await tester.tap(find.byKey(const Key('collections-near-retry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+    });
+
+    testWidgets('a failed parks read keeps the collections and says so',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(
+          api: _FakeApi(failParks: true), locate: _nearShenandoah)));
+      await tester.pumpAndSettle();
+      expect(find.text('National parks'), findsOneWidget);
+      await tester.scrollUntilVisible(
+          find.text("Couldn't load the parks."), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text("Couldn't load the parks."), findsOneWidget);
+    });
+
     worstCaseTestWidgets('Collections list', (tester, locale) async {
-      await tester.pumpWidget(
-          _app(CollectionsScreen(api: _FakeApi()), locale: locale));
+      await tester.pumpWidget(_app(
+          CollectionsScreen(api: _FakeApi(), locate: _nearShenandoah),
+          locale: locale));
       await tester.pumpAndSettle();
     });
 

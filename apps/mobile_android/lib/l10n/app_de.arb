@@ -6739,5 +6739,14 @@
   "collectionsClosedForNow": "Vorerst geschlossen",
   "collectionsUnitDone": "Erledigt",
   "collectionsPartOf": "Teil von: {collections}",
-  "collectionsChecklistEmpty": "Noch keine Parks in dieser Sammlung."
+  "collectionsChecklistEmpty": "Noch keine Parks in dieser Sammlung.",
+  "collectionsNearTitle": "Parks in deiner Nähe",
+  "collectionsNearIntro": "Auf diesem Gerät aus dem Ort berechnet, den es bereits kennt. Nichts wird gespeichert.",
+  "collectionsNearLocating": "Standort wird ermittelt…",
+  "collectionsNearRadius": "Im Umkreis von",
+  "collectionsNearUnknown": "Dein Standort konnte nicht ermittelt werden.",
+  "collectionsNearRetry": "Erneut versuchen",
+  "collectionsNearEmpty": "Kein Park mit einer Strecke im Umkreis von {radius}.",
+  "collectionsNearAway": "{distance} entfernt",
+  "collectionsNearParksFailed": "Die Parks konnten nicht geladen werden."
 }

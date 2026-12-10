@@ -6739,5 +6739,14 @@
   "collectionsClosedForNow": "現在は閉鎖中",
   "collectionsUnitDone": "達成",
   "collectionsPartOf": "所属コレクション: {collections}",
-  "collectionsChecklistEmpty": "このコレクションにはまだ公園がありません。"
+  "collectionsChecklistEmpty": "このコレクションにはまだ公園がありません。",
+  "collectionsNearTitle": "近くの公園",
+  "collectionsNearIntro": "この端末が既に知っている場所から端末上で計算します。何も保存されません。",
+  "collectionsNearLocating": "現在地を探しています…",
+  "collectionsNearRadius": "範囲",
+  "collectionsNearUnknown": "現在地を特定できませんでした。",
+  "collectionsNearRetry": "再試行",
+  "collectionsNearEmpty": "{radius}以内にコースのある公園はありません。",
+  "collectionsNearAway": "{distance}先",
+  "collectionsNearParksFailed": "公園を読み込めませんでした。"
 }

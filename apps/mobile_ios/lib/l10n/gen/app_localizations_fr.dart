@@ -25560,4 +25560,36 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get collectionsChecklistEmpty =>
       'Pas encore de parcs dans cette collection.';
+
+  @override
+  String get collectionsNearTitle => 'Parcs près de vous';
+
+  @override
+  String get collectionsNearIntro =>
+      'Calculé sur cet appareil à partir du lieu qu\'il connaît déjà. Rien n\'est enregistré.';
+
+  @override
+  String get collectionsNearLocating => 'Localisation en cours…';
+
+  @override
+  String get collectionsNearRadius => 'Dans un rayon de';
+
+  @override
+  String get collectionsNearUnknown => 'Impossible de déterminer où vous êtes.';
+
+  @override
+  String get collectionsNearRetry => 'Réessayer';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'Aucun parc avec un parcours dans un rayon de $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return 'à $distance';
+  }
+
+  @override
+  String get collectionsNearParksFailed => 'Impossible de charger les parcs.';
 }

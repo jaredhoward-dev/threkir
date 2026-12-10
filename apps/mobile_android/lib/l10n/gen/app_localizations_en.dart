@@ -25215,4 +25215,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionsChecklistEmpty => 'No parks in this collection yet.';
+
+  @override
+  String get collectionsNearTitle => 'Parks near you';
+
+  @override
+  String get collectionsNearIntro =>
+      'Worked out on this device from the place it already knows. Nothing is stored.';
+
+  @override
+  String get collectionsNearLocating => 'Finding you…';
+
+  @override
+  String get collectionsNearRadius => 'Within';
+
+  @override
+  String get collectionsNearUnknown => 'Couldn\'t work out where you are.';
+
+  @override
+  String get collectionsNearRetry => 'Try again';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'No park with a course within $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return '$distance away';
+  }
+
+  @override
+  String get collectionsNearParksFailed => 'Couldn\'t load the parks.';
 }

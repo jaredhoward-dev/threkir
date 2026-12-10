@@ -32737,5 +32737,51 @@
   "collectionsChecklistEmpty": "No parks in this collection yet.",
   "@collectionsChecklistEmpty": {
     "description": "Empty state of a checklist whose collection has no park yet"
+  },
+  "collectionsNearTitle": "Parks near you",
+  "@collectionsNearTitle": {
+    "description": "Collections list — heading of the Parks near you section at its foot. Web twin collections.nearTitle"
+  },
+  "collectionsNearIntro": "Worked out on this device from the place it already knows. Nothing is stored.",
+  "@collectionsNearIntro": {
+    "description": "Collections list — line under the Parks near you heading saying the centre is the place the app already knows and nothing is stored"
+  },
+  "collectionsNearLocating": "Finding you…",
+  "@collectionsNearLocating": {
+    "description": "Collections list — Parks near you while the place is being worked out. Web twin collections.nearLocating"
+  },
+  "collectionsNearRadius": "Within",
+  "@collectionsNearRadius": {
+    "description": "Collections list — label before the Parks near you radius chips. Web twin collections.nearRadius"
+  },
+  "collectionsNearUnknown": "Couldn't work out where you are.",
+  "@collectionsNearUnknown": {
+    "description": "Collections list — Parks near you when no remembered map view, granted fix or run start gives a place"
+  },
+  "collectionsNearRetry": "Try again",
+  "@collectionsNearRetry": {
+    "description": "Collections list — button that works the Parks near you place out again"
+  },
+  "collectionsNearEmpty": "No park with a course within {radius}.",
+  "@collectionsNearEmpty": {
+    "description": "Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty",
+    "placeholders": {
+      "radius": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsNearAway": "{distance} away",
+  "@collectionsNearAway": {
+    "description": "Collections list — how far a near park's centroid is from the place. Web twin collections.nearAway",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsNearParksFailed": "Couldn't load the parks.",
+  "@collectionsNearParksFailed": {
+    "description": "Collections list — Parks near you when the parks read failed; the collections above are unaffected"
   }
 }
