@@ -1316,7 +1316,7 @@ platforms:
   buttons top-right), because below 64rem the floating card covers the
   map's lower part and took MapLibre's default bottom-right credit with it
   (issue #1484); on mobile the bottom bar shortens the page rather than
-  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone.
+  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone. Both park maps are in the every-map inventory in [explore_map.md § The "Every map" baseline](explore_map.md): on the phone neither pans nor zooms, and the movable course preview waits on the owner's pick from mockups (issue #1601).
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
   page (web `<details>`, mobile `ExpansionTile`). The notices are still on

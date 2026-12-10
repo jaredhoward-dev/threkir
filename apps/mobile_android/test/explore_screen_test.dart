@@ -9,15 +9,20 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
 
+import '../lib/fitness_surface_requests.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/map_browse.dart';
 import '../lib/preferences.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/routes_views.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
+import '../lib/screens/run_screen.dart' show RunScreen;
 import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
 import 'pump_until.dart';
+import 'shell_harness.dart';
+import 'store_write_watch.dart';
 import 'supabase_test_init.dart';
 
 // The Explore map (issue #1558, decisions § 2886): one map whose layers are
@@ -157,6 +162,40 @@ class _Api extends ApiClient {
   Future<List<cm.Waypoint>> clipRouteForViewer(String routeId) async => _line;
 }
 
+/// [_Api] as the shell's own client: Today hydrates the gym and food caches
+/// from it on mount, and these answer at once so those writes land inside the
+/// test instead of after the shell's request timeouts.
+class _ShellApi extends _Api {
+  _ShellApi({super.pins});
+
+  /// A consented, onboarded account, so no gate covers the shell.
+  @override
+  Future<cm.UserProfileRow?> fetchMyProfile() async => cm.UserProfileRow(
+        profilePrivate: false,
+        shadowHidden: false,
+        id: 'u1',
+        displayName: 'Runner',
+        ageConfirmedAt: DateTime.utc(2026, 10, 6),
+        termsAcceptedAt: DateTime.utc(2026, 10, 6),
+        onboardedAt: DateTime.utc(2026, 10, 6),
+      );
+
+  @override
+  Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
+      fetchGymWorkoutsWithSets({int limit = 50}) async => const [];
+
+  @override
+  Future<List<cm.Run>> getRuns({int limit = 50, DateTime? before}) async =>
+      const [];
+
+  @override
+  Future<List<cm.FoodLogRow>> fetchFoodLog({
+    required DateTime from,
+    required DateTime to,
+  }) async =>
+      const [];
+}
+
 Future<void> _pump(
   WidgetTester tester,
   ApiClient api, {
@@ -284,6 +323,43 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
     expect(_count(1), findsOneWidget);
+  });
+
+  testWidgets("a route card's Run this route, on the shell's Routes tab, lands "
+      'on the recorder with the route loaded', (tester) async {
+    addTearDown(() => pendingArmRunWithRoute.value = null);
+    final starts = captureStartRequests();
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // The pin sits north of the opening camera's centre, clear of the Routes
+    // tab's labelled map buttons, which the test font draws several times
+    // wider than a device does.
+    await pumpShell(tester, await makeShellStores(),
+        api: _ShellApi(pins: [_pin('a', 'Alpha', lat: 60)]));
+    fitnessSurfaceRequests.request(FitnessTab.routes,
+        routesShow: RoutesShow.routes);
+    await settleShell(tester);
+    await _settle(tester, _count(1), 'a route in view');
+
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+    await _raised(tester);
+    await tester.tap(find.byKey(const ValueKey('explore-card-run')));
+    await settleShell(tester);
+    expect(shellNavigator(tester).canPop(), isFalse);
+    expect(shellPage(tester), shellRunPage);
+    expect(
+      tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
+      'a',
+    );
+    expect(pendingArmRunWithRoute.value, isNull);
+    expect(starts, isEmpty, reason: 'loaded, not started');
+    // Today hydrates the gym and food stores from the api it was given; the
+    // writes must land before the temp directories go.
+    await pumpUntilStoreWritesSettle(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('a park pin is a card whose one action opens the park',

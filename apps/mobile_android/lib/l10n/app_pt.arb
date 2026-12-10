@@ -3338,6 +3338,7 @@
   "liveRunMapWaitingGps": "A aguardar GPS…",
   "liveRunMapApproximateLocation": "A localização exata está desativada — o mapa não consegue mostrar onde está",
   "liveRunMapRecentre": "Recentralizar na minha localização",
+  "liveRunMapWholeRoute": "Mostrar a rota completa",
   "liveRunMapHeadingUp": "Direção para cima",
   "ttsRunStarted": "Corrida iniciada",
   "ttsRunComplete": "Corrida concluída. {distance} em {mins, plural, =0{{mins} minutos} one{{mins} minuto} other{{mins} minutos}}.",

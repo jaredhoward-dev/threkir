@@ -1,0 +1,131 @@
+// Every map is checked against the one written baseline in
+// docs/features/explore_map.md § The "Every map" baseline (issue #1601,
+// decisions § 2915): pan, zoom, a way to open a movable map when the map
+// itself takes no gestures, one tap back to the framed view, where I am, and
+// a camera that never moves on its own once the reader has moved it.
+//
+// The web half of apps/mobile_android/test/map_baseline_guard_test.dart:
+//   * every `new maplibregl.Map(` site under src is in REGISTER, so a new map
+//     is checked against the baseline before it merges, and a registration
+//     whose site is gone fails until it is dropped;
+//   * a site built without gestures (`interactive: false`, or dragPan /
+//     scrollZoom / touchZoomRotate off) names either the one-tap way to a
+//     movable map or the issue line that owes one, and the entry fails when
+//     the option is gone, so the exemption can never go stale.
+// The control column and north-up are map_control_stack_guard.test.ts's.
+//
+// Invocation:
+//   npx tsx --test src/lib/map_baseline_guard.test.ts
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
+
+/// Why a map takes no gestures, with exactly one of: the one-tap way to a
+/// movable map, or the issue line (`#N`) that owes one.
+type Still = { why: string; opener?: string; owed?: string };
+type Site = { sites?: number; still?: Still };
+
+const REGISTER: Record<string, Site> = {
+	'lib/components/CourseLinesMap.svelte': {},
+	'lib/components/CoursePreview3D.svelte': {},
+	'lib/components/PrivacyZonePicker.svelte': {},
+	'lib/components/RouteBuilder.svelte': {},
+	'lib/components/RunMap.svelte': {},
+	'lib/components/parks/ParkCoursesMap.svelte': {},
+	'lib/components/parks/ParksMap.svelte': {},
+	'routes/live/[id]/+page.svelte': {},
+	'routes/live/event/[id]/[instance]/+page.svelte': {},
+	'lib/components/course_preview/flyover_video_export.ts': {
+		still: {
+			why: 'the offscreen renderer the flyover video export records frame by frame; nobody sees this map',
+			opener: 'not a map on screen: the 3D preview it renders beside pans and zooms',
+		},
+	},
+};
+
+const GESTURES_OFF = /\binteractive:\s*false|\b(?:dragPan|scrollZoom|touchZoomRotate|doubleClickZoom):\s*false/;
+
+function walk(dir: string, out: string[] = []): string[] {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isDirectory()) walk(full, out);
+		else if (/\.(svelte|ts)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)) out.push(full);
+	}
+	return out;
+}
+
+/// The constructor call opening at `open` (the index of its `(`), to the
+/// paren that closes it; quoted strings are skipped.
+function callSpan(code: string, open: number): string {
+	let depth = 0;
+	let quote: string | null = null;
+	for (let i = open; i < code.length; i++) {
+		const c = code[i];
+		if (quote) {
+			if (c === '\\') i++;
+			else if (c === quote) quote = null;
+			continue;
+		}
+		if (c === "'" || c === '"' || c === '`') quote = c;
+		else if (c === '(') depth++;
+		else if (c === ')' && --depth === 0) return code.slice(open, i + 1);
+	}
+	return code.slice(open);
+}
+
+const sites: { path: string; still: boolean }[] = [];
+for (const file of walk(SRC).sort()) {
+	const code = readFileSync(file, 'utf8');
+	const path = relative(SRC, file);
+	for (const m of code.matchAll(/\bmaplibregl\.Map\(/g)) {
+		const span = callSpan(code, m.index + m[0].length - 1);
+		sites.push({ path, still: GESTURES_OFF.test(span) });
+	}
+}
+
+test('every MapLibre map is registered against the baseline, and every registration is live', () => {
+	const counts = new Map<string, number>();
+	for (const s of sites) counts.set(s.path, (counts.get(s.path) ?? 0) + 1);
+	for (const path of counts.keys()) {
+		assert.ok(
+			REGISTER[path],
+			`${path} builds a map the baseline has not seen: add it to REGISTER and a row to the inventory table in docs/features/explore_map.md`,
+		);
+	}
+	for (const [path, site] of Object.entries(REGISTER)) {
+		const n = counts.get(path);
+		assert.ok(n, `${path} builds no MapLibre map any more; drop its entry`);
+		assert.equal(n, site.sites ?? 1, `${path} builds ${n} maps, ${site.sites ?? 1} registered`);
+	}
+});
+
+test('a map built without gestures names its one-tap way to a movable map or the issue line that owes one, and the entry goes when the option does', () => {
+	const stillByPath = new Map<string, boolean>();
+	for (const s of sites) stillByPath.set(s.path, (stillByPath.get(s.path) ?? false) || s.still);
+	for (const [path, site] of Object.entries(REGISTER)) {
+		const still = stillByPath.get(path) ?? false;
+		if (still) {
+			assert.ok(
+				site.still,
+				`${path} is built without gestures: give it a one-tap way to a movable map, or record the gap with the issue line that owes it`,
+			);
+		} else {
+			assert.equal(site.still, undefined, `${path} takes gestures now; drop its still entry`);
+		}
+		if (!site.still) continue;
+		const hasOpener = site.still.opener !== undefined;
+		const hasOwed = site.still.owed !== undefined;
+		assert.notEqual(hasOpener, hasOwed, `${path}: exactly one of opener or owed`);
+		if (hasOwed) assert.match(site.still.owed!, /#\d+/, `${path}: owed names no issue`);
+	}
+});
+
+test('the guard reads the export renderer as still and a browse map as movable', () => {
+	const byPath = new Map(sites.map((s) => [s.path, s.still]));
+	assert.equal(byPath.get('lib/components/course_preview/flyover_video_export.ts'), true);
+	assert.equal(byPath.get('lib/components/parks/ParksMap.svelte'), false);
+});

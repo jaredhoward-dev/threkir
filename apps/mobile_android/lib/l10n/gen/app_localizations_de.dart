@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -575,8 +576,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count Läufe sind auf diesem Gerät gespeichert — das Hochladen in die Cloud hat nicht geklappt. Es wird bei der nächsten Synchronisierung erneut versucht.',
-      one:
-          '1 Lauf ist auf diesem Gerät gespeichert — das Hochladen in die Cloud hat nicht geklappt. Es wird bei der nächsten Synchronisierung erneut versucht.',
+      one: '1 Lauf ist auf diesem Gerät gespeichert — das Hochladen in die Cloud hat nicht geklappt. Es wird bei der nächsten Synchronisierung erneut versucht.',
     );
     return '$_temp0';
   }
@@ -615,8 +615,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count importierte Aktivitäten haben GPS-Karten, die Threkir nicht lesen darf.',
-      one:
-          '1 importierte Aktivität hat eine GPS-Karte, die Threkir nicht lesen darf.',
+      one: '1 importierte Aktivität hat eine GPS-Karte, die Threkir nicht lesen darf.',
     );
     return '$_temp0 Health Connect schützt die Route eines Workouts mit einer eigenen Berechtigung.';
   }
@@ -5692,8 +5691,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           '$count deiner Läufe sind nicht öffentlich und werden hier deshalb nicht aufgeführt.',
-      one:
-          '1 deiner Läufe ist nicht öffentlich und wird hier deshalb nicht aufgeführt.',
+      one: '1 deiner Läufe ist nicht öffentlich und wird hier deshalb nicht aufgeführt.',
     );
     return '$_temp0';
   }
@@ -12777,6 +12775,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';
 
   @override
+  String get liveRunMapWholeRoute => 'Ganze Route zeigen';
+
+  @override
   String get liveRunMapHeadingUp => 'Laufrichtung oben';
 
   @override
@@ -13640,8 +13641,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Dein Kalender kann abgesagte Termine nicht auslassen – $count abgesagte Termine erscheinen trotzdem.',
-      one:
-          'Dein Kalender kann abgesagte Termine nicht auslassen – 1 abgesagter Termin erscheint trotzdem.',
+      one: 'Dein Kalender kann abgesagte Termine nicht auslassen – 1 abgesagter Termin erscheint trotzdem.',
     );
     return '$_temp0';
   }
@@ -23161,8 +23161,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen $n-mal um die Schleife und komm in der roten Box ins Ziel.',
-      one:
-          'Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen bis zur roten Box.',
+      one: 'Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen bis zur roten Box.',
     );
     return '$_temp0';
   }
@@ -23174,8 +23173,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Starte die Aufzeichnung in der Startbox. Folge den Pfeilen $n-mal um die Schleife und komm in derselben Box ins Ziel.',
-      one:
-          'Starte die Aufzeichnung in der Startbox. Folge den Pfeilen und komm in derselben Box ins Ziel.',
+      one: 'Starte die Aufzeichnung in der Startbox. Folge den Pfeilen und komm in derselben Box ins Ziel.',
     );
     return '$_temp0';
   }
@@ -23200,8 +23198,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Streckenkarte mit $n Kontrollpunkten. Die Legende darunter erklärt jede Markierung.',
-      one:
-          'Streckenkarte mit 1 Kontrollpunkt. Die Legende darunter erklärt jede Markierung.',
+      one: 'Streckenkarte mit 1 Kontrollpunkt. Die Legende darunter erklärt jede Markierung.',
       zero: 'Streckenkarte. Die Legende darunter erklärt jede Markierung.',
     );
     return '$_temp0';

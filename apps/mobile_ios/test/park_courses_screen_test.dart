@@ -25,7 +25,7 @@ import 'package:ui_kit/ui_kit.dart' show EmptyState;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
-import '../lib/screens/run_screen.dart' show runRecordingActive;
+import '../lib/screens/run_screen.dart' show RunScreen, runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/park_courses_screen.dart';
@@ -35,8 +35,8 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
-import '../lib/return_to_shell.dart';
 import 'pump_until.dart';
+import 'shell_harness.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -2229,39 +2229,65 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('Run this course on the picked card lets the shell come back '
-        'to the front, as its hand-off asks', (tester) async {
+    testWidgets('Run this course on the picked card lands on the recorder '
+        'with the course loaded and nothing left over the shell',
+        (tester) async {
       tallView(tester);
       addTearDown(() => pendingArmRunWithRoute.value = null);
+      final starts = captureStartRequests();
       final api = _ParksApi(courses: [_course(routeId: 'route-1')]);
-      late NavigatorState nav;
-      await tester.pumpWidget(_host(Builder(builder: (context) {
-        nav = Navigator.of(context);
-        return const Scaffold(body: Text('shell'));
-      })));
-      bool? back;
-      void drain() {
-        if (pendingArmRunWithRoute.value == null) return;
-        returnToShell(nav).then((r) => back = r);
-      }
-
-      pendingArmRunWithRoute.addListener(drain);
-      addTearDown(() => pendingArmRunWithRoute.removeListener(drain));
-      nav.push(MaterialPageRoute<void>(
-        builder: (_) => ParkScreen(
+      await pumpShell(tester, await makeShellStores());
+      await pushOverShell(
+        tester,
+        ParkScreen(
           api: api,
           listing: _park(id: 'p1', name: 'Pocahontas State Park'),
         ),
-      ));
+      );
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('park-course-c1')));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('park-picked-run')));
-      await _settle(tester);
-      await _settle(tester);
-      expect(back, isTrue);
+      await settleShell(tester);
       expect(find.byType(ParkScreen), findsNothing);
-      expect(find.text('shell'), findsOneWidget);
+      expect(shellNavigator(tester).canPop(), isFalse);
+      expect(shellPage(tester), shellRunPage);
+      expect(
+        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
+        'route-1',
+      );
+      expect(pendingArmRunWithRoute.value, isNull);
+      expect(starts, isEmpty, reason: 'loaded, not started');
+      await _unmount(tester);
+    });
+
+    testWidgets("Run this course on the course's page lands on the recorder "
+        'with the course loaded and nothing left over the shell',
+        (tester) async {
+      tallView(tester);
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final starts = captureStartRequests();
+      await pumpShell(tester, await makeShellStores());
+      await pushOverShell(
+        tester,
+        ParkCourseScreen(
+          api: _ParksApi(),
+          listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+          course: _course(routeId: 'route-1'),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('park-course-run')));
+      await settleShell(tester);
+      expect(find.byType(ParkCourseScreen), findsNothing);
+      expect(shellNavigator(tester).canPop(), isFalse);
+      expect(shellPage(tester), shellRunPage);
+      expect(
+        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
+        'route-1',
+      );
+      expect(pendingArmRunWithRoute.value, isNull);
+      expect(starts, isEmpty, reason: 'loaded, not started');
       await _unmount(tester);
     });
 
