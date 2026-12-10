@@ -254,36 +254,30 @@ void main() {
     // Like importing it is occasional, so neither holds a FAB over the list;
     // two actions are labelled buttons under the controls, not a ⋮
     // (issue #1561).
-    testWidgets('Add past run and Import runs are labelled buttons, with no '
-        'FAB and no ⋮', (tester) async {
+    testWidgets('Add past run and Import runs sit behind the ⋮, with no FAB '
+        'and no buttons', (tester) async {
       final s = await _makeStores();
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
       expect(find.byType(FloatingActionButton), findsNothing);
-      expect(find.byKey(const Key('hub-menu')), findsNothing);
-      expect(
-        find.descendant(
-            of: find.byKey(const Key('runsMenuAddRun')),
-            matching: find.text('Add past run')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-            of: find.byKey(const Key('runsMenuImport')),
-            matching: find.text('Import runs')),
-        findsOneWidget,
-      );
-      expect(
-        find.ancestor(
-            of: find.text('Import runs'),
-            matching: find.byType(OutlinedButton)),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('runsMenuAddRun')), findsNothing);
+      expect(find.byKey(const Key('runsMenuImport')), findsNothing);
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      final menu = find.byType(PopupMenuItem<int>);
+      expect(find.descendant(of: menu, matching: find.text('Add past run')),
+          findsOneWidget);
+      expect(find.descendant(of: menu, matching: find.text('Import runs')),
+          findsOneWidget);
     });
 
     testWidgets('Add past run opens AddRunScreen', (tester) async {
       final s = await _makeStores();
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
-      await tester.tap(find.byKey(const Key('runsMenuAddRun')));
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(PopupMenuItem<int>),
+          matching: find.text('Add past run')));
       await tester.pumpAndSettle();
       expect(find.byType(AddRunScreen), findsOneWidget);
     });
@@ -291,7 +285,9 @@ void main() {
     testWidgets('Import runs opens ImportScreen', (tester) async {
       final s = await _makeStores();
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
-      await tester.tap(find.byKey(const Key('runsMenuImport')));
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import runs'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(ImportScreen), findsOneWidget);

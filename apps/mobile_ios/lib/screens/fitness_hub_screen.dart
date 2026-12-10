@@ -52,10 +52,9 @@ import 'runs_screen.dart';
 /// [HubTabScope] draws no app bar or title of its own, puts its
 /// secondary actions in its control row and hands its primary action to the
 /// hub, which shows the active tab's as its FAB (issue #1374). A tab's
-/// occasional actions (Runs' Add past run and Import, Races' Add a race) are
-/// labelled buttons under its controls while there are one or two of them,
-/// and go to the hub's ⋮ at the end of the title row from three (issue
-/// #1561). One strip in
+/// occasional actions go to the hub's ⋮ at the end of the title row from
+/// two (Runs' Add past run and Import); a single one (Races' Add a race) is
+/// a labelled button under its controls (issue #1561, decisions § 2910). One strip in
 /// every configuration: gym and food join the same row rather than stacking a
 /// second strip inside Runs.
 ///

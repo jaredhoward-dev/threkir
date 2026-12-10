@@ -25,16 +25,14 @@ void main() {
       );
 
   group('fitsAsLabelledButtons', () {
-    test('one or two plain actions fit', () {
+    test('one plain action fits', () {
       expect(fitsAsLabelledButtons([action('a')]), isTrue);
-      expect(fitsAsLabelledButtons([action('a'), action('b')]), isTrue);
     });
 
-    test('none, three, a destructive or a menu-only action do not', () {
+    test('none, two, a destructive or a menu-only action do not', () {
       expect(fitsAsLabelledButtons(const []), isFalse);
-      expect(
-          fitsAsLabelledButtons([action('a'), action('b'), action('c')]),
-          isFalse);
+      expect(fitsAsLabelledButtons([action('a'), action('b')]), isFalse,
+          reason: 'two go behind the three dots, as on Today');
       expect(fitsAsLabelledButtons([action('a', destructive: true)]),
           isFalse,
           reason: 'a destructive action is never a visible button');
@@ -199,18 +197,18 @@ void main() {
       return result;
     }
 
-    testWidgets('two short labels fit side by side at normal text',
+    testWidgets('one short label fits at normal text, two go to the menu',
         (tester) async {
-      expect(await fits(tester, [action('Add'), action('Import')]), isTrue);
+      expect(await fits(tester, [action('Add')]), isTrue);
+      expect(await fits(tester, [action('Add'), action('Import')]), isFalse);
     });
 
-    testWidgets('a label that would wrap sends them to the menu',
+    testWidgets('a label that would wrap sends it to the menu',
         (tester) async {
       expect(
           await fits(tester, [
-            action('Vergangenen Lauf hinzufügen'),
-            action('Läufe importieren'),
-          ]),
+            action('Vergangenen Lauf hinzufügen und danach importieren'),
+          ], width: 200),
           isFalse);
     });
 
