@@ -1,7 +1,9 @@
 -- The `parks` challenge metric and a collection-scoped park challenge
 -- (migration 20280130110000, issue #1586 S3, decisions § 2903): a park unit
 -- counts once however many of its courses were run, a collection narrows the
--- count to its units, and a DNF or an excluded effort counts for nothing.
+-- count to its units, and a DNF or an excluded effort counts for nothing. An
+-- admin's exclusion of a counted effort revokes a parks badge and a restore
+-- re-awards it (20280130120000, decisions § 2908).
 --
 -- Fixture region US-ZQ is fictional, so no seeded park is in these rules.
 --
@@ -15,14 +17,17 @@
 
 begin;
 
-select plan(19);
+select plan(24);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
   ('00000000-0000-0000-0000-0000000cd001', 'authenticated', 'authenticated', 'a@cpm.local', '', now(), now()),
-  ('00000000-0000-0000-0000-0000000cd002', 'authenticated', 'authenticated', 'b@cpm.local', '', now(), now());
+  ('00000000-0000-0000-0000-0000000cd002', 'authenticated', 'authenticated', 'b@cpm.local', '', now(), now()),
+  ('00000000-0000-0000-0000-0000000cd003', 'authenticated', 'authenticated', 'admin@cpm.local', '', now(), now());
 
 select tests.confirm_consent();
+
+insert into app_admins (user_id) values ('00000000-0000-0000-0000-0000000cd003');
 
 insert into global_segments (id, name, waypoints, distance_m, is_active)
 select ('cd0d9e00-0000-0000-0000-0000000000d' || n)::uuid, 'Parks Metric Course ' || n,
@@ -131,7 +136,9 @@ select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f1', '00000000-0000-0
   'an excluded effort counts for nothing');
 
 -- ── The third unit completes the challenge ──
-select pg_temp.run_course('00000000-0000-0000-0000-0000000cd001', 4, false);
+create temp table cpm_third as
+select pg_temp.run_course('00000000-0000-0000-0000-0000000cd001', 4, false) as effort_id;
+grant select on cpm_third to authenticated;
 select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000cd001'), 3,
   'three units');
 select recompute_challenge_completion('cd0d9e00-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000cd001');
@@ -139,6 +146,10 @@ select is(
   (select final_value::int from challenge_badges
     where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
   3, 'the goal of three parks is met and the badge records three');
+select isnt(
+  (select completed_at from challenge_participants
+    where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
+  null, 'and the participant row is completed');
 select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000cd001'), 2,
   'two units in the collection');
 
@@ -159,6 +170,29 @@ select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f2', '00000000-0000-0
 select is(
   (select value::int from challenge_leaderboard('cd0d9e00-0000-0000-0000-0000000000f2', true)),
   3, 'the team board counts three distinct units, not the two plus one');
+
+-- ── An admin's exclusion revokes the parks badge; a restore re-awards it ──
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cd003","role":"authenticated"}';
+select admin_set_segment_effort_state((select effort_id from cpm_third), 'excluded', 'Fixture exclusion');
+select is(
+  (select count(*)::int from challenge_badges
+    where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
+  0, 'excluding the third unit''s effort revokes the parks badge');
+select is(
+  (select completed_at from challenge_participants
+    where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
+  null, 'and clears completed_at');
+select admin_set_segment_effort_state((select effort_id from cpm_third), 'ok', 'Fixture restore');
+select is(
+  (select final_value::int from challenge_badges
+    where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
+  3, 'restoring it re-awards the parks badge at three');
+select isnt(
+  (select completed_at from challenge_participants
+    where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
+  null, 'and completes the participant row again');
+reset role;
 
 select * from finish();
 rollback;
