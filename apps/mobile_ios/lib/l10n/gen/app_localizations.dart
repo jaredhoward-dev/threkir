@@ -19936,6 +19936,12 @@ abstract class AppLocalizations {
   /// **'Re-centre on my location'**
   String get liveRunMapRecentre;
 
+  /// Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it
+  ///
+  /// In en, this message translates to:
+  /// **'Show the whole route'**
+  String get liveRunMapWholeRoute;
+
   /// Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up
   ///
   /// In en, this message translates to:

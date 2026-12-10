@@ -283,6 +283,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets(
+        'a framed map the reader has moved offers one tap back to the whole '
+        'route, and takes it', (tester) async {
+      final track = [_w(51.5, -0.1), _w(51.6, -0.05)];
+      await _pump(tester, track: track, followRunner: false);
+      final wholeRoute = find.byKey(const ValueKey('live-run-map-whole-route'));
+      expect(wholeRoute, findsNothing,
+          reason: 'the map opens on the whole route; nothing to go back to');
+      expect(find.byIcon(Icons.my_location), findsNothing);
+
+      MapCamera camera() =>
+          MapCamera.of(tester.element(find.byType(TileLayer).first));
+      final framed = camera();
+      await tester.drag(find.byType(FlutterMap), const Offset(-120, 60));
+      await tester.pump();
+      final moved = camera();
+      expect(moved.center, isNot(equals(framed.center)));
+      expect(wholeRoute, findsOneWidget);
+      expect(find.byIcon(Icons.my_location), findsNothing,
+          reason: 'a framed map goes back to its frame, not to a runner');
+
+      await tester.tap(wholeRoute);
+      await tester.pump();
+      final back = camera();
+      expect(back.center.latitude, closeTo(framed.center.latitude, 1e-6));
+      expect(back.center.longitude, closeTo(framed.center.longitude, 1e-6));
+      expect(back.zoom, closeTo(framed.zoom, 1e-6));
+      expect(wholeRoute, findsNothing);
+    });
+
     // ─── Linked-cursor hover marker ────────────────────────────────
     //
     // Mirrors the web RunMap.svelte `hover-marker` (chart-driven

@@ -16718,6 +16718,10 @@
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"
   },
+  "liveRunMapWholeRoute": "Show the whole route",
+  "@liveRunMapWholeRoute": {
+    "description": "Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it"
+  },
   "liveRunMapHeadingUp": "Heading up",
   "@liveRunMapHeadingUp": {
     "description": "Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up"
