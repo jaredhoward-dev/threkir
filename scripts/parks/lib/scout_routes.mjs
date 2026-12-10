@@ -34,7 +34,7 @@
 
 import { JOIN_MAX_M, RACE_DISTANCES_M, haversineM } from './course_geometry.mjs';
 import { BACKTRACK_MAX, LEAD_IN_MIN_M, LONG_DISTANCES, LONG_LAP_MIN_M, MAX_LAPS, PARKING_MAX_M, backtrackShare } from './golive_gate.mjs';
-import { distanceToLineM } from './road_proximity.mjs';
+import { RUNOUT_M, distanceToLineM } from './road_proximity.mjs';
 
 /** The backtracking share up to which a lap rates Maybe (#1430); over it, Drop. */
 export const MAYBE_MAX = 0.3;
@@ -457,13 +457,18 @@ export function pinsForWalk(net, walk) {
  *
  * @param {Network} net
  * @param {number} lapM
- * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void, through?: number, blocked?: Set<number> }} [options] `blocked`: edges no spur may use (a lead-in fixed in advance)
+ * @param {{ budget?: number, onProgress?: (p: SearchProgress) => void, through?: number, blocked?: Set<number> }} [options] `blocked`: edges neither the loop nor its spur may use (a lead-in fixed in advance)
  * @returns {{ lap: Lap | null, truncated: boolean }}
  */
 export function bestLap(net, lapM, options = {}) {
 	const fitM = lapM + LENGTH_EPSILON_M;
 	const { blocked = new Set(), ...search } = options;
-	const { cycles, truncated } = findCycles(net, fitM, search);
+	const found = findCycles(net, fitM, search);
+	// A loop over a blocked edge would run the fixed lead-in's own trail
+	// again: Poor Farm's first lot 5K turned back down its start trail for
+	// 170 m at the junction (decisions § 2905).
+	const cycles = found.cycles.filter((c) => !c.edges.some((e) => blocked.has(e)));
+	const { truncated } = found;
 	const keepOut = (/** @type {Iterable<number>} */ edges) => new Set([...blocked, ...edges]);
 	// A holder, not a `let`: TypeScript does not see a closure reassign a local.
 	const pick = { best: /** @type {Lap | null} */ (null) };
@@ -759,16 +764,22 @@ export function planDistance(net, distance, { budget, leadInM = LEAD_IN_M, cache
 	return { distance, laps: null, lap: null, rating: null, why: `no loop fits in up to ${maxLaps} lap${maxLaps === 1 ? '' : 's'}`, truncated };
 }
 
-/** Each lap planned from a lot is this much over its share, so the build's equal cut puts the start 25 m a lap in from the lot end, never past the lead-in. */
-export const LOT_LAP_MARGIN_M = 50;
+/**
+ * How far in from the lot end of its lead-in a lot start sits, for every lap
+ * count: twice the gate's `RUNOUT_M`, so the 30 m behind the start ends 30 m
+ * short of the lot and the road that serves it (`end_runout` held Poor Farm's
+ * 5K at 25 m in, decisions § 2905). A lead-in too short for that keeps the
+ * start the gate's `LEAD_IN_MIN_M` from the junction instead.
+ */
+export const LOT_START_IN_M = 2 * RUNOUT_M;
 
 /**
  * The pick for one race distance that starts at a car park (issue #1431,
  * decisions § 2899): the lead-in is fixed to the lot's own access, the trail
  * from `lotNode` (the trail node at the lot) to the nearest junction J that
  * can lie on a loop, S metres long; laps are searched through J only, each
- * `(distance - 2 S) / laps + LOT_LAP_MARGIN_M` long, so the build's cut puts
- * the start `25 x laps` m in from the lot end of the lead-in. Rated as
+ * `(distance - 2 (S - LOT_START_IN_M)) / laps` long, so the build's cut puts
+ * the start `LOT_START_IN_M` in from the lot end of the lead-in. Rated as
  * `planDistance` rates: backtracking, wide joins and the lead_in check. Null
  * when `lotNode` is not in the network or reaches no junction.
  *
@@ -808,8 +819,9 @@ export function planFromLot(net, distance, { lotNode, junction: asked, budget, o
 	let truncated = false;
 	const J = junction;
 	const tail = () => ({ truncated, lotSpurM: spurM, junction: J });
+	const inM = Math.max(0, Math.min(LOT_START_IN_M, spurM - LEAD_IN_MIN_M));
 	for (let laps = 1; laps <= maxLaps; laps++) {
-		const lapM = (totalM - 2 * spurM) / laps + LOT_LAP_MARGIN_M;
+		const lapM = (totalM - 2 * (spurM - inM)) / laps;
 		if (lapM <= 0 || (LONG_DISTANCES.includes(distance) && lapM < LONG_LAP_MIN_M)) continue;
 		onSearch?.({ distance, laps, lapM, done: false });
 		const t0 = Date.now();
@@ -835,6 +847,85 @@ export function planFromLot(net, distance, { lotNode, junction: asked, budget, o
 	if (noStart) return { distance, laps: noStart.laps, lap: noStart.lap, rating: 'Drop', leadInProblem: noStart.problem, ...tail() };
 	if (unusable) return { distance, laps: unusable.laps, lap: unusable.lap, rating: 'Drop', wideJoins: unusable.wide, ...tail() };
 	return { distance, laps: null, lap: null, rating: null, why: `no loop through node ${J} fits in up to ${maxLaps} lap${maxLaps === 1 ? '' : 's'} with the ${Math.round(spurM)} m lead-in from the lot`, ...tail() };
+}
+
+/** How many public car parks `planPreferringLot` plans from, nearest their trail first. */
+export const LOT_TRIES = 3;
+/** A lot whose nearest network node is farther than this has no trail of its own to the network. */
+export const LOT_TRAIL_MAX_M = 100;
+
+/**
+ * Each public car park with a trail of its own in the network: the network
+ * node nearest its centre, within `LOT_TRAIL_MAX_M`, nearest first.
+ *
+ * @param {Network} net
+ * @param {import('./scout_network.mjs').Lot[]} lots
+ * @returns {Array<{ lot: import('./scout_network.mjs').Lot, node: number, m: number }>}
+ */
+export function lotTrailNodes(net, lots) {
+	/** @type {Array<{ lot: import('./scout_network.mjs').Lot, node: number, m: number }>} */
+	const out = [];
+	for (const lot of lots) {
+		/** @type {{ node: number, m: number } | null} */
+		let best = null;
+		for (const id of net.adj.keys()) {
+			const n = net.nodes[String(id)];
+			const m = haversineM({ lat: n.lat, lng: n.lon }, lot);
+			if (best === null || m < best.m) best = { node: id, m };
+		}
+		if (best !== null && best.m <= LOT_TRAIL_MAX_M) out.push({ lot, ...best });
+	}
+	return out.sort((a, b) => a.m - b.m);
+}
+
+/**
+ * @typedef {{
+ *   chosen: 'lot' | 'free',
+ *   lot: string | null,
+ *   tried: Array<{ lot: string, rating: Pick['rating'], why: string | null }>,
+ *   free: { rating: Pick['rating'], laps: number | null, lapM: number | null, startM: number | null },
+ * }} LotStart
+ */
+
+/**
+ * The pick for one race distance, preferring a start at a public car park
+ * (issue #1431, decisions § 2905): the free search's pick (`planDistance`),
+ * unless a lot with a trail of its own (`lotTrailNodes`, the nearest `tries`
+ * of them) gives a `planFromLot` pick rated Build, which is taken instead. A
+ * lot pick rated Maybe or Drop is not taken over the free pick, whatever that
+ * rates: the preference is a start the gate will pass, not a start at any
+ * price. The pick's `lotStart` says which was chosen and why.
+ *
+ * @param {Network} net
+ * @param {string} distance
+ * @param {import('./scout_network.mjs').Lot[]} lots
+ * @param {{
+ *   budget?: number,
+ *   leadInM?: number,
+ *   cache?: Map<number, { lap: Lap | null, truncated: boolean }>,
+ *   tries?: number,
+ *   onSearch?: (e: { distance: string, laps: number, lapM: number, done: boolean, ms?: number, truncated?: boolean }) => void,
+ *   onProgress?: (p: SearchProgress) => void,
+ * }} [options]
+ * @returns {Pick & { truncated: boolean, lotStart: LotStart }}
+ */
+export function planPreferringLot(net, distance, lots, { budget, leadInM = LEAD_IN_M, cache = new Map(), tries = LOT_TRIES, onSearch, onProgress } = {}) {
+	const free = planDistance(net, distance, { budget, leadInM, cache, onSearch, onProgress });
+	const sp = free.lap ? startParking(net, free, lots) : null;
+	/** @type {LotStart['free']} */
+	const freeNote = { rating: free.rating, laps: free.laps, lapM: free.lap?.lapM ?? null, startM: sp?.m ?? null };
+	/** @type {LotStart['tried']} */
+	const tried = [];
+	for (const { lot, node } of lotTrailNodes(net, lots).slice(0, tries)) {
+		const pick = planFromLot(net, distance, { lotNode: node, budget, onSearch, onProgress });
+		if (pick === null) {
+			tried.push({ lot: lot.id, rating: null, why: `node ${node} reaches no junction a loop can use` });
+			continue;
+		}
+		tried.push({ lot: lot.id, rating: pick.rating, why: 'why' in pick ? pick.why : pick.leadInProblem ?? (pick.wideJoins?.length ? `needs ${pick.wideJoins.join(', ')}` : null) });
+		if (pick.rating === 'Build') return { ...pick, lotStart: { chosen: 'lot', lot: lot.id, tried, free: freeNote } };
+	}
+	return { ...free, lotStart: { chosen: 'free', lot: null, tried, free: freeNote } };
 }
 
 /**
@@ -873,6 +964,18 @@ export function cell(pick) {
 	const wide = 'wideJoins' in pick && pick.wideJoins?.length ? `: join over ${JOIN_MAX_M} m` : '';
 	const start = 'leadInProblem' in pick && pick.leadInProblem ? ': no start clear of the lap' : '';
 	return `${laps}, ${share} (${pick.rating}${wide}${start})`;
+}
+
+/**
+ * Why a pick starts at a lot, or why the free search's pick was kept.
+ *
+ * @param {LotStart} ls
+ */
+export function lotStartLine(ls) {
+	const free = ls.free.laps === null ? 'no pick' : `${ls.free.laps === 1 ? `one ${km(/** @type {number} */ (ls.free.lapM))} lap` : `${ls.free.laps} × ${km(/** @type {number} */ (ls.free.lapM))}`} (${ls.free.rating}${ls.free.startM === null ? '' : `, start ${ls.free.startM} m from a lot`})`;
+	if (ls.chosen === 'lot') return `start at lot ${ls.lot} (Build) over the free search's ${free}; --no-lot skips the preference.`;
+	const tried = ls.tried.length === 0 ? 'no public car park has a trail of its own into the network' : ls.tried.map((t) => `${t.lot}: ${t.rating ?? 'no pick'}${t.why ? `, ${t.why}` : ''}`).join('; ');
+	return `free search kept, ${free}: no lot start rates Build (${tried}); --lot way/<id> plans from one anyway.`;
 }
 
 /**
@@ -918,6 +1021,7 @@ export function formatReport(name, net, picks, leadInM = LEAD_IN_M, lots = null)
 			else if (sp.lot === null || sp.m === null) lines.push(`  - no public car park in the scouted area: the gate's parking check holds a start over ${PARKING_MAX_M} m from one.`);
 			else lines.push(`  - start ${sp.m} m from public car park ${sp.lot.id}${sp.held ? `, over the gate's ${PARKING_MAX_M} m: the parking check would hold it` : ''}; a race starts at a lot where the trail allows (#1431).`);
 		}
+		if ('lotStart' in p && p.lotStart) lines.push(`  - ${lotStartLine(/** @type {LotStart} */ (p.lotStart))}`);
 		else if (p.lap.leadIn === null) lines.push(`  - no trail off the lap reaches ${Math.round(runM + leadInM)} m for a lead-in: pick a start on a way the lap does not walk, or the start lands on the loop.`);
 		if ('leadInProblem' in p && p.leadInProblem) lines.push(`  - Drop: ${p.leadInProblem}; the build would refuse it or the gate hold it (lead_in).`);
 		lines.push(`  - loop_via: ${JSON.stringify(p.lap.loopVia)} (${km(p.lap.walkM)} as walked)`);

@@ -21,10 +21,13 @@
 // Each pick says how far its start sits from the nearest public car park the
 // same query fetched (`nwr[amenity=parking]`, issue #1431); a response saved
 // before that has none, and the report says so.
-// --lot way/<id> fixes the lead-in to that public car park's own trail and
-// searches laps through its junction only, so the start sits at the lot
-// (planFromLot); --lot-junction <node> names the junction instead of the
-// nearest.
+// By default the scout prefers a start at a public car park: for each distance
+// it plans from the nearest lots that have a trail of their own into the
+// network and takes a lot start rated Build over the free search's pick
+// (planPreferringLot); the report says which it chose and why. --no-lot skips
+// the preference. --lot way/<id> fixes the lead-in to that one lot's trail and
+// searches laps through its junction only (planFromLot); --lot-junction <node>
+// names the junction instead of the nearest.
 // Options: --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
 // has shut), --distances 5k,10k, --json (machine-readable picks),
 // --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
@@ -46,7 +49,7 @@ import { readIfExists } from './lib/read_if_exists.mjs';
 import { JOIN_MAX_M, haversineM } from './lib/course_geometry.mjs';
 import { NEAR_MISS_MAX_M, addLandManagerConnectors, buildNetwork, overpassQuery, parseOverpass } from './lib/scout_network.mjs';
 import { LEAD_IN_MIN_M } from './lib/golive_gate.mjs';
-import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance, planFromLot, startParking } from './lib/scout_routes.mjs';
+import { CYCLE_SEARCH_BUDGET, LEAD_IN_M, SCOUT_DISTANCES, formatReport, lapWays, planDistance, planFromLot, planPreferringLot, startParking } from './lib/scout_routes.mjs';
 
 const USER_AGENT = 'threkir-park-courses/1.0 (+https://github.com/jaredhoward-dev/threkir)';
 
@@ -58,7 +61,7 @@ function parseArgs(argv) {
 	const rest = [];
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
-		if (a === '--json') opts.json = true;
+		if (a === '--json' || a === '--no-lot') opts[a.slice(2)] = true;
 		else if (a.startsWith('--')) {
 			const v = argv[++i];
 			if (v === undefined) throw new Error(`${a} needs a value`);
@@ -185,31 +188,12 @@ async function main() {
 		if (lotNode === null) throw new Error('the network has no node to start from');
 		console.warn(`--lot ${opts.lot}: the lead-in is fixed to the trail from node ${lotNode}, ${Math.round(bestM)} m from the lot's centre, to ${junction === undefined ? 'the nearest junction a loop can use' : `node ${junction}`}; laps are searched through that junction only.`);
 	}
+	const preferLot = lotNode === null && opts['no-lot'] !== true && sawLots && lots.length > 0;
+	if (preferLot) console.warn(`Preferring a start at a public car park (${lots.length} in the response); --no-lot skips it, --lot way/<id> fixes one.`);
 	const picks = distances.map((d) =>
 		lotNode !== null ? (planFromLot(net, d, { lotNode, junction, budget, onSearch: onSearchFor(d), onProgress }) ?? { distance: d, laps: null, lap: null, rating: null, why: junction === undefined ? `node ${lotNode} reaches no junction a loop can use` : `node ${junction} is not a loop junction the lot's node ${lotNode} reaches`, truncated: false }) :
-		planDistance(net, d, {
-			cache,
-			budget,
-			leadInM,
-			onSearch: ({ distance, laps, lapM, done, ms, truncated }) => {
-				const what = `${distance}, ${laps} × ${(lapM / 1000).toFixed(2)} km`;
-				if (!done) {
-					started = Date.now();
-					lastBeat = started;
-					console.warn(`Searching ${what}...`);
-				} else if (truncated) {
-					console.warn(`  ${what}: budget exhausted after ${seconds(ms ?? 0)}: a start node used up its share of the ${budget.toLocaleString('en-US')} steps, so a longer loop may exist (--budget raises it).`);
-				} else {
-					console.warn(`  ${what}: searched in ${seconds(ms ?? 0)}.`);
-				}
-			},
-			onProgress: ({ done, of, steps }) => {
-				const now = Date.now();
-				if (now - lastBeat < 15_000) return;
-				lastBeat = now;
-				console.warn(`  ... ${done} of ${of} start nodes, ${steps.toLocaleString('en-US')} steps, ${seconds(now - started)}`);
-			},
-		}),
+		preferLot ? planPreferringLot(net, d, lots, { cache, budget, leadInM, onSearch: onSearchFor(d), onProgress }) :
+		planDistance(net, d, { cache, budget, leadInM, onSearch: onSearchFor(d), onProgress }),
 	);
 	if (opts.json) {
 		const out = picks.map((p) => (p.lap ? { ...p, ...lapWays(net, p.lap), startParking: sawLots ? startParking(net, p, lots) : null } : p));
