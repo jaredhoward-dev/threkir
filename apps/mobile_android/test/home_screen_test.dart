@@ -12,16 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, AppTheme, PageBarTitle, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
-import '../lib/audio_cues.dart';
-import '../lib/ble_heart_rate.dart';
-import '../lib/ble_treadmill.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/entity_link.dart';
-import '../lib/local_food_store.dart';
-import '../lib/local_gear_store.dart';
-import '../lib/local_gym_store.dart';
-import '../lib/local_route_store.dart';
-import '../lib/local_run_store.dart';
 import '../lib/main.dart'
     show
         pendingArmGuidedRun,
@@ -31,7 +23,6 @@ import '../lib/main.dart'
         pendingStartWorkout;
 import '../lib/push_target.dart';
 import '../lib/preferences.dart';
-import '../lib/race_controller.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/settings_destination.dart';
 import '../lib/social_service.dart';
@@ -65,6 +56,7 @@ import '../lib/screens/settings_pro_screen.dart';
 import '../lib/screens/settings_safety_screen.dart';
 import '../lib/screens/setup_wizard_screen.dart';
 import 'pump_until.dart';
+import 'shell_harness.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
 import 'worst_case_layout.dart';
 
@@ -112,8 +104,6 @@ class _WizardApi extends ApiClient {
   void emit() => _controller.add(uid);
 }
 
-Directory? _runsDir;
-
 /// Answers the active-plan read with [overview] instead of reaching Supabase.
 class _PlanTraining extends TrainingService {
   final ActivePlanOverview? overview;
@@ -156,93 +146,6 @@ ActivePlanOverview _planWithWorkoutToday() {
   );
 }
 
-Future<({
-  LocalRunStore runStore,
-  LocalRouteStore routeStore,
-  LocalGearStore gearStore,
-  LocalGymStore gymStore,
-  LocalFoodStore foodStore,
-  Preferences prefs,
-  SocialService social,
-  TrainingService training,
-  BleHeartRate heartRate,
-  BleTreadmill treadmill,
-  AudioCues audioCues,
-  RaceController raceController,
-})> _makeStores({TrainingService? training, SocialService? social}) async {
-  SharedPreferences.setMockInitialValues({});
-  final prefs = Preferences();
-  await prefs.init();
-
-  _runsDir = Directory.systemTemp.createTempSync('home_screen_test_');
-  final runStore = LocalRunStore();
-  await runStore.init(overrideDirectory: _runsDir);
-
-  final routeStore = LocalRouteStore();
-  final gearStore = LocalGearStore();
-  await gearStore.init(
-      overrideDirectory:
-          Directory.systemTemp.createTempSync('gear_store_test_'));
-  final gymStore = LocalGymStore();
-  await gymStore.init(
-      overrideDirectory: Directory.systemTemp.createTempSync('gym_store_test_'));
-  final foodStore = LocalFoodStore();
-  await foodStore.init(
-      overrideDirectory:
-          Directory.systemTemp.createTempSync('food_store_test_'));
-  final socialService = social ?? SocialService();
-  final trainingService = training ?? TrainingService();
-  final heartRate = BleHeartRate();
-  final treadmill = BleTreadmill();
-  final audioCues = AudioCues();
-  final raceController = RaceController(socialService);
-
-  return (
-    runStore: runStore,
-    routeStore: routeStore,
-    gearStore: gearStore,
-    gymStore: gymStore,
-    foodStore: foodStore,
-    prefs: prefs,
-    social: socialService,
-    training: trainingService,
-    heartRate: heartRate,
-    treadmill: treadmill,
-    audioCues: audioCues,
-    raceController: raceController,
-  );
-}
-
-Future<void> _pump(WidgetTester tester, dynamic s,
-    {ApiClient? api, UnreadMessages? socialUnread}) async {
-  await tester.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: HomeScreen(
-        apiClient: api,
-        runStore: s.runStore,
-        routeStore: s.routeStore,
-        gearStore: s.gearStore,
-        gymStore: s.gymStore,
-        foodStore: s.foodStore,
-        preferences: s.prefs,
-        audioCues: s.audioCues,
-        social: s.social,
-        raceController: s.raceController,
-        training: s.training,
-        heartRate: s.heartRate,
-        treadmill: s.treadmill,
-        socialUnread: socialUnread,
-      ),
-    ),
-  );
-  // Single pump — pumpAndSettle risks hanging when RunScreen's async
-  // refresh tasks (fetchNextRsvpedEvent, fetchActiveOverview) fail against
-  // an uninitialised Supabase instance and reschedule timers.
-  await tester.pump();
-}
-
 /// A logged lift is what puts the fan back on the Log button's tap: with no
 /// gym and no food data the shell derives a one-tap run start instead
 /// (decisions § 63 self-hiding).
@@ -282,22 +185,6 @@ class _FakeUnread extends UnreadMessages {
 /// can, so a test sees what the centre button asked for without a real
 /// countdown asking the platform for location. Must be called before
 /// [_pump]: listeners run in the order they were added.
-List<RunStartRequest> _captureStartRequests() {
-  final taken = <RunStartRequest>[];
-  void listener() {
-    final r = runStartRequests.take();
-    if (r != null) taken.add(r);
-  }
-
-  runStartRequests.addListener(listener);
-  addTearDown(() {
-    runStartRequests.removeListener(listener);
-    runIdleShowing.value = true;
-    runCountdownShowing.value = false;
-  });
-  return taken;
-}
-
 /// [text] inside the long-press menu's sheet, so a page's own copy of the
 /// same label cannot answer for it.
 Finder _inMenu(String text) =>
@@ -365,12 +252,6 @@ void main() {
     // recording-active test can't leak the lock into the next test (#490).
     runRecordingActive.value = false;
     runSummaryShowing.value = false;
-    // Null when the test never built the stores (the pure gate-helper
-    // group below has no run store on disk).
-    if (_runsDir?.existsSync() ?? false) {
-      _runsDir!.deleteSync(recursive: true);
-    }
-    _runsDir = null;
   });
 
   group('deferredOnboardingStampHandled (issue #246)', () {
@@ -413,14 +294,6 @@ void main() {
   });
 
   group("Home's links select tabs rather than push copies (issue #1374)", () {
-    double shellPage(WidgetTester tester) {
-      final controller =
-          tester.widget<PageView>(find.byType(PageView).first).controller!;
-      return controller.hasClients
-          ? controller.page!
-          : controller.initialPage.toDouble();
-    }
-
     /// The label of the tab a hub's strip has selected, read off its own
     /// TabBar (the strip's make-up depends on what is switched on).
     String? hubTab<T extends Widget>(WidgetTester tester) {
@@ -439,9 +312,9 @@ void main() {
     }
 
     testWidgets("today's lift card selects the hub's Gym tab", (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await pumpUntil(
           tester, () => find.byType(GymSummaryCard).evaluate().isNotEmpty,
           describe: "Today's lift card");
@@ -466,7 +339,7 @@ void main() {
       tester.view.physicalSize = const Size(400, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      final s = await _makeStores();
+      final s = await makeShellStores();
       // A lift too: food alone is not history, so Today would stay on its
       // welcome state and show no modality cards.
       await _seedLoggedLift(tester, s);
@@ -474,7 +347,7 @@ void main() {
         await s.foodStore.createLocal(
             startedAt: DateTime.now(), itemName: 'Oats', calories: 300);
       });
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await pumpUntil(
           tester, () => find.byType(NutritionRingsCard).evaluate().isNotEmpty,
           describe: "Today's nutrition rings");
@@ -498,8 +371,8 @@ void main() {
     ]) {
       testWidgets('a ${kind.name} push selects Social → ${tab.name}',
           (tester) async {
-        final s = await _makeStores();
-        await _pump(tester, s, api: _OnboardedApi()..uid = 'u1');
+        final s = await makeShellStores();
+        await pumpShell(tester, s, api: _OnboardedApi()..uid = 'u1');
         pendingPushTarget.value = PushTarget(kind);
         await settle(tester);
 
@@ -516,8 +389,8 @@ void main() {
     // back to Social → Clubs, the same tab, not a pushed Clubs copy.
     testWidgets('a club push for a club that is gone selects Social → clubs',
         (tester) async {
-      final s = await _makeStores(social: _NoClubSocial());
-      await _pump(tester, s, api: _OnboardedApi()..uid = 'u1');
+      final s = await makeShellStores(social: _NoClubSocial());
+      await pumpShell(tester, s, api: _OnboardedApi()..uid = 'u1');
       pendingPushTarget.value =
           const PushTarget(PushTargetKind.club, 'club-gone');
       await settle(tester);
@@ -533,8 +406,8 @@ void main() {
 
     testWidgets("Today's toolbar is its title and the overflow only",
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       // Scoped off the nav bar, whose You destination is a person glyph.
       Finder inPage(IconData icon) => find.byWidgetPredicate((w) =>
           w is Icon &&
@@ -560,8 +433,8 @@ void main() {
         (tester) async {
       final handle = tester.ensureSemantics();
       final unread = _FakeUnread();
-      final s = await _makeStores();
-      await _pump(tester, s, socialUnread: unread);
+      final s = await makeShellStores();
+      await pumpShell(tester, s, socialUnread: unread);
       expect(find.byKey(const ValueKey('navUnreadDot')), findsNothing);
       expect(socialNode(tester).value, isEmpty);
 
@@ -584,8 +457,8 @@ void main() {
     testWidgets('re-reads the count on launch and on every page change',
         (tester) async {
       final unread = _FakeUnread();
-      final s = await _makeStores();
-      await _pump(tester, s, socialUnread: unread);
+      final s = await makeShellStores();
+      await pumpShell(tester, s, socialUnread: unread);
       expect(unread.refreshes, 1);
       await tester.tap(find.text('Social'));
       await tester.pump();
@@ -596,8 +469,8 @@ void main() {
     testWidgets('selection is a pill and a filled glyph, not only a colour',
         (tester) async {
       final handle = tester.ensureSemantics();
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       expect(tester.widget<NavigationBar>(bar).selectedIndex, 0);
       expect(find.descendant(of: bar, matching: find.byIcon(Icons.dashboard)),
@@ -666,7 +539,7 @@ void main() {
         );
 
     worstCaseTestWidgets('the shell nav bar', (tester, locale) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await tester.pumpWidget(shell(s, locale));
       await tester.pump();
@@ -695,7 +568,7 @@ void main() {
     // actions staying in reach.
     worstCaseTestWidgets('every root tab, at rest and collapsed',
         (tester, locale) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await tester.pumpWidget(shell(s, locale));
       await tester.pump();
       final l10n = l10nFor(locale);
@@ -768,8 +641,8 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = 1.5;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final s = await _makeStores();
-        await _pump(tester, s);
+        final s = await makeShellStores();
+        await pumpShell(tester, s);
         final errors = <String>[];
         Object? e;
         while ((e = tester.takeException()) != null) {
@@ -791,8 +664,8 @@ void main() {
     testWidgets('the Run page is the centre tab: named, and selected there',
         (tester) async {
       final handle = tester.ensureSemantics();
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       SemanticsNode centre() => tester
           .getSemantics(find.byKey(const ValueKey('navCentreCaption')));
       expect(centre().label, 'Run');
@@ -814,8 +687,8 @@ void main() {
       // Phase 4 reshape (multi_modal.md § Bottom nav): Run leaves the nav as
       // a labelled destination; the centre slot is the raised Log button.
       // The bar itself is M3's NavigationBar under the app theme (#1374).
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(BottomAppBar), findsNothing);
       expect(find.byType(FloatingActionButton), findsOneWidget);
@@ -826,9 +699,9 @@ void main() {
     testWidgets(
         'shows Home/Fitness/Social/You nav labels; Run/History/Settings are not nav labels',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       for (final label in ['Home', 'Fitness', 'Social', 'You']) {
         expect(
@@ -855,8 +728,8 @@ void main() {
       // routes, plans and races, and a runner scanned past a gym icon. Not a
       // runner either: the centre button beside it wears the default
       // activity's glyph, a runner for most (decisions § 2608).
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       expect(find.descendant(of: bar, matching: find.text('Training')),
           findsOneWidget);
@@ -900,9 +773,9 @@ void main() {
       // Every nav tab carries a text label; the centre Log action used to be
       // an unlabelled "+" FAB with a tooltip only. It now caption's "Log"
       // inside the bar so the affordance is discoverable without a hover.
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       expect(
         find.descendant(of: bar, matching: find.text('Log')),
@@ -926,8 +799,8 @@ void main() {
       // then promised a start the tap never made: off the Run page it opens
       // the start screen, so it names the page, and only a control that
       // starts the run says Start.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       expect(find.descendant(of: bar, matching: find.text('Run')),
           findsOneWidget);
@@ -957,9 +830,9 @@ void main() {
         '(#1230)', (tester) async {
       // A cyclist whose default is `cycle` tapped "Start run" and recorded a
       // ride: RunScreen seeds its activity from this same preference.
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await tester.runAsync(() => s.prefs.setDefaultActivityType('cycle'));
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       expect(find.descendant(of: bar, matching: find.text('Cycle')),
           findsOneWidget);
@@ -984,8 +857,8 @@ void main() {
 
     testWidgets('the centre button turns back into Log once a lift exists',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final bar = find.byType(NavigationBar);
       expect(find.descendant(of: bar, matching: find.text('Run')),
           findsOneWidget);
@@ -1000,8 +873,8 @@ void main() {
     });
 
     testWidgets('initial page is Home (welcome empty state)', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await tester.pump();
       expect(find.text('Welcome!'), findsAtLeastNWidgets(1));
     });
@@ -1011,8 +884,8 @@ void main() {
       // A new account is exactly the one whose Gym starts hidden, so the
       // welcome card's "Log a gym session" used to select a tab the hub did
       // not have and leave the runner on History.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await tester.pump();
       expect(s.prefs.showGym, isNull);
 
@@ -1037,8 +910,8 @@ void main() {
       // no way back but a Settings switch. The prior value here is null — no
       // choice yet — and writing false instead would pin Gym hidden for a
       // runner who later logs a lift.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await tester.pump();
       expect(s.prefs.showGym, isNull);
 
@@ -1063,9 +936,9 @@ void main() {
       // The link stays for a lifter with nothing logged (decisions § 2041).
       // Gym is already shown, so the tap only navigates: no "now shown"
       // banner, and its Undo cannot rewrite the answer the account gave.
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await s.prefs.setShowGym(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.pump();
 
       await tester.ensureVisible(find.text('Log a gym session'));
@@ -1081,17 +954,17 @@ void main() {
     });
 
     testWidgets('body is a PageView', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(PageView), findsOneWidget);
     });
 
     testWidgets('tapping the Log FAB fans the capture speed-dial (default mode)',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setShowNutrition(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -1107,7 +980,7 @@ void main() {
     for (final scale in [1.0, 1.4, 2.0]) {
       testWidgets('the fan opens centred over the docked button at text '
           'scale $scale', (tester) async {
-        final s = await _makeStores();
+        final s = await makeShellStores();
         await _seedLoggedLift(tester, s);
         await s.prefs.setShowNutrition(true);
         await tester.pumpWidget(MaterialApp(
@@ -1155,10 +1028,10 @@ void main() {
 
     testWidgets('keepRunPrimary: tapping the Log FAB starts a run, no menu',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setKeepRunPrimary(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump();
@@ -1167,9 +1040,9 @@ void main() {
     });
 
     testWidgets('picking Log lift lands on the Gym dwell-in page', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -1187,10 +1060,10 @@ void main() {
 
     testWidgets('picking Log food lands on the Nutrition dwell-in page',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setShowNutrition(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -1205,9 +1078,9 @@ void main() {
     testWidgets(
         'setup wizard fires for a fresh account signing in after launch (#232)',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       final api = _WizardApi();
-      await _pump(tester, s, api: api);
+      await pumpShell(tester, s, api: api);
       await tester.pump();
       // Launched signed out: the post-frame gate must not push anything.
       expect(find.byType(SetupWizardScreen), findsNothing);
@@ -1230,9 +1103,9 @@ void main() {
       testWidgets(
           'consent gate holds an account with $label, then hands on to the '
           'setup wizard once both boxes are ticked (#1065)', (tester) async {
-        final s = await _makeStores();
+        final s = await makeShellStores();
         final api = _WizardApi(hasRow: hasRow, consented: false);
-        await _pump(tester, s, api: api);
+        await pumpShell(tester, s, api: api);
         await tester.pump();
 
         api.uid = 'u10';
@@ -1265,9 +1138,9 @@ void main() {
 
     testWidgets('an account that consented at sign-up never sees the gate',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       final api = _WizardApi();
-      await _pump(tester, s, api: api);
+      await pumpShell(tester, s, api: api);
       await tester.pump();
       api.uid = 'u11';
       api.emit();
@@ -1295,8 +1168,8 @@ void main() {
     testWidgets('the phone shell keeps every page clear of a side nav bar',
         (tester) async {
       landscape(tester, const Size(800, 400), left: 32, right: 48);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(NavigationRail), findsNothing);
       final body = tester.getRect(find.byType(PageView));
       expect(body.left, 32);
@@ -1307,8 +1180,8 @@ void main() {
     testWidgets('the rail shell clears the far side, and its own side once',
         (tester) async {
       landscape(tester, const Size(900, 400), left: 32, right: 48);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final rail = tester.getRect(find.byType(NavigationRail));
       final body = tester.getRect(find.byType(PageView));
       expect(body.right, 900 - 48);
@@ -1325,8 +1198,8 @@ void main() {
       tester.view.physicalSize = const Size(2560, 1440);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.byType(FloatingActionButton), findsOneWidget);
@@ -1340,10 +1213,10 @@ void main() {
       tester.view.physicalSize = const Size(2560, 1440);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setShowNutrition(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.tap(find.text('Fitness'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -1362,8 +1235,8 @@ void main() {
     });
 
     testWidgets('medium width keeps the phone shell', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(NavigationRail), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
     });
@@ -1384,8 +1257,8 @@ void main() {
         // shells agree at zero and the test proves nothing (decisions § 534).
         tester.view.padding = const FakeViewPadding(bottom: 48 * 2);
         tester.view.viewPadding = const FakeViewPadding(bottom: 48 * 2);
-        final s = await _makeStores();
-        await _pump(tester, s);
+        final s = await makeShellStores();
+        await pumpShell(tester, s);
         return MediaQuery.of(
           tester.element(find.byType(PageView)),
         ).padding.bottom;
@@ -1409,8 +1282,8 @@ void main() {
 
   group('HomeScreen swipe lock during recording (#490)', () {
     testWidgets('idle: the tab PageView is swipeable', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final physics = tester.widget<PageView>(find.byType(PageView)).physics;
       expect(physics, isNot(isA<NeverScrollableScrollPhysics>()),
           reason: 'with no run recording the tabs stay swipeable');
@@ -1418,8 +1291,8 @@ void main() {
 
     testWidgets('actively recording: the tab swipe gesture is locked',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
       final physics = tester.widget<PageView>(find.byType(PageView)).physics;
@@ -1432,8 +1305,8 @@ void main() {
       // The lock only kills the drag gesture — deliberate navigation via a
       // nav tap drives the page controller directly and must still work, so a
       // runner is never trapped on the recording surface.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
       await tester.tap(find.text('Training'));
@@ -1446,20 +1319,12 @@ void main() {
   });
 
   group('the centre button mid-run', () {
-    double shellPage(WidgetTester tester) {
-      final controller =
-          tester.widget<PageView>(find.byType(PageView).first).controller!;
-      return controller.hasClients
-          ? controller.page!
-          : controller.initialPage.toDouble();
-    }
-
     testWidgets('says the run is recording, in the error colour',
         (tester) async {
       // Away from the recorder the shell looked exactly as it does idle, and
       // the way back was a "+" that reads as "start another".
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
 
@@ -1481,9 +1346,9 @@ void main() {
 
     testWidgets('a tap returns to the recorder rather than fanning the menu',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
 
@@ -1497,9 +1362,9 @@ void main() {
     });
 
     testWidgets('a long-press returns to the recorder too', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
 
@@ -1515,14 +1380,6 @@ void main() {
 
   group('the docked centre button is the Start on the idle Run page (#1374)',
       () {
-    double shellPage(WidgetTester tester) {
-      final controller =
-          tester.widget<PageView>(find.byType(PageView).first).controller!;
-      return controller.hasClients
-          ? controller.page!
-          : controller.initialPage.toDouble();
-    }
-
     Finder caption(String text) => find.descendant(
         of: find.byType(NavigationBar), matching: find.text(text));
 
@@ -1532,10 +1389,10 @@ void main() {
       testWidgets(
           '$mode: one tap starts the countdown, and a tap during it cancels',
           (tester) async {
-        final starts = _captureStartRequests();
-        final s = await _makeStores();
+        final starts = captureStartRequests();
+        final s = await makeShellStores();
         if (fanMode) await _seedLoggedLift(tester, s);
-        await _pump(tester, s);
+        await pumpShell(tester, s);
 
         if (fanMode) {
           await tester.tap(find.byTooltip('Log'));
@@ -1584,9 +1441,9 @@ void main() {
 
     testWidgets('away from the Run page the button keeps its own meaning',
         (tester) async {
-      final starts = _captureStartRequests();
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final starts = captureStartRequests();
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(caption('Start'), findsNothing);
       expect(caption('Run'), findsOneWidget);
       expect(_semanticsLabelled('Open the recording screen (Run)'),
@@ -1597,10 +1454,10 @@ void main() {
     testWidgets(
         'while the start is in its checks the button says Starting and a '
         'second tap is not a second start', (tester) async {
-      final starts = _captureStartRequests();
+      final starts = captureStartRequests();
       addTearDown(() => runStartPending.value = false);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -1643,7 +1500,7 @@ void main() {
 
     testWidgets("Today's workout Start starts the run with the workout armed",
         (tester) async {
-      final starts = _captureStartRequests();
+      final starts = captureStartRequests();
       final armed = <String>[];
       void record() {
         final w = pendingStartWorkout.value;
@@ -1656,8 +1513,8 @@ void main() {
         pendingStartWorkout.value = null;
       });
       final s =
-          await _makeStores(training: _PlanTraining(_planWithWorkoutToday()));
-      await _pump(tester, s);
+          await makeShellStores(training: _PlanTraining(_planWithWorkoutToday()));
+      await pumpShell(tester, s);
       await tester.runAsync(() async {});
       await pumpUntil(
           tester,
@@ -1679,10 +1536,10 @@ void main() {
 
     testWidgets("a route's Start run starts the run with the route selected",
         (tester) async {
-      final starts = _captureStartRequests();
+      final starts = captureStartRequests();
       addTearDown(() => pendingStartRunWithRoute.value = null);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       pendingStartRunWithRoute.value = const cm.Route(
         id: 'r1',
         userId: 'u1',
@@ -1703,10 +1560,10 @@ void main() {
 
     testWidgets("a park course's Run this course loads the route without "
         'starting', (tester) async {
-      final starts = _captureStartRequests();
+      final starts = captureStartRequests();
       addTearDown(() => pendingArmRunWithRoute.value = null);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       pendingArmRunWithRoute.value = const cm.Route(
         id: 'r1',
         userId: 'official',
@@ -1726,9 +1583,9 @@ void main() {
     });
 
     testWidgets('Run this course leaves a live recording alone', (tester) async {
-      final starts = _captureStartRequests();
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final starts = captureStartRequests();
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final before = shellPage(tester);
       runRecordingActive.value = true;
       addTearDown(() {
@@ -1755,9 +1612,9 @@ void main() {
 
     testWidgets("Home's Start asks for the start and lands on the Run page",
         (tester) async {
-      final starts = _captureStartRequests();
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final starts = captureStartRequests();
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await tester.runAsync(() async {});
       await pumpUntil(
           tester,
@@ -1778,14 +1635,6 @@ void main() {
   });
 
   group('the docked centre button is the Stop on the Run page', () {
-    double shellPage(WidgetTester tester) {
-      final controller =
-          tester.widget<PageView>(find.byType(PageView).first).controller!;
-      return controller.hasClients
-          ? controller.page!
-          : controller.initialPage.toDouble();
-    }
-
     Finder caption(String text) =>
         find.descendant(of: find.byType(NavigationBar), matching: find.text(text));
 
@@ -1803,9 +1652,9 @@ void main() {
         void listener() => requests++;
         runStopRequests.addListener(listener);
         addTearDown(() => runStopRequests.removeListener(listener));
-        final s = await _makeStores();
+        final s = await makeShellStores();
         if (fanMode) await _seedLoggedLift(tester, s);
-        await _pump(tester, s);
+        await pumpShell(tester, s);
         runRecordingActive.value = true;
         await tester.pump();
 
@@ -1862,9 +1711,9 @@ void main() {
       });
 
       testWidgets('$mode: once the run ends the button reverts', (tester) async {
-        final s = await _makeStores();
+        final s = await makeShellStores();
         if (fanMode) await _seedLoggedLift(tester, s);
-        await _pump(tester, s);
+        await pumpShell(tester, s);
         runRecordingActive.value = true;
         await tester.pump();
         await tester.tap(find.byType(FloatingActionButton));
@@ -1894,8 +1743,8 @@ void main() {
 
     testWidgets('leaving the Run page mid-run turns the Stop back into the way '
         'back', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
       await tester.tap(find.byType(FloatingActionButton));
@@ -1914,8 +1763,8 @@ void main() {
 
     testWidgets('the phone shell docks the Stop; the rail docks nothing',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(tester.widget<RunStopDock>(find.byType(RunStopDock)).docked,
           isTrue);
 
@@ -1934,8 +1783,8 @@ void main() {
       tester.view.physicalSize = const Size(2560, 1440);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
       await tester.tap(find.byType(FloatingActionButton));
@@ -1957,7 +1806,7 @@ void main() {
     for (final scale in [1.0, 1.3, 1.6]) {
       testWidgets('the caption fits its slot at text scale $scale',
           (tester) async {
-        final s = await _makeStores();
+        final s = await makeShellStores();
         await tester.pumpWidget(MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: MaterialApp(
@@ -2015,8 +1864,8 @@ void main() {
     testWidgets(
         'the phone shell keeps the Log button and tells its pages how far '
         'it rises into them', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runRecordingActive.value = true;
       await tester.pump();
       expect(find.byType(FloatingActionButton), findsOneWidget,
@@ -2029,8 +1878,8 @@ void main() {
     // button over the recorder's START (decisions § 2286).
     testWidgets('the docked button steps aside while the keyboard is up',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(FloatingActionButton), findsOneWidget);
 
       tester.view.viewInsets = const FakeViewPadding(bottom: 900);
@@ -2118,10 +1967,10 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       // Signed in, so Social mounts its tabs rather than the sign-in state.
-      await _pump(tester, s, api: _OnboardedApi()..uid = 'u1');
+      await pumpShell(tester, s, api: _OnboardedApi()..uid = 'u1');
     }
 
     for (final textScale in [1.0, 2.0]) {
@@ -2163,9 +2012,9 @@ void main() {
       tester.view.physicalSize = const Size(2560, 1440);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.reset);
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await tester.tap(find.descendant(
           of: find.byType(NavigationRail), matching: find.text('Fitness')));
       await tester.pump();
@@ -2189,8 +2038,8 @@ void main() {
   group('focus left behind on a page', () {
     testWidgets('is dropped when the runner moves to another page, so a '
         'later pop cannot restore it', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final pageContext = tester.element(find.byType(TodayScreen));
       final field = FocusNode(debugLabel: 'a field on the Home page');
       final attachment = field.attach(pageContext);
@@ -2230,8 +2079,8 @@ void main() {
     });
 
     testWidgets('stays put on the page the runner is still on', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final pageContext = tester.element(find.byType(TodayScreen));
       final field = FocusNode(debugLabel: 'a field on the Home page');
       final attachment = field.attach(pageContext);
@@ -2276,14 +2125,6 @@ void main() {
       return calls;
     }
 
-    double shellPage(WidgetTester tester) {
-      final controller =
-          tester.widget<PageView>(find.byType(PageView).first).controller!;
-      return controller.hasClients
-          ? controller.page!
-          : controller.initialPage.toDouble();
-    }
-
     // These shells have no lift or meal, so the hub is labelled Training.
     Future<void> goToFitness(WidgetTester tester) async {
       await tester.tap(find.text('Training'));
@@ -2293,8 +2134,8 @@ void main() {
 
     testWidgets('back from another tab returns to Home instead of exiting',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       await goToFitness(tester);
       expect(shellPage(tester), 1);
@@ -2311,7 +2152,7 @@ void main() {
     // hidden tab ate Back on Home.
     testWidgets('back in Runs select mode closes the selection and stays',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await tester.runAsync(() async {
         await s.runStore.save(cm.Run(
           id: 'run-select',
@@ -2323,7 +2164,7 @@ void main() {
           source: cm.RunSource.app,
         ));
       });
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       await goToFitness(tester);
       final selectable = find.byType(RunListTile);
@@ -2348,7 +2189,7 @@ void main() {
 
     testWidgets('a selection on a hidden tab does not swallow Back on Home',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await tester.runAsync(() async {
         await s.runStore.save(cm.Run(
           id: 'run-hidden',
@@ -2360,7 +2201,7 @@ void main() {
           source: cm.RunSource.app,
         ));
       });
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       await goToFitness(tester);
       final selectable = find.byType(RunListTile);
@@ -2384,8 +2225,8 @@ void main() {
     });
 
     testWidgets('back from Home exits the app', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
 
       await tester.binding.handlePopRoute();
@@ -2400,8 +2241,8 @@ void main() {
       // The Run page locks the swipe mid-run (#490), so back is the only
       // gesture left there — it has to be an exit from the PAGE, never from
       // the app.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2420,8 +2261,8 @@ void main() {
 
     testWidgets('back from Home mid-recording confirms before leaving',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       runRecordingActive.value = true;
       await tester.pump();
@@ -2436,8 +2277,8 @@ void main() {
     });
 
     testWidgets('keeping the recording stays in the app', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       runRecordingActive.value = true;
       await tester.pump();
@@ -2454,8 +2295,8 @@ void main() {
     });
 
     testWidgets('confirming the leave closes the app', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final exits = watchAppExit(tester);
       runRecordingActive.value = true;
       await tester.pump();
@@ -2473,21 +2314,13 @@ void main() {
 
   group('the centre Log button — one tap for the runner, one meaning for the '
       'long-press', () {
-    double shellPage(WidgetTester tester) {
-      final controller =
-          tester.widget<PageView>(find.byType(PageView).first).controller!;
-      return controller.hasClients
-          ? controller.page!
-          : controller.initialPage.toDouble();
-    }
-
     testWidgets('a runner with no lift or meal logged starts a run in one tap',
         (tester) async {
       // Every run used to cost FAB -> fan -> "Log run" -> Start unless the
       // runner found a Settings switch. The fan is derived from data now, so
       // a pure runner never sees one they have nothing to pick from.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
 
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2499,9 +2332,9 @@ void main() {
     });
 
     testWidgets('one logged lift brings the fan back on tap', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2513,10 +2346,10 @@ void main() {
 
     testWidgets('the explicit preference still pins the run start',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setKeepRunPrimary(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2531,9 +2364,9 @@ void main() {
         (tester) async {
       // Log -> Lift while the Gym page is already up navigated nowhere and
       // showed nothing, so the fan just closed and the tap read as dropped.
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       // Scoped to the shell's centre Log FAB by its tooltip: the Gym page
       // carries its own add FAB, so byType matches two here.
       await tester.tap(find.byTooltip('Log'));
@@ -2572,9 +2405,9 @@ void main() {
       void listener() => dismissals++;
       runSummaryDismissRequests.addListener(listener);
       addTearDown(() => runSummaryDismissRequests.removeListener(listener));
-      final starts = _captureStartRequests();
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final starts = captureStartRequests();
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       runSummaryShowing.value = true;
       runIdleShowing.value = false;
 
@@ -2612,9 +2445,9 @@ void main() {
       // long-press was the tap (decisions § 1739). It now opens what the tap
       // does not: here, with no plan and no saved route, the past-run entry.
       // The last-logged type does not bring a hidden Nutrition back.
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await s.prefs.setLastLogType('food');
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2634,8 +2467,8 @@ void main() {
     });
 
     testWidgets('Add past run opens the manual entry', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2650,7 +2483,7 @@ void main() {
     testWidgets(
         "today's plan workout is offered, and its Start starts the run with "
         'it armed (#1374)', (tester) async {
-      final starts = _captureStartRequests();
+      final starts = captureStartRequests();
       final loaded = <String>[];
       void record() {
         final w = pendingStartWorkout.value;
@@ -2663,8 +2496,8 @@ void main() {
         pendingStartWorkout.value = null;
       });
       final s =
-          await _makeStores(training: _PlanTraining(_planWithWorkoutToday()));
-      await _pump(tester, s);
+          await makeShellStores(training: _PlanTraining(_planWithWorkoutToday()));
+      await pumpShell(tester, s);
       // The shell reads the plan once its first frame is up.
       await tester.pump();
 
@@ -2711,9 +2544,9 @@ void main() {
 
     testWidgets('a saved route sits in the menu and one tap starts the '
         'recorder on it', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await seedRoutes(tester, s, 1);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2732,9 +2565,9 @@ void main() {
 
     testWidgets('All routes opens the picker, which starts the recorder on '
         'the pick', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await seedRoutes(tester, s, 4);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2770,9 +2603,9 @@ void main() {
 
     testWidgets('when the tap fans, the long-press does not repeat its items',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await s.prefs.setShowNutrition(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2787,8 +2620,8 @@ void main() {
 
     testWidgets('a screen reader reaches the menu through a custom action, '
         'with the long-press announced', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
 
       final semantics = tester.widget<Semantics>(
           _semanticsLabelled('Open the recording screen (Run)'));
@@ -2807,9 +2640,9 @@ void main() {
 
     testWidgets('switching Nutrition on with nothing logged brings the fan '
         'back, with Log food and without Log lift', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await s.prefs.setShowNutrition(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2822,10 +2655,10 @@ void main() {
 
     testWidgets('switching Gym off restores the one-tap run start despite a '
         'logged lift', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setShowGym(false);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2838,10 +2671,10 @@ void main() {
 
     testWidgets('with the preference on, the long-press is the way to a '
         'shown modality', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setKeepRunPrimary(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2858,11 +2691,11 @@ void main() {
 
     testWidgets('with the preference on, Log food in the long-press menu '
         'lands on the Nutrition dwell-in page', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await _seedLoggedLift(tester, s);
       await s.prefs.setShowNutrition(true);
       await s.prefs.setKeepRunPrimary(true);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
 
       await tester.longPress(find.byType(FloatingActionButton));
       await tester.pump();
@@ -2887,8 +2720,8 @@ void main() {
         (tester) async {
       // The guided-run detail screen is several pops below the shell and has
       // no way to reach the PageView; naming the run has to be enough.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(RunScreen), findsNothing,
           reason: 'the shell opens on Home');
 
@@ -2918,8 +2751,8 @@ void main() {
 
     testWidgets('a parked Preferences page intent opens that page',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       expect(find.byType(SettingsPreferencesScreen), findsNothing);
 
       openSettings(SettingsDestination.privacy);
@@ -2939,8 +2772,8 @@ void main() {
 
     testWidgets('a parked row opens its page landed on that row',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       openSettingsRow(PreferencesRow.maxHr);
       await openAndSettle(tester);
 
@@ -2965,8 +2798,8 @@ void main() {
     });
 
     testWidgets('the shell clears the slot as it navigates', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       openSettings(SettingsDestination.privacy);
       await openAndSettle(tester);
 
@@ -2976,8 +2809,8 @@ void main() {
     });
 
     testWidgets('each name reaches its own screen', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       openSettings(SettingsDestination.about);
       await openAndSettle(tester);
 
@@ -2986,8 +2819,8 @@ void main() {
     });
 
     testWidgets('an unrequested shell pushes nothing', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await openAndSettle(tester);
       expect(find.byType(SettingsPreferencesScreen), findsNothing);
       expect(find.byType(SettingsAboutScreen), findsNothing);
@@ -2997,9 +2830,9 @@ void main() {
         (tester) async {
       // Same contract pendingPushTarget carries: a cold start drains on the
       // first frame, so an intent set before any Navigator existed is not lost.
-      final s = await _makeStores();
+      final s = await makeShellStores();
       openSettings(SettingsDestination.privacy);
-      await _pump(tester, s);
+      await pumpShell(tester, s);
       await openAndSettle(tester);
 
       expect(find.byType(SettingsPreferencesScreen), findsOneWidget);
@@ -3034,8 +2867,8 @@ void main() {
 
     for (final entry in expectedScreen.entries) {
       testWidgets('${entry.key.name} opens ${entry.value}', (tester) async {
-        final s = await _makeStores();
-        await _pump(tester, s);
+        final s = await makeShellStores();
+        await pumpShell(tester, s);
         expect(find.byType(entry.value), findsNothing,
             reason: 'negative control: the screen must not already be up, or '
                 'the assertion below proves nothing');
@@ -3071,8 +2904,8 @@ void main() {
       // Contract, not incident: a runner sent to Preferences from the nearby
       // list wants one Back to return to the list they were reading, rather
       // than to be relocated into the Settings tab.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       final before = tester.widget<PageView>(find.byType(PageView).first);
       final beforeIndex = before.controller?.page ?? before.controller?.initialPage;
 
@@ -3090,8 +2923,8 @@ void main() {
       // The slot-clearing drain is what makes this possible: a ValueNotifier
       // is silent on an unchanged value, so a shell that left the slot full
       // would swallow the second request in silence.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
 
       openSettings(SettingsDestination.about);
       await openAndSettle(tester);
@@ -3115,8 +2948,8 @@ void main() {
       // The seam is global, so a request parked by a surface after the shell
       // unmounted must not reach a dead listener. It stays parked for the
       // next shell instead.
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       await tester.pumpWidget(const SizedBox.shrink());
 
       openSettings(SettingsDestination.safety);
@@ -3158,9 +2991,9 @@ void main() {
     // never shown to them as a stranger's (web's /runs/[id] is owner-aware).
     testWidgets('the runner\'s own run on this device opens the owner screen '
         'from an inbox row', (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await seedOwnRun(tester, s);
-      await _pump(tester, s, api: _LinkApi());
+      await pumpShell(tester, s, api: _LinkApi());
       openRunLink(id);
       await pumpUntil(
         tester,
@@ -3178,8 +3011,8 @@ void main() {
     // nothing at all, or dropped the runner on Clubs as if the club were gone.
     testWidgets('a club push whose lookup fails says so and offers Retry',
         (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s, api: _LinkApi());
+      final s = await makeShellStores();
+      await pumpShell(tester, s, api: _LinkApi());
       pendingPushTarget.value = const PushTarget(PushTargetKind.club, 'club-7');
       final failed = find.textContaining("Couldn't open that notification");
       await pumpUntil(tester, () => failed.evaluate().isNotEmpty,
@@ -3192,9 +3025,9 @@ void main() {
 
     testWidgets('a run push for the runner\'s own run opens the owner screen',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       await seedOwnRun(tester, s);
-      await _pump(tester, s, api: _LinkApi());
+      await pumpShell(tester, s, api: _LinkApi());
       pendingPushTarget.value = const PushTarget(PushTargetKind.run, id);
       await pumpUntil(
         tester,
@@ -3212,8 +3045,8 @@ void main() {
       // Someone else's run, or an older one of the runner's own the history
       // list never paged in: the non-owner view serves both, reading the
       // owner's unclipped track when the viewer owns it.
-      final s = await _makeStores();
-      await _pump(tester, s, api: _LinkApi());
+      final s = await makeShellStores();
+      await pumpShell(tester, s, api: _LinkApi());
       pendingPushTarget.value = const PushTarget(PushTargetKind.run, id);
       await pumpUntil(
         tester,
@@ -3233,8 +3066,8 @@ void main() {
 
     testWidgets('a run link for a run not on the device opens the non-owner '
         'view', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s, api: _LinkApi());
+      final s = await makeShellStores();
+      await pumpShell(tester, s, api: _LinkApi());
       pendingEntityLink.value = const EntityLink(EntityLinkKind.run, id);
       // The own-run lookup reads the run store from disk, which the fake
       // clock never completes on its own.
@@ -3250,8 +3083,8 @@ void main() {
 
     testWidgets('a route link for a route not on the device opens the '
         'non-owner view', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s, api: _LinkApi());
+      final s = await makeShellStores();
+      await pumpShell(tester, s, api: _LinkApi());
       pendingEntityLink.value = const EntityLink(EntityLinkKind.route, id);
       await settle(tester);
 
@@ -3260,9 +3093,9 @@ void main() {
 
     testWidgets('a link parked before the shell mounts still opens',
         (tester) async {
-      final s = await _makeStores();
+      final s = await makeShellStores();
       pendingEntityLink.value = const EntityLink(EntityLinkKind.run, id);
-      await _pump(tester, s, api: _LinkApi());
+      await pumpShell(tester, s, api: _LinkApi());
       await pumpUntil(
         tester,
         () => find.byType(PublicRunScreen).evaluate().isNotEmpty,
@@ -3273,8 +3106,8 @@ void main() {
     });
 
     testWidgets('with no backend a link pushes nothing', (tester) async {
-      final s = await _makeStores();
-      await _pump(tester, s);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
       pendingEntityLink.value = const EntityLink(EntityLinkKind.route, id);
       await settle(tester);
 
