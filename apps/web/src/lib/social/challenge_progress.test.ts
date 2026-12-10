@@ -85,6 +85,16 @@ test('park_courses is server-only: an activity contributes 0', () => {
 	assert.equal(metricFromActivity({ distance_m: 5000, activity_type: 'run' }, 'park_courses', null), 0);
 });
 
+test('parks is server-only too: a park is counted from its course efforts, so an activity contributes 0', () => {
+	assert.equal(metricFromActivity({ distance_m: 5000, activity_type: 'run' }, 'parks', null), 0);
+	assert.equal(metricFromActivity({ distance_m: 5000, is_dnf: false }, 'parks', 'run'), 0);
+	const p = progressParts('parks', 2, 3);
+	assert.equal(p.metric, 'parks');
+	assert.equal(p.fraction, 2 / 3);
+	assert.equal(p.complete, false);
+	assert.equal(progressParts('parks', 3, 3).complete, true);
+});
+
 test('metricFromActivity activity_type filter excludes non-matching', () => {
 	assert.equal(metricFromActivity({ distance_m: 5000, activity_type: 'walk' }, 'distance', 'run'), 0);
 	assert.equal(metricFromActivity({ distance_m: 5000, activity_type: 'run' }, 'distance', 'run'), 5000);
