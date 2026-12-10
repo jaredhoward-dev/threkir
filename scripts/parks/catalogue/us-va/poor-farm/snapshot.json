@@ -1838,20 +1838,20 @@
   ]
  },
  "course_ends": {
-  "fetched_at": "2026-12-09",
+  "fetched_at": "2026-12-10",
   "source": "OpenStreetMap via the Overpass API, © OpenStreetMap contributors, ODbL 1.0",
   "overpass_endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "osm_base": "2026-12-09T19:24:35Z",
+  "osm_base": "2026-12-10T00:17:25Z",
   "ends": [
    {
-    "lat": 37.776771,
-    "lng": -77.539581,
+    "lat": 37.78144,
+    "lng": -77.539495,
     "parking": [
      {
-      "id": "way/264554025",
-      "lat": 37.778615,
-      "lng": -77.5370469,
-      "m": 303,
+      "id": "way/264554721",
+      "lat": 37.7810569,
+      "lng": -77.5398851,
+      "m": 55,
       "tags": {
        "amenity": "parking"
       },
@@ -1861,7 +1861,7 @@
       "id": "way/264554720",
       "lat": 37.7805176,
       "lng": -77.5388185,
-      "m": 422,
+      "m": 119,
       "tags": {
        "amenity": "parking"
       },
@@ -1871,14 +1871,39 @@
       "id": "way/264554712",
       "lat": 37.7800967,
       "lng": -77.5364844,
-      "m": 459,
+      "m": 304,
       "tags": {
        "amenity": "parking"
       },
       "inside": []
      }
     ],
-    "roads": []
+    "roads": [
+     {
+      "id": 264554736,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":37.7809508,"lng":-77.5404233},
+       {"lat":37.7811316,"lng":-77.540257},
+       {"lat":37.7813415,"lng":-77.5400671},
+       {"lat":37.78118,"lng":-77.5397817},
+       {"lat":37.7809892,"lng":-77.5394444},
+       {"lat":37.7807055,"lng":-77.5389808},
+       {"lat":37.7804766,"lng":-77.5390415},
+       {"lat":37.7803028,"lng":-77.5390712}
+      ]
+     },
+     {
+      "id": 266237947,
+      "name": null,
+      "highway": "service",
+      "line": [
+       {"lat":37.780784,"lng":-77.5396406},
+       {"lat":37.7809892,"lng":-77.5394444}
+      ]
+     }
+    ]
    },
    {
     "lat": 37.781374,
