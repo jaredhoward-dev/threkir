@@ -1,12 +1,13 @@
--- Pins migration 20280130100100 (issue #1596): the supply read behind
--- /admin/home-metrics for the Near you section.
+-- Pins migrations 20280130100100 and 20280130120100 (issue #1596): the supply
+-- read behind /admin/home-metrics for the Near you section.
 --
 --   * the boundary: anon has no EXECUTE, a signed-in non-admin is refused
 --     (42501), an admin reads one row;
 --   * the shape: five counts, no id;
---   * each count moves by one for a row its arm draws on and not for a row it
---     excludes (a private club's event, an unverified race, a closed course,
---     an un-run route).
+--   * each count moves by one for a row its arm draws on and not for a row
+--     happening_near cannot show (a private club's event, a recurring series
+--     with no timezone, an unverified race, a race past today + 183, a closed
+--     course, an un-run route).
 
 begin;
 select plan(7);
@@ -62,11 +63,14 @@ values
   ('0e582222-0000-0000-0000-000000000001', '0e581111-0000-0000-0000-000000000001', '0e580000-0000-0000-0000-0000000000b1',
    'Weekly', 'run', 'run', '2025-12-06 08:00 UTC', 'UTC', 'weekly', array['SA'], true),
   ('0e582222-0000-0000-0000-000000000002', '0e581111-0000-0000-0000-000000000002', '0e580000-0000-0000-0000-0000000000b1',
-   'Private club weekly', 'run', 'run', '2025-12-06 08:00 UTC', 'UTC', 'weekly', array['SA'], true);
+   'Private club weekly', 'run', 'run', '2025-12-06 08:00 UTC', 'UTC', 'weekly', array['SA'], true),
+  ('0e582222-0000-0000-0000-000000000003', '0e581111-0000-0000-0000-000000000001', '0e580000-0000-0000-0000-0000000000b1',
+   'Legacy weekly, no timezone', 'run', 'run', '2025-12-06 08:00 UTC', null, 'weekly', array['SA'], true);
 
 insert into race_listings (id, provider, provider_race_id, name, race_date, distance_m, is_verified) values
   ('0e583333-0000-0000-0000-000000000001', 'runsignup', 'ns-1', 'Verified', current_date + 10, 10000, true),
-  ('0e583333-0000-0000-0000-000000000002', 'manual', null, 'Unverified', current_date + 10, 10000, false);
+  ('0e583333-0000-0000-0000-000000000002', 'manual', null, 'Unverified', current_date + 10, 10000, false),
+  ('0e583333-0000-0000-0000-000000000003', 'runsignup', 'ns-3', 'Verified, next year', current_date + 200, 10000, true);
 
 insert into parks (id, slug, name, agency, region_code, country_code, timezone, centroid_lat, centroid_lng)
 values ('0e585555-0000-0000-0000-000000000001', 'ns-park', 'NS Park', 'other', 'XX-SEA', 'XX', 'UTC', -57.20, -140.00);
@@ -88,7 +92,7 @@ select is(
                 a.discoverable_routes - b.discoverable_routes]
      from public.admin_near_you_supply() a, ns_before b),
   array[1, 1, 1, 1, 1]::bigint[],
-  'each count moves by one for the row its arm draws on and not for the excluded one'
+  'each count moves by one for the row its arm draws on and not for one happening_near cannot show'
 );
 select ok(
   (select bool_and(v >= 1) from public.admin_near_you_supply() s,
