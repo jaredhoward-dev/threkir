@@ -6154,8 +6154,6 @@
   "parksMapJumpStartFinish": "Mostrar a partida e a chegada no mapa",
   "parksMapJumpWholeCourse": "Mostrar o percurso completo",
   "parksMapLookAround": "Explorar o mapa",
-  "parksMapWholeCourse": "Percurso completo",
-  "parksMapWhereIAm": "A minha localização",
   "parksCourseLoadFailed": "Não foi possível carregar este percurso.",
   "parksEndsCopy": "Copiar",
   "parksEndsCopyStart": "Copiar as coordenadas da partida",

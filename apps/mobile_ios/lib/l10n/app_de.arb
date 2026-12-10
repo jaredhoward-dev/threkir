@@ -6154,8 +6154,6 @@
   "parksMapJumpStartFinish": "Start und Ziel auf der Karte zeigen",
   "parksMapJumpWholeCourse": "Ganze Strecke zeigen",
   "parksMapLookAround": "Karte erkunden",
-  "parksMapWholeCourse": "Ganze Strecke",
-  "parksMapWhereIAm": "Mein Standort",
   "parksCourseLoadFailed": "Diese Strecke konnte nicht geladen werden.",
   "parksEndsCopy": "Kopieren",
   "parksEndsCopyStart": "Startkoordinaten kopieren",

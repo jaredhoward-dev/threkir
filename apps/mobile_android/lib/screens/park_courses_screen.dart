@@ -944,6 +944,9 @@ class _ParkScreenState extends State<ParkScreen> {
                 pickedCourse == null ? null : _startOf(pickedCourse),
             onSelect: _pick,
             coveredBottom: _sheetCover,
+            pickedDistanceM: pickedCourse?.segment.distanceM,
+            pickedLaps: pickedCourse?.course.laps,
+            pickedOutAndBack: pickedCourse?.course.courseShape == 'out_and_back',
           ),
         ),
         controls: [

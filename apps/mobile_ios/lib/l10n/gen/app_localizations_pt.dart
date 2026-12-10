@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -23141,12 +23140,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksMapLookAround => 'Explorar o mapa';
 
   @override
-  String get parksMapWholeCourse => 'Percurso completo';
-
-  @override
-  String get parksMapWhereIAm => 'A minha localização';
-
-  @override
   String get parksCourseLoadFailed =>
       'Não foi possível carregar este percurso.';
 
@@ -23206,7 +23199,8 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           'Comece a gravar na caixa de partida. Siga as setas $n voltas ao circuito e termine na mesma caixa.',
-      one: 'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
+      one:
+          'Comece a gravar na caixa de partida. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }
@@ -48594,12 +48588,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksMapLookAround => 'Explorar o mapa';
 
   @override
-  String get parksMapWholeCourse => 'Percurso inteiro';
-
-  @override
-  String get parksMapWhereIAm => 'Minha localização';
-
-  @override
   String get parksCourseLoadFailed =>
       'Não foi possível carregar este percurso.';
 
@@ -48659,7 +48647,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other:
           'Comece a gravar na caixa de largada. Siga as setas por $n voltas no circuito e termine na mesma caixa.',
-      one: 'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
+      one:
+          'Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.',
     );
     return '$_temp0';
   }

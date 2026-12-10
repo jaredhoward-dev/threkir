@@ -443,11 +443,6 @@ const double mapLineCasingWidth = 8;
 const Color mapCourseLineCasing = Color(0xFF101014);
 const double mapLineWidth = 5;
 
-/// The opaque dark edge under a picked course's narrow line (decisions
-/// § 2919), on both basemaps: the line's own colour is bright on the dark
-/// one, so a light edge there would merge with it.
-const Color mapCourseLineCasing = Color(0xFF101014);
-
 /// [points] as one opaque line over its casing, round-capped and
 /// round-joined so a hairpin does not spike. [width] narrows or widens the
 /// line; the casing keeps its 1.5 px edge either side.

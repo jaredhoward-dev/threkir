@@ -33,7 +33,6 @@ import 'live_run_map.dart'
         basemapVoidColour,
         currentBasemapIsDark,
         currentTileUrl,
-        mapCourseLineCasing,
         mapFinishZoneColour,
         mapOverlayOutline,
         mapStartZoneColour,
@@ -1827,13 +1826,10 @@ class _ParkPinChip extends StatelessWidget {
   }
 }
 
-/// A picked course on the park map: a narrow line in its colour over an
-/// opaque dark casing (treatment 3, decisions § 2919), in place of the wide
-/// line over a white casing it had. The unpicked courses keep their cased
-/// line at a narrower width than a run's track.
+/// The unpicked courses on the park map keep their cased line at a narrower
+/// width than a run's track; the picked one is a [CourseLine] (decisions
+/// § 2919, § 2920).
 const double kParkCourseLineWidth = 3;
-const double kPickedCourseLineWidth = 3.5;
-const double kPickedCourseCasingWidth = 6;
 
 /// Every course of one park on a map the reader can pan and zoom
 /// ([parkCourseLineColour] colours each, which the course cards' strips
@@ -1857,6 +1853,12 @@ class ParkCoursesOverviewMap extends StatefulWidget {
   /// the course above it.
   final double Function()? coveredBottom;
 
+  /// The picked course's official distance, laps and shape, which place its
+  /// distance marks over one pass ([CourseLine]).
+  final double? pickedDistanceM;
+  final int? pickedLaps;
+  final bool pickedOutAndBack;
+
   const ParkCoursesOverviewMap({
     super.key,
     required this.lines,
@@ -1864,6 +1866,9 @@ class ParkCoursesOverviewMap extends StatefulWidget {
     this.selectedStart,
     this.onSelect,
     this.coveredBottom,
+    this.pickedDistanceM,
+    this.pickedLaps,
+    this.pickedOutAndBack = false,
   });
 
   @override
@@ -2086,27 +2091,19 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
                         .withValues(alpha: selected == null ? 1 : 0.3),
                     width: kParkCourseLineWidth,
                   ),
-              if (selected != null && drawn.contains(selected)) ...[
-                Polyline(
-                  points: [for (final w in lines[selected]) _ll(w)],
-                  strokeWidth: kPickedCourseCasingWidth,
-                  color: mapCourseLineCasing,
-                  strokeCap: StrokeCap.round,
-                  strokeJoin: StrokeJoin.round,
-                ),
-                Polyline(
-                  points: [for (final w in lines[selected]) _ll(w)],
-                  strokeWidth: kPickedCourseLineWidth,
-                  color: parkCourseLineColour(
-                    selected,
-                    darkBasemap: darkBasemap,
-                  ),
-                  strokeCap: StrokeCap.round,
-                  strokeJoin: StrokeJoin.round,
-                ),
-              ],
             ],
           ),
+          if (selected != null && drawn.contains(selected))
+            CourseLine(
+              points: [for (final w in lines[selected]) _ll(w)],
+              colour: parkCourseLineColour(selected, darkBasemap: darkBasemap),
+              darkBasemap: darkBasemap,
+              unit: activeDistanceUnit,
+              officialDistanceM: widget.pickedDistanceM,
+              laps: widget.pickedLaps,
+              outAndBack: widget.pickedOutAndBack,
+              keyPrefix: 'park-overview-picked',
+            ),
           if (onSelect != null)
             GestureDetector(
               behavior: HitTestBehavior.deferToChild,

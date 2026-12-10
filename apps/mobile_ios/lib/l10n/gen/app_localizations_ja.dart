@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -21526,12 +21525,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksMapLookAround => '地図を見る';
-
-  @override
-  String get parksMapWholeCourse => 'コース全体';
-
-  @override
-  String get parksMapWhereIAm => '現在地';
 
   @override
   String get parksCourseLoadFailed => 'このコースを読み込めませんでした。';
