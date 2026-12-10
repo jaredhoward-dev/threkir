@@ -26,6 +26,7 @@ const DEFER: OverlayStep = { clear: false, draw: false, fit: false };
 export class OverlayDrawState {
 	#onStyle = false;
 	#refitPending = false;
+	#readerMoved = false;
 
 	/// `load`, or the `style.load` after a `setStyle`.
 	styleReady(fit: boolean): OverlayStep {
@@ -40,12 +41,19 @@ export class OverlayDrawState {
 		this.#onStyle = false;
 	}
 
+	/// The reader dragged, pinched or wheeled the map: from here on a track
+	/// that lands later is drawn where the camera is, never framed again
+	/// (the every-map baseline in explore_map.md).
+	readerMoved(): void {
+		this.#readerMoved = true;
+	}
+
 	/// The track being shown changed.
 	trackChanged(): OverlayStep {
 		if (!this.#onStyle) {
-			this.#refitPending = true;
+			this.#refitPending = !this.#readerMoved;
 			return DEFER;
 		}
-		return { clear: true, draw: true, fit: true };
+		return { clear: true, draw: true, fit: !this.#readerMoved };
 	}
 }
